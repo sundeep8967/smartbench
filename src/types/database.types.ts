@@ -32,6 +32,7 @@ export type Database = {
           service_fee_amount: number
           start_date: string
           status: string
+          stripe_payment_intent_id: string | null
           termination_notice_days: number | null
           total_amount: number
           updated_at: string | null
@@ -56,6 +57,7 @@ export type Database = {
           service_fee_amount?: number
           start_date: string
           status: string
+          stripe_payment_intent_id?: string | null
           termination_notice_days?: number | null
           total_amount?: number
           updated_at?: string | null
@@ -80,6 +82,7 @@ export type Database = {
           service_fee_amount?: number
           start_date?: string
           status?: string
+          stripe_payment_intent_id?: string | null
           termination_notice_days?: number | null
           total_amount?: number
           updated_at?: string | null
@@ -462,6 +465,54 @@ export type Database = {
           },
         ]
       }
+      dispute_messages: {
+        Row: {
+          created_at: string
+          evidence_url: string | null
+          id: string
+          is_system_message: boolean | null
+          message: string
+          sender_company_id: string
+          sender_id: string
+          time_entry_id: string
+        }
+        Insert: {
+          created_at?: string
+          evidence_url?: string | null
+          id?: string
+          is_system_message?: boolean | null
+          message: string
+          sender_company_id: string
+          sender_id: string
+          time_entry_id: string
+        }
+        Update: {
+          created_at?: string
+          evidence_url?: string | null
+          id?: string
+          is_system_message?: boolean | null
+          message?: string
+          sender_company_id?: string
+          sender_id?: string
+          time_entry_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dispute_messages_sender_company_id_fkey"
+            columns: ["sender_company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dispute_messages_time_entry_id_fkey"
+            columns: ["time_entry_id"]
+            isOneToOne: false
+            referencedRelation: "time_entries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       insurance_policies: {
         Row: {
           company_id: string
@@ -614,6 +665,7 @@ export type Database = {
       projects: {
         Row: {
           address: string
+          city: string | null
           company_id: string
           created_at: string | null
           daily_start_time: string | null
@@ -626,11 +678,14 @@ export type Database = {
           minimum_shift_length_hours: number | null
           name: string
           project_description: string | null
+          state: string | null
           timezone: string
           updated_at: string | null
+          zip: string | null
         }
         Insert: {
           address: string
+          city?: string | null
           company_id: string
           created_at?: string | null
           daily_start_time?: string | null
@@ -643,11 +698,14 @@ export type Database = {
           minimum_shift_length_hours?: number | null
           name?: string
           project_description?: string | null
+          state?: string | null
           timezone: string
           updated_at?: string | null
+          zip?: string | null
         }
         Update: {
           address?: string
+          city?: string | null
           company_id?: string
           created_at?: string | null
           daily_start_time?: string | null
@@ -660,8 +718,10 @@ export type Database = {
           minimum_shift_length_hours?: number | null
           name?: string
           project_description?: string | null
+          state?: string | null
           timezone?: string
           updated_at?: string | null
+          zip?: string | null
         }
         Relationships: [
           {
@@ -729,6 +789,7 @@ export type Database = {
       }
       time_entries: {
         Row: {
+          auto_approval_at: string | null
           booking_id: string | null
           break_end: string | null
           break_start: string | null
@@ -740,13 +801,19 @@ export type Database = {
           gps_clock_out: Json | null
           id: string
           notes: string | null
+          payout_amount: number | null
+          payout_released: boolean
           project_id: string | null
           status: string
+          stripe_transfer_id: string | null
           total_break_minutes: number | null
           updated_at: string | null
           user_id: string
+          verified_at: string | null
+          verified_by: string | null
         }
         Insert: {
+          auto_approval_at?: string | null
           booking_id?: string | null
           break_end?: string | null
           break_start?: string | null
@@ -758,13 +825,19 @@ export type Database = {
           gps_clock_out?: Json | null
           id?: string
           notes?: string | null
+          payout_amount?: number | null
+          payout_released?: boolean
           project_id?: string | null
           status?: string
+          stripe_transfer_id?: string | null
           total_break_minutes?: number | null
           updated_at?: string | null
           user_id: string
+          verified_at?: string | null
+          verified_by?: string | null
         }
         Update: {
+          auto_approval_at?: string | null
           booking_id?: string | null
           break_end?: string | null
           break_start?: string | null
@@ -776,11 +849,16 @@ export type Database = {
           gps_clock_out?: Json | null
           id?: string
           notes?: string | null
+          payout_amount?: number | null
+          payout_released?: boolean
           project_id?: string | null
           status?: string
+          stripe_transfer_id?: string | null
           total_break_minutes?: number | null
           updated_at?: string | null
           user_id?: string
+          verified_at?: string | null
+          verified_by?: string | null
         }
         Relationships: [
           {
@@ -1057,6 +1135,9 @@ export type Database = {
           certifications: Json | null
           created_at: string | null
           earliest_start_time: string | null
+          home_city: string | null
+          home_state: string | null
+          home_timezone: string | null
           home_zip_code: string | null
           id: string
           languages: Json | null
@@ -1077,6 +1158,9 @@ export type Database = {
           certifications?: Json | null
           created_at?: string | null
           earliest_start_time?: string | null
+          home_city?: string | null
+          home_state?: string | null
+          home_timezone?: string | null
           home_zip_code?: string | null
           id?: string
           languages?: Json | null
@@ -1097,6 +1181,9 @@ export type Database = {
           certifications?: Json | null
           created_at?: string | null
           earliest_start_time?: string | null
+          home_city?: string | null
+          home_state?: string | null
+          home_timezone?: string | null
           home_zip_code?: string | null
           id?: string
           languages?: Json | null
@@ -1201,6 +1288,24 @@ export type Database = {
     }
     Functions: {
       firebase_uid: { Args: never; Returns: string }
+      get_lender_company_metrics: {
+        Args: { company_ids: string[] }
+        Returns: {
+          company_id: string
+          fulfillment_score: number
+          reliable_partner: boolean
+          total_bookings: number
+        }[]
+      }
+      get_worker_on_time_pct: {
+        Args: { worker_ids: string[] }
+        Returns: {
+          on_time_pct: number
+          on_time_shifts: number
+          total_shifts: number
+          worker_id: string
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never
@@ -1333,3 +1438,4 @@ export const Constants = {
     Enums: {},
   },
 } as const
+
