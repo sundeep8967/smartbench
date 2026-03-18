@@ -1,6 +1,6 @@
 
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { calculateServiceFee } from "@/lib/services/billing";
 import { assertCanBook } from "@/lib/services/subscription";
 import Stripe from "stripe";
@@ -14,7 +14,7 @@ export async function POST(request: NextRequest) {
     const { data: { user } } = await supabase.auth.getUser();
 
     const body = await request.json();
-    const { paymentMethodId, bookingType = 'Short-Term' } = body;
+    const { paymentMethodId, bookingType = 'Short-Term', projectId } = body;
 
     if (!paymentMethodId) {
         return NextResponse.json({ error: "paymentMethodId is required" }, { status: 400 });
@@ -55,8 +55,7 @@ export async function POST(request: NextRequest) {
             .from('cart_items')
             .select(`
                 *,
-                work_order:work_orders(project_id, quantity),
-                worker_profile:worker_profiles(user_id)
+                worker:users!worker_id(full_name)
             `)
             .eq('borrower_company_id', member.company_id);
 
@@ -69,23 +68,28 @@ export async function POST(request: NextRequest) {
         const bookingsToInsert = [];
         let totalCartAmountCents = 0;
 
+        const adminSupabase = await createAdminClient();
         const workerIds = cartItems.map(item => item.worker_id);
-        const { data: workerMemberships } = await supabase
+        const { data: workerMemberships, error: memberError } = await adminSupabase
             .from('company_members')
             .select('user_id, company_id')
             .in('user_id', workerIds)
             .eq('status', 'Active');
+
+        if (memberError) throw memberError;
 
         const workerCompanyMap = new Map();
         workerMemberships?.forEach(m => workerCompanyMap.set(m.user_id, m.company_id));
 
         // Fetch Insurance Policies for all Lender Companies
         const lenderCompanyIds = Array.from(new Set(workerMemberships?.map(m => m.company_id) || []));
-        const { data: insurancePolicies } = await supabase
+        const { data: insurancePolicies, error: insError } = await adminSupabase
             .from('insurance_policies')
             .select('*')
             .in('company_id', lenderCompanyIds)
-            .eq('status', 'Active');
+            .eq('is_active', true);
+
+        if (insError) throw insError;
 
         // Find the maximum end date across all cart items connected to these lenders
         let maxEndDate = new Date();
@@ -103,8 +107,8 @@ export async function POST(request: NextRequest) {
         // Validate Insurance
         for (const lenderId of lenderCompanyIds) {
             const policies = insurancePolicies?.filter(p => p.company_id === lenderId) || [];
-            const hasGL = policies.some(p => p.insurance_type === 'General Liability' && new Date(p.expiration_date) > requiredValidUntil);
-            const hasWC = policies.some(p => p.insurance_type === 'Workers Compensation' && new Date(p.expiration_date) > requiredValidUntil);
+            const hasGL = policies.some(p => p.insurance_type === 'General_Liability' && new Date(p.expiration_date) > requiredValidUntil);
+            const hasWC = policies.some(p => p.insurance_type === 'Workers_Compensation' && new Date(p.expiration_date) > requiredValidUntil);
 
             if (!hasGL || !hasWC) {
                 return NextResponse.json({
@@ -113,9 +117,14 @@ export async function POST(request: NextRequest) {
             }
         }
 
+        const skippedWorkers: string[] = [];
         for (const item of cartItems) {
             const lenderCompanyId = workerCompanyMap.get(item.worker_id);
-            if (!lenderCompanyId) continue;
+            if (!lenderCompanyId) {
+                const name = (item as any).worker?.full_name || item.worker_id;
+                skippedWorkers.push(name);
+                continue;
+            }
 
             const start = new Date(item.start_date);
             const end = new Date(item.end_date);
@@ -136,7 +145,7 @@ export async function POST(request: NextRequest) {
             };
 
             const booking: any = {
-                project_id: item.work_order?.project_id,
+                project_id: item.project_id || projectId,
                 worker_id: item.worker_id,
                 borrower_company_id: member.company_id,
                 lender_company_id: lenderCompanyId,
@@ -148,7 +157,6 @@ export async function POST(request: NextRequest) {
                 total_amount: fees.totalAmount,
                 service_fee_amount: fees.serviceFee,
                 worker_payout_amount: fees.workerPayout,
-                work_order_id: item.work_order_id,
                 booking_type: bookingType,
                 ot_terms_snapshot: otTermsSnapshot,
             };
@@ -157,7 +165,10 @@ export async function POST(request: NextRequest) {
         }
 
         if (bookingsToInsert.length === 0) {
-            return NextResponse.json({ error: "No valid bookings could be created." }, { status: 400 });
+            const reason = skippedWorkers.length > 0 
+                ? ` The following workers are not associated with an active lender company: ${skippedWorkers.join(', ')}`
+                : " No valid bookings could be created.";
+            return NextResponse.json({ error: reason }, { status: 400 });
         }
 
         // 4. Get Borrower's Stripe Customer ID
@@ -189,8 +200,8 @@ export async function POST(request: NextRequest) {
             b.stripe_payment_intent_id = paymentIntent.id;
         });
 
-        // 7. Insert Bookings
-        const { error: insertError } = await supabase
+        // 6. Insert Bookings
+        const { error: insertError } = await adminSupabase
             .from('bookings')
             .insert(bookingsToInsert);
 

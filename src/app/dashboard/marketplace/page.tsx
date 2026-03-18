@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import useSWR from "swr";
 import { useDebounce } from "@/lib/hooks/use-debounce";
 import { fetcher } from "@/lib/swr-fetcher";
@@ -23,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { ViewReviewsDialog } from "@/components/workers/view-reviews-dialog";
+import { DatePicker } from "@/components/ui/date-picker";
 
 type SavedSearch = {
     id: string;
@@ -50,15 +52,15 @@ interface WorkerData {
     distance?: number | null;
     average_rating?: string | null;
     review_count?: number;
+    start_date?: string | null;
+    end_date?: string | null;
+    blocked_dates?: string[] | null;
 }
 
-interface WorkOrder {
-    id: string;
-    role: string;
-}
 
 export default function MarketplacePage() {
     const { toast } = useToast();
+    const router = useRouter();
     const [searchTerm, setSearchTerm] = useState("");
     const debouncedSearchTerm = useDebounce(searchTerm, 500);
     const [selectedTrade, setSelectedTrade] = useState("All");
@@ -74,6 +76,12 @@ export default function MarketplacePage() {
     const [alertPref, setAlertPref] = useState("daily");
     const [isSaving, setIsSaving] = useState(false);
     const [shiftHours, setShiftHours] = useState("Any");
+
+    // Booking Date Selection State
+    const [workerToBook, setWorkerToBook] = useState<WorkerData | null>(null);
+    const [bookingStartDate, setBookingStartDate] = useState<Date>(new Date());
+    const [bookingEndDate, setBookingEndDate] = useState<Date>(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000));
+
 
     // Build SWR key from search params
     const params = new URLSearchParams();
@@ -102,31 +110,27 @@ export default function MarketplacePage() {
     const companyProjects = projectsData || [];
 
     const workers: WorkerData[] = searchData?.workers || [];
-    const workOrders: WorkOrder[] = searchData?.work_orders || [];
 
     const handleSearch = (e: React.FormEvent) => {
         e.preventDefault();
         // SWR auto-refetches when searchTerm/selectedTrade change the key
     };
 
-    const handleAddToCart = async (worker: WorkerData) => {
-        if (workOrders.length === 0) {
-            toast({
-                title: "No Work Orders",
-                description: "Create a work order under a project first before adding workers.",
-                variant: "destructive",
-            });
-            return;
-        }
+    const handleAddToCartClick = (worker: WorkerData) => {
+        setWorkerToBook(worker);
+        setBookingStartDate(new Date());
+        setBookingEndDate(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000));
+    };
 
-        setAddingToCart(worker.user_id);
+    const confirmAddToCart = async () => {
+        if (!workerToBook || !bookingStartDate || !bookingEndDate) return;
+        setAddingToCart(workerToBook.user_id);
         try {
             const payload = {
-                work_order_id: workOrders[0].id,
-                worker_id: worker.user_id,
-                hourly_rate: worker.hourly_rate,
-                start_date: new Date().toISOString(),
-                end_date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+                worker_id: workerToBook.user_id,
+                hourly_rate: workerToBook.hourly_rate,
+                start_date: bookingStartDate.toISOString(),
+                end_date: bookingEndDate.toISOString(),
             };
 
             const res = await fetch("/api/cart", {
@@ -144,9 +148,10 @@ export default function MarketplacePage() {
 
             toast({
                 title: "Added to cart",
-                description: `${worker.user?.full_name} has been added to your cart.`,
+                description: `${workerToBook.user?.full_name} has been added to your cart.`,
                 variant: "success",
             });
+            setWorkerToBook(null);
         } catch (f) {
             toast({
                 title: "Error",
@@ -243,6 +248,7 @@ export default function MarketplacePage() {
                     workerName={reviewTarget.user?.full_name || "Unknown Worker"}
                 />
             )}
+
 
             {/* Tabs */}
             <div className="flex border-b border-gray-200 gap-6">
@@ -523,7 +529,7 @@ export default function MarketplacePage() {
                                                 variant="outline"
                                                 size="sm"
                                                 className="text-blue-900 border-blue-200 hover:bg-blue-50 cursor-pointer"
-                                                onClick={() => handleAddToCart(worker)}
+                                                onClick={() => handleAddToCartClick(worker)}
                                                 disabled={addingToCart === worker.user_id || isInCart}
                                             >
                                                 {addingToCart === worker.user_id ? (
@@ -613,6 +619,90 @@ export default function MarketplacePage() {
                     </div>
                 </div>
             )}
+            {/* Booking Date Selection Modal */}
+            <Dialog open={!!workerToBook} onOpenChange={(open) => !open && setWorkerToBook(null)}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Select Booking Dates</DialogTitle>
+                        <DialogDescription>
+                            Please select the expected start and end dates for {workerToBook?.user?.full_name}.
+                        </DialogDescription>
+                    </DialogHeader>
+                    
+                    <div className="space-y-4 py-4">
+                        {(() => {
+                            const disabledDays: any[] = [];
+                            if (workerToBook?.start_date) {
+                                disabledDays.push({ before: new Date(workerToBook.start_date) });
+                            }
+                            if (workerToBook?.end_date) {
+                                disabledDays.push({ after: new Date(workerToBook.end_date) });
+                            }
+                            if (workerToBook?.blocked_dates && Array.isArray(workerToBook.blocked_dates)) {
+                                workerToBook.blocked_dates.forEach(d => {
+                                    disabledDays.push(new Date(d));
+                                });
+                            }
+
+                            const isDateAvailable = (date: Date) => {
+                                if (!workerToBook) return false;
+                                
+                                // Normalize date to local midnight for comparison
+                                const d = new Date(date);
+                                d.setHours(0, 0, 0, 0);
+                                
+                                const start = workerToBook.start_date ? new Date(workerToBook.start_date) : null;
+                                if (start) start.setHours(0, 0, 0, 0);
+                                
+                                const end = workerToBook.end_date ? new Date(workerToBook.end_date) : null;
+                                if (end) end.setHours(0, 0, 0, 0);
+
+                                if (start && d < start) return false;
+                                if (end && d > end) return false;
+
+                                if (workerToBook.blocked_dates && Array.isArray(workerToBook.blocked_dates)) {
+                                    const dateStr = d.toLocaleDateString('en-CA'); // 'YYYY-MM-DD'
+                                    if (workerToBook.blocked_dates.includes(dateStr)) return false;
+                                }
+                                return true;
+                            };
+
+                            return (
+                                <>
+                                    <div className="space-y-2">
+                                        <Label>Start Date</Label>
+                                        <DatePicker 
+                                            value={bookingStartDate} 
+                                            onChange={(date) => date && setBookingStartDate(date)} 
+                                            disabled={disabledDays}
+                                            modifiers={{ available: isDateAvailable }}
+                                        />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label>End Date</Label>
+                                        <DatePicker 
+                                            value={bookingEndDate} 
+                                            onChange={(date) => date && setBookingEndDate(date)} 
+                                            disabled={disabledDays}
+                                            modifiers={{ available: isDateAvailable }}
+                                        />
+                                    </div>
+                                </>
+                            );
+                        })()}
+                    </div>
+                    
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setWorkerToBook(null)}>
+                            Cancel
+                        </Button>
+                        <Button onClick={confirmAddToCart} disabled={!!addingToCart}>
+                            {addingToCart ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                            Confirm & Add to Cart
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }

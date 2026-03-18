@@ -61,16 +61,10 @@ export async function POST(request: NextRequest) {
         }
     }
 
-    // Deactivate all existing records first for this worker
-    await supabase
-        .from("worker_availability")
-        .update({ is_active: false })
-        .eq("worker_id", targetWorkerId);
-
-    // Insert new availability record
+    // Upsert availability record (handles update if record already exists for this unique worker/company pair)
     const { data, error } = await supabase
         .from("worker_availability")
-        .insert({
+        .upsert({
             worker_id: targetWorkerId,
             company_id: member.company_id,
             availability_mode: availability_mode || "available",
@@ -80,6 +74,9 @@ export async function POST(request: NextRequest) {
             recall_notice_days: recall_notice_days || 7,
             minimum_shift_length_hours: minimum_shift_length_hours || 4,
             is_active: true,
+            updated_at: new Date().toISOString()
+        }, {
+            onConflict: 'worker_id,company_id'
         })
         .select()
         .single();

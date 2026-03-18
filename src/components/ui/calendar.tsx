@@ -7,46 +7,64 @@ import { DayPicker } from "react-day-picker"
 import { cn } from "@/lib/utils"
 import { buttonVariants } from "@/components/ui/button"
 
-export type CalendarProps = React.ComponentProps<typeof DayPicker>
+export type CalendarProps = React.ComponentProps<typeof DayPicker> & {
+    modifiers?: Record<string, (date: Date) => boolean>;
+    modifiersStyles?: Record<string, React.CSSProperties>;
+}
 
 function Calendar({
     className,
     classNames,
     showOutsideDays = true,
+    modifiers,
+    modifiersStyles,
     ...props
 }: CalendarProps) {
     return (
         <DayPicker
             showOutsideDays={showOutsideDays}
             className={cn("p-3", className)}
+            modifiers={{
+                available: [], // Placeholder to allow CSS-based styling via classNames if needed, or we use modifiersStyles
+                ...modifiers
+            }}
+            modifiersStyles={{
+                available: {
+                    backgroundColor: "#f0fdf4", // bg-green-50
+                    color: "#15803d", // text-green-700
+                    fontWeight: "600",
+                    borderRadius: "6px"
+                },
+                ...modifiersStyles
+            }}
             classNames={{
                 months: "flex flex-col sm:flex-row space-y-4 sm:space-x-4 sm:space-y-0",
                 month: "space-y-4 w-full",
                 month_caption: "flex justify-center mb-4 relative items-center",
                 caption_label: "text-sm font-medium inline-flex items-center gap-1",
-                nav: "flex items-center justify-between absolute inset-x-0 top-0 bottom-0 z-20 px-1 pointer-events-none",
+                nav: "flex items-center absolute inset-x-0 top-3 z-20 px-4 pointer-events-none justify-between",
                 button_previous: cn(
                     buttonVariants({ variant: "ghost" }),
-                    "h-8 w-8 bg-transparent p-0 opacity-70 hover:opacity-100 pointer-events-auto"
+                    "h-7 w-7 bg-transparent p-0 opacity-70 hover:opacity-100 pointer-events-auto"
                 ),
                 button_next: cn(
                     buttonVariants({ variant: "ghost" }),
-                    "h-8 w-8 bg-transparent p-0 opacity-70 hover:opacity-100 pointer-events-auto"
+                    "h-7 w-7 bg-transparent p-0 opacity-70 hover:opacity-100 pointer-events-auto"
                 ),
                 month_grid: "w-full border-collapse space-y-1",
                 weekdays: "flex border-b border-neutral-200 pb-2 mb-2",
                 weekday:
                     "text-neutral-500 rounded-md w-9 font-normal text-[0.8rem] dark:text-neutral-400 flex-1 text-center",
                 week: "flex w-full mt-2 justify-between",
-                day: "h-9 w-9 text-center text-sm p-0 relative [&:has([aria-selected].day-range-end)]:rounded-r-md [&:has([aria-selected].day-outside)]:bg-neutral-100/50 [&:has([aria-selected])]:bg-neutral-100 first:[&:has([aria-selected])]:rounded-l-md last:[&:has([aria-selected])]:rounded-r-md focus-within:relative focus-within:z-20 dark:[&:has([aria-selected].day-outside)]:bg-neutral-800/50 dark:[&:has([aria-selected])]:bg-neutral-800",
+                day: "h-9 w-9 text-center text-sm p-0 relative [&:has([aria-selected].day-range-end)]:rounded-r-md focus-within:relative focus-within:z-20",
                 day_button: cn(
                     buttonVariants({ variant: "ghost" }),
-                    "h-9 w-9 p-0 font-normal rounded-full hover:bg-neutral-100 aria-selected:opacity-100"
+                    "h-9 w-9 p-0 font-semibold rounded-md hover:bg-blue-50 hover:text-blue-900 [&[aria-selected]]:hover:!bg-blue-900 [&[aria-selected]]:!text-white [&[aria-selected]]:hover:!text-white transition-colors"
                 ),
                 range_end: "day-range-end",
                 selected:
-                    "bg-[#0b3366] text-white hover:bg-[#0b3366] hover:text-white focus:bg-[#0b3366] focus:text-white shadow-md dark:bg-blue-600 dark:text-white",
-                today: "bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-neutral-50",
+                    "!bg-blue-900 !text-white !font-bold rounded-md shadow-md",
+                today: "text-blue-600 font-bold ring-2 ring-blue-600 ring-offset-2 ring-inset",
                 outside:
                     "day-outside text-neutral-400 opacity-50 aria-selected:bg-neutral-100/50 aria-selected:text-neutral-500 aria-selected:opacity-30 dark:text-neutral-400 dark:aria-selected:bg-neutral-800/50",
                 disabled: "text-neutral-500 opacity-50 dark:text-neutral-400",

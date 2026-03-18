@@ -18,6 +18,9 @@ export interface DatePickerProps {
     className?: string;
     fromYear?: number;
     toYear?: number;
+    disabled?: import("react-day-picker").Matcher | import("react-day-picker").Matcher[];
+    modifiers?: Record<string, any>;
+    modifiersStyles?: Record<string, React.CSSProperties>;
 }
 
 export function DatePicker({
@@ -26,7 +29,10 @@ export function DatePicker({
     placeholder = "Pick a date",
     className,
     fromYear,
-    toYear
+    toYear,
+    disabled,
+    modifiers,
+    modifiersStyles
 }: DatePickerProps) {
     const defaultFromYear = new Date().getFullYear() - 100;
     const defaultToYear = new Date().getFullYear() + 20;
@@ -55,6 +61,9 @@ export function DatePicker({
                     captionLayout="dropdown"
                     fromYear={fromYear ?? defaultFromYear}
                     toYear={toYear ?? defaultToYear}
+                    disabled={disabled}
+                    modifiers={modifiers}
+                    modifiersStyles={modifiersStyles}
                 />
             </PopoverContent>
         </Popover>
