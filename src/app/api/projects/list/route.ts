@@ -14,7 +14,7 @@ export async function GET(request: NextRequest) {
 
     const { data, error } = await supabase
         .from('projects')
-        .select('id, name, lat, lng, daily_start_time')
+        .select('id, name, address, lat, lng, daily_start_time')
         .eq('company_id', companyId)
         .order('created_at', { ascending: false });
 
