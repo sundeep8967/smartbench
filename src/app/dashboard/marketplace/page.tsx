@@ -52,6 +52,9 @@ interface WorkerData {
     distance?: number | null;
     average_rating?: string | null;
     review_count?: number;
+    start_date?: string | null;
+    end_date?: string | null;
+    blocked_dates?: string[] | null;
 }
 
 
@@ -627,20 +630,66 @@ export default function MarketplacePage() {
                     </DialogHeader>
                     
                     <div className="space-y-4 py-4">
-                        <div className="space-y-2">
-                            <Label>Start Date</Label>
-                            <DatePicker 
-                                value={bookingStartDate} 
-                                onChange={(date) => date && setBookingStartDate(date)} 
-                            />
-                        </div>
-                        <div className="space-y-2">
-                            <Label>End Date</Label>
-                            <DatePicker 
-                                value={bookingEndDate} 
-                                onChange={(date) => date && setBookingEndDate(date)} 
-                            />
-                        </div>
+                        {(() => {
+                            const disabledDays: any[] = [];
+                            if (workerToBook?.start_date) {
+                                disabledDays.push({ before: new Date(workerToBook.start_date) });
+                            }
+                            if (workerToBook?.end_date) {
+                                disabledDays.push({ after: new Date(workerToBook.end_date) });
+                            }
+                            if (workerToBook?.blocked_dates && Array.isArray(workerToBook.blocked_dates)) {
+                                workerToBook.blocked_dates.forEach(d => {
+                                    disabledDays.push(new Date(d));
+                                });
+                            }
+
+                            const isDateAvailable = (date: Date) => {
+                                if (!workerToBook) return false;
+                                
+                                // Normalize date to local midnight for comparison
+                                const d = new Date(date);
+                                d.setHours(0, 0, 0, 0);
+                                
+                                const start = workerToBook.start_date ? new Date(workerToBook.start_date) : null;
+                                if (start) start.setHours(0, 0, 0, 0);
+                                
+                                const end = workerToBook.end_date ? new Date(workerToBook.end_date) : null;
+                                if (end) end.setHours(0, 0, 0, 0);
+
+                                if (start && d < start) return false;
+                                if (end && d > end) return false;
+
+                                if (workerToBook.blocked_dates && Array.isArray(workerToBook.blocked_dates)) {
+                                    const dateStr = d.toLocaleDateString('en-CA'); // 'YYYY-MM-DD'
+                                    if (workerToBook.blocked_dates.includes(dateStr)) return false;
+                                }
+                                return true;
+                            };
+
+                            return (
+                                <>
+                                    <div className="space-y-2">
+                                        <Label>Start Date</Label>
+                                        <DatePicker 
+                                            value={bookingStartDate} 
+                                            onChange={(date) => date && setBookingStartDate(date)} 
+                                            disabled={disabledDays}
+                                            modifiers={{ available: isDateAvailable }}
+                                        />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label>End Date</Label>
+                                        <DatePicker 
+                                            value={bookingEndDate} 
+                                            onChange={(date) => date && setBookingEndDate(date)} 
+                                            disabled={disabledDays}
+                                            modifiers={{ available: isDateAvailable }}
+                                        />
+                                    </div>
+                                </>
+                            );
+                        })()}
                     </div>
                     
                     <DialogFooter>

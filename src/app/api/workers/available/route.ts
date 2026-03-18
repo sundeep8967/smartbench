@@ -44,6 +44,9 @@ export async function GET(request: NextRequest) {
             worker_id, 
             minimum_shift_length_hours, 
             company_id,
+            start_date,
+            end_date,
+            blocked_dates,
             companies!inner(is_shadow_banned)
         `)
         .eq('is_active', true)
@@ -51,8 +54,14 @@ export async function GET(request: NextRequest) {
         .neq('company_id', member.company_id);
 
     // Build maps: worker_id -> minimum_shift_length_hours & worker_id -> lender_company_id
-    const availabilityMap = new Map<string, { min_shift: number | null; company_id: string }>(
-        (availabilityRecords || []).map((a: any) => [a.worker_id, { min_shift: a.minimum_shift_length_hours, company_id: a.company_id }])
+    const availabilityMap = new Map<string, { min_shift: number | null; company_id: string; start_date: string | null; end_date: string | null; blocked_dates: string[] | null }>(
+        (availabilityRecords || []).map((a: any) => [a.worker_id, { 
+            min_shift: a.minimum_shift_length_hours, 
+            company_id: a.company_id,
+            start_date: a.start_date,
+            end_date: a.end_date,
+            blocked_dates: a.blocked_dates
+        }])
     );
 
     // Only worker IDs that are actively listed
@@ -231,6 +240,9 @@ export async function GET(request: NextRequest) {
             overtime_rate: rate?.overtime_rate || null,
             minimum_shift_length_hours: avail?.min_shift ?? null,
             lender_company_id: avail?.company_id ?? null,
+            start_date: avail?.start_date ?? null,
+            end_date: avail?.end_date ?? null,
+            blocked_dates: avail?.blocked_dates ?? null,
             on_time_pct: onTimePctMap.get(w.user_id) ?? null,
             fulfillment_score: companyMetrics?.fulfillment_score ?? null,
             reliable_partner: companyMetrics?.reliable_partner ?? false,

@@ -42,6 +42,20 @@ function CheckoutContent() {
                 if (data.length > 0 && data[0].project_id) {
                     setSelectedProjectId(data[0].project_id);
                 }
+
+                // Automatically set booking type based on duration
+                if (data.length > 0 && data[0].start_date && data[0].end_date) {
+                    const start = new Date(data[0].start_date);
+                    const end = new Date(data[0].end_date);
+                    const diffTime = Math.abs(end.getTime() - start.getTime());
+                    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+                    
+                    if (diffDays >= 28) {
+                        setBookingType('Long-Term');
+                    } else {
+                        setBookingType('Short-Term');
+                    }
+                }
                 
                 if (data.length > 0) {
                     // Fetch projects using the borrower_company_id of the first cart item
@@ -257,39 +271,33 @@ function CheckoutContent() {
                         </div>
                     </Card>
 
-                    {/* Booking Type Selection */}
+                    {/* Booking Type (Automated) */}
                     <Card className="p-6 border-gray-200 shadow-sm">
                         <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center">
                             <span className="h-6 w-6 rounded-full bg-blue-100 text-blue-900 flex items-center justify-center text-xs mr-2">2</span>
-                            Booking Type
+                            Booking Terms
                         </h2>
                         <div className="space-y-4">
                             <p className="text-sm text-gray-600 mb-4">
-                                Select the expected duration for this booking. This helps set the correct terms and conditions.
+                                Your booking terms have been automatically determined based on the duration of your selected dates.
                             </p>
 
-                            <RadioGroup value={bookingType} onValueChange={setBookingType} className="space-y-3">
-                                <div className={`flex items-start space-x-3 rounded-lg border p-4 cursor-pointer transition-colors ${bookingType === 'Short-Term' ? 'border-blue-600 bg-blue-50/50' : 'border-gray-200 bg-white hover:bg-gray-50'}`} onClick={() => setBookingType('Short-Term')}>
-                                    <RadioGroupItem value="Short-Term" id="short-term" className="mt-1" />
-                                    <div className="flex flex-col">
-                                        <Label htmlFor="short-term" className="font-semibold cursor-pointer text-gray-900 flex items-center">
-                                            <Calendar size={16} className="mr-2 text-blue-600" />
-                                            Short-Term (1 - 4 Weeks)
-                                        </Label>
-                                        <p className="text-xs text-gray-500 mt-1 cursor-pointer">Ideal for quick projects, fill-ins, or temporary surges in volume.</p>
-                                    </div>
+                            <div className="flex items-center gap-4 p-4 rounded-lg border border-blue-100 bg-blue-50/30">
+                                <div className="h-10 w-10 flex items-center justify-center rounded-full bg-blue-100 text-blue-900">
+                                    {bookingType === 'Long-Term' ? <Briefcase size={20} /> : <Calendar size={20} />}
                                 </div>
-                                <div className={`flex items-start space-x-3 rounded-lg border p-4 cursor-pointer transition-colors ${bookingType === 'Long-Term' ? 'border-blue-600 bg-blue-50/50' : 'border-gray-200 bg-white hover:bg-gray-50'}`} onClick={() => setBookingType('Long-Term')}>
-                                    <RadioGroupItem value="Long-Term" id="long-term" className="mt-1" />
-                                    <div className="flex flex-col">
-                                        <Label htmlFor="long-term" className="font-semibold cursor-pointer text-gray-900 flex items-center">
-                                            <Briefcase size={16} className="mr-2 text-blue-600" />
-                                            Long-Term (4+ Weeks)
-                                        </Label>
-                                        <p className="text-xs text-gray-500 mt-1 cursor-pointer">Best for extended projects or semi-permanent placements.</p>
-                                    </div>
+                                <div>
+                                    <h4 className="font-bold text-blue-900">{bookingType} Contract</h4>
+                                    <p className="text-xs text-blue-600">
+                                        {bookingType === 'Long-Term' 
+                                            ? "Extended engagement (4+ weeks) with semi-permanent placement terms." 
+                                            : "Short-term engagement (< 4 weeks) for temporary surges or quick projects."}
+                                    </p>
                                 </div>
-                            </RadioGroup>
+                                <div className="ml-auto">
+                                    <span className="text-[10px] font-bold uppercase tracking-wider bg-blue-600 text-white px-2 py-1 rounded">Auto-Assigned</span>
+                                </div>
+                            </div>
                         </div>
                     </Card>
 
