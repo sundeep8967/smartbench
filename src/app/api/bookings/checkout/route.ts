@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { calculateServiceFee } from "@/lib/services/billing";
 import { assertCanBook } from "@/lib/services/subscription";
+import { sendBookingApprovalRequestEmail } from "@/lib/services/mail";
 import Stripe from "stripe";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
@@ -30,6 +31,7 @@ export async function POST(request: NextRequest) {
         .select(`
             company_id,
             company:companies(
+                name,
                 ot_rate_type,
                 ot_rule_daily,
                 ot_rule_weekend,
@@ -81,12 +83,13 @@ export async function POST(request: NextRequest) {
         const workerCompanyMap = new Map();
         workerMemberships?.forEach(m => workerCompanyMap.set(m.user_id, m.company_id));
 
-        // Fetch Insurance Policies for all Lender Companies
+        // Fetch Insurance Policies for Borrower and all Lender Companies
         const lenderCompanyIds = Array.from(new Set(workerMemberships?.map(m => m.company_id) || []));
+        const allCompaniesToCheck = [...lenderCompanyIds, member.company_id];
         const { data: insurancePolicies, error: insError } = await adminSupabase
             .from('insurance_policies')
             .select('*')
-            .in('company_id', lenderCompanyIds)
+            .in('company_id', allCompaniesToCheck)
             .eq('is_active', true);
 
         if (insError) throw insError;
@@ -104,15 +107,18 @@ export async function POST(request: NextRequest) {
         const requiredValidUntil = new Date(maxEndDate);
         requiredValidUntil.setDate(requiredValidUntil.getDate() + 3);
 
-        // Validate Insurance
-        for (const lenderId of lenderCompanyIds) {
-            const policies = insurancePolicies?.filter(p => p.company_id === lenderId) || [];
+        // Validate Insurance for Borrower and Lenders
+        for (const companyId of allCompaniesToCheck) {
+            const policies = insurancePolicies?.filter(p => p.company_id === companyId) || [];
             const hasGL = policies.some(p => p.insurance_type === 'General_Liability' && new Date(p.expiration_date) > requiredValidUntil);
-            const hasWC = policies.some(p => p.insurance_type === 'Workers_Compensation' && new Date(p.expiration_date) > requiredValidUntil);
+            const hasWC = policies.some(p => p.insurance_type === 'Workers_Compensation' && (p.is_self_certified_by_lender || new Date(p.expiration_date) > requiredValidUntil));
 
             if (!hasGL || !hasWC) {
+                const isBorrower = companyId === member.company_id;
                 return NextResponse.json({
-                    error: `One or more workers belong to a company that lacks active GL or WC insurance policies valid through ${requiredValidUntil.toLocaleDateString()}. Booking blocked.`
+                    error: isBorrower 
+                        ? `Your company must have active General Liability and Workers' Compensation (or exemption) insurance policies to book workers. Please update your insurance settings.`
+                        : `One or more workers belong to a lending company that lacks active insurance policies valid through the booking period. Booking blocked.`
                 }, { status: 400 });
             }
         }
@@ -151,7 +157,7 @@ export async function POST(request: NextRequest) {
                 lender_company_id: lenderCompanyId,
                 start_date: item.start_date,
                 end_date: item.end_date,
-                status: 'Confirmed',
+                status: 'Pending',
                 payment_type: 'Credit Card',
                 currency_code: 'USD',
                 total_amount: fees.totalAmount,
@@ -215,6 +221,40 @@ export async function POST(request: NextRequest) {
 
         if (clearError) {
             console.error("Failed to clear cart after booking:", clearError);
+        }
+
+        // 9. Notify Lender Admins
+        try {
+            const borrowerName = (member as any).company?.name || 'A company';
+            const { data: lenderAdmins } = await adminSupabase
+                .from('company_members')
+                .select(`
+                    company_id,
+                    roles,
+                    user:users!user_id(email, full_name)
+                `)
+                .in('company_id', lenderCompanyIds)
+                .eq('status', 'Active');
+
+            for (const lenderId of lenderCompanyIds) {
+                const lenderBookings = bookingsToInsert.filter(b => b.lender_company_id === lenderId);
+                if (lenderBookings.length === 0) continue;
+                
+                const admins = lenderAdmins?.filter(a => a.company_id === lenderId && (a.roles as string[])?.includes('Admin')) || [];
+                for (const admin of admins) {
+                    const adminUser = (admin as any).user;
+                    if (adminUser?.email) {
+                        await sendBookingApprovalRequestEmail({
+                            adminEmail: adminUser.email,
+                            adminName: adminUser.full_name || 'Admin',
+                            borrowerCompanyName: borrowerName,
+                            workerCount: lenderBookings.length,
+                        });
+                    }
+                }
+            }
+        } catch (emailErr) {
+            console.error("Failed to send lender approval emails:", emailErr);
         }
 
         return NextResponse.json({ success: true, count: bookingsToInsert.length });

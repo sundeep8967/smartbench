@@ -36,6 +36,28 @@ export async function GET(request: NextRequest) {
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
+    if (cartItems && cartItems.length > 0) {
+        const workerIds = cartItems.map(item => item.worker_id);
+        const { data: currentRates } = await supabase
+            .from('worker_rates')
+            .select('worker_id, hourly_rate')
+            .in('worker_id', workerIds);
+
+        const ratesMap = new Map((currentRates || []).map(r => [r.worker_id, r.hourly_rate]));
+
+        for (const item of cartItems) {
+            const currentRate = ratesMap.get(item.worker_id);
+            if (currentRate !== undefined && currentRate !== item.hourly_rate) {
+                item.hourly_rate = currentRate;
+                // Update DB silently in background to keep checkout accurate
+                supabase.from('cart_items')
+                    .update({ hourly_rate: currentRate })
+                    .eq('id', item.id)
+                    .then();
+            }
+        }
+    }
+
     return NextResponse.json(cartItems);
 }
 

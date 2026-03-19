@@ -293,3 +293,37 @@ export async function sendVerifyTimesheetEmail(params: {
     html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;"><div style="background:${isUrgent ? '#dc2626' : '#1e3a5f'};padding:28px;border-radius:12px 12px 0 0;"><h1 style="color:white;margin:0;">${isUrgent ? 'Urgent: Verify Now' : 'Timesheet Verification'}</h1><p style="color:rgba(255,255,255,0.85);margin:6px 0 0;font-size:14px;">${isUrgent ? 'Auto-approval in 1 hour' : 'Review required'}</p></div><div style="padding:28px;border:1px solid #e2e8f0;border-top:0;border-radius:0 0 12px 12px;"><p>Hi <strong>${params.supervisorName}</strong>,</p><p>${isUrgent ? 'This timesheet will be <strong>automatically approved in 1 hour</strong>.' : 'A timesheet is awaiting your verification.'}</p><p><strong>Worker:</strong> ${params.workerName}<br><strong>Project:</strong> ${params.projectName}<br><strong>In:</strong> ${params.clockIn}<br><strong>Out:</strong> ${params.clockOut}</p><a href="${siteUrl}/dashboard/timesheets" style="background:${isUrgent ? '#dc2626' : '#1e3a5f'};color:white;padding:12px 28px;text-decoration:none;border-radius:6px;font-weight:bold;display:inline-block;margin-top:16px;">${isUrgent ? 'Verify Now' : 'Go to Timesheets'}</a></div></div>`,
   }).catch((err: any) => console.error('Timesheet verify error:', err));
 }
+
+/** Notify Lender Admin that a new booking requires their approval */
+export async function sendBookingApprovalRequestEmail(params: {
+  adminEmail: string;
+  adminName: string;
+  borrowerCompanyName: string;
+  workerCount: number;
+}) {
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://smartbench.app';
+  const subject = `Action Required: New Booking Request from ${params.borrowerCompanyName}`;
+
+  if (!process.env.SENDGRID_API_KEY || !process.env.SENDGRID_FROM_EMAIL) {
+    console.log(`[Mock Booking Approval Request] To: ${params.adminEmail}`);
+    return;
+  }
+  sgMail.setApiKey(process.env.SENDGRID_API_KEY);
+  await sgMail.send({
+    to: params.adminEmail,
+    from: process.env.SENDGRID_FROM_EMAIL,
+    subject,
+    html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+      <div style="background:#1e3a5f;padding:28px;border-radius:12px 12px 0 0;">
+        <h1 style="color:white;margin:0;">Booking Approval Required</h1>
+      </div>
+      <div style="padding:28px;border:1px solid #e2e8f0;border-top:0;border-radius:0 0 12px 12px;">
+        <p>Hi <strong>${params.adminName}</strong>,</p>
+        <p><strong>${params.borrowerCompanyName}</strong> has requested to book ${params.workerCount} of your worker(s).</p>
+        <p>The booking is currently <strong>Pending</strong>. You need to review their details (including their insurance policies) and approve or reject the booking.</p>
+        <p>Please log in to your dashboard to take action. If approved, the payment will be captured and the booking confirmed.</p>
+        <a href="${siteUrl}/dashboard/bookings" style="background:#1e3a5f;color:white;padding:12px 28px;text-decoration:none;border-radius:6px;font-weight:bold;display:inline-block;margin-top:16px;">View Pending Bookings</a>
+      </div>
+    </div>`,
+  }).catch((err: any) => console.error('Booking approval email error:', err));
+}

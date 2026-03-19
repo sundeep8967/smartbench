@@ -4,20 +4,157 @@ import { useState, useEffect, Suspense } from "react";
 import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { CheckCircle2, ChevronLeft, Loader2, AlertCircle, Briefcase, Calendar } from "lucide-react";
+import {
+    CheckCircle2, ChevronLeft, Loader2, AlertCircle,
+    Briefcase, Calendar, ShieldCheck, FileText, ExternalLink, ShieldAlert
+} from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import { CartItem } from "@/types";
 import { CheckoutStripeProvider } from "@/components/checkout/stripe-checkout-form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
+// ─── Lender Insurance Review Panel ───────────────────────────────────────────
+function LenderInsuranceReview({
+    lenderInsurance,
+    approved,
+    onApprove,
+}: {
+    lenderInsurance: any[];
+    approved: boolean;
+    onApprove: (val: boolean) => void;
+}) {
+    const formatDate = (d: string) => new Date(d).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+
+    const isExpired = (d: string) => {
+        const exp = new Date(d);
+        const ninetyNineYear = new Date('2090-01-01');
+        return exp > ninetyNineYear ? false : exp < new Date();
+    };
+
+    const isExpiringSoon = (d: string) => {
+        const exp = new Date(d);
+        const ninetyNineYear = new Date('2090-01-01');
+        if (exp > ninetyNineYear) return false;
+        const thirtyDays = new Date();
+        thirtyDays.setDate(thirtyDays.getDate() + 30);
+        return exp < thirtyDays && exp >= new Date();
+    };
+
+    if (lenderInsurance.length === 0) {
+        return (
+            <div className="p-4 bg-red-50 border border-red-200 rounded-lg flex items-start gap-3">
+                <AlertCircle className="text-red-500 mt-0.5 shrink-0" size={18} />
+                <p className="text-sm text-red-700 font-medium">
+                    Could not load lender insurance documents. Please contact support if this persists.
+                </p>
+            </div>
+        );
+    }
+
+    return (
+        <div className="space-y-5">
+            <p className="text-sm text-gray-600">
+                Before completing your payment, you must review and confirm that you have seen the Lending Company's insurance credentials. This is a Trust & Confirm process.
+            </p>
+
+            {lenderInsurance.map((lender: any) => (
+                <div key={lender.company_id} className="border border-gray-200 rounded-lg overflow-hidden">
+                    <div className="bg-gray-50 px-4 py-3 border-b border-gray-200 flex items-center gap-2">
+                        <ShieldCheck size={16} className="text-blue-600" />
+                        <h4 className="font-semibold text-gray-900 text-sm">{lender.company_name}</h4>
+                    </div>
+
+                    {lender.policies.length === 0 ? (
+                        <div className="p-4">
+                            <div className="flex items-center gap-2 text-red-600">
+                                <ShieldAlert size={16} />
+                                <p className="text-sm font-medium">No active insurance policies found for this company.</p>
+                            </div>
+                        </div>
+                    ) : (
+                        <div className="divide-y divide-gray-100">
+                            {lender.policies.map((policy: any) => {
+                                const isSelfCertified = policy.is_self_certified_by_lender;
+                                const expired = !isSelfCertified && isExpired(policy.expiration_date);
+                                const expiringSoon = !isSelfCertified && isExpiringSoon(policy.expiration_date);
+
+                                return (
+                                    <div key={policy.id} className="p-4 space-y-2">
+                                        <div className="flex items-start justify-between gap-2">
+                                            <div className="flex items-center gap-2">
+                                                <FileText size={14} className="text-gray-400 shrink-0 mt-0.5" />
+                                                <span className="text-sm font-semibold text-gray-800">
+                                                    {policy.insurance_type === 'General_Liability'
+                                                        ? 'General Liability'
+                                                        : policy.insurance_type === 'Workers_Compensation'
+                                                        ? "Workers' Compensation"
+                                                        : policy.insurance_type}
+                                                </span>
+                                            </div>
+                                            {isSelfCertified ? (
+                                                <span className="text-[10px] font-bold uppercase tracking-wide bg-purple-100 text-purple-700 rounded px-2 py-0.5 shrink-0">Self-Attested</span>
+                                            ) : expired ? (
+                                                <span className="text-[10px] font-bold uppercase tracking-wide bg-red-100 text-red-700 rounded px-2 py-0.5 shrink-0">Expired</span>
+                                            ) : expiringSoon ? (
+                                                <span className="text-[10px] font-bold uppercase tracking-wide bg-yellow-100 text-yellow-700 rounded px-2 py-0.5 shrink-0">Expiring Soon</span>
+                                            ) : (
+                                                <span className="text-[10px] font-bold uppercase tracking-wide bg-green-100 text-green-700 rounded px-2 py-0.5 shrink-0">Active</span>
+                                            )}
+                                        </div>
+
+                                        {isSelfCertified ? (
+                                            <p className="text-xs text-gray-500 pl-5">
+                                                This company has self-attested that they qualify for a Workers' Compensation exemption in their state.
+                                            </p>
+                                        ) : (
+                                            <div className="pl-5 space-y-1">
+                                                <p className="text-xs text-gray-500">
+                                                    Expires: <span className={`font-medium ${expired ? 'text-red-600' : expiringSoon ? 'text-yellow-600' : 'text-gray-700'}`}>
+                                                        {formatDate(policy.expiration_date)}
+                                                    </span>
+                                                </p>
+                                                {policy.document_url && (
+                                                    <a
+                                                        href={policy.document_url}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="text-xs text-blue-600 hover:text-blue-800 flex items-center gap-1 underline"
+                                                    >
+                                                        <ExternalLink size={11} /> View Document
+                                                    </a>
+                                                )}
+                                            </div>
+                                        )}
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    )}
+                </div>
+            ))}
+
+            <div className="flex items-start gap-3 p-4 bg-blue-50 rounded-lg border border-blue-200 mt-2">
+                <Checkbox
+                    id="insurance-approval"
+                    checked={approved}
+                    onCheckedChange={(v) => onApprove(v as boolean)}
+                    className="mt-0.5"
+                />
+                <label htmlFor="insurance-approval" className="text-sm text-blue-900 font-medium cursor-pointer leading-snug">
+                    I confirm that I have reviewed the Lending Company's insurance credentials above and I approve them to proceed with this booking. I understand this is a Trust & Confirm policy.
+                </label>
+            </div>
+        </div>
+    );
+}
+
+// ─── Main Checkout Content ────────────────────────────────────────────────────
 function CheckoutContent() {
     const router = useRouter();
     const { toast } = useToast();
-    const [step, setStep] = useState(1);
+    const [step, setStep] = useState(1); // 1=Details, 2=Terms, 3=Insurance Review, 4=Payment, 5=Success
     const [loading, setLoading] = useState(true);
     const [processing, setProcessing] = useState(false);
     const [cartItems, setCartItems] = useState<CartItem[]>([]);
@@ -26,6 +163,11 @@ function CheckoutContent() {
     const [paymentMethodId, setPaymentMethodId] = useState<string | null>(null);
     const [bookingType, setBookingType] = useState('Short-Term');
     const [agreedToTerms, setAgreedToTerms] = useState(false);
+
+    // Insurance review state
+    const [lenderInsurance, setLenderInsurance] = useState<any[]>([]);
+    const [insuranceLoading, setInsuranceLoading] = useState(false);
+    const [insuranceApproved, setInsuranceApproved] = useState(false);
 
     useEffect(() => {
         fetchCart();
@@ -37,33 +179,23 @@ function CheckoutContent() {
             if (res.ok) {
                 const data = await res.json();
                 setCartItems(data);
-                
-                // If we have items with project_id, pre-select it
+
                 if (data.length > 0 && data[0].project_id) {
                     setSelectedProjectId(data[0].project_id);
                 }
 
-                // Automatically set booking type based on duration
                 if (data.length > 0 && data[0].start_date && data[0].end_date) {
                     const start = new Date(data[0].start_date);
                     const end = new Date(data[0].end_date);
-                    const diffTime = Math.abs(end.getTime() - start.getTime());
-                    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
-                    
-                    if (diffDays >= 28) {
-                        setBookingType('Long-Term');
-                    } else {
-                        setBookingType('Short-Term');
-                    }
+                    const diffDays = Math.ceil(Math.abs(end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+                    setBookingType(diffDays >= 28 ? 'Long-Term' : 'Short-Term');
                 }
-                
+
                 if (data.length > 0) {
-                    // Fetch projects using the borrower_company_id of the first cart item
                     fetchProjects((data[0] as any).borrower_company_id);
                 }
             }
         } catch (error) {
-            console.error("Failed to fetch cart", error);
             toast({ title: "Error", description: "Failed to load checkout details.", variant: "destructive" });
         } finally {
             setLoading(false);
@@ -82,19 +214,54 @@ function CheckoutContent() {
         }
     };
 
-    const handleConfirm = async () => {
+    const fetchLenderInsurance = async () => {
+        setInsuranceLoading(true);
+        try {
+            const res = await fetch("/api/cart/lender-insurance");
+            if (res.ok) {
+                const data = await res.json();
+                setLenderInsurance(data.lenderInsurance || []);
+            } else {
+                toast({ title: "Error", description: "Failed to load lender insurance documents.", variant: "destructive" });
+            }
+        } catch (err) {
+            toast({ title: "Error", description: "Failed to load lender insurance documents.", variant: "destructive" });
+        } finally {
+            setInsuranceLoading(false);
+        }
+    };
+
+    // Step navigation with validation
+    const proceedToInsuranceReview = () => {
         if (!selectedProjectId) {
             toast({ title: "Project Required", description: "Please select a project to proceed.", variant: "destructive" });
             return;
         }
+        fetchLenderInsurance();
+        setStep(3);
+    };
 
+    const proceedToPayment = () => {
+        if (!insuranceApproved) {
+            toast({ title: "Approval Required", description: "You must review and approve the Lender's insurance before proceeding.", variant: "destructive" });
+            return;
+        }
+        setStep(4);
+    };
+
+    const handleConfirm = async () => {
         if (!paymentMethodId) {
             toast({ title: "Payment Required", description: "Please save a payment method first.", variant: "destructive" });
             return;
         }
-        
+
         if (!agreedToTerms) {
             toast({ title: "Agreement Required", description: "Please agree to the Master Service Agreement and Privacy Policy.", variant: "destructive" });
+            return;
+        }
+
+        if (!insuranceApproved) {
+            toast({ title: "Insurance Approval Required", description: "You must approve the Lender's insurance.", variant: "destructive" });
             return;
         }
 
@@ -106,13 +273,9 @@ function CheckoutContent() {
                 body: JSON.stringify({ paymentMethodId, bookingType, projectId: selectedProjectId })
             });
             const data = await res.json();
+            if (!res.ok) throw new Error(data.error || "Checkout failed");
 
-            if (!res.ok) {
-                throw new Error(data.error || "Checkout failed");
-            }
-
-            setStep(3); // Success state
-            toast({ title: "Success", description: "Bookings confirmed!" });
+            setStep(5);
         } catch (error: any) {
             toast({ title: "Checkout Error", description: error.message, variant: "destructive" });
         } finally {
@@ -120,67 +283,31 @@ function CheckoutContent() {
         }
     };
 
-    // Calculate Totals
+    // Totals
     const totalWeeklyEst = cartItems.reduce((sum, item) => {
-        const start = new Date(item.start_date);
-        const end = new Date(item.end_date);
-        const diffTime = Math.abs(end.getTime() - start.getTime());
-        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
-        const hours = diffDays * 8;
-        return sum + (item.hourly_rate * 1.30 * hours);
+        const diffDays = Math.ceil(Math.abs(new Date(item.end_date).getTime() - new Date(item.start_date).getTime()) / (1000 * 60 * 60 * 24)) + 1;
+        return sum + (item.hourly_rate * 1.30 * diffDays * 8);
     }, 0);
 
     const serviceFeeEst = cartItems.reduce((sum, item) => {
-        const start = new Date(item.start_date);
-        const end = new Date(item.end_date);
-        const diffTime = Math.abs(end.getTime() - start.getTime());
-        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
-        const hours = diffDays * 8;
-        return sum + (item.hourly_rate * 0.30 * hours);
+        const diffDays = Math.ceil(Math.abs(new Date(item.end_date).getTime() - new Date(item.start_date).getTime()) / (1000 * 60 * 60 * 24)) + 1;
+        return sum + (item.hourly_rate * 0.30 * diffDays * 8);
     }, 0);
 
-    // Service Fee (Simplification: 30% overhead on top? Or included? 
-    // Billing service says: Service Fee is PART of total. 
-    // But UI usually shows "Total + Tax/Fee".
-    // Let's stick to the previous UI logic: "Service Fee (10%)" added on top for transparency, 
-    // even if backend logic is different. 
-    // Wait, the backend logic `calculateServiceFee` takes Total and SPLITS it.
-    // So `item.hourly_rate` is likely the "Client Bill Rate".
-    // So the Worker gets `Rate - Fee`.
-    // The UI previously showed: Rate, Est Hours, Service Fee (10%), Total. 
-    // That implies Rate + 10% = Total.
-    // Let's adjust to be consistent with `billing.ts`: 
-    // `billing.ts` says: `serviceFee = total * 0.30`. 
-    // That means the Rate IS the Total Bill Rate.
-    // So, we should show:
-    // Subtotal (Worker Pay + Margin): $X
-    // Service Fee (included in rate): $Y
-    // Total: $X (Same as Rate * Hours)
-    // OR, if we want to show a breakdown:
-    // "Total Estimated: $X"
-    // "Includes Service Fee: $Y"
-
-    // For this UI, let's keep it simple: Total = Rate * Hours.
-    // And mentions fees are included or calculated.
-
-
-    if (step === 3) {
+    // ── Step 5: Success ──
+    if (step === 5) {
         return (
             <div className="max-w-2xl mx-auto text-center space-y-6 pt-12">
                 <div className="h-20 w-20 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-6">
                     <CheckCircle2 size={40} />
                 </div>
-                <h1 className="text-3xl font-bold text-gray-900">Booking Confirmed!</h1>
+                <h1 className="text-3xl font-bold text-gray-900">Booking Submitted!</h1>
                 <p className="text-gray-600 max-w-md mx-auto">
-                    You have successfully booked your team. A confirmation email has been sent.
+                    Your booking is now <strong>Pending</strong> while the Lending Company reviews and approves your credentials. You will be notified once they confirm.
                 </p>
                 <div className="pt-8 flex gap-4 justify-center">
-                    <Button variant="outline" onClick={() => router.push('/dashboard/marketplace')}>
-                        Browse More Workers
-                    </Button>
-                    <Button className="bg-blue-900 hover:bg-blue-800 text-white" onClick={() => router.push('/dashboard/bookings')}>
-                        View My Bookings
-                    </Button>
+                    <Button variant="outline" onClick={() => router.push('/dashboard/marketplace')}>Browse More Workers</Button>
+                    <Button className="bg-blue-900 hover:bg-blue-800 text-white" onClick={() => router.push('/dashboard/bookings')}>View My Bookings</Button>
                 </div>
             </div>
         );
@@ -193,161 +320,208 @@ function CheckoutContent() {
             <div className="max-w-4xl mx-auto text-center pt-12 space-y-4">
                 <AlertCircle className="h-12 w-12 text-yellow-500 mx-auto" />
                 <h2 className="text-xl font-bold">Your cart is empty</h2>
-                <Button variant="outline" onClick={() => router.push('/dashboard/marketplace')}>
-                    Return to Marketplace
-                </Button>
+                <Button variant="outline" onClick={() => router.push('/dashboard/marketplace')}>Return to Marketplace</Button>
             </div>
         );
     }
 
+    // Step indicator config
+    const steps = [
+        { num: 1, label: "Project" },
+        { num: 2, label: "Terms" },
+        { num: 3, label: "Review Insurance" },
+        { num: 4, label: "Payment" },
+    ];
+
     return (
         <div className="max-w-4xl mx-auto space-y-6">
-            <button
-                onClick={() => router.back()}
-                className="flex items-center text-sm text-gray-500 hover:text-gray-900 transition-colors"
-            >
-                <ChevronLeft size={16} className="mr-1" />
-                Cancel & Return
+            <button onClick={() => step > 1 ? setStep(step - 1) : router.back()} className="flex items-center text-sm text-gray-500 hover:text-gray-900 transition-colors">
+                <ChevronLeft size={16} className="mr-1" /> {step > 1 ? "Back" : "Cancel & Return"}
             </button>
 
             <h1 className="text-2xl font-bold text-gray-900">Complete Your Booking</h1>
 
+            {/* Step Progress Bar */}
+            <div className="flex items-center gap-0 mb-6">
+                {steps.map((s, i) => (
+                    <div key={s.num} className="flex items-center flex-1">
+                        <div className={`flex items-center gap-2 shrink-0 ${step === s.num ? 'text-blue-700' : step > s.num ? 'text-green-600' : 'text-gray-400'}`}>
+                            <div className={`h-7 w-7 rounded-full flex items-center justify-center text-xs font-bold border-2 transition-all
+                                ${step === s.num ? 'border-blue-600 bg-blue-50 text-blue-700' :
+                                  step > s.num ? 'border-green-500 bg-green-50 text-green-600' :
+                                  'border-gray-300 bg-white text-gray-400'}`}>
+                                {step > s.num ? '✓' : s.num}
+                            </div>
+                            <span className="text-xs font-semibold hidden sm:inline whitespace-nowrap">{s.label}</span>
+                        </div>
+                        {i < steps.length - 1 && <div className={`flex-1 h-px mx-2 ${step > s.num ? 'bg-green-400' : 'bg-gray-200'}`} />}
+                    </div>
+                ))}
+            </div>
+
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                {/* Left Column - Forms */}
+                {/* Left Column */}
                 <div className="lg:col-span-2 space-y-8">
 
-                    {/* Project Details */}
-                    <Card className="p-6 border-gray-200 shadow-sm">
-                        <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center">
-                            <span className="h-6 w-6 rounded-full bg-blue-100 text-blue-900 flex items-center justify-center text-xs mr-2">1</span>
-                            Project Details
-                        </h2>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                                <Label>Select Project</Label>
-                                {projects.length === 0 ? (
-                                    <div className="p-3 bg-yellow-50 border border-yellow-200 rounded-md text-sm text-yellow-800 flex flex-col space-y-2">
-                                        <p className="font-medium flex items-center">
-                                            <AlertCircle className="w-4 h-4 mr-2" />
-                                            No projects available
-                                        </p>
-                                        <p className="text-xs">You must create a project before you can book workers.</p>
-                                        <Button 
-                                            variant="outline" 
-                                            size="sm" 
-                                            className="w-full bg-white hover:bg-yellow-100 text-yellow-900 border-yellow-300 mt-2"
-                                            onClick={() => router.push('/dashboard/projects')}
-                                        >
-                                            Create a Project
-                                        </Button>
+                    {/* ── STEP 1: Project Details ── */}
+                    {step === 1 && (
+                        <Card className="p-6 border-gray-200 shadow-sm">
+                            <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center">
+                                <span className="h-6 w-6 rounded-full bg-blue-100 text-blue-900 flex items-center justify-center text-xs mr-2">1</span>
+                                Project Details
+                            </h2>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                    <Label>Select Project</Label>
+                                    {projects.length === 0 ? (
+                                        <div className="p-3 bg-yellow-50 border border-yellow-200 rounded-md text-sm text-yellow-800 flex flex-col space-y-2">
+                                            <p className="font-medium flex items-center"><AlertCircle className="w-4 h-4 mr-2" />No projects available</p>
+                                            <p className="text-xs">You must create a project before you can book workers.</p>
+                                            <Button variant="outline" size="sm" className="w-full bg-white hover:bg-yellow-100 text-yellow-900 border-yellow-300 mt-2" onClick={() => router.push('/dashboard/projects')}>
+                                                Create a Project
+                                            </Button>
+                                        </div>
+                                    ) : (
+                                        <Select value={selectedProjectId} onValueChange={setSelectedProjectId}>
+                                            <SelectTrigger className="w-full bg-white"><SelectValue placeholder="Select a project" /></SelectTrigger>
+                                            <SelectContent>
+                                                {projects.map(proj => <SelectItem key={proj.id} value={proj.id}>{proj.name}</SelectItem>)}
+                                            </SelectContent>
+                                        </Select>
+                                    )}
+                                </div>
+                                <div className="space-y-2">
+                                    <Label>Duration</Label>
+                                    <div className="p-3 bg-gray-50 border border-gray-200 rounded-md text-sm font-medium text-gray-900">
+                                        {cartItems[0]?.start_date ? `${new Date(cartItems[0].start_date).toLocaleDateString()} - ${new Date(cartItems[0].end_date).toLocaleDateString()}` : 'Custom Dates'}
                                     </div>
-                                ) : (
-                                    <Select value={selectedProjectId} onValueChange={setSelectedProjectId}>
-                                        <SelectTrigger className="w-full bg-white">
-                                            <SelectValue placeholder="Select a project" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {projects.map((proj) => (
-                                                <SelectItem key={proj.id} value={proj.id}>
-                                                    {proj.name}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                )}
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="dates">Duration</Label>
-                                <div className="p-3 bg-gray-50 border border-gray-200 rounded-md text-sm font-medium text-gray-900">
-                                    {cartItems[0]?.start_date ? `${new Date(cartItems[0].start_date).toLocaleDateString()} - ${new Date(cartItems[0].end_date).toLocaleDateString()}` : 'Custom Dates'}
+                                </div>
+                                <div className="col-span-1 md:col-span-2 space-y-2">
+                                    <Label>Site Address</Label>
+                                    <div className="p-3 bg-gray-50 border border-gray-200 rounded-md text-sm text-gray-700">
+                                        {projects.find(p => p.id === selectedProjectId)?.address || "No address provided for selected project"}
+                                    </div>
                                 </div>
                             </div>
-                            <div className="col-span-1 md:col-span-2 space-y-2">
-                                <Label>Site Address</Label>
-                                <div className="p-3 bg-gray-50 border border-gray-200 rounded-md text-sm text-gray-700">
-                                    {projects.find(p => p.id === selectedProjectId)?.address || "No address provided for selected project"}
-                                </div>
+                            <div className="mt-6 flex justify-end">
+                                <Button className="bg-blue-900 hover:bg-blue-800 text-white" onClick={() => setStep(2)} disabled={!selectedProjectId}>
+                                    Next: Booking Terms →
+                                </Button>
                             </div>
-                        </div>
-                    </Card>
+                        </Card>
+                    )}
 
-                    {/* Booking Type (Automated) */}
-                    <Card className="p-6 border-gray-200 shadow-sm">
-                        <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center">
-                            <span className="h-6 w-6 rounded-full bg-blue-100 text-blue-900 flex items-center justify-center text-xs mr-2">2</span>
-                            Booking Terms
-                        </h2>
-                        <div className="space-y-4">
-                            <p className="text-sm text-gray-600 mb-4">
-                                Your booking terms have been automatically determined based on the duration of your selected dates.
-                            </p>
-
-                            <div className="flex items-center gap-4 p-4 rounded-lg border border-blue-100 bg-blue-50/30">
-                                <div className="h-10 w-10 flex items-center justify-center rounded-full bg-blue-100 text-blue-900">
-                                    {bookingType === 'Long-Term' ? <Briefcase size={20} /> : <Calendar size={20} />}
-                                </div>
-                                <div>
-                                    <h4 className="font-bold text-blue-900">{bookingType} Contract</h4>
-                                    <p className="text-xs text-blue-600">
-                                        {bookingType === 'Long-Term' 
-                                            ? "Extended engagement (4+ weeks) with semi-permanent placement terms." 
-                                            : "Short-term engagement (< 4 weeks) for temporary surges or quick projects."}
-                                    </p>
-                                </div>
-                                <div className="ml-auto">
-                                    <span className="text-[10px] font-bold uppercase tracking-wider bg-blue-600 text-white px-2 py-1 rounded">Auto-Assigned</span>
-                                </div>
-                            </div>
-                        </div>
-                    </Card>
-
-                    {/* Payment Method */}
-                    <Card className="p-6 border-gray-200 shadow-sm">
-                        <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center">
-                            <span className="h-6 w-6 rounded-full bg-blue-100 text-blue-900 flex items-center justify-center text-xs mr-2">3</span>
-                            Payment Method
-                        </h2>
-
-                        {paymentMethodId ? (
-                            <div className="bg-green-50 text-green-800 p-4 rounded-md border border-green-200 flex items-center">
-                                <CheckCircle2 className="h-5 w-5 mr-2" />
-                                Payment Method Saved Successfully. You can now confirm your booking.
-                            </div>
-                        ) : (
+                    {/* ── STEP 2: Booking Terms ── */}
+                    {step === 2 && (
+                        <Card className="p-6 border-gray-200 shadow-sm">
+                            <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center">
+                                <span className="h-6 w-6 rounded-full bg-blue-100 text-blue-900 flex items-center justify-center text-xs mr-2">2</span>
+                                Booking Terms
+                            </h2>
                             <div className="space-y-4">
-                                <p className="text-sm text-gray-600 mb-4">
-                                    Please enter your card details. Your card will not be charged until the timesheet is approved, or according to the weekly progress payment schedule.
-                                </p>
-                                <CheckoutStripeProvider onSuccess={(id) => setPaymentMethodId(id)} />
-                            </div>
-                        )}
-
-                        <div className="mt-6 space-y-4">
-                            <div className="flex items-start space-x-3">
-                                <Checkbox 
-                                    id="terms" 
-                                    checked={agreedToTerms} 
-                                    onCheckedChange={(checked) => setAgreedToTerms(checked as boolean)} 
-                                    className="mt-1"
-                                />
-                                <div className="space-y-1 leading-none">
-                                    <label htmlFor="terms" className="text-sm font-medium cursor-pointer text-gray-900">
-                                        I adhere to the Terms & Conditions
-                                    </label>
-                                    <p className="text-xs text-gray-500">
-                                        I agree to the <a href="#" className="underline text-blue-600 hover:text-blue-800">Master Service Agreement</a> and <a href="#" className="underline text-blue-600 hover:text-blue-800">Privacy Policy</a>
-                                    </p>
+                                <p className="text-sm text-gray-600">Your booking terms have been automatically determined based on the duration of your selected dates.</p>
+                                <div className="flex items-center gap-4 p-4 rounded-lg border border-blue-100 bg-blue-50/30">
+                                    <div className="h-10 w-10 flex items-center justify-center rounded-full bg-blue-100 text-blue-900">
+                                        {bookingType === 'Long-Term' ? <Briefcase size={20} /> : <Calendar size={20} />}
+                                    </div>
+                                    <div>
+                                        <h4 className="font-bold text-blue-900">{bookingType} Contract</h4>
+                                        <p className="text-xs text-blue-600">
+                                            {bookingType === 'Long-Term' ? "Extended engagement (4+ weeks)." : "Short-term engagement (< 4 weeks)."}
+                                        </p>
+                                    </div>
+                                    <div className="ml-auto">
+                                        <span className="text-[10px] font-bold uppercase tracking-wider bg-blue-600 text-white px-2 py-1 rounded">Auto-Assigned</span>
+                                    </div>
                                 </div>
                             </div>
-                        </div>
-                    </Card>
+                            <div className="mt-6 flex justify-end">
+                                <Button className="bg-blue-900 hover:bg-blue-800 text-white" onClick={proceedToInsuranceReview}>
+                                    Next: Review Lender Insurance →
+                                </Button>
+                            </div>
+                        </Card>
+                    )}
+
+                    {/* ── STEP 3: Lender Insurance Review ── */}
+                    {step === 3 && (
+                        <Card className="p-6 border-gray-200 shadow-sm">
+                            <h2 className="text-lg font-bold text-gray-900 mb-1 flex items-center">
+                                <span className="h-6 w-6 rounded-full bg-blue-100 text-blue-900 flex items-center justify-center text-xs mr-2">3</span>
+                                Review Lender's Insurance
+                            </h2>
+                            <p className="text-xs text-gray-400 mb-4 ml-8">Required before payment — Trust & Confirm policy</p>
+
+                            {insuranceLoading ? (
+                                <div className="flex items-center justify-center py-12"><Loader2 className="animate-spin h-6 w-6 text-blue-600" /></div>
+                            ) : (
+                                <LenderInsuranceReview
+                                    lenderInsurance={lenderInsurance}
+                                    approved={insuranceApproved}
+                                    onApprove={setInsuranceApproved}
+                                />
+                            )}
+
+                            <div className="mt-6 flex justify-end">
+                                <Button
+                                    className="bg-blue-900 hover:bg-blue-800 text-white"
+                                    onClick={proceedToPayment}
+                                    disabled={!insuranceApproved || insuranceLoading}
+                                >
+                                    Next: Payment →
+                                </Button>
+                            </div>
+                        </Card>
+                    )}
+
+                    {/* ── STEP 4: Payment ── */}
+                    {step === 4 && (
+                        <Card className="p-6 border-gray-200 shadow-sm">
+                            <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center">
+                                <span className="h-6 w-6 rounded-full bg-blue-100 text-blue-900 flex items-center justify-center text-xs mr-2">4</span>
+                                Payment Method
+                            </h2>
+
+                            {paymentMethodId ? (
+                                <div className="bg-green-50 text-green-800 p-4 rounded-md border border-green-200 flex items-center">
+                                    <CheckCircle2 className="h-5 w-5 mr-2" />
+                                    Payment Method Saved Successfully. You can now confirm your booking.
+                                </div>
+                            ) : (
+                                <div className="space-y-4">
+                                    <p className="text-sm text-gray-600">
+                                        Your card will be authorized but <strong>not charged</strong> until the Lending Company approves the booking.
+                                    </p>
+                                    <CheckoutStripeProvider onSuccess={(id) => setPaymentMethodId(id)} />
+                                </div>
+                            )}
+
+                            <div className="mt-6 space-y-4">
+                                <div className="flex items-start space-x-3">
+                                    <Checkbox
+                                        id="terms"
+                                        checked={agreedToTerms}
+                                        onCheckedChange={(checked) => setAgreedToTerms(checked as boolean)}
+                                        className="mt-1"
+                                    />
+                                    <div className="space-y-1 leading-none">
+                                        <label htmlFor="terms" className="text-sm font-medium cursor-pointer text-gray-900">
+                                            I adhere to the Terms & Conditions
+                                        </label>
+                                        <p className="text-xs text-gray-500">
+                                            I agree to the <a href="#" className="underline text-blue-600 hover:text-blue-800">Master Service Agreement</a> and <a href="#" className="underline text-blue-600 hover:text-blue-800">Privacy Policy</a>
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                        </Card>
+                    )}
                 </div>
 
-                {/* Right Column - Summary */}
+                {/* Right Column - Order Summary (always visible) */}
                 <div className="space-y-6">
                     <Card className="p-6 border-gray-200 shadow-md bg-gray-50 sticky top-6">
                         <h3 className="font-bold text-gray-900 mb-4">Order Summary</h3>
-
                         <div className="space-y-4 mb-6 pb-6 border-b border-gray-200 max-h-60 overflow-y-auto">
                             {cartItems.map(item => (
                                 <div key={item.id} className="flex items-center gap-3">
@@ -371,10 +545,6 @@ function CheckoutContent() {
                                 <span className="text-gray-600">Total Workers</span>
                                 <span className="font-medium text-gray-900">{cartItems.length}</span>
                             </div>
-                            <div className="flex justify-between">
-                                <span className="text-gray-600">Est. Weekly Hours</span>
-                                <span className="font-medium text-gray-900">{cartItems.length * 40}</span>
-                            </div>
                             <div className="flex justify-between text-xs text-gray-500">
                                 <span>Includes Service Fee (30%)</span>
                                 <span>${serviceFeeEst.toFixed(2)}</span>
@@ -385,23 +555,26 @@ function CheckoutContent() {
                             </div>
                         </div>
 
-                        <Button
-                            className="w-full mt-8 bg-blue-900 hover:bg-blue-800 h-12 text-lg text-white disabled:bg-gray-300 disabled:text-gray-500"
-                            onClick={handleConfirm}
-                            disabled={processing || !paymentMethodId || !selectedProjectId || !agreedToTerms}
-                        >
-                            {processing ? (
-                                <>
-                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                    Processing...
-                                </>
-                            ) : (
-                                "Confirm Booking"
-                            )}
-                        </Button>
-                        <p className="text-xs text-center text-gray-400 mt-3">
-                            You won't be charged until the timesheet is approved.
-                        </p>
+                        {/* Insurance approval badge in summary */}
+                        {insuranceApproved && (
+                            <div className="mt-4 flex items-center gap-2 text-green-700 bg-green-50 border border-green-200 rounded-md px-3 py-2">
+                                <ShieldCheck size={15} />
+                                <span className="text-xs font-semibold">Lender Insurance Approved</span>
+                            </div>
+                        )}
+
+                        {step === 4 && (
+                            <>
+                                <Button
+                                    className="w-full mt-6 bg-blue-900 hover:bg-blue-800 h-12 text-lg text-white disabled:bg-gray-300 disabled:text-gray-500"
+                                    onClick={handleConfirm}
+                                    disabled={processing || !paymentMethodId || !agreedToTerms}
+                                >
+                                    {processing ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Processing...</> : "Confirm Booking"}
+                                </Button>
+                                <p className="text-xs text-center text-gray-400 mt-3">Your card is authorized now. Payment is captured only after Lender approval.</p>
+                            </>
+                        )}
                     </Card>
                 </div>
             </div>

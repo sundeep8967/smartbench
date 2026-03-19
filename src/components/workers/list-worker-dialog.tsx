@@ -16,10 +16,11 @@ interface ListWorkerDialogProps {
     homeZipCode: string | null;
     userState?: string;
     defaultMinShiftLength?: number;
+    hasInsurance?: boolean;
     onListSuccess?: () => void;
 }
 
-export function ListWorkerDialog({ workerId, workerName, trade, rate, homeZipCode, userState, defaultMinShiftLength = 8, onListSuccess }: ListWorkerDialogProps) {
+export function ListWorkerDialog({ workerId, workerName, trade, rate, homeZipCode, userState, defaultMinShiftLength = 8, hasInsurance = true, onListSuccess }: ListWorkerDialogProps) {
     const [open, setOpen] = useState(false);
     const [loading, setLoading] = useState(false);
     const [hourlyRate, setHourlyRate] = useState(rate ? String(rate) : "");
@@ -114,6 +115,25 @@ export function ListWorkerDialog({ workerId, workerName, trade, rate, homeZipCod
                             </div>
                         )}
 
+                        {!hasInsurance && (
+                            <div className="bg-red-50 border border-red-100 text-red-700 text-sm p-3 rounded-md mb-4 flex gap-3 items-start">
+                                <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5" />
+                                <div>
+                                    <strong>Insurance Required:</strong>
+                                    <p className="mt-1">Both General Liability and Workers' Compensation (or an exemption) must be uploaded to your company profile before you can list employees.</p>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        className="mt-2 bg-white text-red-700 border-red-200 hover:bg-red-50"
+                                        onClick={() => window.location.href = '/dashboard/insurance'}
+                                    >
+                                        Go to Insurance Compliance
+                                    </Button>
+                                </div>
+                            </div>
+                        )}
+
                         <div className="space-y-2">
                             <Label htmlFor="hourly_rate">Lending Rate ($/hr)</Label>
                             <div className="relative">
@@ -182,7 +202,7 @@ export function ListWorkerDialog({ workerId, workerName, trade, rate, homeZipCod
                         </Button>
                         <Button
                             type="submit"
-                            disabled={loading || !trade || !homeZipCode || !hourlyRate || userState === 'Pending_Profile' || !!insuranceError}
+                            disabled={loading || !trade || !homeZipCode || !hourlyRate || userState === 'Pending_Profile' || !!insuranceError || !hasInsurance}
                             className="bg-blue-900 hover:bg-blue-800 text-white"
                         >
                             {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

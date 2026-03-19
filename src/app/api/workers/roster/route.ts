@@ -83,8 +83,21 @@ export async function GET(request: NextRequest) {
         .eq('id', member.company_id)
         .maybeSingle();
 
+    // Check insurance compliance
+    const { data: insurancePolicies } = await supabase
+        .from('insurance_policies')
+        .select('insurance_type, expiration_date, is_self_certified_by_lender')
+        .eq('company_id', member.company_id)
+        .eq('is_active', true);
+
+    const activePolicies = insurancePolicies || [];
+    const hasGL = activePolicies.some(p => p.insurance_type === 'General_Liability' && new Date(p.expiration_date) > new Date());
+    const hasWC = activePolicies.some(p => p.insurance_type === 'Workers_Compensation' && (p.is_self_certified_by_lender || new Date(p.expiration_date) > new Date()));
+    const hasAllInsurance = hasGL && hasWC;
+
     const companySettings = {
-        minimum_shift_length_hours: companyDetails?.minimum_shift_length_hours ?? 8
+        minimum_shift_length_hours: companyDetails?.minimum_shift_length_hours ?? 8,
+        has_all_insurance: hasAllInsurance
     };
 
     // Build roster items

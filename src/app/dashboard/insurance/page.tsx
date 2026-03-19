@@ -38,6 +38,7 @@ export default function InsurancePage() {
     const [expirationDate, setExpirationDate] = useState<Date>();
     const [file, setFile] = useState<File | null>(null);
     const [selfCertified, setSelfCertified] = useState(false);
+    const [isWcExempt, setIsWcExempt] = useState(false);
 
     useEffect(() => {
         loadPolicies();
@@ -58,16 +59,34 @@ export default function InsurancePage() {
                 .select('*')
                 .eq('company_id', member.company_id)
                 .eq('is_active', true);
-            if (data) setPolicies(data as Policy[]);
+            if (data) {
+                // Generate signed urls for the documents
+                const policiesWithUrls = await Promise.all(data.map(async (p: any) => {
+                    if (p.document_url) {
+                        const { data: urlData } = await supabase.storage.from('insurance-docs').createSignedUrl(p.document_url, 3600);
+                        return { ...p, signed_url: urlData?.signedUrl };
+                    }
+                    return p;
+                }));
+                setPolicies(policiesWithUrls as Policy[]);
+            }
         }
         setLoading(false);
     };
 
     const handleUpload = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!file || !expirationDate || !selfCertified) {
-            toast({ title: "Missing Information", description: "Please provide file, expiration date, and certify compliance.", variant: "destructive" });
-            return;
+
+        if (type === "Workers_Compensation" && isWcExempt) {
+            if (!selfCertified) {
+                toast({ title: "Missing Information", description: "Please certify your exemption status.", variant: "destructive" });
+                return;
+            }
+        } else {
+            if (!file || !expirationDate || !selfCertified) {
+                toast({ title: "Missing Information", description: "Please provide file, expiration date, and certify compliance.", variant: "destructive" });
+                return;
+            }
         }
 
         setUploading(true);
@@ -79,38 +98,46 @@ export default function InsurancePage() {
             const { data: member } = await supabase.from('company_members').select('company_id').eq('user_id', user.id).maybeSingle();
             if (!member) throw new Error("No active company found");
 
-            // 1. Upload File
-            const fileExt = file.name.split('.').pop();
-            const fileName = `${member.company_id}/${type}_${Date.now()}.${fileExt}`;
-            const { error: uploadError, data: uploadData } = await supabase.storage
-                .from('insurance-docs')
-                .upload(fileName, file);
+            let uploadPath = null;
+            let finalExpirationStr = expirationDate?.toISOString();
 
-            if (uploadError) throw uploadError;
+            if (!(type === "Workers_Compensation" && isWcExempt)) {
+                // 1. Upload File
+                const fileExt = file!.name.split('.').pop();
+                const fileName = `${member.company_id}/${type}_${Date.now()}.${fileExt}`;
+                const { error: uploadError, data: uploadData } = await supabase.storage
+                    .from('insurance-docs')
+                    .upload(fileName, file!);
 
-            // 2. Save Metadata via API (to ensure business logic/validation)
-            // Or direct insert if policy allows? 
-            // "Authenticated users can read" - we need strict RLS for insert to ensure they don't overwrite others.
-            // Let's use API route for metadata to keep it clean and enforced.
+                if (uploadError) throw uploadError;
+                uploadPath = uploadData.path;
+            } else {
+                finalExpirationStr = "2099-12-31T00:00:00.000Z";
+            }
 
+            // 2. Save Metadata via API
             const res = await fetch("/api/company/insurance", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     company_id: member.company_id,
                     insurance_type: type,
-                    expiration_date: expirationDate.toISOString(),
-                    document_path: uploadData.path,
-                    is_self_certified: selfCertified
+                    expiration_date: finalExpirationStr,
+                    document_path: uploadPath,
+                    is_self_certified: (type === "Workers_Compensation" && isWcExempt) ? selfCertified : false
                 }),
             });
 
-            if (!res.ok) throw new Error("Failed to save policy metadata");
+            if (!res.ok) {
+                const errorData = await res.json().catch(() => ({}));
+                throw new Error(errorData.error || "Failed to save policy metadata");
+            }
 
             toast({ title: "Success", description: "Insurance policy uploaded successfully." });
             setFile(null);
             setExpirationDate(undefined);
             setSelfCertified(false);
+            setIsWcExempt(false);
             loadPolicies(); // Refresh list
         } catch (error: any) {
             console.error(error);
@@ -149,40 +176,63 @@ export default function InsurancePage() {
                                 </Select>
                             </div>
 
-                            <div className="space-y-2">
-                                <Label>Expiration Date</Label>
-                                <Popover>
-                                    <PopoverTrigger asChild>
-                                        <Button
-                                            variant={"outline"}
-                                            className={cn(
-                                                "w-full justify-start text-left font-normal",
-                                                !expirationDate && "text-muted-foreground"
-                                            )}
-                                        >
-                                            <CalendarIcon className="mr-2 h-4 w-4" />
-                                            {expirationDate ? format(expirationDate, "PPP") : <span>Pick a date</span>}
-                                        </Button>
-                                    </PopoverTrigger>
-                                    <PopoverContent className="w-auto p-0">
-                                        <Calendar
-                                            mode="single"
-                                            selected={expirationDate}
-                                            onSelect={setExpirationDate}
-                                            initialFocus
-                                        />
-                                    </PopoverContent>
-                                </Popover>
-                            </div>
+                            {type === "Workers_Compensation" && (
+                                <div className="space-y-2 bg-blue-50 p-4 rounded-md border border-blue-100 flex items-start gap-3 mt-2">
+                                    <Checkbox
+                                        id="wc-exempt"
+                                        checked={isWcExempt}
+                                        onCheckedChange={v => setIsWcExempt(v === true)}
+                                        className="mt-1"
+                                    />
+                                    <div className="space-y-1">
+                                        <Label htmlFor="wc-exempt" className="text-sm font-semibold text-blue-900 cursor-pointer">
+                                            I am exempt from Workers' Compensation requirements in my state.
+                                        </Label>
+                                        <p className="text-xs text-blue-700">
+                                            By checking this box, you self-attest that your company meets the legal criteria to operate without Workers' Compensation insurance in your jurisdiction.
+                                        </p>
+                                    </div>
+                                </div>
+                            )}
 
-                            <div className="space-y-2">
-                                <Label>Policy Document (PDF)</Label>
-                                <Input
-                                    type="file"
-                                    accept=".pdf,.jpg,.png"
-                                    onChange={(e) => setFile(e.target.files?.[0] || null)}
-                                />
-                            </div>
+                            {!isWcExempt && (
+                                <>
+                                    <div className="space-y-2">
+                                        <Label>Expiration Date</Label>
+                                        <Popover>
+                                            <PopoverTrigger asChild>
+                                                <Button
+                                                    variant={"outline"}
+                                                    className={cn(
+                                                        "w-full justify-start text-left font-normal",
+                                                        !expirationDate && "text-muted-foreground"
+                                                    )}
+                                                >
+                                                    <CalendarIcon className="mr-2 h-4 w-4" />
+                                                    {expirationDate ? format(expirationDate, "PPP") : <span>Pick a date</span>}
+                                                </Button>
+                                            </PopoverTrigger>
+                                            <PopoverContent className="w-auto p-0">
+                                                <Calendar
+                                                    mode="single"
+                                                    selected={expirationDate}
+                                                    onSelect={setExpirationDate}
+                                                    initialFocus
+                                                />
+                                            </PopoverContent>
+                                        </Popover>
+                                    </div>
+
+                                    <div className="space-y-2">
+                                        <Label>Policy Document (PDF)</Label>
+                                        <Input
+                                            type="file"
+                                            accept=".pdf,.jpg,.png"
+                                            onChange={(e) => setFile(e.target.files?.[0] || null)}
+                                        />
+                                    </div>
+                                </>
+                            )}
 
                             <div className="flex items-start space-x-2 pt-2">
                                 <Checkbox
@@ -192,16 +242,18 @@ export default function InsurancePage() {
                                 />
                                 <div className="grid gap-1.5 leading-none">
                                     <Label htmlFor="certify" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
-                                        I certify that this policy is current and valid.
+                                        {isWcExempt 
+                                            ? "I certify that my company meets the legal criteria for exemption from Workers' Compensation in my state."
+                                            : "I certify that this policy is current and valid."}
                                     </Label>
                                     <p className="text-xs text-muted-foreground">
-                                        Providing false information may result in account suspension.
+                                        Providing false information may result in account suspension and you bear full liability.
                                     </p>
                                 </div>
                             </div>
 
                             <Button type="submit" className="w-full" disabled={uploading}>
-                                {uploading ? "Uploading..." : "Upload Policy"}
+                                {uploading ? "Processing..." : (isWcExempt ? "Certify Exemption" : "Upload Policy")}
                             </Button>
                         </form>
                     </CardContent>
@@ -229,7 +281,9 @@ export default function InsurancePage() {
                                             </div>
                                             <p className="text-sm text-muted-foreground">
                                                 {policy
-                                                    ? `Expires: ${format(new Date(policy.expiration_date), "PPP")}`
+                                                    ? policy.is_self_certified_by_lender 
+                                                        ? "Self-Certified (Exempt)" 
+                                                        : `Expires: ${format(new Date(policy.expiration_date), "PPP")}`
                                                     : "Missing Policy"}
                                             </p>
                                         </div>

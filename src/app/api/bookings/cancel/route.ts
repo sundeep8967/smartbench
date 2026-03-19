@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { stripe } from "@/lib/stripe";
 
 /**
@@ -44,6 +44,22 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: "Booking already cancelled" }, { status: 400 });
         }
 
+        // Verify the user belongs to the Borrower company (only Borrower can cancel)
+        const { data: membership } = await supabase
+            .from('company_members')
+            .select('company_id, roles, status')
+            .eq('user_id', user.id)
+            .eq('company_id', booking.borrower_company_id)
+            .eq('status', 'Active')
+            .maybeSingle();
+
+        if (!membership) {
+            return NextResponse.json(
+                { error: "Forbidden: Only the Borrowing Company can cancel a booking. Lenders may Reject a booking while it is Pending." },
+                { status: 403 }
+            );
+        }
+
         // Determine refund amount based on fault and notice period
         const now = new Date();
         const startDate = new Date(booking.start_date);
@@ -53,50 +69,65 @@ export async function POST(req: NextRequest) {
 
         let refundAmountCents = 0;
         let refundReason = "";
-
-        if (fault === "lender") {
-            // Lender cancels or is at fault → 100% refund
-            refundAmountCents = totalAmountCents;
-            refundReason = "Lender cancellation — full refund issued";
-        } else {
-            // Borrower cancels:
-            // - 24+ hours notice → full refund
-            // - <24 hours → retain service fee as penalty
-            if (hoursUntilStart >= 24) {
-                refundAmountCents = totalAmountCents;
-                refundReason = "Borrower cancellation with 24h+ notice — full refund issued";
-            } else {
-                refundAmountCents = totalAmountCents - serviceFeeAmountCents;
-                refundReason = `Borrower cancellation <24h before start — service fee retained ($${(serviceFeeAmountCents / 100).toFixed(2)})`;
-            }
-        }
-
-        // Issue Stripe refund if there's a payment intent
         let stripeRefundId: string | null = null;
-        const paymentIntentId = booking.stripe_payment_intent_id;
-        if (paymentIntentId && refundAmountCents > 0) {
-            try {
-                const refund = await stripe.refunds.create({
-                    payment_intent: paymentIntentId,
-                    amount: refundAmountCents,
-                    reason: "requested_by_customer",
-                    metadata: { booking_id, fault, reason: reason || "" },
-                });
-                stripeRefundId = refund.id;
-            } catch (stripeErr: any) {
-                console.error("Stripe refund error:", stripeErr);
-                console.warn(`Manual refund required for booking ${booking_id}: $${(refundAmountCents / 100).toFixed(2)}`);
+
+        if (booking.status === "Pending") {
+            // Uncaptured payment intent. Just cancel it fully.
+            refundAmountCents = 0; 
+            refundReason = "Booking was pending — authorization cancelled without charge";
+            if (booking.stripe_payment_intent_id) {
+                try {
+                    await stripe.paymentIntents.cancel(booking.stripe_payment_intent_id);
+                } catch (err: any) {
+                    console.warn(`Failed to cancel uncaptured payment intent: ${err.message}`);
+                }
+            }
+        } else {
+            if (fault === "lender") {
+                // Lender cancels or is at fault → 100% refund
+                refundAmountCents = totalAmountCents;
+                refundReason = "Lender cancellation — full refund issued";
+            } else {
+                // Borrower cancels:
+                // - 24+ hours notice → full refund
+                // - <24 hours → retain service fee as penalty
+                if (hoursUntilStart >= 24) {
+                    refundAmountCents = totalAmountCents;
+                    refundReason = "Borrower cancellation with 24h+ notice — full refund issued";
+                } else {
+                    refundAmountCents = totalAmountCents - serviceFeeAmountCents;
+                    refundReason = `Borrower cancellation <24h before start — service fee retained ($${(serviceFeeAmountCents / 100).toFixed(2)})`;
+                }
+            }
+
+            // Issue Stripe refund if there's a payment intent
+            const paymentIntentId = booking.stripe_payment_intent_id;
+            if (paymentIntentId && refundAmountCents > 0) {
+                try {
+                    const refund = await stripe.refunds.create({
+                        payment_intent: paymentIntentId,
+                        amount: refundAmountCents,
+                        reason: "requested_by_customer",
+                        metadata: { booking_id, fault, reason: reason || "" },
+                    });
+                    stripeRefundId = refund.id;
+                } catch (stripeErr: any) {
+                    console.error("Stripe refund error:", stripeErr);
+                    console.warn(`Manual refund required for booking ${booking_id}: $${(refundAmountCents / 100).toFixed(2)}`);
+                }
             }
         }
 
         // Update booking status to Cancelled
-        const { error: updateError } = await supabase
+        // Use admin client to bypass RLS — bookings table has no UPDATE policy.
+        // Authorization has already been verified above (membership check).
+        const adminSupabase = await createAdminClient();
+        const { error: updateError } = await adminSupabase
             .from("bookings")
             .update({
                 status: "Cancelled",
                 cancelled_at: now.toISOString(),
                 cancelled_by: user.id,
-                updated_at: now.toISOString(),
             })
             .eq("id", booking_id);
 
