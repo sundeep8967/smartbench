@@ -225,11 +225,29 @@ export default function InsurancePage() {
 
                                     <div className="space-y-2">
                                         <Label>Policy Document (PDF)</Label>
-                                        <Input
-                                            type="file"
-                                            accept=".pdf,.jpg,.png"
-                                            onChange={(e) => setFile(e.target.files?.[0] || null)}
-                                        />
+                                        <div className="flex items-center gap-3">
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                className="border-dashed border-gray-300 hover:border-blue-400 hover:bg-blue-50/50"
+                                                onClick={() => document.getElementById('policy-file-input')?.click()}
+                                            >
+                                                <Upload className="h-4 w-4 mr-2 text-gray-400" />
+                                                {file ? "Change File" : "Choose PDF"}
+                                            </Button>
+                                            <Input
+                                                id="policy-file-input"
+                                                type="file"
+                                                accept=".pdf,.jpg,.png"
+                                                className="hidden"
+                                                onChange={(e) => setFile(e.target.files?.[0] || null)}
+                                            />
+                                            {file && (
+                                                <span className="text-sm text-gray-600 font-medium truncate max-w-[200px]">
+                                                    {file.name}
+                                                </span>
+                                            )}
+                                        </div>
                                     </div>
                                 </>
                             )}

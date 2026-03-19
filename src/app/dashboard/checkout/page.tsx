@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
-    CheckCircle2, ChevronLeft, Loader2, AlertCircle,
+    CheckCircle2, ChevronLeft, Loader2, AlertCircle, AlertTriangle,
     Briefcase, Calendar, ShieldCheck, FileText, ExternalLink, ShieldAlert
 } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
@@ -168,6 +168,7 @@ function CheckoutContent() {
     const [lenderInsurance, setLenderInsurance] = useState<any[]>([]);
     const [insuranceLoading, setInsuranceLoading] = useState(false);
     const [insuranceApproved, setInsuranceApproved] = useState(false);
+    const [checkoutError, setCheckoutError] = useState<string | null>(null);
 
     useEffect(() => {
         fetchCart();
@@ -265,6 +266,7 @@ function CheckoutContent() {
             return;
         }
 
+        setCheckoutError(null);
         setProcessing(true);
         try {
             const res = await fetch("/api/bookings/checkout", {
@@ -277,7 +279,7 @@ function CheckoutContent() {
 
             setStep(5);
         } catch (error: any) {
-            toast({ title: "Checkout Error", description: error.message, variant: "destructive" });
+            setCheckoutError(error.message);
         } finally {
             setProcessing(false);
         }
@@ -560,6 +562,16 @@ function CheckoutContent() {
                             <div className="mt-4 flex items-center gap-2 text-green-700 bg-green-50 border border-green-200 rounded-md px-3 py-2">
                                 <ShieldCheck size={15} />
                                 <span className="text-xs font-semibold">Lender Insurance Approved</span>
+                            </div>
+                        )}
+
+                        {checkoutError && (
+                            <div className="mt-4 p-3 bg-red-50/80 border border-red-200 rounded-lg flex items-start gap-2.5">
+                                <AlertTriangle className="text-red-600 mt-0.5 shrink-0" size={16} />
+                                <div className="text-xs text-red-800 font-medium leading-relaxed">
+                                    <p className="font-bold text-red-900 mb-0.5">Booking Blocked</p>
+                                    <p>{checkoutError}</p>
+                                </div>
                             </div>
                         )}
 

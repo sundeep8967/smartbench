@@ -110,15 +110,18 @@ export async function POST(request: NextRequest) {
         // Validate Insurance for Borrower and Lenders
         for (const companyId of allCompaniesToCheck) {
             const policies = insurancePolicies?.filter(p => p.company_id === companyId) || [];
-            const hasGL = policies.some(p => p.insurance_type === 'General_Liability' && new Date(p.expiration_date) > requiredValidUntil);
-            const hasWC = policies.some(p => p.insurance_type === 'Workers_Compensation' && (p.is_self_certified_by_lender || new Date(p.expiration_date) > requiredValidUntil));
+            const hasGL = policies.some(p => (p.insurance_type === 'General_Liability' || p.insurance_type === 'General Liability') && new Date(p.expiration_date) > requiredValidUntil);
+            const hasWC = policies.some(p => (p.insurance_type === 'Workers_Compensation' || p.insurance_type === 'Workers Compensation') && (p.is_self_certified_by_lender || new Date(p.expiration_date) > requiredValidUntil));
 
             if (!hasGL || !hasWC) {
                 const isBorrower = companyId === member.company_id;
+                const missingType = !hasGL ? 'General Liability' : 'Workers\' Compensation';
+                const dateStr = requiredValidUntil.toLocaleDateString();
+                
                 return NextResponse.json({
                     error: isBorrower 
-                        ? `Your company must have active General Liability and Workers' Compensation (or exemption) insurance policies to book workers. Please update your insurance settings.`
-                        : `One or more workers belong to a lending company that lacks active insurance policies valid through the booking period. Booking blocked.`
+                        ? `Your company must have an active ${missingType} policy valid through the end of this booking (until ${dateStr}). Please update your insurance settings.`
+                        : `Your booking cannot proceed because a lending company's ${missingType} policy lacks coverage through the required booking period (validity required until ${dateStr}). Please contact them or try a different worker.`
                 }, { status: 400 });
             }
         }
