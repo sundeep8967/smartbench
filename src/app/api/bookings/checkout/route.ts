@@ -72,19 +72,23 @@ export async function POST(request: NextRequest) {
 
         const adminSupabase = await createAdminClient();
         const workerIds = cartItems.map(item => item.worker_id);
-        const { data: workerMemberships, error: memberError } = await adminSupabase
-            .from('company_members')
-            .select('user_id, company_id')
-            .in('user_id', workerIds)
-            .eq('status', 'Active');
+        const { data: workerAvailability, error: availError } = await adminSupabase
+            .from('worker_availability')
+            .select('worker_id, company_id')
+            .in('worker_id', workerIds)
+            .eq('is_active', true);
 
-        if (memberError) throw memberError;
+        if (availError) throw availError;
 
         const workerCompanyMap = new Map();
-        workerMemberships?.forEach(m => workerCompanyMap.set(m.user_id, m.company_id));
+        workerAvailability?.forEach(w => workerCompanyMap.set(w.worker_id, w.company_id));
 
         // Fetch Insurance Policies for Borrower and all Lender Companies
-        const lenderCompanyIds = Array.from(new Set(workerMemberships?.map(m => m.company_id) || []));
+        const lenderCompanyIds = Array.from(new Set(
+            (workerAvailability || [])
+                .map((w: any) => w.company_id as string)
+                .filter(Boolean)
+        ));
         const allCompaniesToCheck = [...lenderCompanyIds, member.company_id];
         const { data: insurancePolicies, error: insError } = await adminSupabase
             .from('insurance_policies')

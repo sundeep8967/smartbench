@@ -43,7 +43,10 @@ export async function POST(request: NextRequest) {
             .eq('company_id', booking.lender_company_id)
             .single();
 
-        if (memberErr || !membership || membership.status !== 'Active' || !(membership.roles as string[]).includes('Admin')) {
+        const rolesArray = membership && membership.roles 
+            ? (membership.roles as string[]).map(r => r.toLowerCase()) 
+            : [];
+        if (memberErr || !membership || membership.status !== 'Active' || !rolesArray.includes('admin')) {
             return NextResponse.json({ error: "Forbidden: Only active Lender Admins can reject bookings" }, { status: 403 });
         }
 
