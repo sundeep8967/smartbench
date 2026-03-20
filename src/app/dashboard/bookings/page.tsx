@@ -12,6 +12,7 @@ import { fetcher } from "@/lib/swr-fetcher";
 import { useToast } from "@/components/ui/use-toast";
 import { LeaveReviewDialog } from "@/components/bookings/leave-review-dialog";
 import { EndBookingModal } from "@/components/dashboard/bookings/end-booking-modal";
+import { Check } from "lucide-react";
 
 // Cancel Confirmation Dialog
 function CancelDialog({
@@ -136,6 +137,9 @@ export default function BookingsPage() {
     const [reviewTarget, setReviewTarget] = useState<any | null>(null);
     const [endBookingTarget, setEndBookingTarget] = useState<any | null>(null);
     const [cancelLoading, setCancelLoading] = useState(false);
+    const [approveTarget, setApproveTarget] = useState<any | null>(null);
+    const [rejectTarget, setRejectTarget] = useState<any | null>(null);
+    const [actionLoading, setActionLoading] = useState(false);
     const { toast } = useToast();
 
     const [currentPage, setCurrentPage] = useState(1);
@@ -187,6 +191,46 @@ export default function BookingsPage() {
         setCancelLoading(false);
     };
 
+    const handleApprove = async () => {
+        if (!approveTarget) return;
+        setActionLoading(true);
+        try {
+            const res = await fetch("/api/bookings/approve", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ bookingId: approveTarget.id }),
+            });
+            const result = await res.json();
+            if (!res.ok) throw new Error(result.error || "Approval failed");
+            toast({ title: "Booking Approved", description: "Payment has been captured." });
+            setApproveTarget(null);
+            await mutate();
+        } catch (err: any) {
+            toast({ title: "Error", description: err.message, variant: "destructive" });
+        }
+        setActionLoading(false);
+    };
+
+    const handleReject = async () => {
+        if (!rejectTarget) return;
+        setActionLoading(true);
+        try {
+            const res = await fetch("/api/bookings/reject", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ bookingId: rejectTarget.id }),
+            });
+            const result = await res.json();
+            if (!res.ok) throw new Error(result.error || "Rejection failed");
+            toast({ title: "Booking Rejected", description: "Payment hold has been cancelled." });
+            setRejectTarget(null);
+            await mutate();
+        } catch (err: any) {
+            toast({ title: "Error", description: err.message, variant: "destructive" });
+        }
+        setActionLoading(false);
+    };
+
     const statusBadgeClass = (status: string) => {
         switch (status) {
             case "Confirmed": return "bg-green-50 text-green-600 border border-green-100";
@@ -227,6 +271,43 @@ export default function BookingsPage() {
                     booking={endBookingTarget}
                     onSuccess={() => { mutate(); setEndBookingTarget(null); }}
                 />
+            )}
+
+            {/* Approve/Reject Modals */}
+            {approveTarget && (
+                <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+                    <div className="bg-white rounded-xl shadow-xl w-full max-w-sm p-6 space-y-4">
+                        <h3 className="text-lg font-bold text-gray-900">Approve Booking</h3>
+                        <p className="text-sm text-gray-500">
+                            By approving this request for <strong>{approveTarget.worker?.full_name}</strong>, their payment will be captured and the booking confirmed.
+                        </p>
+                        <div className="flex gap-3 pt-2">
+                            <Button variant="outline" className="flex-1" onClick={() => setApproveTarget(null)} disabled={actionLoading}>Cancel</Button>
+                            <Button className="flex-1 bg-green-600 hover:bg-green-700 text-white" onClick={handleApprove} disabled={actionLoading}>
+                                {actionLoading ? <Loader2 className="animate-spin w-4 h-4 mr-2" /> : <Check className="w-4 h-4 mr-2" />}
+                                Approve
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+            )}
+            
+            {rejectTarget && (
+                <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+                    <div className="bg-white rounded-xl shadow-xl w-full max-w-sm p-6 space-y-4">
+                        <h3 className="text-lg font-bold text-gray-900">Reject Booking</h3>
+                        <p className="text-sm text-gray-500">
+                            Are you sure you want to reject this booking for <strong>{rejectTarget.worker?.full_name}</strong>? The authorized payment will be cancelled.
+                        </p>
+                        <div className="flex gap-3 pt-2">
+                            <Button variant="outline" className="flex-1" onClick={() => setRejectTarget(null)} disabled={actionLoading}>Cancel</Button>
+                            <Button className="flex-1 bg-red-600 hover:bg-red-700 text-white" onClick={handleReject} disabled={actionLoading}>
+                                {actionLoading ? <Loader2 className="animate-spin w-4 h-4 mr-2" /> : <X className="w-4 h-4 mr-2" />}
+                                Reject
+                            </Button>
+                        </div>
+                    </div>
+                </div>
             )}
 
             {/* Header */}
@@ -348,7 +429,37 @@ export default function BookingsPage() {
                                             <AlertTriangle size={12} /> End Booking
                                         </button>
                                     )}
-                                    {booking.status !== "Cancelled" && booking.status !== "Completed" && booking.status !== "Active" && (
+
+                                    {booking.status === "Pending" && booking.is_lender && (
+                                        <div className="flex items-center gap-2">
+                                            <button
+                                                onClick={() => setRejectTarget(booking)}
+                                                className="text-xs text-red-600 hover:text-red-800 font-medium px-2 py-1 rounded bg-red-50"
+                                            >
+                                                Reject
+                                            </button>
+                                            <button
+                                                onClick={() => setApproveTarget(booking)}
+                                                className="text-xs text-green-600 hover:text-green-800 font-medium px-2 py-1 rounded bg-green-50"
+                                            >
+                                                Approve
+                                            </button>
+                                        </div>
+                                    )}
+                                    {booking.status === "Pending" && !booking.is_lender && (
+                                        <span className="text-[10px] text-gray-400 font-medium bg-gray-100 px-2 py-1 rounded">Awaiting Approval</span>
+                                    )}
+
+                                    {/* Cancel — only for Borrower on non-terminal bookings */}
+                                    {!booking.is_lender && booking.status !== "Cancelled" && booking.status !== "Completed" && booking.status !== "Active" && booking.status !== "Pending" && (
+                                        <button
+                                            onClick={() => setCancelTarget(booking)}
+                                            className="text-xs text-red-500 hover:text-red-700 font-medium flex items-center gap-1"
+                                        >
+                                            <X size={12} /> Cancel
+                                        </button>
+                                    )}
+                                    {!booking.is_lender && booking.status === "Pending" && (
                                         <button
                                             onClick={() => setCancelTarget(booking)}
                                             className="text-xs text-red-500 hover:text-red-700 font-medium flex items-center gap-1"
@@ -431,7 +542,28 @@ export default function BookingsPage() {
                                                     <AlertTriangle size={16} />
                                                 </button>
                                             )}
-                                            {booking.status !== "Cancelled" && booking.status !== "Completed" && booking.status !== "Active" && (
+
+                                            {booking.status === "Pending" && booking.is_lender && (
+                                                <div className="flex items-center gap-1">
+                                                    <button
+                                                        onClick={() => setApproveTarget(booking)}
+                                                        className="text-green-600 hover:text-green-800 transition-colors p-1 rounded bg-green-50"
+                                                        title="Approve Booking"
+                                                    >
+                                                        <Check size={16} />
+                                                    </button>
+                                                    <button
+                                                        onClick={() => setRejectTarget(booking)}
+                                                        className="text-red-600 hover:text-red-800 transition-colors p-1 rounded bg-red-50"
+                                                        title="Reject Booking"
+                                                    >
+                                                        <X size={16} />
+                                                    </button>
+                                                </div>
+                                            )}
+
+                                            {/* Cancel — only for Borrower */}
+                                            {!booking.is_lender && booking.status !== "Cancelled" && booking.status !== "Completed" && booking.status !== "Active" && (
                                                 <button
                                                     onClick={() => setCancelTarget(booking)}
                                                     className="text-gray-400 hover:text-red-500 transition-colors p-1 rounded"

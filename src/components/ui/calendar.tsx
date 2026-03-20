@@ -25,13 +25,13 @@ function Calendar({
             showOutsideDays={showOutsideDays}
             className={cn("p-3", className)}
             modifiers={{
-                available: [], // Placeholder to allow CSS-based styling via classNames if needed, or we use modifiersStyles
+                available: [],
                 ...modifiers
             }}
             modifiersStyles={{
                 available: {
-                    backgroundColor: "#f0fdf4", // bg-green-50
-                    color: "#15803d", // text-green-700
+                    backgroundColor: "#f0fdf4",
+                    color: "#15803d",
                     fontWeight: "600",
                     borderRadius: "6px"
                 },
@@ -40,26 +40,30 @@ function Calendar({
             classNames={{
                 months: "flex flex-col sm:flex-row space-y-4 sm:space-x-4 sm:space-y-0",
                 month: "space-y-4 w-full",
-                month_caption: "flex justify-center mb-4 relative items-center",
+                // Caption is a flex row — all children (nav buttons + dropdowns) line up inline
+                month_caption: "flex items-center justify-center gap-1 mb-4",
                 caption_label: "text-sm font-medium inline-flex items-center gap-1",
-                nav: "flex items-center absolute inset-x-0 top-3 z-20 px-4 pointer-events-none justify-between",
+                // display:contents removes nav's own box — its children become direct flex children of caption
+                nav: "contents",
+                // Pinned to leftmost position in the flex row
                 button_previous: cn(
                     buttonVariants({ variant: "ghost" }),
-                    "h-7 w-7 bg-transparent p-0 opacity-70 hover:opacity-100 pointer-events-auto"
+                    "h-7 w-7 bg-transparent p-0 opacity-70 hover:opacity-100 order-first"
                 ),
+                // Pinned to rightmost position in the flex row
                 button_next: cn(
                     buttonVariants({ variant: "ghost" }),
-                    "h-7 w-7 bg-transparent p-0 opacity-70 hover:opacity-100 pointer-events-auto"
+                    "h-7 w-7 bg-transparent p-0 opacity-70 hover:opacity-100 order-last"
                 ),
                 month_grid: "w-full border-collapse space-y-1",
                 weekdays: "flex border-b border-neutral-200 pb-2 mb-2",
                 weekday:
                     "text-neutral-500 rounded-md w-9 font-normal text-[0.8rem] dark:text-neutral-400 flex-1 text-center",
                 week: "flex w-full mt-2 justify-between",
-                day: "h-9 w-9 text-center text-sm p-0 relative [&:has([aria-selected].day-range-end)]:rounded-r-md focus-within:relative focus-within:z-20",
+                day: "group h-9 w-9 text-center text-sm p-0 relative [&:has([aria-selected].day-range-end)]:rounded-r-md focus-within:relative focus-within:z-20",
                 day_button: cn(
                     buttonVariants({ variant: "ghost" }),
-                    "h-9 w-9 p-0 font-semibold rounded-md hover:bg-blue-50 hover:text-blue-900 [&[aria-selected]]:hover:!bg-blue-900 [&[aria-selected]]:!text-white [&[aria-selected]]:hover:!text-white transition-colors"
+                    "h-9 w-9 p-0 font-semibold rounded-md hover:bg-blue-50 hover:text-blue-900 group-aria-selected:hover:!bg-blue-900 group-aria-selected:!text-white group-aria-selected:hover:!text-white transition-colors"
                 ),
                 range_end: "day-range-end",
                 selected:

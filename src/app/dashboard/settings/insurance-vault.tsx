@@ -46,6 +46,7 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
     const [expirationDate, setExpirationDate] = useState("");
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
     const [selfCertified, setSelfCertified] = useState(false);
+    const [isWcExempt, setIsWcExempt] = useState(false);
 
     useEffect(() => {
         loadPolicies();
@@ -68,32 +69,41 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
         e.preventDefault();
         if (!companyId) return;
 
-        if (!selfCertified) {
-            toast({ title: "Self-Certification Required", description: "You must certify the accuracy of the expiration date.", variant: "destructive" });
-            return;
-        }
+        if (selectedType === "Workers_Compensation" && isWcExempt) {
+            // Validation for WC exemption
+            if (!selfCertified) {
+                toast({ title: "Self-Certification Required", description: "You must certify your exemption status.", variant: "destructive" });
+                return;
+            }
+        } else {
+            // Validation for normal upload
+            if (!selfCertified) {
+                toast({ title: "Self-Certification Required", description: "You must certify the accuracy of the expiration date.", variant: "destructive" });
+                return;
+            }
 
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        const expiry = new Date(expirationDate);
-        if (expiry <= today) {
-            toast({ title: "Invalid Expiration Date", description: "Insurance expiration date must be in the future. Expired insurance cannot be uploaded.", variant: "destructive" });
-            return;
-        }
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const expiry = new Date(expirationDate);
+            if (expiry <= today) {
+                toast({ title: "Invalid Expiration Date", description: "Insurance expiration date must be in the future. Expired insurance cannot be uploaded.", variant: "destructive" });
+                return;
+            }
 
-        if (!selectedFile) {
-            toast({ title: "File Required", description: "Please select your insurance policy PDF.", variant: "destructive" });
-            return;
-        }
+            if (!selectedFile) {
+                toast({ title: "File Required", description: "Please select your insurance policy PDF.", variant: "destructive" });
+                return;
+            }
 
-        if (selectedFile.type !== "application/pdf") {
-            toast({ title: "Invalid File Type", description: "Only PDF files are allowed.", variant: "destructive" });
-            return;
-        }
+            if (selectedFile.type !== "application/pdf") {
+                toast({ title: "Invalid File Type", description: "Only PDF files are allowed.", variant: "destructive" });
+                return;
+            }
 
-        if (selectedFile.size > 10 * 1024 * 1024) {
-            toast({ title: "File Too Large", description: "Max file size is 10MB.", variant: "destructive" });
-            return;
+            if (selectedFile.size > 10 * 1024 * 1024) {
+                toast({ title: "File Too Large", description: "Max file size is 10MB.", variant: "destructive" });
+                return;
+            }
         }
 
         const logToSystem = async (level: 'info' | 'warning' | 'error' | 'critical', message: string, metadata?: any) => {
@@ -117,22 +127,29 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
         setSaving(true);
         try {
             const supabase = createClient();
+            let publicUrl = null;
+            let finalExpirationDate = expirationDate;
 
-            // 1. Upload to Storage
-            const fileExt = "pdf";
-            const fileName = `${companyId}/${selectedType}_${Date.now()}.${fileExt}`;
-            const { data: uploadData, error: uploadError } = await supabase.storage
-                .from('insurance-docs')
-                .upload(fileName, selectedFile);
+            if (!(selectedType === "Workers_Compensation" && isWcExempt)) {
+                // 1. Upload to Storage
+                const fileExt = "pdf";
+                const fileName = `${companyId}/${selectedType}_${Date.now()}.${fileExt}`;
+                const { data: uploadData, error: uploadError } = await supabase.storage
+                    .from('insurance-docs')
+                    .upload(fileName, selectedFile!);
 
-            if (uploadError) {
-                await logToSystem('error', `Storage upload failed: ${uploadError.message}`, { fileName, selectedType });
-                throw uploadError;
+                if (uploadError) {
+                    await logToSystem('error', `Storage upload failed: ${uploadError.message}`, { fileName, selectedType });
+                    throw uploadError;
+                }
+
+                const { data: publicUrlData } = supabase.storage
+                    .from('insurance-docs')
+                    .getPublicUrl(fileName);
+                publicUrl = publicUrlData.publicUrl;
+            } else {
+                finalExpirationDate = "2099-12-31";
             }
-
-            const { data: { publicUrl } } = supabase.storage
-                .from('insurance-docs')
-                .getPublicUrl(fileName);
 
             // 2. Deactivate any existing active policy of the same type
             await supabase
@@ -146,23 +163,24 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
             const { error } = await supabase.from('insurance_policies').insert({
                 company_id: companyId,
                 insurance_type: selectedType,
-                expiration_date: expirationDate,
+                expiration_date: finalExpirationDate,
                 document_url: publicUrl,
                 is_active: true,
                 is_self_certified_by_lender: true,
             });
 
             if (error) {
-                await logToSystem('error', `Database insert failed: ${error.message}`, { selectedType, expirationDate });
+                await logToSystem('error', `Database insert failed: ${error.message}`, { selectedType, expirationDate: finalExpirationDate });
                 throw error;
             }
 
-            await logToSystem('info', `Insurance policy uploaded successfully: ${selectedType}`, { expirationDate });
+            await logToSystem('info', `Insurance policy uploaded successfully: ${selectedType}`, { expirationDate: finalExpirationDate });
 
             toast({ title: "Policy Uploaded ✓", description: `${POLICY_TYPES.find(t => t.value === selectedType)?.label} policy has been uploaded and certified.` });
             setExpirationDate("");
             setSelectedFile(null);
             setSelfCertified(false);
+            setIsWcExempt(false);
             await loadPolicies();
         } catch (err: any) {
             console.error('Upload error:', err);
@@ -265,48 +283,72 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                                     ))}
                                 </select>
                             </div>
-                            <div className="space-y-2">
-                                <Label>Expiration Date</Label>
-                                <Input
-                                    type="date"
-                                    value={expirationDate}
-                                    onChange={e => setExpirationDate(e.target.value)}
-                                    min={new Date(Date.now() + 86400000).toISOString().split("T")[0]}
-                                />
-                            </div>
+                            
+                            {selectedType === "Workers_Compensation" && (
+                                <div className="space-y-2 col-span-1 md:col-span-2 bg-blue-50 p-4 rounded-md border border-blue-100 flex items-start gap-3 mt-2">
+                                    <Checkbox
+                                        id="wc-exempt"
+                                        checked={isWcExempt}
+                                        onCheckedChange={v => setIsWcExempt(v === true)}
+                                        className="mt-1"
+                                    />
+                                    <div className="space-y-1">
+                                        <Label htmlFor="wc-exempt" className="text-sm font-semibold text-blue-900 cursor-pointer">
+                                            I am exempt from Workers' Compensation requirements in my state.
+                                        </Label>
+                                        <p className="text-xs text-blue-700">
+                                            By checking this box, you self-attest that your company meets the legal criteria to operate without Workers' Compensation insurance in your jurisdiction.
+                                        </p>
+                                    </div>
+                                </div>
+                            )}
+
+                            {!isWcExempt && (
+                                <div className="space-y-2">
+                                    <Label>Expiration Date</Label>
+                                    <Input
+                                        type="date"
+                                        value={expirationDate}
+                                        onChange={e => setExpirationDate(e.target.value)}
+                                        min={new Date(Date.now() + 86400000).toISOString().split("T")[0]}
+                                    />
+                                </div>
+                            )}
                         </div>
 
                         {/* File Upload */}
-                        <div className="space-y-2">
-                            <Label>Insurance Policy Document (PDF)</Label>
-                            <div className="flex items-center gap-3">
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    className="border-dashed border-gray-300 hover:border-blue-400 hover:bg-blue-50/50"
-                                    onClick={() => document.getElementById('policy-file-input')?.click()}
-                                >
-                                    <Upload className="h-4 w-4 mr-2 text-gray-400" />
-                                    {selectedFile ? "Change File" : "Choose PDF"}
-                                </Button>
-                                <input
-                                    id="policy-file-input"
-                                    type="file"
-                                    accept=".pdf"
-                                    className="hidden"
-                                    onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
-                                />
-                                {selectedFile && (
-                                    <div className="flex items-center gap-2 bg-blue-50 px-2 py-1 rounded border border-blue-100 animate-in fade-in slide-in-from-left-2">
-                                        <CheckCircle className="h-3 w-3 text-blue-500" />
-                                        <span className="text-xs font-medium text-blue-700 max-w-[200px] truncate">
-                                            {selectedFile.name}
-                                        </span>
-                                    </div>
-                                )}
+                        {!isWcExempt && (
+                            <div className="space-y-2">
+                                <Label>Insurance Policy Document (PDF)</Label>
+                                <div className="flex items-center gap-3">
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        className="border-dashed border-gray-300 hover:border-blue-400 hover:bg-blue-50/50"
+                                        onClick={() => document.getElementById('policy-file-input')?.click()}
+                                    >
+                                        <Upload className="h-4 w-4 mr-2 text-gray-400" />
+                                        {selectedFile ? "Change File" : "Choose PDF"}
+                                    </Button>
+                                    <input
+                                        id="policy-file-input"
+                                        type="file"
+                                        accept=".pdf"
+                                        className="hidden"
+                                        onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
+                                    />
+                                    {selectedFile && (
+                                        <div className="flex items-center gap-2 bg-blue-50 px-2 py-1 rounded border border-blue-100 animate-in fade-in slide-in-from-left-2">
+                                            <CheckCircle className="h-3 w-3 text-blue-500" />
+                                            <span className="text-xs font-medium text-blue-700 max-w-[200px] truncate">
+                                                {selectedFile.name}
+                                            </span>
+                                        </div>
+                                    )}
+                                </div>
+                                <p className="text-[10px] text-gray-400">Max size 10MB. Only PDF files are supported.</p>
                             </div>
-                            <p className="text-[10px] text-gray-400">Max size 10MB. Only PDF files are supported.</p>
-                        </div>
+                        )}
 
                         {/* Self-Certification */}
                         <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 space-y-3">
@@ -324,7 +366,9 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                                     onCheckedChange={v => setSelfCertified(v === true)}
                                 />
                                 <Label htmlFor="self-cert" className="text-xs text-amber-700 leading-relaxed cursor-pointer">
-                                    I certify that the expiration date entered above is accurate. I understand that providing false information constitutes fraud and that my company bears full liability for any coverage gaps.
+                                    {isWcExempt 
+                                        ? "I certify that my company meets the legal criteria for exemption from Workers' Compensation in my state. I understand that providing false information constitutes fraud and that my company bears full liability."
+                                        : "I certify that the expiration date entered above is accurate. I understand that providing false information constitutes fraud and that my company bears full liability for any coverage gaps."}
                                 </Label>
                             </div>
                         </div>
@@ -332,10 +376,10 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                         <Button
                             type="submit"
                             className="bg-blue-900 hover:bg-blue-800 text-white flex items-center gap-2"
-                            disabled={saving || !selfCertified || !expirationDate || !companyId}
+                            disabled={saving || !selfCertified || (!isWcExempt && (!expirationDate || !selectedFile)) || !companyId}
                         >
                             <Upload className="h-4 w-4" />
-                            {saving ? "Uploading..." : "Upload Policy"}
+                            {saving ? "Processing..." : (isWcExempt ? "Certify Exemption" : "Upload Policy")}
                         </Button>
 
                         {!companyId && (

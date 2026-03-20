@@ -19,15 +19,17 @@ export async function GET(request: NextRequest) {
 
     if (!member) return NextResponse.json({ error: "No active company" }, { status: 403 });
 
-    // Fetch Bookings
+    // Fetch Bookings where company is borrower OR lender
     const { data: bookings, error } = await supabase
         .from('bookings')
         .select(`
             *,
             project:projects(name, address),
-            worker:users!bookings_worker_id_fkey(full_name, email)
+            worker:users!bookings_worker_id_fkey(full_name, email),
+            borrower_company:companies!bookings_borrower_company_id_fkey(name),
+            lender_company:companies!bookings_lender_company_id_fkey(name)
         `)
-        .eq('borrower_company_id', member.company_id)
+        .or(`borrower_company_id.eq.${member.company_id},lender_company_id.eq.${member.company_id}`)
         .order('created_at', { ascending: false });
 
     if (error) {
@@ -35,5 +37,10 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    return NextResponse.json(bookings);
+    const decoratedBookings = bookings?.map(b => ({
+        ...b,
+        is_lender: b.lender_company_id === member.company_id
+    })) || [];
+
+    return NextResponse.json(decoratedBookings);
 }

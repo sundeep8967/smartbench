@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createAdminClient } from "@/lib/supabase/server";
 
 export async function POST(request: NextRequest) {
     const supabase = await createClient();
@@ -13,8 +13,12 @@ export async function POST(request: NextRequest) {
         const body = await request.json();
         const { company_id, insurance_type, expiration_date, document_path, is_self_certified } = body;
 
-        if (!company_id || !insurance_type || !expiration_date || !document_path || is_self_certified === undefined) {
+        if (!company_id || !insurance_type || !expiration_date || is_self_certified === undefined) {
             return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
+        }
+
+        if (!document_path && !(insurance_type === 'Workers_Compensation' && is_self_certified)) {
+             return NextResponse.json({ error: "Document is required unless self-attesting Workers Compensation exemption" }, { status: 400 });
         }
 
         // Verify User is Admin/Manager of this company
@@ -29,19 +33,19 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: "Forbidden: Not an active member of this company" }, { status: 403 });
         }
 
-        const roles = membership.roles as string[];
-        if (!roles.includes("Admin") && !roles.includes("Manager")) {
+        const roles = (membership.roles as string[]) || [];
+        const hasAdminOrManager = roles.some(role => 
+            role.toLowerCase() === "admin" || role.toLowerCase() === "manager"
+        );
+        
+        if (!hasAdminOrManager) {
             return NextResponse.json({ error: "Forbidden: Insufficient permissions" }, { status: 403 });
         }
 
         // Transaction-like logic (Atomic would be better, but doing sequentially for now)
         // 1. Deactivate existing active policies of this type
-        // Note: Using Service Role or just standard RLS? 
-        // If RLS is set up correctly, user can update.
-        // But preventing concurrency issues might require a Postgres function or strict RLS.
-        // For MVP, we update first.
-
-        await supabase
+        const adminSupabase = await createAdminClient();
+        await adminSupabase
             .from("insurance_policies")
             .update({ is_active: false })
             .eq("company_id", company_id)
@@ -49,13 +53,13 @@ export async function POST(request: NextRequest) {
             .eq("is_active", true);
 
         // 2. Insert new policy
-        const { data: newPolicy, error: insertError } = await supabase
+        const { data: newPolicy, error: insertError } = await adminSupabase
             .from("insurance_policies")
             .insert({
                 company_id,
                 insurance_type,
                 expiration_date,
-                document_url: document_path,
+                document_url: document_path || null,
                 is_active: true,
                 is_self_certified_by_lender: is_self_certified
             })

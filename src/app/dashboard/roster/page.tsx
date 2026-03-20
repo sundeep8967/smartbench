@@ -22,6 +22,7 @@ import { BulkInviteWorkerDialog } from "@/components/workers/bulk-invite-dialog"
 import { ListWorkerDialog } from "@/components/workers/list-worker-dialog";
 import { UnlistWorkerButton } from "@/components/workers/unlist-button";
 import { ManageAvailabilityDialog } from "@/components/workers/manage-availability-dialog";
+import { EditWorkerDialog } from "@/components/workers/edit-worker-dialog";
 import { useSWRConfig } from "swr";
 
 interface RosterMember {
@@ -256,6 +257,7 @@ export default function RosterPage() {
                                                 homeZipCode={worker.home_zip_code}
                                                 userState={worker.user_state}
                                                 defaultMinShiftLength={companySettings.minimum_shift_length_hours}
+                                                hasInsurance={'has_all_insurance' in companySettings ? (companySettings as any).has_all_insurance : true}
                                                 onListSuccess={handleListSuccess}
                                             />
                                         )}
@@ -272,9 +274,15 @@ export default function RosterPage() {
                                                 />
                                             </>
                                         )}
-                                        <Button variant="ghost" size="sm" className="text-gray-400 hover:text-blue-600 h-8 w-8 p-0">
-                                            <PenSquare size={16} />
-                                        </Button>
+                                        <EditWorkerDialog
+                                            workerId={worker.user_id}
+                                            workerName={worker.name}
+                                            trade={worker.trade}
+                                            currentRate={worker.hourly_rate}
+                                            currentMinShiftLength={companySettings.minimum_shift_length_hours}
+                                            isListed={worker.deployment_status === "Listed"}
+                                            onEditSuccess={handleListSuccess}
+                                        />
                                     </div>
                                 </div>
                             </div>
@@ -352,6 +360,7 @@ export default function RosterPage() {
                                                         homeZipCode={worker.home_zip_code}
                                                         userState={worker.user_state}
                                                         defaultMinShiftLength={companySettings.minimum_shift_length_hours}
+                                                        hasInsurance={'has_all_insurance' in companySettings ? (companySettings as any).has_all_insurance : true}
                                                         onListSuccess={handleListSuccess}
                                                     />
                                                 )}
@@ -368,9 +377,15 @@ export default function RosterPage() {
                                                         />
                                                     </>
                                                 )}
-                                                <Button variant="ghost" size="sm" className="text-gray-400 hover:text-blue-600">
-                                                    <PenSquare size={16} />
-                                                </Button>
+                                                <EditWorkerDialog
+                                                    workerId={worker.user_id}
+                                                    workerName={worker.name}
+                                                    trade={worker.trade}
+                                                    currentRate={worker.hourly_rate}
+                                                    currentMinShiftLength={companySettings.minimum_shift_length_hours}
+                                                    isListed={worker.deployment_status === "Listed"}
+                                                    onEditSuccess={handleListSuccess}
+                                                />
                                             </div>
                                         </td>
                                     </tr>
