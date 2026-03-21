@@ -1,8 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { AlertTriangle, ArrowRight } from "lucide-react";
-import Link from "next/link";
+import { AlertTriangle, ArrowRight, X } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 
 export function StripeSetupAlert() {
@@ -10,6 +9,7 @@ export function StripeSetupAlert() {
     const [isConnecting, setIsConnecting] = useState(false);
     const [isAdmin, setIsAdmin] = useState(false);
     const [companyName, setCompanyName] = useState("");
+    const [dismissed, setDismissed] = useState(false);
 
     const fetchStripeStatus = async () => {
         try {
@@ -62,7 +62,7 @@ export function StripeSetupAlert() {
         }
     };
 
-    if (status === "onboarded" || !isAdmin || status === "loading") return null;
+    if (status === "onboarded" || !isAdmin || status === "loading" || dismissed) return null;
 
     const config = {
         needs_setup: {
@@ -97,16 +97,27 @@ export function StripeSetupAlert() {
         config.color === "orange" ? "text-orange-700" : "text-blue-700";
     const btnClass = config.color === "yellow" ? "bg-yellow-600 hover:bg-yellow-700" :
         config.color === "orange" ? "bg-orange-600 hover:bg-orange-700" : "bg-blue-600 hover:bg-blue-700";
+    const closeClass = config.color === "yellow" ? "text-yellow-500 hover:text-yellow-700 hover:bg-yellow-100" :
+        config.color === "orange" ? "text-orange-500 hover:text-orange-700 hover:bg-orange-100" : "text-blue-500 hover:text-blue-700 hover:bg-blue-100";
 
     return (
         <Card className={`shadow-sm mb-6 ${bgClass}`}>
-            <CardContent className="p-4 flex items-start sm:items-center flex-col sm:flex-row gap-4">
+            <CardContent className="py-3 px-4 flex items-center flex-col sm:flex-row gap-4 relative">
+                {/* Close button */}
+                <button
+                    onClick={() => setDismissed(true)}
+                    className={`absolute top-2 right-2 p-1 rounded-full transition-colors ${closeClass}`}
+                    aria-label="Dismiss alert"
+                >
+                    <X size={16} />
+                </button>
+
                 <div className={`h-10 w-10 shrink-0 rounded-full flex items-center justify-center ${iconBgClass}`}>
                     <AlertTriangle size={20} />
                 </div>
-                <div className="flex-1">
+                <div className="flex-1 pr-6">
                     <h3 className={`font-semibold ${titleClass}`}>{config.title}</h3>
-                    <p className={`text-sm mt-1 ${descClass}`}>
+                    <p className={`text-sm mt-0.5 ${descClass}`}>
                         {config.description}
                     </p>
                 </div>

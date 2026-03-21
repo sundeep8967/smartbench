@@ -163,33 +163,27 @@ export default function AnalyticsPage() {
     return (
         <div className="space-y-6">
             {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Analytics</h1>
-                    <p className="text-gray-500 text-sm">Company performance overview on SmartBench</p>
+            <div className="flex justify-end items-center gap-2">
+                {/* Weeks filter */}
+                <div className="flex items-center gap-1 bg-gray-100 rounded-lg p-1">
+                    {([4, 8, 12] as WeeksFilter[]).map(w => (
+                        <button
+                            key={w}
+                            onClick={() => setWeeks(w)}
+                            className={`px-3 py-1.5 rounded-md text-sm font-medium transition-all ${weeks === w ? 'bg-white shadow text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}
+                        >
+                            {w}W
+                        </button>
+                    ))}
                 </div>
-                <div className="flex items-center gap-2">
-                    {/* Weeks filter */}
-                    <div className="flex items-center gap-1 bg-gray-100 rounded-lg p-1">
-                        {([4, 8, 12] as WeeksFilter[]).map(w => (
-                            <button
-                                key={w}
-                                onClick={() => setWeeks(w)}
-                                className={`px-3 py-1.5 rounded-md text-sm font-medium transition-all ${weeks === w ? 'bg-white shadow text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}
-                            >
-                                {w}W
-                            </button>
-                        ))}
-                    </div>
-                    <Button variant="outline" size="sm" onClick={() => load(weeks)} disabled={loading}>
-                        <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+                <Button variant="outline" size="sm" onClick={() => load(weeks)} disabled={loading}>
+                    <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+                </Button>
+                {data?.isAdmin && (
+                    <Button variant="outline" size="sm" onClick={exportCSV}>
+                        <Download size={14} className="mr-1" /> Export
                     </Button>
-                    {data?.isAdmin && (
-                        <Button variant="outline" size="sm" onClick={exportCSV}>
-                            <Download size={14} className="mr-1" /> Export
-                        </Button>
-                    )}
-                </div>
+                )}
             </div>
 
             {/* Critical alerts banner */}

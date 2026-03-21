@@ -151,8 +151,7 @@ export default function InsurancePage() {
 
     return (
         <div className="max-w-4xl mx-auto p-6 space-y-8">
-            <h1 className="text-3xl font-bold tracking-tight">Insurance Compliance</h1>
-            <p className="text-muted-foreground">Upload your General Liability and Workers' Compensation policies to enable bookings.</p>
+
 
             <div className="grid gap-6" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }}>
                 {/* Upload Form */}

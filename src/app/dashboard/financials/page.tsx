@@ -103,10 +103,8 @@ export default function FinancialsPage() {
         <div className="space-y-8">
             {/* Header */}
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-3xl font-bold text-gray-900 tracking-tight">Financials & Payments</h1>
-                    <p className="text-gray-500 mt-1">Manage your wallet, payouts, and transaction history.</p>
-                </div>
+
+
                 <Button variant="outline" className="text-gray-700 border-gray-300 bg-white shadow-sm">
                     <Download size={16} className="mr-2" />
                     Export Data

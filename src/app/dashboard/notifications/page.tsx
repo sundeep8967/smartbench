@@ -119,25 +119,19 @@ export default function NotificationsPage() {
     return (
         <div className="space-y-6">
             {/* Header */}
-            <div className="flex justify-between items-center">
-                <div>
-                    <div className="text-sm text-gray-500 mb-1">System → Notifications</div>
-                    <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Notifications</h1>
-                </div>
-                <div className="flex space-x-2">
-                    <Button variant="outline" size="sm" className="text-gray-600">
-                        <Settings size={14} className="mr-2" /> Settings
-                    </Button>
-                    <Button 
-                        variant="outline" 
-                        size="sm" 
-                        className="text-gray-600"
-                        onClick={markAllAsRead}
-                        disabled={loading || notifications.every(n => n.read)}
-                    >
-                        Mark all as read
-                    </Button>
-                </div>
+            <div className="flex justify-end items-center space-x-2">
+                <Button variant="outline" size="sm" className="text-gray-600">
+                    <Settings size={14} className="mr-2" /> Settings
+                </Button>
+                <Button 
+                    variant="outline" 
+                    size="sm" 
+                    className="text-gray-600"
+                    onClick={markAllAsRead}
+                    disabled={loading || notifications.every(n => n.read)}
+                >
+                    Mark all as read
+                </Button>
             </div>
 
             {/* Notifications List */}

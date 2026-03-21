@@ -313,19 +313,13 @@ export default function BookingsPage() {
             )}
 
             {/* Header */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Bookings Management</h1>
-                    <p className="text-gray-500 mt-1">Manage your workforce, schedules, and lending contracts.</p>
-                </div>
-                <div className="flex items-center space-x-3">
-                    <Button variant="outline" className="text-gray-600 border-gray-300">
-                        <Download size={16} className="mr-2" /> Export Report
-                    </Button>
-                    <Button className="bg-blue-900 hover:bg-blue-800 text-white">
-                        <Plus size={16} className="mr-2" /> New Booking
-                    </Button>
-                </div>
+            <div className="flex justify-end items-center gap-3">
+                <Button variant="outline" className="text-gray-600 border-gray-300">
+                    <Download size={16} className="mr-2" /> Export Report
+                </Button>
+                <Button className="bg-blue-900 hover:bg-blue-800 text-white">
+                    <Plus size={16} className="mr-2" /> New Booking
+                </Button>
             </div>
 
             {/* Tabs */}

@@ -256,8 +256,8 @@ export default function SettingsPage() {
                             </CardHeader>
                             <CardContent className="p-6 flex items-center justify-between">
                                 <div>
-                                    <p className="font-bold text-gray-900">Delete Account</p>
-                                    <p className="text-sm text-gray-500 text-balance max-w-md">Permanently remove your account and all of its contents. This action is not reversible.</p>
+                                    <p className="font-bold text-gray-900">Close Account</p>
+                                    <p className="text-sm text-gray-500 text-balance max-w-md">Deactivate your account and revoke your access immediately. Your data will be kept on record per our retention policies.</p>
                                 </div>
                                 <DeleteAccountModal />
                             </CardContent>

@@ -6,9 +6,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AddressInput, AddressComponents } from "@/components/ui/address-input";
 import { LocationPickerMap } from "@/components/ui/location-picker-map";
+import { Checkbox } from "@/components/ui/checkbox";
+import Link from "next/link";
 
 export default function Step1Info() {
     const [loading, setLoading] = useState(false);
+    const [termsAccepted, setTermsAccepted] = useState(false);
     const [formData, setFormData] = useState({
         companyName: "",
         address: "",
@@ -248,7 +251,21 @@ export default function Step1Info() {
                 </p>
             </div>
 
-            <Button type="submit" className="w-full" disabled={loading}>
+            <div className="pt-2">
+                <div className="flex items-start space-x-3 rounded-md border border-gray-200 p-4 bg-gray-50">
+                    <Checkbox
+                        id="terms"
+                        checked={termsAccepted}
+                        onCheckedChange={(checked) => setTermsAccepted(!!checked)}
+                        className="mt-0.5 data-[state=checked]:bg-blue-600 data-[state=checked]:border-blue-600"
+                    />
+                    <label htmlFor="terms" className="text-sm font-medium leading-tight text-gray-700 cursor-pointer">
+                        I have read and agree to the <Link href="/terms" onClick={(e) => e.stopPropagation()} className="text-blue-600 hover:text-blue-500 hover:underline" target="_blank">Terms of Service</Link> and <Link href="/privacy" onClick={(e) => e.stopPropagation()} className="text-blue-600 hover:text-blue-500 hover:underline" target="_blank">Privacy Policy</Link>.
+                    </label>
+                </div>
+            </div>
+
+            <Button type="submit" className="w-full h-12 text-base font-semibold" disabled={loading || !termsAccepted}>
                 {loading ? "Saving..." : "Continue"}
             </Button>
         </form>

@@ -23,7 +23,7 @@ export function DeleteAccountModal() {
     const { toast } = useToast();
     const router = useRouter();
 
-    const isConfirmed = confirmationText === "DELETE";
+    const isConfirmed = confirmationText === "CLOSE";
 
     const handleDelete = async () => {
         if (!isConfirmed) return;
@@ -45,8 +45,8 @@ export function DeleteAccountModal() {
             await supabase.auth.signOut();
 
             toast({
-                title: "Account Deleted",
-                description: "Your account and all associated data have been permanently removed.",
+                title: "Account Closed",
+                description: "Your account has been successfully deactivated.",
             });
 
             // Redirect to home/landing page
@@ -56,7 +56,7 @@ export function DeleteAccountModal() {
         } catch (error: any) {
             console.error(error);
             toast({
-                title: "Error Deleting Account",
+                title: "Error Closing Account",
                 description: error.message || "An unexpected error occurred.",
                 variant: "destructive",
             });
@@ -68,30 +68,30 @@ export function DeleteAccountModal() {
         <Dialog open={isOpen} onOpenChange={setIsOpen}>
             <DialogTrigger asChild>
                 <Button variant="destructive" className="bg-red-600 hover:bg-red-700 text-white font-medium">
-                    Delete Account
+                    Close Account
                 </Button>
             </DialogTrigger>
             <DialogContent className="sm:max-w-[425px]">
                 <DialogHeader>
                     <DialogTitle className="flex items-center text-red-600">
                         <AlertTriangle className="mr-2" size={20} />
-                        Delete Account
+                        Close Account
                     </DialogTitle>
                     <DialogDescription className="pt-2 text-gray-700">
-                        This action cannot be undone. This will permanently delete your account, remove your data from our servers, and delete any associated payment configurations from Stripe.
+                        This action will immediately disable your account access. Per our Terms of Service, upon account closure, your data will be retained for 7 years to comply with financial and tax regulations, after which it will be permanently removed.
                     </DialogDescription>
                 </DialogHeader>
 
                 <div className="py-4">
                     <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Please type <span className="font-bold text-red-600">DELETE</span> to confirm.
+                        Please type <span className="font-bold text-red-600">CLOSE</span> to confirm.
                     </label>
                     <input
                         type="text"
                         value={confirmationText}
                         onChange={(e) => setConfirmationText(e.target.value)}
                         className="w-full px-3 py-2 border border-red-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 text-sm"
-                        placeholder="DELETE"
+                        placeholder="CLOSE"
                     />
                 </div>
 
@@ -110,7 +110,7 @@ export function DeleteAccountModal() {
                         className="bg-red-600 hover:bg-red-700 text-white"
                     >
                         {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                        {isLoading ? "Deleting..." : "Permanently Delete"}
+                        {isLoading ? "Closing..." : "Close Account"}
                     </Button>
                 </DialogFooter>
             </DialogContent>

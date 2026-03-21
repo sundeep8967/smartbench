@@ -196,11 +196,7 @@ export default async function DashboardPage() {
 
     return (
         <div className="space-y-6">
-            {/* Welcome Section */}
-            <div>
-                <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Dashboard Overview</h1>
-                <p className="text-gray-500">Welcome back to your construction management hub.</p>
-            </div>
+
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 {/* Main Column (2/3) */}
