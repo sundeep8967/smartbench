@@ -144,6 +144,27 @@ export default function SettingsPage() {
         finally { setIsConnectingStripe(false); }
     };
 
+    const handleDevResetStripe = async () => {
+        if (!confirm("DEV ONLY: Are you sure you want to reset Stripe connection? This will clear the account ID from the DB and attempt to delete the test account from Stripe.")) return;
+        
+        setIsLoadingStripe(true);
+        try {
+            const res = await fetch("/api/dev/stripe/reset", { method: "POST" });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || "Reset failed");
+            
+            toast({ title: "Stripe Reset Success", description: data.message });
+            setStripeAccountId(null);
+            setIsStripeFullyOnboarded(false);
+            setStripeNeedsAction(false);
+            setBankDetails(null);
+        } catch (err: any) {
+            toast({ title: "Reset Failed", description: err.message, variant: "destructive" });
+        } finally {
+            setIsLoadingStripe(false);
+        }
+    };
+
     const handleCompanySubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         if (!company?.id) return;
@@ -408,6 +429,29 @@ export default function SettingsPage() {
                                 {isConnectingStripe ? "Opening Stripe..." : isStripeFullyOnboarded ? "Manage Stripe Account" : "Connect Stripe"}
                             </Button>
                         </div>
+
+                        {/* Developer Only Reset Tool */}
+                        {process.env.NODE_ENV === 'development' && (
+                            <div className="mt-8 pt-8 border-t border-gray-100 max-w-md">
+                                <p className="text-xs font-bold text-red-600 uppercase tracking-wider mb-2">Developer Tools</p>
+                                <div className="p-4 bg-red-50 rounded-lg border border-red-100">
+                                    <p className="text-sm font-bold text-red-800 mb-1">Reset Stripe Connection</p>
+                                    <p className="text-xs text-red-600 mb-4 leading-relaxed">
+                                        Permanently clears the Stripe connection for this company in the database and attempts to delete the test Connect account. 
+                                        Useful for testing the onboarding flow from scratch.
+                                    </p>
+                                    <Button 
+                                        size="sm" 
+                                        variant="outline" 
+                                        className="text-red-700 border-red-200 hover:bg-red-100 w-full"
+                                        onClick={handleDevResetStripe}
+                                        disabled={isLoadingStripe}
+                                    >
+                                        Execute Reset
+                                    </Button>
+                                </div>
+                            </div>
+                        )}
                     </CardContent>
                 </Card>
             )}

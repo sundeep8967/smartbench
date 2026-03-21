@@ -101,43 +101,56 @@ export function StripeSetupAlert() {
         config.color === "orange" ? "text-orange-500 hover:text-orange-700 hover:bg-orange-100" : "text-blue-500 hover:text-blue-700 hover:bg-blue-100";
 
     return (
-        <Card className={`shadow-sm mb-6 ${bgClass}`}>
-            <CardContent className="py-3 px-4 flex items-center flex-col sm:flex-row gap-4 relative">
-                {/* Close button */}
+        <Card className={`shadow-sm mb-6 border ${bgClass}`}>
+            <CardContent className="p-3 sm:px-4 sm:py-3 flex flex-col sm:flex-row items-start sm:items-center gap-3 relative">
+                <div className={`h-8 w-8 shrink-0 rounded-full flex items-center justify-center ${iconBgClass}`}>
+                    <AlertTriangle size={18} />
+                </div>
+                
+                <div className="flex-1 pr-6 sm:pr-0">
+                    <h3 className={`text-sm font-semibold ${titleClass}`}>{config.title}</h3>
+                    <p className={`text-sm mt-0.5 leading-snug ${descClass}`}>
+                        {config.description}
+                    </p>
+                </div>
+
+                <div className="shrink-0 w-full sm:w-auto mt-3 sm:mt-0 flex items-center justify-between sm:justify-end gap-3">
+                    {status === "pending_verification" ? (
+                        <button
+                            onClick={() => window.location.reload()}
+                            className={`w-full sm:w-auto inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium transition-colors h-9 px-4 py-1.5 text-white ${btnClass}`}
+                        >
+                            {config.buttonText}
+                        </button>
+                    ) : (
+                        <button
+                            onClick={handleConnectStripe}
+                            disabled={isConnecting}
+                            className={`w-full sm:w-auto inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium transition-colors disabled:pointer-events-none disabled:opacity-50 h-9 px-4 py-1.5 text-white ${btnClass}`}
+                        >
+                            {isConnecting ? "Opening..." : config.buttonText}
+                            {!isConnecting && <ArrowRight className="ml-1.5 h-3.5 w-3.5" />}
+                        </button>
+                    )}
+
+                    {/* Desktop close button */}
+                    <button
+                        onClick={() => setDismissed(true)}
+                        className={`hidden sm:flex p-1 rounded-md transition-colors ${closeClass}`}
+                        aria-label="Dismiss alert"
+                    >
+                        <X size={16} />
+                    </button>
+                </div>
+
+                {/* Mobile close button */}
                 <button
                     onClick={() => setDismissed(true)}
-                    className={`absolute top-2 right-2 p-1 rounded-full transition-colors ${closeClass}`}
+                    className={`absolute top-2.5 right-2.5 sm:hidden p-1 rounded-md transition-colors ${closeClass}`}
                     aria-label="Dismiss alert"
                 >
                     <X size={16} />
                 </button>
-
-                <div className={`h-10 w-10 shrink-0 rounded-full flex items-center justify-center ${iconBgClass}`}>
-                    <AlertTriangle size={20} />
-                </div>
-                <div className="flex-1 pr-6">
-                    <h3 className={`font-semibold ${titleClass}`}>{config.title}</h3>
-                    <p className={`text-sm mt-0.5 ${descClass}`}>
-                        {config.description}
-                    </p>
-                </div>
-                {status === "pending_verification" ? (
-                    <button
-                        onClick={() => window.location.reload()}
-                        className={`inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium transition-colors h-9 px-4 py-2 text-white ${btnClass}`}
-                    >
-                        {config.buttonText}
-                    </button>
-                ) : (
-                    <button
-                        onClick={handleConnectStripe}
-                        disabled={isConnecting}
-                        className={`inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium transition-colors disabled:pointer-events-none disabled:opacity-50 h-9 px-4 py-2 text-white ${btnClass}`}
-                    >
-                        {isConnecting ? "Opening..." : config.buttonText}
-                        {!isConnecting && <ArrowRight className="ml-2 h-4 w-4" />}
-                    </button>
-                )}
             </CardContent>
         </Card>
     );
