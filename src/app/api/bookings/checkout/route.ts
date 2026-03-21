@@ -238,7 +238,7 @@ export async function POST(request: NextRequest) {
                 .select(`
                     company_id,
                     roles,
-                    user:users!user_id(email, full_name)
+                    user:users!user_id(email, full_name, id)
                 `)
                 .in('company_id', lenderCompanyIds)
                 .eq('status', 'Active');
@@ -247,9 +247,23 @@ export async function POST(request: NextRequest) {
                 const lenderBookings = bookingsToInsert.filter(b => b.lender_company_id === lenderId);
                 if (lenderBookings.length === 0) continue;
                 
-                const admins = lenderAdmins?.filter(a => a.company_id === lenderId && (a.roles as string[])?.includes('Admin')) || [];
+                const admins = lenderAdmins?.filter(a => a.company_id === lenderId && (a.roles as string[])?.map(r => r.toLowerCase()).includes('admin')) || [];
                 for (const admin of admins) {
                     const adminUser = (admin as any).user;
+
+                    // In-app Notification
+                    if (adminUser?.id) {
+                        await adminSupabase.from('notifications').insert({
+                            user_id: adminUser.id,
+                            title: 'New Booking Request',
+                            message: `${borrowerName} has requested to book ${lenderBookings.length} of your worker(s).`,
+                            type: 'info',
+                            read: false,
+                            action_url: '/dashboard/bookings'
+                        });
+                    }
+
+                    // Email Notification
                     if (adminUser?.email) {
                         await sendBookingApprovalRequestEmail({
                             adminEmail: adminUser.email,

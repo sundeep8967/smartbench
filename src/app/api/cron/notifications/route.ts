@@ -76,6 +76,18 @@ export async function GET(req: NextRequest) {
                 hoursUntilShift: 16,
             });
         }
+
+        // In-app notification
+        if (booking.worker.id) {
+            await adminDb.from('notifications').insert({
+                user_id: booking.worker.id,
+                title: 'Shift Tomorrow 📅',
+                message: `Your shift at ${projectName} starts tomorrow (${startDateString}).`,
+                type: 'info',
+                read: false,
+                action_url: '/dashboard/time-clock'
+            });
+        }
         results.preShift16h++;
     }
 
@@ -121,6 +133,18 @@ export async function GET(req: NextRequest) {
                 projectName,
                 startDate: startDateString,
                 hoursUntilShift: 1,
+            });
+        }
+
+        // In-app notification
+        if (booking.worker.id) {
+            await adminDb.from('notifications').insert({
+                user_id: booking.worker.id,
+                title: 'Shift in 1 Hour ⏰',
+                message: `Your shift at ${projectName} starts in 1 hour. Remember to clock in!`,
+                type: 'warning',
+                read: false,
+                action_url: '/dashboard/time-clock'
             });
         }
         results.preShift1h++;
@@ -181,6 +205,18 @@ export async function GET(req: NextRequest) {
                 hoursAfterShift: 1,
             });
         }
+
+        // In-app notification
+        if (sup.user_id) {
+            await adminDb.from('notifications').insert({
+                user_id: sup.user_id,
+                title: 'Timesheet Needs Verification',
+                message: `${workerName}'s timesheet for ${projectName} is pending your review.`,
+                type: 'info',
+                read: false,
+                action_url: '/dashboard/timesheets'
+            });
+        }
         results.postShift1h++;
     }
 
@@ -236,6 +272,18 @@ export async function GET(req: NextRequest) {
                 workerName,
                 projectName,
                 hoursAfterShift: 3,
+            });
+        }
+
+        // In-app notification (urgent)
+        if (sup.user_id) {
+            await adminDb.from('notifications').insert({
+                user_id: sup.user_id,
+                title: 'URGENT: Timesheet Auto-Approves Soon ⚠️',
+                message: `${workerName}'s timesheet for ${projectName} will auto-approve in 1 hour. Review now!`,
+                type: 'warning',
+                read: false,
+                action_url: '/dashboard/timesheets'
             });
         }
         results.postShift3h++;
