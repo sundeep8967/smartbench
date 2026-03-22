@@ -126,6 +126,43 @@ export function Header() {
             </Button>
             <CreateProjectDialog />
           </>
+        ) : pathname.includes("/bookings") ? (
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              className="hidden md:flex items-center text-gray-700 h-9"
+              onClick={() => {
+                if (typeof window !== 'undefined') {
+                  window.dispatchEvent(new Event('triggerBookingsExport'));
+                }
+              }}
+            >
+              <Download size={16} className="mr-2" />
+              Export Report
+            </Button>
+            <Link href="/dashboard/marketplace">
+              <Button size="sm" className="bg-blue-900 hover:bg-blue-800 text-white flex items-center shadow-sm h-9 px-3 sm:px-4">
+                <Plus size={16} className="sm:mr-2" />
+                <span className="hidden sm:inline">New Booking</span>
+              </Button>
+            </Link>
+          </>
+        ) : pathname.includes("/notifications") ? (
+          <>
+            <Button 
+                variant="outline" 
+                size="sm" 
+                className="hidden md:flex items-center text-gray-700 h-9"
+                onClick={() => {
+                  if (typeof window !== 'undefined') {
+                    window.dispatchEvent(new Event('triggerMarkAllRead'));
+                  }
+                }}
+            >
+              Mark all as read
+            </Button>
+          </>
         ) : (
           null
         )}

@@ -13,6 +13,7 @@ import { useToast } from "@/components/ui/use-toast";
 import { LeaveReviewDialog } from "@/components/bookings/leave-review-dialog";
 import { EndBookingModal } from "@/components/dashboard/bookings/end-booking-modal";
 import { Check } from "lucide-react";
+import Papa from "papaparse";
 
 // Cancel Confirmation Dialog
 function CancelDialog({
@@ -170,6 +171,36 @@ export default function BookingsPage() {
     const totalPages = Math.ceil(filteredBookings.length / itemsPerPage);
     const currentBookings = filteredBookings.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
+    const handleExportCSV = () => {
+        const dataToExport = filteredBookings.map(b => ({
+            Booking_ID: b.id.slice(0, 8),
+            Worker: b.worker?.full_name || "Unknown",
+            Project: b.project?.name || "N/A",
+            Status: b.status,
+            Start_Date: new Date(b.start_date).toLocaleDateString(),
+            End_Date: new Date(b.end_date).toLocaleDateString(),
+            Total_Amount: `$${(Number(b.total_amount) / 100).toFixed(2)}`,
+            Role: b.is_lender ? "Lender" : "Borrower"
+        }));
+
+        const csv = Papa.unparse(dataToExport);
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement("a");
+        const url = URL.createObjectURL(blob);
+        link.setAttribute("href", url);
+        link.setAttribute("download", `bookings_export_${new Date().toISOString().split('T')[0]}.csv`);
+        link.style.visibility = 'hidden';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    };
+
+    useEffect(() => {
+        const handleExportEvent = () => handleExportCSV();
+        window.addEventListener('triggerBookingsExport', handleExportEvent);
+        return () => window.removeEventListener('triggerBookingsExport', handleExportEvent);
+    }, [filteredBookings]);
+
     const handleCancelConfirm = async (fault: "borrower" | "lender", reason: string) => {
         if (!cancelTarget) return;
         setCancelLoading(true);
@@ -312,15 +343,7 @@ export default function BookingsPage() {
                 </div>
             )}
 
-            {/* Header */}
-            <div className="flex justify-end items-center gap-3">
-                <Button variant="outline" className="text-gray-600 border-gray-300">
-                    <Download size={16} className="mr-2" /> Export Report
-                </Button>
-                <Button className="bg-blue-900 hover:bg-blue-800 text-white">
-                    <Plus size={16} className="mr-2" /> New Booking
-                </Button>
-            </div>
+            {/* Actions removed (moved to header) */}
 
             {/* Tabs */}
             <div className="border-b border-gray-200">
