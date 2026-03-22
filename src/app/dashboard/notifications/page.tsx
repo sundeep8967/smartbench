@@ -115,24 +115,16 @@ export default function NotificationsPage() {
             .eq("user_id", user.id)
             .eq("read", false);
     };
+    
+    useEffect(() => {
+        const handleMarkAllRead = () => markAllAsRead();
+        window.addEventListener('triggerMarkAllRead', handleMarkAllRead);
+        return () => window.removeEventListener('triggerMarkAllRead', handleMarkAllRead);
+    }, [notifications]);
 
     return (
         <div className="space-y-6">
-            {/* Header */}
-            <div className="flex justify-end items-center space-x-2">
-                <Button variant="outline" size="sm" className="text-gray-600">
-                    <Settings size={14} className="mr-2" /> Settings
-                </Button>
-                <Button 
-                    variant="outline" 
-                    size="sm" 
-                    className="text-gray-600"
-                    onClick={markAllAsRead}
-                    disabled={loading || notifications.every(n => n.read)}
-                >
-                    Mark all as read
-                </Button>
-            </div>
+            {/* Header actions (moved to global header) */}
 
             {/* Notifications List */}
             <div className="space-y-3">
