@@ -745,58 +745,73 @@ export default function MarketplacePage() {
             ) : (
                 /* Saved Searches Tab Content */
                 <div className="space-y-6">
-                    <div className="grid gap-4">
-                        {savedSearches.map((search) => (
-                            <Card key={search.id} className="shadow-sm border border-gray-200 p-4 hover:shadow-md transition-shadow">
-                                <div className="flex flex-col md:flex-row items-center justify-between gap-4">
-                                    <div className="flex items-start space-x-4 flex-1">
-                                        <div className={`p-3 rounded-lg ${search.search_criteria?.trade ? "bg-blue-50 text-blue-600" : "bg-orange-50 text-orange-600"}`}>
-                                            <Bookmark size={20} />
-                                        </div>
-                                        <div>
-                                            <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
-                                                {search.name}
-                                                <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-gray-100 text-gray-500">
-                                                    {search.search_criteria?.trade ? "Employee" : "General"}
-                                                </span>
-                                            </h3>
-                                            <p className="text-sm text-gray-500 mt-1">
-                                                {search.search_criteria?.trade ? `Role: ${search.search_criteria.trade}` : "All Trades"}
-                                                {search.search_criteria?.searchTerm ? ` • Query: ${search.search_criteria.searchTerm}` : ""}
-                                            </p>
-                                            <div className="flex items-center text-xs text-gray-400 mt-2 space-x-4">
-                                                <span className="flex items-center">
-                                                    <Clock size={12} className="mr-1" />Created: {new Date(search.created_at).toLocaleDateString()}
-                                                </span>
-                                                <span className="font-medium text-gray-500">
-                                                    {search.alert_preference === 'Daily_Digest' ? 'Daily Alerts' : 'Instant Alerts'}
-                                                </span>
+                    {savedSearches.length === 0 ? (
+                        <div className="text-center py-16 bg-gray-50 rounded-lg border border-dashed">
+                            <Bookmark className="mx-auto h-12 w-12 text-gray-300 mb-4" />
+                            <p className="font-medium text-gray-900 mb-1">No saved searches yet</p>
+                            <p className="text-gray-500 mb-6 text-sm">Save your frequent search queries to get automated alerts when matching professionals become available.</p>
+                            <Button 
+                                variant="outline" 
+                                className="border-blue-200 text-blue-700 hover:bg-blue-50"
+                                onClick={() => setActiveTab("search")}
+                            >
+                                Start Searching
+                            </Button>
+                        </div>
+                    ) : (
+                        <div className="grid gap-4">
+                            {savedSearches.map((search) => (
+                                <Card key={search.id} className="shadow-sm border border-gray-200 p-4 hover:shadow-md transition-shadow">
+                                    <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+                                        <div className="flex items-start space-x-4 flex-1">
+                                            <div className={`p-3 rounded-lg ${search.search_criteria?.trade ? "bg-blue-50 text-blue-600" : "bg-orange-50 text-orange-600"}`}>
+                                                <Bookmark size={20} />
+                                            </div>
+                                            <div>
+                                                <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
+                                                    {search.name}
+                                                    <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-gray-100 text-gray-500">
+                                                        {search.search_criteria?.trade ? "Employee" : "General"}
+                                                    </span>
+                                                </h3>
+                                                <p className="text-sm text-gray-500 mt-1">
+                                                    {search.search_criteria?.trade ? `Role: ${search.search_criteria.trade}` : "All Trades"}
+                                                    {search.search_criteria?.searchTerm ? ` • Query: ${search.search_criteria.searchTerm}` : ""}
+                                                </p>
+                                                <div className="flex items-center text-xs text-gray-400 mt-2 space-x-4">
+                                                    <span className="flex items-center">
+                                                        <Clock size={12} className="mr-1" />Created: {new Date(search.created_at).toLocaleDateString()}
+                                                    </span>
+                                                    <span className="font-medium text-gray-500">
+                                                        {search.alert_preference === 'Daily_Digest' ? 'Daily Alerts' : 'Instant Alerts'}
+                                                    </span>
+                                                </div>
                                             </div>
                                         </div>
+                                        <div className="flex items-center space-x-2 w-full md:w-auto justify-end">
+                                            <Button
+                                                size="sm"
+                                                className="bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 shadow-sm"
+                                                onClick={() => {
+                                                    const role = search.search_criteria?.trade || "";
+                                                    setSearchTerm(role);
+                                                    setActiveTab("search");
+                                                }}
+                                            >
+                                                <Play size={14} className="mr-2 text-green-600" /> Run Search
+                                            </Button>
+                                            <Button variant="ghost" size="sm" className="h-9 w-9 p-0 text-gray-400 hover:text-blue-600">
+                                                <Edit2 size={16} />
+                                            </Button>
+                                            <Button variant="ghost" size="sm" className="h-9 w-9 p-0 text-gray-400 hover:text-red-600">
+                                                <Trash2 size={16} />
+                                            </Button>
+                                        </div>
                                     </div>
-                                    <div className="flex items-center space-x-2 w-full md:w-auto justify-end">
-                                        <Button
-                                            size="sm"
-                                            className="bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 shadow-sm"
-                                            onClick={() => {
-                                                const role = search.search_criteria?.trade || "";
-                                                setSearchTerm(role);
-                                                setActiveTab("search");
-                                            }}
-                                        >
-                                            <Play size={14} className="mr-2 text-green-600" /> Run Search
-                                        </Button>
-                                        <Button variant="ghost" size="sm" className="h-9 w-9 p-0 text-gray-400 hover:text-blue-600">
-                                            <Edit2 size={16} />
-                                        </Button>
-                                        <Button variant="ghost" size="sm" className="h-9 w-9 p-0 text-gray-400 hover:text-red-600">
-                                            <Trash2 size={16} />
-                                        </Button>
-                                    </div>
-                                </div>
-                            </Card>
-                        ))}
-                    </div>
+                                </Card>
+                            ))}
+                        </div>
+                    )}
                 </div>
             )}
 

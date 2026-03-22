@@ -53,7 +53,6 @@ describe('Header Component', () => {
         // Assert
         expect(screen.getByText('Marketplace')).toBeInTheDocument();
         expect(screen.getByText('Search')).toBeInTheDocument();
-        expect(screen.getByText('Saved')).toBeInTheDocument();
         expect(screen.getByText(/Cart/i)).toBeInTheDocument();
         expect(screen.getByText('3')).toBeInTheDocument(); // Cart badge
     });

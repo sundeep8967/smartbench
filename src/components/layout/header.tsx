@@ -75,10 +75,6 @@ export function Header() {
       <div className="flex items-center space-x-2 sm:space-x-3">
         {isMarketplace ? (
           <>
-            <Button variant="outline" size="sm" className="hidden md:flex items-center text-gray-700 h-9">
-              <Bookmark size={16} className="mr-2" />
-              Saved
-            </Button>
             <Link href="/dashboard/cart">
               <Button size="sm" className="bg-blue-900 hover:bg-blue-800 text-white flex items-center shadow-sm relative h-9 px-3 sm:px-4">
                 <ShoppingCart size={16} className="sm:mr-2" />
