@@ -9,6 +9,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/contexts/AuthContext";
 
+
 export default function LoginPage() {
     const { signInWithGoogle, loading, user } = useAuth();
     const router = useRouter();
@@ -122,7 +123,7 @@ export default function LoginPage() {
                         <div className="space-y-6">
                             <Button
                                 variant="ghost"
-                                className="w-full h-12 bg-white hover:bg-gray-100 text-gray-900 font-semibold text-base shadow-lg transition-all flex items-center justify-center gap-3 relative border-0"
+                                className="w-full h-12 bg-white hover:bg-gray-100 text-gray-900 font-semibold text-base shadow-lg transition-all flex items-center justify-center gap-3 relative border-0 disabled:opacity-50 disabled:cursor-not-allowed"
                                 onClick={handleLogin}
                                 disabled={loading}
                             >
@@ -154,7 +155,7 @@ export default function LoginPage() {
                             </Button>
 
                             <p className="text-center text-xs text-gray-400 mt-6">
-                                By signing in, you agree to our <Link href="#" className="underline hover:text-gray-300 text-gray-400">Terms</Link> and <Link href="#" className="underline hover:text-gray-300 text-gray-400">Privacy Policy</Link>.
+                                By signing in, you agree to our <Link href="/terms" className="underline hover:text-gray-300 text-gray-400">Terms</Link> and <Link href="/privacy" className="underline hover:text-gray-300 text-gray-400">Privacy Policy</Link>.
                             </p>
                         </div>
                     </div>

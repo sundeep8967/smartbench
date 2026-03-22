@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Plus, Download, Upload, ShoppingCart, Bookmark, UserPlus, Menu } from "lucide-react";
+import { Plus, Download, Upload, ShoppingCart, Bookmark, UserPlus, Menu, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCart } from "@/lib/contexts/CartContext";
 import { useSidebar } from "@/lib/contexts/SidebarContext";
@@ -60,6 +60,12 @@ export function Header() {
               <span className="text-gray-900 font-semibold">
                 {config.section}
               </span>
+              {pathname.match(/^\/dashboard\/projects\/[a-zA-Z0-9-]+$/) && (
+                <>
+                  <ChevronRight className="h-4 w-4 mx-1 text-gray-400" />
+                  <span className="text-gray-600 font-medium">Details</span>
+                </>
+              )}
             </div>
           )}
         </div>

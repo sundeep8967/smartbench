@@ -131,6 +131,7 @@ function CancelDialog({
 
 export default function BookingsPage() {
     const [view, setView] = useState<"card" | "table">("table");
+    const [activeTab, setActiveTab] = useState<"borrowing" | "lending">("borrowing");
     const [searchTerm, setSearchTerm] = useState("");
     const [statusFilter, setStatusFilter] = useState("All");
     const [cancelTarget, setCancelTarget] = useState<any | null>(null);
@@ -154,16 +155,17 @@ export default function BookingsPage() {
 
     const filteredBookings = useMemo(() => {
         return bookings.filter((b) => {
+            const matchesTab = activeTab === "lending" ? b.is_lender : !b.is_lender;
             const matchesSearch =
                 !searchTerm ||
                 (b.worker?.full_name || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
                 (b.project?.name || "").toLowerCase().includes(searchTerm.toLowerCase());
             const matchesStatus = statusFilter === "All" || b.status === statusFilter;
-            return matchesSearch && matchesStatus;
+            return matchesTab && matchesSearch && matchesStatus;
         });
-    }, [bookings, searchTerm, statusFilter]);
+    }, [bookings, activeTab, searchTerm, statusFilter]);
 
-    useEffect(() => { setCurrentPage(1); }, [searchTerm, statusFilter, view]);
+    useEffect(() => { setCurrentPage(1); }, [searchTerm, statusFilter, view, activeTab]);
 
     const totalPages = Math.ceil(filteredBookings.length / itemsPerPage);
     const currentBookings = filteredBookings.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
@@ -311,26 +313,38 @@ export default function BookingsPage() {
             )}
 
             {/* Header */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Bookings Management</h1>
-                    <p className="text-gray-500 mt-1">Manage your workforce, schedules, and lending contracts.</p>
-                </div>
-                <div className="flex items-center space-x-3">
-                    <Button variant="outline" className="text-gray-600 border-gray-300">
-                        <Download size={16} className="mr-2" /> Export Report
-                    </Button>
-                    <Button className="bg-blue-900 hover:bg-blue-800 text-white">
-                        <Plus size={16} className="mr-2" /> New Booking
-                    </Button>
-                </div>
+            <div className="flex justify-end items-center gap-3">
+                <Button variant="outline" className="text-gray-600 border-gray-300">
+                    <Download size={16} className="mr-2" /> Export Report
+                </Button>
+                <Button className="bg-blue-900 hover:bg-blue-800 text-white">
+                    <Plus size={16} className="mr-2" /> New Booking
+                </Button>
             </div>
 
             {/* Tabs */}
             <div className="border-b border-gray-200">
                 <nav className="-mb-px flex space-x-8">
-                    <a href="#" className="border-blue-500 text-blue-600 whitespace-nowrap pb-4 px-1 border-b-2 font-medium text-sm">My Hires (Borrowing)</a>
-                    <a href="#" className="border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 whitespace-nowrap pb-4 px-1 border-b-2 font-medium text-sm">My Lending (Lending)</a>
+                    <button
+                        onClick={() => setActiveTab("borrowing")}
+                        className={`whitespace-nowrap pb-4 px-1 border-b-2 font-medium text-sm transition-colors ${
+                            activeTab === "borrowing"
+                                ? "border-blue-500 text-blue-600"
+                                : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
+                        }`}
+                    >
+                        My Hires (Borrowing)
+                    </button>
+                    <button
+                        onClick={() => setActiveTab("lending")}
+                        className={`whitespace-nowrap pb-4 px-1 border-b-2 font-medium text-sm transition-colors ${
+                            activeTab === "lending"
+                                ? "border-blue-500 text-blue-600"
+                                : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
+                        }`}
+                    >
+                        My Lending (Lending)
+                    </button>
                 </nav>
             </div>
 

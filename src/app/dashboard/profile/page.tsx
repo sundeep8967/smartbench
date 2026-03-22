@@ -99,10 +99,8 @@ export default function WorkerProfilePage() {
                     <AvatarImage src={profile.photo_url} />
                     <AvatarFallback>Me</AvatarFallback>
                 </Avatar>
-                <div>
-                    <h1 className="text-2xl font-bold">Your Profile</h1>
-                    <p className="text-muted-foreground">Complete your profile to get matched with jobs.</p>
-                </div>
+
+
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-6">

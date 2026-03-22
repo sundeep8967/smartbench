@@ -85,21 +85,36 @@ export async function GET(request: NextRequest) {
                 });
             }
 
-            // If we found matches, send email
+            // If we found matches, send email + in-app notification
             if (matchedWorkers.length > 0) {
                 // Get company members (Admin) to send the email to
                 const { data: members } = await supabaseAdmin
                     .from('company_members')
-                    .select('user:users!inner(email)')
+                    .select('user_id, user:users!inner(email)')
                     .eq('company_id', search.borrower_company_id);
 
                 if (members && members.length > 0) {
-                    // Send to all members of the company for now (or just admins if we add role filter later)
-                    const uniqueEmails = Array.from(new Set(members.map((m: any) => m.user?.email).filter(Boolean)));
+                    const uniqueMembers = members.filter(
+                        (m: any, i: number, arr: any[]) => arr.findIndex((x: any) => x.user_id === m.user_id) === i
+                    );
 
-                    for (const email of uniqueEmails) {
-                        await sendSavedSearchAlertEmail(email as string, search.name, matchedWorkers.length, true);
-                        totalEmailsSent++;
+                    for (const member of uniqueMembers as any[]) {
+                        // Email
+                        if (member.user?.email) {
+                            await sendSavedSearchAlertEmail(member.user.email, search.name, matchedWorkers.length, true);
+                            totalEmailsSent++;
+                        }
+                        // In-app notification
+                        if (member.user_id) {
+                            await supabaseAdmin.from('notifications').insert({
+                                user_id: member.user_id,
+                                title: 'New Marketplace Matches 🔔',
+                                message: `${matchedWorkers.length} new worker(s) match your saved search "${search.name}".`,
+                                type: 'info',
+                                read: false,
+                                action_url: '/dashboard/marketplace'
+                            });
+                        }
                     }
                 }
             }

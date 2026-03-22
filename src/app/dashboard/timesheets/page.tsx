@@ -167,11 +167,7 @@ export default function TimesheetsPage() {
     return (
         <div className="space-y-6">
             {/* Header */}
-            <div className="flex items-center justify-between">
-                <div>
-                    <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Timesheet Verification</h1>
-                    <p className="text-gray-500">Review and approve hours. Payouts release automatically after 4 hours.</p>
-                </div>
+            <div className="flex items-center justify-end">
                 {activeTab === "Pending_Verification" && selectedIds.size > 0 && (
                     <Button
                         className="bg-blue-900 hover:bg-blue-800 text-white shadow-sm h-9 px-6 font-medium"

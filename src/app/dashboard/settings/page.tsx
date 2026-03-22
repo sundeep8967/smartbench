@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import {
     Building2,
     Wallet,
@@ -51,6 +52,7 @@ export default function SettingsPage() {
     const [isSavingCompany, setIsSavingCompany] = useState(false);
     const [teamMembers, setTeamMembers] = useState<any[]>([]);
     const [loadingPage, setLoadingPage] = useState(true);
+    const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
     const { toast } = useToast();
 
     // Update URL when tab changes
@@ -142,6 +144,26 @@ export default function SettingsPage() {
             else throw new Error(data.error || "Failed to connect");
         } catch (err: any) { alert(err.message); }
         finally { setIsConnectingStripe(false); }
+    };
+
+    const handleDevResetStripe = async () => {
+        setIsLoadingStripe(true);
+        setIsResetDialogOpen(false);
+        try {
+            const res = await fetch("/api/dev/stripe/reset", { method: "POST" });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || "Reset failed");
+            
+            toast({ title: "Stripe Reset Success", description: data.message });
+            setStripeAccountId(null);
+            setIsStripeFullyOnboarded(false);
+            setStripeNeedsAction(false);
+            setBankDetails(null);
+        } catch (err: any) {
+            toast({ title: "Reset Failed", description: err.message, variant: "destructive" });
+        } finally {
+            setIsLoadingStripe(false);
+        }
     };
 
     const handleCompanySubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -256,8 +278,8 @@ export default function SettingsPage() {
                             </CardHeader>
                             <CardContent className="p-6 flex items-center justify-between">
                                 <div>
-                                    <p className="font-bold text-gray-900">Delete Account</p>
-                                    <p className="text-sm text-gray-500 text-balance max-w-md">Permanently remove your account and all of its contents. This action is not reversible.</p>
+                                    <p className="font-bold text-gray-900">Close Account</p>
+                                    <p className="text-sm text-gray-500 text-balance max-w-md">Deactivate your account and revoke your access immediately. Your data will be kept on record per our retention policies.</p>
                                 </div>
                                 <DeleteAccountModal />
                             </CardContent>
@@ -408,6 +430,48 @@ export default function SettingsPage() {
                                 {isConnectingStripe ? "Opening Stripe..." : isStripeFullyOnboarded ? "Manage Stripe Account" : "Connect Stripe"}
                             </Button>
                         </div>
+
+                        {/* Developer Only Reset Tool */}
+                        {process.env.NODE_ENV === 'development' && (
+                            <div className="mt-8 pt-8 border-t border-gray-100 max-w-md">
+                                <p className="text-xs font-bold text-red-600 uppercase tracking-wider mb-2">Developer Tools</p>
+                                <div className="p-4 bg-red-50 rounded-lg border border-red-100">
+                                    <p className="text-sm font-bold text-red-800 mb-1">Reset Stripe Connection</p>
+                                    <p className="text-xs text-red-600 mb-4 leading-relaxed">
+                                        Permanently clears the Stripe connection for this company in the database and attempts to delete the test Connect account. 
+                                        Useful for testing the onboarding flow from scratch.
+                                    </p>
+                                    <Dialog open={isResetDialogOpen} onOpenChange={setIsResetDialogOpen}>
+                                        <DialogTrigger asChild>
+                                            <Button 
+                                                size="sm" 
+                                                variant="outline" 
+                                                className="text-red-700 border-red-200 hover:bg-red-100 w-full"
+                                                disabled={isLoadingStripe}
+                                            >
+                                                Execute Reset
+                                            </Button>
+                                        </DialogTrigger>
+                                        <DialogContent>
+                                            <DialogHeader>
+                                                <DialogTitle className="text-red-600">Reset Stripe Connection</DialogTitle>
+                                                <DialogDescription>
+                                                    DEV ONLY: Are you sure you want to reset the Stripe connection?
+                                                    <br/><br/>
+                                                    This will permanently clear the account ID from the database and attempt to delete the test Connect account from Stripe. This action cannot be undone.
+                                                </DialogDescription>
+                                            </DialogHeader>
+                                            <DialogFooter className="mt-4">
+                                                <Button variant="outline" onClick={() => setIsResetDialogOpen(false)}>Cancel</Button>
+                                                <Button variant="destructive" onClick={handleDevResetStripe} disabled={isLoadingStripe} className="text-white">
+                                                    {isLoadingStripe ? "Resetting..." : "Yes, Reset Connection"}
+                                                </Button>
+                                            </DialogFooter>
+                                        </DialogContent>
+                                    </Dialog>
+                                </div>
+                            </div>
+                        )}
                     </CardContent>
                 </Card>
             )}

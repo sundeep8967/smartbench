@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { releasePayoutForTimeEntry } from "@/lib/services/payout";
 
 // GET — fetch time entries for verification (admin view)
@@ -119,12 +119,32 @@ export async function PATCH(request: NextRequest) {
         const payoutResult = await releasePayoutForTimeEntry(time_entry_id);
         if (!payoutResult.success) {
             console.error(`Payout failed for time entry ${time_entry_id}:`, payoutResult.error);
-            // Return success for the approval, but flag payout status
             return NextResponse.json({
                 ...data,
                 payout_status: 'failed',
                 payout_error: payoutResult.error,
             });
+        }
+
+        // Notify the worker their timesheet was approved
+        try {
+            const adminSupabase = await createAdminClient();
+            const entryData = data as any;
+            if (entryData?.user_id) {
+                const projectName = entryData.project_id
+                    ? (await adminSupabase.from('projects').select('name').eq('id', entryData.project_id).maybeSingle()).data?.name
+                    : null;
+                await adminSupabase.from('notifications').insert({
+                    user_id: entryData.user_id,
+                    title: 'Timesheet Approved ✅',
+                    message: `Your timesheet for ${projectName || 'your recent shift'} has been approved and payment released.`,
+                    type: 'success',
+                    read: false,
+                    action_url: '/dashboard/time-clock'
+                });
+            }
+        } catch (notifErr) {
+            console.error('Failed to send timesheet approval notification:', notifErr);
         }
 
         return NextResponse.json({
@@ -151,11 +171,32 @@ export async function PATCH(request: NextRequest) {
         // Inject system message to start the chat
         await supabase.from('dispute_messages').insert({
             time_entry_id: time_entry_id,
-            sender_id: user.id, // Using the acting user's ID as sender
+            sender_id: user.id,
             sender_company_id: member.company_id,
             message: "Supervisor flagged this timesheet for review.",
             is_system_message: true,
         });
+
+        // Notify the worker their timesheet was disputed
+        try {
+            const adminSupabase = await createAdminClient();
+            const entryData = data as any;
+            if (entryData?.user_id) {
+                const projectName = entryData.project_id
+                    ? (await adminSupabase.from('projects').select('name').eq('id', entryData.project_id).maybeSingle()).data?.name
+                    : null;
+                await adminSupabase.from('notifications').insert({
+                    user_id: entryData.user_id,
+                    title: 'Timesheet Disputed ⚠️',
+                    message: `Your supervisor has flagged your timesheet for ${projectName || 'a recent shift'} for review.`,
+                    type: 'warning',
+                    read: false,
+                    action_url: '/dashboard/time-clock'
+                });
+            }
+        } catch (notifErr) {
+            console.error('Failed to send timesheet dispute notification:', notifErr);
+        }
 
         return NextResponse.json(data);
 

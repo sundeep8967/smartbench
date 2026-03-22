@@ -20,6 +20,7 @@ export async function proxy(request: NextRequest) {
     const isAuthRoute = pathname.startsWith('/auth')
     const isApiRoute = pathname.startsWith('/api')
     const isRootPage = pathname === '/'
+    const isLegalPage = pathname.startsWith('/terms') || pathname.startsWith('/privacy')
 
     // 2.5 God Mode (Impersonation) Read-Only Guard
     const isImpersonating = request.cookies.get('sb-impersonation-mode')?.value === 'true'
@@ -48,22 +49,34 @@ export async function proxy(request: NextRequest) {
 
     // Authenticated route guards
     if (user) {
-        const isOnboarded = user.user_metadata?.is_onboarded === true
+        const isDeleted = user.user_metadata?.is_deleted === true;
+        const isReactivatePage = pathname.startsWith('/reactivate');
 
-        if (!isOnboarded) {
-            // Not onboarded → force to onboarding (except auth/api routes)
-            if (!isOnboardingPage && !isAuthRoute && !isApiRoute) {
+        // Force deleted users to Reactivate page
+        if (isDeleted) {
+            if (!isReactivatePage && !isAuthRoute && !isApiRoute) {
                 const url = request.nextUrl.clone()
-                url.pathname = '/onboarding/step-1'
+                url.pathname = '/reactivate'
                 return NextResponse.redirect(url)
             }
         } else {
+            const isOnboarded = user.user_metadata?.is_onboarded === true
+
+            if (!isOnboarded) {
+                // Not onboarded → force to onboarding (except auth/api/legal routes)
+                if (!isOnboardingPage && !isAuthRoute && !isApiRoute && !isLegalPage) {
+                    const url = request.nextUrl.clone()
+                    url.pathname = '/onboarding/step-1'
+                    return NextResponse.redirect(url)
+                }
+            } else {
             // Onboarded → redirect away from login/onboarding/root to dashboard
             if (isOnboardingPage || isLoginPage || isRootPage) {
                 const url = request.nextUrl.clone()
                 url.pathname = '/dashboard'
                 return NextResponse.redirect(url)
             }
+        }
         }
     }
 

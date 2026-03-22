@@ -299,128 +299,129 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                 <input type="file" accept=".csv" ref={fileInputRef} onChange={handleImportCSV} className="hidden" />
             </div>
 
-            {/* Results count & Select All */}
-            <div className="flex items-center justify-between text-xs text-gray-500">
-                <div className="flex items-center space-x-4">
-                    {searchTerm ? (
-                        <span>{filteredProjects.length} of {projects.length} projects</span>
-                    ) : (
-                        <span>{projects.length} total projects</span>
-                    )}
-                    {(filteredProjects.length > 0 && selectionMode) && (
-                        <button onClick={handleSelectAll} className="flex items-center hover:text-gray-900 focus:outline-none cursor-pointer">
-                            <CheckSquare className="h-3 w-3 mr-1" />
-                            {selectedProjects.size === filteredProjects.length ? "Deselect All" : "Select All"}
-                        </button>
-                    )}
+            {/* Select All (Top) */}
+            {(filteredProjects.length > 0 && selectionMode) && (
+                <div className="flex items-center justify-between text-sm">
+                    <button onClick={handleSelectAll} className="flex items-center text-gray-500 hover:text-gray-900 focus:outline-none cursor-pointer">
+                        <CheckSquare className="h-4 w-4 mr-1.5" />
+                        {selectedProjects.size === filteredProjects.length ? "Deselect All" : "Select All"}
+                    </button>
                 </div>
-            </div>
+            )}
 
             {view === "card" ? (
-                <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }}>
-                    {filteredProjects.map((project) => {
-                        const [street, cityState] = formatAddress(project.address);
-                        const isSelected = selectedProjects.has(project.id);
-                        const isNavigatingThis = isPending && navigatingId === project.id;
-                        return (
-                            <div
-                                key={project.id}
-                                onClick={(e) => handleItemClick(project.id, e)}
-                                onMouseDown={(e) => handlePressStart(project.id, e)}
-                                onMouseUp={handlePressEnd}
-                                onMouseLeave={handlePressEnd}
-                                onTouchStart={(e) => handlePressStart(project.id, e)}
-                                onTouchEnd={handlePressEnd}
-                                className="group outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xl relative block animate-in fade-in zoom-in-95 duration-300"
-                                style={{ animationFillMode: 'both', animationDelay: `${Math.min(filteredProjects.indexOf(project) * 50, 500)}ms` }}
-                            >
-                                <Card className={`h-full transition-all duration-300 ease-out hover:-translate-y-1 hover:shadow-lg cursor-pointer flex flex-col relative overflow-hidden ${isSelected ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-gray-200 hover:border-primary/50'} ${isNavigatingThis ? 'opacity-80' : ''}`}>
-                                    {isNavigatingThis && (
-                                        <div className="absolute inset-0 bg-white/50 backdrop-blur-[1px] z-20 flex items-center justify-center">
-                                            <Loader2 className="h-6 w-6 text-primary animate-spin" />
+                <div className="space-y-4">
+                    <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }}>
+                        {filteredProjects.map((project) => {
+                            const [street, cityState] = formatAddress(project.address);
+                            const isSelected = selectedProjects.has(project.id);
+                            const isNavigatingThis = isPending && navigatingId === project.id;
+                            return (
+                                <div
+                                    key={project.id}
+                                    onClick={(e) => handleItemClick(project.id, e)}
+                                    onMouseDown={(e) => handlePressStart(project.id, e)}
+                                    onMouseUp={handlePressEnd}
+                                    onMouseLeave={handlePressEnd}
+                                    onTouchStart={(e) => handlePressStart(project.id, e)}
+                                    onTouchEnd={handlePressEnd}
+                                    className="group outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xl relative block animate-in fade-in zoom-in-95 duration-300"
+                                    style={{ animationFillMode: 'both', animationDelay: `${Math.min(filteredProjects.indexOf(project) * 50, 500)}ms` }}
+                                >
+                                    <Card className={`h-full transition-all duration-300 ease-out hover:-translate-y-1 hover:shadow-lg cursor-pointer flex flex-col relative overflow-hidden ${isSelected ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-gray-200 hover:border-primary/50'} ${isNavigatingThis ? 'opacity-80' : ''}`}>
+                                        {isNavigatingThis && (
+                                            <div className="absolute inset-0 bg-white/50 backdrop-blur-[1px] z-20 flex items-center justify-center">
+                                                <Loader2 className="h-6 w-6 text-primary animate-spin" />
+                                            </div>
+                                        )}
+                                        {/* Action Menu (Top Right) */}
+                                        <div className="absolute top-2 right-2 z-30 opacity-0 xl:opacity-0 lg:opacity-100 md:opacity-100 sm:opacity-100 group-hover:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
+                                            <DropdownMenu>
+                                                <DropdownMenuTrigger asChild>
+                                                    <button className="p-1.5 rounded-md bg-white/80 backdrop-blur-sm border border-gray-200 shadow-sm hover:bg-white text-gray-500 transition-colors">
+                                                        <MoreVertical className="h-4 w-4" />
+                                                    </button>
+                                                </DropdownMenuTrigger>
+                                                <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+                                                    <EditProjectDialog project={project} trigger={
+                                                        <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="cursor-pointer">
+                                                            <Pencil className="mr-2 h-4 w-4" /> Edit
+                                                        </DropdownMenuItem>
+                                                    } />
+                                                    <DeleteProjectButton projectId={project.id} trigger={
+                                                        <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-red-600 focus:text-red-600 cursor-pointer">
+                                                            <Trash2 className="mr-2 h-4 w-4" /> Delete
+                                                        </DropdownMenuItem>
+                                                    } />
+                                                </DropdownMenuContent>
+                                            </DropdownMenu>
                                         </div>
-                                    )}
-                                    {/* Action Menu (Top Right) */}
-                                    <div className="absolute top-2 right-2 z-30 opacity-0 xl:opacity-0 lg:opacity-100 md:opacity-100 sm:opacity-100 group-hover:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
-                                        <DropdownMenu>
-                                            <DropdownMenuTrigger asChild>
-                                                <button className="p-1.5 rounded-md bg-white/80 backdrop-blur-sm border border-gray-200 shadow-sm hover:bg-white text-gray-500 transition-colors">
-                                                    <MoreVertical className="h-4 w-4" />
-                                                </button>
-                                            </DropdownMenuTrigger>
-                                            <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-                                                <EditProjectDialog project={project} trigger={
-                                                    <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="cursor-pointer">
-                                                        <Pencil className="mr-2 h-4 w-4" /> Edit
-                                                    </DropdownMenuItem>
-                                                } />
-                                                <DeleteProjectButton projectId={project.id} trigger={
-                                                    <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-red-600 focus:text-red-600 cursor-pointer">
-                                                        <Trash2 className="mr-2 h-4 w-4" /> Delete
-                                                    </DropdownMenuItem>
-                                                } />
-                                            </DropdownMenuContent>
-                                        </DropdownMenu>
-                                    </div>
-                                    {/* Selection Checkbox */}
-                                    {selectionMode && (
-                                        <div className="absolute top-3 left-3 z-10 animate-in zoom-in spin-in-12 duration-200">
-                                            <input
-                                                type="checkbox"
-                                                checked={isSelected}
-                                                onChange={() => { }}
-                                                className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary shadow-sm cursor-pointer pointer-events-none transition-transform duration-200 active:scale-90"
-                                            />
+                                        {/* Selection Checkbox */}
+                                        {selectionMode && (
+                                            <div className="absolute top-3 left-3 z-10 animate-in zoom-in spin-in-12 duration-200">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={isSelected}
+                                                    onChange={() => { }}
+                                                    className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary shadow-sm cursor-pointer pointer-events-none transition-transform duration-200 active:scale-90"
+                                                />
+                                            </div>
+                                        )}
+                                        <div className={`p-3 pb-2 ${selectionMode ? 'pl-9' : ''} pr-9 flex-grow`}>
+                                            <h3 className="text-[15px] font-bold text-blue-700 hover:text-blue-900 transition-colors truncate mb-1">
+                                                {project.name}
+                                            </h3>
+                                            <div className="flex items-start text-[13px] text-gray-500 mb-2">
+                                                <MapPin className="h-3.5 w-3.5 mr-1.5 mt-0.5 flex-shrink-0 text-gray-400" />
+                                                <div className="leading-[1.5]">
+                                                    <p className="truncate">{street}</p>
+                                                    {cityState && (
+                                                        <p className="truncate">{cityState}</p>
+                                                    )}
+                                                </div>
+                                            </div>
+                                            <p className="text-[13px] text-gray-400 line-clamp-1">
+                                                {project.project_description || "No description provided."}
+                                            </p>
                                         </div>
-                                    )}
-                                    <div className={`p-3 pb-2 ${selectionMode ? 'pl-9' : ''} pr-9 flex-grow`}>
-                                        <h3 className="text-[15px] font-bold text-blue-700 hover:text-blue-900 transition-colors truncate mb-1">
-                                            {project.name}
-                                        </h3>
-                                        <div className="flex items-start text-[13px] text-gray-500 mb-2">
-                                            <MapPin className="h-3.5 w-3.5 mr-1.5 mt-0.5 flex-shrink-0 text-gray-400" />
-                                            <div className="leading-[1.5]">
-                                                <p className="truncate">{street}</p>
-                                                {cityState && (
-                                                    <p className="truncate">{cityState}</p>
-                                                )}
+
+                                        <div className="px-3 pb-2.5 mt-auto flex flex-wrap gap-1.5">
+                                            {project.daily_start_time && (
+                                                <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[11px] font-medium bg-blue-50 text-blue-700 border border-blue-100">
+                                                    <Clock className="h-3 w-3 mr-1" />
+                                                    {formatTime12hr(project.daily_start_time)}
+                                                </span>
+                                            )}
+                                            {project.meeting_location_type && (
+                                                <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-100">
+                                                    {project.meeting_location_type}
+                                                </span>
+                                            )}
+                                        </div>
+
+                                        <div className="px-3 pb-3 pt-1 mt-auto">
+                                            <div className="flex items-center justify-center w-full rounded-md border border-gray-200 bg-white px-3 py-1.5 text-sm font-medium transition-all duration-300 ease-out group-hover:bg-blue-50 group-hover:text-blue-700 group-hover:border-blue-200 shadow-sm group-hover:shadow">
+                                                View Details <ArrowRight className="ml-2 h-4 w-4 transition-transform duration-300 ease-out group-hover:translate-x-1" />
                                             </div>
                                         </div>
-                                        <p className="text-[13px] text-gray-400 line-clamp-1">
-                                            {project.project_description || "No description provided."}
-                                        </p>
-                                    </div>
-
-                                    <div className="px-3 pb-2.5 mt-auto flex flex-wrap gap-1.5">
-                                        {project.daily_start_time && (
-                                            <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[11px] font-medium bg-blue-50 text-blue-700 border border-blue-100">
-                                                <Clock className="h-3 w-3 mr-1" />
-                                                {formatTime12hr(project.daily_start_time)}
-                                            </span>
-                                        )}
-                                        {project.meeting_location_type && (
-                                            <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-100">
-                                                {project.meeting_location_type}
-                                            </span>
-                                        )}
-                                    </div>
-
-                                    <div className="px-3 pb-3 pt-1 mt-auto">
-                                        <div className="flex items-center justify-center w-full rounded-md border border-gray-200 bg-white px-3 py-1.5 text-sm font-medium transition-all duration-300 ease-out group-hover:bg-blue-50 group-hover:text-blue-700 group-hover:border-blue-200 shadow-sm group-hover:shadow">
-                                            View Details <ArrowRight className="ml-2 h-4 w-4 transition-transform duration-300 ease-out group-hover:translate-x-1" />
-                                        </div>
-                                    </div>
-                                </Card>
-                            </div>
-                        );
-                    })}
+                                    </Card>
+                                </div>
+                            );
+                        })}
+                    </div>
+                    
+                    <div className="px-2 flex items-center justify-between">
+                        <p className="text-sm text-gray-500">
+                            Showing {filteredProjects.length} of {projects.length} projects
+                        </p>
+                    </div>
                 </div>
             ) : (
                 <div className="bg-white rounded-lg border shadow-sm overflow-hidden relative">
                     <div className="overflow-x-auto">
                         <table className="w-full text-sm">
-                            <thead>
-                                <tr className="border-b bg-gray-50/50">
+                            <thead className="bg-white border-b border-gray-100 text-xs uppercase font-semibold text-gray-500">
+                                <tr>
                                     <th className="px-4 py-3 w-10 text-center">
                                         {filteredProjects.length > 0 && (
                                             <input
@@ -431,11 +432,11 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                                             />
                                         )}
                                     </th>
-                                    <th className="text-left px-2 py-3 font-medium text-gray-500 text-xs uppercase tracking-wider">Project Name</th>
-                                    <th className="text-left px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wider">Address</th>
-                                    <th className="text-left px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wider hidden lg:table-cell">Description</th>
-                                    <th className="text-left px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wider hidden sm:table-cell">Earliest Start</th>
-                                    <th className="text-left px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wider hidden md:table-cell">Meeting Point</th>
+                                    <th className="text-left px-2 py-3 tracking-wider">Project Name</th>
+                                    <th className="text-left px-4 py-3 tracking-wider">Address</th>
+                                    <th className="text-left px-4 py-3 tracking-wider hidden lg:table-cell">Description</th>
+                                    <th className="text-left px-4 py-3 tracking-wider hidden sm:table-cell">Earliest Start</th>
+                                    <th className="text-left px-4 py-3 tracking-wider hidden md:table-cell">Meeting Point</th>
                                     <th className="px-4 py-3 w-12"></th>
                                 </tr>
                             </thead>
@@ -527,6 +528,12 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                                 })}
                             </tbody>
                         </table>
+                    </div>
+                    
+                    <div className="border-t border-gray-100 p-4 flex items-center justify-between">
+                        <p className="text-sm text-gray-500">
+                            Showing {filteredProjects.length} of {projects.length} projects
+                        </p>
                     </div>
                 </div>
             )}

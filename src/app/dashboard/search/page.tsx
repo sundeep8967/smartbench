@@ -84,10 +84,8 @@ export default function WorkerSearchPage() {
     return (
         <div className="max-w-6xl mx-auto p-6 space-y-8">
             <div className="flex justify-between items-center">
-                <div>
-                    <h1 className="text-3xl font-bold tracking-tight mb-2">Find Workers</h1>
-                    <p className="text-muted-foreground">Browse available talent.</p>
-                </div>
+
+
                 {projectId && (
                     <div className="flex gap-2">
                         <Button variant="outline" asChild>

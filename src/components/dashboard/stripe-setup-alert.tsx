@@ -1,8 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { AlertTriangle, ArrowRight } from "lucide-react";
-import Link from "next/link";
+import { AlertTriangle, ArrowRight, X } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 
 export function StripeSetupAlert() {
@@ -10,6 +9,7 @@ export function StripeSetupAlert() {
     const [isConnecting, setIsConnecting] = useState(false);
     const [isAdmin, setIsAdmin] = useState(false);
     const [companyName, setCompanyName] = useState("");
+    const [dismissed, setDismissed] = useState(false);
 
     const fetchStripeStatus = async () => {
         try {
@@ -62,7 +62,7 @@ export function StripeSetupAlert() {
         }
     };
 
-    if (status === "onboarded" || !isAdmin || status === "loading") return null;
+    if (status === "onboarded" || !isAdmin || status === "loading" || dismissed) return null;
 
     const config = {
         needs_setup: {
@@ -97,36 +97,60 @@ export function StripeSetupAlert() {
         config.color === "orange" ? "text-orange-700" : "text-blue-700";
     const btnClass = config.color === "yellow" ? "bg-yellow-600 hover:bg-yellow-700" :
         config.color === "orange" ? "bg-orange-600 hover:bg-orange-700" : "bg-blue-600 hover:bg-blue-700";
+    const closeClass = config.color === "yellow" ? "text-yellow-500 hover:text-yellow-700 hover:bg-yellow-100" :
+        config.color === "orange" ? "text-orange-500 hover:text-orange-700 hover:bg-orange-100" : "text-blue-500 hover:text-blue-700 hover:bg-blue-100";
 
     return (
-        <Card className={`shadow-sm mb-6 ${bgClass}`}>
-            <CardContent className="p-4 flex items-start sm:items-center flex-col sm:flex-row gap-4">
-                <div className={`h-10 w-10 shrink-0 rounded-full flex items-center justify-center ${iconBgClass}`}>
-                    <AlertTriangle size={20} />
+        <Card className={`shadow-sm mb-6 border ${bgClass}`}>
+            <CardContent className="p-3 sm:px-4 sm:py-3 flex flex-col sm:flex-row items-start sm:items-center gap-3 relative">
+                <div className={`h-8 w-8 shrink-0 rounded-full flex items-center justify-center ${iconBgClass}`}>
+                    <AlertTriangle size={18} />
                 </div>
-                <div className="flex-1">
-                    <h3 className={`font-semibold ${titleClass}`}>{config.title}</h3>
-                    <p className={`text-sm mt-1 ${descClass}`}>
+                
+                <div className="flex-1 pr-6 sm:pr-0">
+                    <h3 className={`text-sm font-semibold ${titleClass}`}>{config.title}</h3>
+                    <p className={`text-sm mt-0.5 leading-snug ${descClass}`}>
                         {config.description}
                     </p>
                 </div>
-                {status === "pending_verification" ? (
+
+                <div className="shrink-0 w-full sm:w-auto mt-3 sm:mt-0 flex items-center justify-between sm:justify-end gap-3">
+                    {status === "pending_verification" ? (
+                        <button
+                            onClick={() => window.location.reload()}
+                            className={`w-full sm:w-auto inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium transition-colors h-9 px-4 py-1.5 text-white ${btnClass}`}
+                        >
+                            {config.buttonText}
+                        </button>
+                    ) : (
+                        <button
+                            onClick={handleConnectStripe}
+                            disabled={isConnecting}
+                            className={`w-full sm:w-auto inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium transition-colors disabled:pointer-events-none disabled:opacity-50 h-9 px-4 py-1.5 text-white ${btnClass}`}
+                        >
+                            {isConnecting ? "Opening..." : config.buttonText}
+                            {!isConnecting && <ArrowRight className="ml-1.5 h-3.5 w-3.5" />}
+                        </button>
+                    )}
+
+                    {/* Desktop close button */}
                     <button
-                        onClick={() => window.location.reload()}
-                        className={`inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium transition-colors h-9 px-4 py-2 text-white ${btnClass}`}
+                        onClick={() => setDismissed(true)}
+                        className={`hidden sm:flex p-1 rounded-md transition-colors ${closeClass}`}
+                        aria-label="Dismiss alert"
                     >
-                        {config.buttonText}
+                        <X size={16} />
                     </button>
-                ) : (
-                    <button
-                        onClick={handleConnectStripe}
-                        disabled={isConnecting}
-                        className={`inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium transition-colors disabled:pointer-events-none disabled:opacity-50 h-9 px-4 py-2 text-white ${btnClass}`}
-                    >
-                        {isConnecting ? "Opening..." : config.buttonText}
-                        {!isConnecting && <ArrowRight className="ml-2 h-4 w-4" />}
-                    </button>
-                )}
+                </div>
+                
+                {/* Mobile close button (absolute top right) */}
+                <button
+                    onClick={() => setDismissed(true)}
+                    className={`sm:hidden absolute top-2 right-2 p-1.5 rounded-md transition-colors ${closeClass}`}
+                    aria-label="Dismiss alert"
+                >
+                    <X size={16} />
+                </button>
             </CardContent>
         </Card>
     );

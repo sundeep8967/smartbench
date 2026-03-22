@@ -394,36 +394,30 @@ export default function TimeClockClient({
 
     return (
         <div className="space-y-6">
-            <div className="flex items-center justify-between">
-                <div>
-                    <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Time Clock</h1>
-                    <p className="text-gray-500">Track active shifts, breaks, and verify location status.</p>
-                </div>
-                <div className="flex items-center gap-3">
-                    {gpsStatus === "capturing" && (
-                        <span className="flex items-center text-xs text-blue-600 font-medium bg-blue-50 px-3 py-1.5 rounded-full border border-blue-100">
-                            <Loader2 size={12} className="mr-1.5 animate-spin" /> Getting location...
-                        </span>
-                    )}
-                    {gpsStatus === "captured" && (
-                        <span className="flex items-center text-xs text-green-600 font-medium bg-green-50 px-3 py-1.5 rounded-full border border-green-100">
-                            <MapPin size={12} className="mr-1.5" /> GPS Captured
-                        </span>
-                    )}
-                    {gpsStatus === "denied" && (
-                        <span className="flex items-center text-xs text-yellow-600 font-medium bg-yellow-50 px-3 py-1.5 rounded-full border border-yellow-100">
-                            <MapPinOff size={12} className="mr-1.5" /> No GPS
-                        </span>
-                    )}
-                    {!isOnline && (
-                        <span className="flex items-center text-xs text-red-600 font-bold bg-red-50 px-3 py-1.5 rounded-full border border-red-200 shadow-sm animate-pulse">
-                            Offline Mode
-                        </span>
-                    )}
-                    <div className="flex items-center text-sm font-medium text-gray-600 bg-white px-3 py-1.5 rounded-md border border-gray-200 shadow-sm">
-                        <Clock size={16} className="mr-2 text-gray-400" />
-                        {today}
-                    </div>
+            <div className="flex items-center justify-end gap-3">
+                {gpsStatus === "capturing" && (
+                    <span className="flex items-center text-xs text-blue-600 font-medium bg-blue-50 px-3 py-1.5 rounded-full border border-blue-100">
+                        <Loader2 size={12} className="mr-1.5 animate-spin" /> Getting location...
+                    </span>
+                )}
+                {gpsStatus === "captured" && (
+                    <span className="flex items-center text-xs text-green-600 font-medium bg-green-50 px-3 py-1.5 rounded-full border border-green-100">
+                        <MapPin size={12} className="mr-1.5" /> GPS Captured
+                    </span>
+                )}
+                {gpsStatus === "denied" && (
+                    <span className="flex items-center text-xs text-yellow-600 font-medium bg-yellow-50 px-3 py-1.5 rounded-full border border-yellow-100">
+                        <MapPinOff size={12} className="mr-1.5" /> No GPS
+                    </span>
+                )}
+                {!isOnline && (
+                    <span className="flex items-center text-xs text-red-600 font-bold bg-red-50 px-3 py-1.5 rounded-full border border-red-200 shadow-sm animate-pulse">
+                        Offline Mode
+                    </span>
+                )}
+                <div className="flex items-center text-sm font-medium text-gray-600 bg-white px-3 py-1.5 rounded-md border border-gray-200 shadow-sm">
+                    <Clock size={16} className="mr-2 text-gray-400" />
+                    {today}
                 </div>
             </div>
 

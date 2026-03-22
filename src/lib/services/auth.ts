@@ -57,6 +57,18 @@ export async function onboardCompany(
     let isNew = false
 
     if (existingMember) {
+        // Enforce Unique Name: Check if a DIFFERENT company already has this name
+        const { data: existingCompany } = await supabaseAdmin
+            .from('companies')
+            .select('id')
+            .ilike('name', companyName)
+            .neq('id', existingMember.company_id)
+            .maybeSingle()
+
+        if (existingCompany) {
+            throw new Error('A company with this name already exists. Please ask your company administrator to invite you.')
+        }
+
         // Update existing company (using admin client to be consistent and bypass RLS)
         const { error } = await supabaseAdmin
             .from('companies')
@@ -76,6 +88,17 @@ export async function onboardCompany(
         if (error) throw new Error(`Failed to update company: ${error.message}`)
         companyId = existingMember.company_id
     } else {
+        // Enforce Unique Name
+        const { data: existingCompany } = await supabaseAdmin
+            .from('companies')
+            .select('id')
+            .ilike('name', companyName)
+            .maybeSingle()
+
+        if (existingCompany) {
+            throw new Error('A company with this name already exists. Please ask your company administrator to invite you.')
+        }
+
         // Create new company using admin client
         const { data: company, error: companyError } = await supabaseAdmin
             .from('companies')

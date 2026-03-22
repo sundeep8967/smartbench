@@ -55,8 +55,7 @@ export default function CartPage() {
 
     return (
         <div className="max-w-4xl mx-auto p-6 space-y-8">
-            <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
-                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Review Bookings</h1>
+            <div className="flex justify-end gap-3">
                 <Button variant="outline" asChild className="w-full sm:w-auto">
                     <Link href="/dashboard/projects">Continue Shopping</Link>
                 </Button>

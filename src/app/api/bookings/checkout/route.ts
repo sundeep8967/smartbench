@@ -72,19 +72,23 @@ export async function POST(request: NextRequest) {
 
         const adminSupabase = await createAdminClient();
         const workerIds = cartItems.map(item => item.worker_id);
-        const { data: workerMemberships, error: memberError } = await adminSupabase
-            .from('company_members')
-            .select('user_id, company_id')
-            .in('user_id', workerIds)
-            .eq('status', 'Active');
+        const { data: workerAvailability, error: availError } = await adminSupabase
+            .from('worker_availability')
+            .select('worker_id, company_id')
+            .in('worker_id', workerIds)
+            .eq('is_active', true);
 
-        if (memberError) throw memberError;
+        if (availError) throw availError;
 
         const workerCompanyMap = new Map();
-        workerMemberships?.forEach(m => workerCompanyMap.set(m.user_id, m.company_id));
+        workerAvailability?.forEach(w => workerCompanyMap.set(w.worker_id, w.company_id));
 
         // Fetch Insurance Policies for Borrower and all Lender Companies
-        const lenderCompanyIds = Array.from(new Set(workerMemberships?.map(m => m.company_id) || []));
+        const lenderCompanyIds = Array.from(new Set(
+            (workerAvailability || [])
+                .map((w: any) => w.company_id as string)
+                .filter(Boolean)
+        ));
         const allCompaniesToCheck = [...lenderCompanyIds, member.company_id];
         const { data: insurancePolicies, error: insError } = await adminSupabase
             .from('insurance_policies')
@@ -234,7 +238,7 @@ export async function POST(request: NextRequest) {
                 .select(`
                     company_id,
                     roles,
-                    user:users!user_id(email, full_name)
+                    user:users!user_id(email, full_name, id)
                 `)
                 .in('company_id', lenderCompanyIds)
                 .eq('status', 'Active');
@@ -243,9 +247,23 @@ export async function POST(request: NextRequest) {
                 const lenderBookings = bookingsToInsert.filter(b => b.lender_company_id === lenderId);
                 if (lenderBookings.length === 0) continue;
                 
-                const admins = lenderAdmins?.filter(a => a.company_id === lenderId && (a.roles as string[])?.includes('Admin')) || [];
+                const admins = lenderAdmins?.filter(a => a.company_id === lenderId && (a.roles as string[])?.map(r => r.toLowerCase()).includes('admin')) || [];
                 for (const admin of admins) {
                     const adminUser = (admin as any).user;
+
+                    // In-app Notification
+                    if (adminUser?.id) {
+                        await adminSupabase.from('notifications').insert({
+                            user_id: adminUser.id,
+                            title: 'New Booking Request',
+                            message: `${borrowerName} has requested to book ${lenderBookings.length} of your worker(s).`,
+                            type: 'info',
+                            read: false,
+                            action_url: '/dashboard/bookings'
+                        });
+                    }
+
+                    // Email Notification
                     if (adminUser?.email) {
                         await sendBookingApprovalRequestEmail({
                             adminEmail: adminUser.email,

@@ -38,6 +38,22 @@ export async function GET(request: Request) {
             return NextResponse.redirect(new URL(`/login?error=auth_callback_error&message=${encodeURIComponent(error.message)}`, requestUrl.origin));
         }
 
+        // --- MVP: Check if account is soft-deleted ---
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) {
+            const { data: userData } = await supabase.from('users').select('is_deleted').eq('id', user.id).single();
+            if (userData?.is_deleted) {
+                // Ensure auth metadata strictly matches DB so proxy can catch it
+                if (!user.user_metadata?.is_deleted) {
+                    await supabase.auth.updateUser({ data: { is_deleted: true } });
+                }
+                return NextResponse.redirect(new URL("/reactivate", requestUrl.origin));
+            } else if (user.user_metadata?.is_deleted) {
+                // Self-heal: user is active in DB but metadata says deleted 
+                await supabase.auth.updateUser({ data: { is_deleted: false } });
+            }
+        }
+
         // Check and accept any pending invites
         try {
             const { data: { user } } = await supabase.auth.getUser();
