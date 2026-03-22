@@ -101,8 +101,8 @@ export function StripeSetupAlert() {
         config.color === "orange" ? "text-orange-500 hover:text-orange-700 hover:bg-orange-100" : "text-blue-500 hover:text-blue-700 hover:bg-blue-100";
 
     return (
-        <Card className={`shadow-sm mb-6 border ${bgClass}`}>
-            <CardContent className="p-3 sm:px-4 sm:py-3 flex flex-col sm:flex-row items-start sm:items-center gap-3 relative">
+        <Card noPadding className={`shadow-sm mb-4 border ${bgClass}`}>
+            <div className="p-3 sm:px-5 sm:py-3.5 flex flex-col sm:flex-row items-start sm:items-center gap-4 relative content-center">
                 <div className={`h-8 w-8 shrink-0 rounded-full flex items-center justify-center ${iconBgClass}`}>
                     <AlertTriangle size={18} />
                 </div>
@@ -151,7 +151,7 @@ export function StripeSetupAlert() {
                 >
                     <X size={16} />
                 </button>
-            </CardContent>
+            </div>
         </Card>
     );
 }
