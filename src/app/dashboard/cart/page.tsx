@@ -5,12 +5,9 @@ import { useRouter } from "next/navigation";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/use-toast";
-import { Loader2, Trash2, ArrowRight, BadgeCheck } from "lucide-react";
+import { Loader2, Trash2, ArrowRight, BadgeCheck, AlertTriangle } from "lucide-react";
 import Link from "next/link";
-// Update type definition if it's in a separate file, but here we can just update the usage or cast.
-// Ideally update src/types/index.ts or similar if CartItem is defined there.
-// For now, I'll update the component usage.
-import { CartItem } from "@/types"; // We will check this file next.
+import { CartItem } from "@/types";
 import { useCart } from "@/lib/contexts/CartContext";
 
 export default function CartPage() {
@@ -18,10 +15,29 @@ export default function CartPage() {
     const { toast } = useToast();
     const { cartItems, loading, refreshCart } = useCart();
     const [checkingOut, setCheckingOut] = useState(false);
+    
+    // Stripe status gate
+    const [stripeStatus, setStripeStatus] = useState<any>(null);
+    const [statusLoading, setStatusLoading] = useState(true);
 
     useEffect(() => {
         refreshCart();
+        fetchStripeStatus();
     }, [refreshCart]);
+
+    const fetchStripeStatus = async () => {
+        try {
+            const res = await fetch("/api/stripe/status");
+            if (res.ok) {
+                const data = await res.json();
+                setStripeStatus(data);
+            }
+        } catch (error) {
+            console.error("Failed to check Stripe status");
+        } finally {
+            setStatusLoading(false);
+        }
+    };
 
     const handleRemove = async (id: string) => {
         try {
@@ -41,7 +57,7 @@ export default function CartPage() {
         router.push("/dashboard/checkout");
     };
 
-    if (loading) return <div className="p-8 flex justify-center"><Loader2 className="animate-spin h-8 w-8 text-blue-600" /></div>;
+    if (loading || statusLoading) return <div className="p-8 flex justify-center"><Loader2 className="animate-spin h-8 w-8 text-blue-600" /></div>;
 
     const totalEstimated = cartItems.reduce((sum, item) => {
         // Estimate 40 hours per week or based on dates
@@ -119,15 +135,32 @@ export default function CartPage() {
                         </Card>
                     ))}
 
-                    <div className="flex flex-col md:flex-row justify-between items-center bg-blue-50 p-6 rounded-lg border border-blue-100 gap-4">
+                    <div className="flex flex-col md:flex-row justify-between items-start md:items-center bg-blue-50 p-6 rounded-lg border border-blue-100 gap-4">
                         <div>
                             <p className="text-blue-900 font-medium">Estimated Total (Weekly)</p>
                             <p className="text-3xl font-bold text-blue-900">${totalEstimated.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
                             <p className="text-blue-600 text-xs">Excludes applicable taxes</p>
                         </div>
-                        <Button size="lg" onClick={handleCheckout} className="w-full md:w-auto bg-blue-900 hover:bg-blue-800 h-12 px-8 text-lg shadow-lg shadow-blue-900/20">
-                            Proceed to Checkout <ArrowRight className="ml-2 h-5 w-5" />
-                        </Button>
+                        <div className="w-full md:w-auto flex flex-col items-end gap-3">
+                            {stripeStatus && !stripeStatus.is_fully_onboarded && (
+                                <div className="bg-orange-50 text-orange-800 p-3 rounded-md border border-orange-200 flex items-start text-sm max-w-sm md:text-right">
+                                    <AlertTriangle className="h-5 w-5 mr-2 shrink-0 text-orange-600 md:hidden" />
+                                    <div className="flex-1">
+                                        <span className="font-bold block mb-0.5 text-orange-900">Stripe Setup Required</span>
+                                        You must complete your Stripe identity verification and payment setup before you can book workers. Please visit Settings.
+                                    </div>
+                                    <AlertTriangle className="h-5 w-5 ml-2 shrink-0 text-orange-600 hidden md:block" />
+                                </div>
+                            )}
+                            <Button 
+                                size="lg" 
+                                onClick={handleCheckout} 
+                                disabled={stripeStatus && !stripeStatus.is_fully_onboarded}
+                                className="w-full md:w-auto bg-blue-900 hover:bg-blue-800 h-12 md:px-8 text-lg shadow-lg shadow-blue-900/20 disabled:bg-gray-400 disabled:shadow-none"
+                            >
+                                Proceed to Checkout <ArrowRight className="ml-2 h-5 w-5" />
+                            </Button>
+                        </div>
                     </div>
                 </div>
             )}

@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
     CheckCircle2, ChevronLeft, Loader2, AlertCircle, AlertTriangle,
-    Briefcase, Calendar, ShieldCheck, FileText, ExternalLink, ShieldAlert
+    Briefcase, Calendar, ShieldCheck, FileText, ExternalLink, ShieldAlert, CreditCard
 } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import { CartItem } from "@/types";
@@ -170,9 +170,39 @@ function CheckoutContent() {
     const [insuranceApproved, setInsuranceApproved] = useState(false);
     const [checkoutError, setCheckoutError] = useState<string | null>(null);
 
+    // Payment method state
+    const [savedPaymentMethods, setSavedPaymentMethods] = useState<any[]>([]);
+    const [cardsLoading, setCardsLoading] = useState(false);
+    const [useNewCard, setUseNewCard] = useState(false);
+
     useEffect(() => {
         fetchCart();
+        fetchPaymentMethods();
     }, []);
+
+    const fetchPaymentMethods = async () => {
+        setCardsLoading(true);
+        try {
+            const res = await fetch("/api/stripe/payment-methods");
+            if (res.ok) {
+                const data = await res.json();
+                const methods = data.paymentMethods || [];
+                setSavedPaymentMethods(methods);
+                
+                // Auto-select the first card if available
+                if (methods.length > 0) {
+                    setPaymentMethodId(methods[0].id);
+                } else {
+                    setUseNewCard(true);
+                }
+            }
+        } catch (error) {
+            console.error("Failed to load payment methods", error);
+            setUseNewCard(true);
+        } finally {
+            setCardsLoading(false);
+        }
+    };
 
     const fetchCart = async () => {
         try {
@@ -484,17 +514,80 @@ function CheckoutContent() {
                                 Payment Method
                             </h2>
 
-                            {paymentMethodId ? (
-                                <div className="bg-green-50 text-green-800 p-4 rounded-md border border-green-200 flex items-center">
-                                    <CheckCircle2 className="h-5 w-5 mr-2" />
-                                    Payment Method Saved Successfully. You can now confirm your booking.
+                            <p className="text-sm text-gray-600 mb-5">
+                                Your card will be authorized but <strong>not charged</strong> until the Lending Company approves the booking.
+                            </p>
+
+                            {cardsLoading ? (
+                                <div className="flex items-center justify-center py-6">
+                                    <Loader2 className="animate-spin h-6 w-6 text-blue-600" />
                                 </div>
                             ) : (
                                 <div className="space-y-4">
-                                    <p className="text-sm text-gray-600">
-                                        Your card will be authorized but <strong>not charged</strong> until the Lending Company approves the booking.
-                                    </p>
-                                    <CheckoutStripeProvider onSuccess={(id) => setPaymentMethodId(id)} />
+                                    {savedPaymentMethods.length > 0 && (
+                                        <div className="space-y-3">
+                                            {savedPaymentMethods.map((pm) => (
+                                                <div 
+                                                    key={pm.id} 
+                                                    onClick={() => {
+                                                        setPaymentMethodId(pm.id);
+                                                        setUseNewCard(false);
+                                                    }}
+                                                    className={`border rounded-lg p-4 cursor-pointer flex items-center gap-3 transition-colors ${
+                                                        paymentMethodId === pm.id && !useNewCard 
+                                                            ? 'border-blue-600 bg-blue-50 ring-1 ring-blue-600' 
+                                                            : 'border-gray-200 hover:border-blue-300 bg-white'
+                                                    }`}
+                                                >
+                                                    <div className={`h-4 w-4 rounded-full border flex items-center justify-center ${
+                                                        paymentMethodId === pm.id && !useNewCard ? 'border-blue-600' : 'border-gray-300'
+                                                    }`}>
+                                                        {paymentMethodId === pm.id && !useNewCard && <div className="h-2 w-2 rounded-full bg-blue-600" />}
+                                                    </div>
+                                                    <div className="bg-gray-100 p-2 rounded-md border border-gray-200">
+                                                        <CreditCard size={18} className="text-gray-600" />
+                                                    </div>
+                                                    <div>
+                                                        <p className="text-sm font-semibold text-gray-900 capitalize">
+                                                            {pm.brand} •••• {pm.last4}
+                                                        </p>
+                                                        <p className="text-xs text-gray-500">Exp {pm.exp_month}/{pm.exp_year}</p>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                            
+                                            <div 
+                                                onClick={() => setUseNewCard(true)}
+                                                className={`border rounded-lg p-4 cursor-pointer flex items-center gap-3 transition-colors ${
+                                                    useNewCard 
+                                                        ? 'border-blue-600 bg-blue-50 ring-1 ring-blue-600' 
+                                                        : 'border-gray-200 hover:border-blue-300 bg-white'
+                                                }`}
+                                            >
+                                                <div className={`h-4 w-4 rounded-full border flex items-center justify-center ${
+                                                    useNewCard ? 'border-blue-600' : 'border-gray-300'
+                                                }`}>
+                                                    {useNewCard && <div className="h-2 w-2 rounded-full bg-blue-600" />}
+                                                </div>
+                                                <div className="font-medium text-sm text-gray-900">Add a new payment method</div>
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {useNewCard && (
+                                        <div className="pt-4 border-t border-gray-100">
+                                            {paymentMethodId && !savedPaymentMethods.some(pm => pm.id === paymentMethodId) ? (
+                                                <div className="bg-green-50 text-green-800 p-4 rounded-md border border-green-200 flex items-center">
+                                                    <CheckCircle2 className="h-5 w-5 mr-2" />
+                                                    New Payment Method Saved Successfully.
+                                                </div>
+                                            ) : (
+                                                <CheckoutStripeProvider onSuccess={(id) => {
+                                                    setPaymentMethodId(id);
+                                                }} />
+                                            )}
+                                        </div>
+                                    )}
                                 </div>
                             )}
 
