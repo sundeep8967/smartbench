@@ -109,9 +109,6 @@ export function EditProjectDialog({ project, trigger }: { project: Project, trig
             >
                 <DialogHeader>
                     <DialogTitle>Edit Project</DialogTitle>
-                    <DialogDescription>
-                        Update the project details below.
-                    </DialogDescription>
                 </DialogHeader>
                 <form onSubmit={handleSubmit} className="space-y-4">
                     <div className="space-y-2">
@@ -209,17 +206,16 @@ export function EditProjectDialog({ project, trigger }: { project: Project, trig
                             />
                         </div>
 
-                    </div>
-
-                    <div className="space-y-2">
-                        <Label htmlFor="edit-meeting_location_type">Meeting Point</Label>
-                        <Select value={formData.meeting_location_type} onValueChange={(v) => handleChange('meeting_location_type', v)}>
-                            <SelectTrigger> <SelectValue /> </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="Front of House">Front of House</SelectItem>
-                                <SelectItem value="Other">Other</SelectItem>
-                            </SelectContent>
-                        </Select>
+                        <div className="space-y-2">
+                            <Label htmlFor="edit-meeting_location_type">Meeting Point</Label>
+                            <Select value={formData.meeting_location_type} onValueChange={(v) => handleChange('meeting_location_type', v)}>
+                                <SelectTrigger> <SelectValue /> </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="Front of House">Front of House</SelectItem>
+                                    <SelectItem value="Other">Other</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
                     </div>
 
                     {formData.meeting_location_type === 'Other' && (
