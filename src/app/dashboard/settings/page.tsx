@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import {
     Building2,
     Wallet,
@@ -51,6 +52,7 @@ export default function SettingsPage() {
     const [isSavingCompany, setIsSavingCompany] = useState(false);
     const [teamMembers, setTeamMembers] = useState<any[]>([]);
     const [loadingPage, setLoadingPage] = useState(true);
+    const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
     const { toast } = useToast();
 
     // Update URL when tab changes
@@ -145,9 +147,8 @@ export default function SettingsPage() {
     };
 
     const handleDevResetStripe = async () => {
-        if (!confirm("DEV ONLY: Are you sure you want to reset Stripe connection? This will clear the account ID from the DB and attempt to delete the test account from Stripe.")) return;
-        
         setIsLoadingStripe(true);
+        setIsResetDialogOpen(false);
         try {
             const res = await fetch("/api/dev/stripe/reset", { method: "POST" });
             const data = await res.json();
@@ -440,15 +441,34 @@ export default function SettingsPage() {
                                         Permanently clears the Stripe connection for this company in the database and attempts to delete the test Connect account. 
                                         Useful for testing the onboarding flow from scratch.
                                     </p>
-                                    <Button 
-                                        size="sm" 
-                                        variant="outline" 
-                                        className="text-red-700 border-red-200 hover:bg-red-100 w-full"
-                                        onClick={handleDevResetStripe}
-                                        disabled={isLoadingStripe}
-                                    >
-                                        Execute Reset
-                                    </Button>
+                                    <Dialog open={isResetDialogOpen} onOpenChange={setIsResetDialogOpen}>
+                                        <DialogTrigger asChild>
+                                            <Button 
+                                                size="sm" 
+                                                variant="outline" 
+                                                className="text-red-700 border-red-200 hover:bg-red-100 w-full"
+                                                disabled={isLoadingStripe}
+                                            >
+                                                Execute Reset
+                                            </Button>
+                                        </DialogTrigger>
+                                        <DialogContent>
+                                            <DialogHeader>
+                                                <DialogTitle className="text-red-600">Reset Stripe Connection</DialogTitle>
+                                                <DialogDescription>
+                                                    DEV ONLY: Are you sure you want to reset the Stripe connection?
+                                                    <br/><br/>
+                                                    This will permanently clear the account ID from the database and attempt to delete the test Connect account from Stripe. This action cannot be undone.
+                                                </DialogDescription>
+                                            </DialogHeader>
+                                            <DialogFooter className="mt-4">
+                                                <Button variant="outline" onClick={() => setIsResetDialogOpen(false)}>Cancel</Button>
+                                                <Button variant="destructive" onClick={handleDevResetStripe} disabled={isLoadingStripe} className="text-white">
+                                                    {isLoadingStripe ? "Resetting..." : "Yes, Reset Connection"}
+                                                </Button>
+                                            </DialogFooter>
+                                        </DialogContent>
+                                    </Dialog>
                                 </div>
                             </div>
                         )}

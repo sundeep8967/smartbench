@@ -142,11 +142,11 @@ export function StripeSetupAlert() {
                         <X size={16} />
                     </button>
                 </div>
-
-                {/* Mobile close button */}
+                
+                {/* Mobile close button (absolute top right) */}
                 <button
                     onClick={() => setDismissed(true)}
-                    className={`absolute top-2.5 right-2.5 sm:hidden p-1 rounded-md transition-colors ${closeClass}`}
+                    className={`sm:hidden absolute top-2 right-2 p-1.5 rounded-md transition-colors ${closeClass}`}
                     aria-label="Dismiss alert"
                 >
                     <X size={16} />

@@ -224,7 +224,7 @@ export function EditProjectDialog({ project, trigger }: { project: Project, trig
 
                     {formData.meeting_location_type === 'Other' && (
                         <div className="space-y-2">
-                            <Label htmlFor="edit-meeting_instructions">Meeting Instructions</Label>
+                            <Label htmlFor="edit-meeting_instructions">Arrival Instructions</Label>
                             <Input id="edit-meeting_instructions" value={formData.meeting_instructions} onChange={(e) => handleChange('meeting_instructions', e.target.value)} placeholder="e.g. Go to the back alley and text me" />
                         </div>
                     )}

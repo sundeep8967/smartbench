@@ -260,7 +260,7 @@ export function CreateProjectDialog({ onProjectCreated }: { onProjectCreated?: (
 
                     {formData.meeting_location_type === 'Other' && (
                         <div className="space-y-2">
-                            <Label htmlFor="meeting_instructions">Meeting Instructions</Label>
+                            <Label htmlFor="meeting_instructions">Arrival Instructions</Label>
                             <Input id="meeting_instructions" value={formData.meeting_instructions} onChange={(e) => handleChange('meeting_instructions', e.target.value)} placeholder="e.g. Go to the back alley and text me" />
                         </div>
                     )}
