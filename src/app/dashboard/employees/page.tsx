@@ -25,7 +25,7 @@ import { ManageAvailabilityDialog } from "@/components/workers/manage-availabili
 import { EditWorkerDialog } from "@/components/workers/edit-worker-dialog";
 import { useSWRConfig } from "swr";
 
-interface RosterMember {
+interface EmployeeMember {
     id: string;
     user_id: string;
     name: string;
@@ -54,7 +54,7 @@ interface Metrics {
     bench: number;
 }
 
-export default function RosterPage() {
+export default function EmployeesPage() {
     const [searchTerm, setSearchTerm] = useState("");
     const [statusFilter, setStatusFilter] = useState("All");
     const [view, setView] = useState<"card" | "table">("table");
@@ -77,7 +77,7 @@ export default function RosterPage() {
     });
     const { mutate } = useSWRConfig();
 
-    const roster: RosterMember[] = data?.roster || [];
+    const employees: EmployeeMember[] = data?.roster || [];
     const invitations: Invitation[] = data?.invitations || [];
     const metrics: Metrics = data?.metrics || { totalWorkers: 0, deployed: 0, bench: 0 };
     const companySettings = data?.companySettings || { minimum_shift_length_hours: 8 };
@@ -91,14 +91,14 @@ export default function RosterPage() {
     };
 
     // Client-side filtering
-    const filteredRoster = roster.filter(worker => {
+    const filteredEmployees = employees.filter(employee => {
         const matchesSearch = !searchTerm ||
-            worker.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            (worker.trade || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
-            worker.email.toLowerCase().includes(searchTerm.toLowerCase());
+            employee.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            (employee.trade || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+            employee.email.toLowerCase().includes(searchTerm.toLowerCase());
 
         const matchesStatus = statusFilter === "All" ||
-            worker.deployment_status === statusFilter;
+            employee.deployment_status === statusFilter;
 
         return matchesSearch && matchesStatus;
     });
@@ -107,7 +107,7 @@ export default function RosterPage() {
         return (
             <div className="flex items-center justify-center py-16">
                 <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
-                <span className="ml-3 text-gray-500">Loading employee...</span>
+                <span className="ml-3 text-gray-500">Loading employees...</span>
             </div>
         );
     }
@@ -120,7 +120,7 @@ export default function RosterPage() {
             <div className="grid gap-6" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))' }}>
                 <Card className="p-5 border border-gray-200 shadow-sm flex items-center justify-between">
                     <div>
-                        <p className="text-sm font-medium text-gray-500">Total Workers</p>
+                        <p className="text-sm font-medium text-gray-500">Total Employees</p>
                         <p className="text-3xl font-bold text-gray-900 mt-2">{metrics.totalWorkers}</p>
                     </div>
                     <div className="h-10 w-10 bg-blue-50 text-blue-600 rounded-lg flex items-center justify-center">
@@ -160,7 +160,7 @@ export default function RosterPage() {
                     <Search className="h-4 w-4 text-gray-400 flex-shrink-0" size={16} />
                     <input
                         type="text"
-                        placeholder="Search employees..."
+                        placeholder="Search Employees..."
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
                         className="w-full px-3 py-2.5 text-sm bg-transparent focus:outline-none"
@@ -218,77 +218,77 @@ export default function RosterPage() {
 
             {view === "card" ? (
                 <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }}>
-                    {filteredRoster.map((worker) => (
-                        <Card key={worker.id} className="p-[25px] border border-gray-200 hover:shadow-md transition-all">
+                    {filteredEmployees.map((employee) => (
+                        <Card key={employee.id} className="p-[25px] border border-gray-200 hover:shadow-md transition-all">
                             <div className="flex items-center gap-3 mb-5">
                                 <div className="h-12 w-12 rounded-full bg-gray-100 border border-gray-200 overflow-hidden flex items-center justify-center flex-shrink-0">
-                                    {worker.photo_url ? (
-                                        <img src={worker.photo_url} alt={worker.name} className="h-full w-full object-cover" />
+                                    {employee.photo_url ? (
+                                        <img src={employee.photo_url} alt={employee.name} className="h-full w-full object-cover" />
                                     ) : (
-                                        <span className="font-bold text-gray-500 text-sm">{getInitials(worker.name)}</span>
+                                        <span className="font-bold text-gray-500 text-sm">{getInitials(employee.name)}</span>
                                     )}
                                 </div>
                                 <div className="min-w-0">
-                                    <p className="font-bold text-lg text-gray-900 truncate">{worker.name}</p>
-                                    <p className="text-sm text-gray-500 truncate">{worker.email}</p>
+                                    <p className="font-bold text-lg text-gray-900 truncate">{employee.name}</p>
+                                    <p className="text-sm text-gray-500 truncate">{employee.email}</p>
                                 </div>
                             </div>
                             <div className="space-y-3 text-sm">
                                 <div className="flex items-center justify-between mt-2">
                                     <span className="text-gray-500">Trade</span>
-                                    <span className="font-medium text-gray-900">{worker.trade || "—"}</span>
+                                    <span className="font-medium text-gray-900">{employee.trade || "—"}</span>
                                 </div>
                                 <div className="flex items-center justify-between">
                                     <span className="text-gray-500">Rate</span>
-                                    <span className="font-medium text-gray-900">{worker.hourly_rate ? `$${Number(worker.hourly_rate).toFixed(2)}/hr` : "—"}</span>
+                                    <span className="font-medium text-gray-900">{employee.hourly_rate ? `$${Number(employee.hourly_rate).toFixed(2)}/hr` : "—"}</span>
                                 </div>
                                 <div className="flex items-center justify-between">
                                     <span className="text-gray-500">Role</span>
-                                    <span className="text-gray-600">{Array.isArray(worker.roles) ? worker.roles.join(", ") : "—"}</span>
+                                    <span className="text-gray-600">{Array.isArray(employee.roles) ? employee.roles.join(", ") : "—"}</span>
                                 </div>
                                 <div className="flex justify-between items-center pt-4 border-t mt-4">
                                     <div className="flex flex-col gap-1 items-start">
-                                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${worker.deployment_status === "Deployed"
+                                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${employee.deployment_status === "Deployed"
                                             ? "bg-green-50 text-green-600 border border-green-100"
-                                            : worker.deployment_status === "Listed"
+                                            : employee.deployment_status === "Listed"
                                                 ? "bg-blue-50 text-blue-600 border border-blue-100"
                                                 : "bg-orange-50 text-orange-500 border border-orange-100"
-                                            }`}>{worker.deployment_status}</span>
+                                            }`}>{employee.deployment_status}</span>
                                     </div>
                                     <div className="flex items-center space-x-2">
-                                        {worker.deployment_status === "Bench" && (
+                                        {employee.deployment_status === "Bench" && (
                                             <ListWorkerDialog
-                                                workerId={worker.user_id}
-                                                workerName={worker.name}
-                                                trade={worker.trade}
-                                                rate={worker.hourly_rate}
-                                                homeZipCode={worker.home_zip_code}
-                                                userState={worker.user_state}
+                                                workerId={employee.user_id}
+                                                workerName={employee.name}
+                                                trade={employee.trade}
+                                                rate={employee.hourly_rate}
+                                                homeZipCode={employee.home_zip_code}
+                                                userState={employee.user_state}
                                                 defaultMinShiftLength={companySettings.minimum_shift_length_hours}
                                                 hasInsurance={'has_all_insurance' in companySettings ? (companySettings as any).has_all_insurance : true}
                                                 onListSuccess={handleListSuccess}
                                             />
                                         )}
-                                        {worker.deployment_status === "Listed" && (
+                                        {employee.deployment_status === "Listed" && (
                                             <>
                                                 <ManageAvailabilityDialog
-                                                    workerId={worker.user_id}
-                                                    workerName={worker.name}
+                                                    workerId={employee.user_id}
+                                                    workerName={employee.name}
                                                 />
                                                 <UnlistWorkerButton
-                                                    workerId={worker.user_id}
-                                                    workerName={worker.name}
+                                                    workerId={employee.user_id}
+                                                    workerName={employee.name}
                                                     onUnlistSuccess={handleListSuccess}
                                                 />
                                             </>
                                         )}
                                         <EditWorkerDialog
-                                            workerId={worker.user_id}
-                                            workerName={worker.name}
-                                            trade={worker.trade}
-                                            currentRate={worker.hourly_rate}
+                                            workerId={employee.user_id}
+                                            workerName={employee.name}
+                                            trade={employee.trade}
+                                            currentRate={employee.hourly_rate}
                                             currentMinShiftLength={companySettings.minimum_shift_length_hours}
-                                            isListed={worker.deployment_status === "Listed"}
+                                            isListed={employee.deployment_status === "Listed"}
                                             onEditSuccess={handleListSuccess}
                                         />
                                     </div>
@@ -296,9 +296,9 @@ export default function RosterPage() {
                             </div>
                         </Card>
                     ))}
-                    {filteredRoster.length === 0 && (
+                    {filteredEmployees.length === 0 && (
                         <div className="col-span-full text-center py-12 bg-gray-50 rounded-lg border border-dashed">
-                            <p className="text-muted-foreground">{roster.length === 0 ? "No employees added yet." : "No workers match your search."}</p>
+                            <p className="text-muted-foreground">{employees.length === 0 ? "No employees added yet." : "No employees match your search."}</p>
                         </div>
                     )}
                 </div>
@@ -308,7 +308,7 @@ export default function RosterPage() {
                         <table className="w-full text-left text-sm">
                             <thead className="bg-white border-b border-gray-100 divide-x divide-gray-100 text-xs uppercase font-semibold text-gray-500">
                                 <tr>
-                                    <th className="px-6 py-4 w-1/4">Worker</th>
+                                    <th className="px-6 py-4 w-1/4">Employee</th>
                                     <th className="px-6 py-4 text-center">Status</th>
                                     <th className="px-6 py-4 text-center">Lending Rate</th>
                                     <th className="px-6 py-4 text-center">Trade</th>
@@ -317,91 +317,91 @@ export default function RosterPage() {
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-gray-100 bg-white">
-                                {filteredRoster.map((worker) => (
-                                    <tr key={worker.id} className="hover:bg-gray-50 transition-colors">
+                                {filteredEmployees.map((employee) => (
+                                    <tr key={employee.id} className="hover:bg-gray-50 transition-colors">
                                         <td className="px-6 py-4">
                                             <div className="flex items-center space-x-3">
                                                 <div className="h-10 w-10 rounded-full bg-gray-100 border border-gray-200 overflow-hidden flex items-center justify-center shrink-0">
-                                                    {worker.photo_url ? (
-                                                        <img src={worker.photo_url} alt={worker.name} className="h-full w-full object-cover" />
+                                                    {employee.photo_url ? (
+                                                        <img src={employee.photo_url} alt={employee.name} className="h-full w-full object-cover" />
                                                     ) : (
-                                                        <span className="font-bold text-gray-500 text-xs">{getInitials(worker.name)}</span>
+                                                        <span className="font-bold text-gray-500 text-xs">{getInitials(employee.name)}</span>
                                                     )}
                                                 </div>
                                                 <div>
-                                                    <p className="font-bold text-gray-900">{worker.name}</p>
-                                                    <p className="text-xs text-gray-500">{worker.email}</p>
+                                                    <p className="font-bold text-gray-900">{employee.name}</p>
+                                                    <p className="text-xs text-gray-500">{employee.email}</p>
                                                 </div>
                                             </div>
                                         </td>
                                         <td className="px-6 py-4 text-center">
-                                            <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold ${worker.deployment_status === "Deployed"
+                                            <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold ${employee.deployment_status === "Deployed"
                                                 ? "bg-green-50 text-green-600 border border-green-100"
                                                 : "bg-orange-50 text-orange-500 border border-orange-100"
                                                 }`}>
-                                                {worker.deployment_status}
+                                                {employee.deployment_status}
                                             </span>
                                         </td>
                                         <td className="px-6 py-4 text-center font-bold text-gray-900">
-                                            {worker.hourly_rate ? `$${Number(worker.hourly_rate).toFixed(2)}/hr` : "—"}
+                                            {employee.hourly_rate ? `$${Number(employee.hourly_rate).toFixed(2)}/hr` : "—"}
                                         </td>
                                         <td className="px-6 py-4 text-center">
-                                            {worker.trade ? (
-                                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700 border border-blue-100">{worker.trade}</span>
+                                            {employee.trade ? (
+                                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700 border border-blue-100">{employee.trade}</span>
                                             ) : (
                                                 <span className="text-gray-400">—</span>
                                             )}
                                         </td>
                                         <td className="px-6 py-4 text-center">
                                             <span className="text-xs text-gray-500">
-                                                {Array.isArray(worker.roles) ? worker.roles.join(", ") : "—"}
+                                                {Array.isArray(employee.roles) ? employee.roles.join(", ") : "—"}
                                             </span>
                                         </td>
                                         <td className="px-6 py-4 text-right">
                                             <div className="flex items-center justify-end space-x-2">
-                                                {worker.deployment_status === "Bench" && (
+                                                {employee.deployment_status === "Bench" && (
                                                     <ListWorkerDialog
-                                                        workerId={worker.user_id}
-                                                        workerName={worker.name}
-                                                        trade={worker.trade}
-                                                        rate={worker.hourly_rate}
-                                                        homeZipCode={worker.home_zip_code}
-                                                        userState={worker.user_state}
+                                                        workerId={employee.user_id}
+                                                        workerName={employee.name}
+                                                        trade={employee.trade}
+                                                        rate={employee.hourly_rate}
+                                                        homeZipCode={employee.home_zip_code}
+                                                        userState={employee.user_state}
                                                         defaultMinShiftLength={companySettings.minimum_shift_length_hours}
                                                         hasInsurance={'has_all_insurance' in companySettings ? (companySettings as any).has_all_insurance : true}
                                                         onListSuccess={handleListSuccess}
                                                     />
                                                 )}
-                                                {worker.deployment_status === "Listed" && (
+                                                {employee.deployment_status === "Listed" && (
                                                     <>
                                                         <ManageAvailabilityDialog
-                                                            workerId={worker.user_id}
-                                                            workerName={worker.name}
+                                                            workerId={employee.user_id}
+                                                            workerName={employee.name}
                                                         />
                                                         <UnlistWorkerButton
-                                                            workerId={worker.user_id}
-                                                            workerName={worker.name}
+                                                            workerId={employee.user_id}
+                                                            workerName={employee.name}
                                                             onUnlistSuccess={handleListSuccess}
                                                         />
                                                     </>
                                                 )}
                                                 <EditWorkerDialog
-                                                    workerId={worker.user_id}
-                                                    workerName={worker.name}
-                                                    trade={worker.trade}
-                                                    currentRate={worker.hourly_rate}
+                                                    workerId={employee.user_id}
+                                                    workerName={employee.name}
+                                                    trade={employee.trade}
+                                                    currentRate={employee.hourly_rate}
                                                     currentMinShiftLength={companySettings.minimum_shift_length_hours}
-                                                    isListed={worker.deployment_status === "Listed"}
+                                                    isListed={employee.deployment_status === "Listed"}
                                                     onEditSuccess={handleListSuccess}
                                                 />
                                             </div>
                                         </td>
                                     </tr>
                                 ))}
-                                {filteredRoster.length === 0 && (
+                                {filteredEmployees.length === 0 && (
                                     <tr>
                                         <td colSpan={6} className="px-6 py-12 text-center text-gray-400">
-                                            {roster.length === 0 ? "No employees added yet. Invite workers to get started." : "No workers match your search."}
+                                            {employees.length === 0 ? "No employees added yet. Invite employees to get started." : "No employees match your search."}
                                         </td>
                                     </tr>
                                 )}
@@ -436,7 +436,7 @@ export default function RosterPage() {
 
                     <div className="border-t border-gray-100 p-4 flex items-center justify-between">
                         <p className="text-sm text-gray-500">
-                            Showing {filteredRoster.length} of {roster.length} workers
+                            Showing {filteredEmployees.length} of {employees.length} employees
                         </p>
                     </div>
                 </Card>
