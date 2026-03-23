@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import useSWR from "swr";
 import { fetcher } from "@/lib/swr-fetcher";
 import { Card } from "@/components/ui/card";
@@ -59,9 +59,21 @@ export default function RosterPage() {
     const [statusFilter, setStatusFilter] = useState("All");
     const [view, setView] = useState<"card" | "table">("table");
 
+    useEffect(() => {
+        const savedView = localStorage.getItem("roster_view_preference");
+        if (savedView === "card" || savedView === "table") {
+            setView(savedView);
+        }
+    }, []);
+
+    const handleViewChange = (newView: "card" | "table") => {
+        setView(newView);
+        localStorage.setItem("roster_view_preference", newView);
+    };
+
     const { data, isLoading: loading } = useSWR('/api/workers/roster', fetcher, {
         revalidateOnFocus: false,
-        dedupingInterval: 30000,
+        dedupingInterval: 300000, // 5 minutes
     });
     const { mutate } = useSWRConfig();
 
@@ -178,7 +190,7 @@ export default function RosterPage() {
                 {/* View Toggle */}
                 <div className="flex items-center">
                     <button
-                        onClick={() => setView("card")}
+                        onClick={() => handleViewChange("card")}
                         className={`p-2.5 transition-colors ${view === "card" ? "text-blue-600 bg-blue-50" : "text-gray-400 hover:text-gray-600"}`}
                         title="Card view"
                     >
@@ -186,7 +198,7 @@ export default function RosterPage() {
                     </button>
                     <div className="w-px bg-gray-200 self-stretch" />
                     <button
-                        onClick={() => setView("table")}
+                        onClick={() => handleViewChange("table")}
                         className={`p-2.5 transition-colors ${view === "table" ? "text-blue-600 bg-blue-50" : "text-gray-400 hover:text-gray-600"}`}
                         title="Table view"
                     >

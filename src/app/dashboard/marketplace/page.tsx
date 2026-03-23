@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import useSWR from "swr";
 import { useDebounce } from "@/lib/hooks/use-debounce";
@@ -42,6 +42,10 @@ interface WorkerData {
     user_id: string;
     trade: string | null;
     skills: string[] | null;
+    years_of_experience?: Record<string, number> | null;
+    certifications?: { name: string; url?: string }[] | null;
+    languages?: { code: string; level: string }[] | null;
+    tools_equipment?: string | null;
     home_zip_code: string | null;
     photo_url: string | null;
     hourly_rate: number;
@@ -72,6 +76,18 @@ export default function MarketplacePage() {
     const [view, setView] = useState<"card" | "table">("card");
     const [selectedWorker, setSelectedWorker] = useState<WorkerData | null>(null);
 
+    useEffect(() => {
+        const savedView = localStorage.getItem("marketplace_view_preference");
+        if (savedView === "card" || savedView === "table") {
+            setView(savedView);
+        }
+    }, []);
+
+    const handleViewChange = (newView: "card" | "table") => {
+        setView(newView);
+        localStorage.setItem("marketplace_view_preference", newView);
+    };
+
     const [isSaveModalOpen, setIsSaveModalOpen] = useState(false);
     const [newSearchName, setNewSearchName] = useState("");
     const [alertPref, setAlertPref] = useState("daily");
@@ -93,7 +109,7 @@ export default function MarketplacePage() {
 
     const { data: searchData, isLoading: loading } = useSWR(swrKey, fetcher, {
         revalidateOnFocus: false,
-        dedupingInterval: 30000,
+        dedupingInterval: 120000, // 2 minutes
     });
 
     const { data: savedSearchesData, mutate: mutateSavedSearches } = useSWR(
@@ -302,10 +318,25 @@ export default function MarketplacePage() {
                                 </div>
                             </div>
 
+                            {/* Experience Summary */}
+                            {selectedWorker.years_of_experience && Object.keys(selectedWorker.years_of_experience).length > 0 && (
+                                <div>
+                                    <p className="text-xs text-gray-500 font-semibold uppercase tracking-wider mb-2">Experience</p>
+                                    <div className="space-y-1.5">
+                                        {Object.entries(selectedWorker.years_of_experience).map(([skill, years]) => (
+                                            <div key={skill} className="flex justify-between items-center text-sm border-b border-gray-50 pb-1 last:border-0 last:pb-0">
+                                                <span className="text-gray-700">{skill}</span>
+                                                <span className="font-semibold text-gray-900 bg-gray-100 px-2 py-0.5 rounded text-xs">{years} {years === 1 ? 'yr' : 'yrs'}</span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+
                             {/* Skills */}
                             {Array.isArray(selectedWorker.skills) && selectedWorker.skills.length > 0 && (
                                 <div>
-                                    <p className="text-xs text-gray-500 font-semibold uppercase tracking-wider mb-3">Skills</p>
+                                    <p className="text-xs text-gray-500 font-semibold uppercase tracking-wider mb-2">Skills</p>
                                     <div className="flex flex-wrap gap-2">
                                         {selectedWorker.skills.map((skill) => (
                                             <span key={skill} className="px-2.5 py-1 bg-blue-50 text-blue-700 text-xs rounded-full font-medium border border-blue-100">
@@ -315,6 +346,47 @@ export default function MarketplacePage() {
                                     </div>
                                 </div>
                             )}
+
+                            {/* Tools & Equipment */}
+                            {selectedWorker.tools_equipment && (
+                                <div>
+                                    <p className="text-xs text-gray-500 font-semibold uppercase tracking-wider mb-2">Tools & Equipment</p>
+                                    <p className="text-sm text-gray-700 bg-gray-50 p-3 rounded-lg border border-gray-100">{selectedWorker.tools_equipment}</p>
+                                </div>
+                            )}
+
+                            {/* Certifications and Languages row */}
+                            <div className="grid grid-cols-2 gap-4">
+                                {/* Certifications */}
+                                {Array.isArray(selectedWorker.certifications) && selectedWorker.certifications.length > 0 && (
+                                    <div>
+                                        <p className="text-xs text-gray-500 font-semibold uppercase tracking-wider mb-2">Certifications</p>
+                                        <ul className="space-y-1.5">
+                                            {selectedWorker.certifications.map((cert, i) => (
+                                                <li key={i} className="text-sm text-gray-800 flex items-start gap-1.5">
+                                                    <BadgeCheck size={14} className="text-green-600 shrink-0 mt-0.5" />
+                                                    <span className="leading-tight">{cert.name}</span>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                )}
+                                
+                                {/* Languages */}
+                                {Array.isArray(selectedWorker.languages) && selectedWorker.languages.length > 0 && (
+                                    <div>
+                                        <p className="text-xs text-gray-500 font-semibold uppercase tracking-wider mb-2">Languages</p>
+                                        <ul className="space-y-1.5">
+                                            {selectedWorker.languages.map((lang, i) => (
+                                                <li key={i} className="text-sm border-l-2 border-gray-200 pl-2">
+                                                    <span className="text-gray-900 font-medium block leading-tight">{lang.code === 'en' ? 'English' : lang.code === 'es' ? 'Spanish' : lang.code}</span>
+                                                    <span className="text-xs text-gray-500">{lang.level}</span>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                )}
+                            </div>
 
                             {/* Fulfillment */}
                             {selectedWorker.fulfillment_score !== null && (
@@ -456,7 +528,7 @@ export default function MarketplacePage() {
                         {/* View Toggle */}
                         <div className="flex items-center">
                             <button
-                                onClick={() => setView("card")}
+                                onClick={() => handleViewChange("card")}
                                 className={`p-2.5 transition-colors ${view === "card" ? "text-blue-600 bg-blue-50" : "text-gray-400 hover:text-gray-600"}`}
                                 title="Card view"
                             >
@@ -464,7 +536,7 @@ export default function MarketplacePage() {
                             </button>
                             <div className="w-px bg-gray-200 self-stretch" />
                             <button
-                                onClick={() => setView("table")}
+                                onClick={() => handleViewChange("table")}
                                 className={`p-2.5 transition-colors ${view === "table" ? "text-blue-600 bg-blue-50" : "text-gray-400 hover:text-gray-600"}`}
                                 title="Table view"
                             >
