@@ -20,7 +20,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { UserPlus, Mail, Loader2, Plus, Minus, Users } from 'lucide-react';
+import { UserPlus, Mail, Loader2, Plus, Minus, Users, Trash2 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 
 interface InviteRow {
@@ -31,18 +31,18 @@ interface InviteRow {
     role: string;
 }
 
-export function BulkInviteWorkerDialog({ onInvitesSent }: { onInvitesSent?: () => void }) {
+export function BulkInviteEmployeeDialog({ onInvitesSent }: { onInvitesSent?: () => void }) {
     const [open, setOpen] = useState(false);
     const [loading, setLoading] = useState(false);
     const [invites, setInvites] = useState<InviteRow[]>([
-        { id: '1', email: '', firstName: '', lastName: '', role: 'Worker' }
+        { id: '1', email: '', firstName: '', lastName: '', role: 'Employee' }
     ]);
     const { toast } = useToast();
 
     const handleAddRow = () => {
         setInvites([
             ...invites,
-            { id: Math.random().toString(36).substr(2, 9), email: '', firstName: '', lastName: '', role: 'Worker' }
+            { id: Math.random().toString(36).substr(2, 9), email: '', firstName: '', lastName: '', role: 'Employee' }
         ]);
     };
 
@@ -89,7 +89,20 @@ export function BulkInviteWorkerDialog({ onInvitesSent }: { onInvitesSent?: () =
 
             toast({
                 title: 'Invitations Sent',
-                description: data.message,
+                description: data.results && data.results.some((r: any) => r.inviteUrl) ? (
+                    <div className="flex flex-col gap-2 mt-1 max-h-40 overflow-y-auto">
+                        <span className="font-medium text-blue-700">Mock Mode: Links generated</span>
+                        {data.results.filter((r: any) => r.inviteUrl).map((r: any) => (
+                            <div key={r.email} className="bg-blue-50 p-2 rounded border border-blue-100">
+                                <span className="text-xs text-gray-500 block mb-1">{r.email}</span>
+                                <a href={r.inviteUrl} target="_blank" rel="noreferrer" className="text-xs text-blue-600 underline break-all">
+                                    {r.inviteUrl}
+                                </a>
+                            </div>
+                        ))}
+                    </div>
+                ) : data.message,
+                variant: 'success'
             });
 
             if (onInvitesSent) {
@@ -97,7 +110,7 @@ export function BulkInviteWorkerDialog({ onInvitesSent }: { onInvitesSent?: () =
             }
 
             setOpen(false);
-            setInvites([{ id: '1', email: '', firstName: '', lastName: '', role: 'Worker' }]);
+            setInvites([{ id: '1', email: '', firstName: '', lastName: '', role: 'Employee' }]);
         } catch (error: any) {
             toast({
                 title: 'Error',
@@ -112,15 +125,15 @@ export function BulkInviteWorkerDialog({ onInvitesSent }: { onInvitesSent?: () =
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-                <Button variant="outline" className="border-blue-200 text-blue-700 hover:bg-blue-50">
-                    <Users size={16} className="mr-2" /> Bulk Invite Crew
+                <Button variant="outline" size="sm" className="border-blue-200 text-blue-700 hover:bg-blue-50 flex items-center h-9 px-3 sm:px-4">
+                    <Users size={16} className="sm:mr-2" /> <span className="hidden sm:inline">BULK INVITE</span>
                 </Button>
             </DialogTrigger>
             <DialogContent className="sm:max-w-[700px] max-h-[90vh] flex flex-col">
                 <DialogHeader>
-                    <DialogTitle>Bulk Invite Workers</DialogTitle>
+                    <DialogTitle>Bulk Invite Employees</DialogTitle>
                     <DialogDescription>
-                        Send email invitations to multiple workers at once. They will receive magic links to complete their onboarding.
+                        Send email invitations to multiple Employees at once. They will receive magic links to complete their onboarding.
                     </DialogDescription>
                 </DialogHeader>
 
@@ -167,7 +180,7 @@ export function BulkInviteWorkerDialog({ onInvitesSent }: { onInvitesSent?: () =
                                                     <SelectValue />
                                                 </SelectTrigger>
                                                 <SelectContent>
-                                                    <SelectItem value="Worker">Worker</SelectItem>
+                                                    <SelectItem value="Employee">Employee</SelectItem>
                                                     <SelectItem value="Supervisor">Supervisor</SelectItem>
                                                     <SelectItem value="Manager">Manager</SelectItem>
                                                     <SelectItem value="Admin">Admin</SelectItem>
@@ -184,7 +197,7 @@ export function BulkInviteWorkerDialog({ onInvitesSent }: { onInvitesSent?: () =
                                             onClick={() => handleRemoveRow(invite.id)}
                                             disabled={invites.length === 1}
                                         >
-                                            <Minus size={16} />
+                                            <Trash2 size={16} />
                                         </Button>
                                     </div>
                                 </div>

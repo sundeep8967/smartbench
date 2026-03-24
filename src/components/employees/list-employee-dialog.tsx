@@ -8,9 +8,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Store, Loader2, AlertTriangle } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 
-interface ListWorkerDialogProps {
-    workerId: string;
-    workerName: string;
+interface ListEmployeeDialogProps {
+    employeeId: string;
+    employeeName: string;
     trade: string | null;
     rate: number | null;
     homeZipCode: string | null;
@@ -20,7 +20,7 @@ interface ListWorkerDialogProps {
     onListSuccess?: () => void;
 }
 
-export function ListWorkerDialog({ workerId, workerName, trade, rate, homeZipCode, userState, defaultMinShiftLength = 8, hasInsurance = true, onListSuccess }: ListWorkerDialogProps) {
+export function ListEmployeeDialog({ employeeId, employeeName, trade, rate, homeZipCode, userState, defaultMinShiftLength = 8, hasInsurance = true, onListSuccess }: ListEmployeeDialogProps) {
     const [open, setOpen] = useState(false);
     const [loading, setLoading] = useState(false);
     const [hourlyRate, setHourlyRate] = useState(rate ? String(rate) : "");
@@ -34,13 +34,13 @@ export function ListWorkerDialog({ workerId, workerName, trade, rate, homeZipCod
         setInsuranceError(null);
 
         try {
-            const response = await fetch('/api/workers/list', {
+            const response = await fetch('/api/employees/list', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                 },
                 body: JSON.stringify({
-                    workerId,
+                    workerId: employeeId,
                     minimum_shift_length_hours: parseInt(minShiftLength),
                     hourly_rate: parseFloat(hourlyRate)
                 }),
@@ -58,8 +58,8 @@ export function ListWorkerDialog({ workerId, workerName, trade, rate, homeZipCod
             }
 
             toast({
-                title: "Worker Listed",
-                description: `${workerName} is now active on the marketplace.`,
+                title: "Employee Listed",
+                description: `${employeeName} is now active on the marketplace.`,
             });
 
             setOpen(false);
@@ -69,7 +69,7 @@ export function ListWorkerDialog({ workerId, workerName, trade, rate, homeZipCod
         } catch (error: any) {
             toast({
                 title: "Error",
-                description: error.message || "Failed to list worker. Please try again.",
+                description: error.message || "Failed to list employee. Please try again.",
                 variant: "destructive"
             });
         } finally {
@@ -87,9 +87,9 @@ export function ListWorkerDialog({ workerId, workerName, trade, rate, homeZipCod
             <DialogContent className="sm:max-w-[425px]">
                 <form onSubmit={handleList}>
                     <DialogHeader>
-                        <DialogTitle>List Worker on Marketplace</DialogTitle>
+                        <DialogTitle>List Employee on Marketplace</DialogTitle>
                         <DialogDescription>
-                            Configure listing settings for {workerName}.
+                            Configure listing settings for {employeeName}.
                         </DialogDescription>
                     </DialogHeader>
 
@@ -111,7 +111,7 @@ export function ListWorkerDialog({ workerId, workerName, trade, rate, homeZipCod
 
                         {(!trade || !homeZipCode || (userState && userState === 'Pending_Profile')) && (
                             <div className="bg-red-50 border border-red-100 text-red-700 text-sm p-3 rounded-md mb-4">
-                                <strong>Incomplete Profile:</strong> Workers must fully complete their profile steps (Trade, Experience, Zip Code) before they can be listed on the Marketplace. Status: {userState || 'Incomplete'}.
+                                <strong>Incomplete Profile:</strong> Employees must fully complete their profile steps (Trade, Experience, Zip Code) before they can be listed on the Marketplace. Status: {userState || 'Incomplete'}.
                             </div>
                         )}
 
@@ -120,7 +120,7 @@ export function ListWorkerDialog({ workerId, workerName, trade, rate, homeZipCod
                                 <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5" />
                                 <div>
                                     <strong>Insurance Required:</strong>
-                                    <p className="mt-1">Both General Liability and Workers' Compensation (or an exemption) must be uploaded to your company profile before you can list employees.</p>
+                                    <p className="mt-1">Both General Liability and Employees' Compensation (or an exemption) must be uploaded to your company profile before you can list employees.</p>
                                     <Button
                                         type="button"
                                         variant="outline"
@@ -206,7 +206,7 @@ export function ListWorkerDialog({ workerId, workerName, trade, rate, homeZipCod
                             className="bg-blue-900 hover:bg-blue-800 text-white"
                         >
                             {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                            List Worker
+                            List Employee
                         </Button>
                     </DialogFooter>
                 </form>

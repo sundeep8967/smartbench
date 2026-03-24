@@ -36,7 +36,7 @@ const mainNav = [
     { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
     { name: "Projects", href: "/dashboard/projects", icon: Briefcase },
     { name: "Marketplace", href: "/dashboard/marketplace", icon: Store },
-    { name: "Employees", href: "/dashboard/roster", icon: Users },
+    { name: "Employees", href: "/dashboard/employees", icon: Users },
     { name: "Bookings", href: "/dashboard/bookings", icon: Calendar },
     { name: "Time Clock", href: "/dashboard/time-clock", icon: Clock },
     { name: "Time Sheets", href: "/dashboard/timesheets", icon: ShieldCheck },
@@ -98,7 +98,9 @@ export function Sidebar() {
                             if (item.name === "Super Admin" && !isSuperAdmin) {
                                 return null;
                             }
-                            const isActive = pathname === item.href;
+                            const isActive = item.href === "/dashboard" 
+                                ? pathname === "/dashboard" 
+                                : pathname.startsWith(item.href);
                             return (
                                 <Link
                                     key={item.name}

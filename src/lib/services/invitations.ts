@@ -61,7 +61,7 @@ export async function acceptInvite(userId: string, email: string) {
                 message: `${joinerName} has accepted your invitation and joined the company.`,
                 type: 'success',
                 read: false,
-                action_url: '/dashboard/roster'
+                action_url: '/dashboard/employees'
             });
         }
     }

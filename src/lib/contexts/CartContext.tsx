@@ -5,7 +5,7 @@ import { useAuth } from "@/lib/contexts/AuthContext";
 
 type CartItem = {
     id: string;
-    worker_id: string;
+    employee_id: string;
     [key: string]: any;
 };
 

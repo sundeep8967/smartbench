@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 
-export type Role = 'Admin' | 'Manager' | 'Worker' | 'Supervisor';
+export type Role = 'Admin' | 'Manager' | 'Field Worker' | 'Supervisor';
 
 export async function getCurrentUserRole(userId: string, companyId: string): Promise<Role[]> {
     const supabase = await createClient();
@@ -17,11 +17,13 @@ export async function getCurrentUserRole(userId: string, companyId: string): Pro
         return [];
     }
 
-    // Ensure roles are strings and normalize to Title Case (admin -> Admin)
+    // Ensure roles are strings and normalize to Title Case (e.g., "Field Worker", "Admin")
     return (member.roles as unknown as string[]).map(r => {
         const roleStr = String(r);
-        // Capitalize first letter, lowercase rest
-        return (roleStr.charAt(0).toUpperCase() + roleStr.slice(1).toLowerCase()) as Role;
+        return roleStr
+            .split(' ')
+            .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+            .join(' ') as Role;
     });
 }
 

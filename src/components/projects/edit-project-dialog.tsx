@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, cloneElement, isValidElement } from "react";
 import { useRouter } from "next/navigation";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -91,13 +91,29 @@ export function EditProjectDialog({ project, trigger }: { project: Project, trig
 
     return (
         <Dialog open={open} onOpenChange={handleOpenChange}>
-            <DialogTrigger asChild>
-                {trigger ? trigger : (
+            {trigger && isValidElement(trigger) ? (
+                cloneElement(trigger as React.ReactElement<any>, {
+                    onSelect: (e: any) => {
+                        e.preventDefault();
+                        setOpen(true);
+                        if ((trigger as React.ReactElement<any>).props.onSelect) {
+                            (trigger as React.ReactElement<any>).props.onSelect(e);
+                        }
+                    },
+                    onClick: (e: any) => {
+                        setOpen(true);
+                        if ((trigger as React.ReactElement<any>).props.onClick) {
+                            (trigger as React.ReactElement<any>).props.onClick(e);
+                        }
+                    }
+                })
+            ) : (
+                <DialogTrigger asChild>
                     <Button variant="outline" size="sm">
                         <Pencil className="mr-2 h-4 w-4" /> Edit Project
                     </Button>
-                )}
-            </DialogTrigger>
+                </DialogTrigger>
+            )}
             <DialogContent
                 className="sm:max-w-[525px]"
                 onInteractOutside={(e) => {

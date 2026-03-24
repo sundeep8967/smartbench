@@ -23,7 +23,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { ViewReviewsDialog } from "@/components/workers/view-reviews-dialog";
+import { ViewReviewsDialog } from "@/components/employees/view-employee-reviews-dialog";
 import { DatePicker } from "@/components/ui/date-picker";
 
 type SavedSearch = {
@@ -37,7 +37,7 @@ type SavedSearch = {
     created_at: string;
 };
 
-interface WorkerData {
+interface EmployeeData {
     id: string;
     user_id: string;
     trade: string | null;
@@ -72,9 +72,9 @@ export default function MarketplacePage() {
     const { user, companyId } = useAuth();
     const [activeTab, setActiveTab] = useState<"search" | "saved">("search");
     const [selectedProjectId, setSelectedProjectId] = useState<string>("All");
-    const [reviewTarget, setReviewTarget] = useState<WorkerData | null>(null);
+    const [reviewTarget, setReviewTarget] = useState<EmployeeData | null>(null);
     const [view, setView] = useState<"card" | "table">("card");
-    const [selectedWorker, setSelectedWorker] = useState<WorkerData | null>(null);
+    const [selectedEmployee, setSelectedEmployee] = useState<EmployeeData | null>(null);
 
     useEffect(() => {
         const savedView = localStorage.getItem("marketplace_view_preference");
@@ -95,7 +95,7 @@ export default function MarketplacePage() {
     const [shiftHours, setShiftHours] = useState("Any");
 
     // Booking Date Selection State
-    const [workerToBook, setWorkerToBook] = useState<WorkerData | null>(null);
+    const [employeeToBook, setEmployeeToBook] = useState<EmployeeData | null>(null);
     const [bookingStartDate, setBookingStartDate] = useState<Date>(new Date());
     const [bookingEndDate, setBookingEndDate] = useState<Date>(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000));
 
@@ -105,7 +105,7 @@ export default function MarketplacePage() {
     if (selectedTrade !== "All") params.set("trade", selectedTrade);
     if (selectedProjectId !== "All") params.set("projectId", selectedProjectId);
     if (shiftHours !== "Any") params.set("shift_hours", shiftHours);
-    const swrKey = `/api/workers/available?${params.toString()}`;
+    const swrKey = `/api/employees/available?${params.toString()}`;
 
     const { data: searchData, isLoading: loading } = useSWR(swrKey, fetcher, {
         revalidateOnFocus: false,
@@ -123,25 +123,25 @@ export default function MarketplacePage() {
         fetcher
     );
     const companyProjects = projectsData || [];
-    const workers: WorkerData[] = searchData?.workers || [];
+    const employees: EmployeeData[] = searchData?.employees || [];
 
     const handleSearch = (e: React.FormEvent) => {
         e.preventDefault();
     };
 
-    const handleAddToCartClick = (worker: WorkerData) => {
-        setWorkerToBook(worker);
+    const handleAddToCartClick = (employee: EmployeeData) => {
+        setEmployeeToBook(employee);
         setBookingStartDate(new Date());
         setBookingEndDate(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000));
     };
 
     const confirmAddToCart = async () => {
-        if (!workerToBook || !bookingStartDate || !bookingEndDate) return;
-        setAddingToCart(workerToBook.user_id);
+        if (!employeeToBook || !bookingStartDate || !bookingEndDate) return;
+        setAddingToCart(employeeToBook.user_id);
         try {
             const payload = {
-                worker_id: workerToBook.user_id,
-                hourly_rate: workerToBook.hourly_rate,
+                employee_id: employeeToBook.user_id,
+                hourly_rate: employeeToBook.hourly_rate,
                 start_date: bookingStartDate.toISOString(),
                 end_date: bookingEndDate.toISOString(),
             };
@@ -161,10 +161,10 @@ export default function MarketplacePage() {
 
             toast({
                 title: "Added to cart",
-                description: `${workerToBook.user?.full_name} has been added to your cart.`,
+                description: `${employeeToBook.user?.full_name} has been added to your cart.`,
                 variant: "success",
             });
-            setWorkerToBook(null);
+            setEmployeeToBook(null);
         } catch (f) {
             toast({
                 title: "Error",
@@ -221,8 +221,8 @@ export default function MarketplacePage() {
         }
     };
 
-    const renderOnTimeBadge = (worker: WorkerData) => {
-        const pct = worker.on_time_pct;
+    const renderOnTimeBadge = (employee: EmployeeData) => {
+        const pct = employee.on_time_pct;
         if (pct === null || pct === undefined) {
             return (
                 <div className="flex items-center bg-gray-50 border border-gray-200 px-2 py-0.5 rounded text-gray-400 font-medium text-xs gap-1">
@@ -251,19 +251,19 @@ export default function MarketplacePage() {
                     open={!!reviewTarget}
                     onOpenChange={(open) => !open && setReviewTarget(null)}
                     workerId={reviewTarget.user_id}
-                    workerName={reviewTarget.user?.full_name || "Unknown Worker"}
+                    workerName={reviewTarget.user?.full_name || "Unknown Employee"}
                 />
             )}
 
             {/* Worker Profile Side Panel */}
-            {selectedWorker && (
+            {selectedEmployee && (
                 <div className="fixed inset-0 z-50 flex">
-                    <div className="flex-1 bg-black/40 backdrop-blur-sm" onClick={() => setSelectedWorker(null)} />
+                    <div className="flex-1 bg-black/40 backdrop-blur-sm" onClick={() => setSelectedEmployee(null)} />
                     <div className="w-full max-w-md bg-white shadow-2xl flex flex-col overflow-y-auto animate-in slide-in-from-right">
                         {/* Panel Header */}
                         <div className="flex items-center justify-between p-6 border-b border-gray-100 sticky top-0 bg-white z-10">
                             <h2 className="text-lg font-bold text-gray-900">Employee Profile</h2>
-                            <button onClick={() => setSelectedWorker(null)} className="p-2 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors">
+                            <button onClick={() => setSelectedEmployee(null)} className="p-2 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors">
                                 <X size={18} />
                             </button>
                         </div>
@@ -272,35 +272,35 @@ export default function MarketplacePage() {
                             {/* Top identity */}
                             <div className="flex items-center gap-4">
                                 <div className="h-16 w-16 rounded-full bg-gray-900 text-white flex items-center justify-center font-bold text-lg border-2 border-white shadow-md overflow-hidden shrink-0">
-                                    {selectedWorker.photo_url ? (
-                                        <img src={selectedWorker.photo_url} alt={selectedWorker.user?.full_name || ""} className="h-full w-full object-cover" />
+                                    {selectedEmployee.photo_url ? (
+                                        <img src={selectedEmployee.photo_url} alt={selectedEmployee.user?.full_name || ""} className="h-full w-full object-cover" />
                                     ) : (
-                                        getInitials(selectedWorker.user?.full_name || "W")
+                                        getInitials(selectedEmployee.user?.full_name || "W")
                                     )}
                                 </div>
                                 <div>
                                     <div className="flex items-center gap-2">
-                                        <h3 className="text-xl font-bold text-gray-900">{selectedWorker.user?.full_name || "Unknown"}</h3>
+                                        <h3 className="text-xl font-bold text-gray-900">{selectedEmployee.user?.full_name || "Unknown"}</h3>
                                         <BadgeCheck size={18} className="text-green-500 fill-green-100" />
                                     </div>
-                                    <p className="text-sm text-gray-500">{selectedWorker.trade || "General"}</p>
-                                    {selectedWorker.distance != null && (
+                                    <p className="text-sm text-gray-500">{selectedEmployee.trade || "General"}</p>
+                                    {selectedEmployee.distance != null && (
                                         <p className="text-xs text-gray-400 flex items-center mt-1">
                                             <MapPin size={12} className="mr-1" />
-                                            {selectedWorker.distance} {selectedWorker.distance === 1 ? "mile" : "miles"} away
+                                            {selectedEmployee.distance} {selectedEmployee.distance === 1 ? "mile" : "miles"} away
                                         </p>
                                     )}
                                 </div>
                             </div>
 
                             {/* Rating */}
-                            {selectedWorker.review_count ? (
+                            {selectedEmployee.review_count ? (
                                 <button
-                                    onClick={() => { setSelectedWorker(null); setReviewTarget(selectedWorker); }}
+                                    onClick={() => { setSelectedEmployee(null); setReviewTarget(selectedEmployee); }}
                                     className="flex items-center gap-2 bg-yellow-50 text-yellow-700 hover:bg-yellow-100 px-3 py-2 rounded-lg text-sm font-bold transition-colors border border-yellow-200 w-full"
                                 >
                                     <Star size={14} className="fill-yellow-500 text-yellow-500" />
-                                    {selectedWorker.average_rating} rating ({selectedWorker.review_count} reviews) — tap to view
+                                    {selectedEmployee.average_rating} rating ({selectedEmployee.review_count} reviews) — tap to view
                                     <ChevronRight size={14} className="ml-auto" />
                                 </button>
                             ) : null}
@@ -309,21 +309,21 @@ export default function MarketplacePage() {
                             <div className="grid grid-cols-2 gap-3">
                                 <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
                                     <p className="text-xs text-gray-500 font-medium mb-1">Hourly Rate</p>
-                                    <p className="text-2xl font-bold text-gray-900">${(selectedWorker.hourly_rate * 1.30).toFixed(2)}</p>
+                                    <p className="text-2xl font-bold text-gray-900">${(selectedEmployee.hourly_rate * 1.30).toFixed(2)}</p>
                                     <p className="text-[10px] text-gray-400">All-inclusive</p>
                                 </div>
                                 <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
                                     <p className="text-xs text-gray-500 font-medium mb-1">On-Time Rate</p>
-                                    <div className="mt-1">{renderOnTimeBadge(selectedWorker)}</div>
+                                    <div className="mt-1">{renderOnTimeBadge(selectedEmployee)}</div>
                                 </div>
                             </div>
 
                             {/* Experience Summary */}
-                            {selectedWorker.years_of_experience && Object.keys(selectedWorker.years_of_experience).length > 0 && (
+                            {selectedEmployee.years_of_experience && Object.keys(selectedEmployee.years_of_experience).length > 0 && (
                                 <div>
                                     <p className="text-xs text-gray-500 font-semibold uppercase tracking-wider mb-2">Experience</p>
                                     <div className="space-y-1.5">
-                                        {Object.entries(selectedWorker.years_of_experience).map(([skill, years]) => (
+                                        {Object.entries(selectedEmployee.years_of_experience).map(([skill, years]) => (
                                             <div key={skill} className="flex justify-between items-center text-sm border-b border-gray-50 pb-1 last:border-0 last:pb-0">
                                                 <span className="text-gray-700">{skill}</span>
                                                 <span className="font-semibold text-gray-900 bg-gray-100 px-2 py-0.5 rounded text-xs">{years} {years === 1 ? 'yr' : 'yrs'}</span>
@@ -334,11 +334,11 @@ export default function MarketplacePage() {
                             )}
 
                             {/* Skills */}
-                            {Array.isArray(selectedWorker.skills) && selectedWorker.skills.length > 0 && (
+                            {Array.isArray(selectedEmployee.skills) && selectedEmployee.skills.length > 0 && (
                                 <div>
                                     <p className="text-xs text-gray-500 font-semibold uppercase tracking-wider mb-2">Skills</p>
                                     <div className="flex flex-wrap gap-2">
-                                        {selectedWorker.skills.map((skill) => (
+                                        {selectedEmployee.skills.map((skill) => (
                                             <span key={skill} className="px-2.5 py-1 bg-blue-50 text-blue-700 text-xs rounded-full font-medium border border-blue-100">
                                                 {skill}
                                             </span>
@@ -348,21 +348,21 @@ export default function MarketplacePage() {
                             )}
 
                             {/* Tools & Equipment */}
-                            {selectedWorker.tools_equipment && (
+                            {selectedEmployee.tools_equipment && (
                                 <div>
                                     <p className="text-xs text-gray-500 font-semibold uppercase tracking-wider mb-2">Tools & Equipment</p>
-                                    <p className="text-sm text-gray-700 bg-gray-50 p-3 rounded-lg border border-gray-100">{selectedWorker.tools_equipment}</p>
+                                    <p className="text-sm text-gray-700 bg-gray-50 p-3 rounded-lg border border-gray-100">{selectedEmployee.tools_equipment}</p>
                                 </div>
                             )}
 
                             {/* Certifications and Languages row */}
                             <div className="grid grid-cols-2 gap-4">
                                 {/* Certifications */}
-                                {Array.isArray(selectedWorker.certifications) && selectedWorker.certifications.length > 0 && (
+                                {Array.isArray(selectedEmployee.certifications) && selectedEmployee.certifications.length > 0 && (
                                     <div>
                                         <p className="text-xs text-gray-500 font-semibold uppercase tracking-wider mb-2">Certifications</p>
                                         <ul className="space-y-1.5">
-                                            {selectedWorker.certifications.map((cert, i) => (
+                                            {selectedEmployee.certifications.map((cert, i) => (
                                                 <li key={i} className="text-sm text-gray-800 flex items-start gap-1.5">
                                                     <BadgeCheck size={14} className="text-green-600 shrink-0 mt-0.5" />
                                                     <span className="leading-tight">{cert.name}</span>
@@ -373,11 +373,11 @@ export default function MarketplacePage() {
                                 )}
                                 
                                 {/* Languages */}
-                                {Array.isArray(selectedWorker.languages) && selectedWorker.languages.length > 0 && (
+                                {Array.isArray(selectedEmployee.languages) && selectedEmployee.languages.length > 0 && (
                                     <div>
                                         <p className="text-xs text-gray-500 font-semibold uppercase tracking-wider mb-2">Languages</p>
                                         <ul className="space-y-1.5">
-                                            {selectedWorker.languages.map((lang, i) => (
+                                            {selectedEmployee.languages.map((lang, i) => (
                                                 <li key={i} className="text-sm border-l-2 border-gray-200 pl-2">
                                                     <span className="text-gray-900 font-medium block leading-tight">{lang.code === 'en' ? 'English' : lang.code === 'es' ? 'Spanish' : lang.code}</span>
                                                     <span className="text-xs text-gray-500">{lang.level}</span>
@@ -389,25 +389,25 @@ export default function MarketplacePage() {
                             </div>
 
                             {/* Fulfillment */}
-                            {selectedWorker.fulfillment_score !== null && (
+                            {selectedEmployee.fulfillment_score !== null && (
                                 <div className="flex items-center gap-3">
-                                    {selectedWorker.reliable_partner && (
+                                    {selectedEmployee.reliable_partner && (
                                         <div className="flex items-center text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-lg font-bold text-xs gap-1.5">
                                             <Shield size={13} className="fill-current" /> Reliable Partner
                                         </div>
                                     )}
                                     <div className="text-xs text-gray-600 flex items-center bg-gray-50 border border-gray-200 px-3 py-1.5 rounded-lg">
-                                        Fulfillment: <span className="font-semibold text-gray-900 ml-1">{Math.round(selectedWorker.fulfillment_score)}%</span>
+                                        Fulfillment: <span className="font-semibold text-gray-900 ml-1">{Math.round(selectedEmployee.fulfillment_score)}%</span>
                                     </div>
                                 </div>
                             )}
 
                             {/* Availability window */}
-                            {selectedWorker.start_date && selectedWorker.end_date && (
+                            {selectedEmployee.start_date && selectedEmployee.end_date && (
                                 <div className="bg-green-50 border border-green-100 rounded-xl p-4">
                                     <p className="text-xs font-semibold text-green-700 mb-1 uppercase tracking-wider">Availability Window</p>
                                     <p className="text-sm font-medium text-green-900">
-                                        {new Date(selectedWorker.start_date).toLocaleDateString()} – {new Date(selectedWorker.end_date).toLocaleDateString()}
+                                        {new Date(selectedEmployee.start_date).toLocaleDateString()} – {new Date(selectedEmployee.end_date).toLocaleDateString()}
                                     </p>
                                 </div>
                             )}
@@ -416,11 +416,11 @@ export default function MarketplacePage() {
                         {/* CTA Footer */}
                         <div className="mt-auto p-6 border-t border-gray-100 sticky bottom-0 bg-white">
                             {(() => {
-                                const isInCart = cartItems.some((item) => item.worker_id === selectedWorker.user_id);
+                                const isInCart = cartItems.some((item) => item.employee_id === selectedEmployee.user_id);
                                 return (
                                     <Button
                                         className="w-full bg-blue-900 hover:bg-blue-800 h-11 text-base font-semibold"
-                                        onClick={() => { setSelectedWorker(null); handleAddToCartClick(selectedWorker); }}
+                                        onClick={() => { setSelectedEmployee(null); handleAddToCartClick(selectedEmployee); }}
                                         disabled={isInCart}
                                     >
                                         {isInCart ? (
@@ -602,33 +602,33 @@ export default function MarketplacePage() {
                     {loading && (
                         <div className="flex items-center justify-center py-16">
                             <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
-                            <span className="ml-3 text-gray-500">Loading workers...</span>
+                            <span className="ml-3 text-gray-500">Loading employees...</span>
                         </div>
                     )}
 
                     {/* Empty State */}
-                    {!loading && workers.length === 0 && (
+                    {!loading && employees.length === 0 && (
                         <div className="text-center py-16 bg-gray-50 rounded-lg border border-dashed">
                             <Users className="mx-auto h-12 w-12 text-gray-300 mb-4" />
-                            <p className="text-gray-500 mb-2">No workers found matching your criteria.</p>
+                            <p className="text-gray-500 mb-2">No employees found matching your criteria.</p>
                             <p className="text-gray-400 text-sm">Try adjusting your search or filters.</p>
                         </div>
                     )}
 
                     {/* --- CARD VIEW --- */}
-                    {!loading && workers.length > 0 && view === "card" && (
+                    {!loading && employees.length > 0 && view === "card" && (
                         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                            {workers.map((worker) => {
+                            {employees.map((worker) => {
                                 const name = worker.user?.full_name || "Unknown Worker";
                                 const initials = getInitials(name);
                                 const skills = Array.isArray(worker.skills) ? worker.skills : [];
-                                const isInCart = cartItems.some((item) => item.worker_id === worker.user_id);
+                                const isInCart = cartItems.some((item) => item.employee_id === worker.user_id);
 
                                 return (
                                     <Card
                                         key={worker.id}
                                         className="p-5 shadow-sm border-gray-200 hover:shadow-md transition-shadow relative group cursor-pointer"
-                                        onClick={() => setSelectedWorker(worker)}
+                                        onClick={() => setSelectedEmployee(worker)}
                                     >
                                         {/* Header */}
                                         <div className="flex items-start justify-between mb-2">
@@ -727,7 +727,7 @@ export default function MarketplacePage() {
                     )}
 
                     {/* --- TABLE VIEW --- */}
-                    {!loading && workers.length > 0 && view === "table" && (
+                    {!loading && employees.length > 0 && view === "table" && (
                         <Card className="border border-gray-200 shadow-sm overflow-hidden">
                             <div className="overflow-x-auto">
                                 <table className="w-full text-left text-sm">
@@ -742,14 +742,14 @@ export default function MarketplacePage() {
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-gray-100 bg-white">
-                                        {workers.map((worker) => {
+                                        {employees.map((worker) => {
                                             const name = worker.user?.full_name || "Unknown Worker";
-                                            const isInCart = cartItems.some((item) => item.worker_id === worker.user_id);
+                                            const isInCart = cartItems.some((item) => item.employee_id === worker.user_id);
                                             return (
                                                 <tr
                                                     key={worker.id}
                                                     className="hover:bg-blue-50/30 transition-colors cursor-pointer"
-                                                    onClick={() => setSelectedWorker(worker)}
+                                                    onClick={() => setSelectedEmployee(worker)}
                                                 >
                                                     <td className="px-6 py-4">
                                                         <div className="flex items-center space-x-3">
@@ -809,7 +809,7 @@ export default function MarketplacePage() {
                                 </table>
                             </div>
                             <div className="border-t border-gray-100 p-4">
-                                <p className="text-sm text-gray-400">Showing {workers.length} professional{workers.length !== 1 ? "s" : ""}</p>
+                                <p className="text-sm text-gray-400">Showing {employees.length} professional{employees.length !== 1 ? "s" : ""}</p>
                             </div>
                         </Card>
                     )}
@@ -888,34 +888,34 @@ export default function MarketplacePage() {
             )}
 
             {/* Booking Date Selection Modal */}
-            <Dialog open={!!workerToBook} onOpenChange={(open) => !open && setWorkerToBook(null)}>
+            <Dialog open={!!employeeToBook} onOpenChange={(open) => !open && setEmployeeToBook(null)}>
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle>Select Booking Dates</DialogTitle>
                         <DialogDescription>
-                            Please select the expected start and end dates for {workerToBook?.user?.full_name}.
+                            Please select the expected start and end dates for {employeeToBook?.user?.full_name}.
                         </DialogDescription>
                     </DialogHeader>
                     <div className="space-y-4 py-4">
                         {(() => {
                             const disabledDays: any[] = [];
-                            if (workerToBook?.start_date) disabledDays.push({ before: new Date(workerToBook.start_date) });
-                            if (workerToBook?.end_date) disabledDays.push({ after: new Date(workerToBook.end_date) });
-                            if (workerToBook?.blocked_dates && Array.isArray(workerToBook.blocked_dates)) {
-                                workerToBook.blocked_dates.forEach(d => disabledDays.push(new Date(d)));
+                            if (employeeToBook?.start_date) disabledDays.push({ before: new Date(employeeToBook.start_date) });
+                            if (employeeToBook?.end_date) disabledDays.push({ after: new Date(employeeToBook.end_date) });
+                            if (employeeToBook?.blocked_dates && Array.isArray(employeeToBook.blocked_dates)) {
+                                employeeToBook.blocked_dates.forEach(d => disabledDays.push(new Date(d)));
                             }
                             const isDateAvailable = (date: Date) => {
-                                if (!workerToBook) return false;
+                                if (!employeeToBook) return false;
                                 const d = new Date(date); d.setHours(0, 0, 0, 0);
-                                const start = workerToBook.start_date ? new Date(workerToBook.start_date) : null;
+                                const start = employeeToBook.start_date ? new Date(employeeToBook.start_date) : null;
                                 if (start) start.setHours(0, 0, 0, 0);
-                                const end = workerToBook.end_date ? new Date(workerToBook.end_date) : null;
+                                const end = employeeToBook.end_date ? new Date(employeeToBook.end_date) : null;
                                 if (end) end.setHours(0, 0, 0, 0);
                                 if (start && d < start) return false;
                                 if (end && d > end) return false;
-                                if (workerToBook.blocked_dates && Array.isArray(workerToBook.blocked_dates)) {
+                                if (employeeToBook.blocked_dates && Array.isArray(employeeToBook.blocked_dates)) {
                                     const dateStr = d.toLocaleDateString('en-CA');
-                                    if (workerToBook.blocked_dates.includes(dateStr)) return false;
+                                    if (employeeToBook.blocked_dates.includes(dateStr)) return false;
                                 }
                                 return true;
                             };
@@ -934,7 +934,7 @@ export default function MarketplacePage() {
                         })()}
                     </div>
                     <DialogFooter>
-                        <Button variant="outline" onClick={() => setWorkerToBook(null)}>Cancel</Button>
+                        <Button variant="outline" onClick={() => setEmployeeToBook(null)}>Cancel</Button>
                         <Button onClick={confirmAddToCart} disabled={!!addingToCart}>
                             {addingToCart ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                             Confirm & Add to Cart

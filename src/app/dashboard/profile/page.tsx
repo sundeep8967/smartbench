@@ -11,9 +11,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { createClient } from "@/lib/supabase/client";
 import { Check, Upload } from "lucide-react";
+import { useToast } from "@/components/ui/use-toast";
 
-export default function WorkerProfilePage() {
+export default function EmployeeProfilePage() {
     const router = useRouter();
+    const { toast } = useToast();
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [profile, setProfile] = useState<any>({
@@ -67,7 +69,7 @@ export default function WorkerProfilePage() {
         e.preventDefault();
         setSaving(true);
         try {
-            const res = await fetch("/api/workers/profile", {
+            const res = await fetch("/api/employees/profile", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -77,14 +79,30 @@ export default function WorkerProfilePage() {
                 }),
             });
 
-            if (!res.ok) throw new Error("Failed to save profile");
+            const data = await res.json();
 
-            // Show success logic or redirect
-            alert("Profile saved successfully!");
+            if (!res.ok) {
+                toast({
+                    title: "Error saving profile",
+                    description: data.error || "Failed to save profile",
+                    variant: "destructive"
+                });
+                return;
+            }
+
+            toast({
+                title: "Success",
+                description: "Profile saved successfully!",
+                variant: "success"
+            });
             router.push("/dashboard");
         } catch (error) {
             console.error(error);
-            alert("Error saving profile");
+            toast({
+                title: "Error",
+                description: "An unexpected error occurred while saving.",
+                variant: "destructive"
+            });
         } finally {
             setSaving(false);
         }

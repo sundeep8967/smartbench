@@ -23,7 +23,7 @@ import {
 import { UserPlus, Mail, Loader2 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 
-export function InviteWorkerDialog() {
+export function InviteEmployeeDialog({ onInviteSent }: { onInviteSent?: () => void }) {
     const [open, setOpen] = useState(false);
     const [loading, setLoading] = useState(false);
     const { toast } = useToast();
@@ -31,7 +31,7 @@ export function InviteWorkerDialog() {
     const [formData, setFormData] = useState({
         email: '',
         fullName: '',
-        role: 'Worker'
+        role: 'Field Worker'
     });
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -39,7 +39,7 @@ export function InviteWorkerDialog() {
         setLoading(true);
 
         try {
-            const response = await fetch('/api/workers/invite', {
+            const response = await fetch('/api/employees/invite', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -55,11 +55,21 @@ export function InviteWorkerDialog() {
 
             toast({
                 title: 'Invitation Sent',
-                description: `Invite sent to ${formData.email}`,
+                description: data.inviteUrl ? (
+                    <div className="flex flex-col gap-1 mt-1">
+                        <span className="font-medium text-blue-700">Mock Mode Active: Email simulated.</span>
+                        <span className="text-xs text-gray-500">Copy this link to accept the invite:</span>
+                        <a href={data.inviteUrl} target="_blank" rel="noreferrer" className="text-xs text-blue-600 underline break-all bg-blue-50 p-2 rounded border border-blue-100 mt-1">
+                            {data.inviteUrl}
+                        </a>
+                    </div>
+                ) : `Invite sent to ${formData.email}`,
+                variant: 'success'
             });
 
             setOpen(false);
-            setFormData({ email: '', fullName: '', role: 'Worker' });
+            setFormData({ email: '', fullName: '', role: 'Field Worker' });
+            if (onInviteSent) onInviteSent();
         } catch (error: any) {
             toast({
                 title: 'Error',
@@ -74,16 +84,13 @@ export function InviteWorkerDialog() {
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-                <Button className="bg-blue-900 hover:bg-blue-800 text-white">
-                    <UserPlus size={16} className="mr-2" /> Invite Worker
+                <Button size="sm" className="bg-blue-900 hover:bg-blue-800 text-white flex items-center shadow-sm h-9 px-3 sm:px-4">
+                    <UserPlus size={16} className="sm:mr-2" /> <span className="hidden sm:inline">NEW EMPLOYEE</span>
                 </Button>
             </DialogTrigger>
             <DialogContent className="sm:max-w-[425px]">
                 <DialogHeader>
-                    <DialogTitle>Invite Worker</DialogTitle>
-                    <DialogDescription>
-                        Send an email invitation to add a new worker to your roster.
-                    </DialogDescription>
+                    <DialogTitle>New Employee</DialogTitle>
                 </DialogHeader>
                 <form onSubmit={handleSubmit}>
                     <div className="grid gap-4 py-4">
@@ -119,14 +126,14 @@ export function InviteWorkerDialog() {
                                 Role
                             </Label>
                             <Select
-                                defaultValue="Worker"
+                                defaultValue="Field Worker"
                                 onValueChange={(value) => setFormData({ ...formData, role: value })}
                             >
                                 <SelectTrigger className="col-span-3">
                                     <SelectValue placeholder="Select a role" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="Worker">Worker</SelectItem>
+                                    <SelectItem value="Field Worker">Field Worker</SelectItem>
                                     <SelectItem value="Supervisor">Supervisor</SelectItem>
                                     <SelectItem value="Manager">Manager</SelectItem>
                                     <SelectItem value="Admin">Admin</SelectItem>

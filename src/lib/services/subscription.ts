@@ -92,7 +92,7 @@ export async function assertCanBook(companyId: string): Promise<void> {
     // Trial still valid
     if (status === 'trial' && company.trial_ends_at) {
         if (new Date(company.trial_ends_at) > now) return; // OK
-        throw new Error('Your free trial has expired. Please subscribe to continue booking workers.');
+        throw new Error('Your free trial has expired. Please subscribe to continue booking employees.');
     }
 
     // Active paid subscription
@@ -100,11 +100,11 @@ export async function assertCanBook(companyId: string): Promise<void> {
 
     // Expired or canceled
     const errorMessages: Record<string, string> = {
-        past_due: 'Your subscription payment failed. Please update your payment method to continue booking workers.',
-        canceled: 'Your subscription has been canceled. Please resubscribe to continue booking workers.',
-        none: 'An active subscription ($30/month or $300/year) is required to book workers.',
-        trial: 'Your free trial has expired. Please subscribe to continue booking workers.',
+        past_due: 'Your subscription payment failed. Please update your payment method to continue booking employees.',
+        canceled: 'Your subscription has been canceled. Please resubscribe to continue booking employees.',
+        none: 'An active subscription ($30/month or $300/year) is required to book employees.',
+        trial: 'Your free trial has expired. Please subscribe to continue booking employees.',
     };
 
-    throw new Error(errorMessages[status] || 'Active subscription required to book workers.');
+    throw new Error(errorMessages[status] || 'Active subscription required to book employees.');
 }

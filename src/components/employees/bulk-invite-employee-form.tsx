@@ -7,11 +7,11 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Mail, Plus } from "lucide-react";
 
-interface BulkInviteFormProps {
+interface BulkInviteEmployeeFormProps {
     onSuccess: () => void;
 }
 
-export function BulkInviteForm({ onSuccess }: BulkInviteFormProps) {
+export function BulkInviteEmployeeForm({ onSuccess }: BulkInviteEmployeeFormProps) {
     const [rawInput, setRawInput] = useState("");
     const [loading, setLoading] = useState(false);
     const [status, setStatus] = useState<"idle" | "success" | "error">("idle");
@@ -36,10 +36,10 @@ export function BulkInviteForm({ onSuccess }: BulkInviteFormProps) {
         }
 
         try {
-            const res = await fetch("/api/workers/invite", { // Reusing backend component
+            const res = await fetch("/api/employees/invite", { // Reusing backend component
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ emails, role: "worker" }),
+                body: JSON.stringify({ emails, role: "Field Worker" }),
             });
 
             const data = await res.json();
@@ -62,9 +62,9 @@ export function BulkInviteForm({ onSuccess }: BulkInviteFormProps) {
     return (
         <Card className="w-full">
             <CardHeader>
-                <CardTitle>Invite your Crew</CardTitle>
+                <CardTitle>Invite your Employees</CardTitle>
                 <CardDescription>
-                    Enter email addresses of workers you want to add to your roster.
+                    Enter email addresses of employees you want to add to your team.
                     They will receive an email invitation to join your company.
                 </CardDescription>
             </CardHeader>
@@ -74,7 +74,7 @@ export function BulkInviteForm({ onSuccess }: BulkInviteFormProps) {
                         <Label htmlFor="emails">Email Addresses</Label>
                         <Textarea
                             id="emails"
-                            placeholder="worker1@example.com, worker2@example.com..."
+                            placeholder="employee1@example.com, employee2@example.com..."
                             rows={5}
                             value={rawInput}
                             onChange={(e) => setRawInput(e.target.value)}

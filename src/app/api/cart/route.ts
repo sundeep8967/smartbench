@@ -23,8 +23,8 @@ export async function GET(request: NextRequest) {
         .from('cart_items')
         .select(`
             *,
-            worker_profile:worker_profiles(*),
-            worker_user:users!cart_items_worker_id_fkey(
+            employee_profile:worker_profiles(*),
+            employee_user:users!cart_items_worker_id_fkey(
                 full_name,
                 company_members!inner(
                     companies(name)
@@ -37,11 +37,11 @@ export async function GET(request: NextRequest) {
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
     if (cartItems && cartItems.length > 0) {
-        const workerIds = cartItems.map(item => item.worker_id);
+        const employeeIds = cartItems.map(item => item.worker_id);
         const { data: currentRates } = await supabase
             .from('worker_rates')
             .select('worker_id, hourly_rate')
-            .in('worker_id', workerIds);
+            .in('worker_id', employeeIds);
 
         const ratesMap = new Map((currentRates || []).map(r => [r.worker_id, r.hourly_rate]));
 
@@ -58,7 +58,15 @@ export async function GET(request: NextRequest) {
         }
     }
 
-    return NextResponse.json(cartItems);
+    // Map for frontend consistency
+    const responseData = cartItems.map(item => ({
+        ...item,
+        employee_id: item.worker_id,
+        employee_profile: item.employee_profile,
+        employee_user: item.employee_user
+    }));
+
+    return NextResponse.json(responseData);
 }
 
 export async function POST(request: NextRequest) {
@@ -68,7 +76,7 @@ export async function POST(request: NextRequest) {
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const body = await request.json();
-    const { worker_id, hourly_rate, start_date, end_date } = body;
+    const { employee_id, hourly_rate, start_date, end_date } = body;
 
     // Get Company
     const { data: member } = await supabase
@@ -81,7 +89,7 @@ export async function POST(request: NextRequest) {
     if (!member) return NextResponse.json({ error: "No active company" }, { status: 403 });
 
     // Validate inputs
-    if (!worker_id || !start_date || !end_date) {
+    if (!employee_id || !start_date || !end_date) {
         return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
 
@@ -90,7 +98,7 @@ export async function POST(request: NextRequest) {
         .from('cart_items')
         .insert({
             borrower_company_id: member.company_id,
-            worker_id,
+            worker_id: employee_id,
             hourly_rate,
             start_date,
             end_date
@@ -100,7 +108,7 @@ export async function POST(request: NextRequest) {
 
     if (error) {
         if (error.code === '23505') { // Unique violation
-            return NextResponse.json({ error: "Worker is already in cart" }, { status: 409 });
+            return NextResponse.json({ error: "Employee is already in cart" }, { status: 409 });
         }
         return NextResponse.json({ error: error.message }, { status: 500 });
     }

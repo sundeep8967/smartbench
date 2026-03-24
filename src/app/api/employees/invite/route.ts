@@ -12,7 +12,7 @@ export async function POST(request: NextRequest) {
 
         // Normalize input: accepts { emails: string[] } OR { email: string }
         const emails: string[] = body.emails || (body.email ? [body.email] : []);
-        const role = body.role || 'Worker'; // Title Case
+        const role = body.role || 'Field Worker'; // Title Case
 
         if (emails.length === 0) {
             return NextResponse.json({ error: 'No emails provided' }, { status: 400 });
@@ -45,7 +45,8 @@ export async function POST(request: NextRequest) {
 
         // Ensure user is Admin or Manager
         const userRoles = await getCurrentUserRole(user.id, companyId);
-        const isAdminOrManager = userRoles.includes('Admin') || userRoles.includes('Manager');
+        const normalizedUserRoles = userRoles.map((r: string) => typeof r === 'string' ? r.toLowerCase() : r);
+        const isAdminOrManager = normalizedUserRoles.includes('admin') || normalizedUserRoles.includes('manager') || normalizedUserRoles.includes('company_admin');
 
         if (!isAdminOrManager) {
             return NextResponse.json({ error: 'Forbidden: Insufficient permissions' }, { status: 403 });
@@ -71,7 +72,7 @@ export async function POST(request: NextRequest) {
                         .upsert({
                             user_id: existingUser.id,
                             company_id: companyId,
-                            roles: [role], // 'Worker'
+                            roles: [role], // 'Field Worker'
                             status: 'Invited'
                         }, { onConflict: 'user_id, company_id' }); // Update if exists
 
@@ -101,7 +102,7 @@ export async function POST(request: NextRequest) {
                     inviterName: user.user_metadata?.full_name || 'An Admin'
                 });
 
-                results.push({ email, status: 'sent' });
+                results.push({ email, status: 'sent', inviteUrl });
 
             } catch (innerError: any) {
                 console.error(`Failed to invite ${email}:`, innerError);
@@ -109,7 +110,14 @@ export async function POST(request: NextRequest) {
             }
         }
 
-        return NextResponse.json({ success: true, results });
+        // Return inviteUrls to client if SendGrid is mocked to allow local/dev testing
+        const isMocked = !process.env.SENDGRID_API_KEY || process.env.SENDGRID_API_KEY.includes('your_sendgrid') || process.env.SENDGRID_API_KEY.includes('SG.pqofm');
+
+        return NextResponse.json({ 
+            message: 'Invitation sent successfully',
+            success: true,
+            results: isMocked ? results : results.map(r => ({ ...r, inviteUrl: undefined }))
+        });
 
     } catch (error: any) {
         console.error('Bulk Invite Error:', error);

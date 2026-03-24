@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import useSWR from "swr";
+import Link from "next/link";
 import { fetcher } from "@/lib/swr-fetcher";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -15,14 +16,20 @@ import {
     List,
     Mail,
     BadgeCheck,
-    Loader2
+    Loader2,
+    MoreHorizontal,
+    Trash2
 } from "lucide-react";
-import { InviteWorkerDialog } from "@/components/workers/invite-dialog";
-import { BulkInviteWorkerDialog } from "@/components/workers/bulk-invite-dialog";
-import { ListWorkerDialog } from "@/components/workers/list-worker-dialog";
-import { UnlistWorkerButton } from "@/components/workers/unlist-button";
-import { ManageAvailabilityDialog } from "@/components/workers/manage-availability-dialog";
-import { EditWorkerDialog } from "@/components/workers/edit-worker-dialog";
+import { InviteEmployeeDialog } from "@/components/employees/invite-employee-dialog";
+import { BulkInviteEmployeeDialog } from "@/components/employees/bulk-invite-employee-dialog";
+import { ListEmployeeDialog } from "@/components/employees/list-employee-dialog";
+import { UnlistEmployeeButton } from "@/components/employees/unlist-employee-button";
+import { ManageAvailabilityDialog } from "@/components/employees/manage-employee-availability-dialog";
+import { EditEmployeeDialog } from "@/components/employees/edit-employee-dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DeleteEmployeeButton } from "@/components/employees/delete-employee-button";
+import { ResendInviteButton } from "@/components/employees/resend-invite-button";
+import { DeleteInviteButton } from "@/components/employees/delete-invite-button";
 import { useSWRConfig } from "swr";
 
 interface EmployeeMember {
@@ -33,12 +40,13 @@ interface EmployeeMember {
     user_state: string;
     roles: string[];
     status: string;
-    deployment_status: "Deployed" | "Bench" | "Listed";
+    deployment_status: "Hired" | "Available" | "Listed" | "Invite Sent";
     trade: string | null;
     skills: string[];
     photo_url: string | null;
     hourly_rate: number | null;
     home_zip_code: string | null;
+    is_invitation?: boolean;
 }
 
 interface Invitation {
@@ -49,7 +57,7 @@ interface Invitation {
 }
 
 interface Metrics {
-    totalWorkers: number;
+    totalEmployees: number;
     deployed: number;
     bench: number;
 }
@@ -58,6 +66,25 @@ export default function EmployeesPage() {
     const [searchTerm, setSearchTerm] = useState("");
     const [statusFilter, setStatusFilter] = useState("All");
     const [view, setView] = useState<"card" | "table">("table");
+    const [selectedEmployees, setSelectedEmployees] = useState<Set<string>>(new Set());
+
+    const handleSelectAll = (e: React.ChangeEvent<HTMLInputElement>) => {
+        if (e.target.checked) {
+            setSelectedEmployees(new Set(filteredEmployees.map(emp => emp.user_id)));
+        } else {
+            setSelectedEmployees(new Set());
+        }
+    };
+
+    const toggleEmployeeSelect = (id: string) => {
+        const newSelected = new Set(selectedEmployees);
+        if (newSelected.has(id)) {
+            newSelected.delete(id);
+        } else {
+            newSelected.add(id);
+        }
+        setSelectedEmployees(newSelected);
+    };
 
     useEffect(() => {
         const savedView = localStorage.getItem("roster_view_preference");
@@ -71,19 +98,19 @@ export default function EmployeesPage() {
         localStorage.setItem("roster_view_preference", newView);
     };
 
-    const { data, isLoading: loading } = useSWR('/api/workers/roster', fetcher, {
+    const { data, isLoading: loading } = useSWR('/api/employees', fetcher, {
         revalidateOnFocus: false,
         dedupingInterval: 300000, // 5 minutes
     });
     const { mutate } = useSWRConfig();
 
-    const employees: EmployeeMember[] = data?.roster || [];
+    const employees: EmployeeMember[] = data?.employees || [];
     const invitations: Invitation[] = data?.invitations || [];
-    const metrics: Metrics = data?.metrics || { totalWorkers: 0, deployed: 0, bench: 0 };
+    const metrics: Metrics = data?.metrics || { totalEmployees: 0, deployed: 0, bench: 0 };
     const companySettings = data?.companySettings || { minimum_shift_length_hours: 8 };
 
     const handleListSuccess = () => {
-        mutate("/api/workers/roster");
+        mutate("/api/employees");
     };
 
     const getInitials = (name: string) => {
@@ -116,43 +143,6 @@ export default function EmployeesPage() {
         <div className="space-y-6">
 
 
-            {/* Metrics Cards */}
-            <div className="grid gap-6" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))' }}>
-                <Card className="p-5 border border-gray-200 shadow-sm flex items-center justify-between">
-                    <div>
-                        <p className="text-sm font-medium text-gray-500">Total Employees</p>
-                        <p className="text-3xl font-bold text-gray-900 mt-2">{metrics.totalWorkers}</p>
-                    </div>
-                    <div className="h-10 w-10 bg-blue-50 text-blue-600 rounded-lg flex items-center justify-center">
-                        <Users size={20} />
-                    </div>
-                </Card>
-                <Card className="p-5 border border-gray-200 shadow-sm flex items-center justify-between">
-                    <div>
-                        <div className="flex items-center space-x-2">
-                            <p className="text-sm font-medium text-gray-500">Deployed (Working)</p>
-                            <div className="h-2 w-2 bg-green-500 rounded-full"></div>
-                        </div>
-                        <p className="text-3xl font-bold text-gray-900 mt-2">{metrics.deployed}</p>
-                    </div>
-                    <div className="h-10 w-10 bg-green-50 text-green-600 rounded-lg flex items-center justify-center">
-                        <Briefcase size={20} />
-                    </div>
-                </Card>
-                <Card className="p-5 border border-gray-200 shadow-sm flex items-center justify-between">
-                    <div>
-                        <div className="flex items-center space-x-2">
-                            <p className="text-sm font-medium text-gray-500">On Bench (Idle)</p>
-                            <div className="h-2 w-2 bg-orange-400 rounded-full"></div>
-                        </div>
-                        <p className="text-3xl font-bold text-gray-900 mt-2">{metrics.bench}</p>
-                    </div>
-                    <div className="h-10 w-10 bg-orange-50 text-orange-500 rounded-lg flex items-center justify-center">
-                        <MapPin size={20} />
-                    </div>
-                </Card>
-            </div>
-
             {/* Unified Filter Bar */}
             <div className="flex flex-wrap items-stretch bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden">
                 {/* Search */}
@@ -179,8 +169,9 @@ export default function EmployeesPage() {
                         style={{ backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e")`, backgroundPosition: 'right 0.5rem center', backgroundRepeat: 'no-repeat', backgroundSize: '1.25em 1.25em', paddingRight: '2rem' }}
                     >
                         <option value="All">All Statuses</option>
-                        <option value="Deployed">Deployed</option>
-                        <option value="Bench">On Bench</option>
+                        <option value="Hired">Hired</option>
+                        <option value="Available">Available</option>
+                        <option value="Invite Sent">Invite Sent</option>
                     </select>
                 </div>
 
@@ -205,15 +196,6 @@ export default function EmployeesPage() {
                         <List className="h-4 w-4" />
                     </button>
                 </div>
-
-                {/* Divider */}
-                <div className="w-px bg-gray-200 self-stretch" />
-
-                {/* Invite Actions */}
-                <div className="flex items-center gap-2 px-3 py-2">
-                    <BulkInviteWorkerDialog onInvitesSent={() => mutate("/api/workers/roster")} />
-                    <InviteWorkerDialog />
-                </div>
             </div>
 
             {view === "card" ? (
@@ -228,8 +210,14 @@ export default function EmployeesPage() {
                                         <span className="font-bold text-gray-500 text-sm">{getInitials(employee.name)}</span>
                                     )}
                                 </div>
-                                <div className="min-w-0">
-                                    <p className="font-bold text-lg text-gray-900 truncate">{employee.name}</p>
+                                <div className="min-w-0 flex flex-col">
+                                    {!employee.is_invitation ? (
+                                        <Link href={`/dashboard/employee/${employee.user_id}`} className="font-bold text-lg text-gray-900 hover:text-blue-600 hover:underline truncate transition-colors w-fit">
+                                            {employee.name}
+                                        </Link>
+                                    ) : (
+                                        <p className="font-bold text-lg text-gray-900 truncate">{employee.name}</p>
+                                    )}
                                     <p className="text-sm text-gray-500 truncate">{employee.email}</p>
                                 </div>
                             </div>
@@ -248,18 +236,20 @@ export default function EmployeesPage() {
                                 </div>
                                 <div className="flex justify-between items-center pt-4 border-t mt-4">
                                     <div className="flex flex-col gap-1 items-start">
-                                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${employee.deployment_status === "Deployed"
+                                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${employee.deployment_status === "Hired"
                                             ? "bg-green-50 text-green-600 border border-green-100"
                                             : employee.deployment_status === "Listed"
                                                 ? "bg-blue-50 text-blue-600 border border-blue-100"
-                                                : "bg-orange-50 text-orange-500 border border-orange-100"
+                                                : employee.deployment_status === "Invite Sent"
+                                                    ? "bg-yellow-50 text-yellow-600 border border-yellow-100"
+                                                    : "bg-orange-50 text-orange-500 border border-orange-100"
                                             }`}>{employee.deployment_status}</span>
                                     </div>
                                     <div className="flex items-center space-x-2">
-                                        {employee.deployment_status === "Bench" && (
-                                            <ListWorkerDialog
-                                                workerId={employee.user_id}
-                                                workerName={employee.name}
+                                        {employee.deployment_status === "Available" && !employee.is_invitation && (
+                                            <ListEmployeeDialog
+                                                employeeId={employee.user_id}
+                                                employeeName={employee.name}
                                                 trade={employee.trade}
                                                 rate={employee.hourly_rate}
                                                 homeZipCode={employee.home_zip_code}
@@ -272,25 +262,35 @@ export default function EmployeesPage() {
                                         {employee.deployment_status === "Listed" && (
                                             <>
                                                 <ManageAvailabilityDialog
-                                                    workerId={employee.user_id}
-                                                    workerName={employee.name}
+                                                    employeeId={employee.user_id}
+                                                    employeeName={employee.name}
                                                 />
-                                                <UnlistWorkerButton
-                                                    workerId={employee.user_id}
-                                                    workerName={employee.name}
+                                                <UnlistEmployeeButton
+                                                    employeeId={employee.user_id}
+                                                    employeeName={employee.name}
                                                     onUnlistSuccess={handleListSuccess}
                                                 />
                                             </>
                                         )}
-                                        <EditWorkerDialog
-                                            workerId={employee.user_id}
-                                            workerName={employee.name}
-                                            trade={employee.trade}
-                                            currentRate={employee.hourly_rate}
-                                            currentMinShiftLength={companySettings.minimum_shift_length_hours}
-                                            isListed={employee.deployment_status === "Listed"}
-                                            onEditSuccess={handleListSuccess}
-                                        />
+                                        {employee.is_invitation ? (
+                                            <>
+                                                <ResendInviteButton inviteId={employee.id} email={employee.email} />
+                                                <DeleteInviteButton inviteId={employee.id} email={employee.email} />
+                                            </>
+                                        ) : (
+                                            <>
+                                                <EditEmployeeDialog
+                                                    employeeId={employee.user_id}
+                                                    employeeName={employee.name}
+                                                    trade={employee.trade}
+                                                    currentRate={employee.hourly_rate}
+                                                    currentMinShiftLength={companySettings.minimum_shift_length_hours}
+                                                    isListed={employee.deployment_status === "Listed"}
+                                                    onEditSuccess={handleListSuccess}
+                                                />
+                                                <DeleteEmployeeButton employeeId={employee.user_id} employeeName={employee.name} />
+                                            </>
+                                        )}
                                     </div>
                                 </div>
                             </div>
@@ -306,20 +306,38 @@ export default function EmployeesPage() {
                 <Card className="border border-gray-200 shadow-sm overflow-hidden">
                     <div className="overflow-x-auto">
                         <table className="w-full text-left text-sm">
-                            <thead className="bg-white border-b border-gray-100 divide-x divide-gray-100 text-xs uppercase font-semibold text-gray-500">
+                            <thead className="bg-white border-b border-gray-100 text-xs uppercase font-semibold text-gray-500">
                                 <tr>
-                                    <th className="px-6 py-4 w-1/4">Employee</th>
+                                    <th className="px-4 py-3 w-10 text-center">
+                                        {filteredEmployees.length > 0 && (
+                                            <input
+                                                type="checkbox"
+                                                checked={selectedEmployees.size === filteredEmployees.length && filteredEmployees.length > 0}
+                                                onChange={handleSelectAll}
+                                                className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary shadow-sm cursor-pointer"
+                                            />
+                                        )}
+                                    </th>
+                                    <th className="px-2 py-4 w-1/4">Employee</th>
                                     <th className="px-6 py-4 text-center">Status</th>
                                     <th className="px-6 py-4 text-center">Lending Rate</th>
                                     <th className="px-6 py-4 text-center">Trade</th>
                                     <th className="px-6 py-4 text-center">Role</th>
-                                    <th className="px-6 py-4 text-right">Action</th>
+                                    <th className="px-6 py-4 w-12 text-right"></th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-gray-100 bg-white">
                                 {filteredEmployees.map((employee) => (
-                                    <tr key={employee.id} className="hover:bg-gray-50 transition-colors">
-                                        <td className="px-6 py-4">
+                                    <tr key={employee.id} className={`hover:bg-gray-50 transition-colors ${selectedEmployees.has(employee.user_id) ? 'bg-primary/5' : ''}`}>
+                                        <td className="px-4 py-3 text-center">
+                                            <input
+                                                type="checkbox"
+                                                checked={selectedEmployees.has(employee.user_id)}
+                                                onChange={() => toggleEmployeeSelect(employee.user_id)}
+                                                className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary shadow-sm cursor-pointer"
+                                            />
+                                        </td>
+                                        <td className="px-2 py-4">
                                             <div className="flex items-center space-x-3">
                                                 <div className="h-10 w-10 rounded-full bg-gray-100 border border-gray-200 overflow-hidden flex items-center justify-center shrink-0">
                                                     {employee.photo_url ? (
@@ -328,16 +346,26 @@ export default function EmployeesPage() {
                                                         <span className="font-bold text-gray-500 text-xs">{getInitials(employee.name)}</span>
                                                     )}
                                                 </div>
-                                                <div>
-                                                    <p className="font-bold text-gray-900">{employee.name}</p>
+                                                <div className="flex flex-col">
+                                                    {!employee.is_invitation ? (
+                                                        <Link href={`/dashboard/employee/${employee.user_id}`} className="font-bold text-gray-900 hover:text-blue-600 hover:underline transition-colors w-fit">
+                                                            {employee.name}
+                                                        </Link>
+                                                    ) : (
+                                                        <p className="font-bold text-gray-900">{employee.name}</p>
+                                                    )}
                                                     <p className="text-xs text-gray-500">{employee.email}</p>
                                                 </div>
                                             </div>
                                         </td>
                                         <td className="px-6 py-4 text-center">
-                                            <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold ${employee.deployment_status === "Deployed"
+                                            <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold ${employee.deployment_status === "Hired"
                                                 ? "bg-green-50 text-green-600 border border-green-100"
-                                                : "bg-orange-50 text-orange-500 border border-orange-100"
+                                                : employee.deployment_status === "Listed"
+                                                    ? "bg-blue-50 text-blue-600 border border-blue-100"
+                                                    : employee.deployment_status === "Invite Sent"
+                                                        ? "bg-yellow-50 text-yellow-600 border border-yellow-100"
+                                                        : "bg-orange-50 text-orange-500 border border-orange-100"
                                                 }`}>
                                                 {employee.deployment_status}
                                             </span>
@@ -354,15 +382,17 @@ export default function EmployeesPage() {
                                         </td>
                                         <td className="px-6 py-4 text-center">
                                             <span className="text-xs text-gray-500">
-                                                {Array.isArray(employee.roles) ? employee.roles.join(", ") : "—"}
+                                                {Array.isArray(employee.roles) 
+                                                    ? employee.roles.map(r => r === 'worker' ? 'Field Worker' : r).join(", ") 
+                                                    : "—"}
                                             </span>
                                         </td>
                                         <td className="px-6 py-4 text-right">
                                             <div className="flex items-center justify-end space-x-2">
-                                                {employee.deployment_status === "Bench" && (
-                                                    <ListWorkerDialog
-                                                        workerId={employee.user_id}
-                                                        workerName={employee.name}
+                                                {employee.deployment_status === "Available" && !employee.is_invitation && (
+                                                    <ListEmployeeDialog
+                                                        employeeId={employee.user_id}
+                                                        employeeName={employee.name}
                                                         trade={employee.trade}
                                                         rate={employee.hourly_rate}
                                                         homeZipCode={employee.home_zip_code}
@@ -375,25 +405,73 @@ export default function EmployeesPage() {
                                                 {employee.deployment_status === "Listed" && (
                                                     <>
                                                         <ManageAvailabilityDialog
-                                                            workerId={employee.user_id}
-                                                            workerName={employee.name}
+                                                            employeeId={employee.user_id}
+                                                            employeeName={employee.name}
                                                         />
-                                                        <UnlistWorkerButton
-                                                            workerId={employee.user_id}
-                                                            workerName={employee.name}
+                                                        <UnlistEmployeeButton
+                                                            employeeId={employee.user_id}
+                                                            employeeName={employee.name}
                                                             onUnlistSuccess={handleListSuccess}
                                                         />
                                                     </>
                                                 )}
-                                                <EditWorkerDialog
-                                                    workerId={employee.user_id}
-                                                    workerName={employee.name}
-                                                    trade={employee.trade}
-                                                    currentRate={employee.hourly_rate}
-                                                    currentMinShiftLength={companySettings.minimum_shift_length_hours}
-                                                    isListed={employee.deployment_status === "Listed"}
-                                                    onEditSuccess={handleListSuccess}
-                                                />
+                                                <DropdownMenu>
+                                                    <DropdownMenuTrigger asChild>
+                                                        <button className="p-1.5 ml-2 rounded-md hover:bg-gray-200 text-gray-500 transition-colors">
+                                                            <MoreHorizontal className="h-4 w-4" />
+                                                        </button>
+                                                    </DropdownMenuTrigger>
+                                                    <DropdownMenuContent align="end">
+                                                        {employee.is_invitation ? (
+                                                            <>
+                                                                <ResendInviteButton
+                                                                    inviteId={employee.id}
+                                                                    email={employee.email}
+                                                                    trigger={
+                                                                        <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="cursor-pointer">
+                                                                            <Mail className="mr-2 h-4 w-4" /> Resend Invite
+                                                                        </DropdownMenuItem>
+                                                                    }
+                                                                />
+                                                                <DeleteInviteButton
+                                                                    inviteId={employee.id}
+                                                                    email={employee.email}
+                                                                    trigger={
+                                                                        <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-red-600 focus:text-red-600 cursor-pointer">
+                                                                            <Trash2 className="mr-2 h-4 w-4" /> Cancel Invite
+                                                                        </DropdownMenuItem>
+                                                                    }
+                                                                />
+                                                            </>
+                                                        ) : (
+                                                            <>
+                                                                <EditEmployeeDialog
+                                                                    employeeId={employee.user_id}
+                                                                    employeeName={employee.name}
+                                                                    trade={employee.trade}
+                                                                    currentRate={employee.hourly_rate}
+                                                                    currentMinShiftLength={companySettings.minimum_shift_length_hours}
+                                                                    isListed={employee.deployment_status === "Listed"}
+                                                                    onEditSuccess={handleListSuccess}
+                                                                    trigger={
+                                                                        <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="cursor-pointer">
+                                                                            <PenSquare className="mr-2 h-4 w-4" /> Edit
+                                                                        </DropdownMenuItem>
+                                                                    }
+                                                                />
+                                                                <DeleteEmployeeButton
+                                                                    employeeId={employee.user_id}
+                                                                    employeeName={employee.name}
+                                                                    trigger={
+                                                                        <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-red-600 focus:text-red-600 cursor-pointer">
+                                                                            <Trash2 className="mr-2 h-4 w-4" /> Delete
+                                                                        </DropdownMenuItem>
+                                                                    }
+                                                                />
+                                                            </>
+                                                        )}
+                                                    </DropdownMenuContent>
+                                                </DropdownMenu>
                                             </div>
                                         </td>
                                     </tr>
@@ -409,30 +487,6 @@ export default function EmployeesPage() {
                         </table>
                     </div>
 
-                    {/* Pending Invitations */}
-                    {invitations.length > 0 && (
-                        <div className="border-t border-gray-200">
-                            <div className="px-6 py-3 bg-gray-50">
-                                <p className="text-xs font-semibold text-gray-500 uppercase">Pending Invitations ({invitations.length})</p>
-                            </div>
-                            <div className="divide-y divide-gray-100">
-                                {invitations.map((inv) => (
-                                    <div key={inv.id} className="px-6 py-3 flex items-center justify-between">
-                                        <div className="flex items-center space-x-3">
-                                            <div className="h-8 w-8 rounded-full bg-blue-50 border border-blue-100 flex items-center justify-center">
-                                                <Mail size={14} className="text-blue-500" />
-                                            </div>
-                                            <div>
-                                                <p className="text-sm text-gray-700">{inv.email}</p>
-                                                <p className="text-xs text-gray-400">{inv.role} · Pending</p>
-                                            </div>
-                                        </div>
-                                        <span className="text-xs text-yellow-600 bg-yellow-50 px-2 py-1 rounded-full border border-yellow-100 font-medium">Pending</span>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-                    )}
 
                     <div className="border-t border-gray-100 p-4 flex items-center justify-between">
                         <p className="text-sm text-gray-500">

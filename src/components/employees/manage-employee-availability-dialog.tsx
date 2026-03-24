@@ -7,11 +7,11 @@ import { CalendarDays } from "lucide-react";
 import WorkerAvailabilityCalendar from "@/app/dashboard/settings/worker-availability-calendar";
 
 interface ManageAvailabilityDialogProps {
-    workerId: string;
-    workerName: string;
+    employeeId: string;
+    employeeName: string;
 }
 
-export function ManageAvailabilityDialog({ workerId, workerName }: ManageAvailabilityDialogProps) {
+export function ManageAvailabilityDialog({ employeeId, employeeName }: ManageAvailabilityDialogProps) {
     const [isOpen, setIsOpen] = useState(false);
 
     return (
@@ -24,13 +24,13 @@ export function ManageAvailabilityDialog({ workerId, workerName }: ManageAvailab
             </DialogTrigger>
             <DialogContent className="sm:max-w-[700px] overflow-hidden p-0 bg-white">
                 <DialogHeader className="p-5 border-b bg-gray-50/50">
-                    <DialogTitle>Worker Availability</DialogTitle>
+                    <DialogTitle>Employee Availability</DialogTitle>
                     <DialogDescription>
-                        Set the start date, optional end date, and block out specific days for {workerName}.
+                        Set the start date, optional end date, and block out specific days for {employeeName}.
                     </DialogDescription>
                 </DialogHeader>
                 <div className="p-0 bg-gray-50/20 max-h-[80vh] overflow-y-auto">
-                    <WorkerAvailabilityCalendar workerId={workerId} />
+                    <WorkerAvailabilityCalendar workerId={employeeId} />
                 </div>
             </DialogContent>
         </Dialog>

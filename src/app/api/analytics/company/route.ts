@@ -95,7 +95,7 @@ export async function GET(req: Request) {
             alerts.push({ type: daysLeft <= 7 ? 'critical' : 'warning', message: `${ins.insurance_type} insurance expires in ${daysLeft} day${daysLeft !== 1 ? 's' : ''}`, action: '/dashboard/insurance', actionLabel: 'Update' });
         }
         for (const shift of upcomingShiftsRes.data || [] as any[]) {
-            alerts.push({ type: 'info', message: `Upcoming shift: ${(shift.worker as any)?.full_name || 'Worker'} on ${new Date(shift.start_date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}`, action: '/dashboard/bookings', actionLabel: 'View' });
+            alerts.push({ type: 'info', message: `Upcoming shift: ${(shift.worker as any)?.full_name || 'Field Worker'} on ${new Date(shift.start_date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}`, action: '/dashboard/bookings', actionLabel: 'View' });
         }
 
         return NextResponse.json({
@@ -109,7 +109,7 @@ export async function GET(req: Request) {
                 startDate: b.start_date,
                 endDate: b.end_date,
                 totalAmount: (b.total_amount || 0) / 100,
-                workerName: b.worker?.full_name || 'Unknown',
+                workerName: b.worker?.full_name || 'Field Worker',
                 projectName: b.project?.name || null,
                 isLender: b.lender_company_id === companyId,
             })),

@@ -38,8 +38,8 @@ export async function sendWelcomeEmail(email: string, name: string, companyName:
           <div style="background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 20px; margin: 24px 0;">
             <p style="margin: 0 0 12px; font-weight: bold; color: #1e293b;">Here's what you can do next:</p>
             <ul style="margin: 0; padding: 0 0 0 20px; color: #475569; line-height: 2;">
-              <li>Invite workers to your roster</li>
-              <li>List workers on the Marketplace to earn lending revenue</li>
+              <li>Invite employees to your team</li>
+              <li>List employees on the Marketplace to earn lending revenue</li>
               <li>Configure your company policies (breaks, overtime, etc.)</li>
               <li>Upload your insurance documents</li>
               <li>Connect your bank account via Stripe to receive payouts</li>
@@ -208,7 +208,7 @@ export async function sendSavedSearchAlertEmail(email: string, searchName: strin
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #333;">
         <h2 style="color: #0f172a;">SmartBench Match Alert</h2>
         <p>Hi there,</p>
-        <p>We found <strong>${matchedWorkersCount} new workers</strong> that match your saved search criteria for <strong>"${searchName}"</strong>.</p>
+        <p>We found <strong>${matchedWorkersCount} new matches</strong> that match your saved search criteria for <strong>"${searchName}"</strong>.</p>
         
         <p>Log in to view these new matches before they get booked by someone else!</p>
         
@@ -290,7 +290,7 @@ export async function sendVerifyTimesheetEmail(params: {
     to: params.supervisorEmail,
     from: process.env.SENDGRID_FROM_EMAIL,
     subject,
-    html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;"><div style="background:${isUrgent ? '#dc2626' : '#1e3a5f'};padding:28px;border-radius:12px 12px 0 0;"><h1 style="color:white;margin:0;">${isUrgent ? 'Urgent: Verify Now' : 'Timesheet Verification'}</h1><p style="color:rgba(255,255,255,0.85);margin:6px 0 0;font-size:14px;">${isUrgent ? 'Auto-approval in 1 hour' : 'Review required'}</p></div><div style="padding:28px;border:1px solid #e2e8f0;border-top:0;border-radius:0 0 12px 12px;"><p>Hi <strong>${params.supervisorName}</strong>,</p><p>${isUrgent ? 'This timesheet will be <strong>automatically approved in 1 hour</strong>.' : 'A timesheet is awaiting your verification.'}</p><p><strong>Worker:</strong> ${params.workerName}<br><strong>Project:</strong> ${params.projectName}<br><strong>In:</strong> ${params.clockIn}<br><strong>Out:</strong> ${params.clockOut}</p><a href="${siteUrl}/dashboard/timesheets" style="background:${isUrgent ? '#dc2626' : '#1e3a5f'};color:white;padding:12px 28px;text-decoration:none;border-radius:6px;font-weight:bold;display:inline-block;margin-top:16px;">${isUrgent ? 'Verify Now' : 'Go to Timesheets'}</a></div></div>`,
+    html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;"><div style="background:${isUrgent ? '#dc2626' : '#1e3a5f'};padding:28px;border-radius:12px 12px 0 0;"><h1 style="color:white;margin:0;">${isUrgent ? 'Urgent: Verify Now' : 'Timesheet Verification'}</h1><p style="color:rgba(255,255,255,0.85);margin:6px 0 0;font-size:14px;">${isUrgent ? 'Auto-approval in 1 hour' : 'Review required'}</p></div><div style="padding:28px;border:1px solid #e2e8f0;border-top:0;border-radius:0 0 12px 12px;"><p>Hi <strong>${params.supervisorName}</strong>,</p><p>${isUrgent ? 'This timesheet will be <strong>automatically approved in 1 hour</strong>.' : 'A timesheet is awaiting your verification.'}</p><p><strong>Employee:</strong> ${params.workerName}<br><strong>Project:</strong> ${params.projectName}<br><strong>In:</strong> ${params.clockIn}<br><strong>Out:</strong> ${params.clockOut}</p><a href="${siteUrl}/dashboard/timesheets" style="background:${isUrgent ? '#dc2626' : '#1e3a5f'};color:white;padding:12px 28px;text-decoration:none;border-radius:6px;font-weight:bold;display:inline-block;margin-top:16px;">${isUrgent ? 'Verify Now' : 'Go to Timesheets'}</a></div></div>`,
   }).catch((err: any) => console.error('Timesheet verify error:', err));
 }
 

@@ -159,7 +159,7 @@ export default async function DashboardPage() {
 
         // Format recent bookings
         recentBookings = (recentBookingsRes.data || []).map((b: any, i: number) => {
-            const workerName = b.worker?.full_name || 'Unknown Worker';
+            const workerName = b.worker?.full_name || 'Unknown Employee';
             const initials = workerName.split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2);
             const startDate = b.start_date ? new Date(b.start_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
             const endDate = b.end_date ? new Date(b.end_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
@@ -322,7 +322,7 @@ export default async function DashboardPage() {
                                 <thead className="bg-gray-50 text-gray-500 uppercase text-xs font-semibold">
                                     <tr>
                                         <th className="px-6 py-3">Booking ID</th>
-                                        <th className="px-6 py-3">Worker</th>
+                                        <th className="px-6 py-3">Employee</th>
                                         <th className="px-6 py-3">Dates</th>
                                         <th className="px-6 py-3">Status</th>
                                         <th className="px-6 py-3 text-right">Action</th>
@@ -332,7 +332,7 @@ export default async function DashboardPage() {
                                     {recentBookings.length === 0 ? (
                                         <tr>
                                             <td colSpan={5} className="px-6 py-10 text-center text-gray-400">
-                                                No bookings yet. Create a project and book workers from the Marketplace.
+                                                No bookings yet. Create a project and book employees from the Marketplace.
                                             </td>
                                         </tr>
                                     ) : (
@@ -389,7 +389,7 @@ export default async function DashboardPage() {
                             <Link href="/dashboard/marketplace">
                                 <Button className="w-full bg-blue-900 hover:bg-blue-800 text-white justify-start h-12 text-base font-medium shadow-sm">
                                     <Search size={18} className="mr-3" />
-                                    Search Workers
+                                    Search Employees
                                 </Button>
                             </Link>
                             <Link href="/dashboard/projects">
@@ -398,7 +398,7 @@ export default async function DashboardPage() {
                                     Create Project
                                 </Button>
                             </Link>
-                            <Link href="/dashboard/roster">
+                            <Link href="/dashboard/employees">
                                 <Button variant="outline" className="w-full justify-start h-12 text-base font-medium text-gray-700 border-gray-300 hover:bg-gray-50">
                                     <UserPlus size={18} className="mr-3" />
                                     Add Employee
@@ -414,7 +414,7 @@ export default async function DashboardPage() {
                             <span className="font-bold text-gray-900">Pro Tip</span>
                         </div>
                         <p className="text-sm text-gray-600 leading-relaxed">
-                            Need to verify workers quickly? Use the bulk action tool in the Verification tab to process multiple profiles at once.
+                            Need to verify employees quickly? Use the bulk action tool in the Verification tab to process multiple profiles at once.
                         </p>
                     </div>
                 </div>

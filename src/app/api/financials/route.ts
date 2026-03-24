@@ -56,7 +56,7 @@ export async function GET(request: NextRequest) {
         ...(lenderBookings || []).map(b => ({
             id: b.id,
             date: b.created_at,
-            description: `Lending Revenue — ${(b.worker as any)?.full_name || 'Worker'}`,
+            description: `Lending Revenue — ${(b.worker as any)?.full_name || 'Employee'}`,
             subtext: (b.project as any)?.name || 'Project',
             type: 'Incoming' as const,
             amount: (Number(b.worker_payout_amount) || 0) / 100,
@@ -65,7 +65,7 @@ export async function GET(request: NextRequest) {
         ...(borrowerBookings || []).map(b => ({
             id: b.id,
             date: b.created_at,
-            description: `Labor Cost — ${(b.worker as any)?.full_name || 'Worker'}`,
+            description: `Labor Cost — ${(b.worker as any)?.full_name || 'Employee'}`,
             subtext: (b.project as any)?.name || 'Project',
             type: 'Outgoing' as const,
             amount: (Number(b.total_amount) || 0) / 100,

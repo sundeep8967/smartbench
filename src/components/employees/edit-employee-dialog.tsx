@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, cloneElement, isValidElement } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -8,17 +8,18 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Loader2, PenSquare } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 
-interface EditWorkerDialogProps {
-    workerId: string;
-    workerName: string;
+interface EditEmployeeDialogProps {
+    employeeId: string;
+    employeeName: string;
     trade: string | null;
     currentRate: number | null;
     currentMinShiftLength: number | null;
     isListed: boolean;
     onEditSuccess?: () => void;
+    trigger?: React.ReactNode;
 }
 
-export function EditWorkerDialog({ workerId, workerName, trade, currentRate, currentMinShiftLength, isListed, onEditSuccess }: EditWorkerDialogProps) {
+export function EditEmployeeDialog({ employeeId, employeeName, trade, currentRate, currentMinShiftLength, isListed, onEditSuccess, trigger }: EditEmployeeDialogProps) {
     const [open, setOpen] = useState(false);
     const [loading, setLoading] = useState(false);
     const [hourlyRate, setHourlyRate] = useState(currentRate ? String(currentRate) : "");
@@ -30,13 +31,13 @@ export function EditWorkerDialog({ workerId, workerName, trade, currentRate, cur
         setLoading(true);
 
         try {
-            const response = await fetch('/api/workers/edit', {
+            const response = await fetch('/api/employees/edit', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                 },
                 body: JSON.stringify({
-                    workerId,
+                    workerId: employeeId,
                     minimum_shift_length_hours: parseInt(minShiftLength),
                     hourly_rate: parseFloat(hourlyRate)
                 }),
@@ -48,8 +49,8 @@ export function EditWorkerDialog({ workerId, workerName, trade, currentRate, cur
             }
 
             toast({
-                title: "Worker Updated",
-                description: `${workerName}'s settings have been saved.`,
+                title: "Employee Updated",
+                description: `${employeeName}'s settings have been saved.`,
             });
 
             setOpen(false);
@@ -59,7 +60,7 @@ export function EditWorkerDialog({ workerId, workerName, trade, currentRate, cur
         } catch (error: any) {
             toast({
                 title: "Error",
-                description: error.message || "Failed to update worker. Please try again.",
+                description: error.message || "Failed to update employee. Please try again.",
                 variant: "destructive"
             });
         } finally {
@@ -69,17 +70,35 @@ export function EditWorkerDialog({ workerId, workerName, trade, currentRate, cur
 
     return (
         <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger asChild>
-                <Button variant="ghost" size="sm" className="text-gray-400 hover:text-blue-600 h-8 w-8 p-0" title="Edit Worker">
-                    <PenSquare size={16} />
-                </Button>
-            </DialogTrigger>
+            {trigger && isValidElement(trigger) ? (
+                cloneElement(trigger as React.ReactElement<any>, {
+                    onSelect: (e: any) => {
+                        e.preventDefault();
+                        setOpen(true);
+                        if ((trigger as React.ReactElement<any>).props.onSelect) {
+                            (trigger as React.ReactElement<any>).props.onSelect(e);
+                        }
+                    },
+                    onClick: (e: any) => {
+                        setOpen(true);
+                        if ((trigger as React.ReactElement<any>).props.onClick) {
+                            (trigger as React.ReactElement<any>).props.onClick(e);
+                        }
+                    }
+                })
+            ) : (
+                <DialogTrigger asChild>
+                    <Button variant="ghost" size="sm" className="text-gray-400 hover:text-blue-600 h-8 w-8 p-0" title="Edit Employee">
+                        <PenSquare size={16} />
+                    </Button>
+                </DialogTrigger>
+            )}
             <DialogContent className="sm:max-w-[425px]">
                 <form onSubmit={handleEdit}>
                     <DialogHeader>
-                        <DialogTitle>Edit Worker Settings</DialogTitle>
+                        <DialogTitle>Edit Employee Settings</DialogTitle>
                         <DialogDescription>
-                            Update the lending settings for {workerName}.
+                            Update the lending settings for {employeeName}.
                             {isListed ? " Changes will instantly appear on the marketplace." : " Changes will be saved for when you decide to list them."}
                         </DialogDescription>
                     </DialogHeader>
@@ -114,7 +133,7 @@ export function EditWorkerDialog({ workerId, workerName, trade, currentRate, cur
                                     required
                                 />
                             </div>
-                            <p className="text-xs text-gray-500">The hourly amount your company earns when this worker is booked.</p>
+                            <p className="text-xs text-gray-500">The hourly amount your company earns when this employee is booked.</p>
                         </div>
 
                         <div className="space-y-2">

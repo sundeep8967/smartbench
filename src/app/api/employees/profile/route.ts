@@ -22,7 +22,12 @@ export async function POST(req: NextRequest) {
                 .update({ mobile_number })
                 .eq('id', user.id);
 
-            if (userError) throw userError;
+            if (userError) {
+                if (userError.code === '23505' || userError.message?.includes('duplicate')) {
+                    return NextResponse.json({ error: 'This mobile number is already in use by another account.' }, { status: 400 });
+                }
+                throw userError;
+            }
         }
 
         // 2. Upsert Worker Profile
