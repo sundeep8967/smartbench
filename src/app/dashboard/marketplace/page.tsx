@@ -123,7 +123,7 @@ export default function MarketplacePage() {
         fetcher
     );
     const companyProjects = projectsData || [];
-    const employees: EmployeeData[] = searchData?.employees || [];
+    const employees: EmployeeData[] = searchData?.workers || [];
 
     const handleSearch = (e: React.FormEvent) => {
         e.preventDefault();
