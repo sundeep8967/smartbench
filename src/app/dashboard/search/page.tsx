@@ -39,7 +39,7 @@ export default function WorkerSearchPage() {
 
     const fetchWorkers = async () => {
         try {
-            const res = await fetch("/api/workers/available");
+            const res = await fetch("/api/employees/available");
             if (res.ok) {
                 const data = await res.json();
                 setWorkers(data?.workers || data);

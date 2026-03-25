@@ -42,7 +42,7 @@ export function LeaveReviewDialog({ open, onOpenChange, bookingId, workerId, wor
         const aggregateRating = (ratings.punctuality + ratings.attitude + ratings.effort + ratings.teamwork) / 4;
 
         try {
-            const res = await fetch(`/api/workers/${workerId}/reviews`, {
+            const res = await fetch(`/api/employees/${workerId}/reviews`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({

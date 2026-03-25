@@ -44,8 +44,8 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
             setLoading(true);
             try {
                 const url = workerId
-                    ? `/api/workers/availability?worker_id=${workerId}`
-                    : `/api/workers/availability`;
+                    ? `/api/employees/availability?worker_id=${workerId}`
+                    : `/api/employees/availability`;
                 const res = await fetch(url);
                 const data = await res.json();
                 if (data.availability && data.availability.length > 0) {
@@ -82,7 +82,7 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
     const handleSave = async () => {
         setSaving(true);
         try {
-            const res = await fetch("/api/workers/availability", {
+            const res = await fetch("/api/employees/availability", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -107,7 +107,7 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
     const handleClear = async () => {
         setSaving(true);
         try {
-            await fetch("/api/workers/availability", { method: "DELETE" });
+            await fetch("/api/employees/availability", { method: "DELETE" });
             setBlockedDates(new Set());
             toast({ title: "Availability cleared" });
         } catch (_) { /* silent */ }

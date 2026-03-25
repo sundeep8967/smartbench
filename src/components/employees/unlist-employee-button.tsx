@@ -5,13 +5,13 @@ import { Button } from "@/components/ui/button";
 import { Store, Loader2 } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 
-interface UnlistWorkerButtonProps {
-    workerId: string;
-    workerName: string;
+interface UnlistEmployeeButtonProps {
+    employeeId: string;
+    employeeName: string;
     onUnlistSuccess?: () => void;
 }
 
-export function UnlistWorkerButton({ workerId, workerName, onUnlistSuccess }: UnlistWorkerButtonProps) {
+export function UnlistEmployeeButton({ employeeId, employeeName, onUnlistSuccess }: UnlistEmployeeButtonProps) {
     const [loading, setLoading] = useState(false);
     const { toast } = useToast();
 
@@ -19,12 +19,12 @@ export function UnlistWorkerButton({ workerId, workerName, onUnlistSuccess }: Un
         setLoading(true);
 
         try {
-            const response = await fetch('/api/workers/list', {
+            const response = await fetch('/api/employees/list', {
                 method: 'DELETE',
                 headers: {
                     'Content-Type': 'application/json',
                 },
-                body: JSON.stringify({ workerId }),
+                body: JSON.stringify({ workerId: employeeId }),
             });
 
             if (!response.ok) {
@@ -33,8 +33,8 @@ export function UnlistWorkerButton({ workerId, workerName, onUnlistSuccess }: Un
             }
 
             toast({
-                title: "Worker Unlisted",
-                description: `${workerName} has been removed from the marketplace.`,
+                title: "Employee Unlisted",
+                description: `${employeeName} has been removed from the marketplace.`,
             });
 
             if (onUnlistSuccess) {

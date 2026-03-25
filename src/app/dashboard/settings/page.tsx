@@ -195,7 +195,7 @@ export default function SettingsPage() {
         Admin: "bg-red-100 text-red-700 border-red-200",
         Manager: "bg-orange-100 text-orange-700 border-orange-200",
         Supervisor: "bg-blue-100 text-blue-700 border-blue-200",
-        Worker: "bg-gray-100 text-gray-700 border-gray-200",
+        "Field Worker": "bg-gray-100 text-gray-700 border-gray-200",
     };
 
     return (
@@ -393,7 +393,7 @@ export default function SettingsPage() {
                 <Card className="shadow-sm border-gray-200">
                     <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
                         <CardTitle className="text-base font-bold text-gray-900">Banking & Payouts</CardTitle>
-                        <p className="text-sm text-gray-500">Manage your Stripe Connect account to receive worker lending payouts.</p>
+                        <p className="text-sm text-gray-500">Manage your Stripe Connect account to receive employee lending payouts.</p>
                     </CardHeader>
                     <CardContent className="p-6">
                         <div className="flex flex-col space-y-4 p-6 bg-purple-50 rounded-lg border border-purple-100 max-w-md">
@@ -492,7 +492,7 @@ export default function SettingsPage() {
                         {teamMembers.length === 0 ? (
                             <div className="text-center py-12">
                                 <Users className="h-12 w-12 text-gray-200 mx-auto mb-3" />
-                                <p className="text-sm text-gray-500">No team members yet. Invite workers from the Roster page.</p>
+                                <p className="text-sm text-gray-500">No team members yet. Invite employees from the Employees page.</p>
                             </div>
                         ) : (
                             <div className="divide-y divide-gray-100">

@@ -377,7 +377,7 @@ export default function BookingsPage() {
                     <Search className="h-4 w-4 text-gray-400 flex-shrink-0" />
                     <input
                         type="text"
-                        placeholder="Search by worker, project..."
+                        placeholder="Search by employee, project..."
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
                         className="w-full px-3 py-2.5 text-sm bg-transparent focus:outline-none"

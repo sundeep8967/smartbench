@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createAdminClient } from "@/lib/supabase/server";
+
+export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
     const supabase = await createClient();
+    const adminSupabase = await createAdminClient();
     const { data: { user } } = await supabase.auth.getUser();
 
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -17,7 +20,7 @@ export async function GET(request: NextRequest) {
 
     if (!member) return NextResponse.json({ error: "No active company" }, { status: 403 });
 
-    // Get all company members (the roster)
+    // Get all company members (the employees)
     const { data: members, error } = await supabase
         .from('company_members')
         .select(`
@@ -31,10 +34,10 @@ export async function GET(request: NextRequest) {
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-    // Get worker profiles separately (no direct FK from company_members)
+    // Get employee profiles separately using admin client (bypasses user-only RLS)
     const userIds = (members || []).map(m => m.user_id);
     const { data: profiles } = userIds.length > 0
-        ? await supabase
+        ? await adminSupabase
             .from('worker_profiles')
             .select('user_id, trade, skills, photo_url, home_zip_code')
             .in('user_id', userIds)
@@ -43,16 +46,16 @@ export async function GET(request: NextRequest) {
     const profilesMap = new Map((profiles || []).map(p => [p.user_id, p]));
 
 
-    // Get worker rates for this company
-    const { data: rates } = await supabase
+    // Get employee rates for this company using admin client
+    const { data: rates } = await adminSupabase
         .from('worker_rates')
         .select('worker_id, hourly_rate')
         .eq('company_id', member.company_id);
 
     const ratesMap = new Map((rates || []).map(r => [r.worker_id, r.hourly_rate]));
 
-    // Get active bookings to determine deployed status
-    const { data: bookings } = await supabase
+    // Get active bookings using admin client
+    const { data: bookings } = await adminSupabase
         .from('bookings')
         .select('worker_id')
         .or(`borrower_company_id.eq.${member.company_id},lender_company_id.eq.${member.company_id}`)
@@ -60,8 +63,8 @@ export async function GET(request: NextRequest) {
 
     const deployedWorkerIds = new Set((bookings || []).map(b => b.worker_id));
 
-    // Get worker availability to determine listed status
-    const { data: availability } = await supabase
+    // Get employee availability using admin client
+    const { data: availability } = await adminSupabase
         .from('worker_availability')
         .select('worker_id')
         .eq('company_id', member.company_id)
@@ -100,14 +103,14 @@ export async function GET(request: NextRequest) {
         has_all_insurance: hasAllInsurance
     };
 
-    // Build roster items
-    const rosterItems = (members || []).map(m => {
+    // Build employee items
+    const employees = (members || []).map(m => {
         const isDeployed = deployedWorkerIds.has(m.user_id);
         const isListed = listedWorkerIds.has(m.user_id);
         const workerProfile = profilesMap.get(m.user_id);
 
-        let deploymentStatus = 'Bench';
-        if (isDeployed) deploymentStatus = 'Deployed';
+        let deploymentStatus = 'Available';
+        if (isDeployed) deploymentStatus = 'Hired';
         else if (isListed) deploymentStatus = 'Listed';
 
         return {
@@ -127,16 +130,35 @@ export async function GET(request: NextRequest) {
         };
     });
 
+    const inviteEmployees = (invitations || []).map(inv => ({
+        id: inv.id,
+        user_id: inv.id,
+        name: inv.email.split('@')[0],
+        email: inv.email,
+        user_state: 'Invited',
+        roles: [inv.role],
+        status: 'Invite Sent',
+        deployment_status: 'Invite Sent',
+        trade: null,
+        skills: [],
+        photo_url: null,
+        hourly_rate: null,
+        home_zip_code: null,
+        is_invitation: true
+    }));
+
+    const allEmployees = [...employees, ...inviteEmployees];
+
     // Compute metrics
-    const totalWorkers = rosterItems.length;
-    const deployed = rosterItems.filter(r => r.deployment_status === 'Deployed').length;
-    const listed = rosterItems.filter(r => r.deployment_status === 'Listed').length;
-    const bench = rosterItems.filter(r => r.deployment_status === 'Bench').length;
+    const totalEmployees = employees.length;
+    const hired = employees.filter(r => r.deployment_status === 'Hired').length;
+    const listed = employees.filter(r => r.deployment_status === 'Listed').length;
+    const available = employees.filter(r => r.deployment_status === 'Available').length;
 
     return NextResponse.json({
-        roster: rosterItems,
+        employees: allEmployees,
         invitations: invitations || [],
         companySettings: companySettings,
-        metrics: { totalWorkers, deployed, listed, bench },
+        metrics: { totalEmployees, deployed: hired, listed, bench: available },
     });
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, cloneElement, isValidElement } from "react";
 import { useRouter } from "next/navigation";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -22,13 +22,16 @@ export function EditProjectDialog({ project, trigger }: { project: Project, trig
     const [open, setOpen] = useState(false);
     const [loading, setLoading] = useState(false);
 
+    const [isPinMoved, setIsPinMoved] = useState(false);
+    const [isPinConfirmed, setIsPinConfirmed] = useState(false);
+
     const [formData, setFormData] = useState({
         name: project.name,
         project_description: project.project_description || "",
         address: project.address,
-        city: "",
-        state: "",
-        zip: "",
+        city: project.city || "",
+        state: project.state || "",
+        zip: project.zip || "",
         lat: project.lat as number | undefined,
         lng: project.lng as number | undefined,
         timezone: project.timezone || "America/Chicago",
@@ -44,13 +47,15 @@ export function EditProjectDialog({ project, trigger }: { project: Project, trig
     // Reset form when dialog opens
     const handleOpenChange = (isOpen: boolean) => {
         if (isOpen) {
+            setIsPinMoved(false);
+            setIsPinConfirmed(false);
             setFormData({
                 name: project.name,
                 project_description: project.project_description || "",
                 address: project.address,
-                city: "",
-                state: "",
-                zip: "",
+                city: project.city || "",
+                state: project.state || "",
+                zip: project.zip || "",
                 lat: project.lat as number | undefined,
                 lng: project.lng as number | undefined,
                 timezone: project.timezone || "America/Chicago",
@@ -91,13 +96,29 @@ export function EditProjectDialog({ project, trigger }: { project: Project, trig
 
     return (
         <Dialog open={open} onOpenChange={handleOpenChange}>
-            <DialogTrigger asChild>
-                {trigger ? trigger : (
+            {trigger && isValidElement(trigger) ? (
+                cloneElement(trigger as React.ReactElement<any>, {
+                    onSelect: (e: any) => {
+                        e.preventDefault();
+                        setOpen(true);
+                        if ((trigger as React.ReactElement<any>).props.onSelect) {
+                            (trigger as React.ReactElement<any>).props.onSelect(e);
+                        }
+                    },
+                    onClick: (e: any) => {
+                        setOpen(true);
+                        if ((trigger as React.ReactElement<any>).props.onClick) {
+                            (trigger as React.ReactElement<any>).props.onClick(e);
+                        }
+                    }
+                })
+            ) : (
+                <DialogTrigger asChild>
                     <Button variant="outline" size="sm">
                         <Pencil className="mr-2 h-4 w-4" /> Edit Project
                     </Button>
-                )}
-            </DialogTrigger>
+                </DialogTrigger>
+            )}
             <DialogContent
                 className="sm:max-w-[525px]"
                 onInteractOutside={(e) => {
@@ -130,8 +151,12 @@ export function EditProjectDialog({ project, trigger }: { project: Project, trig
                                         variant: "destructive",
                                     });
                                     setFormData(prev => ({ ...prev, address: "", lat: undefined, lng: undefined }));
+                                    setIsPinMoved(false);
+                                    setIsPinConfirmed(false);
                                     return;
                                 }
+                                setIsPinMoved(false);
+                                setIsPinConfirmed(false);
                                 setFormData(prev => ({
                                     ...prev,
                                     address,
@@ -149,12 +174,26 @@ export function EditProjectDialog({ project, trigger }: { project: Project, trig
 
 
                     {formData.lat !== undefined && formData.lng !== undefined && (
-                        <div className="space-y-2">
-                            <Label>Confirm Pin Location</Label>
+                        <div className="space-y-4 mt-4">
+                            <div className="flex items-center justify-between">
+                                <Label>Confirm Pin Location</Label>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant={isPinConfirmed ? "outline" : "default"}
+                                    className={isPinConfirmed ? "border-green-500 text-green-700 bg-green-50 hover:bg-green-100 hover:text-green-800" : ""}
+                                    disabled={!isPinMoved || isPinConfirmed}
+                                    onClick={() => setIsPinConfirmed(true)}
+                                >
+                                    {isPinConfirmed ? "Confirmed ✓" : "Confirm Pin"}
+                                </Button>
+                            </div>
                             <LocationPickerMap
                                 lat={formData.lat}
                                 lng={formData.lng}
                                 onChange={(lat, lng, address, components) => {
+                                    setIsPinMoved(true);
+                                    setIsPinConfirmed(false);
                                     setFormData(prev => ({
                                         ...prev,
                                         lat,
@@ -168,24 +207,7 @@ export function EditProjectDialog({ project, trigger }: { project: Project, trig
                                 }}
                             />
 
-                            <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mt-4">
-                                <div className="space-y-1">
-                                    <Label className="text-xs text-muted-foreground">City</Label>
-                                    <Input value={formData.city} disabled className="h-8 text-sm bg-gray-50" />
-                                </div>
-                                <div className="space-y-1">
-                                    <Label className="text-xs text-muted-foreground">State</Label>
-                                    <Input value={formData.state} disabled className="h-8 text-sm bg-gray-50" />
-                                </div>
-                                <div className="space-y-1">
-                                    <Label className="text-xs text-muted-foreground">Zip</Label>
-                                    <Input value={formData.zip} disabled className="h-8 text-sm bg-gray-50" />
-                                </div>
-                                <div className="space-y-1">
-                                    <Label className="text-xs text-muted-foreground">Timezone</Label>
-                                    <Input value={formData.timezone} disabled className="h-8 text-sm bg-gray-50" />
-                                </div>
-                            </div>
+
                         </div>
                     )}
 
@@ -232,7 +254,9 @@ export function EditProjectDialog({ project, trigger }: { project: Project, trig
 
                     <DialogFooter>
                         <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-                        <Button type="submit" disabled={loading}>{loading ? "Saving..." : "Save Changes"}</Button>
+                        <Button type="submit" disabled={loading || (isPinMoved && !isPinConfirmed)}>
+                            {loading ? "Saving..." : "Save Changes"}
+                        </Button>
                     </DialogFooter>
                 </form>
             </DialogContent>

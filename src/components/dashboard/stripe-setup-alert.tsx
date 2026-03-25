@@ -67,7 +67,7 @@ export function StripeSetupAlert() {
     const config = {
         needs_setup: {
             title: "Action Required: Setup Stripe Payments",
-            description: "You need to set up your payout method to be able to list or hire a worker. It only takes a few minutes.",
+            description: "You need to set up your payout method to be able to list or hire an employee. It only takes a few minutes.",
             buttonText: "Setup Stripe",
             color: "yellow"
         },

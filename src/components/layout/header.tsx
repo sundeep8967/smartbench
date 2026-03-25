@@ -7,12 +7,15 @@ import { Button } from "@/components/ui/button";
 import { useCart } from "@/lib/contexts/CartContext";
 import { useSidebar } from "@/lib/contexts/SidebarContext";
 import { CreateProjectDialog } from "@/components/projects/create-project-dialog";
+import { BulkInviteEmployeeDialog } from "@/components/employees/bulk-invite-employee-dialog";
+import { InviteEmployeeDialog } from "@/components/employees/invite-employee-dialog";
+import { mutate } from "swr";
 
 const routeConfig: Record<string, { section: string; page: string }> = {
   "/dashboard": { section: "Dashboard", page: "Overview" },
   "/dashboard/marketplace": { section: "Marketplace", page: "Search" },
   "/dashboard/bookings": { section: "Bookings", page: "Management" },
-  "/dashboard/roster": { section: "Employees", page: "Team" },
+  "/dashboard/employees": { section: "Employees", page: "Team" },
   "/dashboard/time-clock": { section: "Time Clock", page: "Tracker" },
   "/dashboard/timesheets": { section: "Verification", page: "Queue" },
   "/dashboard/financials": { section: "Financials", page: "Overview" },
@@ -20,6 +23,7 @@ const routeConfig: Record<string, { section: string; page: string }> = {
   "/dashboard/saved-searches": { section: "System", page: "Saved Searches" },
   "/dashboard/notifications": { section: "System", page: "Notifications" },
   "/dashboard/settings": { section: "System", page: "Settings" },
+  "/dashboard/profile": { section: "My Profile", page: "Details" },
 };
 
 export function Header() {
@@ -30,8 +34,12 @@ export function Header() {
     config = { section: "Projects", page: "View" };
   }
 
+  if (pathname.match(/^\/dashboard\/employee\/[a-zA-Z0-9-]+$/)) {
+    config = { section: "Employees", page: "Profile" };
+  }
+
   const isMarketplace = pathname.includes("/marketplace");
-  const isRoster = pathname.includes("/roster");
+  const isEmployees = pathname.includes("/employees");
   const { cartCount } = useCart();
   const { toggle } = useSidebar();
 
@@ -66,6 +74,12 @@ export function Header() {
                   <span className="text-gray-600 font-medium">Details</span>
                 </>
               )}
+              {pathname.match(/^\/dashboard\/employee\/[a-zA-Z0-9-]+$/) && (
+                <>
+                  <ChevronRight className="h-4 w-4 mx-1 text-gray-400" />
+                  <span className="text-gray-600 font-medium">Profile</span>
+                </>
+              )}
             </div>
           )}
         </div>
@@ -75,10 +89,6 @@ export function Header() {
       <div className="flex items-center space-x-2 sm:space-x-3">
         {isMarketplace ? (
           <>
-            <Button variant="outline" size="sm" className="hidden md:flex items-center text-gray-700 h-9">
-              <Bookmark size={16} className="mr-2" />
-              Saved
-            </Button>
             <Link href="/dashboard/cart">
               <Button size="sm" className="bg-blue-900 hover:bg-blue-800 text-white flex items-center shadow-sm relative h-9 px-3 sm:px-4">
                 <ShoppingCart size={16} className="sm:mr-2" />
@@ -91,11 +101,11 @@ export function Header() {
               </Button>
             </Link>
           </>
-        ) : isRoster ? (
-          <Button size="sm" className="bg-blue-900 hover:bg-blue-800 text-white flex items-center shadow-sm h-9 px-3 sm:px-4">
-            <UserPlus size={16} className="sm:mr-2" />
-            <span className="hidden sm:inline">Add Worker</span>
-          </Button>
+        ) : isEmployees ? (
+          <>
+            <BulkInviteEmployeeDialog onInvitesSent={() => mutate("/api/employees")} />
+            <InviteEmployeeDialog onInviteSent={() => mutate("/api/employees")} />
+          </>
         ) : pathname.includes("/projects") ? (
           <>
             <Button

@@ -53,22 +53,21 @@ describe('Header Component', () => {
         // Assert
         expect(screen.getByText('Marketplace')).toBeInTheDocument();
         expect(screen.getByText('Search')).toBeInTheDocument();
-        expect(screen.getByText('Saved')).toBeInTheDocument();
         expect(screen.getByText(/Cart/i)).toBeInTheDocument();
         expect(screen.getByText('3')).toBeInTheDocument(); // Cart badge
     });
 
-    it('should render roster view with add worker action', () => {
+    it('should render employees view with add employee action', () => {
         // Arrange
-        (usePathname as any).mockReturnValue('/dashboard/roster');
+        (usePathname as any).mockReturnValue('/dashboard/employees');
         (useCart as any).mockReturnValue({ cartCount: 0 });
 
         // Act
         render(<Header />);
 
         // Assert
-        expect(screen.getByText('Roster')).toBeInTheDocument();
+        expect(screen.getByText('Employees')).toBeInTheDocument();
         expect(screen.getByText('Team')).toBeInTheDocument();
-        expect(screen.getByText(/Add Worker/i)).toBeInTheDocument();
+        expect(screen.getByText(/Add Employee/i)).toBeInTheDocument();
     });
 });

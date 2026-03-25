@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import React, { useState, cloneElement, isValidElement } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Trash2 } from "lucide-react";
@@ -38,14 +38,30 @@ export function DeleteProjectButton({ projectId, trigger }: { projectId: string,
 
     return (
         <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger asChild>
-                {trigger ? trigger : (
+            {trigger && isValidElement(trigger) ? (
+                cloneElement(trigger as React.ReactElement<any>, {
+                    onSelect: (e: any) => {
+                        e.preventDefault();
+                        setOpen(true);
+                        if ((trigger as React.ReactElement<any>).props.onSelect) {
+                            (trigger as React.ReactElement<any>).props.onSelect(e);
+                        }
+                    },
+                    onClick: (e: any) => {
+                        setOpen(true);
+                        if ((trigger as React.ReactElement<any>).props.onClick) {
+                            (trigger as React.ReactElement<any>).props.onClick(e);
+                        }
+                    }
+                })
+            ) : (
+                <DialogTrigger asChild>
                     <Button variant="outline" size="sm" className="text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700">
                         <Trash2 className="w-4 h-4 mr-2" />
                         Delete Project
                     </Button>
-                )}
-            </DialogTrigger>
+                </DialogTrigger>
+            )}
             <DialogContent>
                 <DialogHeader>
                     <DialogTitle>Are you absolutely sure?</DialogTitle>

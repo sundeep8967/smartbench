@@ -20,7 +20,7 @@ export interface LienWaiverParams {
     bookingId: string;
     transferId: string;
     payoutAmountCents: number;
-    // Lender (worker supplier)
+    // Lender (employee supplier)
     lenderCompanyName: string;
     lenderCompanyAddress?: string;
     lenderRepName?: string;
@@ -82,7 +82,7 @@ function generateWaiverHtml(p: LienWaiverParams): string {
   <table>
     <tr><td>Claimant (Lender):</td><td>${p.lenderCompanyName}${p.lenderCompanyAddress ? '<br><span style="color:#555;font-size:9.5pt;">' + p.lenderCompanyAddress + '</span>' : ''}</td></tr>
     <tr><td>Owner / GC (Borrower):</td><td>${p.borrowerCompanyName}</td></tr>
-    <tr><td>Worker:</td><td>${p.workerName}</td></tr>
+    <tr><td>Employee:</td><td>${p.workerName}</td></tr>
   </table>
 
   <p class="section-header">Work Details</p>
@@ -109,7 +109,7 @@ function generateWaiverHtml(p: LienWaiverParams): string {
     This release covers a progress payment for labor and/or services through the date of <strong>${shiftFmt}</strong>
     only and does not cover any retention or items, disputed items, or extras for which the claimant has not received payment.<br /><br />
     The undersigned warrants that the undersigned either has already paid or will use the money they receive from this
-    progress payment promptly to pay in full all workers engaged in the work described above.
+    progress payment promptly to pay in full all employees engaged in the work described above.
   </div>
 
   <div class="sig-block">
@@ -195,7 +195,7 @@ async function sendLienWaiverEmail(
       <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
         <tr><td style="padding: 6px 0; color: #64748b; width: 140px;">Booking Ref</td><td style="font-weight: bold;">SB-${p.bookingId.slice(-8).toUpperCase()}</td></tr>
         <tr><td style="padding: 6px 0; color: #64748b;">Lender</td><td>${p.lenderCompanyName}</td></tr>
-        <tr><td style="padding: 6px 0; color: #64748b;">Worker</td><td>${p.workerName}</td></tr>
+        <tr><td style="padding: 6px 0; color: #64748b;">Employee</td><td>${p.workerName}</td></tr>
         <tr><td style="padding: 6px 0; color: #64748b;">Shift Date</td><td>${shiftFmt}</td></tr>
         <tr><td style="padding: 6px 0; color: #64748b;">Hours</td><td>${p.hoursWorked.toFixed(2)} hrs</td></tr>
         <tr><td style="padding: 6px 0; color: #64748b;">Amount Paid</td><td style="font-weight: bold; color: #15803d; font-size: 15px;">${amtStr}</td></tr>

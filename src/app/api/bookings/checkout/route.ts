@@ -57,7 +57,7 @@ export async function POST(request: NextRequest) {
             .from('cart_items')
             .select(`
                 *,
-                worker:users!worker_id(full_name)
+                employee:users!worker_id(full_name)
             `)
             .eq('borrower_company_id', member.company_id);
 
@@ -71,11 +71,11 @@ export async function POST(request: NextRequest) {
         let totalCartAmountCents = 0;
 
         const adminSupabase = await createAdminClient();
-        const workerIds = cartItems.map(item => item.worker_id);
+        const employeeIds = cartItems.map(item => item.worker_id);
         const { data: workerAvailability, error: availError } = await adminSupabase
             .from('worker_availability')
             .select('worker_id, company_id')
-            .in('worker_id', workerIds)
+            .in('worker_id', employeeIds)
             .eq('is_active', true);
 
         if (availError) throw availError;
@@ -125,17 +125,17 @@ export async function POST(request: NextRequest) {
                 return NextResponse.json({
                     error: isBorrower 
                         ? `Your company must have an active ${missingType} policy valid through the end of this booking (until ${dateStr}). Please update your insurance settings.`
-                        : `Your booking cannot proceed because a lending company's ${missingType} policy lacks coverage through the required booking period (validity required until ${dateStr}). Please contact them or try a different worker.`
+                        : `Your booking cannot proceed because a lending company's ${missingType} policy lacks coverage through the required booking period (validity required until ${dateStr}). Please contact them or try a different employee.`
                 }, { status: 400 });
             }
         }
 
-        const skippedWorkers: string[] = [];
+        const skippedEmployees: string[] = [];
         for (const item of cartItems) {
             const lenderCompanyId = workerCompanyMap.get(item.worker_id);
             if (!lenderCompanyId) {
-                const name = (item as any).worker?.full_name || item.worker_id;
-                skippedWorkers.push(name);
+                const name = (item as any).employee?.full_name || item.worker_id;
+                skippedEmployees.push(name);
                 continue;
             }
 
@@ -178,8 +178,8 @@ export async function POST(request: NextRequest) {
         }
 
         if (bookingsToInsert.length === 0) {
-            const reason = skippedWorkers.length > 0 
-                ? ` The following workers are not associated with an active lender company: ${skippedWorkers.join(', ')}`
+            const reason = skippedEmployees.length > 0 
+                ? ` The following employees are not associated with an active lender company: ${skippedEmployees.join(', ')}`
                 : " No valid bookings could be created.";
             return NextResponse.json({ error: reason }, { status: 400 });
         }
@@ -256,7 +256,7 @@ export async function POST(request: NextRequest) {
                         await adminSupabase.from('notifications').insert({
                             user_id: adminUser.id,
                             title: 'New Booking Request',
-                            message: `${borrowerName} has requested to book ${lenderBookings.length} of your worker(s).`,
+                            message: `${borrowerName} has requested to book ${lenderBookings.length} of your employee(s).`,
                             type: 'info',
                             read: false,
                             action_url: '/dashboard/bookings'

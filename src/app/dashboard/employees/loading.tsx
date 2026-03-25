@@ -1,7 +1,7 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card } from "@/components/ui/card";
 
-export default function RosterLoading() {
+export default function EmployeesLoading() {
     return (
         <div className="space-y-6 animate-in fade-in duration-300">
             {/* Header */}

@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { BulkInviteForm } from "@/components/workers/bulk-invite-form";
+import { BulkInviteEmployeeForm } from "@/components/employees/bulk-invite-employee-form";
 
 export default function Step3Users() {
     const router = useRouter();
@@ -15,7 +15,7 @@ export default function Step3Users() {
 
     return (
         <div className="space-y-6">
-            <BulkInviteForm onSuccess={() => {
+            <BulkInviteEmployeeForm onSuccess={() => {
                 // Optional: Show "Invite More" or just let them stay
             }} />
 

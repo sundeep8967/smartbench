@@ -15,7 +15,7 @@ interface ViewReviewsDialogProps {
 
 export function ViewReviewsDialog({ open, onOpenChange, workerId, workerName }: ViewReviewsDialogProps) {
     const { data: reviewsData, isLoading } = useSWR(
-        open ? `/api/workers/${workerId}/reviews` : null,
+        open ? `/api/employees/${workerId}/reviews` : null,
         fetcher
     );
 

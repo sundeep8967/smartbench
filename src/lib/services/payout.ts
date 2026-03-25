@@ -156,7 +156,7 @@ export async function releasePayoutForTimeEntry(timeEntryId: string): Promise<{
             lenderCompanyName: lenderCompany.name,
             borrowerCompanyId: booking.borrower_company_id,
             borrowerCompanyName: borrowerInfo?.name || 'Borrower Company',
-            workerName: workerUser?.full_name || 'Worker',
+            workerName: workerUser?.full_name || 'Employee',
             shiftDate: entry.clock_in,
             clockIn: entry.clock_in,
             clockOut: entry.clock_out!,

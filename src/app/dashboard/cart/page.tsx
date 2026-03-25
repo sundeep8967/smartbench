@@ -83,7 +83,7 @@ export default function CartPage() {
                         <Trash2 className="h-6 w-6 text-gray-400" />
                     </div>
                     <h3 className="text-lg font-medium text-gray-900">Your cart is empty</h3>
-                    <p className="text-gray-500 mb-6 max-w-sm mx-auto">Looks like you haven't added any workers to your team yet.</p>
+                    <p className="text-gray-500 mb-6 max-w-sm mx-auto">Looks like you haven't added any employees to your team yet.</p>
                     <Button className="bg-blue-900 hover:bg-blue-800" asChild>
                         <Link href="/dashboard/marketplace">Browse Marketplace</Link>
                     </Button>
@@ -96,14 +96,14 @@ export default function CartPage() {
                                 <div className="flex justify-between items-start">
                                     <div className="flex gap-4">
                                         <div className="h-12 w-12 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-lg border border-white shadow-sm">
-                                            {(item as any).worker_user?.full_name?.charAt(0) || 'W'}
+                                            {(item as any).employee_user?.full_name?.charAt(0) || 'E'}
                                         </div>
                                         <div>
-                                            <CardTitle className="text-xl">{(item as any).worker_user?.full_name || 'Worker'} </CardTitle>
+                                            <CardTitle className="text-xl">{(item as any).employee_user?.full_name || 'Employee'} </CardTitle>
                                             <div className="flex items-center gap-2 mt-1">
                                                 <BadgeCheck size={16} className="text-green-500 fill-green-50" />
                                                 <span className="text-sm font-medium text-gray-700">
-                                                    {(item as any).worker_user?.company_members?.[0]?.companies?.name || 'Independent Contractor'}
+                                                    {(item as any).employee_user?.company_members?.[0]?.companies?.name || 'Independent Contractor'}
                                                 </span>
                                             </div>
                                         </div>
@@ -118,7 +118,7 @@ export default function CartPage() {
                                 <div className="grid gap-6 text-sm" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
                                     <div className="space-y-1">
                                         <span className="text-gray-500 text-xs uppercase tracking-wider font-semibold">Role & Rate</span>
-                                        <p className="font-medium text-gray-900">{(item as any).worker_profile?.trade || 'General Labor'}</p>
+                                        <p className="font-medium text-gray-900">{(item as any).employee_profile?.trade || 'General Labor'}</p>
                                         <p className="text-gray-600">${(item.hourly_rate * 1.30).toFixed(2)}/hr <span className="text-[10px] text-gray-400 font-medium">(All-inclusive)</span></p>
                                     </div>
                                     <div className="space-y-1">
@@ -147,7 +147,7 @@ export default function CartPage() {
                                     <AlertTriangle className="h-5 w-5 mr-2 shrink-0 text-orange-600 md:hidden" />
                                     <div className="flex-1">
                                         <span className="font-bold block mb-0.5 text-orange-900">Stripe Setup Required</span>
-                                        You must complete your Stripe identity verification and payment setup before you can book workers. Please visit Settings.
+                                        You must complete your Stripe identity verification and payment setup before you can book employees. Please visit Settings.
                                     </div>
                                     <AlertTriangle className="h-5 w-5 ml-2 shrink-0 text-orange-600 hidden md:block" />
                                 </div>

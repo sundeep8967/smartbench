@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createClient as createAdminClient } from '@supabase/supabase-js';
+import { sendWorkerInvite } from '@/lib/services/mail';
 
 // Service-role admin client (bypasses RLS, can invite users)
 const supabaseAdmin = createAdminClient(
@@ -31,7 +32,7 @@ export async function POST(request: Request) {
         // Verify current user has permission (Admin or Manager)
         const { data: inviterMember } = await supabase
             .from('company_members')
-            .select('company_id, roles')
+            .select('company_id, roles, companies(name)')
             .eq('user_id', user.id)
             .eq('status', 'Active')
             .single();
@@ -43,7 +44,8 @@ export async function POST(request: Request) {
         const inviterRoles: string[] = Array.isArray(inviterMember.roles)
             ? (inviterMember.roles as string[])
             : [];
-        const canInvite = inviterRoles.some(r => ['Admin', 'Manager', 'company_admin'].includes(r));
+        const normalizedRoles = inviterRoles.map(r => r.toLowerCase());
+        const canInvite = normalizedRoles.some(r => ['admin', 'manager', 'company_admin'].includes(r));
 
         if (!canInvite) {
             return NextResponse.json({ error: 'Insufficient permissions' }, { status: 403 });
@@ -55,8 +57,8 @@ export async function POST(request: Request) {
         for (const invite of invites) {
             try {
                 // Enforce role assignment rules: Managers cannot invite Admins or other Managers
-                const isManager = inviterRoles.includes('Manager') && !inviterRoles.includes('Admin');
-                if (isManager && ['Admin', 'Manager', 'company_admin'].includes(invite.role)) {
+                const isManager = normalizedRoles.includes('manager') && !normalizedRoles.includes('admin') && !normalizedRoles.includes('company_admin');
+                if (isManager && ['admin', 'manager', 'company_admin'].includes(invite.role?.toLowerCase())) {
                     results.push({
                         email: invite.email,
                         status: 'failed',
@@ -65,39 +67,50 @@ export async function POST(request: Request) {
                     continue;
                 }
 
-                // 1. Invite the user via Supabase Auth Admin (sends email magic link)
-                const { data: inviteData, error: inviteError } = await supabaseAdmin.auth.admin.inviteUserByEmail(
-                    invite.email,
-                    {
-                        data: {
-                            first_name: invite.firstName,
-                            last_name: invite.lastName,
-                            full_name: `${invite.firstName} ${invite.lastName}`.trim(),
-                            invited_role: invite.role || 'Worker',
+                const companyName = (inviterMember.companies as any)?.name || 'SmartBench';
+
+                // Check if user exists
+                const { data: existingUser } = await supabaseAdmin
+                    .from('users')
+                    .select('id')
+                    .eq('email', invite.email)
+                    .maybeSingle();
+
+                if (existingUser) {
+                    // User exists: Add to company_members
+                    const { error: memberError } = await supabaseAdmin
+                        .from('company_members')
+                        .upsert({
+                            user_id: existingUser.id,
                             company_id: companyId,
-                        },
-                    }
-                );
+                            roles: [invite.role || 'Worker'],
+                            status: 'Invited'
+                        }, { onConflict: 'user_id, company_id' });
 
-                if (inviteError) {
-                    throw inviteError;
+                    if (memberError) throw memberError;
+                } else {
+                    // User does not exist: Add to company_invitations
+                    const { error: inviteError } = await supabaseAdmin
+                        .from('company_invitations')
+                        .upsert({
+                            company_id: companyId,
+                            email: invite.email,
+                            role: invite.role || 'Worker',
+                            status: 'pending',
+                            invited_by: user.id
+                        }, { onConflict: 'company_id, email' });
+
+                    if (inviteError) throw inviteError;
                 }
 
-                const newUserId = inviteData.user.id;
-
-                // 2. Create a company_members record with Invited state
-                const { error: memberError } = await supabaseAdmin
-                    .from('company_members')
-                    .insert({
-                        user_id: newUserId,
-                        company_id: companyId,
-                        roles: [invite.role || 'Worker'],
-                        status: 'Invited',
-                    });
-
-                if (memberError) {
-                    console.error('company_members insert error', memberError);
-                }
+                // 4. Send Custom SendGrid Email
+                const inviteUrl = `${process.env.NEXT_PUBLIC_SITE_URL}/login?invite_email=${encodeURIComponent(invite.email)}`;
+                await sendWorkerInvite({
+                    email: invite.email,
+                    inviteUrl,
+                    companyName,
+                    inviterName: user.user_metadata?.full_name || 'An Admin'
+                });
 
                 results.push({ email: invite.email, status: 'success' });
             } catch (err: any) {

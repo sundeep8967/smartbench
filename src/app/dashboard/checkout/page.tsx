@@ -338,7 +338,7 @@ function CheckoutContent() {
                     Your booking is now <strong>Pending</strong> while the Lending Company reviews and approves your credentials. You will be notified once they confirm.
                 </p>
                 <div className="pt-8 flex gap-4 justify-center">
-                    <Button variant="outline" onClick={() => router.push('/dashboard/marketplace')}>Browse More Workers</Button>
+                    <Button variant="outline" onClick={() => router.push('/dashboard/marketplace')}>Browse More Employees</Button>
                     <Button className="bg-blue-900 hover:bg-blue-800 text-white" onClick={() => router.push('/dashboard/bookings')}>View My Bookings</Button>
                 </div>
             </div>
@@ -408,7 +408,7 @@ function CheckoutContent() {
                                     {projects.length === 0 ? (
                                         <div className="p-3 bg-yellow-50 border border-yellow-200 rounded-md text-sm text-yellow-800 flex flex-col space-y-2">
                                             <p className="font-medium flex items-center"><AlertCircle className="w-4 h-4 mr-2" />No projects available</p>
-                                            <p className="text-xs">You must create a project before you can book workers.</p>
+                                            <p className="text-xs">You must create a project before you can book employees.</p>
                                             <Button variant="outline" size="sm" className="w-full bg-white hover:bg-yellow-100 text-yellow-900 border-yellow-300 mt-2" onClick={() => router.push('/dashboard/projects')}>
                                                 Create a Project
                                             </Button>
@@ -621,11 +621,11 @@ function CheckoutContent() {
                             {cartItems.map(item => (
                                 <div key={item.id} className="flex items-center gap-3">
                                     <div className="h-8 w-8 rounded-full bg-gray-900 text-white flex items-center justify-center font-bold text-xs border border-white shadow-sm shrink-0">
-                                        {(item as any).worker?.full_name?.charAt(0) || 'W'}
+                                        {(item as any).employee_user?.full_name?.charAt(0) || 'E'}
                                     </div>
                                     <div className="flex-grow">
-                                        <h4 className="font-bold text-gray-900 text-sm">{(item as any).worker?.full_name || 'Worker'}</h4>
-                                        <p className="text-xs text-gray-500">{(item as any).worker_profile?.trade || 'General Labor'}</p>
+                                        <h4 className="font-bold text-gray-900 text-sm">{(item as any).employee_user?.full_name || 'Employee'}</h4>
+                                        <p className="text-xs text-gray-500">{(item as any).employee_profile?.trade || 'General Labor'}</p>
                                     </div>
                                     <div className="text-right">
                                         <p className="text-sm font-medium text-gray-900">${(item.hourly_rate * 1.30).toFixed(2)}/hr</p>
@@ -637,7 +637,7 @@ function CheckoutContent() {
 
                         <div className="space-y-3 text-sm">
                             <div className="flex justify-between">
-                                <span className="text-gray-600">Total Workers</span>
+                                <span className="text-gray-600">Total Employees</span>
                                 <span className="font-medium text-gray-900">{cartItems.length}</span>
                             </div>
                             <div className="flex justify-between text-xs text-gray-500">
