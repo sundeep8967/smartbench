@@ -54,47 +54,56 @@ export default function MessagesPage() {
     const [reply, setReply] = useState("");
     const [sending, setSending] = useState(false);
     const [myCompanyId, setMyCompanyId] = useState<string>("");
-    const [showList, setShowList] = useState(true); // for mobile
+    const [showList, setShowList] = useState(true);
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const supabase = createClient();
 
-    const fetchAll = useCallback(async () => {
+    // Stable ref so Realtime callback always has latest selected without re-subscribing
+    const selectedRef = useRef<Conversation | null>(null);
+    selectedRef.current = selected;
+
+    // ─── Fetch all conversations (called once on mount + by Realtime) ──────────
+    const refresh = useCallback(async () => {
         const res = await fetch("/api/messages");
         const data = await res.json();
-        setMyCompanyId(data.my_company_id || "");
+        const myId = data.my_company_id || "";
+        setMyCompanyId(myId);
         const convs: Conversation[] = data.conversations || [];
         setConversations(convs);
         setLoading(false);
-        // Update selected conversation if open
-        if (selected) {
-            const updated = convs.find(c => c.other_company_id === selected.other_company_id);
+        // Keep selected conversation in sync without closing it
+        const currentId = selectedRef.current?.other_company_id;
+        if (currentId) {
+            const updated = convs.find(c => c.other_company_id === currentId);
             if (updated) setSelected(updated);
         }
-    }, [selected?.other_company_id]);
+    }, []); // stable — no deps
 
-    useEffect(() => {
-        fetchAll();
-    }, []);
+    // Mount: initial load
+    useEffect(() => { refresh(); }, [refresh]);
 
-    // Realtime subscription for new messages
+    // ─── Supabase Realtime — ONE subscription for the lifetime of the page ─────
     useEffect(() => {
         const channel = supabase
-            .channel("messages-realtime")
-            .on("postgres_changes", {
-                event: "INSERT",
-                schema: "public",
-                table: "direct_messages",
-            }, () => {
-                fetchAll();
-            })
+            .channel("dm-realtime", { config: { broadcast: { self: false } } })
+            .on(
+                "postgres_changes",
+                { event: "INSERT", schema: "public", table: "direct_messages" },
+                (_payload) => {
+                    // Re-fetch to get enriched data (names, grouping, etc.)
+                    refresh();
+                }
+            )
             .subscribe();
-        return () => { supabase.removeChannel(channel); };
-    }, [supabase, fetchAll]);
 
-    // Scroll to bottom on new messages
+        return () => { supabase.removeChannel(channel); };
+    }, []); // empty deps — stable forever, refresh is a stable ref
+
+    // ─── Scroll chat to bottom when messages arrive ────────────────────────────
     useEffect(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
     }, [selected?.messages?.length]);
+
 
     const openConversation = async (conv: Conversation) => {
         setSelected(conv);
@@ -138,7 +147,7 @@ export default function MessagesPage() {
                 other_company_id: selected.other_company_id,
             };
             setSelected(prev => prev ? { ...prev, messages: [...prev.messages, fake] } : prev);
-            setTimeout(fetchAll, 1000); // sync with DB
+            setTimeout(refresh, 1000); // sync with DB after optimistic insert
         }
     };
 
