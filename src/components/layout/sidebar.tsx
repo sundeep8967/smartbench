@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -20,6 +21,7 @@ import {
     X,
     ShieldAlert,
     BarChart3,
+    MessageSquare,
 } from "lucide-react";
 import { useAuth } from "@/lib/contexts/AuthContext";
 import { useSidebar } from "@/lib/contexts/SidebarContext";
@@ -42,6 +44,7 @@ const mainNav = [
     { name: "Time Sheets", href: "/dashboard/timesheets", icon: ShieldCheck },
     { name: "Financials", href: "/dashboard/financials", icon: DollarSign },
     { name: "Analytics", href: "/dashboard/analytics", icon: BarChart3 },
+    { name: "Messages", href: "/dashboard/messages", icon: MessageSquare },
     { name: "Notifications", href: "/dashboard/notifications", icon: Bell },
     { name: "Super Admin", href: "/dashboard/admin", icon: ShieldAlert },
 ];
@@ -57,6 +60,20 @@ export function Sidebar() {
     const pathname = usePathname();
     const { user, loading, logout, isSuperAdmin } = useAuth();
     const { isOpen, close } = useSidebar();
+    const [unreadMessages, setUnreadMessages] = useState(0);
+
+    useEffect(() => {
+        async function fetchUnread() {
+            try {
+                const res = await fetch("/api/messages");
+                const data = await res.json();
+                setUnreadMessages(data.total_unread || 0);
+            } catch {}
+        }
+        fetchUnread();
+        const interval = setInterval(fetchUnread, 30000); // poll every 30s
+        return () => clearInterval(interval);
+    }, []);
 
     return (
         <>
@@ -117,6 +134,11 @@ export function Sidebar() {
                                             }`}
                                     />
                                     {item.name}
+                                    {item.name === "Messages" && unreadMessages > 0 && (
+                                        <span className="ml-auto h-5 min-w-[20px] px-1 rounded-full bg-blue-600 text-white text-[10px] font-bold flex items-center justify-center">
+                                            {unreadMessages > 99 ? "99+" : unreadMessages}
+                                        </span>
+                                    )}
                                 </Link>
                             );
                         })}

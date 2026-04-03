@@ -12,7 +12,7 @@
  *   4. Sends email to Borrowing Admin with the waiver as an HTML attachment
  */
 
-import { createClient } from '@supabase/supabase-js';
+import { createAdminClient } from '@/lib/supabase/server';
 import sgMail from '@sendgrid/mail';
 
 export interface LienWaiverParams {
@@ -234,10 +234,7 @@ async function sendLienWaiverEmail(
  * All errors are non-fatal — we log them but never throw.
  */
 export async function generateAndSendLienWaiver(p: LienWaiverParams): Promise<void> {
-    const supabaseAdmin = createClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    );
+    const supabaseAdmin = await createAdminClient();
 
     try {
         // 1. Build the HTML waiver document

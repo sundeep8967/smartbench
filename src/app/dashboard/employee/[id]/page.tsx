@@ -3,160 +3,828 @@
 import { useParams, useRouter } from "next/navigation";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { BadgeCheck, MapPin, Briefcase, ChevronLeft, Loader2, Mail, Shield } from "lucide-react";
-import { useState } from "react";
-import useSWR from "swr";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import {
+    Select, SelectContent, SelectItem, SelectTrigger, SelectValue
+} from "@/components/ui/select";
+import {
+    ChevronLeft, Loader2, Camera, Shield, Star, Clock, Briefcase,
+    Trash2, Plus, FileText, X, AlertCircle, CheckCircle2
+} from "lucide-react";
+import { useState, useRef, useEffect } from "react";
+import useSWR, { mutate } from "swr";
 import { fetcher } from "@/lib/swr-fetcher";
+import { useToast } from "@/components/ui/use-toast";
+
+// ---- Types ----
+interface TradeItem { id: string; name: string; }
+interface RoleItem { id: string; name: string; trade_id: string; }
+interface SpecialtyItem { id: string; name: string; role_id: string; trade_id: string; }
+interface WorkerRoleData {
+    id: string; role_type: "primary" | "secondary";
+    years_of_experience: number; average_rating: number | null; review_count: number;
+    trade_id: string; role_id: string;
+    trades: { id: string; name: string };
+    roles: { id: string; name: string };
+    specialties: { id: string; name: string }[];
+}
+interface CertData {
+    id: string; name: string; is_system: boolean;
+    system_certification_id: string | null;
+    expiration_date: string | null; document_url: string | null;
+}
 
 export default function WorkerProfilePage() {
     const params = useParams();
     const router = useRouter();
-    const [activeTab, setActiveTab] = useState("overview");
-
+    const { toast } = useToast();
     const userId = typeof params.id === "string" ? params.id : "";
+
     const { data, isLoading, error } = useSWR(
-        userId ? `/api/employees/${userId}` : null,
-        fetcher
+        userId ? `/api/employees/${userId}` : null, fetcher
     );
+    const { data: catalogData } = useSWR("/api/admin/trades", fetcher);
 
     const employee = data?.employee;
+    const trades: TradeItem[] = catalogData?.trades?.filter((t: any) => t.is_active) || [];
+    const allRoles: RoleItem[] = catalogData?.roles?.filter((r: any) => r.is_active) || [];
+    const allSpecialties: SpecialtyItem[] = catalogData?.specialties?.filter((s: any) => s.is_active) || [];
+    const systemCerts: { id: string; name: string }[] = catalogData?.certifications?.filter((c: any) => c.is_active) || [];
+
+    // ---- UI State ----
+    const [saving, setSaving] = useState(false);
+    const [uploadingPhoto, setUploadingPhoto] = useState(false);
+    const photoInputRef = useRef<HTMLInputElement>(null);
+
+    // ---- Form State (synced from employee on load) ----
+    const [formData, setFormData] = useState({
+        firstName: "", lastName: "",
+        home_zip_code: "", max_travel_distance_miles: 50,
+        earliest_start_time: "07:00", latest_end_time: "17:00",
+        tools_equipment: "",
+    });
+    const [hourlyRate, setHourlyRate] = useState("");
+    const [longTermEligible, setLongTermEligible] = useState(false);
+    const [shiftsWorked, setShiftsWorked] = useState("");
+    const [onTimeRating, setOnTimeRating] = useState("");
+    const [overallRating, setOverallRating] = useState("");
+
+    // ---- Roles State ----
+    const [primaryRole, setPrimaryRole] = useState<{
+        id?: string; trade_id: string; role_id: string;
+        years_of_experience: number; specialty_ids: string[];
+    } | null>(null);
+    const [secondaryRoles, setSecondaryRoles] = useState<{
+        id?: string; trade_id: string; role_id: string;
+        years_of_experience: number; specialty_ids: string[];
+    }[]>([]);
+
+    // ---- Certs State ----
+    const [certifications, setCertifications] = useState<{
+        id?: string; system_certification_id: string | null;
+        custom_name: string; expiration_date: string; document_url: string;
+        isNew?: boolean;
+    }[]>([]);
+
+    // Populate form state when employee loads
+    useEffect(() => {
+        if (!employee) return;
+        const nameParts = (employee.name || "").split(" ");
+        setFormData({
+            firstName: nameParts[0] || "",
+            lastName: nameParts.slice(1).join(" ") || "",
+            home_zip_code: employee.home_zip_code || "",
+            max_travel_distance_miles: employee.max_travel_distance_miles || 50,
+            earliest_start_time: employee.earliest_start_time?.slice(0, 5) || "07:00",
+            latest_end_time: employee.latest_end_time?.slice(0, 5) || "17:00",
+            tools_equipment: employee.tools_equipment || "",
+        });
+        setHourlyRate(employee.hourly_rate ? String(employee.hourly_rate) : "");
+        setLongTermEligible(employee.long_term_eligible || false);
+        setShiftsWorked(employee.shifts_worked != null ? String(employee.shifts_worked) : "");
+        setOnTimeRating(employee.on_time_rating != null ? String(employee.on_time_rating) : "");
+        setOverallRating(employee.overall_rating != null ? String(employee.overall_rating) : "");
+
+        if (employee.primary_role) {
+            setPrimaryRole({
+                id: employee.primary_role.id,
+                trade_id: employee.primary_role.trade_id,
+                role_id: employee.primary_role.role_id,
+                years_of_experience: employee.primary_role.years_of_experience || 0,
+                specialty_ids: (employee.primary_role.specialties || []).map((s: any) => s.id),
+            });
+        }
+        if (employee.secondary_roles) {
+            setSecondaryRoles(employee.secondary_roles.map((r: WorkerRoleData) => ({
+                id: r.id,
+                trade_id: r.trade_id,
+                role_id: r.role_id,
+                years_of_experience: r.years_of_experience || 0,
+                specialty_ids: (r.specialties || []).map((s: any) => s.id),
+            })));
+        }
+        if (employee.certifications) {
+            setCertifications(employee.certifications.map((c: CertData) => ({
+                id: c.id,
+                system_certification_id: c.system_certification_id,
+                custom_name: c.name,
+                expiration_date: c.expiration_date || "",
+                document_url: c.document_url || "",
+            })));
+        }
+    }, [employee]);
 
     const getInitials = (name: string) =>
         name.split(" ").map((n: string) => n[0]).join("").toUpperCase().slice(0, 2);
 
-    if (isLoading) {
-        return (
-            <div className="flex items-center justify-center py-24">
-                <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
-                <span className="ml-3 text-gray-500">Loading profile...</span>
-            </div>
-        );
-    }
+    const rolesForTrade = (tradeId: string) => allRoles.filter(r => r.trade_id === tradeId);
+    const specialtiesForRole = (tradeId: string, roleId: string) =>
+        allSpecialties.filter(s => s.trade_id === tradeId && s.role_id === roleId);
 
-    if (error || !employee) {
-        return (
-            <div className="flex flex-col items-center justify-center py-24 gap-4">
-                <p className="text-gray-500">Employee not found.</p>
-                <Button variant="outline" onClick={() => router.back()}>Go Back</Button>
-            </div>
-        );
-    }
+    // ---- Save all sections ----
+    const handleSave = async () => {
+        setSaving(true);
+        try {
+            // 1. Save basic profile (worker_profiles table via employee edit API)
+            const profileRes = await fetch(`/api/employees/edit`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    workerId: userId,
+                    hourly_rate: parseFloat(hourlyRate) || null,
+                    long_term_eligible: longTermEligible,
+                    home_zip_code: formData.home_zip_code,
+                    max_travel_distance_miles: formData.max_travel_distance_miles,
+                    earliest_start_time: formData.earliest_start_time,
+                    latest_end_time: formData.latest_end_time,
+                    tools_equipment: formData.tools_equipment,
+                    shifts_worked: shiftsWorked === "" ? null : parseInt(shiftsWorked, 10),
+                    on_time_rating: onTimeRating === "" ? null : parseFloat(onTimeRating),
+                    overall_rating: overallRating === "" ? null : parseFloat(overallRating),
+                }),
+            });
+            if (!profileRes.ok) throw new Error((await profileRes.json()).error);
 
-    const statusColors: Record<string, string> = {
-        "Hired": "bg-green-50 text-green-600 border-green-100",
-        "Listed": "bg-blue-50 text-blue-600 border-blue-100",
-        "Invite Sent": "bg-yellow-50 text-yellow-600 border-yellow-100",
-        "Available": "bg-orange-50 text-orange-500 border-orange-100",
+            // 2. Save primary role
+            if (primaryRole && primaryRole.trade_id && primaryRole.role_id) {
+                await fetch(`/api/employees/${userId}/roles`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        action: "add",
+                        role_type: "primary",
+                        trade_id: primaryRole.trade_id,
+                        role_id: primaryRole.role_id,
+                        years_of_experience: primaryRole.years_of_experience,
+                        specialty_ids: primaryRole.specialty_ids,
+                    }),
+                });
+            }
+
+            // 3. Save secondary roles
+            for (const role of secondaryRoles) {
+                if (!role.trade_id || !role.role_id) continue;
+                await fetch(`/api/employees/${userId}/roles`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        action: role.id ? "update" : "add",
+                        worker_role_id: role.id,
+                        role_type: "secondary",
+                        trade_id: role.trade_id,
+                        role_id: role.role_id,
+                        years_of_experience: role.years_of_experience,
+                        specialty_ids: role.specialty_ids,
+                    }),
+                });
+            }
+
+            // 4. Save new certifications
+            for (const cert of certifications) {
+                if (cert.isNew) {
+                    await fetch(`/api/employees/${userId}/certifications`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            action: "add",
+                            system_certification_id: cert.system_certification_id || null,
+                            custom_name: cert.system_certification_id ? null : cert.custom_name,
+                            expiration_date: cert.expiration_date || null,
+                            document_url: cert.document_url || null,
+                        }),
+                    });
+                }
+            }
+
+            await mutate(`/api/employees/${userId}`);
+            toast({ title: "Profile Saved", description: "All changes have been saved successfully." });
+        } catch (err: any) {
+            toast({ title: "Error", description: err.message, variant: "destructive" });
+        } finally {
+            setSaving(false);
+        }
     };
 
+    const handleDeleteRole = async (roleId: string, index: number, isPrimary: boolean) => {
+        try {
+            await fetch(`/api/employees/${userId}/roles`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ action: "delete", worker_role_id: roleId }),
+            });
+            if (isPrimary) {
+                setPrimaryRole(null);
+            } else {
+                setSecondaryRoles(prev => prev.filter((_, i) => i !== index));
+            }
+            toast({ title: "Role removed" });
+        } catch {
+            toast({ title: "Error removing role", variant: "destructive" });
+        }
+    };
+
+    const handleDeleteCert = async (certId: string | undefined, index: number) => {
+        if (certId) {
+            await fetch(`/api/employees/${userId}/certifications`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ action: "delete", certification_id: certId }),
+            });
+        }
+        setCertifications(prev => prev.filter((_, i) => i !== index));
+    };
+
+    const addSecondaryRole = () => {
+        setSecondaryRoles(prev => [...prev, {
+            trade_id: "", role_id: "", years_of_experience: 0, specialty_ids: []
+        }]);
+    };
+
+    const addCertification = () => {
+        setCertifications(prev => [...prev, {
+            system_certification_id: null,
+            custom_name: "", expiration_date: "", document_url: "", isNew: true
+        }]);
+    };
+
+    // ---- Loading / Error States ----
+    if (isLoading) return (
+        <div className="flex items-center justify-center py-24">
+            <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
+            <span className="ml-3 text-gray-500">Loading profile...</span>
+        </div>
+    );
+
+    if (error || !employee) return (
+        <div className="flex flex-col items-center justify-center py-24 gap-4">
+            <p className="text-gray-500">Employee not found.</p>
+            <Button variant="outline" onClick={() => router.back()}>Go Back</Button>
+        </div>
+    );
+
+    const isAdmin = (employee.roles as string[]).some(r =>
+        ["Admin", "Manager", "SuperAdmin"].includes(r)
+    );
+
     return (
-        <div className="space-y-6 max-w-5xl mx-auto">
+        <div className="w-full flex flex-col space-y-6 pb-16">
             {/* Back Button */}
-            <button
-                onClick={() => router.back()}
-                className="flex items-center text-sm text-gray-500 hover:text-gray-900 transition-colors"
-            >
+            <button onClick={() => router.back()}
+                className="flex items-center text-sm text-gray-500 hover:text-gray-900 transition-colors">
                 <ChevronLeft size={16} className="mr-1" />
                 Back to Employees
             </button>
 
-            {/* Header Card */}
-            <Card className="p-6 md:p-8 border-gray-200 shadow-sm bg-white">
-                <div className="flex flex-col md:flex-row items-center md:items-start gap-6">
-                    {/* Avatar */}
-                    <div className="h-24 w-24 rounded-full bg-gray-900 text-white flex items-center justify-center font-bold text-3xl border-4 border-white shadow-lg shrink-0 overflow-hidden">
-                        {employee.photo_url ? (
-                            <img src={employee.photo_url} alt={employee.name} className="h-full w-full object-cover" />
-                        ) : (
-                            getInitials(employee.name)
-                        )}
+            {/* ── SECTION 1: Photo + Basic Info ── */}
+            <Card className="p-6 border-gray-200 shadow-sm bg-white">
+                <div className="flex flex-col sm:flex-row gap-6">
+                    {/* Photo Upload */}
+                    <div className="flex flex-col items-center gap-2 shrink-0">
+                        <div className="relative h-24 w-24">
+                            <div className="h-24 w-24 rounded-full bg-gray-800 text-white flex items-center justify-center font-bold text-2xl border-4 border-white shadow-lg overflow-hidden">
+                                {employee.photo_url ? (
+                                    <img src={employee.photo_url} alt={employee.name} className="h-full w-full object-cover" />
+                                ) : getInitials(employee.name)}
+                            </div>
+                            <button
+                                onClick={() => photoInputRef.current?.click()}
+                                disabled={uploadingPhoto}
+                                className="absolute bottom-0 right-0 h-7 w-7 rounded-full bg-blue-900 text-white flex items-center justify-center shadow-md hover:bg-blue-800 transition-colors"
+                            >
+                                {uploadingPhoto ? <Loader2 size={12} className="animate-spin" /> : <Camera size={12} />}
+                            </button>
+                            <input ref={photoInputRef} type="file" accept="image/*" className="hidden" />
+                        </div>
+                        <span className="text-xs text-gray-500">Upload Photo</span>
                     </div>
 
-                    {/* Info */}
-                    <div className="flex-1 text-center md:text-left space-y-2">
-                        <div className="flex flex-col md:flex-row items-center md:items-center gap-2">
-                            <h1 className="text-3xl font-bold text-gray-900">{employee.name}</h1>
-                            {employee.user_state === "Active" && (
-                                <BadgeCheck size={24} className="text-blue-500" />
-                            )}
-                        </div>
-
-                        <div className="flex flex-wrap justify-center md:justify-start gap-3 text-sm text-gray-500 mt-1">
-                            <div className="flex items-center">
-                                <Mail size={14} className="mr-1 text-gray-400" />
-                                {employee.email}
+                    {/* Name + Fields */}
+                    <div className="flex-1 space-y-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div className="space-y-1.5">
+                                <Label className="text-xs text-gray-500 uppercase tracking-wide">First Name</Label>
+                                <Input value={formData.firstName}
+                                    onChange={e => setFormData(p => ({ ...p, firstName: e.target.value }))}
+                                    className="bg-white" />
                             </div>
-                            {employee.home_zip_code && (
-                                <div className="flex items-center">
-                                    <MapPin size={14} className="mr-1 text-gray-400" />
-                                    {employee.home_zip_code}
-                                </div>
-                            )}
-                            {employee.trade && (
-                                <div className="flex items-center">
-                                    <Briefcase size={14} className="mr-1 text-gray-400" />
-                                    {employee.trade}
-                                </div>
-                            )}
+                            <div className="space-y-1.5">
+                                <Label className="text-xs text-gray-500 uppercase tracking-wide">Last Name</Label>
+                                <Input value={formData.lastName}
+                                    onChange={e => setFormData(p => ({ ...p, lastName: e.target.value }))}
+                                    className="bg-white" />
+                            </div>
                         </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div className="space-y-1.5">
+                                <Label className="text-xs text-gray-500 uppercase tracking-wide">Home Zip Code</Label>
+                                <Input value={formData.home_zip_code}
+                                    onChange={e => setFormData(p => ({ ...p, home_zip_code: e.target.value }))}
+                                    placeholder="e.g. 55401" className="bg-white" />
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label className="text-xs text-gray-500 uppercase tracking-wide">Max Travel Distance</Label>
+                                <div className="flex items-center gap-2">
+                                    <Input type="number" min={1} max={250}
+                                        value={formData.max_travel_distance_miles}
+                                        onChange={e => setFormData(p => ({ ...p, max_travel_distance_miles: parseInt(e.target.value) || 50 }))}
+                                        className="bg-white" />
+                                    <span className="text-sm text-gray-500 shrink-0">miles</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div className="space-y-1.5">
+                                <Label className="text-xs text-gray-500 uppercase tracking-wide">Earliest Start Time</Label>
+                                <Select value={formData.earliest_start_time}
+                                    onValueChange={v => setFormData(p => ({ ...p, earliest_start_time: v }))}>
+                                    <SelectTrigger className="bg-white">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {["04:00","05:00","06:00","07:00","08:00","09:00","10:00","11:00","12:00"].map(t => (
+                                            <SelectItem key={t} value={t}>
+                                                {new Date(`2000-01-01T${t}`).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label className="text-xs text-gray-500 uppercase tracking-wide">Latest End Time</Label>
+                                <Select value={formData.latest_end_time}
+                                    onValueChange={v => setFormData(p => ({ ...p, latest_end_time: v }))}>
+                                    <SelectTrigger className="bg-white">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {["13:00","14:00","15:00","16:00","17:00","18:00","19:00","20:00","21:00","22:00"].map(t => (
+                                            <SelectItem key={t} value={t}>
+                                                {new Date(`2000-01-01T${t}`).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </Card>
 
-                        {/* Status + Role badges */}
-                        <div className="flex flex-wrap justify-center md:justify-start gap-2 mt-3">
-                            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold border ${statusColors[employee.deployment_status] || statusColors["Available"]}`}>
-                                {employee.deployment_status}
-                            </span>
-                            {(employee.roles as string[]).map((role: string) => (
-                                <span key={role} className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-600 border border-gray-200">
-                                    {role === "worker" ? "Field Worker" : role.charAt(0).toUpperCase() + role.slice(1)}
-                                </span>
+            {/* ── SECTION 2: Admin-Only Controls ── */}
+            {/* ── SECTION 2: Admin-Only Controls ── */}
+            <div className="bg-[#f4f7fb] border border-blue-100 border-l-4 border-l-blue-700 rounded-xl p-6 shadow-sm flex flex-col md:flex-row gap-8">
+                {/* Left Side */}
+                <div className="flex-1 space-y-6">
+                    <div className="flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-6">
+                        <div className="flex items-center gap-1.5 mt-1">
+                            <Shield size={14} className="text-blue-700" />
+                            <span className="text-xs font-bold text-blue-700 uppercase tracking-wider">Admin-Only Controls</span>
+                        </div>
+                        <p className="text-xs font-bold text-red-500 leading-snug">
+                            This section can only be seen<br />
+                            by ADMIN or MANAGER
+                        </p>
+                    </div>
+
+                    <div className="space-y-2 max-w-[240px]">
+                        <Label className="text-[11px] text-gray-500 font-semibold uppercase tracking-wider">Hourly Rate</Label>
+                        <div className="relative">
+                            <span className="absolute left-3 top-2.5 text-blue-900 text-sm font-bold">$</span>
+                            <Input
+                                type="number" min="0.01" step="0.01"
+                                value={hourlyRate}
+                                onChange={e => setHourlyRate(e.target.value)}
+                                placeholder="45.00"
+                                className="pl-7 bg-white font-bold h-10 border-white shadow-sm text-gray-900"
+                            />
+                        </div>
+                    </div>
+
+                    <div className="flex items-center justify-between max-w-[240px] pt-2">
+                        <span className="text-xs font-bold text-gray-800">Long-Term Booking Eligible</span>
+                        <Switch checked={longTermEligible} onCheckedChange={setLongTermEligible} className="data-[state=checked]:bg-[#107c41]" />
+                    </div>
+                </div>
+
+                {/* Right Side: Metrics as Editable Cards */}
+                <div className="md:w-[420px] grid grid-cols-3 gap-3">
+                    <div className="flex flex-col items-center justify-center p-4 bg-white rounded-xl shadow-sm border border-gray-100">
+                        <Input
+                            type="number" min="0" step="1"
+                            value={shiftsWorked}
+                            onChange={e => setShiftsWorked(e.target.value)}
+                            placeholder="42"
+                            className="text-3xl font-black text-blue-600 text-center border-none p-0 h-auto w-full focus-visible:ring-0 shadow-none bg-transparent"
+                        />
+                        <span className="text-[9px] font-bold text-gray-500 uppercase tracking-wider mt-2 text-center">Shifts Worked</span>
+                    </div>
+
+                    <div className="flex flex-col items-center justify-center p-4 bg-white rounded-xl shadow-sm border border-gray-100">
+                        <div className="flex items-center justify-center w-full relative">
+                            <Input
+                                type="number" min="0" max="100" step="1"
+                                value={onTimeRating}
+                                onChange={e => setOnTimeRating(e.target.value)}
+                                placeholder="98"
+                                className="text-3xl font-black text-[#107c41] text-center border-none p-0 h-auto w-full [&::-webkit-inner-spin-button]:appearance-none focus-visible:ring-0 shadow-none bg-transparent pr-4"
+                            />
+                            <span className="text-xl font-black text-[#107c41] absolute right-[10%] top-1">%</span>
+                        </div>
+                        <span className="text-[9px] font-bold text-gray-500 uppercase tracking-wider mt-2 text-center">On-Time Rating</span>
+                    </div>
+
+                    <div className="flex flex-col items-center justify-center p-4 bg-white rounded-xl shadow-sm border border-gray-100">
+                        <div className="flex items-center justify-center w-full gap-1">
+                            <Input
+                                type="number" min="1" max="5" step="0.1"
+                                value={overallRating}
+                                onChange={e => setOverallRating(e.target.value)}
+                                placeholder="4.8"
+                                className="text-3xl font-black text-blue-900 text-center border-none p-0 h-auto w-20 [&::-webkit-inner-spin-button]:appearance-none focus-visible:ring-0 shadow-none bg-transparent"
+                            />
+                            <Star className="w-5 h-5 shrink-0 text-blue-900 fill-blue-900 pb-1" />
+                        </div>
+                        <span className="text-[9px] font-bold text-gray-500 uppercase tracking-wider mt-2 text-center">User Rating</span>
+                    </div>
+                </div>
+            </div>
+
+            {/* ── SECTION 3: Roles & Skills ── */}
+            <div className="space-y-4">
+                <h2 className="text-base font-bold text-gray-900">Roles & Skills</h2>
+
+                {/* Primary Role */}
+                <Card className="p-6 border-gray-200 shadow-sm bg-white">
+                    <div className="flex items-center justify-between mb-4">
+                        <Label className="text-xs font-bold text-gray-500 uppercase tracking-wide">Primary Role</Label>
+                    </div>
+                    <RoleEditor
+                        role={primaryRole || { trade_id: "", role_id: "", years_of_experience: 0, specialty_ids: [] }}
+                        trades={trades}
+                        rolesForTrade={rolesForTrade}
+                        specialtiesForRole={specialtiesForRole}
+                        onChange={r => setPrimaryRole(r)}
+                        onDelete={primaryRole?.id ? () => handleDeleteRole(primaryRole.id!, 0, true) : undefined}
+                        showDelete={!!primaryRole?.id}
+                    />
+                </Card>
+
+                {/* Secondary Roles */}
+                <Card className="p-6 border-gray-200 shadow-sm bg-white">
+                    <div className="flex items-center justify-between mb-4">
+                        <Label className="text-xs font-bold text-gray-500 uppercase tracking-wide">Secondary Roles</Label>
+                    </div>
+                    <div className="space-y-3">
+                        {secondaryRoles.map((role, idx) => {
+                            const tradeName = trades.find(t => t.id === role.trade_id)?.name || "";
+                            const roleName = allRoles.find(r => r.id === role.role_id)?.name || "";
+                            return (
+                                <SecondaryRoleRow
+                                    key={role.id || idx}
+                                    tradeName={tradeName}
+                                    roleName={roleName}
+                                    yearsExp={role.years_of_experience}
+                                    onDelete={() => role.id
+                                        ? handleDeleteRole(role.id, idx, false)
+                                        : setSecondaryRoles(prev => prev.filter((_, i) => i !== idx))
+                                    }
+                                    onEdit={() => {/* expand inline editor if desired */}}
+                                />
+                            );
+                        })}
+
+                        {/* New secondary role editor if empty or add clicked */}
+                        {secondaryRoles.some(r => !r.id) && secondaryRoles
+                            .filter(r => !r.id)
+                            .map((role, idx) => (
+                                <div key={`new-${idx}`} className="border border-dashed border-gray-200 rounded-lg p-4">
+                                    <RoleEditor
+                                        role={role}
+                                        trades={trades}
+                                        rolesForTrade={rolesForTrade}
+                                        specialtiesForRole={specialtiesForRole}
+                                        onChange={updated => {
+                                            setSecondaryRoles(prev => {
+                                                const newRoles = [...prev];
+                                                // find the index of this new role
+                                                const newIdx = prev.findIndex((r, i) => !r.id && i === prev.length - 1 - idx);
+                                                if (newIdx >= 0) newRoles[newIdx] = updated;
+                                                return newRoles;
+                                            });
+                                        }}
+                                        showDelete={false}
+                                    />
+                                </div>
+                            ))
+                        }
+                    </div>
+                    <button
+                        onClick={addSecondaryRole}
+                        className="mt-4 flex items-center text-sm text-blue-700 hover:text-blue-900 font-medium transition-colors"
+                    >
+                        <Plus size={16} className="mr-1" /> Add Another Role
+                    </button>
+                </Card>
+            </div>
+
+            {/* ── SECTION 4: Certifications ── */}
+            <div className="space-y-4">
+                <h2 className="text-base font-bold text-gray-900">Certifications</h2>
+                <Card className="p-6 border-gray-200 shadow-sm bg-white">
+                    <div className="space-y-3">
+                        {certifications.length === 0 && (
+                            <p className="text-sm text-gray-400 italic">No certifications added yet.</p>
+                        )}
+                        {certifications.map((cert, idx) => (
+                            <CertificationRow
+                                key={cert.id || `new-${idx}`}
+                                cert={cert}
+                                systemCerts={systemCerts}
+                                onChange={updated => setCertifications(prev => {
+                                    const next = [...prev];
+                                    next[idx] = updated;
+                                    return next;
+                                })}
+                                onDelete={() => handleDeleteCert(cert.id, idx)}
+                            />
+                        ))}
+                    </div>
+                    <button
+                        onClick={addCertification}
+                        className="mt-4 flex items-center text-sm text-blue-700 hover:text-blue-900 font-medium transition-colors"
+                    >
+                        <Plus size={16} className="mr-1" /> Add Certification
+                    </button>
+                </Card>
+            </div>
+
+            {/* ── Save Bar ── */}
+            <div className="sticky bottom-0 bg-white border-t border-gray-200 p-4 -mx-1 shadow-lg flex justify-end gap-3">
+                <Button variant="outline" onClick={() => router.back()}>Cancel</Button>
+                <Button onClick={handleSave} disabled={saving}
+                    className="bg-blue-900 hover:bg-blue-800 text-white px-8">
+                    {saving && <Loader2 size={16} className="mr-2 animate-spin" />}
+                    Save Profile
+                </Button>
+            </div>
+        </div>
+    );
+}
+
+// ──────────────────────────────────────────────
+// Sub-Components
+// ──────────────────────────────────────────────
+
+function MetricCard({ value, label, icon, highlight }: {
+    value: string | number; label: string; icon?: React.ReactNode; highlight?: boolean;
+}) {
+    return (
+        <div className="flex flex-col items-center justify-center bg-gray-50 rounded-xl p-4 border border-gray-100 text-center">
+            <span className={`text-2xl font-bold ${highlight ? "text-green-600" : "text-gray-900"}`}>{value}</span>
+            <span className="text-xs text-gray-500 mt-1">{label}</span>
+        </div>
+    );
+}
+
+function RoleEditor({ role, trades, rolesForTrade, specialtiesForRole, onChange, onDelete, showDelete }: {
+    role: { id?: string; trade_id: string; role_id: string; years_of_experience: number; specialty_ids: string[] };
+    trades: TradeItem[];
+    rolesForTrade: (tradeId: string) => RoleItem[];
+    specialtiesForRole: (tradeId: string, roleId: string) => SpecialtyItem[];
+    onChange: (r: any) => void;
+    onDelete?: () => void;
+    showDelete?: boolean;
+}) {
+    const availableRoles = rolesForTrade(role.trade_id);
+    const availableSpecialties = specialtiesForRole(role.trade_id, role.role_id);
+
+    return (
+        <div className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="space-y-1.5">
+                    <Label className="text-xs text-gray-500">Trade</Label>
+                    <Select value={role.trade_id || ""}
+                        onValueChange={v => onChange({ ...role, trade_id: v, role_id: "", specialty_ids: [] })}>
+                        <SelectTrigger className="bg-white">
+                            <SelectValue placeholder="Select trade..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {trades.map(t => (
+                                <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
                             ))}
+                        </SelectContent>
+                    </Select>
+                </div>
+                <div className="space-y-1.5">
+                    <Label className="text-xs text-gray-500">Role</Label>
+                    <Select value={role.role_id || ""} disabled={!role.trade_id}
+                        onValueChange={v => onChange({ ...role, role_id: v, specialty_ids: [] })}>
+                        <SelectTrigger className="bg-white">
+                            <SelectValue placeholder={role.trade_id ? "Select role..." : "Select trade first"} />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {availableRoles.map(r => (
+                                <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
+                <div className="space-y-1.5">
+                    <Label className="text-xs text-gray-500">Specialties</Label>
+                    {availableSpecialties.length > 0 ? (
+                        <div className="flex flex-wrap gap-1.5 border border-input rounded-md p-2 min-h-[36px] bg-white">
+                            {availableSpecialties.map(s => {
+                                const selected = role.specialty_ids.includes(s.id);
+                                return (
+                                    <button key={s.id} type="button"
+                                        onClick={() => onChange({
+                                            ...role,
+                                            specialty_ids: selected
+                                                ? role.specialty_ids.filter(id => id !== s.id)
+                                                : [...role.specialty_ids, s.id]
+                                        })}
+                                        className={`px-2 py-0.5 rounded-full text-xs font-medium border transition-colors ${selected
+                                            ? "bg-blue-900 text-white border-blue-900"
+                                            : "bg-gray-50 text-gray-600 border-gray-200 hover:border-blue-300"}`}
+                                    >
+                                        {s.name}
+                                    </button>
+                                );
+                            })}
                         </div>
+                    ) : (
+                        <div className="flex items-center gap-1 border border-input rounded-md px-3 py-2 min-h-[36px] bg-gray-50">
+                            <span className="text-xs text-gray-400">{role.role_id ? "No specialties" : "—"}</span>
+                        </div>
+                    )}
+                </div>
+            </div>
+            <div className="flex items-end gap-4">
+                <div className="space-y-1.5 w-40">
+                    <Label className="text-xs text-gray-500">Years of Experience</Label>
+                    <Input type="number" min={0} max={50}
+                        value={role.years_of_experience}
+                        onChange={e => onChange({ ...role, years_of_experience: parseInt(e.target.value) || 0 })}
+                        className="bg-white" />
+                </div>
+                {showDelete && onDelete && (
+                    <Button variant="ghost" size="sm" onClick={onDelete}
+                        className="text-red-400 hover:text-red-600 hover:bg-red-50 mb-0.5">
+                        <Trash2 size={16} className="mr-1" /> Remove
+                    </Button>
+                )}
+            </div>
+        </div>
+    );
+}
 
-                        {/* Skills */}
-                        {employee.skills?.length > 0 && (
-                            <div className="flex flex-wrap justify-center md:justify-start gap-2 mt-3">
-                                {(employee.skills as string[]).map((skill: string) => (
-                                    <span key={skill} className="px-3 py-1 bg-blue-50 text-blue-700 text-xs rounded-full font-medium border border-blue-100">
-                                        {skill}
-                                    </span>
+function SecondaryRoleRow({ tradeName, roleName, yearsExp, onDelete, onEdit }: {
+    tradeName: string; roleName: string; yearsExp: number;
+    onDelete: () => void; onEdit: () => void;
+}) {
+    return (
+        <div className="flex items-center justify-between bg-gray-50 border border-gray-200 rounded-lg px-4 py-3">
+            <div className="flex items-center gap-3">
+                <div className="h-8 w-8 rounded-full bg-blue-100 flex items-center justify-center">
+                    <Briefcase size={14} className="text-blue-700" />
+                </div>
+                <div>
+                    <p className="text-sm font-medium text-gray-900">{roleName || "(Select role)"}</p>
+                    <p className="text-xs text-gray-500">
+                        {tradeName ? `${tradeName}` : ""}
+                        {yearsExp > 0 ? ` · ${yearsExp} YRS EXP` : ""}
+                    </p>
+                </div>
+            </div>
+            <Button variant="ghost" size="sm" onClick={onDelete}
+                className="text-gray-400 hover:text-red-500 hover:bg-red-50 h-8 w-8 p-0">
+                <Trash2 size={14} />
+            </Button>
+        </div>
+    );
+}
+
+function CertificationRow({ cert, systemCerts, onChange, onDelete }: {
+    cert: { id?: string; system_certification_id: string | null; custom_name: string; expiration_date: string; document_url: string; isNew?: boolean };
+    systemCerts: { id: string; name: string }[];
+    onChange: (c: any) => void;
+    onDelete: () => void;
+}) {
+    const isExpired = cert.expiration_date && new Date(cert.expiration_date) < new Date();
+    const isExpiringSoon = cert.expiration_date && !isExpired &&
+        new Date(cert.expiration_date) < new Date(Date.now() + 60 * 24 * 60 * 60 * 1000);
+
+    return (
+        <div className="grid grid-cols-1 sm:grid-cols-[2fr_1.5fr_2fr_auto] gap-3 items-end p-3 border border-gray-100 rounded-lg bg-gray-50/50">
+            {/* Cert Name */}
+            <div className="space-y-1">
+                {cert.isNew ? (
+                    <div>
+                        <Label className="text-xs text-gray-500">Certification Name</Label>
+                        <Select
+                            value={cert.system_certification_id || "__custom__"}
+                            onValueChange={v => {
+                                if (v === "__custom__") {
+                                    onChange({ ...cert, system_certification_id: null, custom_name: "" });
+                                } else {
+                                    const sc = systemCerts.find(c => c.id === v);
+                                    onChange({ ...cert, system_certification_id: v, custom_name: sc?.name || "" });
+                                }
+                            }}
+                        >
+                            <SelectTrigger className="bg-white h-9">
+                                <SelectValue placeholder="Select or type..." />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {systemCerts.map(sc => (
+                                    <SelectItem key={sc.id} value={sc.id}>{sc.name}</SelectItem>
                                 ))}
-                            </div>
+                                <SelectItem value="__custom__">Custom...</SelectItem>
+                            </SelectContent>
+                        </Select>
+                        {cert.system_certification_id === null && (
+                            <Input
+                                placeholder="Enter certification name"
+                                value={cert.custom_name}
+                                onChange={e => onChange({ ...cert, custom_name: e.target.value })}
+                                className="bg-white mt-1.5 h-9 text-sm"
+                            />
                         )}
                     </div>
+                ) : (
+                    <div className="flex items-center gap-2">
+                        {isExpired ? (
+                            <AlertCircle size={14} className="text-red-500 shrink-0" />
+                        ) : isExpiringSoon ? (
+                            <AlertCircle size={14} className="text-amber-500 shrink-0" />
+                        ) : (
+                            <CheckCircle2 size={14} className="text-green-500 shrink-0" />
+                        )}
+                        <span className="text-sm font-medium text-gray-800">{cert.custom_name}</span>
+                    </div>
+                )}
+            </div>
 
-                    {/* Rate */}
-                    {employee.hourly_rate && (
-                        <div className="flex flex-col items-center md:items-end border-t md:border-t-0 md:border-l border-gray-100 pt-4 md:pt-0 md:pl-8 shrink-0">
-                            <span className="text-3xl font-bold text-gray-900">${Number(employee.hourly_rate).toFixed(2)}</span>
-                            <span className="text-gray-500 text-sm">/hr lending rate</span>
-                        </div>
-                    )}
-                </div>
-            </Card>
+            {/* Expiration */}
+            <div className="space-y-1">
+                <Label className="text-xs text-gray-500">Expiration Date</Label>
+                <Input type="date"
+                    value={cert.expiration_date}
+                    onChange={e => onChange({ ...cert, expiration_date: e.target.value })}
+                    className={`bg-white h-9 text-sm ${isExpired ? "border-red-300 text-red-600" : ""}`} />
+            </div>
 
-            {/* Tabs */}
-            <Card className="border-gray-200 shadow-sm overflow-hidden">
-                <div className="flex border-b border-gray-200 bg-white px-4 pt-4">
-                    {["overview"].map(tab => (
-                        <button
-                            key={tab}
-                            onClick={() => setActiveTab(tab)}
-                            className={`pb-4 px-4 text-sm font-medium border-b-2 transition-colors capitalize ${activeTab === tab ? "border-blue-900 text-blue-900" : "border-transparent text-gray-500 hover:text-gray-700"}`}
-                        >
-                            {tab}
+            {/* Document */}
+            <div className="space-y-1">
+                <Label className="text-xs text-gray-500">Document URL</Label>
+                {cert.document_url ? (
+                    <div className="flex items-center gap-2 border border-green-200 bg-green-50 rounded-md px-3 py-1.5">
+                        <FileText size={14} className="text-green-600 shrink-0" />
+                        <a href={cert.document_url} target="_blank" rel="noreferrer"
+                            className="text-xs text-green-700 truncate hover:underline">
+                            {cert.document_url.split('/').pop() || "View doc"}
+                        </a>
+                        <button onClick={() => onChange({ ...cert, document_url: "" })} className="ml-auto">
+                            <X size={12} className="text-green-600 hover:text-red-500" />
                         </button>
-                    ))}
-                </div>
+                    </div>
+                ) : (
+                    <Input
+                        placeholder="Paste PDF URL..."
+                        value={cert.document_url}
+                        onChange={e => onChange({ ...cert, document_url: e.target.value })}
+                        className="bg-white h-9 text-sm"
+                    />
+                )}
+            </div>
 
-                <div className="p-6">
-                    {activeTab === "overview" && (
-                        <div className="space-y-4">
-                            <h3 className="font-bold text-gray-900">About {employee.name}</h3>
-                            <p className="text-gray-400 italic">No additional details available.</p>
-                        </div>
-                    )}
-                </div>
-            </Card>
+            {/* Delete */}
+            <Button variant="ghost" size="sm" onClick={onDelete}
+                className="text-gray-400 hover:text-red-500 hover:bg-red-50 h-9 w-9 p-0 shrink-0">
+                <Trash2 size={15} />
+            </Button>
         </div>
     );
 }

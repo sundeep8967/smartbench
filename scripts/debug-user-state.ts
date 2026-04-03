@@ -1,13 +1,10 @@
 
-import { createClient } from '@supabase/supabase-js';
+import { createAdminClient } from '../src/lib/supabase/admin';
 import dotenv from 'dotenv';
 dotenv.config({ path: '.env.local' });
 
 // Use service role key to bypass RLS and see everything
-const supabase = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!
-);
+const supabase = createAdminClient();
 
 async function checkUser() {
     console.log('Checking status for sundeep8967@gmail.com...');

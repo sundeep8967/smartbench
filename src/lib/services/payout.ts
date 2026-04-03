@@ -1,5 +1,5 @@
 import { stripe } from '@/lib/stripe';
-import { createClient } from '@supabase/supabase-js';
+import { createAdminClient } from '@/lib/supabase/server';
 import { calculateServiceFee } from './billing';
 import { generateAndSendLienWaiver } from './lien-waiver';
 
@@ -14,10 +14,7 @@ export async function releasePayoutForTimeEntry(timeEntryId: string): Promise<{
     payoutAmountCents?: number;
     error?: string;
 }> {
-    const supabaseAdmin = createClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.SUPABASE_SERVICE_ROLE_KEY!
-    );
+    const supabaseAdmin = await createAdminClient();
 
     try {
         // 1. Fetch the time entry with booking and company info
@@ -43,7 +40,11 @@ export async function releasePayoutForTimeEntry(timeEntryId: string): Promise<{
 
         // 2. Skip if already paid out
         if (entry.payout_released) {
-            return { success: true, transferId: entry.stripe_transfer_id, payoutAmountCents: entry.payout_amount };
+            return {
+                success: true,
+                transferId: entry.stripe_transfer_id ?? undefined,
+                payoutAmountCents: entry.payout_amount ?? undefined
+            };
         }
 
         // 3. Calculate payout for THIS specific shift (hours worked × rate)
@@ -65,14 +66,15 @@ export async function releasePayoutForTimeEntry(timeEntryId: string): Promise<{
 
         // Calculate per-shift payout from total booking payout proportionally
         // For now: use the service fee calculation on the actual hours
-        // We need the hourly rate — fetch from worker_profiles
-        const { data: workerProfile } = await supabaseAdmin
-            .from('worker_profiles')
+        // We need the hourly rate — fetch from worker_rates
+        const { data: workerRate } = await supabaseAdmin
+            .from('worker_rates')
             .select('hourly_rate')
-            .eq('user_id', entry.user_id)
+            .eq('worker_id', entry.user_id)
+            .eq('company_id', booking.lender_company_id)
             .maybeSingle();
 
-        const hourlyRate = workerProfile?.hourly_rate || 0;
+        const hourlyRate = workerRate?.hourly_rate || 0;
         if (!hourlyRate) {
             return { success: false, error: 'Worker hourly rate not found — cannot calculate payout' };
         }

@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createAdminClient } from "@/lib/supabase/server";
 
 function calculateDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
-    const R = 3958.8; // Radius of earth in miles
+    const R = 3958.8;
     const dLat = (lat2 - lat1) * (Math.PI / 180);
     const dLon = (lon2 - lon1) * (Math.PI / 180);
     const a =
@@ -14,20 +14,47 @@ function calculateDistance(lat1: number, lon1: number, lat2: number, lon2: numbe
 }
 
 export async function GET(request: NextRequest) {
+    // Auth check uses session-scoped client
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
 
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
+    // Use admin (service role) client for all data reads — bypasses RLS on worker_availability
+    const db = await createAdminClient();
+
     const { searchParams } = new URL(request.url);
     const query = searchParams.get("q")?.toLowerCase() || "";
-    const trade = searchParams.get("trade") || "";
+    const tradeId = searchParams.get("trade_id") || "";
+    const roleId = searchParams.get("role_id") || "";
+    const specialtyId = searchParams.get("specialty_id") || "";
+    const certificationId = searchParams.get("certification_id") || "";
+    const longTermOnly = searchParams.get("long_term_only") === "true";
     const projectId = searchParams.get("projectId") || "";
     const shiftHoursParam = searchParams.get("shift_hours");
     const requestedShiftHours = shiftHoursParam ? parseInt(shiftHoursParam) : null;
+    const sortBy = searchParams.get("sort") || "best_match"; // best_match | top_rated | lowest_price | experience
+
+    // New date and time filters
+    const startDateSearch = searchParams.get("start_date");
+    const endDateSearch = searchParams.get("end_date");
+    const startTimeSearch = searchParams.get("start_time");
+
+    let requestedStartTimeStr: string | null = null;
+    if (startTimeSearch && startTimeSearch.includes("M")) {
+        const [time, period] = startTimeSearch.split(" ");
+        let [hours, mins] = time.split(":");
+        let h = parseInt(hours, 10);
+        if (period === "PM" && h !== 12) h += 12;
+        if (period === "AM" && h === 12) h = 0;
+        requestedStartTimeStr = `${h.toString().padStart(2, "0")}:${mins}`;
+    }
+
+    // Legacy trade string filter (backward compat)
+    const legacyTrade = searchParams.get("trade") || "";
 
     // Get user's company
-    const { data: member } = await supabase
+    const { data: member } = await db
         .from('company_members')
         .select('company_id')
         .eq('user_id', user.id)
@@ -36,9 +63,10 @@ export async function GET(request: NextRequest) {
 
     if (!member) return NextResponse.json({ error: "No active company" }, { status: 403 });
 
-    // Get all active worker availability listings (these are the workers actually listed on the marketplace)
-    // Exclude workers listed by the same company (you can't hire your own workers from the marketplace)
-    const { data: availabilityRecords } = await (supabase as any)
+    console.log('[DEBUG] member.company_id:', member.company_id);
+
+    // Get all active worker availability listings
+    const { data: availabilityRecords, error: availError } = await (db as any)
         .from('worker_availability')
         .select(`
             worker_id, 
@@ -47,60 +75,139 @@ export async function GET(request: NextRequest) {
             start_date,
             end_date,
             blocked_dates,
-            companies!inner(is_shadow_banned)
+            companies(id, name, break_policy_type, lunch_policy_type, is_shadow_banned)
         `)
         .eq('is_active', true)
-        .eq('companies.is_shadow_banned', false)
         .neq('company_id', member.company_id);
 
-    // Build maps: worker_id -> minimum_shift_length_hours & worker_id -> lender_company_id
-    const availabilityMap = new Map<string, { min_shift: number | null; company_id: string; start_date: string | null; end_date: string | null; blocked_dates: string[] | null }>(
-        (availabilityRecords || []).map((a: any) => [a.worker_id, { 
-            min_shift: a.minimum_shift_length_hours, 
-            company_id: a.company_id,
+    console.log('[DEBUG] availabilityRecords count:', availabilityRecords?.length, 'error:', availError?.message);
+    if (availabilityRecords?.length > 0) {
+        console.log('[DEBUG] sample availability:', JSON.stringify(availabilityRecords[0]));
+    }
+
+    // Filter out shadow-banned companies in JS (PostgREST dot-notation filter on joined tables causes 400)
+    const filteredAvailability = (availabilityRecords || []).filter(
+        (a: any) => a.companies?.is_shadow_banned !== true
+    );
+    console.log('[DEBUG] filteredAvailability count (after shadow ban):', filteredAvailability.length);
+
+    const availabilityMap = new Map<string, {
+        min_shift: number | null;
+        company_id: string;
+        company_name: string;
+        break_policy: string | null;
+        lunch_policy: string | null;
+        insurances: any;
+        start_date: string | null;
+        end_date: string | null;
+        blocked_dates: string[] | null;
+    }>(
+        (filteredAvailability).map((a: any) => [a.worker_id, {
+            min_shift: a.minimum_shift_length_hours,
+            company_id: a.companies?.id || a.company_id,
+            company_name: a.companies?.name || "A Partner Company",
+            break_policy: a.companies?.break_policy_type || null,
+            lunch_policy: a.companies?.lunch_policy_type || null,
+            insurances: null,
             start_date: a.start_date,
             end_date: a.end_date,
-            blocked_dates: a.blocked_dates
+            blocked_dates: a.blocked_dates,
         }])
     );
 
-    // Only worker IDs that are actively listed
     const listedWorkerIds = Array.from(availabilityMap.keys());
+    console.log('[DEBUG] listedWorkerIds:', listedWorkerIds);
+    if (listedWorkerIds.length === 0) return NextResponse.json({ workers: [] });
 
-    if (listedWorkerIds.length === 0) {
-        return NextResponse.json({ workers: [] });
-    }
-
-    // Get worker profiles — only listed workers
-    let profilesQuery = (supabase as any)
+    // Get worker profiles with new fields
+    let profilesQuery = (db as any)
         .from('worker_profiles')
         .select(`
             *,
-            user:users!inner(full_name, email, is_shadow_banned)
+            user:users(full_name, email, is_shadow_banned)
         `)
         .in('user_id', listedWorkerIds)
-        .eq('users.is_shadow_banned', false)
-        .limit(50);
+        .limit(100);
 
-    if (trade && trade !== "All") {
-        profilesQuery = profilesQuery.ilike('trade', `%${trade}%`);
+    if (longTermOnly) {
+        profilesQuery = profilesQuery.eq('long_term_eligible', true);
     }
 
-    const { data: workers, error } = await profilesQuery;
-
-    if (error) {
-        return NextResponse.json({ error: error.message }, { status: 500 });
+    // Legacy trade filter
+    if (legacyTrade && legacyTrade !== "All") {
+        profilesQuery = profilesQuery.ilike('trade', `%${legacyTrade}%`);
     }
 
-    // Get rates for workers
-    const { data: rates } = await supabase
+    const { data: workersRaw, error } = await profilesQuery;
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+    // Filter shadow-banned users in JS (PostgREST dot-notation filter causes 400)
+    const workers = (workersRaw || []).filter((w: any) => w.user?.is_shadow_banned !== true);
+
+    // Get rates
+    const { data: rates } = await db
         .from('worker_rates')
         .select('worker_id, hourly_rate, overtime_rate');
+    const ratesMap = new Map((rates || []).map((r: any) => [r.worker_id, r]));
 
-    const ratesMap = new Map((rates || []).map(r => [r.worker_id, r]));
+    // Get structured roles (with specialties) for all listed workers
+    const { data: workerRoles } = await (db as any)
+        .from('worker_roles')
+        .select(`
+            id,
+            worker_id:user_id,
+            role_type,
+            years_of_experience,
+            average_rating,
+            trade_id,
+            role_id,
+            trades(id, name),
+            roles(id, name),
+            worker_role_specialties(
+                specialties(id, name)
+            )
+        `)
+        .in('user_id', listedWorkerIds);
 
+    // Group roles by worker
+    const rolesByWorker = new Map<string, any[]>();
+    for (const r of (workerRoles || [])) {
+        const list = rolesByWorker.get(r.worker_id) || [];
+        list.push({
+            ...r,
+            specialties: (r.worker_role_specialties || []).map((s: any) => s.specialties).filter(Boolean),
+        });
+        rolesByWorker.set(r.worker_id, list);
+    }
 
-    // Filter by search query (name, trade, skills)
+    // Get certifications for all listed workers
+    const { data: workerCerts } = await (db as any)
+        .from('worker_certifications')
+        .select(`
+            id,
+            worker_id:user_id,
+            system_certification_id,
+            custom_name,
+            expiration_date,
+            document_url,
+            system_certifications(name)
+        `)
+        .in('user_id', listedWorkerIds);
+
+    const certsByWorker = new Map<string, any[]>();
+    for (const c of (workerCerts || [])) {
+        const list = certsByWorker.get(c.worker_id) || [];
+        list.push({
+            id: c.id,
+            name: c.system_certifications?.name || c.custom_name,
+            expiration_date: c.expiration_date,
+            document_url: c.document_url,
+            system_certification_id: c.system_certification_id,
+        });
+        certsByWorker.set(c.worker_id, list);
+    }
+
+    // Filter by search query
     let filteredWorkers: any[] = workers || [];
     if (query) {
         filteredWorkers = filteredWorkers.filter((w: any) => {
@@ -109,29 +216,104 @@ export async function GET(request: NextRequest) {
             const skills = Array.isArray(w.skills)
                 ? (w.skills as string[]).map((s: string) => s.toLowerCase()).join(" ")
                 : "";
-            return name.includes(query) || workerTrade.includes(query) || skills.includes(query);
+            const roles = rolesByWorker.get(w.user_id) || [];
+            const roleNames = roles.map((r: any) => (r.roles?.name || "").toLowerCase()).join(" ");
+            return name.includes(query) || workerTrade.includes(query) || skills.includes(query) || roleNames.includes(query);
         });
     }
 
-    // Exclude the current user from marketplace results
+    // Exclude self
     filteredWorkers = filteredWorkers.filter((w: any) => w.user_id !== user.id);
 
-    // KEY FILTER: exclude workers whose minimum shift length > requested shift hours
-    // e.g. if a worker requires 8-hour minimum and the borrower wants 6 hours, exclude that worker
+    // Filter by trade_id (new role-based)
+    if (tradeId) {
+        filteredWorkers = filteredWorkers.filter((w: any) => {
+            const roles = rolesByWorker.get(w.user_id) || [];
+            return roles.some((r: any) => r.trade_id === tradeId);
+        });
+    }
+
+    // Filter by role_id
+    if (roleId) {
+        filteredWorkers = filteredWorkers.filter((w: any) => {
+            const roles = rolesByWorker.get(w.user_id) || [];
+            return roles.some((r: any) => r.role_id === roleId);
+        });
+    }
+
+    // Filter by specialty_id
+    if (specialtyId) {
+        filteredWorkers = filteredWorkers.filter((w: any) => {
+            const roles = rolesByWorker.get(w.user_id) || [];
+            return roles.some((r: any) =>
+                (r.specialties || []).some((s: any) => s.id === specialtyId)
+            );
+        });
+    }
+
+    // Filter by certification
+    if (certificationId) {
+        filteredWorkers = filteredWorkers.filter((w: any) => {
+            const certs = certsByWorker.get(w.user_id) || [];
+            return certs.some((c: any) => c.system_certification_id === certificationId);
+        });
+    }
+
+    // Filter by min shift length
     if (requestedShiftHours !== null) {
         filteredWorkers = filteredWorkers.filter((w: any) => {
             const workerMin = availabilityMap.get(w.user_id)?.min_shift;
-            // If worker has no minimum set, they accept any shift length
             if (workerMin === null || workerMin === undefined) return true;
             return workerMin <= requestedShiftHours;
         });
     }
 
+    // Filter by Date Range and Start Time
+    if (startDateSearch || endDateSearch || requestedStartTimeStr) {
+        const requestedStart = startDateSearch ? new Date(startDateSearch) : null;
+        const requestedEnd = endDateSearch ? new Date(endDateSearch) : null;
+
+        filteredWorkers = filteredWorkers.filter((w: any) => {
+            const avail = availabilityMap.get(w.user_id);
+            if (!avail) return false;
+
+            // Date Range Check
+            if (requestedStart || requestedEnd) {
+                if (avail.start_date) {
+                    const availStart = new Date(avail.start_date);
+                    if (requestedEnd && availStart > requestedEnd) return false;
+                }
+                if (avail.end_date) {
+                    const availEnd = new Date(avail.end_date);
+                    if (requestedStart && availEnd < requestedStart) return false;
+                }
+
+                // Blocked Dates Check (if full range is requested)
+                if (avail.blocked_dates && avail.blocked_dates.length > 0 && requestedStart && requestedEnd) {
+                    const hasBlocked = avail.blocked_dates.some((dateStr: string) => {
+                        const d = new Date(dateStr);
+                        return d >= requestedStart && d <= requestedEnd;
+                    });
+                    if (hasBlocked) return false;
+                }
+            }
+
+            // Start Time Check
+            if (requestedStartTimeStr) {
+                const earliest = w.earliest_start_time?.slice(0, 5) || "00:00";
+                const latest = w.latest_end_time?.slice(0, 5) || "23:59";
+                if (requestedStartTimeStr < earliest || requestedStartTimeStr > latest) return false;
+            }
+
+            return true;
+        });
+    }
+
     const distanceMap = new Map<string, number>();
 
-    // Apply Project constraints if a project is selected
+    // Apply Project constraints
     if (projectId && projectId !== "All") {
-        const { data: project } = await supabase
+        const { data: project } = await db
             .from('projects')
             .select('daily_start_time, lat, lng')
             .eq('id', projectId)
@@ -139,86 +321,56 @@ export async function GET(request: NextRequest) {
 
         if (project) {
             filteredWorkers = filteredWorkers.filter((w: any) => {
-                // Time constraint
                 if (project.daily_start_time) {
                     const projectTime = project.daily_start_time.slice(0, 5);
                     const earliest = w.earliest_start_time?.slice(0, 5) || "00:00";
-                    const latest = w.latest_start_time?.slice(0, 5) || "23:59";
-
-                    if (projectTime < earliest || projectTime > latest) {
-                        return false;
-                    }
+                    const latest = w.latest_end_time?.slice(0, 5) || "23:59";
+                    if (projectTime < earliest || projectTime > latest) return false;
                 }
-
-                // Distance constraint
                 if (project.lat && project.lng && w.lat && w.lng) {
                     const distance = calculateDistance(project.lat, project.lng, w.lat, w.lng);
                     const workerRadius = w.travel_radius_miles || 50;
-
-                    if (distance > workerRadius) {
-                        return false;
-                    }
+                    if (distance > workerRadius) return false;
                     distanceMap.set(w.user_id, Math.round(distance));
                 }
-
                 return true;
             });
         }
     }
 
-    // Compute On-Time Reliability % per worker
-    // Formula (PRD Story 3.1): (clock-ins within 5 min of scheduled start) / total verified shifts * 100
-    // Gracefully returns null if time_log table not yet created (Epic 5 pending)
-    const workerIds = filteredWorkers.map(w => w.user_id);
+    // On-time % via RPC
+    const workerIds = filteredWorkers.map((w: any) => w.user_id);
     const onTimePctMap = new Map<string, number | null>();
-
     if (workerIds.length > 0) {
         try {
-            const { data: onTimeData } = await (supabase as any).rpc('get_worker_on_time_pct', {
-                worker_ids: workerIds
-            });
+            const { data: onTimeData } = await (db as any).rpc('get_worker_on_time_pct', { worker_ids: workerIds });
             if (Array.isArray(onTimeData)) {
-                for (const row of onTimeData) {
-                    onTimePctMap.set(row.worker_id, row.on_time_pct);
-                }
+                for (const row of onTimeData) onTimePctMap.set(row.worker_id, row.on_time_pct);
             }
-        } catch {
-            // time_log table not yet created — silently skip (Epic 5 pending)
-        }
+        } catch { /* RPC not yet available */ }
     }
 
-    // Compute Lender Company Metrics per company (PRD Story 3.1)
-    // Fulfillment Score = (1 - lender-cancelled / total confirmed+) * 100
-    // "Reliable Partner" badge = fulfillment > 95%
+    // Company metrics
     const lenderCompanyIds = [...new Set(
         filteredWorkers.map((w: any) => availabilityMap.get(w.user_id)?.company_id).filter(Boolean) as string[]
     )];
     const companyMetricsMap = new Map<string, { fulfillment_score: number | null; reliable_partner: boolean }>();
-
     if (lenderCompanyIds.length > 0) {
         try {
-            const { data: companyData } = await (supabase as any).rpc('get_lender_company_metrics', {
-                company_ids: lenderCompanyIds
-            });
+            const { data: companyData } = await (db as any).rpc('get_lender_company_metrics', { company_ids: lenderCompanyIds });
             if (Array.isArray(companyData)) {
                 for (const row of companyData) {
-                    companyMetricsMap.set(row.company_id, {
-                        fulfillment_score: row.fulfillment_score,
-                        reliable_partner: row.reliable_partner,
-                    });
+                    companyMetricsMap.set(row.company_id, { fulfillment_score: row.fulfillment_score, reliable_partner: row.reliable_partner });
                 }
             }
-        } catch {
-            // Silently skip if RPC unavailable
-        }
+        } catch { /* Silently skip */ }
     }
 
-    // Fetch Reviews to calculate average_rating and review_count per worker
-    const { data: reviewsData } = await (supabase as any)
+    // Reviews / ratings
+    const { data: reviewsData } = await (db as any)
         .from('worker_reviews')
         .select('worker_id, aggregate_rating')
         .in('worker_id', listedWorkerIds);
-
     const ratingsMap = new Map<string, { sum: number; count: number }>();
     if (reviewsData && Array.isArray(reviewsData)) {
         for (const row of reviewsData) {
@@ -229,30 +381,120 @@ export async function GET(request: NextRequest) {
         }
     }
 
-    // Attach rates, minimum shift length, on-time %, company metrics, and ratings to each worker
-    const workersWithRates = filteredWorkers.map((w: any) => {
+    // Build final result
+    let workersWithData = filteredWorkers.map((w: any) => {
         const rate = ratesMap.get(w.user_id);
         const avail = availabilityMap.get(w.user_id);
         const companyMetrics = companyMetricsMap.get(avail?.company_id || '') || null;
+        const roles = rolesByWorker.get(w.user_id) || [];
+        const primaryRole = roles.find((r: any) => r.role_type === "primary") || null;
+        const secondaryRoles = roles.filter((r: any) => r.role_type === "secondary");
+        const certs = certsByWorker.get(w.user_id) || [];
+        const ratingData = ratingsMap.get(w.user_id);
+        const hourlyRate = rate?.hourly_rate || 45.00;
+
+        // Use stored performance metrics if available, otherwise fall back to computed
+        const shiftsWorked = w.shifts_worked ?? 0;
+        const onTimeRating = w.on_time_rating ?? onTimePctMap.get(w.user_id) ?? null;
+        const overallRating = w.overall_rating ?? (ratingData ? ratingData.sum / ratingData.count : null);
+        const reviewCount = ratingData?.count || 0;
+
         return {
-            ...w,
-            hourly_rate: rate?.hourly_rate || 45.00,
+            // Identity (NO real company name — masked at API level)
+            id: w.id,
+            user_id: w.user_id,
+            // Only first name + last initial for privacy
+            display_name: (() => {
+                const nameParts = (w.user?.full_name || "Worker").split(" ");
+                return nameParts[0] + (nameParts[1] ? ` ${nameParts[1][0]}.` : "");
+            })(),
+            photo_url: w.photo_url,
+            home_zip_code: w.home_zip_code,
+
+            // Structured roles
+            primary_role: primaryRole ? {
+                id: primaryRole.id,
+                trade_id: primaryRole.trade_id,
+                trade_name: primaryRole.trades?.name || "",
+                role_id: primaryRole.role_id,
+                role_name: primaryRole.roles?.name || "",
+                years_of_experience: primaryRole.years_of_experience || 0,
+                average_rating: primaryRole.average_rating,
+                specialties: primaryRole.specialties || [],
+            } : null,
+            secondary_roles: secondaryRoles.map((r: any) => ({
+                id: r.id,
+                trade_name: r.trades?.name || "",
+                role_name: r.roles?.name || "",
+                years_of_experience: r.years_of_experience || 0,
+                average_rating: r.average_rating,
+            })),
+
+            // Certifications
+            certifications: certs,
+
+            // Legacy fields (keep for backward compat)
+            trade: w.trade,
+            skills: w.skills,
+            tools_equipment: w.tools_equipment,
+            languages: w.languages,
+
+            // Financials
+            hourly_rate: hourlyRate,
             overtime_rate: rate?.overtime_rate || null,
+
+            // Performance metrics
+            shifts_worked: shiftsWorked,
+            on_time_pct: onTimeRating,
+            overall_rating: overallRating ? Number(overallRating).toFixed(1) : null,
+            review_count: reviewCount,
+            long_term_eligible: w.long_term_eligible || false,
+
+            // Availability
             minimum_shift_length_hours: avail?.min_shift ?? null,
-            lender_company_id: avail?.company_id ?? null,
             start_date: avail?.start_date ?? null,
             end_date: avail?.end_date ?? null,
             blocked_dates: avail?.blocked_dates ?? null,
-            on_time_pct: onTimePctMap.get(w.user_id) ?? null,
+            distance: distanceMap.get(w.user_id) ?? null,
+
+            // Lender company — MASKED: only show after checkout/approval
+            lender_company_id: avail?.company_id ?? null,
+            // NOTE: lender_company_name is intentionally WITHHELD until booking is confirmed
+            lender_break_policy: avail?.break_policy ?? null,
+            lender_lunch_policy: avail?.lunch_policy ?? null,
+            lender_insurances: avail?.insurances ?? null,
+
+            // Company metrics
             fulfillment_score: companyMetrics?.fulfillment_score ?? null,
             reliable_partner: companyMetrics?.reliable_partner ?? false,
-            distance: distanceMap.get(w.user_id) ?? null,
-            average_rating: ratingsMap.get(w.user_id) ? (ratingsMap.get(w.user_id)!.sum / ratingsMap.get(w.user_id)!.count).toFixed(1) : null,
-            review_count: ratingsMap.get(w.user_id)?.count || 0,
         };
     });
 
-    return NextResponse.json({
-        workers: workersWithRates,
-    });
+    // Sorting
+    switch (sortBy) {
+        case "top_rated":
+            workersWithData.sort((a, b) =>
+                (Number(b.overall_rating) || 0) - (Number(a.overall_rating) || 0)
+            );
+            break;
+        case "lowest_price":
+            workersWithData.sort((a, b) => a.hourly_rate - b.hourly_rate);
+            break;
+        case "experience":
+            workersWithData.sort((a, b) =>
+                (b.primary_role?.years_of_experience || 0) - (a.primary_role?.years_of_experience || 0)
+            );
+            break;
+        case "best_match":
+        default:
+            // Best match: has primary role, higher rating, more shifts
+            workersWithData.sort((a, b) => {
+                const aScore = (a.primary_role ? 10 : 0) + (Number(a.overall_rating) || 0) * 2 + Math.min(a.shifts_worked / 10, 5);
+                const bScore = (b.primary_role ? 10 : 0) + (Number(b.overall_rating) || 0) * 2 + Math.min(b.shifts_worked / 10, 5);
+                return bScore - aScore;
+            });
+            break;
+    }
+
+    return NextResponse.json({ workers: workersWithData });
 }

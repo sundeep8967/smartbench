@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createAdminClient } from "@/lib/supabase/server";
 
 export async function POST(request: NextRequest) {
     try {
         const supabase = await createClient();
+        const adminSupabase = await createAdminClient();
         const { data: { user } } = await supabase.auth.getUser();
 
         if (!user) {
@@ -11,16 +12,31 @@ export async function POST(request: NextRequest) {
         }
 
         const body = await request.json();
-        const { workerId, minimum_shift_length_hours, hourly_rate } = body;
+        const {
+            workerId,
+            minimum_shift_length_hours,
+            hourly_rate,
+            // Profile page fields
+            long_term_eligible,
+            home_zip_code,
+            max_travel_distance_miles,
+            earliest_start_time,
+            latest_end_time,
+            tools_equipment,
+            // Performance Metrics Editor
+            shifts_worked,
+            on_time_rating,
+            overall_rating,
+        } = body;
 
-        if (!workerId || minimum_shift_length_hours === undefined || hourly_rate === undefined) {
-            return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
+        if (!workerId) {
+            return NextResponse.json({ error: "Missing workerId" }, { status: 400 });
         }
 
         // Verify the current user belongs to a company that this worker also belongs to
         const { data: companyMember } = await supabase
             .from('company_members')
-            .select('company_id')
+            .select('company_id, roles')
             .eq('user_id', user.id)
             .eq('status', 'Active')
             .maybeSingle();
@@ -40,54 +56,73 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: "Worker does not belong to your company" }, { status: 403 });
         }
 
-        // Fetch current worker availability to preserve `is_active` status
-        const { data: currentAvailability } = await supabase
-            .from('worker_availability')
-            .select('is_active')
-            .eq('worker_id', workerId)
-            .eq('company_id', companyMember.company_id)
-            .maybeSingle();
+        // Update worker_profiles with any provided fields
+        const profileUpdates: Record<string, any> = { updated_at: new Date().toISOString() };
+        if (long_term_eligible !== undefined) profileUpdates.long_term_eligible = long_term_eligible;
+        if (home_zip_code !== undefined) profileUpdates.home_zip_code = home_zip_code;
+        if (max_travel_distance_miles !== undefined) profileUpdates.max_travel_distance_miles = max_travel_distance_miles;
+        if (earliest_start_time !== undefined) profileUpdates.earliest_start_time = earliest_start_time;
+        if (latest_end_time !== undefined) profileUpdates.latest_end_time = latest_end_time;
+        if (tools_equipment !== undefined) profileUpdates.tools_equipment = tools_equipment;
+        if (shifts_worked !== undefined) profileUpdates.shifts_worked = shifts_worked;
+        if (on_time_rating !== undefined) profileUpdates.on_time_rating = on_time_rating;
+        if (overall_rating !== undefined) profileUpdates.overall_rating = overall_rating;
 
-        const isActive = currentAvailability ? currentAvailability.is_active : false;
+        if (Object.keys(profileUpdates).length > 1) {
+            const { error: profileError } = await adminSupabase
+                .from('worker_profiles')
+                .upsert({ user_id: workerId, ...profileUpdates }, { onConflict: 'user_id' });
 
-        // Upsert worker availability
-        const { error: availabilityError } = await supabase
-            .from('worker_availability')
-            .upsert({
-                worker_id: workerId,
-                company_id: companyMember.company_id,
-                availability_mode: 'active',
-                is_active: isActive,
-                minimum_shift_length_hours: minimum_shift_length_hours
-            }, {
-                onConflict: 'worker_id,company_id'
-            });
-
-        if (availabilityError) {
-            console.error("Error upserting worker availability for edit:", availabilityError);
-            return NextResponse.json({ error: "Failed to update availability" }, { status: 500 });
+            if (profileError) {
+                return NextResponse.json({ error: "Failed to update worker profile" }, { status: 500 });
+            }
         }
 
-        // Upsert worker rate
-        const { error: rateError } = await supabase
-            .from('worker_rates')
-            .upsert({
-                worker_id: workerId,
-                company_id: companyMember.company_id,
-                hourly_rate: hourly_rate
-            }, {
-                onConflict: 'worker_id,company_id'
-            });
+        // Update availability (min shift length) — only if provided
+        if (minimum_shift_length_hours !== undefined) {
+            const { data: currentAvailability } = await supabase
+                .from('worker_availability')
+                .select('is_active')
+                .eq('worker_id', workerId)
+                .eq('company_id', companyMember.company_id)
+                .maybeSingle();
 
-        if (rateError) {
-            console.error("Error upserting worker rate for edit:", rateError);
-            return NextResponse.json({ error: "Failed to save lending rate" }, { status: 500 });
+            const isActive = currentAvailability ? currentAvailability.is_active : false;
+
+            const { error: availabilityError } = await supabase
+                .from('worker_availability')
+                .upsert({
+                    worker_id: workerId,
+                    company_id: companyMember.company_id,
+                    availability_mode: 'active',
+                    is_active: isActive,
+                    minimum_shift_length_hours: minimum_shift_length_hours
+                }, { onConflict: 'worker_id,company_id' });
+
+            if (availabilityError) {
+                return NextResponse.json({ error: "Failed to update availability" }, { status: 500 });
+            }
+        }
+
+        // Update hourly rate — only if provided
+        if (hourly_rate !== undefined && hourly_rate !== null && !isNaN(Number(hourly_rate))) {
+            const { error: rateError } = await supabase
+                .from('worker_rates')
+                .upsert({
+                    worker_id: workerId,
+                    company_id: companyMember.company_id,
+                    hourly_rate: hourly_rate
+                }, { onConflict: 'worker_id,company_id' });
+
+            if (rateError) {
+                return NextResponse.json({ error: "Failed to save lending rate" }, { status: 500 });
+            }
         }
 
         return NextResponse.json({ success: true });
 
     } catch (error: any) {
-        console.error("Editing error:", error);
+        console.error("Employee edit error:", error);
         return NextResponse.json({ error: "Internal server error" }, { status: 500 });
     }
 }

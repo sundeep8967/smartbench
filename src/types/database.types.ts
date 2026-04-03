@@ -248,6 +248,7 @@ export type Database = {
           ot_rule_daily: boolean | null
           ot_rule_weekend: boolean | null
           ot_rule_weekly: boolean | null
+          recall_notice_days: number | null
           state: string | null
           strikes: number | null
           strikes_count: number | null
@@ -295,6 +296,7 @@ export type Database = {
           ot_rule_daily?: boolean | null
           ot_rule_weekend?: boolean | null
           ot_rule_weekly?: boolean | null
+          recall_notice_days?: number | null
           state?: string | null
           strikes?: number | null
           strikes_count?: number | null
@@ -342,6 +344,7 @@ export type Database = {
           ot_rule_daily?: boolean | null
           ot_rule_weekend?: boolean | null
           ot_rule_weekly?: boolean | null
+          recall_notice_days?: number | null
           state?: string | null
           strikes?: number | null
           strikes_count?: number | null
@@ -514,6 +517,68 @@ export type Database = {
           },
         ]
       }
+      direct_messages: {
+        Row: {
+          created_at: string | null
+          id: string
+          is_read: boolean | null
+          message: string
+          recipient_company_id: string
+          sender_company_id: string
+          sender_user_id: string
+          worker_id: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          is_read?: boolean | null
+          message: string
+          recipient_company_id: string
+          sender_company_id: string
+          sender_user_id: string
+          worker_id?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          is_read?: boolean | null
+          message?: string
+          recipient_company_id?: string
+          sender_company_id?: string
+          sender_user_id?: string
+          worker_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "direct_messages_recipient_company_id_fkey"
+            columns: ["recipient_company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "direct_messages_sender_company_id_fkey"
+            columns: ["sender_company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "direct_messages_sender_user_id_fkey"
+            columns: ["sender_user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "direct_messages_worker_id_fkey"
+            columns: ["worker_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       dispute_messages: {
         Row: {
           created_at: string
@@ -558,6 +623,52 @@ export type Database = {
             columns: ["time_entry_id"]
             isOneToOne: false
             referencedRelation: "time_entries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      favorites: {
+        Row: {
+          company_id: string
+          created_at: string | null
+          id: string
+          user_id: string
+          worker_id: string
+        }
+        Insert: {
+          company_id: string
+          created_at?: string | null
+          id?: string
+          user_id: string
+          worker_id: string
+        }
+        Update: {
+          company_id?: string
+          created_at?: string | null
+          id?: string
+          user_id?: string
+          worker_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "favorites_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "favorites_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "favorites_worker_id_fkey"
+            columns: ["worker_id"]
+            isOneToOne: false
+            referencedRelation: "users"
             referencedColumns: ["id"]
           },
         ]
@@ -788,6 +899,8 @@ export type Database = {
           minimum_shift_length_hours: number | null
           name: string
           project_description: string | null
+          required_attire: string | null
+          required_attire_details: string | null
           state: string | null
           timezone: string
           updated_at: string | null
@@ -808,6 +921,8 @@ export type Database = {
           minimum_shift_length_hours?: number | null
           name?: string
           project_description?: string | null
+          required_attire?: string | null
+          required_attire_details?: string | null
           state?: string | null
           timezone: string
           updated_at?: string | null
@@ -828,6 +943,8 @@ export type Database = {
           minimum_shift_length_hours?: number | null
           name?: string
           project_description?: string | null
+          required_attire?: string | null
+          required_attire_details?: string | null
           state?: string | null
           timezone?: string
           updated_at?: string | null
@@ -846,6 +963,41 @@ export type Database = {
             columns: ["jurisdiction_id"]
             isOneToOne: false
             referencedRelation: "jurisdictions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      roles: {
+        Row: {
+          created_at: string | null
+          display_order: number | null
+          id: string
+          is_active: boolean | null
+          name: string
+          trade_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          display_order?: number | null
+          id?: string
+          is_active?: boolean | null
+          name: string
+          trade_id: string
+        }
+        Update: {
+          created_at?: string | null
+          display_order?: number | null
+          id?: string
+          is_active?: boolean | null
+          name?: string
+          trade_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "roles_trade_id_fkey"
+            columns: ["trade_id"]
+            isOneToOne: false
+            referencedRelation: "trades"
             referencedColumns: ["id"]
           },
         ]
@@ -896,6 +1048,69 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      specialties: {
+        Row: {
+          created_at: string | null
+          id: string
+          is_active: boolean | null
+          name: string
+          role_id: string
+          trade_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          is_active?: boolean | null
+          name: string
+          role_id: string
+          trade_id: string
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          is_active?: boolean | null
+          name?: string
+          role_id?: string
+          trade_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "specialties_role_id_fkey"
+            columns: ["role_id"]
+            isOneToOne: false
+            referencedRelation: "roles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "specialties_trade_id_fkey"
+            columns: ["trade_id"]
+            isOneToOne: false
+            referencedRelation: "trades"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      system_certifications: {
+        Row: {
+          created_at: string | null
+          id: string
+          is_active: boolean | null
+          name: string
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          is_active?: boolean | null
+          name: string
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          is_active?: boolean | null
+          name?: string
+        }
+        Relationships: []
       }
       system_logs: {
         Row: {
@@ -1074,6 +1289,30 @@ export type Database = {
           },
         ]
       }
+      trades: {
+        Row: {
+          created_at: string | null
+          display_order: number | null
+          id: string
+          is_active: boolean | null
+          name: string
+        }
+        Insert: {
+          created_at?: string | null
+          display_order?: number | null
+          id?: string
+          is_active?: boolean | null
+          name: string
+        }
+        Update: {
+          created_at?: string | null
+          display_order?: number | null
+          id?: string
+          is_active?: boolean | null
+          name?: string
+        }
+        Relationships: []
+      }
       user_agreements: {
         Row: {
           agreement_type: string
@@ -1166,7 +1405,9 @@ export type Database = {
           firebase_uid: string | null
           full_name: string | null
           id: string
+          is_active: boolean | null
           is_banned: boolean | null
+          is_deleted: boolean | null
           is_onboarded: boolean | null
           is_shadow_banned: boolean | null
           mobile_number: string | null
@@ -1185,7 +1426,9 @@ export type Database = {
           firebase_uid?: string | null
           full_name?: string | null
           id: string
+          is_active?: boolean | null
           is_banned?: boolean | null
+          is_deleted?: boolean | null
           is_onboarded?: boolean | null
           is_shadow_banned?: boolean | null
           mobile_number?: string | null
@@ -1204,7 +1447,9 @@ export type Database = {
           firebase_uid?: string | null
           full_name?: string | null
           id?: string
+          is_active?: boolean | null
           is_banned?: boolean | null
+          is_deleted?: boolean | null
           is_onboarded?: boolean | null
           is_shadow_banned?: boolean | null
           mobile_number?: string | null
@@ -1335,6 +1580,54 @@ export type Database = {
           },
         ]
       }
+      worker_certifications: {
+        Row: {
+          created_at: string | null
+          custom_name: string | null
+          document_url: string | null
+          expiration_date: string | null
+          id: string
+          system_certification_id: string | null
+          updated_at: string | null
+          worker_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          custom_name?: string | null
+          document_url?: string | null
+          expiration_date?: string | null
+          id?: string
+          system_certification_id?: string | null
+          updated_at?: string | null
+          worker_id: string
+        }
+        Update: {
+          created_at?: string | null
+          custom_name?: string | null
+          document_url?: string | null
+          expiration_date?: string | null
+          id?: string
+          system_certification_id?: string | null
+          updated_at?: string | null
+          worker_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "worker_certifications_system_certification_id_fkey"
+            columns: ["system_certification_id"]
+            isOneToOne: false
+            referencedRelation: "system_certifications"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "worker_certifications_worker_id_fkey"
+            columns: ["worker_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       worker_profiles: {
         Row: {
           certifications: Json | null
@@ -1347,10 +1640,14 @@ export type Database = {
           id: string
           languages: Json | null
           lat: number | null
-          latest_start_time: string | null
+          latest_end_time: string | null
           lng: number | null
+          long_term_eligible: boolean | null
           max_travel_distance_miles: number | null
+          on_time_rating: number | null
+          overall_rating: number | null
           photo_url: string | null
+          shifts_worked: number | null
           skills: Json | null
           tools_equipment: string | null
           trade: string | null
@@ -1370,10 +1667,14 @@ export type Database = {
           id?: string
           languages?: Json | null
           lat?: number | null
-          latest_start_time?: string | null
+          latest_end_time?: string | null
           lng?: number | null
+          long_term_eligible?: boolean | null
           max_travel_distance_miles?: number | null
+          on_time_rating?: number | null
+          overall_rating?: number | null
           photo_url?: string | null
+          shifts_worked?: number | null
           skills?: Json | null
           tools_equipment?: string | null
           trade?: string | null
@@ -1393,10 +1694,14 @@ export type Database = {
           id?: string
           languages?: Json | null
           lat?: number | null
-          latest_start_time?: string | null
+          latest_end_time?: string | null
           lng?: number | null
+          long_term_eligible?: boolean | null
           max_travel_distance_miles?: number | null
+          on_time_rating?: number | null
+          overall_rating?: number | null
           photo_url?: string | null
+          shifts_worked?: number | null
           skills?: Json | null
           tools_equipment?: string | null
           trade?: string | null
@@ -1460,6 +1765,100 @@ export type Database = {
           },
         ]
       }
+      worker_role_specialties: {
+        Row: {
+          id: string
+          specialty_id: string
+          worker_role_id: string
+        }
+        Insert: {
+          id?: string
+          specialty_id: string
+          worker_role_id: string
+        }
+        Update: {
+          id?: string
+          specialty_id?: string
+          worker_role_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "worker_role_specialties_specialty_id_fkey"
+            columns: ["specialty_id"]
+            isOneToOne: false
+            referencedRelation: "specialties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "worker_role_specialties_worker_role_id_fkey"
+            columns: ["worker_role_id"]
+            isOneToOne: false
+            referencedRelation: "worker_roles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      worker_roles: {
+        Row: {
+          average_rating: number | null
+          created_at: string | null
+          id: string
+          review_count: number | null
+          role_id: string
+          role_type: string
+          trade_id: string
+          updated_at: string | null
+          worker_id: string
+          years_of_experience: number | null
+        }
+        Insert: {
+          average_rating?: number | null
+          created_at?: string | null
+          id?: string
+          review_count?: number | null
+          role_id: string
+          role_type: string
+          trade_id: string
+          updated_at?: string | null
+          worker_id: string
+          years_of_experience?: number | null
+        }
+        Update: {
+          average_rating?: number | null
+          created_at?: string | null
+          id?: string
+          review_count?: number | null
+          role_id?: string
+          role_type?: string
+          trade_id?: string
+          updated_at?: string | null
+          worker_id?: string
+          years_of_experience?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "worker_roles_role_id_fkey"
+            columns: ["role_id"]
+            isOneToOne: false
+            referencedRelation: "roles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "worker_roles_trade_id_fkey"
+            columns: ["trade_id"]
+            isOneToOne: false
+            referencedRelation: "trades"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "worker_roles_worker_id_fkey"
+            columns: ["worker_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       zip_codes: {
         Row: {
           city: string | null
@@ -1510,6 +1909,12 @@ export type Database = {
           total_bookings: number
         }[]
       }
+      get_my_company_ids: {
+        Args: never
+        Returns: {
+          company_id: string
+        }[]
+      }
       get_worker_on_time_pct: {
         Args: { worker_ids: string[] }
         Returns: {
@@ -1518,6 +1923,10 @@ export type Database = {
           total_shifts: number
           worker_id: string
         }[]
+      }
+      has_role: {
+        Args: { check_company_id?: string; required_roles: string[] }
+        Returns: boolean
       }
     }
     Enums: {
