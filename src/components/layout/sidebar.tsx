@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -61,6 +62,8 @@ export function Sidebar() {
     const { user, loading, logout, isSuperAdmin } = useAuth();
     const { isOpen, close } = useSidebar();
     const [unreadMessages, setUnreadMessages] = useState(0);
+    const [unreadNotifications, setUnreadNotifications] = useState(0);
+    const supabase = createClient();
 
     useEffect(() => {
         async function fetchUnread() {
@@ -74,6 +77,23 @@ export function Sidebar() {
         const interval = setInterval(fetchUnread, 30000); // poll every 30s
         return () => clearInterval(interval);
     }, []);
+
+    useEffect(() => {
+        let cancelled = false;
+        async function fetchNotifCount() {
+            const { data: { user } } = await supabase.auth.getUser();
+            if (!user || cancelled) return;
+            const { count } = await supabase
+                .from("notifications")
+                .select("*", { count: "exact", head: true })
+                .eq("user_id", user.id)
+                .eq("read", false);
+            if (!cancelled) setUnreadNotifications(count || 0);
+        }
+        fetchNotifCount();
+        const interval = setInterval(fetchNotifCount, 30000);
+        return () => { cancelled = true; clearInterval(interval); };
+    }, [supabase]);
 
     return (
         <>
@@ -137,6 +157,11 @@ export function Sidebar() {
                                     {item.name === "Messages" && unreadMessages > 0 && (
                                         <span className="ml-auto h-5 min-w-[20px] px-1 rounded-full bg-blue-600 text-white text-[10px] font-bold flex items-center justify-center">
                                             {unreadMessages > 99 ? "99+" : unreadMessages}
+                                        </span>
+                                    )}
+                                    {item.name === "Notifications" && unreadNotifications > 0 && (
+                                        <span className="ml-auto h-5 min-w-[20px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">
+                                            {unreadNotifications > 99 ? "99+" : unreadNotifications}
                                         </span>
                                     )}
                                 </Link>

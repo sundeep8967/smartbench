@@ -185,30 +185,18 @@ export default function MessagesPage() {
 
     return (
         <div className="h-[calc(100vh-5rem)] flex flex-col">
-            {/* Page header */}
-            <div className="flex items-center justify-between mb-4 shrink-0">
-                <div className="flex items-center gap-3">
-                    {/* Mobile back button */}
-                    {!showList && (
-                        <button onClick={() => setShowList(true)} className="lg:hidden p-1.5 text-gray-600 hover:bg-gray-100 rounded-lg">
-                            <ArrowLeft size={18} />
-                        </button>
-                    )}
-                    <div>
-                        <h1 className="text-xl font-bold text-gray-900 flex items-center gap-2">
-                            Messages
-                            {totalUnread > 0 && (
-                                <span className="h-5 min-w-[20px] px-1 rounded-full bg-blue-600 text-white text-[10px] font-bold flex items-center justify-center">
-                                    {totalUnread}
-                                </span>
-                            )}
-                        </h1>
-                        <p className="text-sm text-gray-500">Company inquiries</p>
-                    </div>
+            {/* Mobile back button — only needed when in a chat on small screens */}
+            {!showList && (
+                <div className="mb-2 lg:hidden shrink-0">
+                    <button onClick={() => setShowList(true)} className="flex items-center gap-1.5 text-sm text-gray-600 hover:text-gray-900 px-1 py-1 rounded-lg hover:bg-gray-100">
+                        <ArrowLeft size={16} />
+                        Back
+                    </button>
                 </div>
-            </div>
+            )}
 
             {/* Messenger layout */}
+
             <div className="flex-1 flex overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm min-h-0">
                 {/* Conversation list */}
                 <div className={`w-full lg:w-[300px] lg:flex flex-col border-r border-gray-100 shrink-0 ${showList ? "flex" : "hidden"}`}>

@@ -23,6 +23,7 @@ const routeConfig: Record<string, { section: string; page: string }> = {
   "/dashboard/projects": { section: "Projects", page: "Active" },
   "/dashboard/saved-searches": { section: "System", page: "Saved Searches" },
   "/dashboard/notifications": { section: "System", page: "Notifications" },
+  "/dashboard/messages": { section: "Messages", page: "Inbox" },
   "/dashboard/settings": { section: "System", page: "Settings" },
   "/dashboard/profile": { section: "My Profile", page: "Details" },
 };
