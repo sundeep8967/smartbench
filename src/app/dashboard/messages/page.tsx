@@ -62,6 +62,15 @@ export default function MessagesPage() {
     const selectedRef = useRef<Conversation | null>(null);
     selectedRef.current = selected;
 
+    // Request browser notification permission on first open
+    useEffect(() => {
+        if (typeof window !== "undefined" && "Notification" in window) {
+            if (Notification.permission === "default") {
+                Notification.requestPermission();
+            }
+        }
+    }, []);
+
     // ─── Fetch all conversations (called once on mount + by Realtime) ──────────
     const refresh = useCallback(async () => {
         const res = await fetch("/api/messages");
@@ -75,7 +84,20 @@ export default function MessagesPage() {
         const currentId = selectedRef.current?.other_company_id;
         if (currentId) {
             const updated = convs.find(c => c.other_company_id === currentId);
-            if (updated) setSelected(updated);
+            if (updated) {
+                setSelected(updated);
+                // Auto-mark as read if this conversation has new unread messages
+                if (updated.unread_count > 0) {
+                    fetch("/api/messages", {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ other_company_id: currentId }),
+                    });
+                    setConversations(prev => prev.map(c =>
+                        c.other_company_id === currentId ? { ...c, unread_count: 0 } : c
+                    ));
+                }
+            }
         }
     }, []); // stable — no deps
 
@@ -89,13 +111,21 @@ export default function MessagesPage() {
             .on(
                 "postgres_changes",
                 { event: "INSERT", schema: "public", table: "direct_messages" },
-                (_payload) => {
-                    // Re-fetch to get enriched data (names, grouping, etc.)
+                (payload) => {
                     refresh();
+                    // Browser push notification if message is NOT in the current open conversation
+                    const incoming = payload.new as any;
+                    const openConvId = selectedRef.current?.other_company_id;
+                    const isForMe = incoming?.recipient_company_id; // we'll check in refresh
+                    if (incoming?.sender_company_id !== openConvId && Notification.permission === "granted") {
+                        new Notification("New message on SmartBench", {
+                            body: incoming?.message?.slice(0, 80) || "You have a new message",
+                            icon: "/Logo.png",
+                        });
+                    }
                 }
             )
             .subscribe();
-
         return () => { supabase.removeChannel(channel); };
     }, []); // empty deps — stable forever, refresh is a stable ref
 

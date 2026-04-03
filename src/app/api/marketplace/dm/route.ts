@@ -26,11 +26,9 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "Message is required" }, { status: 400 });
     }
 
-    // Resolve recipient_company_id from worker if not provided directly
+    // Resolve recipient_company_id from worker_id if not provided
     let resolvedRecipientCompanyId = recipient_company_id;
-
     if (!resolvedRecipientCompanyId && worker_id) {
-        // Look up the worker's company via company_members
         const { data: workerMember } = await adminSupabase
             .from('company_members')
             .select('company_id')
@@ -41,7 +39,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (!resolvedRecipientCompanyId) {
-        return NextResponse.json({ error: "Could not determine recipient company. Please try again." }, { status: 400 });
+        return NextResponse.json({ error: "Could not determine recipient company." }, { status: 400 });
     }
 
     // Insert the message
@@ -59,24 +57,81 @@ export async function POST(request: NextRequest) {
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-    // ── Notify all admins/managers in the recipient company ──────────────────
+    // ── Notify all admins in recipient company (in-app + email) ──────────────
     const { data: recipientAdmins } = await adminSupabase
         .from('company_members')
-        .select('user_id, roles')
+        .select('user_id')
         .eq('company_id', resolvedRecipientCompanyId)
         .eq('status', 'Active');
 
     if (recipientAdmins && recipientAdmins.length > 0) {
+        // In-app notifications
         const notificationRows = recipientAdmins.map((admin: any) => ({
             user_id: admin.user_id,
-            title: `New Inquiry from ${senderCompanyName}`,
+            title: `New message from ${senderCompanyName}`,
             message: message.length > 100 ? message.slice(0, 100) + "…" : message,
             type: "info",
             read: false,
             action_url: "/dashboard/messages",
         }));
-
         await adminSupabase.from('notifications').insert(notificationRows);
+
+        // Fetch email addresses for all recipient admins
+        const recipientUserIds = recipientAdmins.map((a: any) => a.user_id);
+        const { data: recipientUsers } = await adminSupabase
+            .from('users')
+            .select('id, email, full_name')
+            .in('id', recipientUserIds);
+
+        // Send email via SendGrid (fire-and-forget, don't block response)
+        if (recipientUsers && recipientUsers.length > 0) {
+            const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://smartbench.app";
+            const emailPromises = recipientUsers.map((recipient: any) =>
+                fetch("https://api.sendgrid.com/v3/mail/send", {
+                    method: "POST",
+                    headers: {
+                        "Authorization": `Bearer ${process.env.SENDGRID_API_KEY}`,
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({
+                        personalizations: [{
+                            to: [{ email: recipient.email, name: recipient.full_name || "" }],
+                        }],
+                        from: { email: process.env.SENDGRID_FROM_EMAIL || "support@smartbench.app", name: "SmartBench" },
+                        subject: `New message from ${senderCompanyName} on SmartBench`,
+                        content: [{
+                            type: "text/html",
+                            value: `
+                                <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; background: #f9fafb; border-radius: 8px;">
+                                    <div style="background: #1e3a5f; padding: 20px 24px; border-radius: 8px 8px 0 0;">
+                                        <h1 style="color: white; margin: 0; font-size: 20px;">SmartBench</h1>
+                                    </div>
+                                    <div style="background: white; padding: 24px; border-radius: 0 0 8px 8px; border: 1px solid #e5e7eb;">
+                                        <p style="color: #374151; font-size: 15px; margin: 0 0 16px;">
+                                            Hi ${recipient.full_name || "there"},
+                                        </p>
+                                        <p style="color: #374151; font-size: 15px; margin: 0 0 16px;">
+                                            You have a new message from <strong>${senderCompanyName}</strong>:
+                                        </p>
+                                        <div style="background: #f3f4f6; border-left: 4px solid #1e3a5f; padding: 16px; border-radius: 4px; margin: 0 0 24px;">
+                                            <p style="color: #111827; margin: 0; font-size: 15px; line-height: 1.6;">${message}</p>
+                                        </div>
+                                        <a href="${siteUrl}/dashboard/messages" style="display: inline-block; background: #1e3a5f; color: white; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: 600; font-size: 14px;">
+                                            View Message →
+                                        </a>
+                                        <p style="color: #9ca3af; font-size: 12px; margin: 24px 0 0;">
+                                            This notification was sent from SmartBench. You can manage your notification settings in your dashboard.
+                                        </p>
+                                    </div>
+                                </div>
+                            `,
+                        }],
+                    }),
+                }).catch(err => console.error("SendGrid error:", err))
+            );
+            // Don't await — fire and forget so response is fast
+            Promise.all(emailPromises);
+        }
     }
 
     return NextResponse.json({ success: true, dm });
