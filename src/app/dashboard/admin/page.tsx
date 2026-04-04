@@ -16,6 +16,8 @@ import { SystemMonitoring } from "@/components/admin/system-monitoring";
 import { WednesdayControlCenter } from "@/components/admin/wednesday-control-center";
 import { DisputeManagement } from "@/components/admin/dispute-management";
 import { DataRetention } from "@/components/admin/data-retention";
+import { TradesManagement } from "@/components/admin/trades-management";
+import { Layers } from "lucide-react";
 
 function StatCard({
     title, value, sub, icon: Icon, color,
@@ -101,6 +103,7 @@ export default function SuperAdminPage() {
                     <TabsTrigger value="disputes">Evidence View</TabsTrigger>
                     <TabsTrigger value="wednesday">Wednesday Rule</TabsTrigger>
                     <TabsTrigger value="retention">Data Retention</TabsTrigger>
+                    <TabsTrigger value="catalog"><Layers size={13} className="mr-1" />Catalog</TabsTrigger>
                 </TabsList>
 
                 <TabsContent value="overview" className="space-y-8">
@@ -280,6 +283,16 @@ export default function SuperAdminPage() {
 
                 <TabsContent value="retention">
                     <DataRetention />
+                </TabsContent>
+
+                <TabsContent value="catalog">
+                    <div className="space-y-4">
+                        <div>
+                            <h2 className="text-lg font-bold text-gray-900">Trade Catalog Management</h2>
+                            <p className="text-sm text-gray-500 mt-1">Manage all trades, roles, specialties, and system certifications available on SmartBench.</p>
+                        </div>
+                        <TradesManagement />
+                    </div>
                 </TabsContent>
             </Tabs>
         </div>

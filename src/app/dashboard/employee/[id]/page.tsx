@@ -733,6 +733,27 @@ function CertificationRow({ cert, systemCerts, onChange, onDelete }: {
     onDelete: () => void;
 }) {
     const isExpired = cert.expiration_date && new Date(cert.expiration_date) < new Date();
+    const [uploading, setUploading] = useState(false);
+    const fileRef = useRef<HTMLInputElement>(null);
+
+    const handleFileUpload = async (file: File) => {
+        setUploading(true);
+        try {
+            const formData = new FormData();
+            formData.append("file", file);
+            const res = await fetch("/api/upload/certification", {
+                method: "POST",
+                body: formData,
+            });
+            if (!res.ok) throw new Error((await res.json()).error || "Upload failed");
+            const { url } = await res.json();
+            onChange({ ...cert, document_url: url });
+        } catch (e: any) {
+            alert(e.message);
+        } finally {
+            setUploading(false);
+        }
+    };
     const isExpiringSoon = cert.expiration_date && !isExpired &&
         new Date(cert.expiration_date) < new Date(Date.now() + 60 * 24 * 60 * 60 * 1000);
 
@@ -796,27 +817,42 @@ function CertificationRow({ cert, systemCerts, onChange, onDelete }: {
                     className={`bg-white h-9 text-sm ${isExpired ? "border-red-300 text-red-600" : ""}`} />
             </div>
 
-            {/* Document */}
+            {/* Document Upload */}
             <div className="space-y-1">
-                <Label className="text-xs text-gray-500">Document URL</Label>
+                <Label className="text-xs text-gray-500">Certification Document</Label>
                 {cert.document_url ? (
                     <div className="flex items-center gap-2 border border-green-200 bg-green-50 rounded-md px-3 py-1.5">
                         <FileText size={14} className="text-green-600 shrink-0" />
                         <a href={cert.document_url} target="_blank" rel="noreferrer"
-                            className="text-xs text-green-700 truncate hover:underline">
-                            {cert.document_url.split('/').pop() || "View doc"}
+                            className="text-xs text-green-700 truncate hover:underline flex-1">
+                            {cert.document_url.split('/').pop()?.split('?')[0] || "View document"}
                         </a>
-                        <button onClick={() => onChange({ ...cert, document_url: "" })} className="ml-auto">
+                        <button onClick={() => onChange({ ...cert, document_url: "" })} className="ml-auto shrink-0">
                             <X size={12} className="text-green-600 hover:text-red-500" />
                         </button>
                     </div>
                 ) : (
-                    <Input
-                        placeholder="Paste PDF URL..."
-                        value={cert.document_url}
-                        onChange={e => onChange({ ...cert, document_url: e.target.value })}
-                        className="bg-white h-9 text-sm"
-                    />
+                    <div className="flex gap-2">
+                        <input
+                            ref={fileRef}
+                            type="file"
+                            accept="application/pdf,image/*"
+                            className="hidden"
+                            onChange={e => { const f = e.target.files?.[0]; if (f) handleFileUpload(f); }}
+                        />
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-9 flex-1 border-dashed border-gray-300 text-gray-500 hover:border-blue-400 hover:text-blue-600"
+                            onClick={() => fileRef.current?.click()}
+                            disabled={uploading}
+                        >
+                            {uploading
+                                ? <><Loader2 size={13} className="mr-1.5 animate-spin" />Uploading...</>
+                                : <><FileText size={13} className="mr-1.5" />Upload PDF / Image</>}
+                        </Button>
+                    </div>
                 )}
             </div>
 

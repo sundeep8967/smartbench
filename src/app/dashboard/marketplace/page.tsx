@@ -13,7 +13,7 @@ import {
     Select, SelectContent, SelectItem, SelectTrigger, SelectValue
 } from "@/components/ui/select";
 import {
-    Search, BadgeCheck, Loader2, Users, Bookmark, Clock, Star,
+    Search, BadgeCheck, Loader2, Users, Bookmark, Clock, Star, Filter,
     LayoutGrid, List, X, ChevronRight, Heart, MessageSquare,
     Shield, MapPin, Briefcase, Save, ArrowUpDown, CheckCircle2,
     AlertCircle, FileText, Zap, Building2, Calendar
@@ -142,6 +142,7 @@ export default function MarketplacePage() {
     const [employeeToBook, setEmployeeToBook] = useState<WorkerData | null>(null);
     const [bookingStartDate, setBookingStartDate] = useState<Date>(new Date());
     const [bookingEndDate, setBookingEndDate] = useState<Date>(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000));
+    const [bookingMode, setBookingMode] = useState<"short" | "long">("short");
 
     // Save search
     const [isSaveModalOpen, setIsSaveModalOpen] = useState(false);
@@ -260,7 +261,8 @@ export default function MarketplacePage() {
                     employee_id: employeeToBook.user_id,
                     hourly_rate: employeeToBook.hourly_rate,
                     start_date: bookingStartDate.toISOString(),
-                    end_date: bookingEndDate.toISOString(),
+                    end_date: bookingMode === "long" ? null : bookingEndDate.toISOString(),
+                    booking_type: bookingMode === "long" ? "Long-Term" : "Short-Term",
                 }),
             });
             if (!res.ok) throw new Error((await res.json()).error || "Failed to add to cart");
@@ -369,26 +371,64 @@ export default function MarketplacePage() {
 
             {/* Booking Modal */}
             {employeeToBook && (
-                <Dialog open={!!employeeToBook} onOpenChange={open => !open && setEmployeeToBook(null)}>
+                <Dialog open={!!employeeToBook} onOpenChange={open => { if (!open) { setEmployeeToBook(null); setBookingMode("short"); } }}>
                     <DialogContent className="sm:max-w-[440px]">
                         <DialogHeader>
-                            <DialogTitle>Select Booking Dates</DialogTitle>
-                            <DialogDescription>Choose the start and end dates for booking {employeeToBook.display_name}.</DialogDescription>
+                            <DialogTitle>Add to Cart — {employeeToBook.display_name}</DialogTitle>
+                            <DialogDescription>Select your booking type and dates.</DialogDescription>
                         </DialogHeader>
                         <div className="space-y-4 py-2">
-                            <div className="grid grid-cols-2 gap-4">
-                                <div className="space-y-2">
-                                    <Label>Start Date</Label>
-                                    <DatePicker value={bookingStartDate} onChange={(d) => d && setBookingStartDate(d)} />
-                                </div>
+                            {/* Booking type toggle */}
+                            <div className="grid grid-cols-2 gap-2">
+                                <button
+                                    onClick={() => setBookingMode("short")}
+                                    className={`py-2.5 px-3 rounded-lg border text-sm font-semibold transition-all ${
+                                        bookingMode === "short"
+                                            ? "bg-[#0a2558] text-white border-[#0a2558]"
+                                            : "bg-white text-gray-600 border-gray-200 hover:border-gray-300"
+                                    }`}
+                                >
+                                    📅 Short-Term
+                                    <p className="text-[10px] font-normal mt-0.5 opacity-75">Specific start &amp; end dates</p>
+                                </button>
+                                <button
+                                    onClick={() => setBookingMode("long")}
+                                    disabled={!employeeToBook.long_term_eligible}
+                                    className={`py-2.5 px-3 rounded-lg border text-sm font-semibold transition-all ${
+                                        bookingMode === "long"
+                                            ? "bg-green-700 text-white border-green-700"
+                                            : employeeToBook.long_term_eligible
+                                                ? "bg-white text-gray-600 border-gray-200 hover:border-gray-300"
+                                                : "bg-gray-50 text-gray-300 border-gray-100 cursor-not-allowed"
+                                    }`}
+                                >
+                                    🔄 Long-Term
+                                    <p className="text-[10px] font-normal mt-0.5 opacity-75">
+                                        {employeeToBook.long_term_eligible ? "Open-ended, recall-based" : "Not eligible"}
+                                    </p>
+                                </button>
+                            </div>
+
+                            <div className="space-y-2">
+                                <Label>Start Date</Label>
+                                <DatePicker value={bookingStartDate} onChange={(d) => d && setBookingStartDate(d)} />
+                            </div>
+
+                            {bookingMode === "short" && (
                                 <div className="space-y-2">
                                     <Label>End Date</Label>
                                     <DatePicker value={bookingEndDate} onChange={(d) => d && setBookingEndDate(d)} />
                                 </div>
-                            </div>
+                            )}
+
+                            {bookingMode === "long" && (
+                                <div className="p-3 bg-green-50 border border-green-200 rounded-lg text-xs text-green-800">
+                                    <strong>Long-Term Booking:</strong> No end date required. The lending company will provide recall notice when the assignment ends.
+                                </div>
+                            )}
                         </div>
                         <DialogFooter>
-                            <Button variant="outline" onClick={() => setEmployeeToBook(null)}>Cancel</Button>
+                            <Button variant="outline" onClick={() => { setEmployeeToBook(null); setBookingMode("short"); }}>Cancel</Button>
                             <Button onClick={confirmAddToCart} disabled={!!addingToCart} className="bg-blue-900 hover:bg-blue-800">
                                 {addingToCart ? <><Loader2 size={14} className="mr-2 animate-spin" />Adding...</> : "Add to Cart"}
                             </Button>
@@ -427,43 +467,58 @@ export default function MarketplacePage() {
             </div>
 
             {activeTab === "search" ? (
-                <>
-                    {/* ── Filter Bar (2 rows) ── */}
-                    <div className="p-5 rounded-2xl bg-[#f4f7fb] space-y-4 mb-6 mt-4">
-                        {/* Row 1 */}
-                        <div className="flex flex-wrap gap-4 items-end">
+                <div className="flex flex-col lg:flex-row gap-8 mt-4 items-start">
+                    {/* ── Filter Sidebar ── */}
+                    <div className="w-full lg:w-[280px] shrink-0">
+                        <div className="bg-[#f4f7fb] rounded-2xl p-5 sticky top-6 space-y-5">
+                            <div>
+                                <h3 className="font-bold text-gray-900 flex items-center gap-2 mb-4">
+                                    <Filter size={16} /> Filters
+                                </h3>
+                            </div>
+                            
                             {/* Project Zip Code */}
-                            <div className="flex-[1.5] min-w-[200px] space-y-1.5">
+                            <div className="space-y-1.5">
                                 <Label className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Project Zip Code</Label>
-                                <Select value={selectedProjectId} onValueChange={setSelectedProjectId}>
-                                    <SelectTrigger className="h-10 bg-white border-0 shadow-sm text-gray-700 rounded-lg">
-                                        <div className="flex items-center gap-2">
-                                            <MapPin size={16} className="text-gray-400" />
-                                            <SelectValue placeholder="Select Project" />
-                                        </div>
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="All">All Projects</SelectItem>
-                                        {companyProjects.map((p: any) => (
-                                            <SelectItem key={p.id} value={p.id}>
-                                                {p.zip ? `${p.zip} (${p.name})` : p.name}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
+                                <div className="space-y-2">
+                                    <div className="bg-white rounded-lg shadow-sm h-10 flex items-center px-3 gap-2">
+                                        <MapPin size={16} className="text-gray-400 shrink-0" />
+                                        <input
+                                            type="text"
+                                            placeholder="Enter zip..."
+                                            className="flex-1 text-sm bg-transparent outline-none text-gray-700 min-w-0"
+                                            onChange={e => {
+                                                if (!e.target.value) setSelectedProjectId("All");
+                                            }}
+                                        />
+                                    </div>
+                                    <Select value={selectedProjectId} onValueChange={setSelectedProjectId}>
+                                        <SelectTrigger className="h-10 bg-white border-0 shadow-sm text-gray-700 rounded-lg w-full">
+                                            <SelectValue placeholder="Or select project" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="All">All Projects</SelectItem>
+                                            {companyProjects.map((p: any) => (
+                                                <SelectItem key={p.id} value={p.id}>
+                                                    {p.zip ? `${p.zip} (${p.name})` : p.name}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
                             </div>
                             
                             {/* DATE RANGE */}
-                            <div className="flex-[2] min-w-[300px] space-y-1.5">
+                            <div className="space-y-1.5">
                                 <Label className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Date Range</Label>
-                                <div className="flex items-center gap-2">
-                                   <div className="flex-1 bg-white rounded-lg shadow-sm h-10 flex items-center px-3 gap-2 overflow-hidden">
+                                <div className="flex flex-col gap-2">
+                                   <div className="bg-white rounded-lg shadow-sm h-10 flex items-center px-3 gap-2 overflow-hidden">
                                        <Calendar size={16} className="text-gray-400 shrink-0" />
                                        <div className="flex-1 overflow-hidden [&_.border]:!border-0 w-full [&_button]:!shadow-none [&_button]:h-auto [&_button]:p-0 [&_button]:w-full text-sm">
                                            <DatePicker value={filterStartDate} onChange={setFilterStartDate} />
                                        </div>
                                    </div>
-                                   <div className="flex-1 bg-white rounded-lg shadow-sm h-10 flex items-center px-3 gap-2 overflow-hidden">
+                                   <div className="bg-white rounded-lg shadow-sm h-10 flex items-center px-3 gap-2 overflow-hidden">
                                        <Calendar size={16} className="text-gray-400 shrink-0" />
                                        <div className="flex-1 overflow-hidden [&_.border]:!border-0 w-full [&_button]:!shadow-none [&_button]:h-auto [&_button]:p-0 [&_button]:w-full text-sm">
                                            <DatePicker value={filterEndDate} onChange={setFilterEndDate} />
@@ -473,11 +528,11 @@ export default function MarketplacePage() {
                             </div>
                             
                             {/* SHIFT DETAILS */}
-                            <div className="flex-[1.5] min-w-[200px] space-y-1.5">
+                            <div className="space-y-1.5">
                                 <Label className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Shift Details</Label>
                                 <div className="flex items-center gap-2">
                                      <Select value={startTime} onValueChange={setStartTime}>
-                                         <SelectTrigger className="h-10 bg-white border-0 shadow-sm text-gray-700 flex-1 rounded-lg">
+                                         <SelectTrigger className="h-10 bg-white border-0 shadow-sm text-gray-700 flex-1 rounded-lg min-w-0">
                                              <SelectValue placeholder="Time" />
                                          </SelectTrigger>
                                          <SelectContent>
@@ -488,7 +543,7 @@ export default function MarketplacePage() {
                                          </SelectContent>
                                      </Select>
                                      <Select value={shiftHours} onValueChange={setShiftHours}>
-                                         <SelectTrigger className="h-10 bg-white border-0 shadow-sm text-gray-700 flex-1 rounded-lg">
+                                         <SelectTrigger className="h-10 bg-white border-0 shadow-sm text-gray-700 flex-1 rounded-lg min-w-0">
                                              <SelectValue placeholder="Hours" />
                                          </SelectTrigger>
                                          <SelectContent>
@@ -499,14 +554,12 @@ export default function MarketplacePage() {
                                      </Select>
                                 </div>
                             </div>
-                        </div>
 
-                        {/* Row 2 */}
-                        <div className="flex flex-wrap gap-4 items-end">
-                            <div className="flex-[1.2] min-w-[150px] space-y-1.5">
+                            {/* Trade */}
+                            <div className="space-y-1.5">
                                 <Label className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Trade</Label>
                                 <Select value={selectedTradeId} onValueChange={setSelectedTradeId}>
-                                    <SelectTrigger className="h-10 bg-white border-0 shadow-sm text-gray-700 rounded-lg">
+                                    <SelectTrigger className="h-10 bg-white border-0 shadow-sm text-gray-700 rounded-lg w-full">
                                         <SelectValue placeholder="All Trades" />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -517,10 +570,12 @@ export default function MarketplacePage() {
                                     </SelectContent>
                                 </Select>
                             </div>
-                            <div className="flex-[1.2] min-w-[150px] space-y-1.5">
+                            
+                            {/* Role */}
+                            <div className="space-y-1.5">
                                 <Label className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Role</Label>
                                 <Select value={selectedRoleId} onValueChange={setSelectedRoleId} disabled={filteredRoles.length === 0}>
-                                    <SelectTrigger className="h-10 bg-white border-0 shadow-sm text-gray-700 rounded-lg">
+                                    <SelectTrigger className="h-10 bg-white border-0 shadow-sm text-gray-700 rounded-lg w-full">
                                         <SelectValue placeholder="All Roles" />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -531,10 +586,12 @@ export default function MarketplacePage() {
                                     </SelectContent>
                                 </Select>
                             </div>
-                            <div className="flex-[1.2] min-w-[150px] space-y-1.5">
+                            
+                            {/* Specialty */}
+                            <div className="space-y-1.5">
                                 <Label className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Specialty</Label>
                                 <Select value={selectedSpecialtyId} onValueChange={setSelectedSpecialtyId} disabled={filteredSpecialties.length === 0}>
-                                    <SelectTrigger className="h-10 bg-white border-0 shadow-sm text-gray-700 rounded-lg">
+                                    <SelectTrigger className="h-10 bg-white border-0 shadow-sm text-gray-700 rounded-lg w-full">
                                         <SelectValue placeholder="All Specialties" />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -545,10 +602,12 @@ export default function MarketplacePage() {
                                     </SelectContent>
                                 </Select>
                             </div>
-                            <div className="flex-[1.2] min-w-[150px] space-y-1.5">
+                            
+                            {/* Certifications */}
+                            <div className="space-y-1.5">
                                 <Label className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Certifications</Label>
                                 <Select value={selectedCertId} onValueChange={setSelectedCertId}>
-                                    <SelectTrigger className="h-10 bg-white border-0 shadow-sm text-gray-700 rounded-lg">
+                                    <SelectTrigger className="h-10 bg-white border-0 shadow-sm text-gray-700 rounded-lg w-full">
                                         <SelectValue placeholder="Any" />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -559,17 +618,25 @@ export default function MarketplacePage() {
                                     </SelectContent>
                                 </Select>
                             </div>
-                            <Button
-                                onClick={() => {}}
-                                className="h-10 px-8 bg-[#0a2558] hover:bg-[#081d45] text-white font-semibold rounded-lg shrink-0 shadow-sm"
-                            >
-                                Search
-                            </Button>
+                            
+                            {/* Long-Term Only toggle */}
+                            <div className="flex items-center gap-2 h-10 px-4 bg-white rounded-lg shadow-sm border-0 w-full mt-2">
+                                <input
+                                    type="checkbox"
+                                    id="lt-only"
+                                    checked={longTermOnly}
+                                    onChange={e => setLongTermOnly(e.target.checked)}
+                                    className="h-4 w-4 accent-[#0a2558] cursor-pointer shrink-0"
+                                />
+                                <label htmlFor="lt-only" className="text-sm font-semibold text-gray-700 cursor-pointer flex-1">Long-Term Only</label>
+                            </div>
                         </div>
                     </div>
 
-                    {/* ── Results Header ── */}
-                    <div className="flex items-center justify-between mt-8 mb-6">
+                    {/* ── Results Area ── */}
+                    <div className="flex-1 min-w-0">
+                        {/* ── Results Header ── */}
+                        <div className="flex flex-wrap items-center justify-between mb-6 gap-4">
                         <div>
                             {isLoading ? (
                                 <h2 className="text-[22px] font-bold text-[#0a2558] tracking-tight">
@@ -614,7 +681,7 @@ export default function MarketplacePage() {
                             {/* Save search */}
                             <Dialog open={isSaveModalOpen} onOpenChange={setIsSaveModalOpen}>
                                 <DialogTrigger asChild>
-                                    <Button variant="outline" size="sm" className="hidden border-gray-200 text-gray-600 h-9">
+                                    <Button variant="outline" size="sm" className="border-gray-200 text-gray-600 h-9">
                                         <Save size={14} className="mr-2" /> Save Search
                                     </Button>
                                 </DialogTrigger>
@@ -673,7 +740,7 @@ export default function MarketplacePage() {
 
                     {/* ── Card View ── */}
                     {!isLoading && workers.length > 0 && view === "card" && (
-                        <div className="grid gap-5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+                        <div className="grid gap-5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
                             {workers.map(worker => (
                                 <WorkerCard
                                     key={worker.user_id}
@@ -710,7 +777,7 @@ export default function MarketplacePage() {
                                         {workers.map(worker => (
                                             <tr key={worker.user_id}
                                                 className="hover:bg-blue-50/30 cursor-pointer transition-colors"
-                                                onClick={() => setSelectedWorker(worker)}>
+                                                onClick={() => router.push(`/dashboard/marketplace/worker/${worker.user_id}`)}>
                                                 <td className="px-5 py-3">
                                                     <div className="flex items-center gap-3">
                                                         <Avatar photoUrl={worker.photo_url} name={worker.display_name} size="sm" />
@@ -762,7 +829,8 @@ export default function MarketplacePage() {
                             </div>
                         </Card>
                     )}
-                </>
+                    </div>
+                </div>
             ) : (
                 /* ── Saved Searches Tab ── */
                 <div className="space-y-3">
@@ -865,10 +933,10 @@ function WorkerCard({ worker, isFav, isInCart, isAdding, onOpen, onFavorite, onD
                 <p className="text-[13px] text-gray-500">
                     {allOtherSkills.length > 0 ? (
                         <>
-                            {allOtherSkills.slice(0, 4).join(", ")}
-                            {allOtherSkills.length > 4 && (
+                            {allOtherSkills.slice(0, 2).join(", ")}
+                            {allOtherSkills.length > 2 && (
                                 <span className="text-[#0a2558] ml-1 font-semibold cursor-pointer py-0.5 underline decoration-dotted" onClick={e => { e.stopPropagation(); onViewProfile(e); }}>
-                                    +{allOtherSkills.length - 4} more
+                                    +{allOtherSkills.length - 2} more
                                 </span>
                             )}
                         </>
@@ -1081,7 +1149,8 @@ function WorkerDrawer({ worker, isFav, isInCart, onClose, onFavorite, onDm, onAd
                             <p className="text-xs text-gray-400 uppercase tracking-widest mb-1">Lending Company</p>
                             <div className="flex items-center justify-between mb-4">
                                 <p className="text-xl font-bold flex items-center gap-2">
-                                    <Building2 size={18} className="text-gray-400" /> A Verified Partner
+                                    <Building2 size={18} className="text-gray-400" />
+                                    <span style={{filter:'blur(5px)', userSelect:'none', cursor:'default'}} title="Company name revealed at checkout">Verified Company</span>
                                 </p>
                                 <div className="h-10 w-10 rounded-xl bg-gray-800 flex items-center justify-center">
                                     <Building2 size={16} className="text-gray-400" />

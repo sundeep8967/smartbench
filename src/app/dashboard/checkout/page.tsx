@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
     CheckCircle2, ChevronLeft, Loader2, AlertCircle, AlertTriangle,
-    Briefcase, Calendar, ShieldCheck, FileText, ExternalLink, ShieldAlert, CreditCard
+    Briefcase, Calendar, ShieldCheck, FileText, ExternalLink, ShieldAlert, CreditCard, Building2
 } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import { CartItem } from "@/types";
@@ -154,7 +154,7 @@ function LenderInsuranceReview({
 function CheckoutContent() {
     const router = useRouter();
     const { toast } = useToast();
-    const [step, setStep] = useState(1); // 1=Details, 2=Terms, 3=Insurance Review, 4=Payment, 5=Success
+    const [step, setStep] = useState(1); // 1=Details, 2=Terms, 3=Insurance, 3.5=Credentials, 4=Payment, 5=Success
     const [loading, setLoading] = useState(true);
     const [processing, setProcessing] = useState(false);
     const [cartItems, setCartItems] = useState<CartItem[]>([]);
@@ -169,6 +169,9 @@ function CheckoutContent() {
     const [insuranceLoading, setInsuranceLoading] = useState(false);
     const [insuranceApproved, setInsuranceApproved] = useState(false);
     const [checkoutError, setCheckoutError] = useState<string | null>(null);
+
+    // Credentials review state
+    const [credsApproved, setCredsApproved] = useState(false);
 
     // Payment method state
     const [savedPaymentMethods, setSavedPaymentMethods] = useState<any[]>([]);
@@ -272,9 +275,17 @@ function CheckoutContent() {
         setStep(3);
     };
 
-    const proceedToPayment = () => {
+    const proceedToCredentials = () => {
         if (!insuranceApproved) {
             toast({ title: "Approval Required", description: "You must review and approve the Lender's insurance before proceeding.", variant: "destructive" });
+            return;
+        }
+        setStep(3.5);
+    };
+
+    const proceedToPayment = () => {
+        if (!credsApproved) {
+            toast({ title: "Approval Required", description: "You must review and acknowledge worker credentials before proceeding.", variant: "destructive" });
             return;
         }
         setStep(4);
@@ -361,13 +372,22 @@ function CheckoutContent() {
     const steps = [
         { num: 1, label: "Project" },
         { num: 2, label: "Terms" },
-        { num: 3, label: "Review Insurance" },
+        { num: 3, label: "Insurance" },
+        { num: 3.5, label: "Credentials" },
         { num: 4, label: "Payment" },
     ];
 
     return (
         <div className="max-w-4xl mx-auto space-y-6">
-            <button onClick={() => step > 1 ? setStep(step - 1) : router.back()} className="flex items-center text-sm text-gray-500 hover:text-gray-900 transition-colors">
+            <button 
+                onClick={() => {
+                    if (step === 4) setStep(3.5);
+                    else if (step === 3.5) setStep(3);
+                    else if (step > 1) setStep(step - 1);
+                    else router.back();
+                }} 
+                className="flex items-center text-sm text-gray-500 hover:text-gray-900 transition-colors"
+            >
                 <ChevronLeft size={16} className="mr-1" /> {step > 1 ? "Back" : "Cancel & Return"}
             </button>
 
@@ -497,8 +517,90 @@ function CheckoutContent() {
                             <div className="mt-6 flex justify-end">
                                 <Button
                                     className="bg-blue-900 hover:bg-blue-800 text-white"
-                                    onClick={proceedToPayment}
+                                    onClick={proceedToCredentials}
                                     disabled={!insuranceApproved || insuranceLoading}
+                                >
+                                    Next: Verify Worker Credentials →
+                                </Button>
+                            </div>
+                        </Card>
+                    )}
+
+                    {/* ── STEP 3.5: Worker Credentials ── */}
+                    {step === 3.5 && (
+                        <Card className="p-6 border-gray-200 shadow-sm">
+                            <h2 className="text-lg font-bold text-gray-900 mb-1 flex items-center">
+                                <span className="h-6 w-6 rounded-full bg-blue-100 text-blue-900 flex items-center justify-center text-xs mr-2">4</span>
+                                Worker Credentials &amp; Company
+                            </h2>
+                            <p className="text-xs text-gray-400 mb-5 ml-8">Review certifications and confirm the lending company before payment.</p>
+
+                            <div className="space-y-5">
+                                {cartItems.map((item: any) => {
+                                    const name = item.employee_user?.full_name || "Worker";
+                                    const certs = item.employee_profile?.certifications || [];
+                                    const companyName = item.lender_company?.name || "Verified Partner";
+                                    return (
+                                        <div key={item.id} className="border border-gray-200 rounded-xl overflow-hidden">
+                                            <div className="bg-gray-50 px-4 py-3 border-b border-gray-100 flex items-center justify-between">
+                                                <div className="flex items-center gap-2">
+                                                    <div className="h-8 w-8 rounded-full bg-gray-800 text-white flex items-center justify-center text-xs font-bold">
+                                                        {name.charAt(0)}
+                                                    </div>
+                                                    <div>
+                                                        <p className="font-bold text-gray-900 text-sm">{name}</p>
+                                                        <p className="text-xs text-gray-500 flex items-center gap-1">
+                                                            <Building2 size={10} /> {companyName}
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                                <span className="text-[10px] font-bold uppercase tracking-wide bg-green-100 text-green-700 px-2 py-0.5 rounded">Company Revealed</span>
+                                            </div>
+                                            <div className="p-4">
+                                                {certs.length === 0 ? (
+                                                    <p className="text-sm text-gray-400">No certifications on file.</p>
+                                                ) : (
+                                                    <div className="space-y-2">
+                                                        <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Certifications</p>
+                                                        {certs.map((cert: any, idx: number) => (
+                                                            <div key={idx} className="flex items-center justify-between py-1.5 border-b border-gray-50 last:border-0">
+                                                                <div className="flex items-center gap-2">
+                                                                    <ShieldCheck size={13} className="text-blue-500 shrink-0" />
+                                                                    <span className="text-sm text-gray-800">{cert.name || cert.custom_name}</span>
+                                                                </div>
+                                                                {cert.document_url && (
+                                                                    <a href={cert.document_url} target="_blank" rel="noopener noreferrer"
+                                                                        className="text-xs text-blue-600 hover:underline flex items-center gap-1">
+                                                                        <ExternalLink size={11} /> View PDF
+                                                                    </a>
+                                                                )}
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+
+                                <div className="flex items-start gap-3 p-4 bg-blue-50 rounded-lg border border-blue-200">
+                                    <Checkbox
+                                        id="creds-ok"
+                                        checked={credsApproved}
+                                        onCheckedChange={v => setCredsApproved(v as boolean)}
+                                        className="mt-0.5"
+                                    />
+                                    <label htmlFor="creds-ok" className="text-sm text-blue-900 font-medium cursor-pointer leading-snug">
+                                        I confirm I have reviewed the worker certifications and the lending company above.
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div className="mt-6 flex justify-end">
+                                <Button
+                                    className="bg-blue-900 hover:bg-blue-800 text-white"
+                                    onClick={proceedToPayment}
+                                    disabled={!credsApproved}
                                 >
                                     Next: Payment →
                                 </Button>
