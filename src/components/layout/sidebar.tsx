@@ -135,9 +135,10 @@ export function Sidebar() {
                             if (item.name === "Super Admin" && !isSuperAdmin) {
                                 return null;
                             }
-                            const isActive = item.href === "/dashboard" 
-                                ? pathname === "/dashboard" 
-                                : pathname.startsWith(item.href);
+                            const isActive = item.href === "/dashboard"
+                                ? pathname === "/dashboard"
+                                : pathname.startsWith(item.href) ||
+                                  (item.name === "Employees" && pathname.startsWith("/dashboard/employee"));
                             return (
                                 <Link
                                     key={item.name}
