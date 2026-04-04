@@ -1154,9 +1154,10 @@ function WorkerDrawer({ worker, isFav, isInCart, onClose, onFavorite, onDm, onAd
                         <div className="bg-gray-900 rounded-2xl p-5 text-white">
                             <p className="text-xs text-gray-400 uppercase tracking-widest mb-1">Lending Company</p>
                             <div className="flex items-center justify-between mb-4">
-                                <p className="text-xl font-bold flex items-center gap-2">
-                                    <Building2 size={18} className="text-gray-400" />
-                                    <span style={{filter:'blur(5px)', userSelect:'none', cursor:'default'}} title="Company name revealed at checkout">Verified Company</span>
+                                <p className="text-xl font-bold flex items-center gap-2 flex-wrap">
+                                    <Building2 size={18} className="text-gray-400 shrink-0" />
+                                    <span style={{filter:'blur(6px)', userSelect:'none', pointerEvents:'none'}} title="Company name revealed at checkout">Verified Company</span>
+                                    <span className="text-[10px] font-normal text-gray-400 bg-gray-800 px-2 py-0.5 rounded-full normal-case tracking-normal" style={{filter:'none'}}>🔒 Revealed at checkout</span>
                                 </p>
                                 <div className="h-10 w-10 rounded-xl bg-gray-800 flex items-center justify-center">
                                     <Building2 size={16} className="text-gray-400" />

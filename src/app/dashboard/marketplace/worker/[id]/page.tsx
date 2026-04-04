@@ -251,8 +251,17 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
                     <div className="flex justify-between items-start mb-[4px]">
                         <div>
                             <div className="text-[10px] text-slate-400 uppercase tracking-[0.8px] mb-[4px]">Lending Company</div>
-                            <div className="text-[20px] font-semibold text-white blur-sm select-none pointer-events-none">
-                                {worker.company_name || 'Apex Construction'}
+                            <div className="flex items-center gap-2 text-[20px] font-semibold text-white">
+                                <span
+                                    style={{ filter: 'blur(6px)', userSelect: 'none', pointerEvents: 'none' }}
+                                    title="Company name revealed at checkout"
+                                    aria-label="Company name hidden until checkout"
+                                >
+                                    Verified Company
+                                </span>
+                                <span className="text-[10px] font-normal text-slate-400 bg-slate-800 px-2 py-0.5 rounded-full ml-1 normal-case tracking-normal" style={{filter:'none'}}>
+                                    🔒 Revealed at checkout
+                                </span>
                             </div>
                         </div>
                         <div className="w-[36px] h-[36px] bg-slate-800 rounded-lg flex items-center justify-center shrink-0">
