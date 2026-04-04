@@ -2,15 +2,17 @@
 
 import { useEffect, useState, use } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, MessageSquare, Heart, Shield, CheckCircle2, Building2, Loader2, Calendar } from "lucide-react";
+import { ChevronLeft, MessageSquare, Heart, Shield, CheckCircle2, Building2, Loader2, Calendar, BadgeCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/use-toast";
 import { ToastAction } from "@/components/ui/toast";
+import { useCart } from "@/lib/contexts/CartContext";
 
 export default function PublicWorkerProfilePage({ params }: { params: Promise<{ id: string }> }) {
     const router = useRouter();
     const { toast } = useToast();
     const { id: workerId } = use(params);
+    const { cartItems, refreshCart } = useCart();
     const [worker, setWorker] = useState<any>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [isAdding, setIsAdding] = useState(false);
@@ -34,6 +36,8 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
                 }),
             });
             if (!res.ok) throw new Error((await res.json()).error || "Failed to add to cart");
+            
+            await refreshCart();
             
             toast({ 
                 title: "Added to cart", 
@@ -78,6 +82,7 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
     if (!worker) return null;
 
     const initials = worker.display_name.split(" ").map((n: string) => n[0]).join("").substring(0, 2).toUpperCase();
+    const isInCart = cartItems.some(item => item.employee_id === worker.user_id);
     const otherSkills = [...(worker.secondary_roles || [])];
     const primitiveSkills = [...(worker.skills || [])];
     if (worker.other_skills && worker.other_skills.trim() !== "") {
@@ -138,15 +143,23 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
                         </div>
                         <Button 
                             onClick={handleAddToCart}
-                            disabled={isAdding}
-                            className="bg-slate-900 hover:bg-slate-800 text-white rounded-lg px-[18px] py-[10px] text-[14px] font-medium flex items-center gap-[8px] transition-colors whitespace-nowrap h-auto">
-                            {isAdding ? <Loader2 size={16} className="shrink-0 animate-spin" /> : (
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 shrink-0">
-                                    <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/>
-                                    <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
-                                </svg>
+                            disabled={isAdding || isInCart}
+                            className={`rounded-lg px-[18px] py-[10px] text-[14px] font-medium flex items-center gap-[8px] transition-colors whitespace-nowrap h-auto ${
+                                isInCart 
+                                    ? "bg-green-600 hover:bg-green-700 text-white" 
+                                    : "bg-slate-900 hover:bg-slate-800 text-white"
+                            }`}>
+                            {isAdding ? <Loader2 size={16} className="shrink-0 animate-spin" /> : isInCart ? (
+                                <><BadgeCheck size={16} className="shrink-0" /> Already in Cart</>
+                            ) : (
+                                <>
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 shrink-0">
+                                        <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/>
+                                        <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+                                    </svg>
+                                    Add to Cart
+                                </>
                             )}
-                            Add to Cart
                         </Button>
                     </div>
                 </div>

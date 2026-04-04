@@ -107,6 +107,18 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
 
+    // Check for existing duplicate to prevent "Same person two times in cart"
+    const { data: existing } = await supabase
+        .from('cart_items')
+        .select('id')
+        .eq('borrower_company_id', member.company_id)
+        .eq('worker_id', employee_id)
+        .maybeSingle();
+
+    if (existing) {
+        return NextResponse.json({ error: "Employee is already in cart" }, { status: 409 });
+    }
+
     // Insert
     const { data, error } = await supabase
         .from('cart_items')

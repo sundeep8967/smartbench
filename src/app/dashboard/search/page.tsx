@@ -8,8 +8,9 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/use-toast";
 import { ToastAction } from "@/components/ui/toast";
-import { Search, MapPin, Briefcase } from "lucide-react";
+import { Search, MapPin, Briefcase, BadgeCheck } from "lucide-react";
 import Link from "next/link";
+import { useCart } from "@/lib/contexts/CartContext";
 
 interface Worker {
     id: string; // Worker Profile ID
@@ -29,6 +30,7 @@ export default function WorkerSearchPage() {
     const projectId = searchParams.get('projectId');
     const router = useRouter();
     const { toast } = useToast();
+    const { cartItems, refreshCart } = useCart();
 
     const [workers, setWorkers] = useState<Worker[]>([]);
     const [loading, setLoading] = useState(true);
@@ -76,6 +78,7 @@ export default function WorkerSearchPage() {
                 description: "Worker added to cart.",
                 action: <ToastAction altText="Go to cart" onClick={() => router.push('/dashboard/cart')}>Go to cart</ToastAction>
             });
+            await refreshCart();
             if (projectId) {
                 // Optional: Redirect back or stay to add more
             }
@@ -115,7 +118,9 @@ export default function WorkerSearchPage() {
                 <div>Loading workers...</div>
             ) : (
                 <div className="grid gap-6" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }}>
-                    {workers.map((worker) => (
+                    {workers.map((worker) => {
+                        const isInCart = cartItems.some(item => item.employee_id === worker.user_id);
+                        return (
                         <Card key={worker.id} className="overflow-hidden">
                             <CardHeader className="bg-muted/50 pb-4">
                                 <div className="flex justify-between items-start">
@@ -155,13 +160,23 @@ export default function WorkerSearchPage() {
                                 <Button
                                     className="w-full"
                                     onClick={() => handleAddToCart(worker)}
-                                    disabled={!!addingToCart}
+                                    disabled={!!addingToCart || isInCart}
+                                    variant={isInCart ? "outline" : "default"}
                                 >
-                                    {addingToCart === worker.id ? "Adding..." : "Add to Cart"}
+                                    {addingToCart === worker.id ? (
+                                        "Adding..."
+                                    ) : isInCart ? (
+                                        <span className="flex items-center gap-1.5 text-green-600 font-semibold">
+                                            <BadgeCheck size={16} /> Already in Cart
+                                        </span>
+                                    ) : (
+                                        "Add to Cart"
+                                    )}
                                 </Button>
                             </CardFooter>
                         </Card>
-                    ))}
+                        );
+                    })}
                 </div>
             )}
         </div>
