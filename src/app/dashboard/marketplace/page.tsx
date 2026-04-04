@@ -21,6 +21,7 @@ import {
 import { useCart } from "@/lib/contexts/CartContext";
 import { useAuth } from "@/lib/contexts/AuthContext";
 import { useToast } from "@/components/ui/use-toast";
+import { ToastAction } from "@/components/ui/toast";
 import {
     Dialog, DialogContent, DialogDescription,
     DialogFooter, DialogHeader, DialogTitle, DialogTrigger
@@ -267,7 +268,12 @@ export default function MarketplacePage() {
             });
             if (!res.ok) throw new Error((await res.json()).error || "Failed to add to cart");
             await refreshCart();
-            toast({ title: "Added to cart", description: `${employeeToBook.display_name} has been added to your cart.`, variant: "success" });
+            toast({ 
+                title: "Added to cart", 
+                description: `${employeeToBook.display_name} has been added to your cart.`, 
+                variant: "success",
+                action: <ToastAction altText="Go to cart" onClick={() => router.push('/dashboard/cart')}>Go to cart</ToastAction>
+            });
             setEmployeeToBook(null);
         } catch (f) {
             toast({ title: "Error", description: f instanceof Error ? f.message : "Could not add to cart", variant: "destructive" });

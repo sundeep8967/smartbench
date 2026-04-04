@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/use-toast";
+import { ToastAction } from "@/components/ui/toast";
 import { Search, MapPin, Briefcase } from "lucide-react";
 import Link from "next/link";
 
@@ -70,7 +71,11 @@ export default function WorkerSearchPage() {
                 throw new Error(error.error);
             }
 
-            toast({ title: "Success", description: "Worker added to cart." });
+            toast({ 
+                title: "Success", 
+                description: "Worker added to cart.",
+                action: <ToastAction altText="Go to cart" onClick={() => router.push('/dashboard/cart')}>Go to cart</ToastAction>
+            });
             if (projectId) {
                 // Optional: Redirect back or stay to add more
             }

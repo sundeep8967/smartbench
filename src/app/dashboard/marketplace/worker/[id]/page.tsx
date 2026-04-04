@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ChevronLeft, MessageSquare, Heart, Shield, CheckCircle2, Building2, Loader2, Calendar } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/use-toast";
+import { ToastAction } from "@/components/ui/toast";
 
 export default function PublicWorkerProfilePage({ params }: { params: Promise<{ id: string }> }) {
     const router = useRouter();
@@ -34,8 +35,12 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
             });
             if (!res.ok) throw new Error((await res.json()).error || "Failed to add to cart");
             
-            toast({ title: "Added to cart", description: `${worker.display_name} has been added to your cart!` });
-            router.push('/dashboard/cart');
+            toast({ 
+                title: "Added to cart", 
+                description: `${worker.display_name} has been added to your cart!`,
+                action: <ToastAction altText="Go to cart" onClick={() => router.push('/dashboard/cart')}>Go to cart</ToastAction>
+            });
+
         } catch (error: any) {
              toast({ title: "Error", description: error.message, variant: "destructive" });
         } finally {
