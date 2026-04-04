@@ -234,18 +234,19 @@ export default function EmployeesPage() {
                                     <span className="text-gray-500">Role</span>
                                     <span className="text-gray-600">{Array.isArray(employee.roles) ? employee.roles.join(", ") : "—"}</span>
                                 </div>
-                                <div className="flex justify-between items-center pt-4 border-t mt-4">
-                                    <div className="flex flex-col gap-1 items-start">
-                                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${employee.deployment_status === "Hired"
-                                            ? "bg-green-50 text-green-600 border border-green-100"
-                                            : employee.deployment_status === "Listed"
-                                                ? "bg-blue-50 text-blue-600 border border-blue-100"
-                                                : employee.deployment_status === "Invite Sent"
-                                                    ? "bg-yellow-50 text-yellow-600 border border-yellow-100"
-                                                    : "bg-orange-50 text-orange-500 border border-orange-100"
-                                            }`}>{employee.deployment_status}</span>
-                                    </div>
-                                    <div className="flex items-center space-x-2">
+                                <div className="pt-4 border-t mt-4 space-y-3">
+                                    {/* Status Badge */}
+                                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${employee.deployment_status === "Hired"
+                                        ? "bg-green-50 text-green-600 border border-green-100"
+                                        : employee.deployment_status === "Listed"
+                                            ? "bg-blue-50 text-blue-600 border border-blue-100"
+                                            : employee.deployment_status === "Invite Sent"
+                                                ? "bg-yellow-50 text-yellow-600 border border-yellow-100"
+                                                : "bg-orange-50 text-orange-500 border border-orange-100"
+                                        }`}>{employee.deployment_status}</span>
+
+                                    {/* Action Buttons */}
+                                    <div className="flex flex-wrap items-center gap-2">
                                         {employee.deployment_status === "Available" && !employee.is_invitation && (
                                             <ListEmployeeDialog
                                                 employeeId={employee.user_id}
