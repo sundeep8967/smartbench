@@ -82,6 +82,13 @@ type SavedSearch = {
 const getInitials = (name: string) =>
     name.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2);
 
+const formatPrivacyName = (name: string) => {
+    if (!name) return "";
+    const parts = name.trim().split(" ");
+    if (parts.length <= 1) return name;
+    return `${parts[0]} ${parts[parts.length - 1][0]}.`;
+};
+
 const formatRate = (rate: number) => `$${(rate * 1.30).toFixed(0)}`;
 
 function OnTimeBadge({ pct }: { pct: number | null }) {
@@ -571,44 +578,49 @@ export default function MarketplacePage() {
                             <div className="space-y-1.5">
                                 <Label className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Date Range</Label>
                                 <div className="flex flex-col gap-2">
-                                   <div className="bg-white rounded-lg shadow-sm h-10 flex items-center px-3 gap-2 overflow-hidden">
-                                       <Calendar size={16} className="text-gray-400 shrink-0" />
-                                       <div className="flex-1 overflow-hidden [&_.border]:!border-0 w-full [&_button]:!shadow-none [&_button]:h-auto [&_button]:p-0 [&_button]:w-full text-sm">
-                                           <DatePicker value={filterStartDate} onChange={setFilterStartDate} />
-                                       </div>
-                                   </div>
-                                   <div className="bg-white rounded-lg shadow-sm h-10 flex items-center px-3 gap-2 overflow-hidden">
-                                       <Calendar size={16} className="text-gray-400 shrink-0" />
-                                       <div className="flex-1 overflow-hidden [&_.border]:!border-0 w-full [&_button]:!shadow-none [&_button]:h-auto [&_button]:p-0 [&_button]:w-full text-sm">
-                                           <DatePicker value={filterEndDate} onChange={setFilterEndDate} />
-                                       </div>
-                                   </div>
+                                    <DatePicker 
+                                        placeholder="Start Date" 
+                                        value={filterStartDate} 
+                                        onChange={setFilterStartDate} 
+                                        className="h-10 bg-white border-gray-200 rounded-lg text-sm shadow-sm"
+                                    />
+                                    <DatePicker 
+                                        placeholder="End Date" 
+                                        value={filterEndDate} 
+                                        onChange={setFilterEndDate} 
+                                        className="h-10 bg-white border-gray-200 rounded-lg text-sm shadow-sm"
+                                    />
                                 </div>
                             </div>
                             
                             {/* SHIFT DETAILS */}
                             <div className="space-y-1.5">
                                 <Label className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Shift Details</Label>
-                                <div className="flex items-center gap-2">
+                                <div className="flex flex-col gap-2">
                                      <Select value={startTime} onValueChange={setStartTime}>
-                                         <SelectTrigger className="h-10 bg-white border-0 shadow-sm text-gray-700 flex-1 rounded-lg min-w-0">
-                                             <SelectValue placeholder="Time" />
+                                         <SelectTrigger className="h-10 bg-white border-gray-200 shadow-sm text-gray-700 w-full rounded-lg">
+                                             <SelectValue placeholder="Start Time" />
                                          </SelectTrigger>
                                          <SelectContent>
-                                             <SelectItem value="Any">Anything</SelectItem>
+                                             <SelectItem value="Any">Start Time</SelectItem>
                                              <SelectItem value="7:00 AM">7:00 AM</SelectItem>
                                              <SelectItem value="8:00 AM">8:00 AM</SelectItem>
                                              <SelectItem value="9:00 AM">9:00 AM</SelectItem>
                                          </SelectContent>
                                      </Select>
                                      <Select value={shiftHours} onValueChange={setShiftHours}>
-                                         <SelectTrigger className="h-10 bg-white border-0 shadow-sm text-gray-700 flex-1 rounded-lg min-w-0">
-                                             <SelectValue placeholder="Hours" />
+                                         <SelectTrigger className="h-10 bg-white border-gray-200 shadow-sm text-gray-700 w-full rounded-lg">
+                                             <SelectValue placeholder="Shift Length" />
                                          </SelectTrigger>
                                          <SelectContent>
-                                             <SelectItem value="Any">Anything</SelectItem>
+                                             <SelectItem value="Any">Shift Length</SelectItem>
+                                             <SelectItem value="2">2 hours</SelectItem>
+                                             <SelectItem value="3">3 hours</SelectItem>
+                                             <SelectItem value="4">4 hours</SelectItem>
+                                             <SelectItem value="5">5 hours</SelectItem>
+                                             <SelectItem value="6">6 hours</SelectItem>
+                                             <SelectItem value="7">7 hours</SelectItem>
                                              <SelectItem value="8">8 hours</SelectItem>
-                                             <SelectItem value="10">10 hours</SelectItem>
                                          </SelectContent>
                                      </Select>
                                 </div>
@@ -868,7 +880,7 @@ export default function MarketplacePage() {
                                                     <div className="flex items-center gap-3">
                                                         <Avatar photoUrl={worker.photo_url} name={worker.display_name} size="sm" />
                                                         <div>
-                                                            <p className="font-bold text-gray-900">{worker.display_name}</p>
+                                                            <p className="font-bold text-gray-900">{formatPrivacyName(worker.display_name)}</p>
                                                             {worker.long_term_eligible && (
                                                                 <span className="text-xs text-green-700 font-semibold">Long-Term Eligible</span>
                                                             )}
@@ -988,7 +1000,7 @@ function WorkerCard({ worker, isFav, isInCart, isAdding, onOpen, onFavorite, onD
             <div className="flex items-start gap-4 mb-4 pr-10">
                 <Avatar photoUrl={worker.photo_url} name={worker.display_name} size="md" />
                 <div className="pt-0.5 space-y-1">
-                    <h3 className="font-bold text-[17px] text-gray-900 group-hover:text-blue-900 transition-colors leading-none">{worker.display_name}</h3>
+                    <h3 className="font-bold text-[17px] text-gray-900 group-hover:text-blue-900 transition-colors leading-none">{formatPrivacyName(worker.display_name)}</h3>
                     <div className="flex items-center gap-2">
                         <span className="text-sm font-bold text-[#0a2558]">{formatRate(worker.hourly_rate)}</span>
                         {worker.long_term_eligible && (
@@ -1115,7 +1127,7 @@ function WorkerDrawer({ worker, isFav, isInCart, onClose, onFavorite, onDm, onAd
                             <div className="flex items-center gap-3">
                                 <Avatar photoUrl={worker.photo_url} name={worker.display_name} size="lg" />
                                 <div>
-                                    <h2 className="text-xl font-bold text-gray-900">{worker.display_name}</h2>
+                                    <h2 className="text-xl font-bold text-gray-900">{formatPrivacyName(worker.display_name)}</h2>
                                     <p className="text-sm text-gray-500">Hourly Rate</p>
                                     <p className="text-2xl font-bold text-blue-900">{formatRate(worker.hourly_rate)}<span className="text-sm font-normal text-gray-500">/hr</span></p>
                                 </div>
