@@ -16,7 +16,7 @@ import {
     Search, BadgeCheck, Loader2, Users, Bookmark, Clock, Star, Filter,
     LayoutGrid, List, X, ChevronRight, Heart, MessageSquare,
     Shield, MapPin, Briefcase, Save, ArrowUpDown, CheckCircle2,
-    AlertCircle, FileText, Zap, Building2, Calendar, ChevronDown
+    AlertCircle, FileText, Zap, Building2, Calendar, ChevronDown, ShoppingCart
 } from "lucide-react";
 import { useCart } from "@/lib/contexts/CartContext";
 import { useAuth } from "@/lib/contexts/AuthContext";
@@ -29,6 +29,9 @@ import {
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { ViewReviewsDialog } from "@/components/employees/view-employee-reviews-dialog";
 import { DatePicker } from "@/components/ui/date-picker";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Slider } from "@/components/ui/slider";
+import { Checkbox } from "@/components/ui/checkbox";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 interface WorkerRole {
@@ -135,13 +138,13 @@ export default function MarketplacePage() {
     const [searchTerm, setSearchTerm] = useState("");
     const debouncedSearch = useDebounce(searchTerm, 400);
     const [selectedProjectId, setSelectedProjectId] = useState("All");
-    const [selectedTradeId, setSelectedTradeId] = useState("All");
-    const [selectedRoleId, setSelectedRoleId] = useState("All");
+    const [selectedTradeIds, setSelectedTradeIds] = useState<string[]>([]);
+    const [selectedRoleIds, setSelectedRoleIds] = useState<string[]>([]);
     const [selectedSpecialtyId, setSelectedSpecialtyId] = useState("All");
     const [selectedCertId, setSelectedCertId] = useState("All");
     const [longTermOnly, setLongTermOnly] = useState(false);
-    const [shiftHours, setShiftHours] = useState("Any");
-    const [startTime, setStartTime] = useState("Any");
+    const [shiftHours, setShiftHours] = useState(8);
+    const [startTimes, setStartTimes] = useState<string[]>(["Any"]);
     const [filterStartDate, setFilterStartDate] = useState<Date | undefined>(undefined);
     const [filterEndDate, setFilterEndDate] = useState<Date | undefined>(undefined);
     const [sortBy, setSortBy] = useState("top_rated");
@@ -167,20 +170,20 @@ export default function MarketplacePage() {
     }, []);
 
     // Reset cascading filters when parent changes
-    useEffect(() => { setSelectedRoleId("All"); setSelectedSpecialtyId("All"); }, [selectedTradeId]);
-    useEffect(() => { setSelectedSpecialtyId("All"); }, [selectedRoleId]);
+    useEffect(() => { setSelectedRoleIds([]); setSelectedSpecialtyId("All"); }, [selectedTradeIds]);
+    useEffect(() => { setSelectedSpecialtyId("All"); }, [selectedRoleIds]);
 
     // Build SWR key
     const params = new URLSearchParams();
     if (debouncedSearch) params.set("q", debouncedSearch);
-    if (selectedTradeId !== "All") params.set("trade_id", selectedTradeId);
-    if (selectedRoleId !== "All") params.set("role_id", selectedRoleId);
+    if (selectedTradeIds.length > 0) params.set("trade_id", selectedTradeIds.join(","));
+    if (selectedRoleIds.length > 0) params.set("role_id", selectedRoleIds.join(","));
     if (selectedSpecialtyId !== "All") params.set("specialty_id", selectedSpecialtyId);
     if (selectedCertId !== "All") params.set("certification_id", selectedCertId);
     if (longTermOnly) params.set("long_term_only", "true");
     if (selectedProjectId !== "All") params.set("projectId", selectedProjectId);
-    if (shiftHours && shiftHours !== "Any") params.set("shift_hours", shiftHours);
-    if (startTime && startTime !== "Time" && startTime !== "Any") params.set("start_time", startTime);
+    if (shiftHours < 8) params.set("shift_hours", shiftHours.toString());
+    if (startTimes.length > 0 && !startTimes.includes("Any")) params.set("start_time", startTimes.join(","));
     if (filterStartDate) params.set("start_date", filterStartDate.toISOString());
     if (filterEndDate) params.set("end_date", filterEndDate.toISOString());
     params.set("sort", sortBy);
@@ -207,10 +210,13 @@ export default function MarketplacePage() {
     const allRoles = catalogData?.roles?.filter((r: any) => r.is_active) || [];
     const allSpecialties = catalogData?.specialties?.filter((s: any) => s.is_active) || [];
     const allCerts = catalogData?.certifications?.filter((c: any) => c.is_active) || [];
-    const filteredRoles = selectedTradeId === "All" ? allRoles : allRoles.filter((r: any) => r.trade_id === selectedTradeId);
-    const filteredSpecialties = selectedRoleId === "All"
-        ? (selectedTradeId === "All" ? allSpecialties : allSpecialties.filter((s: any) => s.trade_id === selectedTradeId))
-        : allSpecialties.filter((s: any) => s.role_id === selectedRoleId);
+    const filteredRoles = selectedTradeIds.length === 0 
+        ? allRoles 
+        : allRoles.filter((r: any) => selectedTradeIds.includes(r.trade_id));
+
+    const filteredSpecialties = selectedRoleIds.length === 0
+        ? (selectedTradeIds.length === 0 ? allSpecialties : allSpecialties.filter((s: any) => selectedTradeIds.includes(s.trade_id)))
+        : allSpecialties.filter((s: any) => selectedRoleIds.includes(s.role_id));
 
     // Favorites toggle
     const toggleFavorite = useCallback(async (workerId: string, e: React.MouseEvent) => {
@@ -301,8 +307,8 @@ export default function MarketplacePage() {
         setIsSaving(true);
         try {
             const criteria = {
-                trade_id: selectedTradeId !== "All" ? selectedTradeId : null,
-                role_id: selectedRoleId !== "All" ? selectedRoleId : null,
+                trade_ids: selectedTradeIds.length > 0 ? selectedTradeIds : null,
+                role_ids: selectedRoleIds.length > 0 ? selectedRoleIds : null,
                 specialty_id: selectedSpecialtyId !== "All" ? selectedSpecialtyId : null,
                 certification_id: selectedCertId !== "All" ? selectedCertId : null,
                 long_term_only: longTermOnly || null,
@@ -593,70 +599,130 @@ export default function MarketplacePage() {
                                 </div>
                             </div>
                             
-                            {/* SHIFT DETAILS */}
-                            <div className="space-y-1.5">
-                                <Label className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Shift Details</Label>
-                                <div className="flex flex-col gap-2">
-                                     <Select value={startTime} onValueChange={setStartTime}>
-                                         <SelectTrigger className="h-10 bg-white border-gray-200 shadow-sm text-gray-700 w-full rounded-lg">
-                                             <SelectValue placeholder="Start Time" />
-                                         </SelectTrigger>
-                                         <SelectContent>
-                                             <SelectItem value="Any">Start Time</SelectItem>
-                                             <SelectItem value="7:00 AM">7:00 AM</SelectItem>
-                                             <SelectItem value="8:00 AM">8:00 AM</SelectItem>
-                                             <SelectItem value="9:00 AM">9:00 AM</SelectItem>
-                                         </SelectContent>
-                                     </Select>
-                                     <Select value={shiftHours} onValueChange={setShiftHours}>
-                                         <SelectTrigger className="h-10 bg-white border-gray-200 shadow-sm text-gray-700 w-full rounded-lg">
-                                             <SelectValue placeholder="Shift Length" />
-                                         </SelectTrigger>
-                                         <SelectContent>
-                                             <SelectItem value="Any">Shift Length</SelectItem>
-                                             <SelectItem value="2">2 hours</SelectItem>
-                                             <SelectItem value="3">3 hours</SelectItem>
-                                             <SelectItem value="4">4 hours</SelectItem>
-                                             <SelectItem value="5">5 hours</SelectItem>
-                                             <SelectItem value="6">6 hours</SelectItem>
-                                             <SelectItem value="7">7 hours</SelectItem>
-                                             <SelectItem value="8">8 hours</SelectItem>
-                                         </SelectContent>
-                                     </Select>
-                                </div>
-                            </div>
+                            {/* HYBRID ACCORDION FILTERS */}
+                            <Accordion type="multiple" className="w-full space-y-3">
+                                
+                                {/* Start Time */}
+                                <AccordionItem value="start-time" className="border-0 bg-white shadow-sm rounded-lg overflow-hidden">
+                                    <AccordionTrigger className="hover:no-underline px-4 py-3">
+                                        <div className="flex items-center justify-between w-full">
+                                            <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Start Time</span>
+                                            {!startTimes.includes("Any") && startTimes.length > 0 && <span className="text-[10px] font-bold text-blue-800 bg-blue-100 px-2 py-0.5 rounded-full">{startTimes.length} Selected</span>}
+                                        </div>
+                                    </AccordionTrigger>
+                                    <AccordionContent className="px-4 pb-4">
+                                        <div className="grid grid-cols-2 gap-2 mt-1">
+                                            {["Any", "7:00 AM", "8:00 AM", "9:00 AM"].map(time => {
+                                                const isSelected = startTimes.includes(time);
+                                                return (
+                                                    <button
+                                                        key={time}
+                                                        onClick={() => {
+                                                            if (time === "Any") {
+                                                                setStartTimes(["Any"]);
+                                                            } else {
+                                                                const withoutAny = startTimes.filter(t => t !== "Any");
+                                                                if (isSelected) {
+                                                                    const updated = withoutAny.filter(t => t !== time);
+                                                                    setStartTimes(updated.length === 0 ? ["Any"] : updated);
+                                                                } else {
+                                                                    setStartTimes([...withoutAny, time]);
+                                                                }
+                                                            }
+                                                        }}
+                                                        className={`py-2 px-3 rounded-lg border text-sm font-semibold transition-all ${isSelected ? "bg-blue-900 text-white border-blue-900" : "bg-white text-gray-700 border-gray-200 hover:bg-gray-50"}`}
+                                                    >
+                                                        {time}
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                    </AccordionContent>
+                                </AccordionItem>
 
-                            {/* Trade */}
-                            <div className="space-y-1.5">
-                                <Label className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Trade</Label>
-                                <Select value={selectedTradeId} onValueChange={setSelectedTradeId}>
-                                    <SelectTrigger className="h-10 bg-white border-0 shadow-sm text-gray-700 rounded-lg w-full">
-                                        <SelectValue placeholder="All Trades" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="All">All Trades</SelectItem>
-                                        {allTrades.map((t: any) => (
-                                            <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                            
-                            {/* Role */}
-                            <div className="space-y-1.5">
-                                <Label className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Role</Label>
-                                <Select value={selectedRoleId} onValueChange={setSelectedRoleId} disabled={filteredRoles.length === 0}>
-                                    <SelectTrigger className="h-10 bg-white border-0 shadow-sm text-gray-700 rounded-lg w-full">
-                                        <SelectValue placeholder="All Roles" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="All">All Roles</SelectItem>
-                                        {filteredRoles.map((r: any) => (
-                                            <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </div>
+                                {/* Shift Length */}
+                                <div className="bg-white shadow-sm rounded-lg p-4 space-y-4">
+                                    <div className="flex justify-between items-center">
+                                        <Label className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Shift Length</Label>
+                                        <span className="text-sm font-bold text-blue-900">{shiftHours === 8 ? "8+ hrs" : `${shiftHours} hrs`}</span>
+                                    </div>
+                                    <div className="px-2">
+                                        <Slider
+                                            value={[shiftHours]}
+                                            onValueChange={(val) => setShiftHours(val[0])}
+                                            min={2}
+                                            max={8}
+                                            step={1}
+                                            className="w-full"
+                                        />
+                                    </div>
+                                    <div className="flex justify-between text-xs text-gray-400 font-medium px-1">
+                                        <span>2h</span>
+                                        <span>4h</span>
+                                        <span>6h</span>
+                                        <span>8h</span>
+                                    </div>
+                                </div>
+
+                                {/* Trade */}
+                                <AccordionItem value="trade" className="border-0 bg-white shadow-sm rounded-lg overflow-hidden">
+                                    <AccordionTrigger className="hover:no-underline px-4 py-3">
+                                        <div className="flex items-center justify-between w-full">
+                                            <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Trades</span>
+                                            {selectedTradeIds.length > 0 && <span className="bg-blue-100 text-blue-800 text-[10px] font-bold px-2 py-0.5 rounded-full">{selectedTradeIds.length} Selected</span>}
+                                        </div>
+                                    </AccordionTrigger>
+                                    <AccordionContent className="px-4 pb-4">
+                                        <div className="space-y-3 pt-1 max-h-[200px] overflow-y-auto">
+                                            {allTrades.length === 0 ? <p className="text-xs text-gray-400">Loading trades...</p> : allTrades.map((t: any) => (
+                                                <div key={t.id} className="flex items-center space-x-3">
+                                                    <Checkbox 
+                                                        id={`trade-${t.id}`} 
+                                                        checked={selectedTradeIds.includes(t.id)}
+                                                        onCheckedChange={(checked) => {
+                                                            if (checked) setSelectedTradeIds([...selectedTradeIds, t.id]);
+                                                            else setSelectedTradeIds(selectedTradeIds.filter(id => id !== t.id));
+                                                        }}
+                                                    />
+                                                    <label htmlFor={`trade-${t.id}`} className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-gray-700 cursor-pointer">
+                                                        {t.name}
+                                                    </label>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </AccordionContent>
+                                </AccordionItem>
+
+                                {/* Role */}
+                                <AccordionItem value="role" className="border-0 bg-white shadow-sm rounded-lg overflow-hidden">
+                                    <AccordionTrigger className="hover:no-underline px-4 py-3">
+                                        <div className="flex items-center justify-between w-full">
+                                            <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Roles</span>
+                                            {selectedRoleIds.length > 0 && <span className="bg-blue-100 text-blue-800 text-[10px] font-bold px-2 py-0.5 rounded-full">{selectedRoleIds.length} Selected</span>}
+                                        </div>
+                                    </AccordionTrigger>
+                                    <AccordionContent className="px-4 pb-4">
+                                        <div className="space-y-3 pt-1 max-h-[200px] overflow-y-auto">
+                                            {filteredRoles.length === 0 ? <p className="text-xs text-gray-400">No roles available</p> : filteredRoles.map((r: any) => (
+                                                <div key={r.id} className="flex items-center space-x-3">
+                                                    <Checkbox 
+                                                        id={`role-${r.id}`} 
+                                                        checked={selectedRoleIds.includes(r.id)}
+                                                        onCheckedChange={(checked) => {
+                                                            if (checked) setSelectedRoleIds([...selectedRoleIds, r.id]);
+                                                            else setSelectedRoleIds(selectedRoleIds.filter(id => id !== r.id));
+                                                        }}
+                                                    />
+                                                    <label htmlFor={`role-${r.id}`} className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-gray-700 cursor-pointer">
+                                                        {r.name}
+                                                    </label>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </AccordionContent>
+                                </AccordionItem>
+
+                            </Accordion>
                             
                             {/* Specialty */}
                             <div className="space-y-1.5">
@@ -867,7 +933,6 @@ export default function MarketplacePage() {
                                             <th className="px-5 py-3">Primary Role</th>
                                             <th className="px-5 py-3 text-center">Rate</th>
                                             <th className="px-5 py-3 text-center">Metrics</th>
-                                            <th className="px-5 py-3 text-center">Distance</th>
                                             <th className="px-5 py-3 text-right">Action</th>
                                         </tr>
                                     </thead>
@@ -909,15 +974,13 @@ export default function MarketplacePage() {
                                                         )}
                                                     </div>
                                                 </td>
-                                                <td className="px-5 py-3 text-center text-sm text-gray-500">
-                                                    {worker.distance != null ? `${worker.distance} mi` : "—"}
-                                                </td>
                                                 <td className="px-5 py-3 text-right">
-                                                    <Button variant="outline" size="sm"
-                                                        className="border-blue-200 text-blue-900 hover:bg-blue-50"
+                                                    <Button variant="outline" size="icon"
+                                                        className={`border-blue-200 ${isInCart(worker.user_id) ? "text-green-600 bg-green-50" : "text-blue-900 hover:bg-blue-50"}`}
                                                         onClick={e => { e.stopPropagation(); handleAddToCartClick(worker); }}
-                                                        disabled={isInCart(worker.user_id)}>
-                                                        {isInCart(worker.user_id) ? "In Cart" : "Add to Cart"}
+                                                        disabled={isInCart(worker.user_id)}
+                                                        title={isInCart(worker.user_id) ? "In Cart" : "Add to Cart"}>
+                                                        {isInCart(worker.user_id) ? <CheckCircle2 size={16} /> : <ShoppingCart size={16} />}
                                                     </Button>
                                                 </td>
                                             </tr>
@@ -950,8 +1013,11 @@ export default function MarketplacePage() {
                             <Button variant="outline" size="sm"
                                 onClick={() => {
                                     const c = s.search_criteria;
-                                    if (c.trade_id) setSelectedTradeId(c.trade_id);
-                                    if (c.role_id) setSelectedRoleId(c.role_id);
+                                    if (c.trade_ids) setSelectedTradeIds(c.trade_ids);
+                                    else if (c.trade_id) setSelectedTradeIds([c.trade_id]);
+                                    
+                                    if (c.role_ids) setSelectedRoleIds(c.role_ids);
+                                    else if (c.role_id) setSelectedRoleIds([c.role_id]);
                                     if (c.specialty_id) setSelectedSpecialtyId(c.specialty_id);
                                     if (c.long_term_only) setLongTermOnly(true);
                                     setActiveTab("search");
@@ -1045,35 +1111,33 @@ function WorkerCard({ worker, isFav, isInCart, isAdding, onOpen, onFavorite, onD
             </div>
 
             {/* Metrics row */}
-            <div className="flex items-end mt-4 pt-4 border-t border-gray-100">
-                <div className="flex flex-1 justify-between text-xs text-gray-500 pr-4">
-                    <div>
-                        <p className="text-[10px] uppercase tracking-wider font-bold text-gray-400 mb-1">Shifts</p>
-                        <p className="font-bold text-gray-900 text-lg leading-none">{worker.shifts_worked}</p>
-                    </div>
-                    <div>
-                        <p className="text-[10px] uppercase tracking-wider font-bold text-gray-400 mb-1">On-Time</p>
-                        <p className="text-lg leading-none">
-                            {worker.on_time_pct != null ? (
-                                <span className={`font-bold ${Math.round(worker.on_time_pct) >= 90 ? "text-[#0a6c42]" : Math.round(worker.on_time_pct) >= 75 ? "text-amber-500" : "text-red-500"}`}>{Math.round(worker.on_time_pct)}%</span>
-                            ) : (
-                                <span className="text-gray-400 font-medium">New</span>
-                            )}
-                        </p>
-                    </div>
-                    <div>
-                        <p className="text-[10px] uppercase tracking-wider font-bold text-gray-400 mb-1">Rating</p>
-                        <p className="flex items-center gap-1 font-bold text-gray-900 text-lg leading-none">
-                            {worker.overall_rating ? (
-                                <>
-                                    <Star size={13} className="fill-yellow-400 text-yellow-400 relative" />
-                                    {worker.overall_rating}
-                                </>
-                            ) : (
-                                <span className="text-gray-400 font-medium">New</span>
-                            )}
-                        </p>
-                    </div>
+            <div className="grid grid-cols-2 gap-y-4 gap-x-4 mt-4 pt-4 border-t border-gray-100 items-start">
+                <div>
+                    <p className="text-[10px] uppercase tracking-wider font-bold text-gray-400 mb-1">Shifts</p>
+                    <p className="font-bold text-gray-900 text-lg leading-none">{worker.shifts_worked}</p>
+                </div>
+                <div>
+                    <p className="text-[10px] uppercase tracking-wider font-bold text-gray-400 mb-1">On-Time</p>
+                    <p className="text-lg leading-none">
+                        {worker.on_time_pct != null ? (
+                            <span className={`font-bold ${Math.round(worker.on_time_pct) >= 90 ? "text-[#0a6c42]" : Math.round(worker.on_time_pct) >= 75 ? "text-amber-500" : "text-red-500"}`}>{Math.round(worker.on_time_pct)}%</span>
+                        ) : (
+                            <span className="text-gray-400 font-medium">New</span>
+                        )}
+                    </p>
+                </div>
+                <div>
+                    <p className="text-[10px] uppercase tracking-wider font-bold text-gray-400 mb-1">Rating</p>
+                    <p className="flex items-center gap-1 font-bold text-gray-900 text-lg leading-none">
+                        {worker.overall_rating ? (
+                            <>
+                                <Star size={13} className="fill-yellow-400 text-yellow-400 relative" />
+                                {worker.overall_rating}
+                            </>
+                        ) : (
+                            <span className="text-gray-400 font-medium">New</span>
+                        )}
+                    </p>
                 </div>
             </div>
 
