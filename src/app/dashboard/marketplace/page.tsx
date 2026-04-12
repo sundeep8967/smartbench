@@ -16,7 +16,7 @@ import {
     Search, BadgeCheck, Loader2, Users, Bookmark, Clock, Star, Filter,
     LayoutGrid, List, X, ChevronRight, Heart, MessageSquare,
     Shield, MapPin, Briefcase, Save, ArrowUpDown, CheckCircle2,
-    AlertCircle, FileText, Zap, Building2, Calendar
+    AlertCircle, FileText, Zap, Building2, Calendar, ChevronDown
 } from "lucide-react";
 import { useCart } from "@/lib/contexts/CartContext";
 import { useAuth } from "@/lib/contexts/AuthContext";
@@ -150,6 +150,9 @@ export default function MarketplacePage() {
     const [newSearchName, setNewSearchName] = useState("");
     const [alertPref, setAlertPref] = useState("daily");
     const [isSaving, setIsSaving] = useState(false);
+    const [isFilterOpen, setIsFilterOpen] = useState(false);
+    const [isProjectDropdownOpen, setIsProjectDropdownOpen] = useState(false);
+    const [zipInputValue, setZipInputValue] = useState("");
 
     useEffect(() => {
         const saved = localStorage.getItem("marketplace_view_preference");
@@ -457,62 +460,112 @@ export default function MarketplacePage() {
                 />
             )}
 
-            {/* ── Tabs ── */}
-            <div className="flex border-b border-gray-200 gap-6">
-                {[
-                    { id: "search", label: "Find Professionals", icon: <Search size={14} /> },
-                    { id: "saved", label: "Saved Searches", icon: <Bookmark size={14} /> },
-                ].map(tab => (
-                    <button key={tab.id}
-                        onClick={() => setActiveTab(tab.id as any)}
-                        className={`pb-3 text-sm font-medium transition-colors border-b-2 flex items-center gap-2 ${activeTab === tab.id ? "border-blue-900 text-blue-900" : "border-transparent text-gray-500 hover:text-gray-700"}`}
-                    >
-                        {tab.icon}{tab.label}
-                    </button>
-                ))}
-            </div>
-
-            {activeTab === "search" ? (
-                <div className="flex flex-col lg:flex-row gap-8 mt-4 items-start">
-                    {/* ── Filter Sidebar ── */}
-                    <div className="w-full lg:w-[280px] shrink-0">
-                        <div className="bg-[#f4f7fb] rounded-2xl p-5 sticky top-6 space-y-5">
-                            <div>
-                                <h3 className="font-bold text-gray-900 flex items-center gap-2 mb-4">
-                                    <Filter size={16} /> Filters
-                                </h3>
-                            </div>
-                            
-                            {/* Project Zip Code */}
+            
+            {/* Filter Drawer */}
+            {isFilterOpen && (
+                <div className="fixed inset-0 z-50 flex justify-end">
+                    <div className="flex-1 bg-transparent" onClick={() => setIsFilterOpen(false)} />
+                    <div className="w-full max-w-sm bg-white shadow-2xl flex flex-col h-full animate-in slide-in-from-right duration-200 border-l border-gray-200">
+                        <div className="flex items-center justify-between p-5 border-b border-gray-100 bg-white shrink-0">
+                            <h3 className="font-bold text-gray-900 flex items-center gap-2">
+                                <Filter size={16} /> Filters
+                            </h3>
+                            <button onClick={() => setIsFilterOpen(false)} className="text-gray-400 hover:text-gray-700 transition-colors p-1 rounded-full hover:bg-gray-100">
+                                <X size={20} />
+                            </button>
+                        </div>
+                        <div className="flex-1 overflow-y-auto p-5 space-y-5 bg-[#f4f7fb]">
+                            {/* Project / Location */}
                             <div className="space-y-1.5">
                                 <Label className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Project Zip Code</Label>
-                                <div className="space-y-2">
-                                    <div className="bg-white rounded-lg shadow-sm h-10 flex items-center px-3 gap-2">
-                                        <MapPin size={16} className="text-gray-400 shrink-0" />
-                                        <input
-                                            type="text"
-                                            placeholder="Enter zip..."
-                                            className="flex-1 text-sm bg-transparent outline-none text-gray-700 min-w-0"
-                                            onChange={e => {
-                                                if (!e.target.value) setSelectedProjectId("All");
+                                <div className="relative">
+                                    {/* When a project is selected, show chip with name + zip */}
+                                    {selectedProjectId !== "All" ? (
+                                        <div 
+                                            className="bg-blue-50 rounded-lg shadow-sm min-h-[40px] flex items-center px-3 gap-2 border border-blue-200 cursor-pointer hover:bg-blue-100/50 transition-colors"
+                                            onClick={() => {
+                                                setSelectedProjectId("All");
+                                                setZipInputValue("");
+                                                setIsProjectDropdownOpen(true);
                                             }}
-                                        />
-                                    </div>
-                                    <Select value={selectedProjectId} onValueChange={setSelectedProjectId}>
-                                        <SelectTrigger className="h-10 bg-white border-0 shadow-sm text-gray-700 rounded-lg w-full">
-                                            <SelectValue placeholder="Or select project" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="All">All Projects</SelectItem>
-                                            {companyProjects.map((p: any) => (
-                                                <SelectItem key={p.id} value={p.id}>
-                                                    {p.zip ? `${p.zip} (${p.name})` : p.name}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
+                                        >
+                                            <MapPin size={16} className="text-blue-500 shrink-0" />
+                                            <div className="flex-1 min-w-0">
+                                                <p className="text-sm font-semibold text-[#0a2558] truncate">
+                                                    {(() => {
+                                                        const proj = companyProjects.find((p: any) => p.id === selectedProjectId);
+                                                        if (!proj) return "Selected Project";
+                                                        return proj.zip ? `${proj.zip} (${proj.name})` : proj.name;
+                                                    })()}
+                                                </p>
+                                            </div>
+                                            <button
+                                                onClick={(e) => { 
+                                                    e.stopPropagation();
+                                                    setZipInputValue(""); 
+                                                    setSelectedProjectId("All"); 
+                                                }}
+                                                className="p-0.5 hover:bg-blue-200 rounded outline-none transition-colors text-blue-500 hover:text-blue-700 shrink-0"
+                                            >
+                                                <X size={14} />
+                                            </button>
+                                        </div>
+                                    ) : (
+                                        <div className="bg-white rounded-lg shadow-sm h-10 flex items-center px-3 gap-2 border border-gray-200">
+                                            <MapPin size={16} className="text-gray-400 shrink-0" />
+                                            <input
+                                                type="text"
+                                                placeholder="Enter zip or select project..."
+                                                className="flex-1 text-sm bg-transparent outline-none text-gray-700 min-w-0"
+                                                value={zipInputValue}
+                                                onChange={e => {
+                                                    setZipInputValue(e.target.value);
+                                                }}
+                                                onFocus={() => setIsProjectDropdownOpen(true)}
+                                                onBlur={() => setTimeout(() => setIsProjectDropdownOpen(false), 200)}
+                                            />
+                                            <button onClick={() => setIsProjectDropdownOpen(!isProjectDropdownOpen)} className="p-0.5 hover:bg-gray-100 rounded outline-none transition-colors">
+                                                <ChevronDown size={16} className={`text-gray-400 shrink-0 transition-transform ${isProjectDropdownOpen ? "rotate-180" : ""}`} />
+                                            </button>
+                                        </div>
+                                    )}
+                                    
+                                    {isProjectDropdownOpen && selectedProjectId === "All" && (() => {
+                                        const trimmed = zipInputValue.trim().toLowerCase();
+                                        const filtered = trimmed
+                                            ? companyProjects.filter((p: any) =>
+                                                (p.zip && p.zip.toLowerCase().includes(trimmed)) ||
+                                                (p.name && p.name.toLowerCase().includes(trimmed))
+                                            )
+                                            : companyProjects;
+                                        return (
+                                            <div className="absolute top-11 left-0 z-50 w-full bg-white border border-gray-100 rounded-lg shadow-xl overflow-hidden py-1 max-h-56 overflow-y-auto">
+                                                {filtered.length === 0 ? (
+                                                    <p className="px-3 py-3 text-sm text-gray-400 text-center">No matching projects</p>
+                                                ) : (
+                                                    filtered.map((p: any) => (
+                                                        <div 
+                                                            key={p.id}
+                                                            className="px-3 py-2.5 hover:bg-gray-50 cursor-pointer"
+                                                            onClick={() => {
+                                                                setSelectedProjectId(p.id);
+                                                                setZipInputValue("");
+                                                                setIsProjectDropdownOpen(false);
+                                                            }}
+                                                        >
+                                                            <p className="text-sm font-medium text-gray-900">{p.name}</p>
+                                                            <p className="text-[11px] text-gray-400 mt-0.5">
+                                                                {p.zip ? `Zip: ${p.zip}` : p.address || "No address on file"}
+                                                            </p>
+                                                        </div>
+                                                    ))
+                                                )}
+                                            </div>
+                                        );
+                                    })()}
                                 </div>
                             </div>
+
                             
                             {/* DATE RANGE */}
                             <div className="space-y-1.5">
@@ -637,8 +690,30 @@ export default function MarketplacePage() {
                                 <label htmlFor="lt-only" className="text-sm font-semibold text-gray-700 cursor-pointer flex-1">Long-Term Only</label>
                             </div>
                         </div>
+                        <div className="p-5 border-t border-gray-100 bg-white shrink-0">
+                             <Button className="w-full bg-[#0a2558] hover:bg-[#081d45] text-white" onClick={() => setIsFilterOpen(false)}>Show Results</Button>
+                        </div>
                     </div>
+                </div>
+            )}
+    
+            {/* ── Tabs ── */}
+            <div className="flex border-b border-gray-200 gap-6">
+                {[
+                    { id: "search", label: "Find Professionals", icon: <Search size={14} /> },
+                    { id: "saved", label: "Saved Searches", icon: <Bookmark size={14} /> },
+                ].map(tab => (
+                    <button key={tab.id}
+                        onClick={() => setActiveTab(tab.id as any)}
+                        className={`pb-3 text-sm font-medium transition-colors border-b-2 flex items-center gap-2 ${activeTab === tab.id ? "border-blue-900 text-blue-900" : "border-transparent text-gray-500 hover:text-gray-700"}`}
+                    >
+                        {tab.icon}{tab.label}
+                    </button>
+                ))}
+            </div>
 
+            {activeTab === "search" ? (
+                <div className="mt-4">
                     {/* ── Results Area ── */}
                     <div className="flex-1 min-w-0">
                         {/* ── Results Header ── */}
@@ -656,6 +731,11 @@ export default function MarketplacePage() {
                         </div>
 
                         <div className="flex items-center gap-6">
+                            
+                            {/* Filter Button */}
+                            <Button variant="outline" size="sm" className="flex items-center border-gray-200 text-gray-600 h-9 bg-white shadow-sm hover:bg-gray-50 mr-4" onClick={() => setIsFilterOpen(true)}>
+                                <Filter size={14} className="mr-2" /> Filter Results
+                            </Button>
                             {/* View toggle */}
                             <div className="flex bg-[#f4f7fb] rounded-lg p-1 border border-gray-100">
                                 <button onClick={() => { setView("card"); localStorage.setItem("marketplace_view_preference", "card"); }}

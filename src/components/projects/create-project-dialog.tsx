@@ -67,6 +67,16 @@ export function CreateProjectDialog({ onProjectCreated }: { onProjectCreated?: (
                 return;
             }
 
+            if (!formData.zip || formData.zip.trim() === "") {
+                toast({
+                    title: "Zip Code Required",
+                    description: "A zip code is required. The selected address didn't return one automatically — please type it in the Zip Code field manually.",
+                    variant: "destructive"
+                });
+                setLoading(false);
+                return;
+            }
+
             await createProjectAction({
                 ...formData,
             });
