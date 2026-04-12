@@ -184,11 +184,11 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
                     )}
                 </div>
 
-                {/* ── OTHER SKILLS ── */}
+                {/* ── SECONDARY ROLES ── */}
                 <div className="mb-[20px]">
-                    <div className="text-[11px] font-medium text-slate-400 uppercase tracking-[0.8px] mb-[10px]">Other Skills</div>
+                    <div className="text-[11px] font-medium text-slate-400 uppercase tracking-[0.8px] mb-[10px]">Secondary Roles</div>
                     {otherSkills.length === 0 && primitiveSkills.length === 0 ? (
-                        <p className="text-[13px] text-slate-400 italic">No other skills listed.</p>
+                        <p className="text-[13px] text-slate-400 italic">No secondary roles listed.</p>
                     ) : (
                         <>
                             {otherSkills.map((role: any, idx: number) => (

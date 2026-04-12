@@ -471,9 +471,9 @@ export default function WorkerProfilePage() {
                 </div>
             </div>
 
-            {/* ── SECTION 3: Roles & Skills ── */}
+            {/* ── SECTION 3: Roles ── */}
             <div className="space-y-4">
-                <h2 className="text-base font-bold text-gray-900">Roles & Skills</h2>
+                <h2 className="text-base font-bold text-gray-900">Roles</h2>
 
                 {/* Primary Role */}
                 <Card className="p-6 border-gray-200 shadow-sm bg-white">

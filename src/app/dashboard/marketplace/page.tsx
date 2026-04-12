@@ -933,9 +933,9 @@ function WorkerCard({ worker, isFav, isInCart, isAdding, onOpen, onFavorite, onD
                 </div>
             )}
 
-            {/* Other Skills / Secondary Roles */}
+            {/* Secondary Roles */}
             <div className="border-t border-gray-100 pt-3 mt-3">
-                <p className="text-[12px] text-gray-900 font-bold mb-1.5">Other Skills</p>
+                <p className="text-[12px] text-gray-900 font-bold mb-1.5">Secondary Roles</p>
                 <p className="text-[13px] text-gray-500">
                     {allOtherSkills.length > 0 ? (
                         <>
@@ -1083,7 +1083,7 @@ function WorkerDrawer({ worker, isFav, isInCart, onClose, onFavorite, onDm, onAd
                     {/* Secondary Roles */}
                     {worker.secondary_roles.length > 0 && (
                         <div className="p-5 border-b border-gray-100">
-                            <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">Other Skills</p>
+                            <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">Secondary Roles</p>
                             <div className="space-y-2">
                                 {worker.secondary_roles.map((role, i) => (
                                     <div key={i} className="flex items-center justify-between py-2 border-b border-gray-50 last:border-0">
