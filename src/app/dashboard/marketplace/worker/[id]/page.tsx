@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/use-toast";
 import { ToastAction } from "@/components/ui/toast";
 import { useCart } from "@/lib/contexts/CartContext";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 export default function PublicWorkerProfilePage({ params }: { params: Promise<{ id: string }> }) {
     const router = useRouter();
@@ -17,6 +18,44 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
     const [isLoading, setIsLoading] = useState(true);
     const [isAdding, setIsAdding] = useState(false);
     const [isFavorite, setIsFavorite] = useState(false);
+
+    function SecondaryRolesList() {
+        const rolesToDisplay = [...otherSkills.map(r => r.role_name), ...primitiveSkills].filter(Boolean);
+        
+        if (rolesToDisplay.length === 0) return <p className="text-[13px] text-slate-400 italic">No secondary roles listed.</p>;
+        
+        const maxVisible = 100;
+        const visibleRoles = rolesToDisplay.slice(0, maxVisible);
+        const hiddenRoles = rolesToDisplay.slice(maxVisible);
+
+        return (
+            <TooltipProvider>
+                <div className="flex flex-wrap gap-2 items-center">
+                    {visibleRoles.map((roleName, idx) => (
+                        <span key={idx} className="bg-slate-100 text-slate-700 border border-slate-200 text-[12px] font-medium px-3 py-1 rounded-full whitespace-nowrap">
+                            {roleName}
+                        </span>
+                    ))}
+                    {hiddenRoles.length > 0 && (
+                        <Tooltip delayDuration={200}>
+                            <TooltipTrigger asChild>
+                                <span className="bg-blue-50 text-blue-700 border border-blue-100 text-[12px] font-bold px-3 py-1 rounded-full cursor-help whitespace-nowrap">
+                                    +{hiddenRoles.length} More
+                                </span>
+                            </TooltipTrigger>
+                            <TooltipContent className="bg-slate-800 text-white p-2.5 text-xs space-y-1.5 rounded-lg shadow-xl max-w-[250px]" side="bottom">
+                                {hiddenRoles.map((hr, idx) => (
+                                    <div key={idx} className="border-b border-slate-700 pb-1.5 mb-1.5 last:border-0 last:pb-0 font-medium text-slate-200">
+                                        {hr}
+                                    </div>
+                                ))}
+                            </TooltipContent>
+                        </Tooltip>
+                    )}
+                </div>
+            </TooltipProvider>
+        );
+    }
 
     const handleAddToCart = async () => {
         if (!worker) return;
@@ -187,32 +226,7 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
                 {/* ── SECONDARY ROLES ── */}
                 <div className="mb-[20px]">
                     <div className="text-[11px] font-medium text-slate-400 uppercase tracking-[0.8px] mb-[10px]">Secondary Roles</div>
-                    {otherSkills.length === 0 && primitiveSkills.length === 0 ? (
-                        <p className="text-[13px] text-slate-400 italic">No secondary roles listed.</p>
-                    ) : (
-                        <>
-                            {otherSkills.map((role: any, idx: number) => (
-                                <div key={idx} className="border border-slate-200 rounded-lg py-[12px] px-[14px] mb-[8px] flex justify-between items-center bg-white">
-                                    <div>
-                                        <div className="text-[15px] font-medium text-slate-900">{role.role_name}</div>
-                                        <div className="text-[11px] text-slate-400 uppercase tracking-[0.3px] mt-[2px]">{role.years_of_experience} Years Experience</div>
-                                    </div>
-                                    <div className="text-[13px] text-slate-500 whitespace-nowrap">
-                                        User Rating: <strong className="text-slate-900 font-semibold">{role.average_rating || worker.overall_rating || 'New'}</strong>
-                                    </div>
-                                </div>
-                            ))}
-                            {primitiveSkills.length > 0 && (
-                                <div className="flex flex-wrap gap-2 mt-2">
-                                    {primitiveSkills.map((skill: string, idx: number) => (
-                                        <div key={idx} className="border border-slate-200 rounded-lg py-2 px-3 text-[13px] font-medium text-slate-700 bg-slate-50">
-                                            {skill}
-                                        </div>
-                                    ))}
-                                </div>
-                            )}
-                        </>
-                    )}
+                    <SecondaryRolesList />
                 </div>
 
                 {/* ── CERTIFICATIONS ── */}

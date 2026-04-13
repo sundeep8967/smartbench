@@ -32,6 +32,7 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Slider } from "@/components/ui/slider";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 interface WorkerRole {
@@ -92,7 +93,7 @@ const formatPrivacyName = (name: string) => {
     return `${parts[0]} ${parts[parts.length - 1][0]}.`;
 };
 
-const formatRate = (rate: number) => `$${(rate * 1.30).toFixed(0)}`;
+const formatRate = (rate: number) => `$${(rate * 1.30).toFixed(0)} / hr`;
 
 function OnTimeBadge({ pct }: { pct: number | null }) {
     if (pct === null || pct === undefined) return (
@@ -112,6 +113,46 @@ function Avatar({ photoUrl, name, size = "md" }: { photoUrl: string | null; name
                 ? <img src={photoUrl} alt={name} className="h-full w-full object-cover" />
                 : getInitials(name)}
         </div>
+    );
+}
+
+function SecondaryRolesList({ roles, legacySkills, maxVisible = 3 }: { roles: WorkerRole[], legacySkills?: string[], maxVisible?: number }) {
+    // Combine structured roles with any unstructured legacy skills
+    const rolesToDisplay = [
+        ...(roles || []).map(r => r.role_name),
+        ...(legacySkills || [])
+    ].filter(Boolean);
+
+    if (rolesToDisplay.length === 0) return <span className="text-gray-400 text-sm">—</span>;
+    const visibleRoles = rolesToDisplay.slice(0, maxVisible);
+    const hiddenRoles = rolesToDisplay.slice(maxVisible);
+
+    return (
+        <TooltipProvider>
+            <div className="flex flex-wrap gap-1.5 items-center">
+                {visibleRoles.map((roleName, idx) => (
+                    <span key={idx} className="bg-gray-100 text-gray-700 border border-gray-200 text-[10.5px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap">
+                        {roleName}
+                    </span>
+                ))}
+                {hiddenRoles.length > 0 && (
+                    <Tooltip delayDuration={200}>
+                        <TooltipTrigger asChild>
+                            <span className="bg-blue-50 text-blue-700 border border-blue-100 text-[10px] font-bold px-2 py-0.5 rounded-full cursor-help whitespace-nowrap">
+                                +{hiddenRoles.length} More
+                            </span>
+                        </TooltipTrigger>
+                        <TooltipContent className="bg-slate-800 text-white p-2.5 text-xs space-y-1.5 rounded-lg shadow-xl max-w-[250px]" side="bottom">
+                            {hiddenRoles.map((hr, idx) => (
+                                <div key={idx} className="border-b border-slate-700 pb-1.5 mb-1.5 last:border-0 last:pb-0 font-medium text-slate-200">
+                                    {hr}
+                                </div>
+                            ))}
+                        </TooltipContent>
+                    </Tooltip>
+                )}
+            </div>
+        </TooltipProvider>
     );
 }
 
@@ -931,6 +972,7 @@ export default function MarketplacePage() {
                                         <tr>
                                             <th className="px-5 py-3">Professional</th>
                                             <th className="px-5 py-3">Primary Role</th>
+                                            <th className="px-5 py-3">Secondary Roles</th>
                                             <th className="px-5 py-3 text-center">Rate</th>
                                             <th className="px-5 py-3 text-center">Metrics</th>
                                             <th className="px-5 py-3 text-right">Action</th>
@@ -958,10 +1000,17 @@ export default function MarketplacePage() {
                                                             <p className="font-semibold text-gray-900">{worker.primary_role.role_name}</p>
                                                             <p className="text-xs text-gray-500">{worker.primary_role.trade_name}</p>
                                                         </div>
+                                                    ) : worker.trade ? (
+                                                        <div>
+                                                            <p className="font-semibold text-gray-900">{worker.trade}</p>
+                                                        </div>
                                                     ) : <span className="text-gray-400">—</span>}
                                                 </td>
+                                                <td className="px-5 py-3">
+                                                    <SecondaryRolesList roles={worker.secondary_roles} legacySkills={worker.skills || undefined} />
+                                                </td>
                                                 <td className="px-5 py-3 text-center">
-                                                    <p className="font-bold text-gray-900">{formatRate(worker.hourly_rate)}/hr</p>
+                                                    <p className="font-bold text-gray-900">{formatRate(worker.hourly_rate)}</p>
                                                 </td>
                                                 <td className="px-5 py-3 text-center">
                                                     <div className="flex items-center justify-center gap-3 text-xs text-gray-500">
@@ -1079,37 +1128,25 @@ function WorkerCard({ worker, isFav, isInCart, isAdding, onOpen, onFavorite, onD
             </div>
 
             {/* Primary Role */}
-            {worker.primary_role && (
+            {(worker.primary_role || worker.trade) && (
                 <div className="mb-4">
-                    <p className="text-[15px] font-bold text-gray-900 mb-1 leading-snug">{worker.primary_role.role_name}</p>
-                    {worker.primary_role.specialties && worker.primary_role.specialties.length > 0 && (
+                    <p className="text-[15px] font-bold text-gray-900 mb-1 leading-snug">{worker.primary_role?.role_name || worker.trade}</p>
+                    {worker.primary_role?.specialties && worker.primary_role.specialties.length > 0 && (
                         <p className="text-[13px] text-gray-500 mb-1.5 leading-snug">
                             {worker.primary_role.specialties.map(s => s.name).join(", ")}
                         </p>
                     )}
-                    <p className="text-[12px] font-medium text-gray-500">{worker.primary_role.years_of_experience} Yrs Exp</p>
+                    {(worker.primary_role?.years_of_experience !== undefined) && (
+                        <p className="text-[12px] font-medium text-gray-500">{worker.primary_role.years_of_experience} Yrs Exp</p>
+                    )}
                 </div>
             )}
 
             {/* Secondary Roles */}
             <div className="border-t border-gray-100 pt-3 mt-3">
-                <p className="text-[12px] text-gray-900 font-bold mb-1.5">Secondary Roles</p>
-                <p className="text-[13px] text-gray-500">
-                    {allOtherSkills.length > 0 ? (
-                        <>
-                            {allOtherSkills.slice(0, 2).join(", ")}
-                            {allOtherSkills.length > 2 && (
-                                <span className="text-[#0a2558] ml-1 font-semibold cursor-pointer py-0.5 underline decoration-dotted" onClick={e => { e.stopPropagation(); onViewProfile(e); }}>
-                                    +{allOtherSkills.length - 2} more
-                                </span>
-                            )}
-                        </>
-                    ) : (
-                        "None"
-                    )}
-                </p>
+                <p className="text-[12px] text-gray-500 font-bold mb-1.5 uppercase tracking-wider">Secondary Roles/Skills</p>
+                <SecondaryRolesList roles={worker.secondary_roles} legacySkills={worker.skills || undefined} maxVisible={100} />
             </div>
-
             {/* Metrics row */}
             <div className="grid grid-cols-2 gap-y-4 gap-x-4 mt-4 pt-4 border-t border-gray-100 items-start">
                 <div>
@@ -1151,7 +1188,11 @@ function WorkerCard({ worker, isFav, isInCart, isAdding, onOpen, onFavorite, onD
                     onClick={onAddToCart}
                     disabled={isAdding || isInCart}>
                     {isAdding ? <Loader2 size={14} className="mr-2 animate-spin" /> : null}
-                    {isInCart ? "In Cart" : "Add to Cart"}
+                    {isInCart ? (
+                        <>In Cart</>
+                    ) : (
+                        <><ShoppingCart size={16} className="mr-2" /> Add to Cart</>
+                    )}
                 </Button>
             </div>
         </Card>
@@ -1209,7 +1250,7 @@ function WorkerDrawer({ worker, isFav, isInCart, onClose, onFavorite, onDm, onAd
                             </span>
                         )}
                         <Button className="w-full bg-blue-900 hover:bg-blue-800 mt-3 h-10" onClick={onAddToCart} disabled={isInCart}>
-                            {isInCart ? <><BadgeCheck size={15} className="mr-2" />Already in Cart</> : "Add to Cart"}
+                            {isInCart ? <><BadgeCheck size={15} className="mr-2" />Already in Cart</> : <><ShoppingCart size={16} className="mr-2" />Add to Cart</>}
                         </Button>
                     </div>
 
