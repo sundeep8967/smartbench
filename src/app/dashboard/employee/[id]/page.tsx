@@ -493,13 +493,8 @@ export default function WorkerProfilePage() {
 
             {/* ── SECTION 3: Roles ── */}
             <div className="space-y-4">
-                <h2 className="text-base font-bold text-gray-900">Roles</h2>
-
-                {/* Primary Role */}
-                <Card className="p-6 border-gray-200 shadow-sm bg-white">
-                    <div className="flex items-center justify-between mb-4">
-                        <Label className="text-xs font-bold text-gray-500 uppercase tracking-wide">Primary Role</Label>
-                    </div>
+                <h2 className="text-[13px] font-bold text-gray-900 uppercase tracking-wide">PRIMARY ROLE</h2>
+                <Card className="p-6 border-gray-200 shadow-sm bg-white relative">
                     <RoleEditor
                         role={primaryRole || { trade_id: "", role_id: "", years_of_experience: 0, specialty_ids: [] }}
                         trades={trades}
@@ -508,96 +503,112 @@ export default function WorkerProfilePage() {
                         onChange={r => setPrimaryRole(r)}
                         onDelete={primaryRole?.id ? () => handleDeleteRole(primaryRole.id!, 0, true) : undefined}
                         showDelete={!!primaryRole?.id}
+                        isPrimaryRole={true}
                     />
                 </Card>
 
                 {/* Secondary Roles */}
-                <Card className="p-6 border-gray-200 shadow-sm bg-white">
-                    <div className="flex items-center justify-between mb-4">
-                        <Label className="text-xs font-bold text-gray-500 uppercase tracking-wide">Secondary Roles</Label>
-                    </div>
-                    <div className="space-y-3">
-                        {secondaryRoles.map((role, idx) => {
+                <h2 className="text-[13px] font-bold text-gray-900 uppercase tracking-wide mt-8">SECONDARY ROLES</h2>
+                <div className="space-y-3">
+                    {secondaryRoles.map((role, idx) => {
+                        if (role.id) {
                             const tradeName = trades.find(t => t.id === role.trade_id)?.name || "";
                             const roleName = allRoles.find(r => r.id === role.role_id)?.name || "";
                             return (
-                                <SecondaryRoleRow
-                                    key={role.id || idx}
-                                    tradeName={tradeName}
-                                    roleName={roleName}
-                                    yearsExp={role.years_of_experience}
-                                    onDelete={() => role.id
-                                        ? handleDeleteRole(role.id, idx, false)
-                                        : setSecondaryRoles(prev => prev.filter((_, i) => i !== idx))
-                                    }
-                                    onEdit={() => {/* expand inline editor if desired */}}
-                                />
-                            );
-                        })}
-
-                        {/* New secondary role editor if empty or add clicked */}
-                        {secondaryRoles.some(r => !r.id) && secondaryRoles
-                            .filter(r => !r.id)
-                            .map((role, idx) => (
-                                <div key={`new-${idx}`} className="border border-dashed border-gray-200 rounded-lg p-4">
-                                    <RoleEditor
-                                        role={role}
-                                        trades={trades}
-                                        rolesForTrade={rolesForTrade}
-                                        specialtiesForRole={specialtiesForRole}
-                                        onChange={updated => {
-                                            setSecondaryRoles(prev => {
-                                                const newRoles = [...prev];
-                                                // find the index of this new role
-                                                const newIdx = prev.findIndex((r, i) => !r.id && i === prev.length - 1 - idx);
-                                                if (newIdx >= 0) newRoles[newIdx] = updated;
-                                                return newRoles;
-                                            });
-                                        }}
-                                        showDelete={false}
+                                <Card key={role.id} className="p-4 border-gray-200 shadow-sm bg-white">
+                                    <SecondaryRoleRow
+                                        tradeName={tradeName}
+                                        roleName={roleName}
+                                        yearsExp={role.years_of_experience}
+                                        onDelete={() => handleDeleteRole(role.id as string, idx, false)}
+                                        onEdit={() => {/* expand inline editor if desired */}}
                                     />
-                                </div>
-                            ))
+                                </Card>
+                            );
                         }
-                    </div>
+
+                        return (
+                            <Card key={`new-${idx}`} className="p-6 border-gray-200 shadow-sm bg-white">
+                                <RoleEditor
+                                    role={role}
+                                    trades={trades}
+                                    rolesForTrade={rolesForTrade}
+                                    specialtiesForRole={specialtiesForRole}
+                                    onChange={updated => {
+                                        setSecondaryRoles(prev => {
+                                            const newRoles = [...prev];
+                                            newRoles[idx] = updated;
+                                            return newRoles;
+                                        });
+                                    }}
+                                    showDelete={true}
+                                    onDelete={() => {
+                                        setSecondaryRoles(prev => prev.filter((_, i) => i !== idx));
+                                    }}
+                                />
+                            </Card>
+                        );
+                    })}
+
                     <button
                         onClick={addSecondaryRole}
-                        className="mt-4 flex items-center text-sm text-blue-700 hover:text-blue-900 font-medium transition-colors"
+                        className="w-full flex flex-col items-center justify-center p-8 bg-white border-2 border-dashed border-gray-200 rounded-xl hover:border-gray-300 hover:bg-slate-50 transition-colors group"
                     >
-                        <Plus size={16} className="mr-1" /> Add Another Role
+                        <div className="h-10 w-10 min-h-10 rounded-full border-2 border-slate-400 text-slate-500 group-hover:bg-slate-100 flex items-center justify-center mb-3 transition-colors">
+                            <Plus size={20} className="stroke-[2.5]" />
+                        </div>
+                        <span className="text-sm font-semibold text-slate-600">Add a Secondary Role</span>
                     </button>
-                </Card>
+                </div>
             </div>
 
             {/* ── SECTION 4: Certifications ── */}
-            <div className="space-y-4">
-                <h2 className="text-base font-bold text-gray-900">Certifications</h2>
-                <Card className="p-6 border-gray-200 shadow-sm bg-white">
-                    <div className="space-y-3">
-                        {certifications.length === 0 && (
-                            <p className="text-sm text-gray-400 italic">No certifications added yet.</p>
-                        )}
-                        {certifications.map((cert, idx) => (
+            <div className="space-y-4 pt-4">
+                <h2 className="text-[13px] font-bold text-gray-900 uppercase tracking-wide">Certifications</h2>
+                <div className="space-y-3">
+                    {certifications.filter(c => !c.isNew).map((cert, idx) => (
+                        <Card key={cert.id} className="p-4 border-gray-200 shadow-sm bg-white">
                             <CertificationRow
-                                key={cert.id || `new-${idx}`}
                                 cert={cert}
                                 systemCerts={systemCerts}
                                 onChange={updated => setCertifications(prev => {
                                     const next = [...prev];
-                                    next[idx] = updated;
+                                    const certIdx = next.findIndex(c => c.id === cert.id);
+                                    if(certIdx >= 0) next[certIdx] = updated;
                                     return next;
                                 })}
-                                onDelete={() => handleDeleteCert(cert.id, idx)}
+                                onDelete={() => handleDeleteCert(cert.id, certifications.findIndex(c => c.id === cert.id))}
                             />
-                        ))}
-                    </div>
+                        </Card>
+                    ))}
+
+                    {/* New Certs */}
+                    {certifications.filter(c => c.isNew).map((cert, idx) => (
+                        <Card key={`new-cert-${idx}`} className="p-4 border-gray-200 shadow-sm bg-white">
+                            <CertificationRow
+                                cert={cert}
+                                systemCerts={systemCerts}
+                                onChange={updated => setCertifications(prev => {
+                                    const next = [...prev];
+                                    const certIdx = next.findIndex(c => c.isNew && c === cert);
+                                    if(certIdx >= 0) next[certIdx] = updated;
+                                    return next;
+                                })}
+                                onDelete={() => setCertifications(prev => prev.filter(c => c !== cert))}
+                            />
+                        </Card>
+                    ))}
+
                     <button
                         onClick={addCertification}
-                        className="mt-4 flex items-center text-sm text-blue-700 hover:text-blue-900 font-medium transition-colors"
+                        className="w-full flex flex-col items-center justify-center p-8 bg-white border-2 border-dashed border-gray-200 rounded-xl hover:border-gray-300 hover:bg-slate-50 transition-colors group"
                     >
-                        <Plus size={16} className="mr-1" /> Add Certification
+                        <div className="h-10 w-10 min-h-10 rounded-full border-2 border-slate-400 text-slate-500 group-hover:bg-slate-100 flex items-center justify-center mb-3 transition-colors">
+                            <Plus size={20} className="stroke-[2.5]" />
+                        </div>
+                        <span className="text-sm font-semibold text-slate-600">Add a Certification</span>
                     </button>
-                </Card>
+                </div>
             </div>
 
         </div>
@@ -619,7 +630,7 @@ function MetricCard({ value, label, icon, highlight }: {
     );
 }
 
-function RoleEditor({ role, trades, rolesForTrade, specialtiesForRole, onChange, onDelete, showDelete }: {
+function RoleEditor({ role, trades, rolesForTrade, specialtiesForRole, onChange, onDelete, showDelete, isPrimaryRole }: {
     role: { id?: string; trade_id: string; role_id: string; years_of_experience: number; specialty_ids: string[] };
     trades: TradeItem[];
     rolesForTrade: (tradeId: string) => RoleItem[];
@@ -627,6 +638,7 @@ function RoleEditor({ role, trades, rolesForTrade, specialtiesForRole, onChange,
     onChange: (r: any) => void;
     onDelete?: () => void;
     showDelete?: boolean;
+    isPrimaryRole?: boolean;
 }) {
     const availableRoles = rolesForTrade(role.trade_id);
     const availableSpecialties = specialtiesForRole(role.trade_id, role.role_id);
@@ -662,9 +674,9 @@ function RoleEditor({ role, trades, rolesForTrade, specialtiesForRole, onChange,
                         </SelectContent>
                     </Select>
                 </div>
-                <div className="space-y-1.5">
-                    <Label className="text-xs text-gray-500">Specialties</Label>
-                    {availableSpecialties.length > 0 ? (
+                {availableSpecialties.length > 0 && (
+                    <div className="space-y-1.5">
+                        <Label className="text-xs text-gray-500">Specialties</Label>
                         <div className="flex flex-wrap gap-1.5 border border-input rounded-md p-2 min-h-[36px] bg-white">
                             {availableSpecialties.map(s => {
                                 const selected = role.specialty_ids.includes(s.id);
@@ -685,12 +697,8 @@ function RoleEditor({ role, trades, rolesForTrade, specialtiesForRole, onChange,
                                 );
                             })}
                         </div>
-                    ) : (
-                        <div className="flex items-center gap-1 border border-input rounded-md px-3 py-2 min-h-[36px] bg-gray-50">
-                            <span className="text-xs text-gray-400">{role.role_id ? "No specialties" : "—"}</span>
-                        </div>
-                    )}
-                </div>
+                    </div>
+                )}
             </div>
             <div className="flex items-end gap-4">
                 <div className="space-y-1.5 w-40">
@@ -702,7 +710,7 @@ function RoleEditor({ role, trades, rolesForTrade, specialtiesForRole, onChange,
                 </div>
                 {showDelete && onDelete && (
                     <Button variant="ghost" size="sm" onClick={onDelete}
-                        className="text-red-400 hover:text-red-600 hover:bg-red-50 mb-0.5">
+                        className="text-red-400 hover:text-red-600 hover:bg-red-50 mb-0.5 ml-auto">
                         <Trash2 size={16} className="mr-1" /> Remove
                     </Button>
                 )}
