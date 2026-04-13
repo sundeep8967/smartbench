@@ -942,7 +942,7 @@ export default function MarketplacePage() {
 
                     {/* ── Card View ── */}
                     {!isLoading && workers.length > 0 && view === "card" && (
-                        <div className="grid gap-5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+                        <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
                             {workers.map(worker => (
                                 <WorkerCard
                                     key={worker.user_id}
@@ -1109,15 +1109,15 @@ function WorkerCard({ worker, isFav, isInCart, isAdding, onOpen, onFavorite, onD
             </div>
 
             {/* Header row */}
-            <div className="flex items-start gap-4 mb-4 pr-10">
+            <div className="flex items-start gap-3 mb-2 pr-8">
                 <Avatar photoUrl={worker.photo_url} name={worker.display_name} size="md" />
-                <div className="pt-0.5 space-y-1">
-                    <h3 className="font-bold text-[17px] text-gray-900 group-hover:text-blue-900 transition-colors leading-none">{formatPrivacyName(worker.display_name)}</h3>
+                <div className="pt-0.5 space-y-0.5">
+                    <h3 className="font-bold text-[16px] text-gray-900 group-hover:text-blue-900 transition-colors leading-none">{formatPrivacyName(worker.display_name)}</h3>
                     <div className="flex items-center gap-2">
                         <span className="text-sm font-bold text-primary">{formatRate(worker.hourly_rate)}</span>
                         {worker.long_term_eligible && (
-                            <span className="inline-flex items-center px-2 py-0.5 bg-[#0a6c42] text-white text-[10px] font-bold rounded-full uppercase tracking-widest">
-                                Long-Term Eligible
+                            <span className="inline-flex items-center px-1.5 py-0.5 bg-[#0a6c42] text-white text-[9px] font-bold rounded-full uppercase tracking-widest">
+                                Long-Term
                             </span>
                         )}
                     </div>
@@ -1126,33 +1126,33 @@ function WorkerCard({ worker, isFav, isInCart, isAdding, onOpen, onFavorite, onD
 
             {/* Primary Role */}
             {(worker.primary_role || worker.trade) && (
-                <div className="mb-4">
-                    <p className="text-[15px] font-bold text-gray-900 mb-1 leading-snug">{worker.primary_role?.role_name || worker.trade}</p>
+                <div className="mb-3">
+                    <p className="text-[14px] font-bold text-gray-900 mb-0.5 leading-snug">{worker.primary_role?.role_name || worker.trade}</p>
                     {worker.primary_role?.specialties && worker.primary_role.specialties.length > 0 && (
-                        <p className="text-[13px] text-gray-500 mb-1.5 leading-snug">
+                        <p className="text-[12px] text-gray-500 mb-1 leading-snug truncate">
                             {worker.primary_role.specialties.map(s => s.name).join(", ")}
                         </p>
                     )}
                     {(worker.primary_role?.years_of_experience !== undefined) && (
-                        <p className="text-[12px] font-medium text-gray-500">{worker.primary_role.years_of_experience} Yrs Exp</p>
+                        <p className="text-[11px] font-medium text-gray-500">{worker.primary_role.years_of_experience} Yrs Exp</p>
                     )}
                 </div>
             )}
 
             {/* Secondary Roles */}
-            <div className="border-t border-gray-100 pt-3 mt-3">
-                <p className="text-[12px] text-gray-500 font-bold mb-1.5 uppercase tracking-wider">Secondary Roles</p>
-                <SecondaryRolesList roles={worker.secondary_roles} maxVisible={100} />
+            <div className="border-t border-gray-100 pt-2 mt-2">
+                <p className="text-[10px] text-gray-500 font-bold mb-1 uppercase tracking-wider">Secondary Roles</p>
+                <SecondaryRolesList roles={worker.secondary_roles} maxVisible={1} />
             </div>
             {/* Metrics row */}
-            <div className="grid grid-cols-2 gap-y-4 gap-x-4 mt-4 pt-4 border-t border-gray-100 items-start">
+            <div className="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-gray-100 items-start">
                 <div>
-                    <p className="text-[10px] uppercase tracking-wider font-bold text-gray-400 mb-1">Shifts</p>
-                    <p className="font-bold text-gray-900 text-lg leading-none">{worker.shifts_worked}</p>
+                    <p className="text-[9px] uppercase tracking-wider font-bold text-gray-400 mb-1">Shifts</p>
+                    <p className="font-bold text-gray-900 text-base leading-none">{worker.shifts_worked}</p>
                 </div>
                 <div>
-                    <p className="text-[10px] uppercase tracking-wider font-bold text-gray-400 mb-1">On-Time</p>
-                    <p className="text-lg leading-none">
+                    <p className="text-[9px] uppercase tracking-wider font-bold text-gray-400 mb-1">On-Time</p>
+                    <p className="text-base leading-none flex items-center">
                         {worker.on_time_pct != null ? (
                             <span className={`font-bold ${Math.round(worker.on_time_pct) >= 90 ? "text-[#0a6c42]" : Math.round(worker.on_time_pct) >= 75 ? "text-amber-500" : "text-red-500"}`}>{Math.round(worker.on_time_pct)}%</span>
                         ) : (
@@ -1161,11 +1161,11 @@ function WorkerCard({ worker, isFav, isInCart, isAdding, onOpen, onFavorite, onD
                     </p>
                 </div>
                 <div>
-                    <p className="text-[10px] uppercase tracking-wider font-bold text-gray-400 mb-1">Rating</p>
-                    <p className="flex items-center gap-1 font-bold text-gray-900 text-lg leading-none">
+                    <p className="text-[9px] uppercase tracking-wider font-bold text-gray-400 mb-1">Rating</p>
+                    <p className="flex items-center gap-1 font-bold text-gray-900 text-base leading-none">
                         {worker.overall_rating ? (
                             <>
-                                <Star size={13} className="fill-yellow-400 text-yellow-400 relative" />
+                                <Star size={12} className="fill-yellow-400 text-yellow-400 relative" />
                                 {worker.overall_rating}
                             </>
                         ) : (
@@ -1176,19 +1176,19 @@ function WorkerCard({ worker, isFav, isInCart, isAdding, onOpen, onFavorite, onD
             </div>
 
             {/* CTA row */}
-            <div className="flex flex-wrap gap-3 mt-auto pt-5" onClick={e => e.stopPropagation()}>
-                <Button variant="outline" className="flex-1 min-w-[120px] text-[#0a2558] border-gray-200 hover:bg-gray-50 font-semibold h-10 rounded-lg text-sm"
+            <div className="flex flex-wrap gap-2 mt-auto pt-4" onClick={e => e.stopPropagation()}>
+                <Button variant="outline" className="flex-1 min-w-[100px] text-[#0a2558] border-gray-200 hover:bg-gray-50 font-semibold h-9 rounded-lg text-xs"
                     onClick={onViewProfile}>
                     View Profile
                 </Button>
-                <Button className="flex-1 min-w-[120px] bg-primary hover:bg-primary/90 text-primary-foreground font-semibold h-10 rounded-lg shadow-sm text-sm"
+                <Button className="flex-1 min-w-[100px] bg-primary hover:bg-primary/90 text-primary-foreground font-semibold h-9 rounded-lg shadow-sm text-xs"
                     onClick={onAddToCart}
                     disabled={isAdding || isInCart}>
                     {isAdding ? <Loader2 size={14} className="mr-2 animate-spin" /> : null}
                     {isInCart ? (
                         <>In Cart</>
                     ) : (
-                        <><ShoppingCart size={16} className="mr-2" /> Add to Cart</>
+                        <><ShoppingCart size={14} className="mr-1.5" /> Add</>
                     )}
                 </Button>
             </div>
