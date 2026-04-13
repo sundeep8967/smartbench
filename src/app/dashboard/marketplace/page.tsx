@@ -116,12 +116,9 @@ function Avatar({ photoUrl, name, size = "md" }: { photoUrl: string | null; name
     );
 }
 
-function SecondaryRolesList({ roles, legacySkills, maxVisible = 3 }: { roles: WorkerRole[], legacySkills?: string[], maxVisible?: number }) {
-    // Combine structured roles with any unstructured legacy skills
-    const rolesToDisplay = [
-        ...(roles || []).map(r => r.role_name),
-        ...(legacySkills || [])
-    ].filter(Boolean);
+function SecondaryRolesList({ roles, maxVisible = 3 }: { roles: WorkerRole[], maxVisible?: number }) {
+    // Only use structured role names
+    const rolesToDisplay = (roles || []).map(r => r.role_name).filter(Boolean);
 
     if (rolesToDisplay.length === 0) return <span className="text-gray-400 text-sm">—</span>;
     const visibleRoles = rolesToDisplay.slice(0, maxVisible);
@@ -836,27 +833,27 @@ export default function MarketplacePage() {
                     {/* ── Results Area ── */}
                     <div className="flex-1 min-w-0">
                         {/* ── Results Header ── */}
-                        <div className="flex flex-wrap items-center justify-between mb-6 gap-4">
+                        <div className="flex flex-col lg:flex-row lg:items-center justify-between mb-6 gap-4">
                         <div>
                             {isLoading ? (
-                                <h2 className="text-[22px] font-bold text-[#0a2558] tracking-tight">
+                                <h2 className="text-[22px] font-bold text-primary tracking-tight">
                                     Loading...
                                 </h2>
                             ) : (
-                                <h2 className="text-[22px] font-bold text-[#0a2558] tracking-tight">
+                                <h2 className="text-[22px] font-bold text-primary tracking-tight">
                                     Available Talent <span className="text-[17px] font-medium text-gray-500 ml-1 tracking-normal">({workers.length} results)</span>
                                 </h2>
                             )}
                         </div>
 
-                        <div className="flex items-center gap-6">
+                        <div className="flex items-center gap-3 w-full lg:w-auto overflow-x-auto pb-2 lg:pb-0 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
                             
                             {/* Filter Button */}
-                            <Button variant="outline" size="sm" className="flex items-center border-gray-200 text-gray-600 h-9 bg-white shadow-sm hover:bg-gray-50 mr-4" onClick={() => setIsFilterOpen(true)}>
+                            <Button variant="outline" size="sm" className="flex-shrink-0 flex items-center border-gray-200 text-gray-600 h-9 bg-white shadow-sm hover:bg-gray-50" onClick={() => setIsFilterOpen(true)}>
                                 <Filter size={14} className="mr-2" /> Filter Results
                             </Button>
                             {/* View toggle */}
-                            <div className="flex bg-[#f4f7fb] rounded-lg p-1 border border-gray-100">
+                            <div className="flex-shrink-0 flex bg-[#f4f7fb] rounded-lg p-1 border border-gray-100">
                                 <button onClick={() => { setView("card"); localStorage.setItem("marketplace_view_preference", "card"); }}
                                     className={`p-1.5 rounded-md transition-shadow ${view === "card" ? "bg-white text-gray-900 shadow-sm" : "text-gray-400 hover:text-gray-600"}`}>
                                     <LayoutGrid size={16} />
@@ -868,7 +865,7 @@ export default function MarketplacePage() {
                             </div>
 
                             {/* Sort */}
-                            <div className="flex items-center">
+                            <div className="flex-shrink-0 flex items-center">
                                 <span className="text-sm font-bold text-gray-700 mr-2">Sort By:</span>
                                 <Select value={sortBy} onValueChange={setSortBy}>
                                     <SelectTrigger className="border-0 shadow-none bg-transparent hover:bg-gray-50 focus:ring-0 text-sm font-semibold text-gray-900 px-2 w-auto h-auto min-w-0">
@@ -886,7 +883,7 @@ export default function MarketplacePage() {
                             {/* Save search */}
                             <Dialog open={isSaveModalOpen} onOpenChange={setIsSaveModalOpen}>
                                 <DialogTrigger asChild>
-                                    <Button variant="outline" size="sm" className="border-gray-200 text-gray-600 h-9">
+                                    <Button variant="outline" size="sm" className="flex-shrink-0 border-gray-200 text-gray-600 h-9">
                                         <Save size={14} className="mr-2" /> Save Search
                                     </Button>
                                 </DialogTrigger>
@@ -1007,7 +1004,7 @@ export default function MarketplacePage() {
                                                     ) : <span className="text-gray-400">—</span>}
                                                 </td>
                                                 <td className="px-5 py-3">
-                                                    <SecondaryRolesList roles={worker.secondary_roles} legacySkills={worker.skills || undefined} />
+                                                    <SecondaryRolesList roles={worker.secondary_roles} />
                                                 </td>
                                                 <td className="px-5 py-3 text-center">
                                                     <p className="font-bold text-gray-900">{formatRate(worker.hourly_rate)}</p>
@@ -1117,7 +1114,7 @@ function WorkerCard({ worker, isFav, isInCart, isAdding, onOpen, onFavorite, onD
                 <div className="pt-0.5 space-y-1">
                     <h3 className="font-bold text-[17px] text-gray-900 group-hover:text-blue-900 transition-colors leading-none">{formatPrivacyName(worker.display_name)}</h3>
                     <div className="flex items-center gap-2">
-                        <span className="text-sm font-bold text-[#0a2558]">{formatRate(worker.hourly_rate)}</span>
+                        <span className="text-sm font-bold text-primary">{formatRate(worker.hourly_rate)}</span>
                         {worker.long_term_eligible && (
                             <span className="inline-flex items-center px-2 py-0.5 bg-[#0a6c42] text-white text-[10px] font-bold rounded-full uppercase tracking-widest">
                                 Long-Term Eligible
@@ -1144,8 +1141,8 @@ function WorkerCard({ worker, isFav, isInCart, isAdding, onOpen, onFavorite, onD
 
             {/* Secondary Roles */}
             <div className="border-t border-gray-100 pt-3 mt-3">
-                <p className="text-[12px] text-gray-500 font-bold mb-1.5 uppercase tracking-wider">Secondary Roles/Skills</p>
-                <SecondaryRolesList roles={worker.secondary_roles} legacySkills={worker.skills || undefined} maxVisible={100} />
+                <p className="text-[12px] text-gray-500 font-bold mb-1.5 uppercase tracking-wider">Secondary Roles</p>
+                <SecondaryRolesList roles={worker.secondary_roles} maxVisible={100} />
             </div>
             {/* Metrics row */}
             <div className="grid grid-cols-2 gap-y-4 gap-x-4 mt-4 pt-4 border-t border-gray-100 items-start">
@@ -1184,7 +1181,7 @@ function WorkerCard({ worker, isFav, isInCart, isAdding, onOpen, onFavorite, onD
                     onClick={onViewProfile}>
                     View Profile
                 </Button>
-                <Button className="flex-1 min-w-[120px] bg-[#0a2558] hover:bg-[#081d45] text-white font-semibold h-10 rounded-lg shadow-sm text-sm"
+                <Button className="flex-1 min-w-[120px] bg-primary hover:bg-primary/90 text-primary-foreground font-semibold h-10 rounded-lg shadow-sm text-sm"
                     onClick={onAddToCart}
                     disabled={isAdding || isInCart}>
                     {isAdding ? <Loader2 size={14} className="mr-2 animate-spin" /> : null}
@@ -1234,7 +1231,7 @@ function WorkerDrawer({ worker, isFav, isInCart, onClose, onFavorite, onDm, onAd
                                 <div>
                                     <h2 className="text-xl font-bold text-gray-900">{formatPrivacyName(worker.display_name)}</h2>
                                     <p className="text-sm text-gray-500">Hourly Rate</p>
-                                    <p className="text-2xl font-bold text-blue-900">{formatRate(worker.hourly_rate)}<span className="text-sm font-normal text-gray-500">/hr</span></p>
+                                    <p className="text-2xl font-bold text-primary">{formatRate(worker.hourly_rate)}<span className="text-sm font-normal text-gray-500">/hr</span></p>
                                 </div>
                             </div>
                             <div className="text-right">
@@ -1249,7 +1246,7 @@ function WorkerDrawer({ worker, isFav, isInCart, onClose, onFavorite, onDm, onAd
                                 <Zap size={11} /> Long-Term Eligible
                             </span>
                         )}
-                        <Button className="w-full bg-blue-900 hover:bg-blue-800 mt-3 h-10" onClick={onAddToCart} disabled={isInCart}>
+                        <Button className="w-full bg-primary hover:bg-primary/90 text-primary-foreground mt-3 h-10" onClick={onAddToCart} disabled={isInCart}>
                             {isInCart ? <><BadgeCheck size={15} className="mr-2" />Already in Cart</> : <><ShoppingCart size={16} className="mr-2" />Add to Cart</>}
                         </Button>
                     </div>
@@ -1348,16 +1345,16 @@ function WorkerDrawer({ worker, isFav, isInCart, onClose, onFavorite, onDm, onAd
 
                     {/* Lender Company Card (company name shown since borrower is booking) */}
                     <div className="p-5">
-                        <div className="bg-gray-900 rounded-2xl p-5 text-white">
-                            <p className="text-xs text-gray-400 uppercase tracking-widest mb-1">Lending Company</p>
+                        <div className="bg-primary rounded-2xl p-5 text-primary-foreground">
+                            <p className="text-xs text-primary-foreground/60 uppercase tracking-widest mb-1">Lending Company</p>
                             <div className="flex items-center justify-between mb-4">
                                 <p className="text-xl font-bold flex items-center gap-2 flex-wrap">
-                                    <Building2 size={18} className="text-gray-400 shrink-0" />
+                                    <Building2 size={18} className="text-primary-foreground/60 shrink-0" />
                                     <span style={{filter:'blur(6px)', userSelect:'none', pointerEvents:'none'}} title="Company name revealed at checkout">Verified Company</span>
-                                    <span className="text-[10px] font-normal text-gray-400 bg-gray-800 px-2 py-0.5 rounded-full normal-case tracking-normal" style={{filter:'none'}}>🔒 Revealed at checkout</span>
+                                    <span className="text-[10px] font-normal text-primary-foreground/60 bg-black/20 px-2 py-0.5 rounded-full normal-case tracking-normal" style={{filter:'none'}}>🔒 Revealed at checkout</span>
                                 </p>
-                                <div className="h-10 w-10 rounded-xl bg-gray-800 flex items-center justify-center">
-                                    <Building2 size={16} className="text-gray-400" />
+                                <div className="h-10 w-10 rounded-xl bg-black/20 flex items-center justify-center">
+                                    <Building2 size={16} className="text-primary-foreground/60" />
                                 </div>
                             </div>
                             {worker.lender_break_policy && (

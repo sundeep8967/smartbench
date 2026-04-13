@@ -20,7 +20,7 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
     const [isFavorite, setIsFavorite] = useState(false);
 
     function SecondaryRolesList() {
-        const rolesToDisplay = [...otherSkills.map(r => r.role_name), ...primitiveSkills].filter(Boolean);
+        const rolesToDisplay = otherSkills.map(r => r.role_name).filter(Boolean);
         
         if (rolesToDisplay.length === 0) return <p className="text-[13px] text-slate-400 italic">No secondary roles listed.</p>;
         
@@ -149,13 +149,13 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
                 </div>
 
                 {/* ── HEADER BLOCK ── */}
-                <div className="flex flex-col sm:flex-row gap-[14px] items-start mb-[16px]">
+                {/* Row 1: Avatar + Name/Rate — always horizontal */}
+                <div className="flex gap-[14px] items-start mb-[16px]">
                     <div className="w-[82px] h-[82px] rounded-[10px] bg-slate-200 shrink-0 flex items-center justify-center text-[26px] font-semibold text-slate-400 overflow-hidden">
                         {worker.photo_url ? (
                             <img src={worker.photo_url} alt={worker.display_name} className="w-full h-full object-cover" />
                         ) : initials}
                     </div>
-                    
                     <div className="flex-1 min-w-0">
                         <h2 className="text-[20px] font-semibold text-slate-900 mb-[2px]">{worker.display_name}</h2>
                         <div className="text-[10px] text-slate-400 uppercase tracking-[0.6px] mb-[2px]">Hourly Rate</div>
@@ -168,39 +168,40 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
                             </div>
                         )}
                     </div>
+                </div>
 
-                    <div className="flex flex-col items-end gap-[8px] shrink-0 mt-4 sm:mt-0">
-                        <div className="flex gap-[20px]">
-                            <div className="text-center">
-                                <div className="text-[10px] text-slate-400 uppercase tracking-[0.5px]">Total Shifts</div>
-                                <div className="text-[22px] font-semibold text-slate-900">{worker.shifts_worked || 0}</div>
-                            </div>
-                            <div className="text-center">
-                                <div className="text-[10px] text-slate-400 uppercase tracking-[0.5px]">On-Time</div>
-                                <div className="text-[22px] font-semibold text-[#1D9E75]">{worker.on_time_pct ? `${Math.round(worker.on_time_pct)}%` : '--'}</div>
-                            </div>
+                {/* Row 2: Stats + Add to Cart — always on one row, stats on left, button on right */}
+                <div className="flex items-center justify-between mb-[20px] gap-[12px]">
+                    <div className="flex items-end gap-[20px]">
+                        <div>
+                            <div className="text-[10px] text-slate-400 uppercase tracking-[0.5px] whitespace-nowrap">Total Shifts</div>
+                            <div className="text-[20px] font-semibold text-slate-900 leading-none mt-[2px]">{worker.shifts_worked || 0}</div>
                         </div>
-                        <Button 
-                            onClick={handleAddToCart}
-                            disabled={isAdding || isInCart}
-                            className={`rounded-lg px-[18px] py-[10px] text-[14px] font-medium flex items-center gap-[8px] transition-colors whitespace-nowrap h-auto ${
-                                isInCart 
-                                    ? "bg-green-600 hover:bg-green-700 text-white" 
-                                    : "bg-slate-900 hover:bg-slate-800 text-white"
-                            }`}>
-                            {isAdding ? <Loader2 size={16} className="shrink-0 animate-spin" /> : isInCart ? (
-                                <><BadgeCheck size={16} className="shrink-0" /> Already in Cart</>
-                            ) : (
-                                <>
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 shrink-0">
-                                        <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/>
-                                        <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
-                                    </svg>
-                                    Add to Cart
-                                </>
-                            )}
-                        </Button>
+                        <div>
+                            <div className="text-[10px] text-slate-400 uppercase tracking-[0.5px] whitespace-nowrap">On-Time</div>
+                            <div className="text-[20px] font-semibold text-[#1D9E75] leading-none mt-[2px]">{worker.on_time_pct ? `${Math.round(worker.on_time_pct)}%` : '--'}</div>
+                        </div>
                     </div>
+                    <Button
+                        onClick={handleAddToCart}
+                        disabled={isAdding || isInCart}
+                        className={`shrink-0 rounded-lg px-[16px] py-[10px] text-[13px] font-medium flex items-center gap-[8px] transition-colors whitespace-nowrap h-auto ${
+                            isInCart
+                                ? "bg-green-600 hover:bg-green-700 text-white"
+                                : "bg-slate-900 hover:bg-slate-800 text-white"
+                        }`}>
+                        {isAdding ? <Loader2 size={16} className="shrink-0 animate-spin" /> : isInCart ? (
+                            <><BadgeCheck size={16} className="shrink-0" /> Already in Cart</>
+                        ) : (
+                            <>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 shrink-0">
+                                    <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/>
+                                    <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+                                </svg>
+                                Add to Cart
+                            </>
+                        )}
+                    </Button>
                 </div>
 
                 {/* ── PRIMARY SKILL ── */}
@@ -226,7 +227,9 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
                 {/* ── SECONDARY ROLES ── */}
                 <div className="mb-[20px]">
                     <div className="text-[11px] font-medium text-slate-400 uppercase tracking-[0.8px] mb-[10px]">Secondary Roles</div>
-                    <SecondaryRolesList />
+                    <div className="flex flex-wrap gap-[8px]">
+                        <SecondaryRolesList />
+                    </div>
                 </div>
 
                 {/* ── CERTIFICATIONS ── */}

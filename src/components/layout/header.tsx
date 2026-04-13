@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Plus, Download, Upload, ShoppingCart, Bookmark, UserPlus, Menu, ChevronRight, MessageSquare } from "lucide-react";
+import { Plus, Download, Upload, ShoppingCart, Bookmark, UserPlus, Menu, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCart } from "@/lib/contexts/CartContext";
 import { useSidebar } from "@/lib/contexts/SidebarContext";
@@ -47,7 +47,6 @@ export function Header() {
   }
 
   const isMarketplace = pathname.includes("/marketplace");
-  const isMessages = pathname.includes("/messages");
   const workerMatch = pathname.match(/^\/dashboard\/marketplace\/worker\/([a-zA-Z0-9-]+)$/);
   const workerId = workerMatch ? workerMatch[1] : null;
   const { data: workerData } = useSWR(
@@ -58,21 +57,6 @@ export function Header() {
   const isEmployees = pathname.includes("/employees");
   const { cartCount } = useCart();
   const { toggle } = useSidebar();
-
-  // Unread message count for header badge
-  const [unreadMessages, setUnreadMessages] = useState(0);
-  useEffect(() => {
-    async function pollUnread() {
-      try {
-        const res = await fetch("/api/messages");
-        const data = await res.json();
-        setUnreadMessages(data.total_unread || 0);
-      } catch {}
-    }
-    pollUnread();
-    const interval = setInterval(pollUnread, 30000);
-    return () => clearInterval(interval);
-  }, []);
 
   return (
     <header className="min-h-[4rem] py-2 bg-white border-b border-gray-200 flex items-center justify-between px-4 sm:px-6 sticky top-0 z-40">
@@ -124,19 +108,6 @@ export function Header() {
 
       {/* Actions */}
       <div className="flex items-center space-x-2 sm:space-x-3">
-        {/* Message icon — always visible */}
-        {!isMessages && (
-          <Link href="/dashboard/messages">
-            <button className="relative p-2 text-gray-500 hover:text-blue-900 hover:bg-gray-100 rounded-lg transition-colors">
-              <MessageSquare size={20} />
-              {unreadMessages > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 h-4 min-w-[16px] px-0.5 rounded-full bg-blue-600 text-white text-[9px] font-bold flex items-center justify-center">
-                  {unreadMessages > 99 ? "99+" : unreadMessages}
-                </span>
-              )}
-            </button>
-          </Link>
-        )}
         {isMarketplace ? (
           <>
             <Link href="/dashboard/cart">
