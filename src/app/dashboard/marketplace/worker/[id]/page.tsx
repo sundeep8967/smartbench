@@ -182,12 +182,14 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
                     <Button
                         onClick={handleAddToCart}
                         disabled={isAdding || isInCart}
-                        className={`shrink-0 rounded-lg px-[16px] py-[10px] text-[13px] font-medium flex items-center gap-[8px] transition-colors whitespace-nowrap h-auto ${
+                        className={`shrink-0 min-w-[140px] justify-center rounded-lg px-[16px] py-[10px] text-[13px] font-medium flex items-center gap-[8px] transition-colors whitespace-nowrap h-auto ${
                             isInCart
                                 ? "bg-green-600 hover:bg-green-700 text-white"
                                 : "bg-slate-900 hover:bg-slate-800 text-white"
                         }`}>
-                        {isAdding ? <Loader2 size={16} className="shrink-0 animate-spin" /> : isInCart ? (
+                        {isAdding ? (
+                            <><Loader2 size={16} className="shrink-0 animate-spin" /> Adding...</>
+                        ) : isInCart ? (
                             <><BadgeCheck size={16} className="shrink-0" /> Already in Cart</>
                         ) : (
                             <>
