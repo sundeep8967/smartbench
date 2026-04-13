@@ -61,44 +61,44 @@ export function Header() {
   return (
     <header className="min-h-[4rem] py-2 bg-white border-b border-gray-200 flex items-center justify-between px-4 sm:px-6 sticky top-0 z-40">
       {/* Left: hamburger + breadcrumbs */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 min-w-0">
         {/* Mobile hamburger */}
         <button
           onClick={toggle}
-          className="lg:hidden p-2 -ml-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-md transition-colors"
+          className="lg:hidden p-2 -ml-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-md transition-colors shrink-0"
           aria-label="Open menu"
         >
           <Menu size={22} />
         </button>
 
         {/* Page Title */}
-        <div className="flex flex-col py-1">
+        <div className="flex flex-col py-1 min-w-0">
           {pathname.includes("/settings") ? (
             <>
               <h1 className="text-base md:text-lg font-bold text-gray-900 leading-none mb-1">Settings</h1>
               <p className="text-[10px] md:text-xs text-gray-500 leading-none hidden sm:block">Manage company profile, insurance requirements, and billing details.</p>
             </>
           ) : (
-            <div className="flex items-center text-sm">
-              <span className="text-gray-900 font-semibold">
+            <div className="flex items-center text-sm min-w-0">
+              <span className="text-gray-900 font-semibold shrink-0">
                 {config.section}
               </span>
               {pathname.match(/^\/dashboard\/projects\/[a-zA-Z0-9-]+$/) && (
                 <>
-                  <ChevronRight className="h-4 w-4 mx-1 text-gray-400" />
-                  <span className="text-gray-600 font-medium">Details</span>
+                  <ChevronRight className="h-4 w-4 mx-1 text-gray-400 shrink-0" />
+                  <span className="text-gray-600 font-medium truncate">{workerName}</span>
                 </>
               )}
               {pathname.match(/^\/dashboard\/employee\/[a-zA-Z0-9-]+$/) && (
                 <>
-                  <ChevronRight className="h-4 w-4 mx-1 text-gray-400" />
-                  <span className="text-gray-600 font-medium">Profile</span>
+                  <ChevronRight className="h-4 w-4 mx-1 text-gray-400 shrink-0" />
+                  <span className="text-gray-600 font-medium truncate">Profile</span>
                 </>
               )}
               {pathname.match(/^\/dashboard\/marketplace\/worker\/[a-zA-Z0-9-]+$/) && (
                 <>
-                  <ChevronRight className="h-4 w-4 mx-1 text-gray-400" />
-                  <span className="text-gray-600 font-medium">{workerName}</span>
+                  <ChevronRight className="h-4 w-4 mx-1 text-gray-400 shrink-0" />
+                  <span className="text-gray-600 font-medium truncate block">{workerName}</span>
                 </>
               )}
             </div>

@@ -371,9 +371,10 @@ export default function BookingsPage() {
                 </nav>
             </div>
 
-            {/* Filter Bar */}
-            <div className="flex flex-wrap items-stretch bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden">
-                <div className="flex items-center flex-1 min-w-[200px] px-3">
+            {/* Filter Bar — 2 rows on mobile */}
+            <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden">
+                {/* Row 1: Search */}
+                <div className="flex items-center px-3 border-b border-gray-200">
                     <Search className="h-4 w-4 text-gray-400 flex-shrink-0" />
                     <input
                         type="text"
@@ -383,29 +384,31 @@ export default function BookingsPage() {
                         className="w-full px-3 py-2.5 text-sm bg-transparent focus:outline-none"
                     />
                 </div>
-                <div className="w-px bg-gray-200 self-stretch" />
-                <div className="flex items-center">
-                    <select
-                        value={statusFilter}
-                        onChange={(e) => setStatusFilter(e.target.value)}
-                        className="h-full px-4 py-2.5 text-sm text-gray-600 bg-transparent border-none focus:outline-none cursor-pointer"
-                    >
-                        <option value="All">All Statuses</option>
-                        <option value="Confirmed">Confirmed</option>
-                        <option value="Pending">Pending</option>
-                        <option value="Completed">Completed</option>
-                        <option value="Cancelled">Cancelled</option>
-                    </select>
-                </div>
-                <div className="w-px bg-gray-200 self-stretch" />
-                <div className="flex items-center">
-                    <button onClick={() => setView("card")} className={`p-2.5 transition-colors ${view === "card" ? "text-blue-600 bg-blue-50" : "text-gray-400 hover:text-gray-600"}`} title="Card view">
-                        <LayoutGrid className="h-4 w-4" />
-                    </button>
+                {/* Row 2: Status filter + View toggle */}
+                <div className="flex items-stretch">
+                    <div className="flex items-center flex-1">
+                        <select
+                            value={statusFilter}
+                            onChange={(e) => setStatusFilter(e.target.value)}
+                            className="w-full px-4 py-2.5 text-sm text-gray-600 bg-transparent border-none focus:outline-none cursor-pointer"
+                        >
+                            <option value="All">All Statuses</option>
+                            <option value="Confirmed">Confirmed</option>
+                            <option value="Pending">Pending</option>
+                            <option value="Completed">Completed</option>
+                            <option value="Cancelled">Cancelled</option>
+                        </select>
+                    </div>
                     <div className="w-px bg-gray-200 self-stretch" />
-                    <button onClick={() => setView("table")} className={`p-2.5 transition-colors ${view === "table" ? "text-blue-600 bg-blue-50" : "text-gray-400 hover:text-gray-600"}`} title="Table view">
-                        <List className="h-4 w-4" />
-                    </button>
+                    <div className="flex items-center">
+                        <button onClick={() => setView("card")} className={`p-2.5 transition-colors ${view === "card" ? "text-blue-600 bg-blue-50" : "text-gray-400 hover:text-gray-600"}`} title="Card view">
+                            <LayoutGrid className="h-4 w-4" />
+                        </button>
+                        <div className="w-px bg-gray-200 self-stretch" />
+                        <button onClick={() => setView("table")} className={`p-2.5 transition-colors ${view === "table" ? "text-blue-600 bg-blue-50" : "text-gray-400 hover:text-gray-600"}`} title="Table view">
+                            <List className="h-4 w-4" />
+                        </button>
+                    </div>
                 </div>
             </div>
 
