@@ -156,8 +156,8 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
                     <div className="flex-1 min-w-0">
                         <h2 className="text-[20px] font-semibold text-slate-900 mb-[2px]">{worker.display_name}</h2>
                         <div className="text-[10px] text-slate-400 uppercase tracking-[0.6px] mb-[2px]">Hourly Rate</div>
-                        <div className="text-[22px] font-semibold text-[#c0812a]">
-                            ${worker.hourly_rate}<span className="text-[14px] font-normal text-slate-400">/hr</span>
+                        <div className="text-[22px] font-semibold text-primary">
+                            ${(worker.hourly_rate * 1.30).toFixed(0)} <span className="text-[16px] font-normal text-slate-400">/ hr</span>
                         </div>
                         {worker.long_term_eligible && (
                             <div className="inline-block mt-[7px] px-[10px] py-[3px] border border-slate-300 rounded-[20px] text-[10px] tracking-[0.6px] text-slate-500">
@@ -185,7 +185,7 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
                         className={`shrink-0 min-w-[140px] justify-center rounded-lg px-[16px] py-[10px] text-[13px] font-medium flex items-center gap-[8px] transition-colors whitespace-nowrap h-auto ${
                             isInCart
                                 ? "bg-green-600 hover:bg-green-700 text-white"
-                                : "bg-slate-900 hover:bg-slate-800 text-white"
+                                : "bg-primary hover:bg-primary/90 text-primary-foreground"
                         }`}>
                         {isAdding ? (
                             <><Loader2 size={16} className="shrink-0 animate-spin" /> Adding...</>
@@ -250,17 +250,6 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
                     </div>
                 </div>
 
-                {/* ── TOOLS ── */}
-                <div className="mb-[20px]">
-                    <div className="text-[11px] font-medium text-slate-400 uppercase tracking-[0.8px] mb-[10px]">Tools</div>
-                    {worker.tools_equipment && worker.tools_equipment.trim() !== "" ? (
-                        <div className="bg-slate-50 rounded-lg p-[14px] text-[13px] text-slate-500 leading-relaxed border border-slate-200">
-                            {worker.tools_equipment}
-                        </div>
-                    ) : (
-                        <p className="text-[13px] text-slate-400 italic">No tools listed.</p>
-                    )}
-                </div>
 
                 {/* ── LENDING COMPANY HEADER ── */}
                 <div className="bg-slate-900 rounded-[12px] p-[16px] text-white overflow-hidden">
@@ -316,7 +305,7 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
                                         <polyline points="20 6 9 17 4 12"/>
                                     </svg>
                                 </div>
-                                <span className="uppercase">{ins.name || ins.type}</span>
+                                <span className="capitalize">{(ins.name || ins.type || '').replace(/_/g, ' ').toLowerCase()}</span>
                             </div>
                             {ins.self_insured ? (
                                 <div className="bg-slate-800 rounded-[4px] px-[10px] py-[3px] text-[11px] text-slate-400 uppercase tracking-widest font-bold">Self-Insured</div>
