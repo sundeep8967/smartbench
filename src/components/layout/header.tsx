@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Plus, Download, Upload, ShoppingCart, Bookmark, UserPlus, Menu, ChevronRight } from "lucide-react";
+import { Plus, Download, Upload, ShoppingCart, Bookmark, UserPlus, Menu, ChevronRight, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCart } from "@/lib/contexts/CartContext";
 import { useSidebar } from "@/lib/contexts/SidebarContext";
@@ -55,8 +55,20 @@ export function Header() {
   );
   const workerName = workerData?.worker?.display_name || "Profile";
   const isEmployees = pathname.includes("/employees");
+  const isEmployeeProfile = !!pathname.match(/^\/dashboard\/employee\/[a-zA-Z0-9-]+$/);
+  
   const { cartCount } = useCart();
   const { toggle } = useSidebar();
+  
+  const [isEmployeeProfileSaving, setIsEmployeeProfileSaving] = useState(false);
+
+  useEffect(() => {
+    const handleSaveStatus = (e: any) => {
+      setIsEmployeeProfileSaving(e.detail?.isSaving || false);
+    };
+    window.addEventListener("employeeProfileSaveStatus", handleSaveStatus);
+    return () => window.removeEventListener("employeeProfileSaveStatus", handleSaveStatus);
+  }, []);
 
   return (
     <header className="min-h-[4rem] py-2 bg-white border-b border-gray-200 flex items-center justify-between px-4 sm:px-6 sticky top-0 z-40">
@@ -121,6 +133,34 @@ export function Header() {
                 )}
               </Button>
             </Link>
+          </>
+        ) : isEmployeeProfile ? (
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-9"
+              onClick={() => {
+                if (typeof window !== 'undefined') {
+                  window.dispatchEvent(new Event('triggerEmployeeProfileCancel'));
+                }
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              disabled={isEmployeeProfileSaving}
+              className="bg-blue-900 hover:bg-blue-800 text-white flex items-center shadow-sm h-9 px-4 lg:px-8"
+              onClick={() => {
+                if (typeof window !== 'undefined') {
+                  window.dispatchEvent(new Event('triggerEmployeeProfileSave'));
+                }
+              }}
+            >
+              {isEmployeeProfileSaving && <Loader2 size={16} className="mr-2 animate-spin" />}
+              Save Profile
+            </Button>
           </>
         ) : isEmployees ? (
           <>

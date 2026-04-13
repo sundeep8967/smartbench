@@ -143,6 +143,30 @@ export default function WorkerProfilePage() {
     const specialtiesForRole = (tradeId: string, roleId: string) =>
         allSpecialties.filter(s => s.trade_id === tradeId && s.role_id === roleId);
 
+    // ---- Event Bridge for Header Buttons ----
+    useEffect(() => {
+        const onSave = () => handleSave();
+        const onCancel = () => router.back();
+        
+        window.addEventListener("triggerEmployeeProfileSave", onSave);
+        window.addEventListener("triggerEmployeeProfileCancel", onCancel);
+        
+        return () => {
+            window.removeEventListener("triggerEmployeeProfileSave", onSave);
+            window.removeEventListener("triggerEmployeeProfileCancel", onCancel);
+        };
+    }, [
+        // Re-bind when state dependencies change to capture latest state
+        formData, hourlyRate, longTermEligible, shiftsWorked, onTimeRating, overallRating,
+        primaryRole, secondaryRoles, certifications, userId, router
+    ]);
+
+    useEffect(() => {
+        window.dispatchEvent(new CustomEvent("employeeProfileSaveStatus", {
+            detail: { isSaving: saving }
+        }));
+    }, [saving]);
+
     // ---- Save all sections ----
     const handleSave = async () => {
         setSaving(true);
@@ -402,10 +426,6 @@ export default function WorkerProfilePage() {
                             <Shield size={14} className="text-blue-700" />
                             <span className="text-xs font-bold text-blue-700 uppercase tracking-wider">Admin-Only Controls</span>
                         </div>
-                        <p className="text-xs font-bold text-red-500 leading-snug">
-                            This section can only be seen<br />
-                            by ADMIN or MANAGER
-                        </p>
                     </div>
 
                     <div className="space-y-2 max-w-[240px]">
@@ -580,15 +600,6 @@ export default function WorkerProfilePage() {
                 </Card>
             </div>
 
-            {/* ── Save Bar ── */}
-            <div className="sticky bottom-0 bg-white border-t border-gray-200 p-4 -mx-1 shadow-lg flex justify-end gap-3">
-                <Button variant="outline" onClick={() => router.back()}>Cancel</Button>
-                <Button onClick={handleSave} disabled={saving}
-                    className="bg-blue-900 hover:bg-blue-800 text-white px-8">
-                    {saving && <Loader2 size={16} className="mr-2 animate-spin" />}
-                    Save Profile
-                </Button>
-            </div>
         </div>
     );
 }

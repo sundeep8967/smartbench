@@ -139,9 +139,6 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
                         Back to Marketplace
                     </button>
                     <div className="flex gap-[10px]">
-                        <button onClick={() => toast({ description: "Messaging functionality is connecting soon!" })} className="w-[34px] h-[34px] rounded-lg text-slate-500 hover:bg-slate-100 flex items-center justify-center transition-colors">
-                            <MessageSquare size={18} />
-                        </button>
                         <button onClick={() => setIsFavorite(!isFavorite)} className={`w-[34px] h-[34px] rounded-lg flex items-center justify-center transition-colors ${isFavorite ? 'text-[#c0812a] hover:bg-slate-100' : 'text-slate-500 hover:bg-slate-100'}`}>
                             <Heart size={18} className={isFavorite ? "fill-[#c0812a] stroke-[#c0812a]" : "stroke-slate-500"} />
                         </button>
