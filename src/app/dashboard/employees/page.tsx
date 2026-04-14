@@ -199,10 +199,10 @@ export default function EmployeesPage() {
             </div>
 
             {view === "card" ? (
-                <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }}>
+                <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))' }}>
                     {filteredEmployees.map((employee) => (
-                        <Card key={employee.id} className="p-[25px] border border-gray-200 hover:shadow-md transition-all">
-                            <div className="flex items-center gap-3 mb-5">
+                        <Card key={employee.id} className="p-4 border border-gray-200 hover:shadow-md transition-all">
+                            <div className="flex items-center gap-3 mb-3">
                                 <div className="h-12 w-12 rounded-full bg-gray-100 border border-gray-200 overflow-hidden flex items-center justify-center flex-shrink-0">
                                     {employee.photo_url ? (
                                         <img src={employee.photo_url} alt={employee.name} className="h-full w-full object-cover" />
@@ -212,17 +212,17 @@ export default function EmployeesPage() {
                                 </div>
                                 <div className="min-w-0 flex flex-col">
                                     {!employee.is_invitation ? (
-                                        <Link href={`/dashboard/employee/${employee.user_id}`} className="font-bold text-lg text-gray-900 hover:text-blue-600 hover:underline truncate transition-colors w-fit">
+                                        <Link href={`/dashboard/employee/${employee.user_id}`} className="font-bold text-base text-gray-900 hover:text-blue-600 hover:underline truncate transition-colors w-fit">
                                             {employee.name}
                                         </Link>
                                     ) : (
-                                        <p className="font-bold text-lg text-gray-900 truncate">{employee.name}</p>
+                                        <p className="font-bold text-base text-gray-900 truncate">{employee.name}</p>
                                     )}
                                     <p className="text-sm text-gray-500 truncate">{employee.email}</p>
                                 </div>
                             </div>
-                            <div className="space-y-3 text-sm">
-                                <div className="flex items-center justify-between mt-2">
+                            <div className="space-y-2 text-sm">
+                                <div className="flex items-center justify-between">
                                     <span className="text-gray-500">Trade</span>
                                     <span className="font-medium text-gray-900">{employee.trade || "—"}</span>
                                 </div>
@@ -234,7 +234,7 @@ export default function EmployeesPage() {
                                     <span className="text-gray-500">Role</span>
                                     <span className="text-gray-600">{Array.isArray(employee.roles) ? employee.roles.join(", ") : "—"}</span>
                                 </div>
-                                <div className="pt-4 border-t mt-4 space-y-3">
+                                <div className="pt-2 border-t mt-2 space-y-2">
                                     {/* Status Badge */}
                                     <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${employee.deployment_status === "Hired"
                                         ? "bg-green-50 text-green-600 border border-green-100"
