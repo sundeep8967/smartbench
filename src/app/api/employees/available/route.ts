@@ -227,17 +227,19 @@ export async function GET(request: NextRequest) {
 
     // Filter by trade_id (new role-based)
     if (tradeId) {
+        const tradeIdsArray = tradeId.split(",");
         filteredWorkers = filteredWorkers.filter((w: any) => {
             const roles = rolesByWorker.get(w.user_id) || [];
-            return roles.some((r: any) => r.trade_id === tradeId);
+            return roles.some((r: any) => tradeIdsArray.includes(r.trade_id));
         });
     }
 
     // Filter by role_id
     if (roleId) {
+        const roleIdsArray = roleId.split(",");
         filteredWorkers = filteredWorkers.filter((w: any) => {
             const roles = rolesByWorker.get(w.user_id) || [];
-            return roles.some((r: any) => r.role_id === roleId);
+            return roles.some((r: any) => roleIdsArray.includes(r.role_id));
         });
     }
 

@@ -521,9 +521,30 @@ export default function MarketplacePage() {
                             <h3 className="font-bold text-gray-900 flex items-center gap-2">
                                 <Filter size={16} /> Filters
                             </h3>
-                            <button onClick={() => setIsFilterOpen(false)} className="text-gray-400 hover:text-gray-700 transition-colors p-1 rounded-full hover:bg-gray-100">
-                                <X size={20} />
-                            </button>
+                            <div className="flex items-center gap-3">
+                                <button
+                                    onClick={() => {
+                                        setSearchTerm("");
+                                        setSelectedProjectId("All");
+                                        setSelectedTradeIds([]);
+                                        setSelectedRoleIds([]);
+                                        setSelectedSpecialtyId("All");
+                                        setSelectedCertId("All");
+                                        setLongTermOnly(false);
+                                        setShiftHours(8);
+                                        setStartTimes(["Any"]);
+                                        setFilterStartDate(undefined);
+                                        setFilterEndDate(undefined);
+                                        setZipInputValue("");
+                                    }}
+                                    className="text-xs font-semibold text-blue-600 hover:text-blue-800 transition-colors"
+                                >
+                                    Clear All
+                                </button>
+                                <button onClick={() => setIsFilterOpen(false)} className="text-gray-400 hover:text-gray-700 transition-colors p-1 rounded-full hover:bg-gray-100">
+                                    <X size={20} />
+                                </button>
+                            </div>
                         </div>
                         <div className="flex-1 overflow-y-auto p-5 space-y-5 bg-[#f4f7fb]">
                             {/* Project / Location */}
