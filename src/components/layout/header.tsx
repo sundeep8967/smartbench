@@ -2,14 +2,15 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Plus, Download, Upload, ShoppingCart, Bookmark, UserPlus, Menu, ChevronRight } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Plus, Download, Upload, ShoppingCart, Bookmark, UserPlus, Menu, ChevronRight, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCart } from "@/lib/contexts/CartContext";
 import { useSidebar } from "@/lib/contexts/SidebarContext";
 import { CreateProjectDialog } from "@/components/projects/create-project-dialog";
 import { BulkInviteEmployeeDialog } from "@/components/employees/bulk-invite-employee-dialog";
 import { InviteEmployeeDialog } from "@/components/employees/invite-employee-dialog";
-import { mutate } from "swr";
+import useSWR, { mutate } from "swr";
 
 const routeConfig: Record<string, { section: string; page: string }> = {
   "/dashboard": { section: "Dashboard", page: "Overview" },
@@ -20,8 +21,11 @@ const routeConfig: Record<string, { section: string; page: string }> = {
   "/dashboard/timesheets": { section: "Verification", page: "Queue" },
   "/dashboard/financials": { section: "Financials", page: "Overview" },
   "/dashboard/projects": { section: "Projects", page: "Active" },
+  "/dashboard/cart": { section: "Cart", page: "Review" },
+  "/dashboard/checkout": { section: "Checkout", page: "Confirm" },
   "/dashboard/saved-searches": { section: "System", page: "Saved Searches" },
   "/dashboard/notifications": { section: "System", page: "Notifications" },
+  "/dashboard/messages": { section: "Messages", page: "Inbox" },
   "/dashboard/settings": { section: "System", page: "Settings" },
   "/dashboard/profile": { section: "My Profile", page: "Details" },
 };
@@ -38,46 +42,83 @@ export function Header() {
     config = { section: "Employees", page: "Profile" };
   }
 
+  if (pathname.match(/^\/dashboard\/marketplace\/worker\/[a-zA-Z0-9-]+$/)) {
+    config = { section: "Marketplace", page: "Worker Profile" };
+  }
+
   const isMarketplace = pathname.includes("/marketplace");
+  const workerMatch = pathname.match(/^\/dashboard\/marketplace\/worker\/([a-zA-Z0-9-]+)$/);
+  const workerId = workerMatch ? workerMatch[1] : null;
+  const { data: workerData } = useSWR(
+      workerId ? `/api/marketplace/workers/${workerId}` : null,
+      (url) => fetch(url).then(res => res.json())
+  );
+  const workerName = workerData?.worker?.display_name || "Profile";
   const isEmployees = pathname.includes("/employees");
+  const isEmployeeProfile = !!pathname.match(/^\/dashboard\/employee\/[a-zA-Z0-9-]+$/);
+  
   const { cartCount } = useCart();
   const { toggle } = useSidebar();
+  
+  const [isEmployeeProfileSaving, setIsEmployeeProfileSaving] = useState(false);
+  const [isEmployeeProfileDirty, setIsEmployeeProfileDirty] = useState(false);
+
+  useEffect(() => {
+    const handleSaveStatus = (e: any) => {
+      setIsEmployeeProfileSaving(e.detail?.isSaving || false);
+    };
+    const handleDirtyStatus = (e: any) => {
+      setIsEmployeeProfileDirty(e.detail?.isDirty || false);
+    };
+    window.addEventListener("employeeProfileSaveStatus", handleSaveStatus);
+    window.addEventListener("employeeProfileDirtyStatus", handleDirtyStatus);
+    return () => {
+      window.removeEventListener("employeeProfileSaveStatus", handleSaveStatus);
+      window.removeEventListener("employeeProfileDirtyStatus", handleDirtyStatus);
+    };
+  }, []);
 
   return (
     <header className="min-h-[4rem] py-2 bg-white border-b border-gray-200 flex items-center justify-between px-4 sm:px-6 sticky top-0 z-40">
       {/* Left: hamburger + breadcrumbs */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 min-w-0">
         {/* Mobile hamburger */}
         <button
           onClick={toggle}
-          className="lg:hidden p-2 -ml-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-md transition-colors"
+          className="lg:hidden p-2 -ml-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-md transition-colors shrink-0"
           aria-label="Open menu"
         >
           <Menu size={22} />
         </button>
 
         {/* Page Title */}
-        <div className="flex flex-col py-1">
+        <div className="flex flex-col py-1 min-w-0">
           {pathname.includes("/settings") ? (
             <>
               <h1 className="text-base md:text-lg font-bold text-gray-900 leading-none mb-1">Settings</h1>
               <p className="text-[10px] md:text-xs text-gray-500 leading-none hidden sm:block">Manage company profile, insurance requirements, and billing details.</p>
             </>
           ) : (
-            <div className="flex items-center text-sm">
-              <span className="text-gray-900 font-semibold">
+            <div className="flex items-center text-sm min-w-0">
+              <span className="text-gray-900 font-semibold shrink-0">
                 {config.section}
               </span>
               {pathname.match(/^\/dashboard\/projects\/[a-zA-Z0-9-]+$/) && (
                 <>
-                  <ChevronRight className="h-4 w-4 mx-1 text-gray-400" />
-                  <span className="text-gray-600 font-medium">Details</span>
+                  <ChevronRight className="h-4 w-4 mx-1 text-gray-400 shrink-0" />
+                  <span className="text-gray-600 font-medium truncate">{workerName}</span>
                 </>
               )}
               {pathname.match(/^\/dashboard\/employee\/[a-zA-Z0-9-]+$/) && (
                 <>
-                  <ChevronRight className="h-4 w-4 mx-1 text-gray-400" />
-                  <span className="text-gray-600 font-medium">Profile</span>
+                  <ChevronRight className="h-4 w-4 mx-1 text-gray-400 shrink-0" />
+                  <span className="text-gray-600 font-medium truncate">Profile</span>
+                </>
+              )}
+              {pathname.match(/^\/dashboard\/marketplace\/worker\/[a-zA-Z0-9-]+$/) && (
+                <>
+                  <ChevronRight className="h-4 w-4 mx-1 text-gray-400 shrink-0" />
+                  <span className="text-gray-600 font-medium truncate block">{workerName}</span>
                 </>
               )}
             </div>
@@ -100,6 +141,38 @@ export function Header() {
                 )}
               </Button>
             </Link>
+          </>
+        ) : isEmployeeProfile ? (
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-9"
+              onClick={() => {
+                if (typeof window !== 'undefined') {
+                  window.dispatchEvent(new Event('triggerEmployeeProfileCancel'));
+                }
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              disabled={isEmployeeProfileSaving || !isEmployeeProfileDirty}
+              className={`flex items-center shadow-sm h-9 px-4 lg:px-8 transition-all duration-200 ${
+                isEmployeeProfileDirty 
+                  ? "bg-blue-900 hover:bg-blue-800 text-white" 
+                  : "bg-gray-200 text-gray-400 cursor-not-allowed"
+              }`}
+              onClick={() => {
+                if (typeof window !== 'undefined') {
+                  window.dispatchEvent(new Event('triggerEmployeeProfileSave'));
+                }
+              }}
+            >
+              {isEmployeeProfileSaving && <Loader2 size={16} className="mr-2 animate-spin" />}
+              Save Profile
+            </Button>
           </>
         ) : isEmployees ? (
           <>

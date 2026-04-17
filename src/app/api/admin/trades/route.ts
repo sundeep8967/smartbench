@@ -1,0 +1,146 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createClient, createAdminClient } from "@/lib/supabase/server";
+
+// Verify the requesting user is a SuperAdmin
+async function verifySuperAdmin() {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return null;
+
+    const { data: companyMember } = await supabase
+        .from('company_members')
+        .select('roles, company_id')
+        .eq('user_id', user.id)
+        .eq('status', 'Active')
+        .maybeSingle();
+
+    const roles = companyMember?.roles as string[] | null;
+    const rolesLower = roles?.map(r => r.toLowerCase()) || [];
+    if (!roles || (!rolesLower.includes('superadmin') && !rolesLower.includes('admin'))) return null;
+
+    return { user, companyMember };
+}
+
+// GET /api/admin/trades — fetch all trades with their roles and specialties
+export async function GET() {
+    const admin = await verifySuperAdmin();
+    if (!admin) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+    const adminSupabase = await createAdminClient();
+
+    const { data: trades, error: tradesErr } = await adminSupabase
+        .from('trades')
+        .select('*')
+        .order('display_order');
+
+    if (tradesErr) return NextResponse.json({ error: tradesErr.message }, { status: 500 });
+
+    const { data: roles, error: rolesErr } = await adminSupabase
+        .from('roles')
+        .select('*')
+        .order('display_order');
+
+    if (rolesErr) return NextResponse.json({ error: rolesErr.message }, { status: 500 });
+
+    const { data: specialties, error: specErr } = await adminSupabase
+        .from('specialties')
+        .select('*');
+
+    if (specErr) return NextResponse.json({ error: specErr.message }, { status: 500 });
+
+    const { data: certifications, error: certErr } = await adminSupabase
+        .from('system_certifications')
+        .select('*')
+        .order('name');
+
+    if (certErr) return NextResponse.json({ error: certErr.message }, { status: 500 });
+
+    return NextResponse.json({ trades, roles, specialties, certifications });
+}
+
+// POST /api/admin/trades — create or update trades, roles, specialties, certifications
+export async function POST(request: NextRequest) {
+    const admin = await verifySuperAdmin();
+    if (!admin) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+    const adminSupabase = await createAdminClient();
+    const body = await request.json();
+    const { action, type, data } = body;
+
+    // action: "create" | "update" | "delete"
+    // type: "trade" | "role" | "specialty" | "certification"
+
+    if (action === "create") {
+        if (type === "trade") {
+            const { data: result, error } = await adminSupabase
+                .from('trades')
+                .insert({ name: data.name, display_order: data.display_order || 0 })
+                .select()
+                .single();
+            if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+            return NextResponse.json({ trade: result });
+        }
+
+        if (type === "role") {
+            const { data: result, error } = await adminSupabase
+                .from('roles')
+                .insert({ trade_id: data.trade_id, name: data.name, display_order: data.display_order || 0 })
+                .select()
+                .single();
+            if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+            return NextResponse.json({ role: result });
+        }
+
+        if (type === "specialty") {
+            const { data: result, error } = await adminSupabase
+                .from('specialties')
+                .insert({ trade_id: data.trade_id, role_id: data.role_id, name: data.name })
+                .select()
+                .single();
+            if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+            return NextResponse.json({ specialty: result });
+        }
+
+        if (type === "certification") {
+            const { data: result, error } = await adminSupabase
+                .from('system_certifications')
+                .insert({ name: data.name })
+                .select()
+                .single();
+            if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+            return NextResponse.json({ certification: result });
+        }
+    }
+
+    if (action === "update") {
+        const table = type === "trade" ? "trades"
+            : type === "role" ? "roles"
+            : type === "specialty" ? "specialties"
+            : "system_certifications";
+
+        const { error } = await adminSupabase
+            .from(table)
+            .update(data)
+            .eq('id', data.id);
+
+        if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+        return NextResponse.json({ success: true });
+    }
+
+    if (action === "delete") {
+        const table = type === "trade" ? "trades"
+            : type === "role" ? "roles"
+            : type === "specialty" ? "specialties"
+            : "system_certifications";
+
+        const { error } = await adminSupabase
+            .from(table)
+            .update({ is_active: false })
+            .eq('id', data.id);
+
+        if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+        return NextResponse.json({ success: true });
+    }
+
+    return NextResponse.json({ error: "Invalid action" }, { status: 400 });
+}

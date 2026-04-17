@@ -1,17 +1,12 @@
 import { NextResponse } from 'next/server';
 import { stripe } from '@/lib/stripe';
-import { createClient as createAdminClient } from '@supabase/supabase-js';
+import { createAdminClient } from '@/lib/supabase/server';
 import Stripe from 'stripe';
-
-// Admin Supabase client to bypass RLS for webhook updates
-const supabaseAdmin = createAdminClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!
-);
 
 const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET!;
 
 export async function POST(request: Request) {
+    const supabaseAdmin = await createAdminClient();
     const body = await request.text();
     const signature = request.headers.get('stripe-signature');
 

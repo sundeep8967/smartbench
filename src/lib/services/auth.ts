@@ -1,4 +1,4 @@
-import { createClient } from '@/lib/supabase/server'
+import { createClient, createAdminClient } from '@/lib/supabase/server'
 import { sendWelcomeEmail } from '@/lib/services/mail'
 
 // ─── Types ──────────────────────────────────────────────────────
@@ -37,11 +37,7 @@ export async function onboardCompany(
 
     // Create an admin client to bypass RLS during onboarding
     // (User is not yet a member, so returning clause would fail)
-    const { createClient: createSupabaseClient } = await import('@supabase/supabase-js')
-    const supabaseAdmin = createSupabaseClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.SUPABASE_SERVICE_ROLE_KEY!
-    )
+    const supabaseAdmin = await createAdminClient()
 
     const { companyName, address, city, state, zipCode, ein, contactPhone, type, lat, lng } = params
 

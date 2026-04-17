@@ -271,14 +271,16 @@ export default function AnalyticsPage() {
                 <div className="lg:col-span-2 space-y-6">
                     {/* Bar Chart */}
                     <Card className="shadow-sm border-gray-200">
-                        <div className="p-5 border-b border-gray-100 flex items-center justify-between">
-                            <h3 className="font-semibold text-gray-900">Weekly Trends ({weeks} weeks)</h3>
-                            <div className="flex gap-1">
+                        <div className="p-5 border-b border-gray-100">
+                            {/* Row 1: Title */}
+                            <h3 className="font-semibold text-gray-900 mb-3">Weekly Trends ({weeks} weeks)</h3>
+                            {/* Row 2: Metric tabs — scrollable on mobile */}
+                            <div className="flex gap-1 overflow-x-auto pb-0.5 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
                                 {(['revenue', 'spend', 'hours', 'bookings'] as ChartMetric[]).map(m => (
                                     <button
                                         key={m}
                                         onClick={() => setMetric(m)}
-                                        className={`px-2.5 py-1 rounded-md text-xs font-medium capitalize transition-all ${metric === m ? 'bg-gray-900 text-white' : 'text-gray-500 hover:bg-gray-100'}`}
+                                        className={`flex-shrink-0 px-2.5 py-1 rounded-md text-xs font-medium capitalize transition-all ${metric === m ? 'bg-gray-900 text-white' : 'text-gray-500 hover:bg-gray-100'}`}
                                     >
                                         {m}
                                     </button>

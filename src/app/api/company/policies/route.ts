@@ -50,6 +50,7 @@ export async function POST(request: NextRequest) {
                 ot_rule_weekend: body.ot_rule_weekend,
                 trial_policy: body.trial_policy ?? '4_Hours',
                 no_show_fee_hours: body.no_show_fee_hours ?? 4.0,
+                long_term_recall_notice_days: body.long_term_recall_notice_days ?? 3,
                 updated_at: new Date().toISOString()
             })
             .eq("id", member.company_id);

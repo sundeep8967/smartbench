@@ -14,11 +14,13 @@ export async function GET(request: NextRequest) {
 
     const { data, error } = await supabase
         .from('projects')
-        .select('id, name, address, lat, lng, daily_start_time')
+        .select('id, name, address, lat, lng, daily_start_time, zip')
         .eq('company_id', companyId)
         .order('created_at', { ascending: false });
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+    console.log('[DEBUG projects/list] returned projects:', JSON.stringify(data, null, 2));
 
     return NextResponse.json(data);
 }

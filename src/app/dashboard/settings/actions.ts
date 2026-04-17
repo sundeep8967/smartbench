@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 export async function updateWorkerProfileAction(formData: {
     travel_radius_miles: number;
     earliest_start_time: string;
-    latest_start_time: string;
+    latest_end_time: string;
     home_zip_code: string;
     home_city?: string;
     home_state?: string;
@@ -26,7 +26,7 @@ export async function updateWorkerProfileAction(formData: {
             user_id: user.id,
             travel_radius_miles: formData.travel_radius_miles,
             earliest_start_time: formData.earliest_start_time,
-            latest_start_time: formData.latest_start_time,
+            latest_end_time: formData.latest_end_time,
             home_zip_code: formData.home_zip_code,
             home_city: formData.home_city || null,
             home_state: formData.home_state || null,

@@ -1,31 +1,43 @@
+import { Skeleton } from "@/components/ui/skeleton";
+
 export default function Loading() {
     return (
-        <div className="max-w-6xl mx-auto p-6 space-y-8 w-full animate-pulse">
-            {/* Header Skeleton */}
-            <div className="flex justify-between items-center">
-                <div className="space-y-2">
-                    <div className="h-8 w-48 bg-gray-200 rounded-md"></div>
-                    <div className="h-4 w-64 bg-gray-200 rounded-md"></div>
-                </div>
-                <div className="h-10 w-32 bg-gray-200 rounded-md"></div>
-            </div>
-
-            {/* Grid Cards Skeleton */}
-            <div className="grid gap-6" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }}>
-                {[1, 2, 3, 4, 5, 6].map((i) => (
-                    <div key={i} className="flex flex-col h-[296px] w-full rounded-xl border border-gray-100 bg-white p-6 shadow-sm justify-between">
-                        <div className="space-y-3">
-                            <div className="h-5 w-3/4 bg-gray-200 rounded-md"></div>
-                            <div className="h-4 w-1/2 bg-gray-100 rounded-md"></div>
-                        </div>
-                        <div className="space-y-2 mt-6">
-                            <div className="h-4 w-full bg-gray-100 rounded-md"></div>
-                            <div className="h-4 w-full bg-gray-100 rounded-md"></div>
-                            <div className="h-4 w-2/3 bg-gray-100 rounded-md"></div>
-                        </div>
-                        <div className="h-10 w-full bg-gray-200 rounded-md mt-auto"></div>
+        <div className="max-w-6xl mx-auto space-y-8">
+            {/* Stats row */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                {[1, 2, 3, 4].map(i => (
+                    <div key={i} className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 space-y-3">
+                        <Skeleton className="h-4 w-24" />
+                        <Skeleton className="h-8 w-16" />
+                        <Skeleton className="h-3 w-32" />
                     </div>
                 ))}
+            </div>
+
+            {/* Main content grid */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div className="md:col-span-2 bg-white rounded-xl border border-gray-100 shadow-sm p-6 space-y-4">
+                    <Skeleton className="h-5 w-36" />
+                    {[1, 2, 3, 4, 5].map(i => (
+                        <div key={i} className="flex items-center gap-4 py-2">
+                            <Skeleton className="h-10 w-10 rounded-full shrink-0" />
+                            <div className="flex-1 space-y-2">
+                                <Skeleton className="h-4 w-3/4" />
+                                <Skeleton className="h-3 w-1/2" />
+                            </div>
+                            <Skeleton className="h-6 w-16 rounded-full" />
+                        </div>
+                    ))}
+                </div>
+                <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6 space-y-4">
+                    <Skeleton className="h-5 w-28" />
+                    {[1, 2, 3].map(i => (
+                        <div key={i} className="space-y-2">
+                            <Skeleton className="h-4 w-full" />
+                            <Skeleton className="h-3 w-2/3" />
+                        </div>
+                    ))}
+                </div>
             </div>
         </div>
     );

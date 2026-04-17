@@ -23,13 +23,7 @@ export async function GET(request: NextRequest) {
         .from('cart_items')
         .select(`
             *,
-            employee_profile:worker_profiles(*),
-            employee_user:users!cart_items_worker_id_fkey(
-                full_name,
-                company_members!inner(
-                    companies(name)
-                )
-            )
+            employee_profile:worker_profiles(*)
         `)
         .eq('borrower_company_id', member.company_id)
         .order('created_at', { ascending: false });
@@ -38,6 +32,15 @@ export async function GET(request: NextRequest) {
 
     if (cartItems && cartItems.length > 0) {
         const employeeIds = cartItems.map(item => item.worker_id);
+
+        // Fetch worker names separately (join on users via FK silently fails due to RLS)
+        const { data: workerUsers } = await supabase
+            .from('users')
+            .select('id, full_name')
+            .in('id', employeeIds);
+
+        const namesMap = new Map((workerUsers || []).map(u => [u.id, u.full_name]));
+
         const { data: currentRates } = await supabase
             .from('worker_rates')
             .select('worker_id, hourly_rate')
@@ -49,21 +52,32 @@ export async function GET(request: NextRequest) {
             const currentRate = ratesMap.get(item.worker_id);
             if (currentRate !== undefined && currentRate !== item.hourly_rate) {
                 item.hourly_rate = currentRate;
-                // Update DB silently in background to keep checkout accurate
                 supabase.from('cart_items')
                     .update({ hourly_rate: currentRate })
                     .eq('id', item.id)
                     .then();
             }
         }
+
+        // Map for frontend consistency
+        const responseData = cartItems.map(item => ({
+            ...item,
+            employee_id: item.worker_id,
+            employee_profile: item.employee_profile,
+            employee_user: {
+                full_name: namesMap.get(item.worker_id) || null,
+            }
+        }));
+
+        return NextResponse.json(responseData);
     }
 
     // Map for frontend consistency
-    const responseData = cartItems.map(item => ({
+    const responseData = (cartItems || []).map(item => ({
         ...item,
         employee_id: item.worker_id,
         employee_profile: item.employee_profile,
-        employee_user: item.employee_user
+        employee_user: { full_name: null }
     }));
 
     return NextResponse.json(responseData);
@@ -91,6 +105,18 @@ export async function POST(request: NextRequest) {
     // Validate inputs
     if (!employee_id || !start_date || !end_date) {
         return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
+    }
+
+    // Check for existing duplicate to prevent "Same person two times in cart"
+    const { data: existing } = await supabase
+        .from('cart_items')
+        .select('id')
+        .eq('borrower_company_id', member.company_id)
+        .eq('worker_id', employee_id)
+        .maybeSingle();
+
+    if (existing) {
+        return NextResponse.json({ error: "Employee is already in cart" }, { status: 409 });
     }
 
     // Insert

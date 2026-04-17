@@ -1,0 +1,42 @@
+
+/**
+ * Retry-aware fetch wrapper.
+ * On UND_ERR_CONNECT_TIMEOUT or network failures, retries up to `maxRetries`
+ * times with exponential backoff. This handles intermittent ISP-level TCP
+ * connectivity issues to Supabase without crashing the request.
+ */
+export async function fetchWithRetry(
+    input: RequestInfo | URL,
+    init?: RequestInit,
+    maxRetries = 3,
+    delayMs = 500,
+): Promise<Response> {
+    let lastError: unknown;
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        try {
+            return await fetch(input, init);
+        } catch (err: any) {
+            lastError = err;
+            
+            // Check for various connection/timeout errors in Node.js (undici)
+            const isTimeout =
+                err?.cause?.code === 'UND_ERR_CONNECT_TIMEOUT' ||
+                err?.cause?.code === 'UND_ERR_SOCKET' ||
+                err?.code === 'ETIMEDOUT' ||
+                err?.code === 'ECONNRESET' ||
+                err?.message?.includes('timeout') ||
+                err?.message === 'fetch failed';
+
+            if (isTimeout && attempt < maxRetries) {
+                console.warn(
+                    `[Supabase] fetch attempt ${attempt + 1} failed (${err?.cause?.code ?? err?.code ?? err?.message}), retrying in ${delayMs}ms...`
+                );
+                await new Promise(r => setTimeout(r, delayMs));
+                delayMs *= 2; // exponential backoff
+            } else {
+                break;
+            }
+        }
+    }
+    throw lastError;
+}

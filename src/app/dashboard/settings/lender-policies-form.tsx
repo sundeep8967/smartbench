@@ -24,6 +24,7 @@ interface PolicyData {
     ot_rule_weekend: boolean;
     trial_policy: string;
     no_show_fee_hours: number;
+    long_term_recall_notice_days: number;
 }
 
 interface LenderPoliciesFormProps {
@@ -49,6 +50,7 @@ export function LenderPoliciesForm({ initialData, companyId }: LenderPoliciesFor
         ot_rule_weekend: initialData?.ot_rule_weekend ?? false,
         trial_policy: initialData?.trial_policy || '4_Hours',
         no_show_fee_hours: initialData?.no_show_fee_hours ?? 4.0,
+        long_term_recall_notice_days: (initialData as any)?.long_term_recall_notice_days ?? 3,
     });
 
     const handleChange = (field: keyof PolicyData, value: any) => {
@@ -80,6 +82,27 @@ export function LenderPoliciesForm({ initialData, companyId }: LenderPoliciesFor
 
     return (
         <form onSubmit={handleSave} className="space-y-6">
+            {/* Long-Term Recall Notice */}
+            <Card className="shadow-sm border-blue-200 bg-blue-50/30">
+                <CardHeader className="border-b border-blue-100 bg-blue-50/50 pb-4">
+                    <CardTitle className="text-base font-bold text-blue-900">Long-Term Recall Policy</CardTitle>
+                    <CardDescription>How many days notice you must give a borrower before recalling a long-term worker.</CardDescription>
+                </CardHeader>
+                <CardContent className="p-6">
+                    <div className="flex items-center gap-4 max-w-xs">
+                        <Label className="shrink-0">Recall Notice (days)</Label>
+                        <Input
+                            type="number"
+                            min={1}
+                            max={30}
+                            value={formData.long_term_recall_notice_days}
+                            onChange={e => handleChange('long_term_recall_notice_days', parseInt(e.target.value) || 3)}
+                            className="w-24"
+                        />
+                        <p className="text-xs text-gray-500">Default: 3 days</p>
+                    </div>
+                </CardContent>
+            </Card>
             {/* Break Policy */}
             <Card className="shadow-sm border-gray-200">
                 <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">

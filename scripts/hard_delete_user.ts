@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js';
+import { createAdminClient } from '../src/lib/supabase/admin';
 import * as dotenv from 'dotenv';
 import Stripe from 'stripe';
 
@@ -16,15 +16,7 @@ async function hardDelete() {
         process.exit(1);
     }
 
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-    if (!supabaseUrl || !supabaseKey) {
-        console.error("Missing SUPABASE credentials in .env.local");
-        process.exit(1);
-    }
-
-    const supabaseAdmin = createClient(supabaseUrl, supabaseKey);
+    const supabaseAdmin = createAdminClient();
 
     try {
         console.log(`Starting hard delete for user ${userId}...`);

@@ -139,3 +139,30 @@
   z-index: 99999 !important;
   pointer-events: auto !important;
 }
+
+/* Shimmer skeleton animation */
+@keyframes shimmer {
+  0% { background-position: -800px 0; }
+  100% { background-position: 800px 0; }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(90deg, #f0f0f0 25%, #e8e8e8 37%, #f0f0f0 63%);
+  background-size: 800px 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+  border-radius: 6px;
+}
+/* Marching ants moving dashed border effect for drag and drop */
+.animate-marching-ants {
+  background-image: linear-gradient(90deg, #60a5fa 50%, transparent 50%), linear-gradient(90deg, #60a5fa 50%, transparent 50%), linear-gradient(0deg, #60a5fa 50%, transparent 50%), linear-gradient(0deg, #60a5fa 50%, transparent 50%);
+  background-repeat: repeat-x, repeat-x, repeat-y, repeat-y;
+  background-size: 16px 2px, 16px 2px, 2px 16px, 2px 16px;
+  background-position: left top, right bottom, left bottom, right top;
+  animation: marching-ants-anim 0.8s infinite linear;
+}
+
+@keyframes marching-ants-anim {
+  100% {
+    background-position: left 16px top, right 16px bottom, left bottom 16px, right top 16px;
+  }
+}

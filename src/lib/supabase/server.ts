@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import type { Database } from '@/types/database.types'
+import { fetchWithRetry } from './fetch'
 
 export async function createClient() {
     const cookieStore = await cookies()
@@ -9,6 +10,7 @@ export async function createClient() {
         process.env.NEXT_PUBLIC_SUPABASE_URL!,
         process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
         {
+            global: { fetch: fetchWithRetry as typeof fetch },
             cookies: {
                 getAll() {
                     return cookieStore.getAll()
@@ -32,6 +34,7 @@ export async function createAdminClient() {
         process.env.NEXT_PUBLIC_SUPABASE_URL!,
         process.env.SUPABASE_SERVICE_ROLE_KEY!,
         {
+            global: { fetch: fetchWithRetry as typeof fetch },
             cookies: {
                 getAll() {
                     return []

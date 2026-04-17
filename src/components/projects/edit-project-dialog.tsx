@@ -37,7 +37,9 @@ export function EditProjectDialog({ project, trigger }: { project: Project, trig
         timezone: project.timezone || "America/Chicago",
         daily_start_time: project.daily_start_time || "07:00",
         meeting_location_type: project.meeting_location_type || "Front of House",
-        meeting_instructions: project.meeting_instructions || ""
+        meeting_instructions: project.meeting_instructions || "",
+        required_attire: (project as any).required_attire || "Street Clothes",
+        required_attire_details: (project as any).required_attire_details || ""
     });
 
     const handleChange = (field: string, value: any) => {
@@ -61,7 +63,9 @@ export function EditProjectDialog({ project, trigger }: { project: Project, trig
                 timezone: project.timezone || "America/Chicago",
                 daily_start_time: project.daily_start_time || "07:00",
                 meeting_location_type: project.meeting_location_type || "Front of House",
-                meeting_instructions: project.meeting_instructions || ""
+                meeting_instructions: project.meeting_instructions || "",
+                required_attire: (project as any).required_attire || "Street Clothes",
+                required_attire_details: (project as any).required_attire_details || ""
             });
         }
         setOpen(isOpen);
@@ -251,6 +255,31 @@ export function EditProjectDialog({ project, trigger }: { project: Project, trig
                         <Label htmlFor="edit-project_description">Project Description</Label>
                         <Textarea id="edit-project_description" value={formData.project_description} onChange={(e) => handleChange('project_description', e.target.value)} placeholder="Brief details about the project scope..." />
                     </div>
+
+                    <div className="space-y-2">
+                        <Label htmlFor="edit-required_attire">Required Attire</Label>
+                        <Select value={formData.required_attire} onValueChange={(v) => handleChange('required_attire', v)}>
+                            <SelectTrigger id="edit-required_attire">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="Street Clothes">Street Clothes</SelectItem>
+                                <SelectItem value="Other">Other</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+
+                    {formData.required_attire === "Other" && (
+                        <div className="space-y-2">
+                            <Label htmlFor="edit-required_attire_details">Attire Details</Label>
+                            <Input
+                                id="edit-required_attire_details"
+                                value={formData.required_attire_details}
+                                onChange={(e) => handleChange('required_attire_details', e.target.value)}
+                                placeholder="e.g. Hi-vis vest, hard hat, steel-toed boots"
+                            />
+                        </div>
+                    )}
 
                     <DialogFooter>
                         <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>

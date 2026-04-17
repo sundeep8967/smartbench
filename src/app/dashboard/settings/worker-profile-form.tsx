@@ -29,7 +29,7 @@ export function WorkerProfileForm({ initialData }: { initialData?: ExtendedWorke
     const [formData, setFormData] = useState({
         travel_radius_miles: initialData?.travel_radius_miles || 50,
         earliest_start_time: initialData?.earliest_start_time || "06:00",
-        latest_start_time: initialData?.latest_start_time || "09:00",
+        latest_end_time: initialData?.latest_end_time || "09:00",
         home_zip_code: initialData?.home_zip_code || "",
         city: initialData?.home_city || "",
         state: initialData?.home_state || "",
@@ -46,7 +46,7 @@ export function WorkerProfileForm({ initialData }: { initialData?: ExtendedWorke
             await updateWorkerProfileAction({
                 travel_radius_miles: formData.travel_radius_miles,
                 earliest_start_time: formData.earliest_start_time,
-                latest_start_time: formData.latest_start_time,
+                latest_end_time: formData.latest_end_time,
                 home_zip_code: formData.home_zip_code,
                 lat: formData.lat,
                 lng: formData.lng,
@@ -215,15 +215,15 @@ export function WorkerProfileForm({ initialData }: { initialData?: ExtendedWorke
                         </div>
 
                         <div className="space-y-2">
-                            <Label htmlFor="latest_start_time" className="flex items-center">
+                            <Label htmlFor="latest_end_time" className="flex items-center">
                                 <Clock className="w-4 h-4 mr-2 text-gray-400" />
-                                Latest Acceptable Start Time
+                                Latest End Time
                             </Label>
                             <Input
-                                id="latest_start_time"
+                                id="latest_end_time"
                                 type="time"
-                                value={formData.latest_start_time}
-                                onChange={(e) => setFormData({ ...formData, latest_start_time: e.target.value })}
+                                value={formData.latest_end_time}
+                                onChange={(e) => setFormData({ ...formData, latest_end_time: e.target.value })}
                                 onClick={(e) => {
                                     if ('showPicker' in e.currentTarget) {
                                         (e.currentTarget as any).showPicker();

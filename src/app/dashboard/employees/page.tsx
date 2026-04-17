@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import useSWR from "swr";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { fetcher } from "@/lib/swr-fetcher";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -27,6 +28,7 @@ import { UnlistEmployeeButton } from "@/components/employees/unlist-employee-but
 import { ManageAvailabilityDialog } from "@/components/employees/manage-employee-availability-dialog";
 import { EditEmployeeDialog } from "@/components/employees/edit-employee-dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { DeleteEmployeeButton } from "@/components/employees/delete-employee-button";
 import { ResendInviteButton } from "@/components/employees/resend-invite-button";
 import { DeleteInviteButton } from "@/components/employees/delete-invite-button";
@@ -47,6 +49,8 @@ interface EmployeeMember {
     hourly_rate: number | null;
     home_zip_code: string | null;
     is_invitation?: boolean;
+    primary_role?: { role_name: string; trade_name: string; } | null;
+    secondary_roles?: string[];
 }
 
 interface Invitation {
@@ -65,8 +69,10 @@ interface Metrics {
 export default function EmployeesPage() {
     const [searchTerm, setSearchTerm] = useState("");
     const [statusFilter, setStatusFilter] = useState("All");
+    const router = useRouter();
     const [view, setView] = useState<"card" | "table">("table");
     const [selectedEmployees, setSelectedEmployees] = useState<Set<string>>(new Set());
+    const [navigatingTo, setNavigatingTo] = useState<string | null>(null);
 
     const handleSelectAll = (e: React.ChangeEvent<HTMLInputElement>) => {
         if (e.target.checked) {
@@ -99,8 +105,8 @@ export default function EmployeesPage() {
     };
 
     const { data, isLoading: loading } = useSWR('/api/employees', fetcher, {
-        revalidateOnFocus: false,
-        dedupingInterval: 300000, // 5 minutes
+        revalidateOnFocus: true,
+        dedupingInterval: 0, // Disabled cache for immediate updates
     });
     const { mutate } = useSWRConfig();
 
@@ -121,7 +127,8 @@ export default function EmployeesPage() {
     const filteredEmployees = employees.filter(employee => {
         const matchesSearch = !searchTerm ||
             employee.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            (employee.trade || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+            (employee.primary_role?.trade_name || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+            (employee.primary_role?.role_name || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
             employee.email.toLowerCase().includes(searchTerm.toLowerCase());
 
         const matchesStatus = statusFilter === "All" ||
@@ -199,53 +206,109 @@ export default function EmployeesPage() {
             </div>
 
             {view === "card" ? (
-                <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }}>
+                <div className="grid gap-5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))' }}>
                     {filteredEmployees.map((employee) => (
-                        <Card key={employee.id} className="p-[25px] border border-gray-200 hover:shadow-md transition-all">
-                            <div className="flex items-center gap-3 mb-5">
-                                <div className="h-12 w-12 rounded-full bg-gray-100 border border-gray-200 overflow-hidden flex items-center justify-center flex-shrink-0">
+                        <Card 
+                            key={employee.id} 
+                            noPadding={true} 
+                            className={`p-5 border-gray-100 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 ease-out cursor-pointer hover:border-gray-300 group relative bg-white rounded-xl flex flex-col h-full ${navigatingTo === employee.user_id ? 'opacity-60 scale-[0.98]' : ''}`}
+                            onClick={() => {
+                                if (!employee.is_invitation && navigatingTo === null) {
+                                    setNavigatingTo(employee.user_id);
+                                    router.push('/dashboard/employee/' + employee.user_id);
+                                }
+                            }}
+                        >
+                            {navigatingTo === employee.user_id && (
+                                <div className="absolute inset-0 bg-white/60 backdrop-blur-[1px] z-10 rounded-xl flex items-center justify-center">
+                                    <Loader2 className="h-6 w-6 animate-spin text-blue-900" />
+                                </div>
+                            )}
+                            {/* Header row: Avatar + Name + Rate */}
+                            <div className="flex items-start gap-3 mb-2 pr-2">
+                                <div className="h-10 w-10 rounded-full bg-gray-100 border border-gray-200 overflow-hidden flex items-center justify-center flex-shrink-0">
                                     {employee.photo_url ? (
                                         <img src={employee.photo_url} alt={employee.name} className="h-full w-full object-cover" />
                                     ) : (
                                         <span className="font-bold text-gray-500 text-sm">{getInitials(employee.name)}</span>
                                     )}
                                 </div>
-                                <div className="min-w-0 flex flex-col">
+                                <div className="pt-0.5 space-y-0.5 min-w-0 flex flex-col w-full">
                                     {!employee.is_invitation ? (
-                                        <Link href={`/dashboard/employee/${employee.user_id}`} className="font-bold text-lg text-gray-900 hover:text-blue-600 hover:underline truncate transition-colors w-fit">
+                                        <Link href={`/dashboard/employee/${employee.user_id}`} onClick={(e) => e.stopPropagation()} className="font-bold text-[16px] text-gray-900 group-hover:text-blue-900 transition-colors leading-none truncate w-fit">
                                             {employee.name}
                                         </Link>
                                     ) : (
-                                        <p className="font-bold text-lg text-gray-900 truncate">{employee.name}</p>
+                                        <h3 className="font-bold text-[16px] text-gray-900 leading-none truncate">{employee.name}</h3>
                                     )}
-                                    <p className="text-sm text-gray-500 truncate">{employee.email}</p>
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <span className="text-sm font-bold text-primary">{employee.hourly_rate ? `$${Number(employee.hourly_rate).toFixed(2)}/hr` : "—"}</span>
+                                    </div>
                                 </div>
                             </div>
-                            <div className="space-y-3 text-sm">
-                                <div className="flex items-center justify-between mt-2">
-                                    <span className="text-gray-500">Trade</span>
-                                    <span className="font-medium text-gray-900">{employee.trade || "—"}</span>
+
+                            {/* Primary Role */}
+                            {(employee.primary_role || employee.trade) && (
+                                <div className="mb-3">
+                                    <p className="text-[14px] font-bold text-gray-900 mb-0.5 leading-snug">{employee.primary_role?.role_name || employee.trade}</p>
+                                    <p className="text-[12px] text-gray-500 mb-1 leading-snug truncate">
+                                        {employee.primary_role?.trade_name || "—"}
+                                    </p>
                                 </div>
-                                <div className="flex items-center justify-between">
-                                    <span className="text-gray-500">Rate</span>
-                                    <span className="font-medium text-gray-900">{employee.hourly_rate ? `$${Number(employee.hourly_rate).toFixed(2)}/hr` : "—"}</span>
+                            )}
+
+                            {/* Secondary Roles */}
+                            <div className="border-t border-gray-100 pt-2 mt-2">
+                                <p className="text-[10px] text-gray-500 font-bold mb-1 uppercase tracking-wider">Secondary Roles</p>
+                                <div className="flex flex-wrap gap-1.5 items-center">
+                                    {employee.secondary_roles && employee.secondary_roles.length > 0 ? (
+                                        <>
+                                            {employee.secondary_roles.slice(0, 1).map((roleName, idx) => (
+                                                <span key={idx} className="bg-gray-100 text-gray-700 border border-gray-200 text-[10.5px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap">
+                                                    {roleName}
+                                                </span>
+                                            ))}
+                                            {employee.secondary_roles.length > 1 && (
+                                                <TooltipProvider>
+                                                    <Tooltip delayDuration={200}>
+                                                        <TooltipTrigger asChild>
+                                                            <span className="bg-blue-50 text-blue-700 border border-blue-100 text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap cursor-help">
+                                                                +{employee.secondary_roles.length - 1} More
+                                                            </span>
+                                                        </TooltipTrigger>
+                                                        <TooltipContent className="bg-slate-800 text-white p-2.5 text-xs space-y-1.5 rounded-lg shadow-xl max-w-[250px]" side="bottom">
+                                                            {employee.secondary_roles.slice(1).map((hr, idx) => (
+                                                                <div key={idx} className="border-b border-slate-700 pb-1.5 mb-1.5 last:border-0 last:pb-0 font-medium text-slate-200">
+                                                                    {hr}
+                                                                </div>
+                                                            ))}
+                                                        </TooltipContent>
+                                                    </Tooltip>
+                                                </TooltipProvider>
+                                            )}
+                                        </>
+                                    ) : (
+                                        <span className="text-gray-400 text-sm">—</span>
+                                    )}
                                 </div>
-                                <div className="flex items-center justify-between">
-                                    <span className="text-gray-500">Role</span>
-                                    <span className="text-gray-600">{Array.isArray(employee.roles) ? employee.roles.join(", ") : "—"}</span>
-                                </div>
-                                <div className="flex justify-between items-center pt-4 border-t mt-4">
-                                    <div className="flex flex-col gap-1 items-start">
-                                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${employee.deployment_status === "Hired"
-                                            ? "bg-green-50 text-green-600 border border-green-100"
+                            </div>
+
+                            {/* Status Badge & CTA Actions */}
+                            <div className="mt-auto pt-4 border-t border-gray-100 flex flex-col gap-3">
+                                    {/* Status Badge */}
+                                    <div className="flex items-center">
+                                        <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold ${employee.deployment_status === "Hired"
+                                            ? "bg-green-50 text-green-700 border border-green-200 shadow-sm"
                                             : employee.deployment_status === "Listed"
-                                                ? "bg-blue-50 text-blue-600 border border-blue-100"
+                                                ? "bg-blue-50 text-blue-700 border border-blue-200 shadow-sm"
                                                 : employee.deployment_status === "Invite Sent"
-                                                    ? "bg-yellow-50 text-yellow-600 border border-yellow-100"
-                                                    : "bg-orange-50 text-orange-500 border border-orange-100"
+                                                    ? "bg-yellow-50 text-yellow-700 border border-yellow-200 shadow-sm"
+                                                    : "bg-orange-50 text-orange-600 border border-orange-200 shadow-sm"
                                             }`}>{employee.deployment_status}</span>
                                     </div>
-                                    <div className="flex items-center space-x-2">
+
+                                    {/* Action Buttons */}
+                                    <div className="flex flex-wrap items-center gap-2" onClick={(e) => e.stopPropagation()}>
                                         {employee.deployment_status === "Available" && !employee.is_invitation && (
                                             <ListEmployeeDialog
                                                 employeeId={employee.user_id}
@@ -293,7 +356,6 @@ export default function EmployeesPage() {
                                         )}
                                     </div>
                                 </div>
-                            </div>
                         </Card>
                     ))}
                     {filteredEmployees.length === 0 && (
@@ -321,8 +383,8 @@ export default function EmployeesPage() {
                                     <th className="px-2 py-4 w-1/4">Employee</th>
                                     <th className="px-6 py-4 text-center">Status</th>
                                     <th className="px-6 py-4 text-center">Lending Rate</th>
-                                    <th className="px-6 py-4 text-center">Trade</th>
-                                    <th className="px-6 py-4 text-center">Role</th>
+                                    <th className="px-6 py-4 text-left w-1/5">Primary Role</th>
+                                    <th className="px-6 py-4 text-left w-[28%]">Secondary Roles</th>
                                     <th className="px-6 py-4 w-12 text-right"></th>
                                 </tr>
                             </thead>
@@ -373,19 +435,46 @@ export default function EmployeesPage() {
                                         <td className="px-6 py-4 text-center font-bold text-gray-900">
                                             {employee.hourly_rate ? `$${Number(employee.hourly_rate).toFixed(2)}/hr` : "—"}
                                         </td>
-                                        <td className="px-6 py-4 text-center">
-                                            {employee.trade ? (
-                                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700 border border-blue-100">{employee.trade}</span>
+                                        <td className="px-6 py-4">
+                                            {employee.primary_role ? (
+                                                <div>
+                                                    <p className="font-semibold text-gray-900">{employee.primary_role.role_name}</p>
+                                                    <p className="text-xs text-gray-500">{employee.primary_role.trade_name}</p>
+                                                </div>
                                             ) : (
                                                 <span className="text-gray-400">—</span>
                                             )}
                                         </td>
-                                        <td className="px-6 py-4 text-center">
-                                            <span className="text-xs text-gray-500">
-                                                {Array.isArray(employee.roles) 
-                                                    ? employee.roles.map(r => r === 'worker' ? 'Field Worker' : r).join(", ") 
-                                                    : "—"}
-                                            </span>
+                                        <td className="px-6 py-4">
+                                            {employee.secondary_roles && employee.secondary_roles.length > 0 ? (
+                                                <TooltipProvider>
+                                                    <div className="flex flex-wrap gap-1.5 items-center max-w-[220px]">
+                                                        {employee.secondary_roles.slice(0, 2).map((roleName, idx) => (
+                                                            <span key={idx} className="bg-gray-100 text-gray-700 border border-gray-200 text-[10.5px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap">
+                                                                {roleName}
+                                                            </span>
+                                                        ))}
+                                                        {employee.secondary_roles.length > 2 && (
+                                                            <Tooltip delayDuration={200}>
+                                                                <TooltipTrigger asChild>
+                                                                    <span className="bg-blue-50 text-blue-700 border border-blue-100 text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap cursor-help">
+                                                                        +{employee.secondary_roles.length - 2} More
+                                                                    </span>
+                                                                </TooltipTrigger>
+                                                                <TooltipContent className="bg-slate-800 text-white p-2.5 text-xs space-y-1.5 rounded-lg shadow-xl max-w-[250px]" side="bottom">
+                                                                    {employee.secondary_roles.slice(2).map((hr, idx) => (
+                                                                        <div key={idx} className="border-b border-slate-700 pb-1.5 mb-1.5 last:border-0 last:pb-0 font-medium text-slate-200">
+                                                                            {hr}
+                                                                        </div>
+                                                                    ))}
+                                                                </TooltipContent>
+                                                            </Tooltip>
+                                                        )}
+                                                    </div>
+                                                </TooltipProvider>
+                                            ) : (
+                                                <span className="text-gray-400">—</span>
+                                            )}
                                         </td>
                                         <td className="px-6 py-4 text-right">
                                             <div className="flex items-center justify-end space-x-2">

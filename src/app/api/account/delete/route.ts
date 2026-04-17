@@ -1,5 +1,4 @@
-import { createClient } from '@/lib/supabase/server';
-import { createClient as createAdminClient } from '@supabase/supabase-js';
+import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { stripe } from '@/lib/stripe';
 import { NextRequest, NextResponse } from 'next/server';
 
@@ -15,10 +14,7 @@ export async function POST(req: NextRequest) {
 
     try {
         // Initialize Supabase Admin client (service_role) to bypass RLS
-        const supabaseAdmin = createAdminClient(
-            process.env.NEXT_PUBLIC_SUPABASE_URL!,
-            process.env.SUPABASE_SERVICE_ROLE_KEY!
-        );
+        const supabaseAdmin = await createAdminClient();
 
         // ──────────────────────────────────────────────────────────
         // MVP: Soft Delete

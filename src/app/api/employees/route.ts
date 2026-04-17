@@ -45,6 +45,30 @@ export async function GET(request: NextRequest) {
 
     const profilesMap = new Map((profiles || []).map(p => [p.user_id, p]));
 
+    // Get structured roles
+    const { data: workerRoles } = userIds.length > 0
+        ? await adminSupabase
+            .from('worker_roles')
+            .select(`
+                worker_id,
+                role_type,
+                trades!inner(name),
+                roles!inner(name)
+            `)
+            .in('worker_id', userIds)
+        : { data: [] };
+
+    const rolesByWorker = new Map<string, any[]>();
+    for (const r of (workerRoles || [])) {
+        const list = rolesByWorker.get(r.worker_id) || [];
+        list.push({
+            role_type: r.role_type,
+            trade_name: r.trades?.name || "",
+            role_name: r.roles?.name || ""
+        });
+        rolesByWorker.set(r.worker_id, list);
+    }
+
 
     // Get employee rates for this company using admin client
     const { data: rates } = await adminSupabase
@@ -108,6 +132,10 @@ export async function GET(request: NextRequest) {
         const isDeployed = deployedWorkerIds.has(m.user_id);
         const isListed = listedWorkerIds.has(m.user_id);
         const workerProfile = profilesMap.get(m.user_id);
+        
+        const structuredRoles = rolesByWorker.get(m.user_id) || [];
+        const primaryRole = structuredRoles.find((r: any) => r.role_type === "primary") || null;
+        const secondaryRoles = structuredRoles.filter((r: any) => r.role_type === "secondary").map((r: any) => r.role_name);
 
         let deploymentStatus = 'Available';
         if (isDeployed) deploymentStatus = 'Hired';
@@ -120,6 +148,11 @@ export async function GET(request: NextRequest) {
             email: (m.user as any)?.email || '',
             user_state: (m.user as any)?.user_state || 'Pending_Profile',
             roles: m.roles,
+            primary_role: primaryRole ? {
+                role_name: primaryRole.role_name,
+                trade_name: primaryRole.trade_name
+            } : null,
+            secondary_roles: secondaryRoles,
             status: m.status,
             deployment_status: deploymentStatus,
             trade: workerProfile?.trade || null,
@@ -137,6 +170,8 @@ export async function GET(request: NextRequest) {
         email: inv.email,
         user_state: 'Invited',
         roles: [inv.role],
+        primary_role: null,
+        secondary_roles: [],
         status: 'Invite Sent',
         deployment_status: 'Invite Sent',
         trade: null,

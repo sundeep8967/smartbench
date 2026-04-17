@@ -282,7 +282,7 @@ export default async function DashboardPage() {
 
                     {/* Chart Card */}
                     <Card className="shadow-sm border-gray-200 overflow-hidden">
-                        <div className="p-6 border-b border-gray-100 flex items-center justify-between">
+                        <div className="p-6 border-b border-gray-100">
                             <h3 className="font-semibold text-gray-900">Activity (Last 7 Days)</h3>
                         </div>
                         <CardContent className="p-6">
