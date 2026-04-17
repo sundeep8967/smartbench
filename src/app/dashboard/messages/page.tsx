@@ -320,13 +320,18 @@ export default function MessagesPage() {
                                                         {!msg.is_mine && (
                                                             <span className="text-[10px] text-gray-400 mb-0.5 ml-1">{msg.sender_user_name}</span>
                                                         )}
-                                                        <div className={`px-4 py-2.5 rounded-2xl text-sm leading-relaxed ${
+                                                        <div className={`px-4 py-2.5 rounded-2xl text-sm leading-relaxed transition-opacity duration-300 ${
+                                                            msg.id.startsWith('tmp-') ? "opacity-70" : "opacity-100"
+                                                        } ${
                                                             msg.is_mine
                                                                 ? "bg-blue-900 text-white rounded-br-md"
                                                                 : "bg-white text-gray-800 border border-gray-200 rounded-bl-md shadow-sm"
                                                         }`}>
                                                             {msg.message}
                                                         </div>
+                                                        {msg.id.startsWith('tmp-') && (
+                                                            <span className="text-[10px] text-gray-400 mt-1 mr-1 self-end animate-pulse">Sending...</span>
+                                                        )}
                                                         {msg.worker_name && (
                                                             <span className="text-[10px] text-gray-400 mt-0.5 ml-1">re: {msg.worker_name}</span>
                                                         )}
