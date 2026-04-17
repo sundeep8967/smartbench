@@ -72,6 +72,7 @@ export default function EmployeesPage() {
     const router = useRouter();
     const [view, setView] = useState<"card" | "table">("table");
     const [selectedEmployees, setSelectedEmployees] = useState<Set<string>>(new Set());
+    const [navigatingTo, setNavigatingTo] = useState<string | null>(null);
 
     const handleSelectAll = (e: React.ChangeEvent<HTMLInputElement>) => {
         if (e.target.checked) {
@@ -210,13 +211,19 @@ export default function EmployeesPage() {
                         <Card 
                             key={employee.id} 
                             noPadding={true} 
-                            className="p-5 border-gray-100 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 ease-out cursor-pointer hover:border-gray-300 group relative bg-white rounded-xl flex flex-col h-full"
+                            className={`p-5 border-gray-100 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 ease-out cursor-pointer hover:border-gray-300 group relative bg-white rounded-xl flex flex-col h-full ${navigatingTo === employee.user_id ? 'opacity-60 scale-[0.98]' : ''}`}
                             onClick={() => {
-                                if (!employee.is_invitation) {
+                                if (!employee.is_invitation && navigatingTo === null) {
+                                    setNavigatingTo(employee.user_id);
                                     router.push('/dashboard/employee/' + employee.user_id);
                                 }
                             }}
                         >
+                            {navigatingTo === employee.user_id && (
+                                <div className="absolute inset-0 bg-white/60 backdrop-blur-[1px] z-10 rounded-xl flex items-center justify-center">
+                                    <Loader2 className="h-6 w-6 animate-spin text-blue-900" />
+                                </div>
+                            )}
                             {/* Header row: Avatar + Name + Rate */}
                             <div className="flex items-start gap-3 mb-2 pr-2">
                                 <div className="h-10 w-10 rounded-full bg-gray-100 border border-gray-200 overflow-hidden flex items-center justify-center flex-shrink-0">
