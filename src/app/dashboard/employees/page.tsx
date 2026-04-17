@@ -27,6 +27,7 @@ import { UnlistEmployeeButton } from "@/components/employees/unlist-employee-but
 import { ManageAvailabilityDialog } from "@/components/employees/manage-employee-availability-dialog";
 import { EditEmployeeDialog } from "@/components/employees/edit-employee-dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { DeleteEmployeeButton } from "@/components/employees/delete-employee-button";
 import { ResendInviteButton } from "@/components/employees/resend-invite-button";
 import { DeleteInviteButton } from "@/components/employees/delete-invite-button";
@@ -391,18 +392,31 @@ export default function EmployeesPage() {
                                         </td>
                                         <td className="px-6 py-4">
                                             {employee.secondary_roles && employee.secondary_roles.length > 0 ? (
-                                                <div className="flex flex-wrap gap-1.5 items-center max-w-[220px]">
-                                                    {employee.secondary_roles.slice(0, 2).map((roleName, idx) => (
-                                                        <span key={idx} className="bg-gray-100 text-gray-700 border border-gray-200 text-[10.5px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap">
-                                                            {roleName}
-                                                        </span>
-                                                    ))}
-                                                    {employee.secondary_roles.length > 2 && (
-                                                        <span className="bg-blue-50 text-blue-700 border border-blue-100 text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap cursor-help" title={employee.secondary_roles.slice(2).join("\n")}>
-                                                            +{employee.secondary_roles.length - 2} More
-                                                        </span>
-                                                    )}
-                                                </div>
+                                                <TooltipProvider>
+                                                    <div className="flex flex-wrap gap-1.5 items-center max-w-[220px]">
+                                                        {employee.secondary_roles.slice(0, 2).map((roleName, idx) => (
+                                                            <span key={idx} className="bg-gray-100 text-gray-700 border border-gray-200 text-[10.5px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap">
+                                                                {roleName}
+                                                            </span>
+                                                        ))}
+                                                        {employee.secondary_roles.length > 2 && (
+                                                            <Tooltip delayDuration={200}>
+                                                                <TooltipTrigger asChild>
+                                                                    <span className="bg-blue-50 text-blue-700 border border-blue-100 text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap cursor-help">
+                                                                        +{employee.secondary_roles.length - 2} More
+                                                                    </span>
+                                                                </TooltipTrigger>
+                                                                <TooltipContent className="bg-slate-800 text-white p-2.5 text-xs space-y-1.5 rounded-lg shadow-xl max-w-[250px]" side="bottom">
+                                                                    {employee.secondary_roles.slice(2).map((hr, idx) => (
+                                                                        <div key={idx} className="border-b border-slate-700 pb-1.5 mb-1.5 last:border-0 last:pb-0 font-medium text-slate-200">
+                                                                            {hr}
+                                                                        </div>
+                                                                    ))}
+                                                                </TooltipContent>
+                                                            </Tooltip>
+                                                        )}
+                                                    </div>
+                                                </TooltipProvider>
                                             ) : (
                                                 <span className="text-gray-400">—</span>
                                             )}
