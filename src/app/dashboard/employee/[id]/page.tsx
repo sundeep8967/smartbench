@@ -576,6 +576,7 @@ export default function WorkerProfilePage() {
                             <CertificationRow
                                 cert={cert}
                                 systemCerts={systemCerts}
+                                workerId={userId}
                                 isGlobalDragging={globalDragCounter > 0}
                                 onChange={updated => setCertifications(prev => {
                                     const next = [...prev];
@@ -594,6 +595,7 @@ export default function WorkerProfilePage() {
                             <CertificationRow
                                 cert={cert}
                                 systemCerts={systemCerts}
+                                workerId={userId}
                                 isGlobalDragging={globalDragCounter > 0}
                                 onChange={updated => setCertifications(prev => {
                                     const next = [...prev];
@@ -781,9 +783,10 @@ function SecondaryRoleRow({ tradeName, roleName, yearsExp, onDelete, onEdit }: {
     );
 }
 
-function CertificationRow({ cert, systemCerts, onChange, onDelete, isGlobalDragging }: {
+function CertificationRow({ cert, systemCerts, workerId, onChange, onDelete, isGlobalDragging }: {
     cert: { id?: string; system_certification_id: string | null; custom_name: string; expiration_date: string; document_url: string; isNew?: boolean };
     systemCerts: { id: string; name: string }[];
+    workerId: string;
     onChange: (c: any) => void;
     onDelete: () => void;
     isGlobalDragging?: boolean;
@@ -814,6 +817,7 @@ function CertificationRow({ cert, systemCerts, onChange, onDelete, isGlobalDragg
 
             const formData = new FormData();
             formData.append("file", file, newFileName);
+            formData.append("worker_id", workerId);
             const res = await fetch("/api/upload/certification", {
                 method: "POST",
                 body: formData,

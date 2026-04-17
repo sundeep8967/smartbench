@@ -11,13 +11,14 @@ export async function POST(req: NextRequest) {
 
         const formData = await req.formData();
         const file = formData.get("file") as File | null;
+        const workerId = (formData.get("worker_id") as string) || user.id;
         if (!file) {
             return NextResponse.json({ error: "No file provided" }, { status: 400 });
         }
 
         // Safely extract the original file name, omitting leading slashes or unsafe chars
         const safeOriginalName = file.name.replace(/[^a-zA-Z0-9.\-_]/g, "_");
-        const fileName = `certs/${user.id}/${Date.now()}_${safeOriginalName}`;
+        const fileName = `certs/${workerId}/${Date.now()}_${safeOriginalName}`;
 
         const arrayBuffer = await file.arrayBuffer();
         const buffer = new Uint8Array(arrayBuffer);
