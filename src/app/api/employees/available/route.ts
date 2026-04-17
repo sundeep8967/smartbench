@@ -155,7 +155,7 @@ export async function GET(request: NextRequest) {
         .from('worker_roles')
         .select(`
             id,
-            worker_id:user_id,
+            worker_id,
             role_type,
             years_of_experience,
             average_rating,
@@ -167,7 +167,7 @@ export async function GET(request: NextRequest) {
                 specialties(id, name)
             )
         `)
-        .in('user_id', listedWorkerIds);
+        .in('worker_id', listedWorkerIds);
 
     // Group roles by worker
     const rolesByWorker = new Map<string, any[]>();
@@ -181,22 +181,34 @@ export async function GET(request: NextRequest) {
     }
 
     // Get certifications for all listed workers
-    const { data: workerCerts } = await (db as any)
+    // Check actual column name for certifications table
+    const { data: workerCerts, error: certsError } = await (db as any)
         .from('worker_certifications')
         .select(`
             id,
-            worker_id:user_id,
+            worker_id,
             system_certification_id,
             custom_name,
             expiration_date,
             document_url,
             system_certifications(name)
         `)
-        .in('user_id', listedWorkerIds);
+        .in('worker_id', listedWorkerIds);
+
+    // Fallback: try user_id column if worker_id failed
+    let certsData = workerCerts;
+    if (certsError) {
+        const { data: fallbackCerts } = await (db as any)
+            .from('worker_certifications')
+            .select(`id, user_id, system_certification_id, custom_name, expiration_date, document_url, system_certifications(name)`)
+            .in('user_id', listedWorkerIds);
+        certsData = (fallbackCerts || []).map((c: any) => ({ ...c, worker_id: c.user_id }));
+    }
 
     const certsByWorker = new Map<string, any[]>();
-    for (const c of (workerCerts || [])) {
-        const list = certsByWorker.get(c.worker_id) || [];
+    for (const c of (certsData || [])) {
+        const workerId = c.worker_id || c.user_id;
+        const list = certsByWorker.get(workerId) || [];
         list.push({
             id: c.id,
             name: c.system_certifications?.name || c.custom_name,
@@ -204,7 +216,7 @@ export async function GET(request: NextRequest) {
             document_url: c.document_url,
             system_certification_id: c.system_certification_id,
         });
-        certsByWorker.set(c.worker_id, list);
+        certsByWorker.set(workerId, list);
     }
 
     // Filter by search query
@@ -424,17 +436,13 @@ export async function GET(request: NextRequest) {
                 average_rating: primaryRole.average_rating,
                 specialties: primaryRole.specialties || [],
             } : null,
-            secondary_roles: secondaryRoles.length > 0 ? secondaryRoles.map((r: any) => ({
+            secondary_roles: secondaryRoles.map((r: any) => ({
                 id: r.id,
                 trade_name: r.trades?.name || "",
                 role_name: r.roles?.name || "",
                 years_of_experience: r.years_of_experience || 0,
                 average_rating: r.average_rating,
-            })) : [
-                { role_name: 'Residential Service Technician', years_of_experience: 10, average_rating: 4.8 },
-                { role_name: 'Drain Technician', years_of_experience: 2, average_rating: 4.2 },
-                { role_name: 'New Construction', years_of_experience: 4, average_rating: 4.5 }
-            ],
+            })),
 
             // Certifications
             certifications: certs,

@@ -703,10 +703,19 @@ function RoleEditor({ role, trades, rolesForTrade, specialtiesForRole, onChange,
             <div className="flex items-end gap-4">
                 <div className="space-y-1.5 w-40">
                     <Label className="text-xs text-gray-500">Years of Experience</Label>
-                    <Input type="number" min={0} max={50}
-                        value={role.years_of_experience}
-                        onChange={e => onChange({ ...role, years_of_experience: parseInt(e.target.value) || 0 })}
-                        className="bg-white" />
+                    <Input
+                        type="number"
+                        min={0}
+                        max={50}
+                        value={role.years_of_experience === 0 ? "" : role.years_of_experience}
+                        placeholder="0"
+                        onChange={e => {
+                            const raw = e.target.value;
+                            const parsed = raw === "" ? 0 : parseInt(raw, 10);
+                            onChange({ ...role, years_of_experience: isNaN(parsed) ? 0 : parsed });
+                        }}
+                        className="bg-white"
+                    />
                 </div>
                 {showDelete && onDelete && (
                     <Button variant="ghost" size="sm" onClick={onDelete}

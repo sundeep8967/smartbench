@@ -194,45 +194,30 @@ export async function GET(
         display_name: displayName,
         photo_url: profile?.photo_url || null,
         home_zip_code: profile?.home_zip_code || null,
-        primary_role: primaryRole || {
-            role_name: 'Journeyman Plumber',
-            specialties: [{name: 'New Construction'}, {name: 'Residential Service Tech'}],
-            years_of_experience: 5
-        },
-        secondary_roles: secondaryRoles.length > 0 ? secondaryRoles : [
-            { role_name: 'Residential Service Technician', years_of_experience: 10, average_rating: 4.8 },
-            { role_name: 'Drain Technician', years_of_experience: 2, average_rating: 4.2 },
-            { role_name: 'New Construction', years_of_experience: 4, average_rating: 4.5 }
-        ],
-        certifications: normalizedCerts.length > 0 ? normalizedCerts : [
-            { name: 'OSHA 30', verified: true },
-            { name: 'Scissor Lift', verified: true },
-            { name: 'Forklift Certified', verified: true }
-        ],
+        primary_role: primaryRole || null,
+        secondary_roles: secondaryRoles,
+        certifications: normalizedCerts,
         trade: profile?.trade || null,
         skills: Array.isArray(profile?.skills) && profile.skills.length ? profile.skills : [],
-        tools_equipment: profile?.tools_equipment || "David owns a comprehensive set of professional-grade hand and power tools suitable for advanced drywall and plumbing projects, including a cordless drill, impact driver, and specialized finishing tools.",
+        tools_equipment: profile?.tools_equipment || null,
         languages: profile?.languages || null,
         hourly_rate: rate?.hourly_rate || 45.00,
-        shifts_worked: profile?.shifts_worked || 24,
-        on_time_pct: profile?.on_time_rating || 98,
-        overall_rating: profile?.overall_rating || (dbOverall ? dbOverall.toFixed(1) : 4.8),
-        review_count: reviewCount || 12,
-        long_term_eligible: profile?.long_term_eligible !== undefined ? profile.long_term_eligible : true,
+        shifts_worked: profile?.shifts_worked || 0,
+        on_time_pct: profile?.on_time_rating || null,
+        overall_rating: profile?.overall_rating || (dbOverall ? dbOverall.toFixed(1) : null),
+        review_count: reviewCount || 0,
+        long_term_eligible: profile?.long_term_eligible !== undefined ? profile.long_term_eligible : false,
         minimum_shift_length_hours: availability.minimum_shift_length_hours,
         start_date: availability.start_date,
         end_date: availability.end_date,
-        distance: null, // Could compute distance, but require viewer's location. Defaults to null format.
+        distance: null,
         lender_company_id: lenderCompanyId,
-        company_name: availability.companies?.name || 'Apex Construction',
-        lender_break_policy: availability.companies?.break_policy_type || '15_min_paid_two',
-        lender_lunch_policy: availability.companies?.lunch_policy_type || '30_min_unpaid',
-        lender_insurances: lenderInsurances.length > 0 ? lenderInsurances : [
-            { name: 'General Liability', expiration_date: '2024-12-31' },
-            { name: 'Workers Comp', self_insured: true }
-        ],
-        fulfillment_score: companyMetrics ? Number(companyMetrics.shifts_completed) / (Number(companyMetrics.shifts_completed) + Number(companyMetrics.shifts_cancelled)) * 100 : 100,
-        reliable_partner: companyMetrics ? (Number(companyMetrics.shifts_completed) / (Number(companyMetrics.shifts_completed) + Number(companyMetrics.shifts_cancelled)) * 100) > 95 : true,
+        company_name: (availability.companies as any)?.name || null,
+        lender_break_policy: (availability.companies as any)?.break_policy_type || null,
+        lender_lunch_policy: (availability.companies as any)?.lunch_policy_type || null,
+        lender_insurances: lenderInsurances,
+        fulfillment_score: companyMetrics ? Number(companyMetrics.shifts_completed) / (Number(companyMetrics.shifts_completed) + Number(companyMetrics.shifts_cancelled)) * 100 : null,
+        reliable_partner: companyMetrics ? (Number(companyMetrics.shifts_completed) / (Number(companyMetrics.shifts_completed) + Number(companyMetrics.shifts_cancelled)) * 100) > 95 : false,
     };
 
     return NextResponse.json({ worker: workerData });
