@@ -210,7 +210,7 @@ export default function EmployeesPage() {
                         <Card 
                             key={employee.id} 
                             noPadding={true} 
-                            className="p-5 border-gray-100 shadow-sm hover:shadow-md transition-all cursor-pointer hover:border-gray-300 group relative bg-white rounded-xl flex flex-col h-full"
+                            className="p-5 border-gray-100 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 ease-out cursor-pointer hover:border-gray-300 group relative bg-white rounded-xl flex flex-col h-full"
                             onClick={() => {
                                 if (!employee.is_invitation) {
                                     router.push('/dashboard/employee/' + employee.user_id);
