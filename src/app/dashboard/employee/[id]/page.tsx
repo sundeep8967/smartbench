@@ -801,8 +801,12 @@ function CertificationRow({ cert, systemCerts, onChange, onDelete, isGlobalDragg
     const handleFileUpload = async (file: File) => {
         setUploading(true);
         try {
+            const extension = file.name.split('.').pop() || 'pdf';
+            const baseName = (cert.custom_name || "Certification_Document").replace(/[^a-zA-Z0-9_\- ]/g, "").replace(/\s+/g, "_");
+            const newFileName = `${baseName}.${extension}`;
+
             const formData = new FormData();
-            formData.append("file", file);
+            formData.append("file", file, newFileName);
             const res = await fetch("/api/upload/certification", {
                 method: "POST",
                 body: formData,
@@ -820,6 +824,10 @@ function CertificationRow({ cert, systemCerts, onChange, onDelete, isGlobalDragg
         new Date(cert.expiration_date) < new Date(Date.now() + 60 * 24 * 60 * 60 * 1000);
 
     const isGlobalHighlight = isGlobalDragging && !cert.document_url;
+
+    const documentExtension = cert.document_url?.split('.').pop()?.split('?')[0] || 'pdf';
+    const documentBaseName = cert.custom_name ? cert.custom_name.replace(/[^a-zA-Z0-9_\- ]/g, "").replace(/\s+/g, "_") : "Certification_Document";
+    const documentDisplayName = `${documentBaseName}.${documentExtension}`;
 
     return (
         <div 
@@ -901,7 +909,7 @@ function CertificationRow({ cert, systemCerts, onChange, onDelete, isGlobalDragg
                         <FileText size={14} className="text-green-600 shrink-0" />
                         <a href={cert.document_url} target="_blank" rel="noreferrer"
                             className="text-xs text-green-700 truncate hover:underline flex-1">
-                            {cert.document_url.split('/').pop()?.split('?')[0] || "View document"}
+                            {documentDisplayName}
                         </a>
                         <button onClick={() => onChange({ ...cert, document_url: "" })} className="ml-auto shrink-0">
                             <X size={12} className="text-green-600 hover:text-red-500" />

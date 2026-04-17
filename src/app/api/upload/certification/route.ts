@@ -15,8 +15,9 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: "No file provided" }, { status: 400 });
         }
 
-        const ext = file.name.split(".").pop() || "pdf";
-        const fileName = `certs/${user.id}/${Date.now()}.${ext}`;
+        // Safely extract the original file name, omitting leading slashes or unsafe chars
+        const safeOriginalName = file.name.replace(/[^a-zA-Z0-9.\-_]/g, "_");
+        const fileName = `certs/${user.id}/${Date.now()}_${safeOriginalName}`;
 
         const arrayBuffer = await file.arrayBuffer();
         const buffer = new Uint8Array(arrayBuffer);
