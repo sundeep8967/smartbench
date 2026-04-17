@@ -58,6 +58,7 @@ export default function WorkerProfilePage() {
     const [saving, setSaving] = useState(false);
     const [uploadingPhoto, setUploadingPhoto] = useState(false);
     const photoInputRef = useRef<HTMLInputElement>(null);
+    const [globalDragCounter, setGlobalDragCounter] = useState(0);
 
     // ---- Form State (synced from employee on load) ----
     const [formData, setFormData] = useState({
@@ -319,6 +320,10 @@ export default function WorkerProfilePage() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
             className="w-full flex flex-col space-y-6 pb-16"
+            onDragEnter={(e) => { e.preventDefault(); setGlobalDragCounter(prev => prev + 1); }}
+            onDragLeave={(e) => { e.preventDefault(); setGlobalDragCounter(prev => Math.max(0, prev - 1)); }}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => { setGlobalDragCounter(0); }}
         >
             {/* Back Button */}
             <button onClick={() => router.back()}
@@ -565,6 +570,7 @@ export default function WorkerProfilePage() {
                             <CertificationRow
                                 cert={cert}
                                 systemCerts={systemCerts}
+                                isGlobalDragging={globalDragCounter > 0}
                                 onChange={updated => setCertifications(prev => {
                                     const next = [...prev];
                                     const certIdx = next.findIndex(c => c.id === cert.id);
@@ -582,6 +588,7 @@ export default function WorkerProfilePage() {
                             <CertificationRow
                                 cert={cert}
                                 systemCerts={systemCerts}
+                                isGlobalDragging={globalDragCounter > 0}
                                 onChange={updated => setCertifications(prev => {
                                     const next = [...prev];
                                     const certIdx = next.findIndex(c => c.isNew && c === cert);
@@ -768,21 +775,24 @@ function SecondaryRoleRow({ tradeName, roleName, yearsExp, onDelete, onEdit }: {
     );
 }
 
-function CertificationRow({ cert, systemCerts, onChange, onDelete }: {
+function CertificationRow({ cert, systemCerts, onChange, onDelete, isGlobalDragging }: {
     cert: { id?: string; system_certification_id: string | null; custom_name: string; expiration_date: string; document_url: string; isNew?: boolean };
     systemCerts: { id: string; name: string }[];
     onChange: (c: any) => void;
     onDelete: () => void;
+    isGlobalDragging?: boolean;
 }) {
     const isExpired = cert.expiration_date && new Date(cert.expiration_date) < new Date();
     const [uploading, setUploading] = useState(false);
     const [isDragging, setIsDragging] = useState(false);
     const fileRef = useRef<HTMLInputElement>(null);
 
-    const handleDragOver = (e: React.DragEvent) => { e.preventDefault(); setIsDragging(true); };
-    const handleDragLeave = (e: React.DragEvent) => { e.preventDefault(); setIsDragging(false); };
+    const handleDragEnter = (e: React.DragEvent) => { e.preventDefault(); e.stopPropagation(); setIsDragging(true); };
+    const handleDragOver = (e: React.DragEvent) => { e.preventDefault(); e.stopPropagation(); setIsDragging(true); };
+    const handleDragLeave = (e: React.DragEvent) => { e.preventDefault(); e.stopPropagation(); setIsDragging(false); };
     const handleDrop = (e: React.DragEvent) => {
         e.preventDefault();
+        e.stopPropagation();
         setIsDragging(false);
         const f = e.dataTransfer.files?.[0];
         if (f) handleFileUpload(f);
@@ -809,8 +819,22 @@ function CertificationRow({ cert, systemCerts, onChange, onDelete }: {
     const isExpiringSoon = cert.expiration_date && !isExpired &&
         new Date(cert.expiration_date) < new Date(Date.now() + 60 * 24 * 60 * 60 * 1000);
 
+    const isGlobalHighlight = isGlobalDragging && !cert.document_url;
+
     return (
-        <div className="grid grid-cols-1 sm:grid-cols-[2fr_1.5fr_2fr_auto] gap-3 items-end p-3 border border-gray-100 rounded-lg bg-gray-50/50">
+        <div 
+            className={`grid grid-cols-1 sm:grid-cols-[2fr_1.5fr_2fr_auto] gap-3 items-end p-3 rounded-lg relative transition-all duration-200 ${
+                isDragging ? "border border-blue-400 ring-2 ring-blue-400 bg-blue-50/50 scale-[1.01]" : 
+                isGlobalHighlight ? "animate-marching-ants bg-blue-50/20" : 
+                "border border-gray-100 bg-gray-50/50"
+            }`}
+            onDragEnter={cert.document_url ? undefined : handleDragEnter}
+            onDragOver={cert.document_url ? undefined : handleDragOver}
+            onDragLeave={cert.document_url ? undefined : handleDragLeave}
+            onDrop={cert.document_url ? undefined : handleDrop}
+        >
+            {/* Overlay to prevent child pointer events from blocking drop */}
+            {isDragging && <div className="absolute inset-0 z-10 rounded-lg" />}
             {/* Cert Name */}
             <div className="space-y-1">
                 {cert.isNew ? (
@@ -884,12 +908,7 @@ function CertificationRow({ cert, systemCerts, onChange, onDelete }: {
                         </button>
                     </div>
                 ) : (
-                    <div 
-                        className={`flex gap-2 relative transition-all duration-200 ${isDragging ? "ring-2 ring-blue-400 bg-blue-50/50 rounded-md scale-[1.02]" : ""}`}
-                        onDragOver={handleDragOver}
-                        onDragLeave={handleDragLeave}
-                        onDrop={handleDrop}
-                    >
+                    <div className="flex gap-2 relative">
                         <input
                             ref={fileRef}
                             type="file"
