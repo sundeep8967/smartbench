@@ -47,6 +47,8 @@ interface EmployeeMember {
     hourly_rate: number | null;
     home_zip_code: string | null;
     is_invitation?: boolean;
+    primary_role?: { role_name: string; trade_name: string; } | null;
+    secondary_roles?: string[];
 }
 
 interface Invitation {
@@ -99,8 +101,8 @@ export default function EmployeesPage() {
     };
 
     const { data, isLoading: loading } = useSWR('/api/employees', fetcher, {
-        revalidateOnFocus: false,
-        dedupingInterval: 300000, // 5 minutes
+        revalidateOnFocus: true,
+        dedupingInterval: 0, // Disabled cache for immediate updates
     });
     const { mutate } = useSWRConfig();
 
@@ -121,7 +123,8 @@ export default function EmployeesPage() {
     const filteredEmployees = employees.filter(employee => {
         const matchesSearch = !searchTerm ||
             employee.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            (employee.trade || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+            (employee.primary_role?.trade_name || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+            (employee.primary_role?.role_name || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
             employee.email.toLowerCase().includes(searchTerm.toLowerCase());
 
         const matchesStatus = statusFilter === "All" ||
@@ -223,16 +226,18 @@ export default function EmployeesPage() {
                             </div>
                             <div className="space-y-2 text-sm">
                                 <div className="flex items-center justify-between">
-                                    <span className="text-gray-500">Trade</span>
-                                    <span className="font-medium text-gray-900">{employee.trade || "—"}</span>
-                                </div>
-                                <div className="flex items-center justify-between">
                                     <span className="text-gray-500">Rate</span>
                                     <span className="font-medium text-gray-900">{employee.hourly_rate ? `$${Number(employee.hourly_rate).toFixed(2)}/hr` : "—"}</span>
                                 </div>
                                 <div className="flex items-center justify-between">
-                                    <span className="text-gray-500">Role</span>
-                                    <span className="text-gray-600">{Array.isArray(employee.roles) ? employee.roles.join(", ") : "—"}</span>
+                                    <span className="text-gray-500">Primary Role</span>
+                                    <span className="font-medium text-gray-900">{employee.primary_role?.role_name || "—"}</span>
+                                </div>
+                                <div className="flex items-center justify-between">
+                                    <span className="text-gray-500">Secondary Roles</span>
+                                    <span className="text-gray-600 truncate max-w-[120px] text-right" title={employee.secondary_roles?.join(", ") || ""}>
+                                        {employee.secondary_roles && employee.secondary_roles.length > 0 ? employee.secondary_roles.length > 2 ? `${employee.secondary_roles[0]}, ${employee.secondary_roles[1]} +${employee.secondary_roles.length - 2}` : employee.secondary_roles.join(", ") : "—"}
+                                    </span>
                                 </div>
                                 <div className="pt-2 border-t mt-2 space-y-2">
                                     {/* Status Badge */}
@@ -322,8 +327,8 @@ export default function EmployeesPage() {
                                     <th className="px-2 py-4 w-1/4">Employee</th>
                                     <th className="px-6 py-4 text-center">Status</th>
                                     <th className="px-6 py-4 text-center">Lending Rate</th>
-                                    <th className="px-6 py-4 text-center">Trade</th>
-                                    <th className="px-6 py-4 text-center">Role</th>
+                                    <th className="px-6 py-4 text-left w-1/5">Primary Role</th>
+                                    <th className="px-6 py-4 text-left w-[28%]">Secondary Roles</th>
                                     <th className="px-6 py-4 w-12 text-right"></th>
                                 </tr>
                             </thead>
@@ -374,19 +379,33 @@ export default function EmployeesPage() {
                                         <td className="px-6 py-4 text-center font-bold text-gray-900">
                                             {employee.hourly_rate ? `$${Number(employee.hourly_rate).toFixed(2)}/hr` : "—"}
                                         </td>
-                                        <td className="px-6 py-4 text-center">
-                                            {employee.trade ? (
-                                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700 border border-blue-100">{employee.trade}</span>
+                                        <td className="px-6 py-4">
+                                            {employee.primary_role ? (
+                                                <div>
+                                                    <p className="font-semibold text-gray-900">{employee.primary_role.role_name}</p>
+                                                    <p className="text-xs text-gray-500">{employee.primary_role.trade_name}</p>
+                                                </div>
                                             ) : (
                                                 <span className="text-gray-400">—</span>
                                             )}
                                         </td>
-                                        <td className="px-6 py-4 text-center">
-                                            <span className="text-xs text-gray-500">
-                                                {Array.isArray(employee.roles) 
-                                                    ? employee.roles.map(r => r === 'worker' ? 'Field Worker' : r).join(", ") 
-                                                    : "—"}
-                                            </span>
+                                        <td className="px-6 py-4">
+                                            {employee.secondary_roles && employee.secondary_roles.length > 0 ? (
+                                                <div className="flex flex-wrap gap-1.5 items-center max-w-[220px]">
+                                                    {employee.secondary_roles.slice(0, 2).map((roleName, idx) => (
+                                                        <span key={idx} className="bg-gray-100 text-gray-700 border border-gray-200 text-[10.5px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap">
+                                                            {roleName}
+                                                        </span>
+                                                    ))}
+                                                    {employee.secondary_roles.length > 2 && (
+                                                        <span className="bg-blue-50 text-blue-700 border border-blue-100 text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap cursor-help" title={employee.secondary_roles.slice(2).join("\n")}>
+                                                            +{employee.secondary_roles.length - 2} More
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            ) : (
+                                                <span className="text-gray-400">—</span>
+                                            )}
                                         </td>
                                         <td className="px-6 py-4 text-right">
                                             <div className="flex items-center justify-end space-x-2">

@@ -161,8 +161,8 @@ export async function GET(request: NextRequest) {
             average_rating,
             trade_id,
             role_id,
-            trades(id, name),
-            roles(id, name),
+            trades!inner(id, name),
+            roles!inner(id, name),
             worker_role_specialties(
                 specialties(id, name)
             )

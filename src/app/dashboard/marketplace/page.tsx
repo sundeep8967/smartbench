@@ -992,7 +992,8 @@ export default function MarketplacePage() {
                                             <th className="px-5 py-3">Primary Role</th>
                                             <th className="px-5 py-3">Secondary Roles</th>
                                             <th className="px-5 py-3 text-center">Rate</th>
-                                            <th className="px-5 py-3 text-center">Metrics</th>
+                                            <th className="px-5 py-3 text-center">Total Shifts</th>
+                                            <th className="px-5 py-3 text-center">On Time %</th>
                                             <th className="px-5 py-3 text-right">Action</th>
                                         </tr>
                                     </thead>
@@ -1031,15 +1032,10 @@ export default function MarketplacePage() {
                                                     <p className="font-bold text-gray-900">{formatRate(worker.hourly_rate)}</p>
                                                 </td>
                                                 <td className="px-5 py-3 text-center">
-                                                    <div className="flex items-center justify-center gap-3 text-xs text-gray-500">
-                                                        <span>{worker.shifts_worked} shifts</span>
-                                                        <OnTimeBadge pct={worker.on_time_pct} />
-                                                        {worker.overall_rating && (
-                                                            <span className="flex items-center gap-0.5 text-yellow-600 font-bold">
-                                                                <Star size={11} className="fill-yellow-500 text-yellow-500" />{worker.overall_rating}
-                                                            </span>
-                                                        )}
-                                                    </div>
+                                                    <span className="font-semibold text-gray-800 text-sm">{worker.shifts_worked}</span>
+                                                </td>
+                                                <td className="px-5 py-3 text-center">
+                                                    <OnTimeBadge pct={worker.on_time_pct} />
                                                 </td>
                                                 <td className="px-5 py-3 text-right">
                                                     <Button variant="outline" size="icon"
