@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import useSWR from "swr";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { fetcher } from "@/lib/swr-fetcher";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -68,6 +69,7 @@ interface Metrics {
 export default function EmployeesPage() {
     const [searchTerm, setSearchTerm] = useState("");
     const [statusFilter, setStatusFilter] = useState("All");
+    const router = useRouter();
     const [view, setView] = useState<"card" | "table">("table");
     const [selectedEmployees, setSelectedEmployees] = useState<Set<string>>(new Set());
 
@@ -205,7 +207,16 @@ export default function EmployeesPage() {
             {view === "card" ? (
                 <div className="grid gap-5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))' }}>
                     {filteredEmployees.map((employee) => (
-                        <Card key={employee.id} noPadding={true} className="p-5 border-gray-100 shadow-sm hover:shadow-md transition-all cursor-pointer hover:border-gray-300 group relative bg-white rounded-xl flex flex-col h-full">
+                        <Card 
+                            key={employee.id} 
+                            noPadding={true} 
+                            className="p-5 border-gray-100 shadow-sm hover:shadow-md transition-all cursor-pointer hover:border-gray-300 group relative bg-white rounded-xl flex flex-col h-full"
+                            onClick={() => {
+                                if (!employee.is_invitation) {
+                                    router.push('/dashboard/employee/' + employee.user_id);
+                                }
+                            }}
+                        >
                             {/* Header row: Avatar + Name + Rate */}
                             <div className="flex items-start gap-3 mb-2 pr-2">
                                 <div className="h-10 w-10 rounded-full bg-gray-100 border border-gray-200 overflow-hidden flex items-center justify-center flex-shrink-0">
@@ -217,7 +228,7 @@ export default function EmployeesPage() {
                                 </div>
                                 <div className="pt-0.5 space-y-0.5 min-w-0 flex flex-col w-full">
                                     {!employee.is_invitation ? (
-                                        <Link href={`/dashboard/employee/${employee.user_id}`} className="font-bold text-[16px] text-gray-900 group-hover:text-blue-900 transition-colors leading-none truncate w-fit">
+                                        <Link href={`/dashboard/employee/${employee.user_id}`} onClick={(e) => e.stopPropagation()} className="font-bold text-[16px] text-gray-900 group-hover:text-blue-900 transition-colors leading-none truncate w-fit">
                                             {employee.name}
                                         </Link>
                                     ) : (
@@ -290,7 +301,7 @@ export default function EmployeesPage() {
                                     </div>
 
                                     {/* Action Buttons */}
-                                    <div className="flex flex-wrap items-center gap-2">
+                                    <div className="flex flex-wrap items-center gap-2" onClick={(e) => e.stopPropagation()}>
                                         {employee.deployment_status === "Available" && !employee.is_invitation && (
                                             <ListEmployeeDialog
                                                 employeeId={employee.user_id}

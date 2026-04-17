@@ -98,6 +98,22 @@ export default function MessagesPage() {
                     ));
                 }
             }
+        } else if (convs.length > 0) {
+            // Auto open the first conversation when loading for the first time
+            setSelected(convs[0]);
+            // Do NOT setShowList(false) here so mobile users start on the conversation list.
+            if (convs[0].unread_count > 0) {
+                fetch("/api/messages", {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ other_company_id: convs[0].other_company_id }),
+                });
+                setConversations(prev => prev.map(c =>
+                    c.other_company_id === convs[0].other_company_id
+                        ? { ...c, unread_count: 0, messages: c.messages.map(m => ({ ...m, is_read: true })) }
+                        : c
+                ));
+            }
         }
     }, []); // stable — no deps
 
@@ -199,7 +215,7 @@ export default function MessagesPage() {
 
             <div className="flex-1 flex overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm min-h-0">
                 {/* Conversation list */}
-                <div className={`w-full lg:w-[300px] lg:flex flex-col border-r border-gray-100 shrink-0 ${showList ? "flex" : "hidden"}`}>
+                <div className={`w-full lg:w-[300px] flex-col border-r border-gray-100 shrink-0 ${showList ? "flex" : "hidden"} lg:flex`}>
                     <div className="px-4 py-3 border-b border-gray-100">
                         <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Conversations</p>
                     </div>
@@ -258,7 +274,7 @@ export default function MessagesPage() {
                 </div>
 
                 {/* Chat window */}
-                <div className={`flex-1 flex flex-col min-w-0 ${!showList || selected ? "flex" : "hidden lg:flex"}`}>
+                <div className={`flex-1 flex-col min-w-0 ${!showList ? "flex" : "hidden"} lg:flex`}>
                     {!selected ? (
                         <div className="flex-1 flex flex-col items-center justify-center text-center p-8">
                             <MessageSquare className="h-14 w-14 text-gray-200 mb-4" />

@@ -511,24 +511,8 @@ export default function WorkerProfilePage() {
                 <h2 className="text-[13px] font-bold text-gray-900 uppercase tracking-wide mt-8">SECONDARY ROLES</h2>
                 <div className="space-y-3">
                     {secondaryRoles.map((role, idx) => {
-                        if (role.id) {
-                            const tradeName = trades.find(t => t.id === role.trade_id)?.name || "";
-                            const roleName = allRoles.find(r => r.id === role.role_id)?.name || "";
-                            return (
-                                <Card key={role.id} className="p-4 border-gray-200 shadow-sm bg-white">
-                                    <SecondaryRoleRow
-                                        tradeName={tradeName}
-                                        roleName={roleName}
-                                        yearsExp={role.years_of_experience}
-                                        onDelete={() => handleDeleteRole(role.id as string, idx, false)}
-                                        onEdit={() => {/* expand inline editor if desired */}}
-                                    />
-                                </Card>
-                            );
-                        }
-
                         return (
-                            <Card key={`new-${idx}`} className="p-6 border-gray-200 shadow-sm bg-white">
+                            <Card key={role.id || `new-${idx}`} className="p-6 border-gray-200 shadow-sm bg-white">
                                 <RoleEditor
                                     role={role}
                                     trades={trades}
@@ -543,7 +527,11 @@ export default function WorkerProfilePage() {
                                     }}
                                     showDelete={true}
                                     onDelete={() => {
-                                        setSecondaryRoles(prev => prev.filter((_, i) => i !== idx));
+                                        if (role.id) {
+                                            handleDeleteRole(role.id as string, idx, false);
+                                        } else {
+                                            setSecondaryRoles(prev => prev.filter((_, i) => i !== idx));
+                                        }
                                     }}
                                 />
                             </Card>
@@ -677,25 +665,45 @@ function RoleEditor({ role, trades, rolesForTrade, specialtiesForRole, onChange,
                 {availableSpecialties.length > 0 && (
                     <div className="space-y-1.5">
                         <Label className="text-xs text-gray-500">Specialties</Label>
-                        <div className="flex flex-wrap gap-1.5 border border-input rounded-md p-2 min-h-[36px] bg-white">
-                            {availableSpecialties.map(s => {
-                                const selected = role.specialty_ids.includes(s.id);
+                        <div className="flex flex-wrap items-center gap-1.5 border border-input rounded-md p-2 min-h-[40px] bg-white">
+                            {/* Selected Specialties pills */}
+                            {role.specialty_ids.map(id => {
+                                const s = availableSpecialties.find(x => x.id === id);
+                                if (!s) return null;
                                 return (
-                                    <button key={s.id} type="button"
-                                        onClick={() => onChange({
-                                            ...role,
-                                            specialty_ids: selected
-                                                ? role.specialty_ids.filter(id => id !== s.id)
-                                                : [...role.specialty_ids, s.id]
-                                        })}
-                                        className={`px-2 py-0.5 rounded-full text-xs font-medium border transition-colors ${selected
-                                            ? "bg-blue-900 text-white border-blue-900"
-                                            : "bg-gray-50 text-gray-600 border-gray-200 hover:border-blue-300"}`}
-                                    >
+                                    <span key={s.id} className="inline-flex items-center gap-1 pl-2.5 pr-1.5 py-1 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-900 border border-blue-100">
                                         {s.name}
-                                    </button>
+                                        <button 
+                                            type="button" 
+                                            onClick={() => onChange({ ...role, specialty_ids: role.specialty_ids.filter(x => x !== s.id) })} 
+                                            className="hover:bg-blue-200 text-blue-500 hover:text-blue-900 rounded-full h-4 w-4 flex items-center justify-center transition-colors"
+                                        >
+                                            <X size={10} strokeWidth={3} />
+                                        </button>
+                                    </span>
                                 );
                             })}
+                            
+                            {/* Add Specialty Dropdown */}
+                            {role.specialty_ids.length < availableSpecialties.length && (
+                                <Select value="" onValueChange={v => {
+                                    if (v && !role.specialty_ids.includes(v)) {
+                                        onChange({ ...role, specialty_ids: [...role.specialty_ids, v] });
+                                    }
+                                }}>
+                                    <SelectTrigger className="w-auto h-7 text-xs border border-dashed border-gray-300 text-gray-500 py-0 px-3 rounded-full hover:border-blue-400 hover:text-blue-600 focus:ring-0 shadow-none transition-colors">
+                                        <div className="flex items-center gap-1">
+                                            <Plus size={12} strokeWidth={2.5} />
+                                            <span>Add Specialty</span>
+                                        </div>
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {availableSpecialties.filter(s => !role.specialty_ids.includes(s.id)).map(s => (
+                                            <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            )}
                         </div>
                     </div>
                 )}
@@ -762,7 +770,17 @@ function CertificationRow({ cert, systemCerts, onChange, onDelete }: {
 }) {
     const isExpired = cert.expiration_date && new Date(cert.expiration_date) < new Date();
     const [uploading, setUploading] = useState(false);
+    const [isDragging, setIsDragging] = useState(false);
     const fileRef = useRef<HTMLInputElement>(null);
+
+    const handleDragOver = (e: React.DragEvent) => { e.preventDefault(); setIsDragging(true); };
+    const handleDragLeave = (e: React.DragEvent) => { e.preventDefault(); setIsDragging(false); };
+    const handleDrop = (e: React.DragEvent) => {
+        e.preventDefault();
+        setIsDragging(false);
+        const f = e.dataTransfer.files?.[0];
+        if (f) handleFileUpload(f);
+    };
 
     const handleFileUpload = async (file: File) => {
         setUploading(true);
@@ -860,7 +878,12 @@ function CertificationRow({ cert, systemCerts, onChange, onDelete }: {
                         </button>
                     </div>
                 ) : (
-                    <div className="flex gap-2">
+                    <div 
+                        className={`flex gap-2 relative transition-all duration-200 ${isDragging ? "ring-2 ring-blue-400 bg-blue-50/50 rounded-md scale-[1.02]" : ""}`}
+                        onDragOver={handleDragOver}
+                        onDragLeave={handleDragLeave}
+                        onDrop={handleDrop}
+                    >
                         <input
                             ref={fileRef}
                             type="file"
@@ -872,13 +895,13 @@ function CertificationRow({ cert, systemCerts, onChange, onDelete }: {
                             type="button"
                             variant="outline"
                             size="sm"
-                            className="h-9 flex-1 border-dashed border-gray-300 text-gray-500 hover:border-blue-400 hover:text-blue-600"
+                            className={`h-9 flex-1 border-dashed transition-colors ${isDragging ? "border-blue-400 text-blue-600 bg-blue-50/50" : "border-gray-300 text-gray-500 hover:border-blue-400 hover:text-blue-600 hover:bg-gray-50"}`}
                             onClick={() => fileRef.current?.click()}
                             disabled={uploading}
                         >
                             {uploading
                                 ? <><Loader2 size={13} className="mr-1.5 animate-spin" />Uploading...</>
-                                : <><FileText size={13} className="mr-1.5" />Upload PDF / Image</>}
+                                : <><FileText size={13} className="mr-1.5" />{isDragging ? "Drop here!" : "Upload PDF (Drag & Drop)"}</>}
                         </Button>
                     </div>
                 )}
