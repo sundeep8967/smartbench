@@ -61,13 +61,21 @@ export function Header() {
   const { toggle } = useSidebar();
   
   const [isEmployeeProfileSaving, setIsEmployeeProfileSaving] = useState(false);
+  const [isEmployeeProfileDirty, setIsEmployeeProfileDirty] = useState(false);
 
   useEffect(() => {
     const handleSaveStatus = (e: any) => {
       setIsEmployeeProfileSaving(e.detail?.isSaving || false);
     };
+    const handleDirtyStatus = (e: any) => {
+      setIsEmployeeProfileDirty(e.detail?.isDirty || false);
+    };
     window.addEventListener("employeeProfileSaveStatus", handleSaveStatus);
-    return () => window.removeEventListener("employeeProfileSaveStatus", handleSaveStatus);
+    window.addEventListener("employeeProfileDirtyStatus", handleDirtyStatus);
+    return () => {
+      window.removeEventListener("employeeProfileSaveStatus", handleSaveStatus);
+      window.removeEventListener("employeeProfileDirtyStatus", handleDirtyStatus);
+    };
   }, []);
 
   return (
@@ -150,8 +158,12 @@ export function Header() {
             </Button>
             <Button
               size="sm"
-              disabled={isEmployeeProfileSaving}
-              className="bg-blue-900 hover:bg-blue-800 text-white flex items-center shadow-sm h-9 px-4 lg:px-8"
+              disabled={isEmployeeProfileSaving || !isEmployeeProfileDirty}
+              className={`flex items-center shadow-sm h-9 px-4 lg:px-8 transition-all duration-200 ${
+                isEmployeeProfileDirty 
+                  ? "bg-blue-900 hover:bg-blue-800 text-white" 
+                  : "bg-gray-200 text-gray-400 cursor-not-allowed"
+              }`}
               onClick={() => {
                 if (typeof window !== 'undefined') {
                   window.dispatchEvent(new Event('triggerEmployeeProfileSave'));

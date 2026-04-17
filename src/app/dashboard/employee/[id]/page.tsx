@@ -65,6 +65,7 @@ export default function WorkerProfilePage() {
     const [uploadingPhoto, setUploadingPhoto] = useState(false);
     const photoInputRef = useRef<HTMLInputElement>(null);
     const [globalDragCounter, setGlobalDragCounter] = useState(0);
+    const initialSnapshotRef = useRef<string>("");
 
     // ---- Form State (synced from employee on load) ----
     const [formData, setFormData] = useState({
@@ -143,6 +144,32 @@ export default function WorkerProfilePage() {
             })));
         }
     }, [employee]);
+
+    // Capture initial snapshot after first data sync
+    const hasSnapshotted = useRef(false);
+    useEffect(() => {
+        if (employee && !hasSnapshotted.current && formData.firstName) {
+            hasSnapshotted.current = true;
+            initialSnapshotRef.current = JSON.stringify({
+                formData, hourlyRate, longTermEligible, shiftsWorked, onTimeRating, overallRating,
+                primaryRole, secondaryRoles, certifications,
+            });
+        }
+    }, [employee, formData, hourlyRate, longTermEligible, shiftsWorked, onTimeRating, overallRating, primaryRole, secondaryRoles, certifications]);
+
+    // Compute dirty state
+    const currentSnapshot = JSON.stringify({
+        formData, hourlyRate, longTermEligible, shiftsWorked, onTimeRating, overallRating,
+        primaryRole, secondaryRoles, certifications,
+    });
+    const isDirty = initialSnapshotRef.current !== "" && currentSnapshot !== initialSnapshotRef.current;
+
+    // Notify header about dirty state
+    useEffect(() => {
+        window.dispatchEvent(new CustomEvent("employeeProfileDirtyStatus", {
+            detail: { isDirty }
+        }));
+    }, [isDirty]);
 
     const getInitials = (name: string) =>
         name.split(" ").map((n: string) => n[0]).join("").toUpperCase().slice(0, 2);
