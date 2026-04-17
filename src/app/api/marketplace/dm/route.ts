@@ -57,12 +57,18 @@ export async function POST(request: NextRequest) {
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-    // ── Notify all admins in recipient company (in-app + email) ──────────────
-    const { data: recipientAdmins } = await adminSupabase
+    // ── Notify admins/managers in recipient company (in-app + email) ──────────
+    const { data: allMembers } = await adminSupabase
         .from('company_members')
-        .select('user_id')
+        .select('user_id, roles')
         .eq('company_id', resolvedRecipientCompanyId)
         .eq('status', 'Active');
+
+    // Only notify Admin, Manager, SuperAdmin — workers don't access the messages dashboard
+    const recipientAdmins = (allMembers || []).filter((m: any) => {
+        const roles = (m.roles as string[]) || [];
+        return roles.some(r => ['admin', 'Admin', 'Manager', 'SuperAdmin'].includes(r));
+    });
 
     if (recipientAdmins && recipientAdmins.length > 0) {
         // In-app notifications
