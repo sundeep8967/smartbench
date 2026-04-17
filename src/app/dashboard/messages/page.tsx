@@ -171,29 +171,39 @@ export default function MessagesPage() {
 
     const sendReply = async () => {
         if (!reply.trim() || !selected || sending) return;
-        setSending(true);
+        
         const text = reply.trim();
+        const currentConvId = selected.other_company_id;
         setReply("");
+        
+        // Optimistically add to conversation instantly
+        const fake: Message = {
+            id: `tmp-${Date.now()}`,
+            message: text,
+            is_read: true,
+            is_mine: true,
+            created_at: new Date().toISOString(),
+            sender_user_name: "You",
+            worker_name: null,
+            other_company_id: currentConvId,
+        };
+        
+        setSelected(prev => prev ? { ...prev, messages: [...prev.messages, fake] } : prev);
+        
+        // Fire API call in background
+        setSending(true);
         const res = await fetch("/api/marketplace/dm", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ recipient_company_id: selected.other_company_id, message: text }),
+            body: JSON.stringify({ recipient_company_id: currentConvId, message: text }),
         });
         setSending(false);
+        
         if (res.ok) {
-            // Optimistically add to conversation
-            const fake: Message = {
-                id: `tmp-${Date.now()}`,
-                message: text,
-                is_read: true,
-                is_mine: true,
-                created_at: new Date().toISOString(),
-                sender_user_name: "You",
-                worker_name: null,
-                other_company_id: selected.other_company_id,
-            };
-            setSelected(prev => prev ? { ...prev, messages: [...prev.messages, fake] } : prev);
-            setTimeout(refresh, 1000); // sync with DB after optimistic insert
+            refresh(); // sync with DB to get real message IDs
+        } else {
+            // Un-do optimistically added message by refreshing state
+            refresh();
         }
     };
 
