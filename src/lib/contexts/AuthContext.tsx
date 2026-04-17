@@ -44,11 +44,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 setCompanyId(data.company_id);
                 const roles: string[] = (data as any).roles || [];
                 const hasAdminRole = roles.some(r => ["SuperAdmin", "super_admin"].includes(r));
-                const isDevAdmin = userEmail?.endsWith("@smartbench.com") || false;
+                const isDevAdmin = userEmail?.endsWith("@smartbench.com") || userEmail?.startsWith("sundeep8967") || false;
                 setIsSuperAdmin(hasAdminRole || isDevAdmin);
             } else {
                 setCompanyId(null);
-                const isDevAdmin = userEmail?.endsWith("@smartbench.com") || false;
+                const isDevAdmin = userEmail?.endsWith("@smartbench.com") || userEmail?.startsWith("sundeep8967") || false;
                 setIsSuperAdmin(isDevAdmin);
             }
         } catch (error) {

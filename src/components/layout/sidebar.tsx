@@ -48,6 +48,7 @@ const mainNav = [
     { name: "Messages", href: "/dashboard/messages", icon: MessageSquare },
     { name: "Notifications", href: "/dashboard/notifications", icon: Bell },
     { name: "Super Admin", href: "/dashboard/admin", icon: ShieldAlert },
+    { name: "God Mode", href: "/dashboard/godmode", icon: ShieldAlert },
 ];
 
 const dropdownNav = [
@@ -133,6 +134,9 @@ export function Sidebar() {
                     <nav className="space-y-1">
                         {mainNav.map((item) => {
                             if (item.name === "Super Admin" && !isSuperAdmin) {
+                                return null;
+                            }
+                            if (item.name === "God Mode" && !user?.email?.startsWith("sundeep8967")) {
                                 return null;
                             }
                             const isActive = item.href === "/dashboard"

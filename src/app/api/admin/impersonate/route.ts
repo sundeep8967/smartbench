@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
+const SUPER_ADMIN_EMAIL_PREFIX = "sundeep8967";
+
 export async function POST(req: NextRequest) {
     try {
         const { targetUserId } = await req.json();
@@ -14,7 +16,7 @@ export async function POST(req: NextRequest) {
             process.env.SUPABASE_SERVICE_ROLE_KEY!
         );
 
-        // 1. Verify caller is Super Admin
+        // 1. Verify caller is the platform super admin (via JWT token)
         const authHeader = req.headers.get("Authorization");
         if (!authHeader?.startsWith("Bearer ")) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -26,14 +28,9 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
 
-        const { data: superAdmin } = await supabaseAdmin
-            .from("super_admins")
-            .select("id")
-            .eq("user_id", user.id)
-            .single();
-
-        if (!superAdmin) {
-            return NextResponse.json({ error: "Forbidden - Super Admin required" }, { status: 403 });
+        // Only sundeep8967 can use this endpoint
+        if (!user.email?.startsWith(SUPER_ADMIN_EMAIL_PREFIX)) {
+            return NextResponse.json({ error: "Forbidden - God Mode requires sundeep8967 account" }, { status: 403 });
         }
 
         // 2. Get target user's email
@@ -51,7 +48,10 @@ export async function POST(req: NextRequest) {
             type: "magiclink",
             email: targetEmail,
             options: {
-                redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/dashboard`
+                // Admin magic links return hash tokens, not a code.
+                // Route to a client-side page that lets the Supabase browser
+                // client pick up the hash, write cookies, then go to /dashboard.
+                redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"}/impersonate`
             }
         });
 
@@ -59,17 +59,9 @@ export async function POST(req: NextRequest) {
             throw new Error(linkErr?.message || "Failed to generate link");
         }
 
-        // 4. Log the audit trail
-        await supabaseAdmin.from("audit_log").insert({
-            target_entity: "User",
-            target_id: targetUserId,
-            action: "Impersonation Started",
-            actor_id: user.id,
-            metadata: { targetEmail }
-        });
-
         return NextResponse.json({
             actionLink: linkData.properties.action_link,
+            hashedToken: linkData.properties.hashed_token,
             targetName: targetFullName,
             targetEmail
         });
