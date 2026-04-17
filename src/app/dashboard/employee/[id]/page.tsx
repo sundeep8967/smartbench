@@ -10,8 +10,12 @@ import {
     Select, SelectContent, SelectItem, SelectTrigger, SelectValue
 } from "@/components/ui/select";
 import {
+    Dialog, DialogContent, DialogTrigger, DialogTitle
+} from "@/components/ui/dialog";
+import {
     ChevronLeft, Loader2, Camera, Shield, Star, Clock, Briefcase,
-    Trash2, Plus, FileText, X, AlertCircle, CheckCircle2
+    Trash2, Plus, FileText, X, AlertCircle, CheckCircle2,
+    ZoomIn, ZoomOut
 } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
 import useSWR, { mutate } from "swr";
@@ -55,6 +59,8 @@ export default function WorkerProfilePage() {
     const systemCerts: { id: string; name: string }[] = catalogData?.certifications?.filter((c: any) => c.is_active) || [];
 
     // ---- UI State ----
+    const [isDragging, setIsDragging] = useState(false);
+    const [uploading, setUploading] = useState(false);
     const [saving, setSaving] = useState(false);
     const [uploadingPhoto, setUploadingPhoto] = useState(false);
     const photoInputRef = useRef<HTMLInputElement>(null);
@@ -785,6 +791,7 @@ function CertificationRow({ cert, systemCerts, onChange, onDelete, isGlobalDragg
     const isExpired = cert.expiration_date && new Date(cert.expiration_date) < new Date();
     const [uploading, setUploading] = useState(false);
     const [isDragging, setIsDragging] = useState(false);
+    const [imageZoom, setImageZoom] = useState(1);
     const fileRef = useRef<HTMLInputElement>(null);
 
     const handleDragEnter = (e: React.DragEvent) => { e.preventDefault(); e.stopPropagation(); setIsDragging(true); };
@@ -825,9 +832,11 @@ function CertificationRow({ cert, systemCerts, onChange, onDelete, isGlobalDragg
 
     const isGlobalHighlight = isGlobalDragging && !cert.document_url;
 
-    const documentExtension = cert.document_url?.split('.').pop()?.split('?')[0] || 'pdf';
+    const documentExtension = cert.document_url?.split('.').pop()?.split('?')[0].toLowerCase() || 'pdf';
     const documentBaseName = cert.custom_name ? cert.custom_name.replace(/[^a-zA-Z0-9_\- ]/g, "").replace(/\s+/g, "_") : "Certification_Document";
     const documentDisplayName = `${documentBaseName}.${documentExtension}`;
+    
+    const isImage = ["jpg", "jpeg", "png", "gif", "webp"].includes(documentExtension);
 
     return (
         <div 
@@ -907,10 +916,51 @@ function CertificationRow({ cert, systemCerts, onChange, onDelete, isGlobalDragg
                 {cert.document_url ? (
                     <div className="flex items-center gap-2 border border-green-200 bg-green-50 rounded-md px-3 py-1.5">
                         <FileText size={14} className="text-green-600 shrink-0" />
-                        <a href={cert.document_url} target="_blank" rel="noreferrer"
-                            className="text-xs text-green-700 truncate hover:underline flex-1">
-                            {documentDisplayName}
-                        </a>
+                        <Dialog>
+                            <DialogTrigger asChild>
+                                <button className="text-xs text-green-700 truncate hover:underline flex-1 text-left">
+                                    {documentDisplayName}
+                                </button>
+                            </DialogTrigger>
+                            <DialogContent className="max-w-6xl h-[90vh] p-0 flex flex-col gap-0 border-none bg-transparent shadow-none" onCloseAutoFocus={() => setImageZoom(1)}>
+                                <DialogTitle className="sr-only">View Document</DialogTitle>
+                                <div className="flex-1 w-full bg-black/90 backdrop-blur-xl rounded-2xl overflow-hidden relative shadow-2xl border border-white/20 flex flex-col">
+                                    {isImage ? (
+                                        <>
+                                            <div className="absolute bottom-6 right-6 z-50 flex items-center gap-1 bg-black/70 border border-white/10 backdrop-blur-md rounded-xl p-1.5 shadow-xl">
+                                                <Button type="button" variant="ghost" size="icon" className="h-10 w-10 text-white hover:bg-white/20 rounded-lg" onClick={() => setImageZoom(z => Math.max(0.5, z - 0.25))}>
+                                                    <ZoomOut size={18} />
+                                                </Button>
+                                                <div className="flex items-center text-sm font-mono text-white/90 px-3 min-w-[70px] justify-center select-none">
+                                                    {Math.round(imageZoom * 100)}%
+                                                </div>
+                                                <Button type="button" variant="ghost" size="icon" className="h-10 w-10 text-white hover:bg-white/20 rounded-lg" onClick={() => setImageZoom(z => Math.min(5, z + 0.25))}>
+                                                    <ZoomIn size={18} />
+                                                </Button>
+                                            </div>
+                                            <div className="flex-1 overflow-auto flex items-center justify-center p-6 relative">
+                                                <div
+                                                    style={{ transform: `scale(${imageZoom})`, transformOrigin: 'center center', transition: 'transform 0.15s cubic-bezier(0.4, 0, 0.2, 1)' }} 
+                                                    className="flex items-center justify-center min-w-full min-h-full"
+                                                >
+                                                    <img 
+                                                        src={cert.document_url} 
+                                                        alt={documentDisplayName}
+                                                        className="max-w-full max-h-full object-contain pointer-events-none drop-shadow-2xl"
+                                                    />
+                                                </div>
+                                            </div>
+                                        </>
+                                    ) : (
+                                        <iframe 
+                                            src={cert.document_url} 
+                                            className="absolute inset-0 w-full h-full border-0 bg-white"
+                                            title={documentDisplayName}
+                                        />
+                                    )}
+                                </div>
+                            </DialogContent>
+                        </Dialog>
                         <button onClick={() => onChange({ ...cert, document_url: "" })} className="ml-auto shrink-0">
                             <X size={12} className="text-green-600 hover:text-red-500" />
                         </button>

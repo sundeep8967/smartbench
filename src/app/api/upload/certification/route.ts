@@ -31,8 +31,8 @@ export async function POST(req: NextRequest) {
             .upload(fileName, buffer, { contentType: file.type, upsert: true });
 
         if (e1) {
-            // Bucket may not exist — fall back to insurance-docs
-            bucket = "insurance-docs";
+            // Bucket may not exist — fall back to project_photos (which is guaranteed public)
+            bucket = "project_photos";
             const { error: e2 } = await supabase.storage
                 .from(bucket)
                 .upload(fileName, buffer, { contentType: file.type, upsert: true });
