@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
 import useSWR, { mutate } from "swr";
+import { motion } from "framer-motion";
 import { fetcher } from "@/lib/swr-fetcher";
 import { useToast } from "@/components/ui/use-toast";
 
@@ -313,7 +314,12 @@ export default function WorkerProfilePage() {
     );
 
     return (
-        <div className="w-full flex flex-col space-y-6 pb-16">
+        <motion.div 
+            initial={{ opacity: 0, y: 15, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+            className="w-full flex flex-col space-y-6 pb-16"
+        >
             {/* Back Button */}
             <button onClick={() => router.back()}
                 className="flex items-center text-sm text-gray-500 hover:text-gray-900 transition-colors">
@@ -599,7 +605,7 @@ export default function WorkerProfilePage() {
                 </div>
             </div>
 
-        </div>
+        </motion.div>
     );
 }
 
