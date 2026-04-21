@@ -176,7 +176,7 @@ export default function MarketplacePage() {
     const [searchTerm, setSearchTerm] = useState("");
     const debouncedSearch = useDebounce(searchTerm, 400);
     const [selectedProjectId, setSelectedProjectId] = useState("All");
-    const [selectedTradeIds, setSelectedTradeIds] = useState<string[]>([]);
+    const [selectedTradeId, setSelectedTradeId] = useState<string>("All");
     const [selectedRoleIds, setSelectedRoleIds] = useState<string[]>([]);
     const [selectedSpecialtyId, setSelectedSpecialtyId] = useState("All");
     const [selectedCertId, setSelectedCertId] = useState("All");
@@ -207,14 +207,13 @@ export default function MarketplacePage() {
         if (saved === "card" || saved === "table") setView(saved);
     }, []);
 
-    // Reset cascading filters when parent changes
-    useEffect(() => { setSelectedRoleIds([]); setSelectedSpecialtyId("All"); }, [selectedTradeIds]);
+    useEffect(() => { setSelectedRoleIds([]); setSelectedSpecialtyId("All"); }, [selectedTradeId]);
     useEffect(() => { setSelectedSpecialtyId("All"); }, [selectedRoleIds]);
 
     // Build SWR key
     const draftParams = new URLSearchParams();
     if (debouncedSearch) draftParams.set("q", debouncedSearch);
-    if (selectedTradeIds.length > 0) draftParams.set("trade_id", selectedTradeIds.join(","));
+    if (selectedTradeId !== "All") draftParams.set("trade_id", selectedTradeId);
     if (selectedRoleIds.length > 0) draftParams.set("role_id", selectedRoleIds.join(","));
     if (selectedSpecialtyId !== "All") draftParams.set("specialty_id", selectedSpecialtyId);
     if (selectedCertId !== "All") draftParams.set("certification_id", selectedCertId);
@@ -257,12 +256,12 @@ export default function MarketplacePage() {
     const allRoles = catalogData?.roles?.filter((r: any) => r.is_active) || [];
     const allSpecialties = catalogData?.specialties?.filter((s: any) => s.is_active) || [];
     const allCerts = catalogData?.certifications?.filter((c: any) => c.is_active) || [];
-    const filteredRoles = selectedTradeIds.length === 0 
+    const filteredRoles = selectedTradeId === "All" 
         ? allRoles 
-        : allRoles.filter((r: any) => selectedTradeIds.includes(r.trade_id));
+        : allRoles.filter((r: any) => r.trade_id === selectedTradeId);
 
     const filteredSpecialties = selectedRoleIds.length === 0
-        ? (selectedTradeIds.length === 0 ? allSpecialties : allSpecialties.filter((s: any) => selectedTradeIds.includes(s.trade_id)))
+        ? (selectedTradeId === "All" ? allSpecialties : allSpecialties.filter((s: any) => s.trade_id === selectedTradeId))
         : allSpecialties.filter((s: any) => selectedRoleIds.includes(s.role_id));
 
     // Favorites toggle
@@ -354,7 +353,7 @@ export default function MarketplacePage() {
         setIsSaving(true);
         try {
             const criteria = {
-                trade_ids: selectedTradeIds.length > 0 ? selectedTradeIds : null,
+                trade_id: selectedTradeId !== "All" ? selectedTradeId : null,
                 role_ids: selectedRoleIds.length > 0 ? selectedRoleIds : null,
                 specialty_id: selectedSpecialtyId !== "All" ? selectedSpecialtyId : null,
                 certification_id: selectedCertId !== "All" ? selectedCertId : null,
@@ -535,7 +534,7 @@ export default function MarketplacePage() {
                                     onClick={() => {
                                         setSearchTerm("");
                                         setSelectedProjectId("All");
-                                        setSelectedTradeIds([]);
+                                        setSelectedTradeId("All");
                                         setSelectedRoleIds([]);
                                         setSelectedSpecialtyId("All");
                                         setSelectedCertId("All");
@@ -667,9 +666,97 @@ export default function MarketplacePage() {
                                 </div>
                             </div>
                             
+                            {/* TRADE MASTER SWITCH */}
+                            <div className="space-y-1.5 mt-5">
+                                <Label className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Category / Trade</Label>
+                                <Select value={selectedTradeId} onValueChange={setSelectedTradeId}>
+                                    <SelectTrigger className="h-10 bg-[#0a2558] text-white border-0 shadow-md rounded-lg w-full font-medium">
+                                        <SelectValue placeholder="All Categories" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="All">All Categories</SelectItem>
+                                        {allTrades.length === 0 ? <SelectItem value="loading" disabled>Loading...</SelectItem> : allTrades.map((t: any) => (
+                                            <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+
                             {/* HYBRID ACCORDION FILTERS */}
-                            <Accordion type="multiple" className="w-full space-y-3">
-                                
+                            <Accordion type="multiple" className="w-full space-y-3 mt-3">
+
+                                {/* Role */}
+                                {selectedTradeId !== "All" && (
+                                    <AccordionItem value="role" className="border-0 bg-white shadow-sm rounded-lg overflow-hidden animate-in fade-in slide-in-from-top-2 duration-300">
+                                        <AccordionTrigger className="hover:no-underline px-4 py-3">
+                                            <div className="flex items-center justify-between w-full">
+                                                <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Roles</span>
+                                                {selectedRoleIds.length > 0 && <span className="bg-blue-100 text-blue-800 text-[10px] font-bold px-2 py-0.5 rounded-full">{selectedRoleIds.length} Selected</span>}
+                                            </div>
+                                        </AccordionTrigger>
+                                        <AccordionContent className="px-4 pb-4">
+                                            <div className="space-y-3 pt-1 max-h-[200px] overflow-y-auto">
+                                                {filteredRoles.length === 0 ? <p className="text-xs text-gray-400">No roles available</p> : filteredRoles.map((r: any) => (
+                                                    <div key={r.id} className="flex items-center space-x-3">
+                                                        <Checkbox 
+                                                            id={`role-${r.id}`} 
+                                                            checked={selectedRoleIds.includes(r.id)}
+                                                            onCheckedChange={(checked) => {
+                                                                if (checked) setSelectedRoleIds([...selectedRoleIds, r.id]);
+                                                                else setSelectedRoleIds(selectedRoleIds.filter(id => id !== r.id));
+                                                            }}
+                                                        />
+                                                        <label htmlFor={`role-${r.id}`} className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-gray-700 cursor-pointer">
+                                                            {r.name}
+                                                        </label>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </AccordionContent>
+                                    </AccordionItem>
+                                )}
+
+                            </Accordion>
+                            
+                            {/* Specialty */}
+                            {selectedTradeId !== "All" && (
+                                <div className="space-y-1.5 mt-4 animate-in fade-in slide-in-from-top-4 duration-300">
+                                    <Label className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Specialty</Label>
+                                    <Select value={selectedSpecialtyId} onValueChange={setSelectedSpecialtyId} disabled={filteredSpecialties.length === 0}>
+                                        <SelectTrigger className="h-10 bg-white border-0 shadow-sm text-gray-700 rounded-lg w-full">
+                                            <SelectValue placeholder="All Specialties" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="All">All Specialties</SelectItem>
+                                            {filteredSpecialties.map((s: any) => (
+                                                <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            )}
+                            
+                            {/* Certifications */}
+                            <div className="space-y-1.5 mt-4">
+                                <Label className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Certifications</Label>
+                                <Select value={selectedCertId} onValueChange={setSelectedCertId}>
+                                    <SelectTrigger className="h-10 bg-white border-0 shadow-sm text-gray-700 rounded-lg w-full">
+                                        <SelectValue placeholder="Any" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="All">Any</SelectItem>
+                                        {allCerts.map((c: any) => (
+                                            <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+
+                            <div className="w-full h-px bg-gray-100 my-4" />
+                            <Label className="text-[11px] font-bold text-gray-500 uppercase tracking-wide mb-2 block">Schedule Constraints</Label>
+
+                            {/* Schedule Accordion */}
+                            <Accordion type="multiple" className="w-full space-y-3 mt-1">
                                 {/* Start Time */}
                                 <AccordionItem value="start-time" className="border-0 bg-white shadow-sm rounded-lg overflow-hidden">
                                     <AccordionTrigger className="hover:no-underline px-4 py-3">
@@ -707,122 +794,32 @@ export default function MarketplacePage() {
                                         </div>
                                     </AccordionContent>
                                 </AccordionItem>
-
-                                {/* Shift Length */}
-                                <div className="bg-white shadow-sm rounded-lg p-4 space-y-4">
-                                    <div className="flex justify-between items-center">
-                                        <Label className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Shift Length</Label>
-                                        <span className="text-sm font-bold text-blue-900">{shiftHours === 8 ? "8+ hrs" : `${shiftHours} hrs`}</span>
-                                    </div>
-                                    <div className="px-2">
-                                        <Slider
-                                            value={[shiftHours]}
-                                            onValueChange={(val) => setShiftHours(val[0])}
-                                            min={2}
-                                            max={8}
-                                            step={1}
-                                            className="w-full"
-                                        />
-                                    </div>
-                                    <div className="flex justify-between text-xs text-gray-400 font-medium px-1">
-                                        <span>2h</span>
-                                        <span>4h</span>
-                                        <span>6h</span>
-                                        <span>8h</span>
-                                    </div>
-                                </div>
-
-                                {/* Trade */}
-                                <AccordionItem value="trade" className="border-0 bg-white shadow-sm rounded-lg overflow-hidden">
-                                    <AccordionTrigger className="hover:no-underline px-4 py-3">
-                                        <div className="flex items-center justify-between w-full">
-                                            <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Trades</span>
-                                            {selectedTradeIds.length > 0 && <span className="bg-blue-100 text-blue-800 text-[10px] font-bold px-2 py-0.5 rounded-full">{selectedTradeIds.length} Selected</span>}
-                                        </div>
-                                    </AccordionTrigger>
-                                    <AccordionContent className="px-4 pb-4">
-                                        <div className="space-y-3 pt-1 max-h-[200px] overflow-y-auto">
-                                            {allTrades.length === 0 ? <p className="text-xs text-gray-400">Loading trades...</p> : allTrades.map((t: any) => (
-                                                <div key={t.id} className="flex items-center space-x-3">
-                                                    <Checkbox 
-                                                        id={`trade-${t.id}`} 
-                                                        checked={selectedTradeIds.includes(t.id)}
-                                                        onCheckedChange={(checked) => {
-                                                            if (checked) setSelectedTradeIds([...selectedTradeIds, t.id]);
-                                                            else setSelectedTradeIds(selectedTradeIds.filter(id => id !== t.id));
-                                                        }}
-                                                    />
-                                                    <label htmlFor={`trade-${t.id}`} className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-gray-700 cursor-pointer">
-                                                        {t.name}
-                                                    </label>
-                                                </div>
-                                            ))}
-                                        </div>
-                                    </AccordionContent>
-                                </AccordionItem>
-
-                                {/* Role */}
-                                <AccordionItem value="role" className="border-0 bg-white shadow-sm rounded-lg overflow-hidden">
-                                    <AccordionTrigger className="hover:no-underline px-4 py-3">
-                                        <div className="flex items-center justify-between w-full">
-                                            <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Roles</span>
-                                            {selectedRoleIds.length > 0 && <span className="bg-blue-100 text-blue-800 text-[10px] font-bold px-2 py-0.5 rounded-full">{selectedRoleIds.length} Selected</span>}
-                                        </div>
-                                    </AccordionTrigger>
-                                    <AccordionContent className="px-4 pb-4">
-                                        <div className="space-y-3 pt-1 max-h-[200px] overflow-y-auto">
-                                            {filteredRoles.length === 0 ? <p className="text-xs text-gray-400">No roles available</p> : filteredRoles.map((r: any) => (
-                                                <div key={r.id} className="flex items-center space-x-3">
-                                                    <Checkbox 
-                                                        id={`role-${r.id}`} 
-                                                        checked={selectedRoleIds.includes(r.id)}
-                                                        onCheckedChange={(checked) => {
-                                                            if (checked) setSelectedRoleIds([...selectedRoleIds, r.id]);
-                                                            else setSelectedRoleIds(selectedRoleIds.filter(id => id !== r.id));
-                                                        }}
-                                                    />
-                                                    <label htmlFor={`role-${r.id}`} className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-gray-700 cursor-pointer">
-                                                        {r.name}
-                                                    </label>
-                                                </div>
-                                            ))}
-                                        </div>
-                                    </AccordionContent>
-                                </AccordionItem>
-
                             </Accordion>
-                            
-                            {/* Specialty */}
-                            <div className="space-y-1.5">
-                                <Label className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Specialty</Label>
-                                <Select value={selectedSpecialtyId} onValueChange={setSelectedSpecialtyId} disabled={filteredSpecialties.length === 0}>
-                                    <SelectTrigger className="h-10 bg-white border-0 shadow-sm text-gray-700 rounded-lg w-full">
-                                        <SelectValue placeholder="All Specialties" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="All">All Specialties</SelectItem>
-                                        {filteredSpecialties.map((s: any) => (
-                                            <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
+
+                            {/* Shift Length */}
+                            <div className="bg-white shadow-sm rounded-lg p-4 space-y-4 mt-3">
+                                <div className="flex justify-between items-center">
+                                    <Label className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Shift Length</Label>
+                                    <span className="text-sm font-bold text-blue-900">{shiftHours === 8 ? "8+ hrs" : `${shiftHours} hrs`}</span>
+                                </div>
+                                <div className="px-2">
+                                    <Slider
+                                        value={[shiftHours]}
+                                        onValueChange={(val) => setShiftHours(val[0])}
+                                        min={2}
+                                        max={8}
+                                        step={1}
+                                        className="w-full"
+                                    />
+                                </div>
+                                <div className="flex justify-between text-xs text-gray-400 font-medium px-1">
+                                    <span>2h</span>
+                                    <span>4h</span>
+                                    <span>6h</span>
+                                    <span>8h</span>
+                                </div>
                             </div>
-                            
-                            {/* Certifications */}
-                            <div className="space-y-1.5">
-                                <Label className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Certifications</Label>
-                                <Select value={selectedCertId} onValueChange={setSelectedCertId}>
-                                    <SelectTrigger className="h-10 bg-white border-0 shadow-sm text-gray-700 rounded-lg w-full">
-                                        <SelectValue placeholder="Any" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="All">Any</SelectItem>
-                                        {allCerts.map((c: any) => (
-                                            <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </div>
+
                             
                             {/* Long-Term Only toggle */}
                             <div className="flex items-center gap-2 h-10 px-4 bg-white rounded-lg shadow-sm border-0 w-full mt-2">
@@ -1089,8 +1086,8 @@ export default function MarketplacePage() {
                             <Button variant="outline" size="sm"
                                 onClick={() => {
                                     const c = s.search_criteria;
-                                    if (c.trade_ids) setSelectedTradeIds(c.trade_ids);
-                                    else if (c.trade_id) setSelectedTradeIds([c.trade_id]);
+                                    if (c.trade_ids && c.trade_ids.length > 0) setSelectedTradeId(c.trade_ids[0]);
+                                    else if (c.trade_id) setSelectedTradeId(c.trade_id);
                                     
                                     if (c.role_ids) setSelectedRoleIds(c.role_ids);
                                     else if (c.role_id) setSelectedRoleIds([c.role_id]);
