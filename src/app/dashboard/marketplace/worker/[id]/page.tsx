@@ -20,7 +20,7 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
     const [isFavorite, setIsFavorite] = useState(false);
 
     function SecondaryRolesList() {
-        const rolesToDisplay = otherSkills.map(r => r.role_name).filter(Boolean);
+        const rolesToDisplay = otherSkills.filter(r => Boolean(r.role_name));
         
         if (rolesToDisplay.length === 0) return <p className="text-[13px] text-slate-400 italic">No secondary roles listed.</p>;
         
@@ -31,9 +31,12 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
         return (
             <TooltipProvider>
                 <div className="flex flex-wrap gap-2 items-center">
-                    {visibleRoles.map((roleName, idx) => (
-                        <span key={idx} className="bg-slate-100 text-slate-700 border border-slate-200 text-[12px] font-medium px-3 py-1 rounded-full whitespace-nowrap">
-                            {roleName}
+                    {visibleRoles.map((role, idx) => (
+                        <span key={idx} className="bg-slate-100 text-slate-700 border border-slate-200 text-[12px] px-3 py-1 rounded-full whitespace-nowrap">
+                            <span className="font-medium">{role.role_name}</span>
+                            {role.specialties && role.specialties.length > 0 && (
+                                <span className="text-[10.5px] text-slate-500 ml-1.5 font-normal">({role.specialties.map((s:any)=>s.name).join(", ")})</span>
+                            )}
                         </span>
                     ))}
                     {hiddenRoles.length > 0 && (
@@ -46,7 +49,12 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
                             <TooltipContent className="bg-slate-800 text-white p-2.5 text-xs space-y-1.5 rounded-lg shadow-xl max-w-[250px]" side="bottom">
                                 {hiddenRoles.map((hr, idx) => (
                                     <div key={idx} className="border-b border-slate-700 pb-1.5 mb-1.5 last:border-0 last:pb-0 font-medium text-slate-200">
-                                        {hr}
+                                        {hr.role_name}
+                                        {hr.specialties && hr.specialties.length > 0 && (
+                                            <div className="text-[10px] text-slate-400 font-normal mt-0.5">
+                                                {hr.specialties.map((s:any)=>s.name).join(", ")}
+                                            </div>
+                                        )}
                                     </div>
                                 ))}
                             </TooltipContent>
@@ -289,10 +297,18 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
                         Break Policy
                     </div>
                     <div className="text-[13px] text-slate-200">
-                        {[
-                            worker.lender_lunch_policy === '30_min_unpaid' ? '30 min unpaid lunch' : worker.lender_lunch_policy ? `${worker.lender_lunch_policy.replace(/_/g, ' ')} lunch` : null,
-                            worker.lender_break_policy === '15_min_paid_two' ? 'two 15 min paid breaks' : worker.lender_break_policy ? `${worker.lender_break_policy.replace(/_/g, ' ')} breaks` : null
-                        ].filter(Boolean).join(", ") || "Standard Company Policy"}
+                        {worker.lender_break_policy_details ? (
+                            worker.lender_break_policy_details
+                        ) : (
+                            [
+                                worker.lender_break_policy && worker.lender_break_policy !== 'None'
+                                    ? `${worker.lender_break_duration_minutes || 15}-min ${worker.lender_break_policy.toLowerCase()} break after ${worker.lender_break_required_after_hours || 4}h`
+                                    : worker.lender_break_policy === 'None' ? 'No breaks' : null,
+                                worker.lender_lunch_policy && worker.lender_lunch_policy !== 'None'
+                                    ? `${worker.lender_lunch_duration_minutes || 30}-min ${worker.lender_lunch_policy.toLowerCase()} lunch after ${worker.lender_lunch_required_after_hours || 6}h`
+                                    : worker.lender_lunch_policy === 'None' ? 'No lunch break' : null,
+                            ].filter(Boolean).join(" · ") || "Standard Company Policy"
+                        )}
                     </div>
 
                     <div className="text-[11px] text-slate-400 uppercase tracking-[0.8px] mt-[14px] mb-[10px]">Insurance Compliance</div>

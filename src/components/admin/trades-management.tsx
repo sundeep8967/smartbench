@@ -209,7 +209,7 @@ export function TradesManagement() {
                             </Select>
                             <Select value={newSpecRoleId} onValueChange={setNewSpecRoleId} disabled={filteredRoles.length === 0}>
                                 <SelectTrigger className="w-48 shrink-0">
-                                    <SelectValue placeholder="Role (optional)" />
+                                    <SelectValue placeholder="Role (required)" />
                                 </SelectTrigger>
                                 <SelectContent>
                                     {filteredRoles.map((r: any) => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}
@@ -223,16 +223,16 @@ export function TradesManagement() {
                             />
                             <Button
                                 onClick={() => {
-                                    if (newSpecName.trim() && newSpecTradeId) {
+                                    if (newSpecName.trim() && newSpecTradeId && newSpecRoleId) {
                                         apiCall("create", "specialty", {
                                             name: newSpecName.trim(),
                                             trade_id: newSpecTradeId,
-                                            role_id: newSpecRoleId || null,
+                                            role_id: newSpecRoleId,
                                         });
                                         setNewSpecName("");
                                     }
                                 }}
-                                disabled={saving || !newSpecName.trim() || !newSpecTradeId}
+                                disabled={saving || !newSpecName.trim() || !newSpecTradeId || !newSpecRoleId}
                                 className="bg-blue-900 hover:bg-blue-800 shrink-0"
                             >
                                 {saving ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}

@@ -710,7 +710,7 @@ function RoleEditor({ role, trades, rolesForTrade, specialtiesForRole, onChange,
                         </SelectContent>
                     </Select>
                 </div>
-                {availableSpecialties.length > 0 && (
+                {role.role_id && (
                     <div className="space-y-1.5">
                         <Label className="text-xs text-gray-500">Specialties</Label>
                         <div className="flex flex-wrap items-center gap-1.5 border border-input rounded-md p-2 min-h-[40px] bg-white">
@@ -732,8 +732,8 @@ function RoleEditor({ role, trades, rolesForTrade, specialtiesForRole, onChange,
                                 );
                             })}
                             
-                            {/* Add Specialty Dropdown */}
-                            {role.specialty_ids.length < availableSpecialties.length && (
+                            {/* Add Specialty Dropdown — only shown when catalog has options */}
+                            {availableSpecialties.length > 0 && role.specialty_ids.length < availableSpecialties.length && (
                                 <Select value="" onValueChange={v => {
                                     if (v && !role.specialty_ids.includes(v)) {
                                         onChange({ ...role, specialty_ids: [...role.specialty_ids, v] });
@@ -751,6 +751,11 @@ function RoleEditor({ role, trades, rolesForTrade, specialtiesForRole, onChange,
                                         ))}
                                     </SelectContent>
                                 </Select>
+                            )}
+
+                            {/* Empty state when no catalog specialties exist for this role */}
+                            {availableSpecialties.length === 0 && role.specialty_ids.length === 0 && (
+                                <span className="text-xs text-gray-400 italic">No specialties for this role</span>
                             )}
                         </div>
                     </div>

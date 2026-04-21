@@ -41,6 +41,7 @@ export async function POST(request: NextRequest) {
                 break_policy_type: body.break_policy_type,
                 break_duration_minutes: body.break_duration_minutes,
                 break_required_after_hours: body.break_required_after_hours,
+                break_policy_details: body.break_policy_details ?? null,
                 lunch_policy_type: body.lunch_policy_type,
                 lunch_duration_minutes: body.lunch_duration_minutes,
                 lunch_required_after_hours: body.lunch_required_after_hours,

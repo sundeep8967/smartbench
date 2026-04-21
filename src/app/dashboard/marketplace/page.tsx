@@ -868,13 +868,12 @@ export default function MarketplacePage() {
                         </div>
 
                         <div className="flex items-center gap-3 w-full lg:w-auto overflow-x-auto pb-2 lg:pb-0 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-                            
                             {/* Filter Button */}
                             <Button variant="outline" size="sm" className="flex-shrink-0 flex items-center border-gray-200 text-gray-600 h-9 bg-white shadow-sm hover:bg-gray-50" onClick={() => setIsFilterOpen(true)}>
                                 <Filter size={14} className="mr-2" /> Filter Results
                             </Button>
-                            {/* View toggle */}
-                            <div className="flex-shrink-0 flex bg-[#f4f7fb] rounded-lg p-1 border border-gray-100">
+                            {/* View toggle — desktop only */}
+                            <div className="hidden lg:flex flex-shrink-0 bg-[#f4f7fb] rounded-lg p-1 border border-gray-100">
                                 <button onClick={() => { setView("card"); localStorage.setItem("marketplace_view_preference", "card"); }}
                                     className={`p-1.5 rounded-md transition-shadow ${view === "card" ? "bg-white text-gray-900 shadow-sm" : "text-gray-400 hover:text-gray-600"}`}>
                                     <LayoutGrid size={16} />
@@ -962,8 +961,8 @@ export default function MarketplacePage() {
                     )}
 
                     {/* ── Card View ── */}
-                    {!isLoading && workers.length > 0 && view === "card" && (
-                        <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+                    {!isLoading && workers.length > 0 && (view === "card" || typeof window !== 'undefined' && window.innerWidth < 1024) && (
+                        <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
                             {workers.map(worker => (
                                 <WorkerCard
                                     key={worker.user_id}
@@ -1159,7 +1158,7 @@ function WorkerCard({ worker, isFav, isInCart, isAdding, onOpen, onFavorite, onD
             {/* Secondary Roles */}
             <div className="border-t border-gray-100 pt-2 mt-2">
                 <p className="text-[10px] text-gray-500 font-bold mb-1 uppercase tracking-wider">Secondary Roles</p>
-                <SecondaryRolesList roles={worker.secondary_roles} maxVisible={1} />
+                <SecondaryRolesList roles={worker.secondary_roles} maxVisible={2} />
             </div>
             {/* Metrics row */}
             <div className="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-gray-100 items-start">
@@ -1300,7 +1299,10 @@ function WorkerDrawer({ worker, isFav, isInCart, onClose, onFavorite, onDm, onAd
                                     <div key={i} className="flex items-center justify-between py-2 border-b border-gray-50 last:border-0">
                                         <div>
                                             <p className="text-sm font-semibold text-gray-800">{role.role_name}</p>
-                                            <p className="text-xs text-gray-400">{role.years_of_experience} Years Experience</p>
+                                            {role.specialties && role.specialties.length > 0 && (
+                                                <p className="text-[11px] text-gray-500">{role.specialties.map(s => s.name).join(", ")}</p>
+                                            )}
+                                            <p className="text-xs text-gray-400 mt-0.5">{role.years_of_experience} Years Experience</p>
                                         </div>
                                         {role.average_rating && (
                                             <div className="text-right">
