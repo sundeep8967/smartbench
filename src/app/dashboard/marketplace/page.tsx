@@ -212,22 +212,31 @@ export default function MarketplacePage() {
     useEffect(() => { setSelectedSpecialtyId("All"); }, [selectedRoleIds]);
 
     // Build SWR key
-    const params = new URLSearchParams();
-    if (debouncedSearch) params.set("q", debouncedSearch);
-    if (selectedTradeIds.length > 0) params.set("trade_id", selectedTradeIds.join(","));
-    if (selectedRoleIds.length > 0) params.set("role_id", selectedRoleIds.join(","));
-    if (selectedSpecialtyId !== "All") params.set("specialty_id", selectedSpecialtyId);
-    if (selectedCertId !== "All") params.set("certification_id", selectedCertId);
-    if (longTermOnly) params.set("long_term_only", "true");
-    if (selectedProjectId !== "All") params.set("projectId", selectedProjectId);
-    if (shiftHours < 8) params.set("shift_hours", shiftHours.toString());
-    if (startTimes.length > 0 && !startTimes.includes("Any")) params.set("start_time", startTimes.join(","));
-    if (filterStartDate) params.set("start_date", filterStartDate.toISOString());
-    if (filterEndDate) params.set("end_date", filterEndDate.toISOString());
-    params.set("sort", sortBy);
+    const draftParams = new URLSearchParams();
+    if (debouncedSearch) draftParams.set("q", debouncedSearch);
+    if (selectedTradeIds.length > 0) draftParams.set("trade_id", selectedTradeIds.join(","));
+    if (selectedRoleIds.length > 0) draftParams.set("role_id", selectedRoleIds.join(","));
+    if (selectedSpecialtyId !== "All") draftParams.set("specialty_id", selectedSpecialtyId);
+    if (selectedCertId !== "All") draftParams.set("certification_id", selectedCertId);
+    if (longTermOnly) draftParams.set("long_term_only", "true");
+    if (selectedProjectId !== "All") draftParams.set("projectId", selectedProjectId);
+    if (shiftHours < 8) draftParams.set("shift_hours", shiftHours.toString());
+    if (startTimes.length > 0 && !startTimes.includes("Any")) draftParams.set("start_time", startTimes.join(","));
+    if (filterStartDate) draftParams.set("start_date", filterStartDate.toISOString());
+    if (filterEndDate) draftParams.set("end_date", filterEndDate.toISOString());
+    draftParams.set("sort", sortBy);
+
+    const [appliedQueryParams, setAppliedQueryParams] = useState(draftParams.toString());
+    const hasFilterChanges = appliedQueryParams !== draftParams.toString();
+
+    useEffect(() => {
+        if (!isFilterOpen) {
+            setAppliedQueryParams(draftParams.toString());
+        }
+    }, [draftParams.toString(), isFilterOpen]);
 
     const { data: searchData, isLoading } = useSWR(
-        `/api/employees/available?${params.toString()}`, fetcher,
+        `/api/employees/available?${appliedQueryParams}`, fetcher,
         { revalidateOnFocus: false, dedupingInterval: 60000 }
     );
 
@@ -828,7 +837,12 @@ export default function MarketplacePage() {
                             </div>
                         </div>
                         <div className="p-5 border-t border-gray-100 bg-white shrink-0">
-                             <Button className="w-full bg-[#0a2558] hover:bg-[#081d45] text-white" onClick={() => setIsFilterOpen(false)}>Show Results</Button>
+                             <Button 
+                                className={`w-full text-white transition-colors ${hasFilterChanges ? "bg-[#0a2558] hover:bg-[#081d45] shadow-md" : "bg-gray-300 hover:bg-gray-400 cursor-default"}`} 
+                                onClick={() => setIsFilterOpen(false)}
+                            >
+                                {hasFilterChanges ? "Show Results" : "Close Filters"}
+                            </Button>
                         </div>
                     </div>
                 </div>
