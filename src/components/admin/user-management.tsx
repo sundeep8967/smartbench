@@ -3,6 +3,7 @@
 import { useState } from "react";
 import useSWR from "swr";
 import { fetcher } from "@/lib/swr-fetcher";
+import { createClient } from "@/lib/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Loader2, UserMinus, UserCheck, ShieldAlert, Shield, EyeOff, Eye, UserSquare } from "lucide-react";
@@ -89,21 +90,34 @@ export function UserManagement() {
 
         setUpdating(userId);
         try {
-            // 1. Ask API to generate a magic link for target user
+            // 1. Get current session token to pass as Authorization header
+            const supabase = createClient();
+            const { data: { session } } = await supabase.auth.getSession();
+            if (!session?.access_token) {
+                throw new Error("No active session found. Please log in again.");
+            }
+
+            // 2. Ask API to generate a magic link for target user
             const res = await fetch("/api/admin/impersonate", {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": `Bearer ${session.access_token}`,
+                },
                 body: JSON.stringify({ targetUserId: userId }),
             });
 
-            if (!res.ok) throw new Error("Failed to generate impersonation link");
+            if (!res.ok) {
+                const errData = await res.json().catch(() => ({}));
+                throw new Error(errData.error || "Failed to generate impersonation link");
+            }
             const data = await res.json();
 
-            // 2. Set Read-Only cookie instructing middleware to block writes
+            // 3. Set Read-Only cookie instructing middleware to block writes
             document.cookie = `sb-impersonation-mode=true; path=/; max-age=1800; samesite=lax`;
             document.cookie = `sb-impersonation-target=${encodeURIComponent(data.targetName)}; path=/; max-age=1800; samesite=lax`;
 
-            // 3. Hard redirect to the action link which logs them in
+            // 4. Hard redirect to the action link which logs them in
             window.location.href = data.actionLink;
 
         } catch (e: any) {
