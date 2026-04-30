@@ -50,6 +50,12 @@ export async function POST(req: NextRequest) {
         if (updateProfile) {
             const adminSupabase = await createClient(); // Would ideally use service role, but using normal client here
             await adminSupabase.from('worker_profiles').update({ photo_url: urlData.publicUrl }).eq('user_id', workerId);
+            
+            if (workerId === user.id) {
+                await supabase.auth.updateUser({
+                    data: { avatar_url: urlData.publicUrl }
+                });
+            }
         }
 
         return NextResponse.json({ url: urlData.publicUrl });

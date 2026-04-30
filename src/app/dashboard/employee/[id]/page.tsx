@@ -350,7 +350,12 @@ export default function WorkerProfilePage() {
                 body: uploadData,
             });
 
-            if (!res.ok) throw new Error((await res.json()).error || "Upload failed");
+            const json = await res.json();
+            
+            // Instantly update the sidebar if the logged-in user uploaded their own photo
+            window.dispatchEvent(new CustomEvent('profilePhotoUpdated', {
+                detail: { url: json.url }
+            }));
             
             await mutate(`/api/employees/${userId}`);
             toast({ title: "Photo Updated", variant: "success" });

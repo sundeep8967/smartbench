@@ -64,7 +64,20 @@ export function Sidebar() {
     const { isOpen, close } = useSidebar();
     const [unreadMessages, setUnreadMessages] = useState(0);
     const [unreadNotifications, setUnreadNotifications] = useState(0);
+    const [avatarUrl, setAvatarUrl] = useState("");
     const supabase = createClient();
+
+    useEffect(() => {
+        setAvatarUrl(user?.user_metadata?.avatar_url || "");
+    }, [user?.user_metadata?.avatar_url]);
+
+    useEffect(() => {
+        const handlePhotoUpdated = (e: any) => {
+            if (e.detail?.url) setAvatarUrl(e.detail.url);
+        };
+        window.addEventListener('profilePhotoUpdated', handlePhotoUpdated);
+        return () => window.removeEventListener('profilePhotoUpdated', handlePhotoUpdated);
+    }, []);
 
     useEffect(() => {
         async function fetchUnread() {
@@ -190,7 +203,7 @@ export function Sidebar() {
                             <div className="flex items-center justify-between p-2 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer group">
                                 <div className="flex items-center min-w-0">
                                     <img
-                                        src={user?.user_metadata?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(user?.user_metadata?.full_name || user?.email || 'User')}&background=111827&color=fff`}
+                                        src={avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(user?.user_metadata?.full_name || user?.email || 'User')}&background=111827&color=fff`}
                                         alt={user?.user_metadata?.full_name || "User"}
                                         className="h-9 w-9 rounded-full ring-2 ring-white shadow-sm flex-shrink-0"
                                     />
