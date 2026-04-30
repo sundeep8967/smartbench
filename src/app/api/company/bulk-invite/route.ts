@@ -35,11 +35,14 @@ export async function POST(request: Request) {
             return NextResponse.json({ error: 'No active company membership found' }, { status: 403 });
         }
 
-        const inviterRoles: string[] = Array.isArray(inviterMember.roles)
-            ? (inviterMember.roles as string[])
+        const rawRoles = inviterMember.roles;
+        const inviterRoles: string[] = Array.isArray(rawRoles)
+            ? (rawRoles as string[])
+            : typeof rawRoles === 'string'
+            ? [rawRoles]
             : [];
         const normalizedRoles = inviterRoles.map(r => r.toLowerCase());
-        const canInvite = normalizedRoles.some(r => ['admin', 'manager', 'company_admin'].includes(r));
+        const canInvite = normalizedRoles.some(r => ['admin', 'manager', 'company_admin', 'superadmin', 'owner'].includes(r));
 
         if (!canInvite) {
             return NextResponse.json({ error: 'Insufficient permissions' }, { status: 403 });
@@ -51,7 +54,7 @@ export async function POST(request: Request) {
         for (const invite of invites) {
             try {
                 // Enforce role assignment rules: Managers cannot invite Admins or other Managers
-                const isManager = normalizedRoles.includes('manager') && !normalizedRoles.includes('admin') && !normalizedRoles.includes('company_admin');
+                const isManager = normalizedRoles.includes('manager') && !normalizedRoles.some(r => ['admin', 'company_admin', 'superadmin', 'owner'].includes(r));
                 if (isManager && ['admin', 'manager', 'company_admin'].includes(invite.role?.toLowerCase())) {
                     results.push({
                         email: invite.email,
