@@ -401,8 +401,8 @@ export async function GET(request: NextRequest) {
         const avail = availabilityMap.get(w.user_id);
         const companyMetrics = companyMetricsMap.get(avail?.company_id || '') || null;
         const roles = rolesByWorker.get(w.user_id) || [];
-        const primaryRole = roles.find((r: any) => r.role_type === "primary") || null;
-        const secondaryRoles = roles.filter((r: any) => r.role_type === "secondary");
+        const primaryRole = roles.find((r: any) => r.role_type?.toLowerCase() === "primary") || null;
+        const secondaryRoles = roles.filter((r: any) => r.role_type?.toLowerCase() === "secondary");
         const certs = certsByWorker.get(w.user_id) || [];
         const ratingData = ratingsMap.get(w.user_id);
         const hourlyRate = rate?.hourly_rate || 45.00;

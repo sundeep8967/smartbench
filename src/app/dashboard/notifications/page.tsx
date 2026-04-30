@@ -184,7 +184,21 @@ export default function NotificationsPage() {
     };
 
     return (
-        <div className="max-w-4xl mx-auto py-2 sm:py-6 space-y-8 animate-in fade-in duration-500">
+        <div className="max-w-4xl mx-auto py-6 sm:py-10 space-y-8 animate-in fade-in duration-500 px-4 sm:px-0">
+            {/* Header Block */}
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-gray-100 pb-6 mb-8">
+                <div>
+                    <h1 className="text-3xl font-bold text-gray-900 tracking-tight">Notifications</h1>
+                    <p className="text-gray-500 mt-1.5 text-sm">Stay updated on your marketplace activity and alerts.</p>
+                </div>
+                {notifications.some(n => !n.read) && (
+                    <Button onClick={markAllAsRead} variant="outline" className="shrink-0 text-blue-600 border-blue-200 hover:bg-blue-50 font-medium">
+                        <CheckCircle2 size={16} className="mr-2" />
+                        Mark all as read
+                    </Button>
+                )}
+            </div>
+
             {loading ? (
                 <div className="flex flex-col gap-4">
                     {[1, 2, 3, 4].map(i => (
@@ -211,12 +225,14 @@ export default function NotificationsPage() {
                                         <Card
                                             key={notification.id}
                                             onClick={() => { if (!notification.read) markAsRead(notification.id) }}
-                                            className={`group relative overflow-hidden transition-all duration-300 rounded-2xl border-transparent hover:border-gray-200 cursor-pointer
-                                                ${!notification.read ? "bg-white shadow-md hover:shadow-lg" : "bg-gray-50/40 shadow-sm hover:shadow-md hover:bg-white"}`}
+                                            className={`group relative overflow-hidden transition-all duration-300 rounded-2xl cursor-pointer border
+                                                ${!notification.read 
+                                                    ? "bg-white shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)] border-blue-100 hover:shadow-[0_8px_30px_-4px_rgba(0,0,0,0.1)]" 
+                                                    : "bg-gray-50/50 border-gray-100 shadow-sm hover:shadow-md hover:bg-white hover:border-gray-200"}`}
                                         >
                                             {/* Unread Indicator Line */}
                                             {!notification.read && (
-                                                <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-blue-600" />
+                                                <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-blue-600 shadow-[0_0_8px_rgba(37,99,235,0.4)]" />
                                             )}
 
                                             <div className="p-5 sm:p-6 flex gap-4 sm:gap-6 items-start">
@@ -241,9 +257,9 @@ export default function NotificationsPage() {
 
                                                     {notification.action_url && (
                                                         <div className="mt-4">
-                                                            <Link href={notification.action_url} className="inline-flex items-center text-sm font-semibold text-blue-600 hover:text-blue-700 hover:underline">
+                                                            <Link href={notification.action_url} className="inline-flex items-center text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 px-4 py-2 rounded-lg transition-colors">
                                                                 View Details
-                                                                <ExternalLink size={14} className="ml-1.5" />
+                                                                <ExternalLink size={14} className="ml-2" />
                                                             </Link>
                                                         </div>
                                                     )}

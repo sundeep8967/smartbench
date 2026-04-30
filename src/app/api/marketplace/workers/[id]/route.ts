@@ -131,8 +131,8 @@ export async function GET(
             .map(s => (s as any).specialties)
     }));
 
-    const primaryRole = rolesWithSpecialties.find(r => r.role_type === 'primary') || null;
-    const secondaryRoles = rolesWithSpecialties.filter(r => r.role_type === 'secondary');
+    const primaryRole = rolesWithSpecialties.find(r => r.role_type?.toLowerCase() === 'primary') || null;
+    const secondaryRoles = rolesWithSpecialties.filter(r => r.role_type?.toLowerCase() === 'secondary');
 
     // Certifications
     const { data: certifications } = await adminSupabase
