@@ -312,6 +312,35 @@ export default function WorkerProfilePage() {
         }
     };
 
+    const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        setUploadingPhoto(true);
+        try {
+            const uploadData = new FormData();
+            uploadData.append("file", file);
+            uploadData.append("worker_id", userId as string);
+            uploadData.append("update_profile", "true");
+
+            const res = await fetch("/api/upload/photo", {
+                method: "POST",
+                body: uploadData,
+            });
+
+            if (!res.ok) throw new Error((await res.json()).error || "Upload failed");
+            
+            await mutate(`/api/employees/${userId}`);
+            toast({ title: "Photo Updated", variant: "success" });
+        } catch (error: any) {
+            toast({ title: "Upload Failed", description: error.message, variant: "destructive" });
+        } finally {
+            setUploadingPhoto(false);
+            // Reset input so the same file can be uploaded again if needed
+            if (e.target) e.target.value = "";
+        }
+    };
+
     const handleDeleteRole = async (roleId: string, index: number, isPrimary: boolean) => {
         try {
             await fetch(`/api/employees/${userId}/roles`, {
@@ -409,7 +438,7 @@ export default function WorkerProfilePage() {
                             >
                                 {uploadingPhoto ? <Loader2 size={12} className="animate-spin" /> : <Camera size={12} />}
                             </button>
-                            <input ref={photoInputRef} type="file" accept="image/*" className="hidden" />
+                            <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoUpload} />
                         </div>
                         <span className="text-xs text-gray-500">Upload Photo</span>
                     </div>
