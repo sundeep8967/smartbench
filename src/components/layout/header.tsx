@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Plus, Download, Upload, ShoppingCart, Bookmark, UserPlus, Menu, ChevronRight, Loader2 } from "lucide-react";
+import { Plus, Download, Upload, ShoppingCart, Bookmark, UserPlus, Menu, ChevronRight, Loader2, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCart } from "@/lib/contexts/CartContext";
 import { useSidebar } from "@/lib/contexts/SidebarContext";
@@ -28,6 +28,8 @@ const routeConfig: Record<string, { section: string; page: string }> = {
   "/dashboard/messages": { section: "Messages", page: "Inbox" },
   "/dashboard/settings": { section: "System", page: "Settings" },
   "/dashboard/profile": { section: "My Profile", page: "Details" },
+  "/dashboard/admin": { section: "Super Admin", page: "Platform Overview" },
+  "/dashboard/godmode": { section: "God Mode", page: "System" },
 };
 
 export function Header() {
@@ -100,8 +102,11 @@ export function Header() {
             </>
           ) : (
             <div className="flex items-center text-sm min-w-0">
-              <span className="text-gray-900 font-semibold shrink-0">
-                {config.section}
+              <span className="flex items-center text-gray-900 font-semibold shrink-0">
+                {config.section === "Super Admin" && <ShieldCheck size={16} className="text-blue-900 mr-1.5" />}
+                <span className={config.section === "Super Admin" ? "text-blue-900 uppercase tracking-wider text-xs font-bold" : ""}>
+                    {config.section}
+                </span>
               </span>
               {pathname.match(/^\/dashboard\/projects\/[a-zA-Z0-9-]+$/) && (
                 <>

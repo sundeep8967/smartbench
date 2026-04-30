@@ -82,10 +82,6 @@ export default function SuperAdminPage() {
             {/* Header */}
             <div className="flex items-center justify-between">
                 <div>
-                    <div className="flex items-center gap-2 mb-1">
-                        <ShieldCheck size={20} className="text-blue-900" />
-                        <span className="text-xs font-bold text-blue-900 uppercase tracking-wider">Super Admin</span>
-                    </div>
                     <h1 className="text-3xl font-extrabold text-gray-900 tracking-tight">Platform Overview</h1>
                     <p className="text-gray-500 mt-1">Global metrics, user management, and system health.</p>
                 </div>
