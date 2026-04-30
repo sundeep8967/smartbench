@@ -442,6 +442,7 @@ export async function GET(request: NextRequest) {
                 role_name: r.roles?.name || "",
                 years_of_experience: r.years_of_experience || 0,
                 average_rating: r.average_rating,
+                specialties: r.specialties || [],
             })),
 
             // Certifications

@@ -36,7 +36,12 @@ export async function GET(
                 id,
                 name,
                 break_policy_type,
+                break_duration_minutes,
+                break_required_after_hours,
                 lunch_policy_type,
+                lunch_duration_minutes,
+                lunch_required_after_hours,
+                break_policy_details,
                 is_shadow_banned
             )
         `)
@@ -168,8 +173,10 @@ export async function GET(
 
     const lenderInsurances = policies?.map((p: any) => ({
         type: p.insurance_type,
-        self_insured: p.is_self_insured,
+        // is_self_certified_by_lender is the correct column name in DB
+        self_insured: p.is_self_certified_by_lender ?? false,
         expiration_date: p.expiration_date,
+        document_url: p.document_url,
         name: p.insurance_type
     })) || [];
 
@@ -214,7 +221,12 @@ export async function GET(
         lender_company_id: lenderCompanyId,
         company_name: (availability.companies as any)?.name || null,
         lender_break_policy: (availability.companies as any)?.break_policy_type || null,
+        lender_break_duration_minutes: (availability.companies as any)?.break_duration_minutes || null,
+        lender_break_required_after_hours: (availability.companies as any)?.break_required_after_hours || null,
         lender_lunch_policy: (availability.companies as any)?.lunch_policy_type || null,
+        lender_lunch_duration_minutes: (availability.companies as any)?.lunch_duration_minutes || null,
+        lender_lunch_required_after_hours: (availability.companies as any)?.lunch_required_after_hours || null,
+        lender_break_policy_details: (availability.companies as any)?.break_policy_details || null,
         lender_insurances: lenderInsurances,
         fulfillment_score: companyMetrics ? Number(companyMetrics.shifts_completed) / (Number(companyMetrics.shifts_completed) + Number(companyMetrics.shifts_cancelled)) * 100 : null,
         reliable_partner: companyMetrics ? (Number(companyMetrics.shifts_completed) / (Number(companyMetrics.shifts_completed) + Number(companyMetrics.shifts_cancelled)) * 100) > 95 : false,

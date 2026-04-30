@@ -20,7 +20,8 @@ export async function GET(req: NextRequest) {
         .maybeSingle();
 
     const roles: string[] = (memberData as any)?.roles || [];
-    const isSuperAdmin = roles.some(r => ["SuperAdmin", "super_admin"].includes(r));
+    const rolesLower = roles.map(r => r.toLowerCase());
+    const isSuperAdmin = rolesLower.some(r => ["superadmin", "super_admin"].includes(r));
     // For dev: also allow if the user's email has the platform domain
     const { data: { user: authUser } } = await supabase.auth.getUser();
     const isDevAdmin = authUser?.email?.endsWith("@smartbench.com") || false;

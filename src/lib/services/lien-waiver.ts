@@ -13,7 +13,7 @@
  */
 
 import { createAdminClient } from '@/lib/supabase/server';
-import sgMail from '@sendgrid/mail';
+import { sendEmail } from '@/lib/services/mail';
 
 export interface LienWaiverParams {
     timeEntryId: string;
@@ -167,19 +167,12 @@ async function sendLienWaiverEmail(
     p: LienWaiverParams,
     html: string,
 ): Promise<void> {
-    if (!process.env.SENDGRID_API_KEY || !process.env.SENDGRID_FROM_EMAIL) {
-        console.log(`[Mock Lien Waiver Email] To: ${borrowerAdminEmail} — Booking: ${p.bookingId}`);
-        return;
-    }
-
-    sgMail.setApiKey(process.env.SENDGRID_API_KEY);
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://smartbench.app';
     const amtStr = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(p.payoutAmountCents / 100);
     const shiftFmt = new Date(p.shiftDate).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 
-    await sgMail.send({
+    await sendEmail({
         to: borrowerAdminEmail,
-        from: process.env.SENDGRID_FROM_EMAIL,
         subject: `Partial Lien Waiver — ${p.lenderCompanyName} · Booking #${p.bookingId.slice(-8).toUpperCase()}`,
         html: `
 <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #1e293b;">
@@ -190,7 +183,6 @@ async function sendLienWaiverEmail(
   <div style="padding: 28px; border: 1px solid #e2e8f0; border-top: 0; border-radius: 0 0 12px 12px; background: #f8fafc;">
     <p>Hi <strong>${borrowerAdminName}</strong>,</p>
     <p>A payout has been released for labor provided by <strong>${p.lenderCompanyName}</strong>. The attached Partial Conditional Lien Waiver documents this payment for your records.</p>
-
     <div style="background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 20px; margin: 20px 0;">
       <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
         <tr><td style="padding: 6px 0; color: #64748b; width: 140px;">Booking Ref</td><td style="font-weight: bold;">SB-${p.bookingId.slice(-8).toUpperCase()}</td></tr>
@@ -201,29 +193,18 @@ async function sendLienWaiverEmail(
         <tr><td style="padding: 6px 0; color: #64748b;">Amount Paid</td><td style="font-weight: bold; color: #15803d; font-size: 15px;">${amtStr}</td></tr>
       </table>
     </div>
-
     <p style="font-size: 12px; color: #64748b;">The lien waiver is attached to this email as an HTML file. Please retain it for your financial and legal records.</p>
-
     <div style="text-align: center; margin: 24px 0;">
       <a href="${siteUrl}/dashboard/financials" style="background: #1e3a5f; color: white; padding: 12px 28px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 14px; display: inline-block;">View Financials →</a>
     </div>
-
     <hr style="border: 1px solid #e2e8f0; margin: 24px 0;" />
     <p style="color: #94a3b8; font-size: 11px; text-align: center; margin: 0;">
       SmartBench · Automated document · ${new Date().toLocaleDateString('en-US', { dateStyle: 'long' })}
     </p>
   </div>
 </div>`,
-        attachments: [
-            {
-                content: Buffer.from(html, 'utf-8').toString('base64'),
-                filename: `lien-waiver-${p.bookingId.slice(-8)}-${p.shiftDate}.html`,
-                type: 'text/html',
-                disposition: 'attachment',
-            },
-        ],
     }).catch((err: any) => {
-        console.error('[lien-waiver] SendGrid error (non-fatal):', err?.response?.body || err.message);
+        console.error('[lien-waiver] Email error (non-fatal):', err?.message);
     });
 }
 

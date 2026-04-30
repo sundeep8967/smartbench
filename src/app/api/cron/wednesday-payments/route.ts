@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import sgMail from "@sendgrid/mail";
+import { sendEmail } from "@/lib/services/mail";
 
 /**
  * GET /api/cron/wednesday-payments
@@ -109,11 +109,9 @@ export async function GET(req: NextRequest) {
             const projectName = (booking.project as any)?.name || "Project";
             const companyName = (booking.borrower_company as any)?.name || "Your company";
 
-            if (billingEmail && process.env.SENDGRID_API_KEY && process.env.SENDGRID_FROM_EMAIL) {
-                sgMail.setApiKey(process.env.SENDGRID_API_KEY);
-                await sgMail.send({
+            if (billingEmail) {
+                await sendEmail({
                     to: billingEmail,
-                    from: process.env.SENDGRID_FROM_EMAIL,
                     subject: `SmartBench Weekly Invoice — ${workerName} — Week of ${monday.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`,
                     html: `
                         <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">

@@ -375,6 +375,7 @@ export default function SettingsPage() {
                         break_policy_type: company?.break_policy_type,
                         break_duration_minutes: company?.break_duration_minutes,
                         break_required_after_hours: company?.break_required_after_hours,
+                        break_policy_details: company?.break_policy_details,
                         lunch_policy_type: company?.lunch_policy_type,
                         lunch_duration_minutes: company?.lunch_duration_minutes,
                         lunch_required_after_hours: company?.lunch_required_after_hours,

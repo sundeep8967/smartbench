@@ -15,6 +15,7 @@ interface PolicyData {
     break_policy_type: string;
     break_duration_minutes: number;
     break_required_after_hours: number;
+    break_policy_details: string;
     lunch_policy_type: string;
     lunch_duration_minutes: number;
     lunch_required_after_hours: number;
@@ -41,6 +42,7 @@ export function LenderPoliciesForm({ initialData, companyId }: LenderPoliciesFor
         break_policy_type: initialData?.break_policy_type || 'Paid',
         break_duration_minutes: initialData?.break_duration_minutes ?? 15,
         break_required_after_hours: initialData?.break_required_after_hours ?? 4,
+        break_policy_details: (initialData as any)?.break_policy_details || '',
         lunch_policy_type: initialData?.lunch_policy_type || 'Unpaid',
         lunch_duration_minutes: initialData?.lunch_duration_minutes ?? 30,
         lunch_required_after_hours: initialData?.lunch_required_after_hours ?? 6,
@@ -134,7 +136,30 @@ export function LenderPoliciesForm({ initialData, companyId }: LenderPoliciesFor
                 </CardContent>
             </Card>
 
-            {/* Lunch Policy */}
+            {/* Break Policy Details (free-text description) */}
+            <Card className="shadow-sm border-gray-200">
+                <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
+                    <CardTitle className="text-base font-bold text-gray-900">Break Policy Details</CardTitle>
+                    <CardDescription>
+                        A human-readable summary of your break policy shown to borrowers in the marketplace listing.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent className="p-6">
+                    <div className="space-y-2">
+                        <Label htmlFor="break_policy_details">Description</Label>
+                        <textarea
+                            id="break_policy_details"
+                            rows={3}
+                            maxLength={500}
+                            placeholder='e.g. "Workers receive one 10-minute paid break per 4 hours worked. A 30-minute unpaid lunch is required after 5 hours of continuous work."'
+                            value={formData.break_policy_details}
+                            onChange={e => handleChange('break_policy_details', e.target.value)}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm resize-none"
+                        />
+                        <p className="text-xs text-gray-400">{formData.break_policy_details.length}/500 characters — this text is shown publicly in the marketplace.</p>
+                    </div>
+                </CardContent>
+            </Card>
             <Card className="shadow-sm border-gray-200">
                 <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
                     <CardTitle className="text-base font-bold text-gray-900">Lunch Policy</CardTitle>
