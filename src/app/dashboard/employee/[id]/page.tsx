@@ -22,6 +22,8 @@ import useSWR, { mutate } from "swr";
 import { motion } from "framer-motion";
 import { fetcher } from "@/lib/swr-fetcher";
 import { useToast } from "@/components/ui/use-toast";
+import Cropper from "react-easy-crop";
+import { getCroppedImg } from "@/lib/cropImage";
 
 // ---- Types ----
 interface TradeItem { id: string; name: string; }
@@ -63,6 +65,14 @@ export default function WorkerProfilePage() {
     const [uploading, setUploading] = useState(false);
     const [saving, setSaving] = useState(false);
     const [uploadingPhoto, setUploadingPhoto] = useState(false);
+    
+    // ---- Cropper State ----
+    const [selectedPhotoUrl, setSelectedPhotoUrl] = useState<string | null>(null);
+    const [crop, setCrop] = useState({ x: 0, y: 0 });
+    const [zoom, setZoom] = useState(1);
+    const [croppedAreaPixels, setCroppedAreaPixels] = useState<any>(null);
+    const [isCropModalOpen, setIsCropModalOpen] = useState(false);
+    
     const photoInputRef = useRef<HTMLInputElement>(null);
     const [globalDragCounter, setGlobalDragCounter] = useState(0);
     const initialSnapshotRef = useRef<string>("");
@@ -312,14 +322,26 @@ export default function WorkerProfilePage() {
         }
     };
 
-    const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const handlePhotoSelection = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file) return;
 
+        const url = URL.createObjectURL(file);
+        setSelectedPhotoUrl(url);
+        setIsCropModalOpen(true);
+        
+        if (e.target) e.target.value = "";
+    };
+
+    const confirmCrop = async () => {
+        if (!selectedPhotoUrl || !croppedAreaPixels) return;
+        
         setUploadingPhoto(true);
         try {
+            const croppedFile = await getCroppedImg(selectedPhotoUrl, croppedAreaPixels, "profile.jpg");
+            
             const uploadData = new FormData();
-            uploadData.append("file", file);
+            uploadData.append("file", croppedFile);
             uploadData.append("worker_id", userId as string);
             uploadData.append("update_profile", "true");
 
@@ -332,12 +354,11 @@ export default function WorkerProfilePage() {
             
             await mutate(`/api/employees/${userId}`);
             toast({ title: "Photo Updated", variant: "success" });
+            setIsCropModalOpen(false);
         } catch (error: any) {
             toast({ title: "Upload Failed", description: error.message, variant: "destructive" });
         } finally {
             setUploadingPhoto(false);
-            // Reset input so the same file can be uploaded again if needed
-            if (e.target) e.target.value = "";
         }
     };
 
@@ -438,7 +459,7 @@ export default function WorkerProfilePage() {
                             >
                                 {uploadingPhoto ? <Loader2 size={12} className="animate-spin" /> : <Camera size={12} />}
                             </button>
-                            <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoUpload} />
+                            <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoSelection} />
                         </div>
                         <span className="text-xs text-gray-500">Upload Photo</span>
                     </div>
@@ -702,6 +723,58 @@ export default function WorkerProfilePage() {
                 </div>
             </div>
 
+            {/* Crop Dialog */}
+            <Dialog open={isCropModalOpen} onOpenChange={(open) => {
+                setIsCropModalOpen(open);
+                if (!open) {
+                    setCrop({ x: 0, y: 0 });
+                    setZoom(1);
+                    if (selectedPhotoUrl) {
+                        URL.revokeObjectURL(selectedPhotoUrl);
+                        setSelectedPhotoUrl(null);
+                    }
+                }
+            }}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogTitle>Adjust Profile Photo</DialogTitle>
+                    <div className="relative w-full h-64 bg-gray-900 rounded-md overflow-hidden my-4">
+                        {selectedPhotoUrl && (
+                            <Cropper
+                                image={selectedPhotoUrl}
+                                crop={crop}
+                                zoom={zoom}
+                                aspect={1}
+                                cropShape="round"
+                                showGrid={false}
+                                onCropChange={setCrop}
+                                onZoomChange={setZoom}
+                                onCropComplete={(croppedArea, croppedPixels) => setCroppedAreaPixels(croppedPixels)}
+                            />
+                        )}
+                    </div>
+                    <div className="flex justify-between items-center px-2 mb-4">
+                        <ZoomOut className="w-4 h-4 text-gray-500" />
+                        <input 
+                            type="range" 
+                            value={zoom} 
+                            min={1} 
+                            max={3} 
+                            step={0.1} 
+                            aria-labelledby="Zoom" 
+                            onChange={(e) => setZoom(Number(e.target.value))} 
+                            className="w-full mx-4" 
+                        />
+                        <ZoomIn className="w-4 h-4 text-gray-500" />
+                    </div>
+                    <div className="flex justify-end space-x-2">
+                        <Button variant="outline" onClick={() => setIsCropModalOpen(false)}>Cancel</Button>
+                        <Button onClick={confirmCrop} disabled={uploadingPhoto}>
+                            {uploadingPhoto ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
+                            Save Photo
+                        </Button>
+                    </div>
+                </DialogContent>
+            </Dialog>
         </motion.div>
     );
 }
