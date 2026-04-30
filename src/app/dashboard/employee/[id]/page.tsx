@@ -66,6 +66,7 @@ export default function WorkerProfilePage() {
     const photoInputRef = useRef<HTMLInputElement>(null);
     const [globalDragCounter, setGlobalDragCounter] = useState(0);
     const initialSnapshotRef = useRef<string>("");
+    const formInitialized = useRef(false);
 
     // ---- Form State (synced from employee on load) ----
     const [formData, setFormData] = useState({
@@ -97,9 +98,11 @@ export default function WorkerProfilePage() {
         isNew?: boolean;
     }[]>([]);
 
-    // Populate form state when employee loads
+    // Populate form state when employee loads — only on first load
     useEffect(() => {
         if (!employee) return;
+        if (formInitialized.current) return; // don't overwrite local edits after save
+        formInitialized.current = true;
         const nameParts = (employee.name || "").split(" ");
         setFormData({
             firstName: nameParts[0] || "",
@@ -228,7 +231,7 @@ export default function WorkerProfilePage() {
 
             // 2. Save primary role
             if (primaryRole && primaryRole.trade_id && primaryRole.role_id) {
-                await fetch(`/api/employees/${userId}/roles`, {
+                const prRes = await fetch(`/api/employees/${userId}/roles`, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
@@ -240,12 +243,13 @@ export default function WorkerProfilePage() {
                         specialty_ids: primaryRole.specialty_ids,
                     }),
                 });
+                if (!prRes.ok) throw new Error("Failed to save primary role");
             }
 
             // 3. Save secondary roles
             for (const role of secondaryRoles) {
                 if (!role.trade_id || !role.role_id) continue;
-                await fetch(`/api/employees/${userId}/roles`, {
+                const srRes = await fetch(`/api/employees/${userId}/roles`, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
@@ -258,12 +262,13 @@ export default function WorkerProfilePage() {
                         specialty_ids: role.specialty_ids,
                     }),
                 });
+                if (!srRes.ok) throw new Error("Failed to save secondary role");
             }
 
-            // 4. Save new certifications
+            // 4. Save certifications (both new and updates)
             for (const cert of certifications) {
                 if (cert.isNew) {
-                    await fetch(`/api/employees/${userId}/certifications`, {
+                    const cRes = await fetch(`/api/employees/${userId}/certifications`, {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify({
@@ -274,11 +279,25 @@ export default function WorkerProfilePage() {
                             document_url: cert.document_url || null,
                         }),
                     });
+                    if (!cRes.ok) throw new Error((await cRes.json()).error || "Failed to save certification");
+                } else if (cert.id) {
+                    const cRes = await fetch(`/api/employees/${userId}/certifications`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            action: "update",
+                            certification_id: cert.id,
+                            expiration_date: cert.expiration_date || null,
+                            document_url: cert.document_url || null,
+                            custom_name: cert.custom_name,
+                        }),
+                    });
+                    if (!cRes.ok) throw new Error((await cRes.json()).error || "Failed to update certification");
                 }
             }
 
             await mutate(`/api/employees/${userId}`);
-            toast({ title: "Profile Saved", description: "All changes have been saved successfully." });
+            toast({ title: "Profile Saved", description: "All changes have been saved successfully.", variant: "success" });
         } catch (err: any) {
             toast({ title: "Error", description: err.message, variant: "destructive" });
         } finally {
@@ -298,7 +317,7 @@ export default function WorkerProfilePage() {
             } else {
                 setSecondaryRoles(prev => prev.filter((_, i) => i !== index));
             }
-            toast({ title: "Role removed" });
+            toast({ title: "Role removed", variant: "success" });
         } catch {
             toast({ title: "Error removing role", variant: "destructive" });
         }

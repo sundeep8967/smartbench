@@ -89,7 +89,7 @@ export async function POST(request: NextRequest) {
 
             const isActive = currentAvailability ? currentAvailability.is_active : false;
 
-            const { error: availabilityError } = await supabase
+            const { error: availabilityError } = await adminSupabase
                 .from('worker_availability')
                 .upsert({
                     worker_id: workerId,
@@ -106,7 +106,7 @@ export async function POST(request: NextRequest) {
 
         // Update hourly rate — only if provided
         if (hourly_rate !== undefined && hourly_rate !== null && !isNaN(Number(hourly_rate))) {
-            const { error: rateError } = await supabase
+            const { error: rateError } = await adminSupabase
                 .from('worker_rates')
                 .upsert({
                     worker_id: workerId,
@@ -115,6 +115,7 @@ export async function POST(request: NextRequest) {
                 }, { onConflict: 'worker_id,company_id' });
 
             if (rateError) {
+                console.error("Rate error:", rateError);
                 return NextResponse.json({ error: "Failed to save lending rate" }, { status: 500 });
             }
         }
