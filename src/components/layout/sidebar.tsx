@@ -93,7 +93,15 @@ export function Sidebar() {
         }
         fetchNotifCount();
         const interval = setInterval(fetchNotifCount, 30000);
-        return () => { cancelled = true; clearInterval(interval); };
+
+        const handleNotificationsRead = () => setUnreadNotifications(0);
+        window.addEventListener('notificationsRead', handleNotificationsRead);
+
+        return () => { 
+            cancelled = true; 
+            clearInterval(interval); 
+            window.removeEventListener('notificationsRead', handleNotificationsRead);
+        };
     }, [supabase]);
 
     return (
