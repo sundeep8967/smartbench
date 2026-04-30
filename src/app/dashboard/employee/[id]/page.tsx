@@ -297,6 +297,13 @@ export default function WorkerProfilePage() {
             }
 
             await mutate(`/api/employees/${userId}`);
+            
+            // Update snapshot to clear dirty state
+            initialSnapshotRef.current = JSON.stringify({
+                formData, hourlyRate, longTermEligible, shiftsWorked, onTimeRating, overallRating,
+                primaryRole, secondaryRoles, certifications,
+            });
+
             toast({ title: "Profile Saved", description: "All changes have been saved successfully.", variant: "success" });
         } catch (err: any) {
             toast({ title: "Error", description: err.message, variant: "destructive" });
