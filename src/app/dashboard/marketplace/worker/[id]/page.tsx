@@ -226,6 +226,16 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
                                 User Rating: <strong className="text-blue-950 font-semibold">{worker.overall_rating || 'New'}</strong>
                             </div>
                         </div>
+                    ) : worker.trade ? (
+                        <div className="flex justify-between items-start gap-[8px]">
+                            <div>
+                                <div className="text-[16px] font-semibold text-blue-950">{worker.trade}</div>
+                                <div className="text-[11px] text-slate-400 uppercase tracking-[0.4px] mt-[2px]">Primary Role</div>
+                            </div>
+                            <div className="text-[13px] text-slate-500 whitespace-nowrap">
+                                User Rating: <strong className="text-blue-950 font-semibold">{worker.overall_rating || 'New'}</strong>
+                            </div>
+                        </div>
                     ) : (
                         <div className="text-[13px] text-slate-400 italic">No primary role listed.</div>
                     )}

@@ -4,15 +4,16 @@ import { useEffect, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
-    Bell,
-    CheckCircle,
-    AlertTriangle,
+    CheckCircle2,
+    AlertCircle,
     Info,
-    Settings,
     MoreHorizontal,
-    BellOff
+    BellOff,
+    ExternalLink,
+    XCircle
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import Link from "next/link";
 
 interface Notification {
     id: string;
@@ -24,32 +25,38 @@ interface Notification {
     action_url?: string;
 }
 
-// Helper to format timestamps gracefully
 function timeAgo(dateString: string) {
     const date = new Date(dateString);
     const now = new Date();
     const seconds = Math.floor((now.getTime() - date.getTime()) / 1000);
 
     let interval = seconds / 31536000;
-    if (interval > 1) return Math.floor(interval) + " years ago";
+    if (interval > 1) return Math.floor(interval) + "y";
     interval = seconds / 2592000;
-    if (interval > 1) return Math.floor(interval) + " months ago";
+    if (interval > 1) return Math.floor(interval) + "mo";
     interval = seconds / 86400;
-    if (interval > 1) {
-        if (Math.floor(interval) === 1) return "1 day ago";
-        return Math.floor(interval) + " days ago";
-    }
+    if (interval > 1) return Math.floor(interval) + "d";
     interval = seconds / 3600;
-    if (interval > 1) {
-        if (Math.floor(interval) === 1) return "1 hour ago";
-        return Math.floor(interval) + " hours ago";
-    }
+    if (interval > 1) return Math.floor(interval) + "h";
     interval = seconds / 60;
-    if (interval > 1) {
-        if (Math.floor(interval) === 1) return "1 minute ago";
-        return Math.floor(interval) + " minutes ago";
-    }
-    return "Just now";
+    if (interval > 1) return Math.floor(interval) + "m";
+    return "now";
+}
+
+function getGroup(dateString: string) {
+    const date = new Date(dateString);
+    const today = new Date();
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+
+    if (date.toDateString() === today.toDateString()) return "Today";
+    if (date.toDateString() === yesterday.toDateString()) return "Yesterday";
+    
+    const diffTime = Math.abs(today.getTime() - date.getTime());
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)); 
+    if (diffDays <= 7) return "Previous 7 Days";
+
+    return "Older";
 }
 
 export default function NotificationsPage() {
@@ -68,7 +75,7 @@ export default function NotificationsPage() {
                 return;
             }
 
-            const { data, error } = await supabase
+            const { data } = await supabase
                 .from("notifications")
                 .select("*")
                 .eq("user_id", user.id)
@@ -76,13 +83,32 @@ export default function NotificationsPage() {
 
             if (data && isMounted) {
                 setNotifications(data as Notification[]);
+                
+                // Automatically mark all as read when the page is opened
+                const hasUnread = data.some(n => !n.read);
+                if (hasUnread) {
+                    // Mark as read in the database immediately
+                    supabase
+                        .from("notifications")
+                        .update({ read: true })
+                        .eq("user_id", user.id)
+                        .eq("read", false)
+                        .then();
+
+                    // Delay the UI update slightly so the user can see which ones were new
+                    setTimeout(() => {
+                        if (isMounted) {
+                            setNotifications(prev => prev.map(n => ({ ...n, read: true })));
+                            if (typeof window !== 'undefined') window.dispatchEvent(new Event('notificationsRead'));
+                        }
+                    }, 2000);
+                }
             }
             if (isMounted) setLoading(false);
         }
 
         fetchNotifications();
 
-        // Optional: Listen for real-time notification drops
         const channel = supabase
             .channel('notifications_db_changes')
             .on(
@@ -106,14 +132,19 @@ export default function NotificationsPage() {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) return;
 
-        // Optimistically update the UI to feel instant
         setNotifications((prev) => prev.map(n => ({ ...n, read: true })));
+        if (typeof window !== 'undefined') window.dispatchEvent(new Event('notificationsRead'));
 
         await supabase
             .from("notifications")
             .update({ read: true })
             .eq("user_id", user.id)
             .eq("read", false);
+    };
+
+    const markAsRead = async (id: string) => {
+        setNotifications((prev) => prev.map(n => n.id === id ? { ...n, read: true } : n));
+        await supabase.from("notifications").update({ read: true }).eq("id", id);
     };
     
     useEffect(() => {
@@ -122,65 +153,129 @@ export default function NotificationsPage() {
         return () => window.removeEventListener('triggerMarkAllRead', handleMarkAllRead);
     }, [notifications]);
 
+    // Group notifications
+    const groups: { [key: string]: Notification[] } = {
+        "Today": [],
+        "Yesterday": [],
+        "Previous 7 Days": [],
+        "Older": []
+    };
+    
+    notifications.forEach(n => {
+        groups[getGroup(n.created_at)].push(n);
+    });
+
+    const getIcon = (type: string) => {
+        switch(type) {
+            case 'success': return <CheckCircle2 size={20} className="text-emerald-600" />;
+            case 'warning': return <AlertCircle size={20} className="text-amber-600" />;
+            case 'error': return <XCircle size={20} className="text-rose-600" />;
+            default: return <Info size={20} className="text-blue-600" />;
+        }
+    };
+
+    const getIconBg = (type: string) => {
+        switch(type) {
+            case 'success': return "bg-emerald-50 border-emerald-100 shadow-emerald-100/50";
+            case 'warning': return "bg-amber-50 border-amber-100 shadow-amber-100/50";
+            case 'error': return "bg-rose-50 border-rose-100 shadow-rose-100/50";
+            default: return "bg-blue-50 border-blue-100 shadow-blue-100/50";
+        }
+    };
+
     return (
-        <div className="space-y-6">
-            {/* Header actions (moved to global header) */}
-
-            {/* Notifications List */}
-            <div className="space-y-3">
-                {loading ? (
-                    <div className="text-center py-10 text-gray-500 animate-pulse">
-                        Loading notifications...
-                    </div>
-                ) : notifications.length === 0 ? (
-                    <Card className="text-center py-16 bg-gray-50 border-dashed border-gray-200">
-                        <BellOff className="mx-auto h-12 w-12 text-gray-300 mb-4" />
-                        <h3 className="text-lg font-medium text-gray-900">No notifications</h3>
-                        <p className="text-gray-500">You're all caught up! Check back later.</p>
-                    </Card>
-                ) : (
-                    notifications.map((notification) => (
-                        <Card
-                            key={notification.id}
-                            className={`shadow-sm border border-gray-100 p-5 transition-all hover:bg-gray-50 ${!notification.read ? "bg-white border-l-4 border-l-blue-500" : "bg-gray-50/50 opacity-75"
-                                }`}
-                        >
-                            <div className="flex items-start gap-4">
-                                {/* Icon Based on Type */}
-                                <div className={`p-2 rounded-full flex-shrink-0 ${notification.type === "warning" ? "bg-yellow-100 text-yellow-600" :
-                                        notification.type === "success" ? "bg-green-100 text-green-600" :
-                                        notification.type === "error" ? "bg-red-100 text-red-600" :
-                                        "bg-blue-100 text-blue-600"
-                                    }`}>
-                                    {notification.type === "warning" ? <AlertTriangle size={20} /> :
-                                        notification.type === "success" ? <CheckCircle size={20} /> :
-                                            <Info size={20} />}
-                                </div>
-
-                                <div className="flex-1">
-                                    <div className="flex justify-between items-start">
-                                        <h3 className={`text-base font-semibold ${!notification.read ? "text-gray-900" : "text-gray-700"}`}>
-                                            {notification.title}
-                                        </h3>
-                                        <span className="text-xs text-gray-400 whitespace-nowrap">
-                                            {timeAgo(notification.created_at)}
-                                        </span>
-                                    </div>
-                                    <p className="text-sm text-gray-600 mt-1">{notification.message}</p>
-                                </div>
-
-                                <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-gray-400">
-                                    <MoreHorizontal size={16} />
-                                </Button>
-                            </div>
-                        </Card>
-                    ))
+        <div className="max-w-4xl mx-auto py-6 sm:py-10 space-y-8 animate-in fade-in duration-500 px-4 sm:px-0">
+            {/* Header Block */}
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-gray-100 pb-6 mb-8">
+                <div>
+                    <h1 className="text-3xl font-bold text-gray-900 tracking-tight">Notifications</h1>
+                    <p className="text-gray-500 mt-1.5 text-sm">Stay updated on your marketplace activity and alerts.</p>
+                </div>
+                {notifications.some(n => !n.read) && (
+                    <Button onClick={markAllAsRead} variant="outline" className="shrink-0 text-blue-600 border-blue-200 hover:bg-blue-50 font-medium">
+                        <CheckCircle2 size={16} className="mr-2" />
+                        Mark all as read
+                    </Button>
                 )}
             </div>
 
-            {notifications.length > 0 && (
-                <div className="flex justify-center pt-4">
-                    <Button variant="ghost" className="text-gray-500 text-sm">Load older notifications</Button>
+            {loading ? (
+                <div className="flex flex-col gap-4">
+                    {[1, 2, 3, 4].map(i => (
+                        <Card key={i} className="p-6 h-28 animate-pulse bg-white border-gray-100 shadow-sm rounded-2xl" />
+                    ))}
+                </div>
+            ) : notifications.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-32 px-4 text-center">
+                    <div className="h-24 w-24 bg-gray-50 rounded-full flex items-center justify-center mb-6 shadow-inner border border-gray-100">
+                        <BellOff className="h-10 w-10 text-gray-300" />
+                    </div>
+                    <h3 className="text-xl font-semibold text-gray-900 mb-2">You're all caught up!</h3>
+                    <p className="text-gray-500 max-w-sm">When you get notifications about bookings, messages, or timesheets, they'll show up here.</p>
+                </div>
+            ) : (
+                <div className="space-y-10">
+                    {Object.entries(groups).map(([groupName, groupNotifications]) => {
+                        if (groupNotifications.length === 0) return null;
+                        return (
+                            <div key={groupName} className="space-y-4">
+                                <h4 className="text-xs font-bold uppercase tracking-wider text-gray-400 ml-2">{groupName}</h4>
+                                <div className="space-y-3">
+                                    {groupNotifications.map((notification) => (
+                                        <Card
+                                            key={notification.id}
+                                            onClick={() => { if (!notification.read) markAsRead(notification.id) }}
+                                            className={`group relative overflow-hidden transition-all duration-300 rounded-2xl cursor-pointer border
+                                                ${!notification.read 
+                                                    ? "bg-white shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)] border-blue-100 hover:shadow-[0_8px_30px_-4px_rgba(0,0,0,0.1)]" 
+                                                    : "bg-gray-50/50 border-gray-100 shadow-sm hover:shadow-md hover:bg-white hover:border-gray-200"}`}
+                                        >
+                                            {/* Unread Indicator Line */}
+                                            {!notification.read && (
+                                                <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-blue-600 shadow-[0_0_8px_rgba(37,99,235,0.4)]" />
+                                            )}
+
+                                            <div className="p-5 sm:p-6 flex gap-4 sm:gap-6 items-start">
+                                                {/* Icon */}
+                                                <div className={`mt-0.5 p-3 rounded-2xl border flex-shrink-0 shadow-sm transition-transform group-hover:scale-105 ${getIconBg(notification.type)}`}>
+                                                    {getIcon(notification.type)}
+                                                </div>
+
+                                                {/* Content */}
+                                                <div className="flex-1 min-w-0">
+                                                    <div className="flex justify-between items-start gap-4 mb-1.5">
+                                                        <h3 className={`text-base truncate tracking-tight ${!notification.read ? "font-semibold text-gray-900" : "font-medium text-gray-700"}`}>
+                                                            {notification.title}
+                                                        </h3>
+                                                        <span className="text-[11px] sm:text-xs font-medium text-gray-400 whitespace-nowrap pt-1">
+                                                            {timeAgo(notification.created_at)}
+                                                        </span>
+                                                    </div>
+                                                    <p className={`text-[13px] sm:text-sm leading-relaxed pr-6 ${!notification.read ? "text-gray-600" : "text-gray-500"}`}>
+                                                        {notification.message}
+                                                    </p>
+
+                                                    {notification.action_url && (
+                                                        <div className="mt-4">
+                                                            <Link href={notification.action_url} className="inline-flex items-center text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 px-4 py-2 rounded-lg transition-colors">
+                                                                View Details
+                                                                <ExternalLink size={14} className="ml-2" />
+                                                            </Link>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                                
+                                                {/* Unread Dot Indicator */}
+                                                {!notification.read && (
+                                                    <div className="flex-shrink-0 mt-3 h-2.5 w-2.5 rounded-full bg-blue-600 shadow-[0_0_12px_rgba(37,99,235,0.8)]" />
+                                                )}
+                                            </div>
+                                        </Card>
+                                    ))}
+                                </div>
+                            </div>
+                        );
+                    })}
                 </div>
             )}
         </div>

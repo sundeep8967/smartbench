@@ -22,6 +22,8 @@ import useSWR, { mutate } from "swr";
 import { motion } from "framer-motion";
 import { fetcher } from "@/lib/swr-fetcher";
 import { useToast } from "@/components/ui/use-toast";
+import Cropper from "react-easy-crop";
+import { getCroppedImg } from "@/lib/cropImage";
 
 // ---- Types ----
 interface TradeItem { id: string; name: string; }
@@ -63,9 +65,18 @@ export default function WorkerProfilePage() {
     const [uploading, setUploading] = useState(false);
     const [saving, setSaving] = useState(false);
     const [uploadingPhoto, setUploadingPhoto] = useState(false);
+    
+    // ---- Cropper State ----
+    const [selectedPhotoUrl, setSelectedPhotoUrl] = useState<string | null>(null);
+    const [crop, setCrop] = useState({ x: 0, y: 0 });
+    const [zoom, setZoom] = useState(1);
+    const [croppedAreaPixels, setCroppedAreaPixels] = useState<any>(null);
+    const [isCropModalOpen, setIsCropModalOpen] = useState(false);
+    
     const photoInputRef = useRef<HTMLInputElement>(null);
     const [globalDragCounter, setGlobalDragCounter] = useState(0);
     const initialSnapshotRef = useRef<string>("");
+    const formInitialized = useRef(false);
 
     // ---- Form State (synced from employee on load) ----
     const [formData, setFormData] = useState({
@@ -97,9 +108,11 @@ export default function WorkerProfilePage() {
         isNew?: boolean;
     }[]>([]);
 
-    // Populate form state when employee loads
+    // Populate form state when employee loads — only on first load
     useEffect(() => {
         if (!employee) return;
+        if (formInitialized.current) return; // don't overwrite local edits after save
+        formInitialized.current = true;
         const nameParts = (employee.name || "").split(" ");
         setFormData({
             firstName: nameParts[0] || "",
@@ -228,7 +241,7 @@ export default function WorkerProfilePage() {
 
             // 2. Save primary role
             if (primaryRole && primaryRole.trade_id && primaryRole.role_id) {
-                await fetch(`/api/employees/${userId}/roles`, {
+                const prRes = await fetch(`/api/employees/${userId}/roles`, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
@@ -240,12 +253,13 @@ export default function WorkerProfilePage() {
                         specialty_ids: primaryRole.specialty_ids,
                     }),
                 });
+                if (!prRes.ok) throw new Error("Failed to save primary role");
             }
 
             // 3. Save secondary roles
             for (const role of secondaryRoles) {
                 if (!role.trade_id || !role.role_id) continue;
-                await fetch(`/api/employees/${userId}/roles`, {
+                const srRes = await fetch(`/api/employees/${userId}/roles`, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
@@ -258,12 +272,13 @@ export default function WorkerProfilePage() {
                         specialty_ids: role.specialty_ids,
                     }),
                 });
+                if (!srRes.ok) throw new Error("Failed to save secondary role");
             }
 
-            // 4. Save new certifications
+            // 4. Save certifications (both new and updates)
             for (const cert of certifications) {
                 if (cert.isNew) {
-                    await fetch(`/api/employees/${userId}/certifications`, {
+                    const cRes = await fetch(`/api/employees/${userId}/certifications`, {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify({
@@ -274,15 +289,81 @@ export default function WorkerProfilePage() {
                             document_url: cert.document_url || null,
                         }),
                     });
+                    if (!cRes.ok) throw new Error((await cRes.json()).error || "Failed to save certification");
+                } else if (cert.id) {
+                    const cRes = await fetch(`/api/employees/${userId}/certifications`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            action: "update",
+                            certification_id: cert.id,
+                            expiration_date: cert.expiration_date || null,
+                            document_url: cert.document_url || null,
+                            custom_name: cert.custom_name,
+                        }),
+                    });
+                    if (!cRes.ok) throw new Error((await cRes.json()).error || "Failed to update certification");
                 }
             }
 
             await mutate(`/api/employees/${userId}`);
-            toast({ title: "Profile Saved", description: "All changes have been saved successfully." });
+            
+            // Update snapshot to clear dirty state
+            initialSnapshotRef.current = JSON.stringify({
+                formData, hourlyRate, longTermEligible, shiftsWorked, onTimeRating, overallRating,
+                primaryRole, secondaryRoles, certifications,
+            });
+
+            toast({ title: "Profile Saved", description: "All changes have been saved successfully.", variant: "success" });
         } catch (err: any) {
             toast({ title: "Error", description: err.message, variant: "destructive" });
         } finally {
             setSaving(false);
+        }
+    };
+
+    const handlePhotoSelection = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        const url = URL.createObjectURL(file);
+        setSelectedPhotoUrl(url);
+        setIsCropModalOpen(true);
+        
+        if (e.target) e.target.value = "";
+    };
+
+    const confirmCrop = async () => {
+        if (!selectedPhotoUrl || !croppedAreaPixels) return;
+        
+        setUploadingPhoto(true);
+        try {
+            const croppedFile = await getCroppedImg(selectedPhotoUrl, croppedAreaPixels, "profile.jpg");
+            
+            const uploadData = new FormData();
+            uploadData.append("file", croppedFile);
+            uploadData.append("worker_id", userId as string);
+            uploadData.append("update_profile", "true");
+
+            const res = await fetch("/api/upload/photo", {
+                method: "POST",
+                body: uploadData,
+            });
+
+            const json = await res.json();
+            
+            // Instantly update the sidebar if the logged-in user uploaded their own photo
+            window.dispatchEvent(new CustomEvent('profilePhotoUpdated', {
+                detail: { url: json.url }
+            }));
+            
+            await mutate(`/api/employees/${userId}`);
+            toast({ title: "Photo Updated", variant: "success" });
+            setIsCropModalOpen(false);
+        } catch (error: any) {
+            toast({ title: "Upload Failed", description: error.message, variant: "destructive" });
+        } finally {
+            setUploadingPhoto(false);
         }
     };
 
@@ -298,7 +379,7 @@ export default function WorkerProfilePage() {
             } else {
                 setSecondaryRoles(prev => prev.filter((_, i) => i !== index));
             }
-            toast({ title: "Role removed" });
+            toast({ title: "Role removed", variant: "success" });
         } catch {
             toast({ title: "Error removing role", variant: "destructive" });
         }
@@ -383,7 +464,7 @@ export default function WorkerProfilePage() {
                             >
                                 {uploadingPhoto ? <Loader2 size={12} className="animate-spin" /> : <Camera size={12} />}
                             </button>
-                            <input ref={photoInputRef} type="file" accept="image/*" className="hidden" />
+                            <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoSelection} />
                         </div>
                         <span className="text-xs text-gray-500">Upload Photo</span>
                     </div>
@@ -647,6 +728,58 @@ export default function WorkerProfilePage() {
                 </div>
             </div>
 
+            {/* Crop Dialog */}
+            <Dialog open={isCropModalOpen} onOpenChange={(open) => {
+                setIsCropModalOpen(open);
+                if (!open) {
+                    setCrop({ x: 0, y: 0 });
+                    setZoom(1);
+                    if (selectedPhotoUrl) {
+                        URL.revokeObjectURL(selectedPhotoUrl);
+                        setSelectedPhotoUrl(null);
+                    }
+                }
+            }}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogTitle>Adjust Profile Photo</DialogTitle>
+                    <div className="relative w-full h-64 bg-gray-900 rounded-md overflow-hidden my-4">
+                        {selectedPhotoUrl && (
+                            <Cropper
+                                image={selectedPhotoUrl}
+                                crop={crop}
+                                zoom={zoom}
+                                aspect={1}
+                                cropShape="round"
+                                showGrid={false}
+                                onCropChange={setCrop}
+                                onZoomChange={setZoom}
+                                onCropComplete={(croppedArea, croppedPixels) => setCroppedAreaPixels(croppedPixels)}
+                            />
+                        )}
+                    </div>
+                    <div className="flex justify-between items-center px-2 mb-4">
+                        <ZoomOut className="w-4 h-4 text-gray-500" />
+                        <input 
+                            type="range" 
+                            value={zoom} 
+                            min={1} 
+                            max={3} 
+                            step={0.1} 
+                            aria-labelledby="Zoom" 
+                            onChange={(e) => setZoom(Number(e.target.value))} 
+                            className="w-full mx-4" 
+                        />
+                        <ZoomIn className="w-4 h-4 text-gray-500" />
+                    </div>
+                    <div className="flex justify-end space-x-2">
+                        <Button variant="outline" onClick={() => setIsCropModalOpen(false)}>Cancel</Button>
+                        <Button onClick={confirmCrop} disabled={uploadingPhoto}>
+                            {uploadingPhoto ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
+                            Save Photo
+                        </Button>
+                    </div>
+                </DialogContent>
+            </Dialog>
         </motion.div>
     );
 }
