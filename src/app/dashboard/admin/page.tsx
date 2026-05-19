@@ -112,7 +112,7 @@ export default function SuperAdminPage() {
                             value={summary.totalUsers.toLocaleString()}
                             sub="Registered accounts"
                             icon={Users}
-                            color="bg-blue-50 text-blue-700"
+                            color="bg-primary/5 text-primary"
                         />
                         <StatCard
                             title="Total Companies"
@@ -151,7 +151,7 @@ export default function SuperAdminPage() {
                             value={formatCurrency(summary.totalServiceFeesCents)}
                             sub="SmartBench platform share"
                             icon={DollarSign}
-                            color="bg-blue-50 text-blue-700"
+                            color="bg-primary/5 text-primary"
                         />
                         <StatCard
                             title="Payouts Released"
@@ -176,7 +176,7 @@ export default function SuperAdminPage() {
                                     ) : (recentBookings || []).map((b: any) => (
                                         <div key={b.id} className="px-6 py-3.5 flex items-center justify-between">
                                             <div>
-                                                <p className="font-mono text-xs text-blue-600 font-bold">#{b.id.slice(0, 8)}</p>
+                                                <p className="font-mono text-xs text-primary font-bold">#{b.id.slice(0, 8)}</p>
                                                 <p className="text-xs text-gray-400 mt-0.5">
                                                     {new Date(b.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
                                                 </p>
@@ -184,7 +184,7 @@ export default function SuperAdminPage() {
                                             <div className="text-right">
                                                 <p className="font-bold text-gray-900 text-sm">${(Number(b.total_amount) / 100).toFixed(2)}</p>
                                                 <span className={`inline-block text-xs font-medium px-2 py-0.5 rounded-full mt-0.5 ${b.status === "Confirmed" ? "bg-green-50 text-green-700" :
-                                                    b.status === "Active" ? "bg-blue-50 text-blue-700" :
+                                                    b.status === "Active" ? "bg-primary/5 text-primary" :
                                                         b.status === "Cancelled" ? "bg-red-50 text-red-600" :
                                                             "bg-gray-100 text-gray-600"
                                                     }`}>

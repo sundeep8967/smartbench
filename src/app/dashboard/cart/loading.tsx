@@ -48,7 +48,7 @@ export default function CartLoading() {
                     </Card>
                 ))}
 
-                <div className="flex flex-col md:flex-row justify-between items-center bg-blue-50/50 p-6 rounded-lg border border-blue-100 gap-4">
+                <div className="flex flex-col md:flex-row justify-between items-center bg-blue-50/50 p-6 rounded-lg border border-primary/20 gap-4">
                     <div className="space-y-2 w-full md:w-auto">
                         <Skeleton className="h-4 w-32" />
                         <Skeleton className="h-10 w-48" />

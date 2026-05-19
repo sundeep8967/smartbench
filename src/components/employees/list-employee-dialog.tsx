@@ -18,9 +18,10 @@ interface ListEmployeeDialogProps {
     defaultMinShiftLength?: number;
     hasInsurance?: boolean;
     onListSuccess?: () => void;
+    trigger?: React.ReactNode;
 }
 
-export function ListEmployeeDialog({ employeeId, employeeName, trade, rate, homeZipCode, userState, defaultMinShiftLength = 8, hasInsurance = true, onListSuccess }: ListEmployeeDialogProps) {
+export function ListEmployeeDialog({ employeeId, employeeName, trade, rate, homeZipCode, userState, defaultMinShiftLength = 8, hasInsurance = true, onListSuccess, trigger }: ListEmployeeDialogProps) {
     const [open, setOpen] = useState(false);
     const [loading, setLoading] = useState(false);
     const [hourlyRate, setHourlyRate] = useState(rate ? String(rate) : "");
@@ -80,9 +81,11 @@ export function ListEmployeeDialog({ employeeId, employeeName, trade, rate, home
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-                <Button variant="outline" size="sm" className="text-blue-600 border-blue-200 hover:bg-blue-50">
-                    <Store size={14} className="mr-1.5" /> List
-                </Button>
+                {trigger || (
+                    <Button variant="outline" size="sm" className="text-primary border-primary/20 hover:bg-primary/5">
+                        <Store size={14} className="mr-1.5" /> List
+                    </Button>
+                )}
             </DialogTrigger>
             <DialogContent className="sm:max-w-[425px]">
                 <form onSubmit={handleList}>
@@ -203,7 +206,7 @@ export function ListEmployeeDialog({ employeeId, employeeName, trade, rate, home
                         <Button
                             type="submit"
                             disabled={loading || !trade || !homeZipCode || !hourlyRate || userState === 'Pending_Profile' || !!insuranceError || !hasInsurance}
-                            className="bg-blue-900 hover:bg-blue-800 text-white"
+                            className="bg-primary hover:bg-primary/90 text-primary-foreground"
                         >
                             {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                             List Employee

@@ -71,7 +71,7 @@ const fmtFull = (n: number) => new Intl.NumberFormat('en-US', { style: 'currency
 
 const statusColor: Record<string, string> = {
     Active: 'bg-green-100 text-green-700',
-    Confirmed: 'bg-blue-100 text-blue-700',
+    Confirmed: 'bg-primary/10 text-primary',
     Completed: 'bg-gray-100 text-gray-600',
     Cancelled: 'bg-red-100 text-red-700',
     Pending: 'bg-orange-100 text-orange-700',
@@ -115,7 +115,7 @@ function BarChart({ data, metric, color }: { data: ChartPoint[]; metric: ChartMe
 function AlertBadge({ type }: { type: Alert['type'] }) {
     if (type === 'critical') return <AlertTriangle size={16} className="text-red-500 shrink-0" />;
     if (type === 'warning') return <AlertTriangle size={16} className="text-amber-500 shrink-0" />;
-    return <Info size={16} className="text-blue-500 shrink-0" />;
+    return <Info size={16} className="text-primary shrink-0" />;
 }
 
 export default function AnalyticsPage() {
@@ -156,7 +156,7 @@ export default function AnalyticsPage() {
     const chartColors: Record<ChartMetric, string> = {
         revenue: 'bg-emerald-500',
         spend: 'bg-rose-400',
-        hours: 'bg-blue-500',
+        hours: 'bg-primary/50',
         bookings: 'bg-indigo-400',
     };
 
@@ -207,7 +207,7 @@ export default function AnalyticsPage() {
             {/* KPI Cards */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 {[
-                    { label: 'Active Bookings', value: loading ? '—' : String(kpis?.activeBookings ?? 0), icon: <Calendar size={18} />, iconBg: 'bg-blue-50 text-blue-600', delta: null },
+                    { label: 'Active Bookings', value: loading ? '—' : String(kpis?.activeBookings ?? 0), icon: <Calendar size={18} />, iconBg: 'bg-primary/5 text-primary', delta: null },
                     { label: 'Total Hours', value: loading ? '—' : `${kpis?.totalHours ?? 0}h`, icon: <Clock size={18} />, iconBg: 'bg-indigo-50 text-indigo-600', delta: null },
                     { label: 'Pending Verifications', value: loading ? '—' : String(kpis?.pendingVerifications ?? 0), icon: <CheckCircle size={18} />, iconBg: 'bg-orange-50 text-orange-600', delta: null, urgent: (kpis?.pendingVerifications ?? 0) > 0 },
                     { label: 'Total Bookings', value: loading ? '—' : String(kpis?.totalBookings ?? 0), icon: <Briefcase size={18} />, iconBg: 'bg-purple-50 text-purple-600', delta: null },
@@ -302,7 +302,7 @@ export default function AnalyticsPage() {
                     <Card className="shadow-sm border-gray-200">
                         <div className="p-5 border-b border-gray-100 flex items-center justify-between">
                             <h3 className="font-semibold text-gray-900">Recent Bookings</h3>
-                            <Link href="/dashboard/bookings" className="text-sm text-blue-600 hover:text-blue-700 font-medium">View All →</Link>
+                            <Link href="/dashboard/bookings" className="text-sm text-primary hover:text-primary font-medium">View All →</Link>
                         </div>
                         <div className="overflow-x-auto">
                             <table className="w-full text-sm text-left">
@@ -333,7 +333,7 @@ export default function AnalyticsPage() {
                                             <tr key={b.id} className="hover:bg-gray-50 transition-colors">
                                                 <td className="px-5 py-3.5">
                                                     <div className="flex items-center gap-2">
-                                                        <div className="h-7 w-7 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center text-xs font-bold shrink-0">
+                                                        <div className="h-7 w-7 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs font-bold shrink-0">
                                                             {b.workerName.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
                                                         </div>
                                                         <span className="font-medium text-gray-900">{b.workerName}</span>
@@ -388,7 +388,7 @@ export default function AnalyticsPage() {
                                             <AlertBadge type={a.type} />
                                             <div className="flex-1 min-w-0">
                                                 <p className="text-sm text-gray-700 leading-snug">{a.message}</p>
-                                                <Link href={a.action} className="text-xs text-blue-600 hover:underline font-medium mt-0.5 inline-flex items-center gap-1">
+                                                <Link href={a.action} className="text-xs text-primary hover:underline font-medium mt-0.5 inline-flex items-center gap-1">
                                                     {a.actionLabel} <ChevronRight size={10} />
                                                 </Link>
                                             </div>
@@ -439,7 +439,7 @@ export default function AnalyticsPage() {
                         <h3 className="font-bold text-gray-900 mb-3 text-sm">Quick Actions</h3>
                         <div className="space-y-2">
                             {[
-                                { href: '/dashboard/marketplace', label: 'Search Workers', color: 'bg-blue-900 hover:bg-blue-800 text-white' },
+                                { href: '/dashboard/marketplace', label: 'Search Workers', color: 'bg-primary hover:bg-primary/90 text-primary-foreground' },
                                 { href: '/dashboard/timesheets', label: 'Review Timesheets', color: 'bg-orange-600 hover:bg-orange-700 text-white' },
                                 { href: '/dashboard/financials', label: 'View Financials', color: 'bg-gray-100 hover:bg-gray-200 text-gray-800' },
                             ].map(a => (

@@ -30,7 +30,7 @@ interface SystemLog {
 const ServiceIcon = ({ service }: { service: LogService }) => {
     switch (service) {
         case 'stripe_webhook': return <CreditCard size={16} className="text-purple-500" />;
-        case 'cron_insurance': return <ShieldAlert size={16} className="text-blue-500" />;
+        case 'cron_insurance': return <ShieldAlert size={16} className="text-primary" />;
         case 'cron_notifications': return <Bell size={16} className="text-amber-500" />;
         default: return <Server size={16} className="text-gray-500" />;
     }
@@ -38,7 +38,7 @@ const ServiceIcon = ({ service }: { service: LogService }) => {
 
 const LevelBadge = ({ level }: { level: LogLevel }) => {
     switch (level) {
-        case 'info': return <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">Info</Badge>;
+        case 'info': return <Badge variant="outline" className="bg-primary/5 text-primary border-primary/20">Info</Badge>;
         case 'warning': return <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200">Warning</Badge>;
         case 'error': return <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">Error</Badge>;
         case 'critical': return <Badge variant="default" className="bg-red-600 text-white">Critical</Badge>;

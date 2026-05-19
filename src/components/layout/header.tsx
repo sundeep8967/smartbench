@@ -103,8 +103,8 @@ export function Header() {
           ) : (
             <div className="flex items-center text-sm min-w-0">
               <span className="flex items-center text-gray-900 font-semibold shrink-0">
-                {config.section === "Super Admin" && <ShieldCheck size={16} className="text-blue-900 mr-1.5" />}
-                <span className={config.section === "Super Admin" ? "text-blue-900 uppercase tracking-wider text-xs font-bold" : ""}>
+                {config.section === "Super Admin" && <ShieldCheck size={16} className="text-primary mr-1.5" />}
+                <span className={config.section === "Super Admin" ? "text-primary uppercase tracking-wider text-xs font-bold" : ""}>
                     {config.section}
                 </span>
               </span>
@@ -136,7 +136,7 @@ export function Header() {
         {isMarketplace ? (
           <>
             <Link href="/dashboard/cart">
-              <Button size="sm" className="bg-blue-900 hover:bg-blue-800 text-white flex items-center shadow-sm relative h-9 px-3 sm:px-4">
+              <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground flex items-center shadow-sm relative h-9 px-3 sm:px-4">
                 <ShoppingCart size={16} className="sm:mr-2" />
                 <span className="hidden sm:inline">Cart</span>
                 {cartCount > 0 && (
@@ -166,7 +166,7 @@ export function Header() {
               disabled={isEmployeeProfileSaving || !isEmployeeProfileDirty}
               className={`flex items-center shadow-sm h-9 px-4 lg:px-8 transition-all duration-200 ${
                 isEmployeeProfileDirty 
-                  ? "bg-blue-900 hover:bg-blue-800 text-white" 
+                  ? "bg-primary hover:bg-primary/90 text-primary-foreground" 
                   : "bg-gray-200 text-gray-400 cursor-not-allowed"
               }`}
               onClick={() => {
@@ -230,7 +230,7 @@ export function Header() {
               Export Report
             </Button>
             <Link href="/dashboard/marketplace">
-              <Button size="sm" className="bg-blue-900 hover:bg-blue-800 text-white flex items-center shadow-sm h-9 px-3 sm:px-4">
+              <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground flex items-center shadow-sm h-9 px-3 sm:px-4">
                 <Plus size={16} className="sm:mr-2" />
                 <span className="hidden sm:inline">New Booking</span>
               </Button>

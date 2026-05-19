@@ -51,7 +51,7 @@ export function BookingTimeline() {
                     onChange={(e) => setBookingId(e.target.value)}
                     className="flex-1"
                 />
-                <Button type="submit" disabled={loading || !bookingId} className="bg-gray-900 hover:bg-gray-800 text-white">
+                <Button type="submit" disabled={loading || !bookingId} className="bg-primary hover:bg-primary/90 text-primary-foreground">
                     {loading ? <Loader2 size={16} className="animate-spin" /> : <Search size={16} />}
                 </Button>
             </form>
@@ -66,7 +66,7 @@ export function BookingTimeline() {
                         <div className="text-right">
                             <span className={`inline-block text-xs font-bold uppercase tracking-wide px-3 py-1 rounded-full ${data.booking.status === "Confirmed" ? "bg-green-100 text-green-800" :
                                     data.booking.status === "Cancelled" ? "bg-red-100 text-red-800" :
-                                        "bg-blue-100 text-blue-800"
+                                        "bg-primary/10 text-primary"
                                 }`}>
                                 {data.booking.status}
                             </span>
@@ -80,7 +80,7 @@ export function BookingTimeline() {
                             const isLatest = idx === 0;
 
                             const colorClasses = {
-                                blue: "bg-blue-100 text-blue-600",
+                                blue: "bg-primary/10 text-primary",
                                 red: "bg-red-100 text-red-600",
                                 green: "bg-green-100 text-green-600",
                                 orange: "bg-orange-100 text-orange-600",
@@ -95,7 +95,7 @@ export function BookingTimeline() {
                                         <Icon size={14} />
                                     </span>
 
-                                    <Card className={`shadow-sm border border-gray-100 transition-all ${isLatest ? 'ring-1 ring-blue-500/20 shadow-md' : 'opacity-80'}`}>
+                                    <Card className={`shadow-sm border border-gray-100 transition-all ${isLatest ? 'ring-1 ring-primary/20 shadow-md' : 'opacity-80'}`}>
                                         <CardContent className="p-4 sm:p-5">
                                             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
                                                 <div>

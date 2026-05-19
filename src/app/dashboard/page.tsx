@@ -186,7 +186,7 @@ export default async function DashboardPage() {
             case "Pending":
                 return "bg-orange-50 text-orange-700 border border-orange-100";
             case "Completed":
-                return "bg-blue-50 text-blue-700 border border-blue-100";
+                return "bg-primary/5 text-primary border border-primary/20";
             default:
                 return "bg-gray-50 text-gray-700 border border-gray-100";
         }
@@ -207,7 +207,7 @@ export default async function DashboardPage() {
                         <Card className="shadow-sm border-gray-200">
                             <CardContent className="pt-6">
                                 <div className="flex flex-col h-full justify-between">
-                                    <div className="h-10 w-10 bg-blue-50 text-blue-600 rounded-lg flex items-center justify-center mb-4">
+                                    <div className="h-10 w-10 bg-primary/5 text-primary rounded-lg flex items-center justify-center mb-4">
                                         <Calendar size={20} />
                                     </div>
                                     <div>
@@ -297,7 +297,7 @@ export default async function DashboardPage() {
                                                     {d.hours.toFixed(1)} hrs
                                                 </div>
                                                 <div
-                                                    className="w-full max-w-[40px] bg-blue-500 rounded-t-sm absolute bottom-0 transition-all duration-500 ease-out shadow-sm"
+                                                    className="w-full max-w-[40px] bg-primary/50 rounded-t-sm absolute bottom-0 transition-all duration-500 ease-out shadow-sm"
                                                     style={{ height: `${heightPct}%` }}
                                                 ></div>
                                             </div>
@@ -313,7 +313,7 @@ export default async function DashboardPage() {
                     <Card className="shadow-sm border-gray-200">
                         <div className="p-6 border-b border-gray-100 flex items-center justify-between">
                             <h3 className="font-semibold text-gray-900">Recent Bookings</h3>
-                            <Link href="/dashboard/bookings" className="text-sm text-blue-600 hover:text-blue-800 font-medium">
+                            <Link href="/dashboard/bookings" className="text-sm text-primary hover:text-primary font-medium">
                                 View All
                             </Link>
                         </div>
@@ -387,7 +387,7 @@ export default async function DashboardPage() {
                         <h3 className="font-bold text-gray-900 mb-4">Quick Actions</h3>
                         <div className="space-y-3">
                             <Link href="/dashboard/marketplace">
-                                <Button className="w-full bg-blue-900 hover:bg-blue-800 text-white justify-start h-12 text-base font-medium shadow-sm">
+                                <Button className="w-full bg-primary hover:bg-primary/90 text-primary-foreground justify-start h-12 text-base font-medium shadow-sm">
                                     <Search size={18} className="mr-3" />
                                     Search Employees
                                 </Button>

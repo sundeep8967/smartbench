@@ -170,7 +170,7 @@ export function Sidebar() {
                                     href={item.href}
                                     prefetch={true}
                                     className={`group flex items-center px-3 py-2.5 text-sm font-medium rounded-md transition-all duration-200 ${isActive
-                                        ? "bg-blue-900 text-white shadow-sm"
+                                        ? "bg-primary text-primary-foreground shadow-sm"
                                         : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
                                         }`}
                                 >
@@ -181,7 +181,7 @@ export function Sidebar() {
                                     />
                                     {item.name}
                                     {item.name === "Messages" && unreadMessages > 0 && (
-                                        <span className="ml-auto h-5 min-w-[20px] px-1 rounded-full bg-blue-600 text-white text-[10px] font-bold flex items-center justify-center">
+                                        <span className="ml-auto h-5 min-w-[20px] px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center">
                                             {unreadMessages > 99 ? "99+" : unreadMessages}
                                         </span>
                                     )}

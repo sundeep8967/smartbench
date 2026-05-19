@@ -161,7 +161,7 @@ export function UserManagement() {
                                 </td>
                                 <td className="px-6 py-4">
                                     {u.company_members?.[0]?.company?.name ? (
-                                        <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-50 text-blue-700">
+                                        <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-primary/5 text-primary">
                                             {u.company_members[0].company.name}
                                         </span>
                                     ) : (
@@ -213,7 +213,7 @@ export function UserManagement() {
                                         <Button
                                             variant="ghost"
                                             size="sm"
-                                            className="text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                                            className="text-primary hover:text-primary hover:bg-primary/5"
                                             disabled={updating === u.id}
                                             onClick={() => handleImpersonate(u.id, u.full_name)}
                                             title="View platform as this user"

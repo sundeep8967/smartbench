@@ -396,7 +396,7 @@ export default function TimeClockClient({
         <div className="space-y-6">
             <div className="flex items-center justify-end gap-3">
                 {gpsStatus === "capturing" && (
-                    <span className="flex items-center text-xs text-blue-600 font-medium bg-blue-50 px-3 py-1.5 rounded-full border border-blue-100">
+                    <span className="flex items-center text-xs text-primary font-medium bg-primary/5 px-3 py-1.5 rounded-full border border-primary/20">
                         <Loader2 size={12} className="mr-1.5 animate-spin" /> Getting location...
                     </span>
                 )}
@@ -456,8 +456,8 @@ export default function TimeClockClient({
                                             onClick={() => handleAction("end_travel")}
                                             disabled={!!optimisticActiveShift.break_start}
                                         >
-                                            <span className="absolute top-1 right-2 w-2 h-2 rounded-full bg-blue-500 animate-pulse" />
-                                            <div className="flex items-center"><MapPin className="h-4 w-4 mr-1 text-blue-500" /> End Travel</div>
+                                            <span className="absolute top-1 right-2 w-2 h-2 rounded-full bg-primary/50 animate-pulse" />
+                                            <div className="flex items-center"><MapPin className="h-4 w-4 mr-1 text-primary" /> End Travel</div>
                                         </Button>
                                     ) : (
                                         <Button
@@ -561,7 +561,7 @@ export default function TimeClockClient({
                                         <select
                                             value={selectedProject}
                                             onChange={(e) => setSelectedProject(e.target.value)}
-                                            className="mb-6 px-4 py-2.5 border border-gray-300 rounded-md bg-white text-sm text-gray-700 w-64 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                                            className="mb-6 px-4 py-2.5 border border-gray-300 rounded-md bg-white text-sm text-gray-700 w-64 focus:ring-2 focus:ring-primary focus:outline-none"
                                         >
                                             <option value="">No Project</option>
                                             {projects.map(p => (
@@ -571,7 +571,7 @@ export default function TimeClockClient({
                                     )}
 
                                     <Button
-                                        className="h-14 px-10 text-base font-medium bg-blue-900 hover:bg-blue-800 text-white shadow-sm transition-all active:scale-95"
+                                        className="h-14 px-10 text-base font-medium bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm transition-all active:scale-95"
                                         onClick={handleClockInClick}
                                         disabled={uploadingPhoto}
                                     >
@@ -599,7 +599,7 @@ export default function TimeClockClient({
                                     <div className="mt-8 pt-6 border-t border-gray-100 w-full text-center">
                                         <Dialog open={isManualEntryOpen} onOpenChange={setIsManualEntryOpen}>
                                             <DialogTrigger asChild>
-                                                <Button variant="link" className="text-gray-500 hover:text-blue-600 font-medium">
+                                                <Button variant="link" className="text-gray-500 hover:text-primary font-medium">
                                                     <FileEdit size={16} className="mr-2" />
                                                     Forgot to clock in? Submit a manual timesheet
                                                 </Button>
@@ -648,7 +648,7 @@ export default function TimeClockClient({
                                                     </div>
                                                     <DialogFooter className="pt-4">
                                                         <Button type="button" variant="outline" onClick={() => setIsManualEntryOpen(false)}>Cancel</Button>
-                                                        <Button type="submit" disabled={manualEntrySubmitting} className="bg-blue-900 text-white hover:bg-blue-800">
+                                                        <Button type="submit" disabled={manualEntrySubmitting} className="bg-primary text-primary-foreground hover:bg-primary/90">
                                                             {manualEntrySubmitting ? <Loader2 size={16} className="animate-spin mr-2" /> : null}
                                                             Submit Timesheet
                                                         </Button>
@@ -705,7 +705,7 @@ export default function TimeClockClient({
                         <div className="p-4 bg-gray-50 border-t border-gray-200 rounded-b-xl">
                             <div className="flex justify-between items-center">
                                 <span className="text-sm font-medium text-gray-600">Total Hours</span>
-                                <span className="text-lg font-bold text-blue-900">{weeklyH}h {weeklyM.toString().padStart(2, "0")}m</span>
+                                <span className="text-lg font-bold text-primary">{weeklyH}h {weeklyM.toString().padStart(2, "0")}m</span>
                             </div>
                         </div>
                     </CardContent>

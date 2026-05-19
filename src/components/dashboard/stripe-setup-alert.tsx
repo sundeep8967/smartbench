@@ -88,17 +88,17 @@ export function StripeSetupAlert() {
     if (!config) return null;
 
     const bgClass = config.color === "yellow" ? "bg-yellow-50 border-yellow-200" :
-        config.color === "orange" ? "bg-orange-50 border-orange-200" : "bg-blue-50 border-blue-200";
+        config.color === "orange" ? "bg-orange-50 border-orange-200" : "bg-primary/5 border-primary/20";
     const iconBgClass = config.color === "yellow" ? "bg-yellow-100 text-yellow-600" :
-        config.color === "orange" ? "bg-orange-100 text-orange-600" : "bg-blue-100 text-blue-600";
+        config.color === "orange" ? "bg-orange-100 text-orange-600" : "bg-primary/10 text-primary";
     const titleClass = config.color === "yellow" ? "text-yellow-800" :
-        config.color === "orange" ? "text-orange-800" : "text-blue-800";
+        config.color === "orange" ? "text-orange-800" : "text-primary";
     const descClass = config.color === "yellow" ? "text-yellow-700" :
-        config.color === "orange" ? "text-orange-700" : "text-blue-700";
+        config.color === "orange" ? "text-orange-700" : "text-primary";
     const btnClass = config.color === "yellow" ? "bg-yellow-600 hover:bg-yellow-700" :
-        config.color === "orange" ? "bg-orange-600 hover:bg-orange-700" : "bg-blue-600 hover:bg-blue-700";
+        config.color === "orange" ? "bg-orange-600 hover:bg-orange-700 text-white" : "bg-primary hover:bg-primary/90 text-primary-foreground";
     const closeClass = config.color === "yellow" ? "text-yellow-500 hover:text-yellow-700 hover:bg-yellow-100" :
-        config.color === "orange" ? "text-orange-500 hover:text-orange-700 hover:bg-orange-100" : "text-blue-500 hover:text-blue-700 hover:bg-blue-100";
+        config.color === "orange" ? "text-orange-500 hover:text-orange-700 hover:bg-orange-100" : "text-primary hover:text-primary hover:bg-primary/10";
 
     return (
         <Card noPadding className={`shadow-sm mb-4 border ${bgClass}`}>

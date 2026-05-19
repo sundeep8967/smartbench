@@ -71,7 +71,7 @@ export function WednesdayControlCenter() {
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                 <div>
                     <h2 className="text-xl font-bold text-slate-900 flex items-center">
-                        <Activity className="w-6 h-6 mr-2 text-blue-600" />
+                        <Activity className="w-6 h-6 mr-2 text-primary" />
                         Wednesday Traffic Control Center
                     </h2>
                     <p className="text-slate-500 text-sm mt-1">

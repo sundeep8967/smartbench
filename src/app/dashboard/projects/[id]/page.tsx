@@ -100,7 +100,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                                         : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(project.address)}`}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="flex items-center text-sm font-medium text-gray-900 hover:text-blue-600 transition-colors"
+                                    className="flex items-center text-sm font-medium text-gray-900 hover:text-primary transition-colors"
                                 >
                                     <MapPin className="h-4 w-4 mr-2 flex-shrink-0 text-gray-500" />
                                     <span className="underline underline-offset-2 break-words">{project.address}</span>
@@ -116,7 +116,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                                 <div>
                                     <h4 className="text-sm font-medium text-muted-foreground mb-1">Earliest Start Time</h4>
                                     <p className="text-sm font-medium flex items-center">
-                                        <Clock className="w-4 h-4 mr-2 text-blue-600" />
+                                        <Clock className="w-4 h-4 mr-2 text-primary" />
                                         {project.daily_start_time ? (() => {
                                             const [h, m] = project.daily_start_time.slice(0, 5).split(":");
                                             let hr = parseInt(h, 10);
@@ -171,7 +171,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                                         href={`https://www.google.com/maps/search/?api=1&query=${project.lat},${project.lng}`}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="flex items-center gap-1.5 text-sm font-semibold text-blue-600 hover:text-blue-800 transition-colors"
+                                        className="flex items-center gap-1.5 text-sm font-semibold text-primary hover:text-primary transition-colors"
                                     >
                                         <MapPin className="h-4 w-4" />
                                         Open in Google Maps

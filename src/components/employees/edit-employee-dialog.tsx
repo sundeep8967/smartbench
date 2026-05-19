@@ -88,7 +88,7 @@ export function EditEmployeeDialog({ employeeId, employeeName, trade, currentRat
                 })
             ) : (
                 <DialogTrigger asChild>
-                    <Button variant="ghost" size="sm" className="text-gray-400 hover:text-blue-600 h-8 w-8 p-0" title="Edit Employee">
+                    <Button variant="ghost" size="sm" className="text-gray-400 hover:text-primary h-8 w-8 p-0" title="Edit Employee">
                         <PenSquare size={16} />
                     </Button>
                 </DialogTrigger>
@@ -111,7 +111,7 @@ export function EditEmployeeDialog({ employeeId, employeeName, trade, currentRat
                             </div>
                             <div className="flex justify-between items-center text-sm mt-1">
                                 <span className="text-gray-500">Marketplace Status:</span>
-                                <span className={`font-medium ${isListed ? 'text-blue-600' : 'text-gray-600'}`}>
+                                <span className={`font-medium ${isListed ? 'text-primary' : 'text-gray-600'}`}>
                                     {isListed ? 'Listed' : 'Unlisted'}
                                 </span>
                             </div>
@@ -163,7 +163,7 @@ export function EditEmployeeDialog({ employeeId, employeeName, trade, currentRat
                         <Button
                             type="submit"
                             disabled={loading || !hourlyRate}
-                            className="bg-blue-600 hover:bg-blue-700 text-white"
+                            className="bg-primary hover:bg-primary/90 text-primary-foreground"
                         >
                             {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                             Save Changes

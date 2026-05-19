@@ -170,7 +170,7 @@ export default function NotificationsPage() {
             case 'success': return <CheckCircle2 size={20} className="text-emerald-600" />;
             case 'warning': return <AlertCircle size={20} className="text-amber-600" />;
             case 'error': return <XCircle size={20} className="text-rose-600" />;
-            default: return <Info size={20} className="text-blue-600" />;
+            default: return <Info size={20} className="text-primary" />;
         }
     };
 
@@ -179,7 +179,7 @@ export default function NotificationsPage() {
             case 'success': return "bg-emerald-50 border-emerald-100 shadow-emerald-100/50";
             case 'warning': return "bg-amber-50 border-amber-100 shadow-amber-100/50";
             case 'error': return "bg-rose-50 border-rose-100 shadow-rose-100/50";
-            default: return "bg-blue-50 border-blue-100 shadow-blue-100/50";
+            default: return "bg-primary/5 border-primary/20 shadow-blue-100/50";
         }
     };
 
@@ -192,7 +192,7 @@ export default function NotificationsPage() {
                     <p className="text-gray-500 mt-1.5 text-sm">Stay updated on your marketplace activity and alerts.</p>
                 </div>
                 {notifications.some(n => !n.read) && (
-                    <Button onClick={markAllAsRead} variant="outline" className="shrink-0 text-blue-600 border-blue-200 hover:bg-blue-50 font-medium">
+                    <Button onClick={markAllAsRead} variant="outline" className="shrink-0 text-primary border-primary/20 hover:bg-primary/5 font-medium">
                         <CheckCircle2 size={16} className="mr-2" />
                         Mark all as read
                     </Button>
@@ -227,12 +227,12 @@ export default function NotificationsPage() {
                                             onClick={() => { if (!notification.read) markAsRead(notification.id) }}
                                             className={`group relative overflow-hidden transition-all duration-300 rounded-2xl cursor-pointer border
                                                 ${!notification.read 
-                                                    ? "bg-white shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)] border-blue-100 hover:shadow-[0_8px_30px_-4px_rgba(0,0,0,0.1)]" 
+                                                    ? "bg-white shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)] border-primary/20 hover:shadow-[0_8px_30px_-4px_rgba(0,0,0,0.1)]" 
                                                     : "bg-gray-50/50 border-gray-100 shadow-sm hover:shadow-md hover:bg-white hover:border-gray-200"}`}
                                         >
                                             {/* Unread Indicator Line */}
                                             {!notification.read && (
-                                                <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-blue-600 shadow-[0_0_8px_rgba(37,99,235,0.4)]" />
+                                                <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-primary shadow-[0_0_8px_var(--primary-foreground)]" />
                                             )}
 
                                             <div className="p-5 sm:p-6 flex gap-4 sm:gap-6 items-start">
@@ -267,7 +267,7 @@ export default function NotificationsPage() {
                                                 
                                                 {/* Unread Dot Indicator */}
                                                 {!notification.read && (
-                                                    <div className="flex-shrink-0 mt-3 h-2.5 w-2.5 rounded-full bg-blue-600 shadow-[0_0_12px_rgba(37,99,235,0.8)]" />
+                                                    <div className="flex-shrink-0 mt-3 h-2.5 w-2.5 rounded-full bg-primary shadow-[0_0_12px_var(--primary-foreground)]" />
                                                 )}
                                             </div>
                                         </Card>

@@ -128,7 +128,7 @@ export function ViewReviewsDialog({ open, onOpenChange, workerId, workerName }: 
                                         <div key={review.id} className="bg-white border rounded-lg p-4 shadow-sm relative">
                                             <div className="flex justify-between items-start mb-2">
                                                 <div className="flex items-center gap-2">
-                                                    <div className="w-6 h-6 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-xs">
+                                                    <div className="w-6 h-6 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-xs">
                                                         {review.reviewer?.full_name?.charAt(0) || "U"}
                                                     </div>
                                                     <div>

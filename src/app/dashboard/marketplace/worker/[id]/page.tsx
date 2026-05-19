@@ -42,7 +42,7 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
                     {hiddenRoles.length > 0 && (
                         <Tooltip delayDuration={200}>
                             <TooltipTrigger asChild>
-                                <span className="bg-blue-50 text-blue-700 border border-blue-100 text-[12px] font-bold px-3 py-1 rounded-full cursor-help whitespace-nowrap">
+                                <span className="bg-primary/5 text-primary border border-primary/20 text-[12px] font-bold px-3 py-1 rounded-full cursor-help whitespace-nowrap">
                                     +{hiddenRoles.length} More
                                 </span>
                             </TooltipTrigger>
@@ -156,7 +156,7 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
                 {/* ── HEADER BLOCK ── */}
                 {/* Row 1: Avatar + Name/Rate — always horizontal */}
                 <div className="flex gap-[14px] items-start mb-[16px]">
-                    <div className="w-[82px] h-[82px] rounded-[10px] bg-slate-200 shrink-0 flex items-center justify-center text-[26px] font-semibold text-slate-400 overflow-hidden">
+                    <div className="w-[82px] h-[82px] rounded-full bg-slate-200 shrink-0 flex items-center justify-center text-[26px] font-semibold text-slate-400 overflow-hidden">
                         {worker.photo_url ? (
                             <img src={worker.photo_url} alt={worker.display_name} className="w-full h-full object-cover" />
                         ) : initials}
@@ -212,7 +212,7 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
                 </div>
 
                 {/* ── PRIMARY SKILL ── */}
-                <div className="bg-blue-50 border border-blue-100 rounded-[10px] p-[14px] mb-[20px]">
+                <div className="bg-primary/5 border border-primary/20 rounded-[10px] p-[14px] mb-[20px]">
                     {worker.primary_role ? (
                         <div className="flex justify-between items-start gap-[8px]">
                             <div>
@@ -255,7 +255,7 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
                     <div className="flex flex-wrap gap-[8px]">
                         {worker.certifications && worker.certifications.length > 0 ? (
                             worker.certifications.map((cert: any, idx: number) => (
-                                <div key={idx} className="flex items-center gap-[6px] px-[12px] py-[6px] border border-blue-300 rounded-[20px] text-[13px] text-[#1D5FA5] bg-white">
+                                <div key={idx} className="flex items-center gap-[6px] px-[12px] py-[6px] border border-primary/20 rounded-[20px] text-[13px] text-[#1D5FA5] bg-white">
                                     <svg viewBox="0 0 24 24" className="w-[14px] h-[14px] stroke-[#1D5FA5] fill-none" strokeLinecap="round" strokeLinejoin="round">
                                         <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
                                     </svg>

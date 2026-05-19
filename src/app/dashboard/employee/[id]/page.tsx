@@ -460,7 +460,7 @@ export default function WorkerProfilePage() {
                             <button
                                 onClick={() => photoInputRef.current?.click()}
                                 disabled={uploadingPhoto}
-                                className="absolute bottom-0 right-0 h-7 w-7 rounded-full bg-blue-900 text-white flex items-center justify-center shadow-md hover:bg-blue-800 transition-colors"
+                                className="absolute bottom-0 right-0 h-7 w-7 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-md hover:bg-primary/90 transition-colors"
                             >
                                 {uploadingPhoto ? <Loader2 size={12} className="animate-spin" /> : <Camera size={12} />}
                             </button>
@@ -543,20 +543,20 @@ export default function WorkerProfilePage() {
 
             {/* ── SECTION 2: Admin-Only Controls ── */}
             {/* ── SECTION 2: Admin-Only Controls ── */}
-            <div className="bg-[#f4f7fb] border border-blue-100 border-l-4 border-l-blue-700 rounded-xl p-6 shadow-sm flex flex-col md:flex-row gap-8">
+            <div className="bg-[#f4f7fb] border border-primary/20 border-l-4 border-l-blue-700 rounded-xl p-6 shadow-sm flex flex-col md:flex-row gap-8">
                 {/* Left Side */}
                 <div className="flex-1 space-y-6">
                     <div className="flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-6">
                         <div className="flex items-center gap-1.5 mt-1">
-                            <Shield size={14} className="text-blue-700" />
-                            <span className="text-xs font-bold text-blue-700 uppercase tracking-wider">Admin-Only Controls</span>
+                            <Shield size={14} className="text-primary" />
+                            <span className="text-xs font-bold text-primary uppercase tracking-wider">Admin-Only Controls</span>
                         </div>
                     </div>
 
                     <div className="space-y-2 max-w-[240px]">
                         <Label className="text-[11px] text-gray-500 font-semibold uppercase tracking-wider">Hourly Rate</Label>
                         <div className="relative">
-                            <span className="absolute left-3 top-2.5 text-blue-900 text-sm font-bold">$</span>
+                            <span className="absolute left-3 top-2.5 text-primary text-sm font-bold">$</span>
                             <Input
                                 type="number" min="0.01" step="0.01"
                                 value={hourlyRate}
@@ -581,7 +581,7 @@ export default function WorkerProfilePage() {
                             value={shiftsWorked}
                             onChange={e => setShiftsWorked(e.target.value)}
                             placeholder="42"
-                            className="text-3xl font-black text-blue-600 text-center border-none p-0 h-auto w-full focus-visible:ring-0 shadow-none bg-transparent"
+                            className="text-3xl font-black text-primary text-center border-none p-0 h-auto w-full focus-visible:ring-0 shadow-none bg-transparent"
                         />
                         <span className="text-[9px] font-bold text-gray-500 uppercase tracking-wider mt-2 text-center">Shifts Worked</span>
                     </div>
@@ -607,9 +607,9 @@ export default function WorkerProfilePage() {
                                 value={overallRating}
                                 onChange={e => setOverallRating(e.target.value)}
                                 placeholder="4.8"
-                                className="text-3xl font-black text-blue-900 text-center border-none p-0 h-auto w-20 [&::-webkit-inner-spin-button]:appearance-none focus-visible:ring-0 shadow-none bg-transparent"
+                                className="text-3xl font-black text-primary text-center border-none p-0 h-auto w-20 [&::-webkit-inner-spin-button]:appearance-none focus-visible:ring-0 shadow-none bg-transparent"
                             />
-                            <Star className="w-5 h-5 shrink-0 text-blue-900 fill-blue-900 pb-1" />
+                            <Star className="w-5 h-5 shrink-0 text-primary fill-blue-900 pb-1" />
                         </div>
                         <span className="text-[9px] font-bold text-gray-500 uppercase tracking-wider mt-2 text-center">User Rating</span>
                     </div>
@@ -852,12 +852,12 @@ function RoleEditor({ role, trades, rolesForTrade, specialtiesForRole, onChange,
                                 const s = availableSpecialties.find(x => x.id === id);
                                 if (!s) return null;
                                 return (
-                                    <span key={s.id} className="inline-flex items-center gap-1 pl-2.5 pr-1.5 py-1 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-900 border border-blue-100">
+                                    <span key={s.id} className="inline-flex items-center gap-1 pl-2.5 pr-1.5 py-1 rounded-full text-[11px] font-semibold bg-primary/5 text-primary border border-primary/20">
                                         {s.name}
                                         <button 
                                             type="button" 
                                             onClick={() => onChange({ ...role, specialty_ids: role.specialty_ids.filter(x => x !== s.id) })} 
-                                            className="hover:bg-blue-200 text-blue-500 hover:text-blue-900 rounded-full h-4 w-4 flex items-center justify-center transition-colors"
+                                            className="hover:bg-primary/20 text-primary hover:text-primary rounded-full h-4 w-4 flex items-center justify-center transition-colors"
                                         >
                                             <X size={10} strokeWidth={3} />
                                         </button>
@@ -872,7 +872,7 @@ function RoleEditor({ role, trades, rolesForTrade, specialtiesForRole, onChange,
                                         onChange({ ...role, specialty_ids: [...role.specialty_ids, v] });
                                     }
                                 }}>
-                                    <SelectTrigger className="w-auto h-7 text-xs border border-dashed border-gray-300 text-gray-500 py-0 px-3 rounded-full hover:border-blue-400 hover:text-blue-600 focus:ring-0 shadow-none transition-colors">
+                                    <SelectTrigger className="w-auto h-7 text-xs border border-dashed border-gray-300 text-gray-500 py-0 px-3 rounded-full hover:border-primary hover:text-primary focus:ring-0 shadow-none transition-colors">
                                         <div className="flex items-center gap-1">
                                             <Plus size={12} strokeWidth={2.5} />
                                             <span>Add Specialty</span>
@@ -929,8 +929,8 @@ function SecondaryRoleRow({ tradeName, roleName, yearsExp, onDelete, onEdit }: {
     return (
         <div className="flex items-center justify-between bg-gray-50 border border-gray-200 rounded-lg px-4 py-3">
             <div className="flex items-center gap-3">
-                <div className="h-8 w-8 rounded-full bg-blue-100 flex items-center justify-center">
-                    <Briefcase size={14} className="text-blue-700" />
+                <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center">
+                    <Briefcase size={14} className="text-primary" />
                 </div>
                 <div>
                     <p className="text-sm font-medium text-gray-900">{roleName || "(Select role)"}</p>
@@ -1010,7 +1010,7 @@ function CertificationRow({ cert, systemCerts, workerId, onChange, onDelete, isG
     return (
         <div 
             className={`grid grid-cols-1 sm:grid-cols-[2fr_1.5fr_2fr_auto] gap-3 items-end p-3 rounded-lg relative transition-all duration-200 ${
-                isDragging ? "border border-blue-400 ring-2 ring-blue-400 bg-blue-50/50 scale-[1.01]" : 
+                isDragging ? "border border-primary ring-2 ring-blue-400 bg-blue-50/50 scale-[1.01]" : 
                 isGlobalHighlight ? "animate-marching-ants bg-blue-50/20" : 
                 "border border-gray-100 bg-gray-50/50"
             }`}
@@ -1147,7 +1147,7 @@ function CertificationRow({ cert, systemCerts, workerId, onChange, onDelete, isG
                             type="button"
                             variant="outline"
                             size="sm"
-                            className={`h-9 flex-1 border-dashed transition-colors ${isDragging ? "border-blue-400 text-blue-600 bg-blue-50/50" : "border-gray-300 text-gray-500 hover:border-blue-400 hover:text-blue-600 hover:bg-gray-50"}`}
+                            className={`h-9 flex-1 border-dashed transition-colors ${isDragging ? "border-primary text-primary bg-blue-50/50" : "border-gray-300 text-gray-500 hover:border-primary hover:text-primary hover:bg-gray-50"}`}
                             onClick={() => fileRef.current?.click()}
                             disabled={uploading}
                         >

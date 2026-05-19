@@ -22,8 +22,8 @@ const PROVIDERS: { id: Provider; name: string; logo: string; description: string
     name: "SendGrid",
     logo: "SG",
     description: "Twilio SendGrid — reliable transactional email delivery with detailed analytics.",
-    color: "bg-blue-50 text-blue-700 border-blue-100",
-    activeColor: "bg-blue-900 text-white",
+    color: "bg-primary/5 text-primary border-primary/20",
+    activeColor: "bg-primary text-primary-foreground",
   },
   {
     id: "resend",
@@ -124,8 +124,8 @@ export function EmailProviderManager() {
       <div className="flex items-start justify-between">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <Mail size={16} className="text-blue-900" />
-            <span className="text-xs font-bold text-blue-900 uppercase tracking-wider">Email Provider</span>
+            <Mail size={16} className="text-primary" />
+            <span className="text-xs font-bold text-primary uppercase tracking-wider">Email Provider</span>
           </div>
           <h2 className="text-xl font-extrabold text-gray-900">Transactional Email</h2>
           <p className="text-sm text-gray-500 mt-0.5">
@@ -186,7 +186,7 @@ export function EmailProviderManager() {
               key={p.id}
               className={`transition-all border-2 shadow-none ${
                 isActive
-                  ? "border-blue-900 ring-1 ring-blue-900/10 shadow-sm"
+                  ? "border-primary ring-1 ring-primary/10 shadow-sm"
                   : "border-gray-100 hover:border-gray-200"
               }`}
             >
@@ -225,7 +225,7 @@ export function EmailProviderManager() {
                   className={`w-full text-xs ${
                     isActive
                       ? "border-green-200 text-green-700 bg-green-50 cursor-default"
-                      : "bg-blue-900 hover:bg-blue-800 text-white"
+                      : "bg-primary hover:bg-primary/90 text-primary-foreground"
                   }`}
                 >
                   {isSwitching ? (

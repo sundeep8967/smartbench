@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, cloneElement, isValidElement } from "react";
 import { Button } from "@/components/ui/button";
 import { Store, Loader2 } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
@@ -9,9 +9,10 @@ interface UnlistEmployeeButtonProps {
     employeeId: string;
     employeeName: string;
     onUnlistSuccess?: () => void;
+    trigger?: React.ReactNode;
 }
 
-export function UnlistEmployeeButton({ employeeId, employeeName, onUnlistSuccess }: UnlistEmployeeButtonProps) {
+export function UnlistEmployeeButton({ employeeId, employeeName, onUnlistSuccess, trigger }: UnlistEmployeeButtonProps) {
     const [loading, setLoading] = useState(false);
     const { toast } = useToast();
 
@@ -50,6 +51,16 @@ export function UnlistEmployeeButton({ employeeId, employeeName, onUnlistSuccess
             setLoading(false);
         }
     };
+
+    if (trigger && isValidElement(trigger)) {
+        return cloneElement(trigger as React.ReactElement<any>, {
+            onClick: (e: any) => {
+                e.stopPropagation();
+                handleUnlist();
+            },
+            disabled: loading,
+        });
+    }
 
     return (
         <Button

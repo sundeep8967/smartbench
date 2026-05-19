@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import useSWR from "swr";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -18,8 +18,9 @@ import {
     Mail,
     BadgeCheck,
     Loader2,
-    MoreHorizontal,
-    Trash2
+    MoreVertical,
+    Trash2,
+    CheckSquare
 } from "lucide-react";
 import { InviteEmployeeDialog } from "@/components/employees/invite-employee-dialog";
 import { BulkInviteEmployeeDialog } from "@/components/employees/bulk-invite-employee-dialog";
@@ -33,6 +34,9 @@ import { DeleteEmployeeButton } from "@/components/employees/delete-employee-but
 import { ResendInviteButton } from "@/components/employees/resend-invite-button";
 import { DeleteInviteButton } from "@/components/employees/delete-invite-button";
 import { useSWRConfig } from "swr";
+import { BulkDeleteEmployeesDialog } from "@/components/employees/bulk-delete-employees-dialog";
+import { deleteEmployeeAction } from "@/app/dashboard/employees/actions";
+import { useToast } from "@/components/ui/use-toast";
 
 interface EmployeeMember {
     id: string;
@@ -72,13 +76,20 @@ export default function EmployeesPage() {
     const router = useRouter();
     const [view, setView] = useState<"card" | "table">("table");
     const [selectedEmployees, setSelectedEmployees] = useState<Set<string>>(new Set());
+    const [selectionMode, setSelectionMode] = useState(false);
+    const [isDeleting, setIsDeleting] = useState(false);
+    const pressTimer = useRef<NodeJS.Timeout | null>(null);
+    const isLongPressTriggered = useRef(false);
     const [navigatingTo, setNavigatingTo] = useState<string | null>(null);
+    const { toast } = useToast();
 
-    const handleSelectAll = (e: React.ChangeEvent<HTMLInputElement>) => {
-        if (e.target.checked) {
-            setSelectedEmployees(new Set(filteredEmployees.map(emp => emp.user_id)));
-        } else {
+    const handleSelectAll = (e?: React.ChangeEvent<HTMLInputElement>) => {
+        if (selectedEmployees.size === filteredEmployees.length) {
             setSelectedEmployees(new Set());
+            setSelectionMode(false);
+        } else {
+            setSelectedEmployees(new Set(filteredEmployees.map(emp => emp.user_id)));
+            setSelectionMode(true);
         }
     };
 
@@ -90,6 +101,77 @@ export default function EmployeesPage() {
             newSelected.add(id);
         }
         setSelectedEmployees(newSelected);
+    };
+
+    useEffect(() => {
+        if (selectedEmployees.size === 0) {
+            setSelectionMode(false);
+        }
+    }, [selectedEmployees.size]);
+
+    const handlePressStart = (id: string, e: React.MouseEvent | React.TouchEvent) => {
+        if (selectionMode) return;
+        isLongPressTriggered.current = false;
+        pressTimer.current = setTimeout(() => {
+            isLongPressTriggered.current = true;
+            setSelectionMode(true);
+            toggleEmployeeSelect(id);
+            if (typeof window !== 'undefined' && window.navigator && window.navigator.vibrate) {
+                window.navigator.vibrate(50);
+            }
+        }, 500);
+    };
+
+    const handlePressEnd = () => {
+        if (pressTimer.current) {
+            clearTimeout(pressTimer.current);
+            pressTimer.current = null;
+        }
+        setTimeout(() => {
+            isLongPressTriggered.current = false;
+        }, 300);
+    };
+
+    const handleItemClick = (employee: EmployeeMember, e: React.MouseEvent) => {
+        if (isLongPressTriggered.current) {
+            e.preventDefault();
+            isLongPressTriggered.current = false;
+            return;
+        }
+        if (selectionMode) {
+            e.preventDefault();
+            toggleEmployeeSelect(employee.user_id);
+            return;
+        }
+        if (!employee.is_invitation && navigatingTo === null) {
+            setNavigatingTo(employee.user_id);
+            router.push('/dashboard/employee/' + employee.user_id);
+        }
+    };
+
+    const handleBulkDelete = async () => {
+        setIsDeleting(true);
+        try {
+            await Promise.all(
+                Array.from(selectedEmployees).map(id => deleteEmployeeAction(id))
+            );
+            toast({
+                title: "Employees Removed",
+                description: `${selectedEmployees.size} employee${selectedEmployees.size > 1 ? 's' : ''} removed successfully.`,
+            });
+            mutate("/api/employees");
+            setSelectedEmployees(new Set());
+            setSelectionMode(false);
+        } catch (error: any) {
+            console.error('Failed to bulk delete employees:', error);
+            toast({
+                title: "Error",
+                description: error.message || "Failed to remove some employees.",
+                variant: "destructive"
+            });
+        } finally {
+            setIsDeleting(false);
+        }
     };
 
     useEffect(() => {
@@ -189,7 +271,7 @@ export default function EmployeesPage() {
                 <div className="flex items-center">
                     <button
                         onClick={() => handleViewChange("card")}
-                        className={`p-2.5 transition-colors ${view === "card" ? "text-blue-600 bg-blue-50" : "text-gray-400 hover:text-gray-600"}`}
+                        className={`p-2.5 transition-colors ${view === "card" ? "text-primary bg-primary/5" : "text-gray-400 hover:text-gray-600"}`}
                         title="Card view"
                     >
                         <LayoutGrid className="h-4 w-4" />
@@ -197,7 +279,7 @@ export default function EmployeesPage() {
                     <div className="w-px bg-gray-200 self-stretch" />
                     <button
                         onClick={() => handleViewChange("table")}
-                        className={`p-2.5 transition-colors ${view === "table" ? "text-blue-600 bg-blue-50" : "text-gray-400 hover:text-gray-600"}`}
+                        className={`p-2.5 transition-colors ${view === "table" ? "text-primary bg-primary/5" : "text-gray-400 hover:text-gray-600"}`}
                         title="Table view"
                     >
                         <List className="h-4 w-4" />
@@ -205,37 +287,119 @@ export default function EmployeesPage() {
                 </div>
             </div>
 
+            {/* Select All (Top) - shown when in selection mode */}
+            {filteredEmployees.length > 0 && selectionMode && (
+                <div className="flex items-center justify-between text-sm">
+                    <button onClick={() => handleSelectAll()} className="flex items-center text-gray-500 hover:text-gray-900 focus:outline-none cursor-pointer">
+                        <CheckSquare className="h-4 w-4 mr-1.5" />
+                        {selectedEmployees.size === filteredEmployees.length ? "Deselect All" : "Select All"}
+                    </button>
+                </div>
+            )}
+
             {view === "card" ? (
-                <div className="grid gap-5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))' }}>
+                <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
                     {filteredEmployees.map((employee) => (
-                        <Card 
-                            key={employee.id} 
-                            noPadding={true} 
-                            className={`p-5 border-gray-100 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 ease-out cursor-pointer hover:border-gray-300 group relative bg-white rounded-xl flex flex-col h-full ${navigatingTo === employee.user_id ? 'opacity-60 scale-[0.98]' : ''}`}
-                            onClick={() => {
-                                if (!employee.is_invitation && navigatingTo === null) {
-                                    setNavigatingTo(employee.user_id);
-                                    router.push('/dashboard/employee/' + employee.user_id);
-                                }
-                            }}
+                        <Card
+                            key={employee.id}
+                            noPadding={true}
+                            className={`p-5 border-gray-200 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-300 ease-out cursor-pointer hover:border-primary/50 group relative bg-white rounded-xl flex flex-col h-full ${navigatingTo === employee.user_id ? 'opacity-60 scale-[0.98]' : ''} ${selectedEmployees.has(employee.user_id) ? 'border-primary bg-primary/5 ring-1 ring-primary' : ''}`}
+                            onClick={(e) => handleItemClick(employee, e as any)}
+                            onMouseDown={(e) => handlePressStart(employee.user_id, e)}
+                            onMouseUp={handlePressEnd}
+                            onMouseLeave={handlePressEnd}
+                            onTouchStart={(e) => handlePressStart(employee.user_id, e)}
+                            onTouchEnd={handlePressEnd}
                         >
-                            {navigatingTo === employee.user_id && (
-                                <div className="absolute inset-0 bg-white/60 backdrop-blur-[1px] z-10 rounded-xl flex items-center justify-center">
-                                    <Loader2 className="h-6 w-6 animate-spin text-blue-900" />
+                            {selectionMode && (
+                                <div className="absolute top-3 left-3 z-10 animate-in zoom-in spin-in-12 duration-200">
+                                    <input
+                                        type="checkbox"
+                                        checked={selectedEmployees.has(employee.user_id)}
+                                        onChange={() => { }}
+                                        className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary shadow-sm cursor-pointer pointer-events-none transition-transform duration-200 active:scale-90"
+                                    />
                                 </div>
                             )}
+                            {navigatingTo === employee.user_id && (
+                                <div className="absolute inset-0 bg-white/60 backdrop-blur-[1px] z-10 rounded-xl flex items-center justify-center">
+                                    <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                                </div>
+                            )}
+
+                            {/* Action Menu (Top Right) */}
+                            <div className="absolute top-4 right-4 z-30 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                        <button className="p-1.5 rounded-md bg-white/80 backdrop-blur-sm border border-gray-200 shadow-sm hover:bg-white text-gray-500 transition-colors">
+                                            <MoreVertical className="h-4 w-4" />
+                                        </button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+                                        {employee.is_invitation ? (
+                                            <>
+                                                <ResendInviteButton
+                                                    inviteId={employee.id}
+                                                    email={employee.email}
+                                                    trigger={
+                                                        <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="cursor-pointer">
+                                                            <Mail className="mr-2 h-4 w-4" /> Resend Invite
+                                                        </DropdownMenuItem>
+                                                    }
+                                                />
+                                                <DeleteInviteButton
+                                                    inviteId={employee.id}
+                                                    email={employee.email}
+                                                    trigger={
+                                                        <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-red-600 focus:text-red-600 cursor-pointer">
+                                                            <Trash2 className="mr-2 h-4 w-4" /> Cancel Invite
+                                                        </DropdownMenuItem>
+                                                    }
+                                                />
+                                            </>
+                                        ) : (
+                                            <>
+                                                <EditEmployeeDialog
+                                                    employeeId={employee.user_id}
+                                                    employeeName={employee.name}
+                                                    trade={employee.trade}
+                                                    currentRate={employee.hourly_rate}
+                                                    currentMinShiftLength={companySettings.minimum_shift_length_hours}
+                                                    isListed={employee.deployment_status === "Listed"}
+                                                    onEditSuccess={handleListSuccess}
+                                                    trigger={
+                                                        <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="cursor-pointer">
+                                                            <PenSquare className="mr-2 h-4 w-4" /> Edit
+                                                        </DropdownMenuItem>
+                                                    }
+                                                />
+                                                <DeleteEmployeeButton
+                                                    employeeId={employee.user_id}
+                                                    employeeName={employee.name}
+                                                    trigger={
+                                                        <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-red-600 focus:text-red-600 cursor-pointer">
+                                                            <Trash2 className="mr-2 h-4 w-4" /> Delete
+                                                        </DropdownMenuItem>
+                                                    }
+                                                />
+                                            </>
+                                        )}
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
+                            </div>
+
                             {/* Header row: Avatar + Name + Rate */}
-                            <div className="flex items-start gap-3 mb-2 pr-2">
-                                <div className="h-10 w-10 rounded-full bg-gray-100 border border-gray-200 overflow-hidden flex items-center justify-center flex-shrink-0">
+                            <div className={`flex items-start gap-3 mb-2 pr-2 ${selectionMode ? 'pl-8' : ''}`}>
+                                <div className="h-10 w-10 rounded-full bg-gray-900 overflow-hidden flex items-center justify-center flex-shrink-0">
                                     {employee.photo_url ? (
                                         <img src={employee.photo_url} alt={employee.name} className="h-full w-full object-cover" />
                                     ) : (
-                                        <span className="font-bold text-gray-500 text-sm">{getInitials(employee.name)}</span>
+                                        <span className="font-bold text-white text-sm">{getInitials(employee.name)}</span>
                                     )}
                                 </div>
                                 <div className="pt-0.5 space-y-0.5 min-w-0 flex flex-col w-full">
                                     {!employee.is_invitation ? (
-                                        <Link href={`/dashboard/employee/${employee.user_id}`} onClick={(e) => e.stopPropagation()} className="font-bold text-[16px] text-gray-900 group-hover:text-blue-900 transition-colors leading-none truncate w-fit">
+                                        <Link href={`/dashboard/employee/${employee.user_id}`} onClick={(e) => e.stopPropagation()} className="font-bold text-[16px] text-gray-900 group-hover:text-primary transition-colors leading-none truncate w-fit">
                                             {employee.name}
                                         </Link>
                                     ) : (
@@ -250,10 +414,15 @@ export default function EmployeesPage() {
                             {/* Primary Role */}
                             {(employee.primary_role || employee.trade) && (
                                 <div className="mb-3">
-                                    <p className="text-[14px] font-bold text-gray-900 mb-0.5 leading-snug">{employee.primary_role?.role_name || employee.trade}</p>
-                                    <p className="text-[12px] text-gray-500 mb-1 leading-snug truncate">
-                                        {employee.primary_role?.trade_name || "—"}
-                                    </p>
+                                    <p className="text-[14px] font-bold text-gray-900 mb-0.5 leading-snug">{(employee.primary_role as any)?.role_name || employee.trade}</p>
+                                    {(employee.primary_role as any)?.specialties?.length > 0 && (
+                                        <p className="text-[12px] text-gray-500 mb-0.5 leading-snug truncate">
+                                            {(employee.primary_role as any).specialties.map((s: any) => s.name).join(", ")}
+                                        </p>
+                                    )}
+                                    {(employee.primary_role as any)?.years_of_experience !== undefined && (
+                                        <p className="text-[11px] font-medium text-gray-500">{(employee.primary_role as any).years_of_experience} Yrs Exp</p>
+                                    )}
                                 </div>
                             )}
 
@@ -272,7 +441,7 @@ export default function EmployeesPage() {
                                                 <TooltipProvider>
                                                     <Tooltip delayDuration={200}>
                                                         <TooltipTrigger asChild>
-                                                            <span className="bg-blue-50 text-blue-700 border border-blue-100 text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap cursor-help">
+                                                            <span className="bg-primary/5 text-primary border border-primary/20 text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap cursor-help">
                                                                 +{employee.secondary_roles.length - 1} More
                                                             </span>
                                                         </TooltipTrigger>
@@ -293,69 +462,94 @@ export default function EmployeesPage() {
                                 </div>
                             </div>
 
-                            {/* Status Badge & CTA Actions */}
-                            <div className="mt-auto pt-4 border-t border-gray-100 flex flex-col gap-3">
-                                    {/* Status Badge */}
-                                    <div className="flex items-center">
-                                        <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold ${employee.deployment_status === "Hired"
-                                            ? "bg-green-50 text-green-700 border border-green-200 shadow-sm"
-                                            : employee.deployment_status === "Listed"
-                                                ? "bg-blue-50 text-blue-700 border border-blue-200 shadow-sm"
-                                                : employee.deployment_status === "Invite Sent"
-                                                    ? "bg-yellow-50 text-yellow-700 border border-yellow-200 shadow-sm"
-                                                    : "bg-orange-50 text-orange-600 border border-orange-200 shadow-sm"
-                                            }`}>{employee.deployment_status}</span>
-                                    </div>
+                            {/* Metrics Row — matches Marketplace */}
+                            <div className="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-gray-100 items-start">
+                                <div>
+                                    <p className="text-[9px] uppercase tracking-wider font-bold text-gray-400 mb-1">Shifts</p>
+                                    <p className="font-bold text-gray-900 text-base leading-none">{(employee as any).shifts_worked ?? 0}</p>
+                                </div>
+                                <div>
+                                    <p className="text-[9px] uppercase tracking-wider font-bold text-gray-400 mb-1">On-Time</p>
+                                    <p className="font-semibold text-gray-500 text-base leading-none">
+                                        {(employee as any).on_time_rating != null ? `${Math.round((employee as any).on_time_rating)}%` : "New"}
+                                    </p>
+                                </div>
+                                <div>
+                                    <p className="text-[9px] uppercase tracking-wider font-bold text-gray-400 mb-1">Rating</p>
+                                    <p className="font-semibold text-gray-500 text-base leading-none">
+                                        {(employee as any).overall_rating != null ? Number((employee as any).overall_rating).toFixed(1) : "New"}
+                                    </p>
+                                </div>
+                            </div>
 
-                                    {/* Action Buttons */}
-                                    <div className="flex flex-wrap items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                                        {employee.deployment_status === "Available" && !employee.is_invitation && (
-                                            <ListEmployeeDialog
+                            {/* Status Badge & CTA Footer — matches Marketplace layout */}
+                            <div className="mt-auto pt-4 border-t border-gray-100 flex flex-col gap-3">
+                                {/* Status Badge */}
+                                <div className="flex items-center">
+                                    <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold ${employee.deployment_status === "Hired"
+                                        ? "bg-green-50 text-green-700 border border-green-200 shadow-sm"
+                                        : employee.deployment_status === "Listed"
+                                            ? "bg-primary/5 text-primary border border-primary/20 shadow-sm"
+                                            : employee.deployment_status === "Invite Sent"
+                                                ? "bg-yellow-50 text-yellow-700 border border-yellow-200 shadow-sm"
+                                                : "bg-orange-50 text-orange-600 border border-orange-200 shadow-sm"
+                                        }`}>{employee.deployment_status}</span>
+                                </div>
+
+                                {/* Action Buttons — View Profile (outline) + Primary action (solid blue) */}
+                                <div className="flex gap-2" onClick={(e) => e.stopPropagation()}>
+                                    {!employee.is_invitation && (
+                                        <Button
+                                            variant="outline"
+                                            className="flex-1 border-gray-200 hover:bg-gray-50 font-semibold h-9 rounded-lg text-xs"
+                                            onClick={() => router.push('/dashboard/employee/' + employee.user_id)}
+                                        >
+                                            View Profile
+                                        </Button>
+                                    )}
+                                    {employee.deployment_status === "Available" && !employee.is_invitation && (
+                                        <ListEmployeeDialog
+                                            employeeId={employee.user_id}
+                                            employeeName={employee.name}
+                                            trade={employee.trade}
+                                            rate={employee.hourly_rate}
+                                            homeZipCode={employee.home_zip_code}
+                                            userState={employee.user_state}
+                                            defaultMinShiftLength={companySettings.minimum_shift_length_hours}
+                                            hasInsurance={'has_all_insurance' in companySettings ? (companySettings as any).has_all_insurance : true}
+                                            onListSuccess={handleListSuccess}
+                                            trigger={
+                                                <Button className="flex-1 bg-primary hover:bg-primary/90 text-white font-semibold h-9 rounded-lg text-xs shadow-sm">
+                                                    List
+                                                </Button>
+                                            }
+                                        />
+                                    )}
+                                    {employee.deployment_status === "Listed" && (
+                                        <>
+                                            <ManageAvailabilityDialog
                                                 employeeId={employee.user_id}
                                                 employeeName={employee.name}
-                                                trade={employee.trade}
-                                                rate={employee.hourly_rate}
-                                                homeZipCode={employee.home_zip_code}
-                                                userState={employee.user_state}
-                                                defaultMinShiftLength={companySettings.minimum_shift_length_hours}
-                                                hasInsurance={'has_all_insurance' in companySettings ? (companySettings as any).has_all_insurance : true}
-                                                onListSuccess={handleListSuccess}
+                                                trigger={
+                                                    <Button variant="outline" className="flex-1 border-gray-200 hover:bg-gray-50 font-semibold h-9 rounded-lg text-xs">
+                                                        Availability
+                                                    </Button>
+                                                }
                                             />
-                                        )}
-                                        {employee.deployment_status === "Listed" && (
-                                            <>
-                                                <ManageAvailabilityDialog
-                                                    employeeId={employee.user_id}
-                                                    employeeName={employee.name}
-                                                />
-                                                <UnlistEmployeeButton
-                                                    employeeId={employee.user_id}
-                                                    employeeName={employee.name}
-                                                    onUnlistSuccess={handleListSuccess}
-                                                />
-                                            </>
-                                        )}
-                                        {employee.is_invitation ? (
-                                            <>
-                                                <ResendInviteButton inviteId={employee.id} email={employee.email} />
-                                                <DeleteInviteButton inviteId={employee.id} email={employee.email} />
-                                            </>
-                                        ) : (
-                                            <>
-                                                <EditEmployeeDialog
-                                                    employeeId={employee.user_id}
-                                                    employeeName={employee.name}
-                                                    trade={employee.trade}
-                                                    currentRate={employee.hourly_rate}
-                                                    currentMinShiftLength={companySettings.minimum_shift_length_hours}
-                                                    isListed={employee.deployment_status === "Listed"}
-                                                    onEditSuccess={handleListSuccess}
-                                                />
-                                                <DeleteEmployeeButton employeeId={employee.user_id} employeeName={employee.name} />
-                                            </>
-                                        )}
-                                    </div>
+                                            <UnlistEmployeeButton
+                                                employeeId={employee.user_id}
+                                                employeeName={employee.name}
+                                                onUnlistSuccess={handleListSuccess}
+                                                trigger={
+                                                    <Button className="flex-1 bg-primary hover:bg-primary/90 text-white font-semibold h-9 rounded-lg text-xs shadow-sm">
+                                                        Unlist
+                                                    </Button>
+                                                }
+                                            />
+                                        </>
+                                    )}
                                 </div>
+                            </div>
                         </Card>
                     ))}
                     {filteredEmployees.length === 0 && (
@@ -401,7 +595,7 @@ export default function EmployeesPage() {
                                         </td>
                                         <td className="px-5 py-3">
                                             <div className="flex items-center space-x-3">
-                                                <div className="h-9 w-9 rounded-2xl bg-gray-800 text-white border-2 border-white shadow-sm flex items-center justify-center font-bold text-sm overflow-hidden shrink-0">
+                                                <div className="h-9 w-9 rounded-full bg-gray-800 text-white border-2 border-white shadow-sm flex items-center justify-center font-bold text-sm overflow-hidden shrink-0">
                                                     {employee.photo_url ? (
                                                         <img src={employee.photo_url} alt={employee.name} className="h-full w-full object-cover" />
                                                     ) : (
@@ -410,7 +604,7 @@ export default function EmployeesPage() {
                                                 </div>
                                                 <div className="flex flex-col">
                                                     {!employee.is_invitation ? (
-                                                        <Link href={`/dashboard/employee/${employee.user_id}`} className="font-bold text-gray-900 hover:text-blue-600 hover:underline transition-colors w-fit">
+                                                        <Link href={`/dashboard/employee/${employee.user_id}`} className="font-bold text-gray-900 hover:text-primary hover:underline transition-colors w-fit">
                                                             {employee.name}
                                                         </Link>
                                                     ) : (
@@ -442,7 +636,7 @@ export default function EmployeesPage() {
                                                         {employee.secondary_roles.length > 2 && (
                                                             <Tooltip delayDuration={200}>
                                                                 <TooltipTrigger asChild>
-                                                                    <span className="bg-blue-50 text-blue-700 border border-blue-100 text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap cursor-help">
+                                                                    <span className="bg-primary/5 text-primary border border-primary/20 text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap cursor-help">
                                                                         +{employee.secondary_roles.length - 2} More
                                                                     </span>
                                                                 </TooltipTrigger>
@@ -465,7 +659,7 @@ export default function EmployeesPage() {
                                             <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold ${employee.deployment_status === "Hired"
                                                 ? "bg-green-50 text-green-600 border border-green-100"
                                                 : employee.deployment_status === "Listed"
-                                                    ? "bg-blue-50 text-blue-600 border border-blue-100"
+                                                    ? "bg-primary/5 text-primary border border-primary/20"
                                                     : employee.deployment_status === "Invite Sent"
                                                         ? "bg-yellow-50 text-yellow-600 border border-yellow-100"
                                                         : "bg-orange-50 text-orange-500 border border-orange-100"
@@ -507,7 +701,7 @@ export default function EmployeesPage() {
                                                 <DropdownMenu>
                                                     <DropdownMenuTrigger asChild>
                                                         <button className="p-1.5 ml-2 rounded-md hover:bg-gray-200 text-gray-500 transition-colors">
-                                                            <MoreHorizontal className="h-4 w-4" />
+                                                            <MoreVertical className="h-4 w-4" />
                                                         </button>
                                                     </DropdownMenuTrigger>
                                                     <DropdownMenuContent align="end">
@@ -583,6 +777,27 @@ export default function EmployeesPage() {
                         </p>
                     </div>
                 </Card>
+            )}
+
+            {/* Floating Bulk Action Bar */}
+            {selectedEmployees.size > 0 && (
+                <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-white rounded-full shadow-lg border border-gray-200 px-6 py-3 flex items-center space-x-6 z-50 animate-in slide-in-from-bottom-5 fade-in duration-200">
+                    <span className="text-sm font-medium text-gray-700">
+                        {selectedEmployees.size} selected
+                    </span>
+                    <div className="h-5 w-px bg-gray-200" />
+                    <BulkDeleteEmployeesDialog
+                        selectedCount={selectedEmployees.size}
+                        onConfirm={handleBulkDelete}
+                        isDeleting={isDeleting}
+                    />
+                    <button
+                        onClick={() => setSelectedEmployees(new Set())}
+                        className="text-sm text-gray-500 hover:text-gray-700 transition-colors"
+                    >
+                        Cancel
+                    </button>
+                </div>
             )}
         </div>
     );

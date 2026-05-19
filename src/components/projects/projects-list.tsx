@@ -4,6 +4,7 @@ import { useState, useMemo, useRef, useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { MapPin, Clock, ArrowRight, Search, LayoutGrid, List, Download, Upload, Trash2, CheckSquare, Loader2, MoreVertical, MoreHorizontal, Pencil } from "lucide-react";
 import { CreateProjectDialog } from "@/components/projects/create-project-dialog";
@@ -280,7 +281,7 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                     <div className="flex items-center">
                         <button
                             onClick={() => setView("card")}
-                            className={`p-2.5 transition-all duration-200 hover:scale-105 active:scale-95 ${view === "card" ? "text-blue-600 bg-blue-50 rounded-md" : "text-gray-400 hover:text-gray-600"}`}
+                            className={`p-2.5 transition-all duration-200 hover:scale-105 active:scale-95 ${view === "card" ? "text-primary bg-primary/5 rounded-md" : "text-gray-400 hover:text-gray-600"}`}
                             title="Card view"
                         >
                             <LayoutGrid className="h-4 w-4" />
@@ -288,7 +289,7 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                         <div className="w-px bg-gray-200 self-stretch" />
                         <button
                             onClick={() => setView("table")}
-                            className={`p-2.5 transition-all duration-200 hover:scale-105 active:scale-95 ${view === "table" ? "text-blue-600 bg-blue-50 rounded-md" : "text-gray-400 hover:text-gray-600"}`}
+                            className={`p-2.5 transition-all duration-200 hover:scale-105 active:scale-95 ${view === "table" ? "text-primary bg-primary/5 rounded-md" : "text-gray-400 hover:text-gray-600"}`}
                             title="Table view"
                         >
                             <List className="h-4 w-4" />
@@ -335,7 +336,7 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                                             </div>
                                         )}
                                         {/* Action Menu (Top Right) */}
-                                        <div className="absolute top-2 right-2 z-30 opacity-0 xl:opacity-0 lg:opacity-100 md:opacity-100 sm:opacity-100 group-hover:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
+                                        <div className="absolute top-4 right-4 z-30 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
                                             <DropdownMenu>
                                                 <DropdownMenuTrigger asChild>
                                                     <button className="p-1.5 rounded-md bg-white/80 backdrop-blur-sm border border-gray-200 shadow-sm hover:bg-white text-gray-500 transition-colors">
@@ -368,7 +369,7 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                                             </div>
                                         )}
                                         <div className={`p-3 pb-2 ${selectionMode ? 'pl-9' : ''} pr-9 flex-grow`}>
-                                            <h3 className="text-[15px] font-bold text-blue-700 hover:text-blue-900 transition-colors truncate mb-1">
+                                            <h3 className="text-[15px] font-bold text-gray-900 group-hover:text-primary transition-colors truncate mb-1">
                                                 {project.name}
                                             </h3>
                                             <div className="flex items-start text-[13px] text-gray-500 mb-2">
@@ -387,7 +388,7 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
 
                                         <div className="px-3 pb-2.5 mt-auto flex flex-wrap gap-1.5">
                                             {project.daily_start_time && (
-                                                <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[11px] font-medium bg-blue-50 text-blue-700 border border-blue-100">
+                                                <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[11px] font-medium bg-primary/5 text-primary border border-primary/20">
                                                     <Clock className="h-3 w-3 mr-1" />
                                                     {formatTime12hr(project.daily_start_time)}
                                                 </span>
@@ -400,16 +401,16 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                                         </div>
 
                                         <div className="px-3 pb-3 pt-1 mt-auto">
-                                            <div className="flex items-center justify-center w-full rounded-md border border-gray-200 bg-white px-3 py-1.5 text-sm font-medium transition-all duration-300 ease-out group-hover:bg-blue-50 group-hover:text-blue-700 group-hover:border-blue-200 shadow-sm group-hover:shadow">
+                                            <Button variant="outline" className="w-full flex items-center justify-center font-medium transition-all duration-300 ease-out group-hover:bg-primary/5 group-hover:text-primary group-hover:border-primary/20">
                                                 View Details <ArrowRight className="ml-2 h-4 w-4 transition-transform duration-300 ease-out group-hover:translate-x-1" />
-                                            </div>
+                                            </Button>
                                         </div>
                                     </Card>
                                 </div>
                             );
                         })}
                     </div>
-                    
+
                     <div className="px-2 flex items-center justify-between">
                         <p className="text-sm text-gray-500">
                             Showing {filteredProjects.length} of {projects.length} projects
@@ -471,7 +472,7 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                                                 />
                                             </td>
                                             <td className="px-2 py-3">
-                                                <span className="font-medium text-blue-700 hover:text-blue-900">
+                                                <span className="font-bold text-gray-900 hover:text-primary transition-colors">
                                                     {project.name}
                                                 </span>
                                             </td>
@@ -486,7 +487,7 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                                             </td>
                                             <td className="px-4 py-3 hidden sm:table-cell">
                                                 {project.daily_start_time ? (
-                                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700 border border-blue-100">
+                                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary/5 text-primary border border-primary/20">
                                                         {formatTime12hr(project.daily_start_time)}
                                                     </span>
                                                 ) : (
@@ -529,7 +530,7 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                             </tbody>
                         </table>
                     </div>
-                    
+
                     <div className="border-t border-gray-100 p-4 flex items-center justify-between">
                         <p className="text-sm text-gray-500">
                             Showing {filteredProjects.length} of {projects.length} projects
@@ -545,8 +546,8 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                         {selectedProjects.size} selected
                     </span>
                     <div className="h-5 w-px bg-gray-200" />
-                    <BulkDeleteProjectsDialog 
-                        selectedCount={selectedProjects.size} 
+                    <BulkDeleteProjectsDialog
+                        selectedCount={selectedProjects.size}
                         onConfirm={handleBulkDelete}
                         isDeleting={isDeleting}
                     />

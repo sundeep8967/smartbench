@@ -170,7 +170,7 @@ export default function TimesheetsPage() {
             <div className="flex items-center justify-end">
                 {activeTab === "Pending_Verification" && selectedIds.size > 0 && (
                     <Button
-                        className="bg-blue-900 hover:bg-blue-800 text-white shadow-sm h-9 px-6 font-medium"
+                        className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm h-9 px-6 font-medium"
                         onClick={handleBatchApprove}
                         disabled={batchLoading}
                     >
@@ -190,7 +190,7 @@ export default function TimesheetsPage() {
                             key={tab.key}
                             onClick={() => setActiveTab(tab.key)}
                             className={`px-4 py-1.5 text-sm font-medium rounded-full transition-all ${activeTab === tab.key
-                                ? "bg-blue-900 text-white shadow-sm"
+                                ? "bg-primary text-primary-foreground shadow-sm"
                                 : "text-gray-600 hover:text-gray-900"
                                 }`}
                         >
@@ -250,7 +250,7 @@ export default function TimesheetsPage() {
                         className="flex items-center gap-2 text-sm text-gray-600 font-medium hover:text-gray-900 transition-colors"
                     >
                         {selectedIds.size === currentEntries.length && currentEntries.length > 0
-                            ? <CheckSquare size={16} className="text-blue-900" />
+                            ? <CheckSquare size={16} className="text-primary" />
                             : <Square size={16} />}
                         {selectedIds.size === currentEntries.length ? "Deselect Page" : "Select Page"}
                     </button>
@@ -294,7 +294,7 @@ export default function TimesheetsPage() {
                         return (
                             <Card
                                 key={item.id}
-                                className={`p-0 shadow-sm border overflow-hidden hover:shadow-md transition-all ${isSelected ? "border-blue-500 ring-1 ring-blue-400" : hasDiff ? "border-amber-300" : "border-gray-200"}`}
+                                className={`p-0 shadow-sm border overflow-hidden hover:shadow-md transition-all ${isSelected ? "border-primary ring-1 ring-blue-400" : hasDiff ? "border-amber-300" : "border-gray-200"}`}
                             >
                                 <div className="p-5 flex items-center justify-between gap-4 flex-wrap">
                                     {/* Checkbox + Worker */}
@@ -302,7 +302,7 @@ export default function TimesheetsPage() {
                                         {activeTab === "Pending_Verification" && (
                                             <button onClick={() => toggleSelect(item.id)} className="flex-shrink-0">
                                                 {isSelected
-                                                    ? <CheckSquare size={18} className="text-blue-900" />
+                                                    ? <CheckSquare size={18} className="text-primary" />
                                                     : <Square size={18} className="text-gray-300 hover:text-gray-500" />
                                                 }
                                             </button>
@@ -342,7 +342,7 @@ export default function TimesheetsPage() {
                                             Clock-Out: {hasGpsOut ? `±${Math.round(item.gps_clock_out!.accuracy)}m` : "No GPS"}
                                         </span>
                                         {item.payout_released && (
-                                            <span className="flex items-center px-2.5 py-1 text-xs font-medium rounded-full border bg-blue-50 text-blue-700 border-blue-100 w-fit">
+                                            <span className="flex items-center px-2.5 py-1 text-xs font-medium rounded-full border bg-primary/5 text-primary border-primary/20 w-fit">
                                                 <ShieldCheck size={11} className="mr-1.5" /> Payout Released
                                             </span>
                                         )}
@@ -367,7 +367,7 @@ export default function TimesheetsPage() {
                                                     </Button>
                                                     <Button
                                                         size="sm"
-                                                        className="bg-blue-900 hover:bg-blue-800 text-white shadow-sm h-9 px-6 font-medium"
+                                                        className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm h-9 px-6 font-medium"
                                                         onClick={() => handleAction(item.id, "approve")}
                                                         disabled={actionLoading === item.id}
                                                     >
@@ -387,7 +387,7 @@ export default function TimesheetsPage() {
                                                     </Button>
                                                     <Button
                                                         size="sm"
-                                                        className="bg-blue-900 hover:bg-blue-800 text-white shadow-sm h-9 px-6 font-medium"
+                                                        className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm h-9 px-6 font-medium"
                                                         onClick={() => handleAction(item.id, "approve")}
                                                         disabled={actionLoading === item.id}
                                                     >

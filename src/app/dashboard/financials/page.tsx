@@ -112,7 +112,7 @@ export default function FinancialsPage() {
             </div>
 
             {/* Balance Card */}
-            <Card className="!bg-blue-900 !text-white shadow-lg border-none overflow-hidden relative">
+            <Card className="!bg-primary !text-primary-foreground shadow-lg border-none overflow-hidden relative">
                 <CardContent className="p-8">
                     <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-8 h-full">
                         <div className="space-y-4">
@@ -146,7 +146,7 @@ export default function FinancialsPage() {
                                         <AlertCircle size={11} className="mr-1.5" /> Stripe Not Connected
                                     </span>
                                 )}
-                                <span className="inline-flex items-center text-xs text-blue-200 bg-blue-800 border border-blue-700 rounded-lg px-2.5 py-1">
+                                <span className="inline-flex items-center text-xs text-blue-200 bg-blue-800 border border-primary rounded-lg px-2.5 py-1">
                                     <Calendar size={12} className="mr-1.5 text-blue-300" /> From verified timesheets
                                 </span>
                             </div>
@@ -263,7 +263,7 @@ export default function FinancialsPage() {
                                                 </div>
                                             </td>
                                             <td className="px-6 py-4">
-                                                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold ${tx.type === "Incoming" ? "bg-blue-50 text-blue-700" : "bg-gray-100 text-gray-600"}`}>
+                                                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold ${tx.type === "Incoming" ? "bg-primary/5 text-primary" : "bg-gray-100 text-gray-600"}`}>
                                                     {tx.type}
                                                 </span>
                                             </td>
@@ -273,7 +273,7 @@ export default function FinancialsPage() {
                                             <td className="px-6 py-4 text-center">
                                                 <div className="flex items-center justify-center space-x-2">
                                                     <div className={`h-2 w-2 rounded-full ${tx.status === "Completed" ? "bg-green-500" :
-                                                        tx.status === "Active" || tx.status === "Confirmed" ? "bg-blue-500" :
+                                                        tx.status === "Active" || tx.status === "Confirmed" ? "bg-primary/50" :
                                                             "bg-yellow-400"
                                                         }`} />
                                                     <span className="font-medium text-gray-700">{tx.status}</span>

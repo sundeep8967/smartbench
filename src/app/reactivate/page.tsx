@@ -64,8 +64,8 @@ export default function ReactivateAccountPage() {
             <div className="relative z-10 w-full max-w-md mx-auto">
                 <div className="bg-black/40 backdrop-blur-xl border border-white/10 shadow-2xl p-8 rounded-2xl ring-1 ring-white/5 text-center">
                     <div className="mb-6 flex justify-center">
-                        <div className="h-16 w-16 bg-blue-500/10 rounded-full flex items-center justify-center border border-blue-500/20">
-                            <svg className="w-8 h-8 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <div className="h-16 w-16 bg-primary/10 rounded-full flex items-center justify-center border border-primary/20">
+                            <svg className="w-8 h-8 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
                             </svg>
                         </div>
@@ -83,7 +83,7 @@ export default function ReactivateAccountPage() {
                         <Button
                             onClick={handleReactivate}
                             disabled={isLoading}
-                            className="w-full h-12 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-base shadow-lg transition-all"
+                            className="w-full h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-base shadow-lg transition-all"
                         >
                             {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                             {isLoading ? "Restoring..." : "Reactivate Account"}

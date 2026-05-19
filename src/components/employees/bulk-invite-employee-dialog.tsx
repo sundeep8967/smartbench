@@ -91,11 +91,11 @@ export function BulkInviteEmployeeDialog({ onInvitesSent }: { onInvitesSent?: ()
                 title: 'Invitations Sent',
                 description: data.results && data.results.some((r: any) => r.inviteUrl) ? (
                     <div className="flex flex-col gap-2 mt-1 max-h-40 overflow-y-auto">
-                        <span className="font-medium text-blue-700">Mock Mode: Links generated</span>
+                        <span className="font-medium text-primary">Mock Mode: Links generated</span>
                         {data.results.filter((r: any) => r.inviteUrl).map((r: any) => (
-                            <div key={r.email} className="bg-blue-50 p-2 rounded border border-blue-100">
+                            <div key={r.email} className="bg-primary/5 p-2 rounded border border-primary/20">
                                 <span className="text-xs text-gray-500 block mb-1">{r.email}</span>
-                                <a href={r.inviteUrl} target="_blank" rel="noreferrer" className="text-xs text-blue-600 underline break-all">
+                                <a href={r.inviteUrl} target="_blank" rel="noreferrer" className="text-xs text-primary underline break-all">
                                     {r.inviteUrl}
                                 </a>
                             </div>
@@ -125,7 +125,7 @@ export function BulkInviteEmployeeDialog({ onInvitesSent }: { onInvitesSent?: ()
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-                <Button variant="outline" size="sm" className="border-blue-200 text-blue-700 hover:bg-blue-50 flex items-center h-9 px-3 sm:px-4">
+                <Button variant="outline" size="sm" className="border-primary/20 text-primary hover:bg-primary/5 flex items-center h-9 px-3 sm:px-4">
                     <Users size={16} className="sm:mr-2" /> <span className="hidden sm:inline">BULK INVITE</span>
                 </Button>
             </DialogTrigger>
@@ -221,7 +221,7 @@ export function BulkInviteEmployeeDialog({ onInvitesSent }: { onInvitesSent?: ()
                         <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
                             Cancel
                         </Button>
-                        <Button type="submit" disabled={loading} className="bg-blue-900 hover:bg-blue-800 text-white">
+                        <Button type="submit" disabled={loading} className="bg-primary hover:bg-primary/90 text-primary-foreground">
                             {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                             Send {invites.filter(i => i.email && i.firstName).length || 1} Invitations
                         </Button>

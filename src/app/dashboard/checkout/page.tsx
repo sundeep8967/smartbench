@@ -62,7 +62,7 @@ function LenderInsuranceReview({
             {lenderInsurance.map((lender: any) => (
                 <div key={lender.company_id} className="border border-gray-200 rounded-lg overflow-hidden">
                     <div className="bg-gray-50 px-4 py-3 border-b border-gray-200 flex items-center gap-2">
-                        <ShieldCheck size={16} className="text-blue-600" />
+                        <ShieldCheck size={16} className="text-primary" />
                         <h4 className="font-semibold text-gray-900 text-sm">{lender.company_name}</h4>
                     </div>
 
@@ -120,7 +120,7 @@ function LenderInsuranceReview({
                                                         href={policy.document_url}
                                                         target="_blank"
                                                         rel="noopener noreferrer"
-                                                        className="text-xs text-blue-600 hover:text-blue-800 flex items-center gap-1 underline"
+                                                        className="text-xs text-primary hover:text-primary flex items-center gap-1 underline"
                                                     >
                                                         <ExternalLink size={11} /> View Document
                                                     </a>
@@ -135,14 +135,14 @@ function LenderInsuranceReview({
                 </div>
             ))}
 
-            <div className="flex items-start gap-3 p-4 bg-blue-50 rounded-lg border border-blue-200 mt-2">
+            <div className="flex items-start gap-3 p-4 bg-primary/5 rounded-lg border border-primary/20 mt-2">
                 <Checkbox
                     id="insurance-approval"
                     checked={approved}
                     onCheckedChange={(v) => onApprove(v as boolean)}
                     className="mt-0.5"
                 />
-                <label htmlFor="insurance-approval" className="text-sm text-blue-900 font-medium cursor-pointer leading-snug">
+                <label htmlFor="insurance-approval" className="text-sm text-primary font-medium cursor-pointer leading-snug">
                     I confirm that I have reviewed the Lending Company's insurance credentials above and I approve them to proceed with this booking. I understand this is a Trust & Confirm policy.
                 </label>
             </div>
@@ -350,13 +350,13 @@ function CheckoutContent() {
                 </p>
                 <div className="pt-8 flex gap-4 justify-center">
                     <Button variant="outline" onClick={() => router.push('/dashboard/marketplace')}>Browse More Employees</Button>
-                    <Button className="bg-blue-900 hover:bg-blue-800 text-white" onClick={() => router.push('/dashboard/bookings')}>View My Bookings</Button>
+                    <Button className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={() => router.push('/dashboard/bookings')}>View My Bookings</Button>
                 </div>
             </div>
         );
     }
 
-    if (loading) return <div className="p-12 flex justify-center"><Loader2 className="animate-spin h-8 w-8 text-blue-600" /></div>;
+    if (loading) return <div className="p-12 flex justify-center"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div>;
 
     if (cartItems.length === 0) {
         return (
@@ -397,9 +397,9 @@ function CheckoutContent() {
             <div className="flex items-center gap-0 mb-6">
                 {steps.map((s, i) => (
                     <div key={s.num} className="flex items-center flex-1">
-                        <div className={`flex items-center gap-2 shrink-0 ${step === s.num ? 'text-blue-700' : step > s.num ? 'text-green-600' : 'text-gray-400'}`}>
+                        <div className={`flex items-center gap-2 shrink-0 ${step === s.num ? 'text-primary' : step > s.num ? 'text-green-600' : 'text-gray-400'}`}>
                             <div className={`h-7 w-7 rounded-full flex items-center justify-center text-xs font-bold border-2 transition-all
-                                ${step === s.num ? 'border-blue-600 bg-blue-50 text-blue-700' :
+                                ${step === s.num ? 'border-primary bg-primary/5 text-primary' :
                                   step > s.num ? 'border-green-500 bg-green-50 text-green-600' :
                                   'border-gray-300 bg-white text-gray-400'}`}>
                                 {step > s.num ? '✓' : s.num}
@@ -419,7 +419,7 @@ function CheckoutContent() {
                     {step === 1 && (
                         <Card className="p-6 border-gray-200 shadow-sm">
                             <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center">
-                                <span className="h-6 w-6 rounded-full bg-blue-100 text-blue-900 flex items-center justify-center text-xs mr-2">1</span>
+                                <span className="h-6 w-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs mr-2">1</span>
                                 Project Details
                             </h2>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -456,7 +456,7 @@ function CheckoutContent() {
                                 </div>
                             </div>
                             <div className="mt-6 flex justify-end">
-                                <Button className="bg-blue-900 hover:bg-blue-800 text-white" onClick={() => setStep(2)} disabled={!selectedProjectId}>
+                                <Button className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={() => setStep(2)} disabled={!selectedProjectId}>
                                     Next: Booking Terms →
                                 </Button>
                             </div>
@@ -467,28 +467,28 @@ function CheckoutContent() {
                     {step === 2 && (
                         <Card className="p-6 border-gray-200 shadow-sm">
                             <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center">
-                                <span className="h-6 w-6 rounded-full bg-blue-100 text-blue-900 flex items-center justify-center text-xs mr-2">2</span>
+                                <span className="h-6 w-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs mr-2">2</span>
                                 Booking Terms
                             </h2>
                             <div className="space-y-4">
                                 <p className="text-sm text-gray-600">Your booking terms have been automatically determined based on the duration of your selected dates.</p>
-                                <div className="flex items-center gap-4 p-4 rounded-lg border border-blue-100 bg-blue-50/30">
-                                    <div className="h-10 w-10 flex items-center justify-center rounded-full bg-blue-100 text-blue-900">
+                                <div className="flex items-center gap-4 p-4 rounded-lg border border-primary/20 bg-blue-50/30">
+                                    <div className="h-10 w-10 flex items-center justify-center rounded-full bg-primary/10 text-primary">
                                         {bookingType === 'Long-Term' ? <Briefcase size={20} /> : <Calendar size={20} />}
                                     </div>
                                     <div>
-                                        <h4 className="font-bold text-blue-900">{bookingType} Contract</h4>
-                                        <p className="text-xs text-blue-600">
+                                        <h4 className="font-bold text-primary">{bookingType} Contract</h4>
+                                        <p className="text-xs text-primary">
                                             {bookingType === 'Long-Term' ? "Extended engagement (4+ weeks)." : "Short-term engagement (< 4 weeks)."}
                                         </p>
                                     </div>
                                     <div className="ml-auto">
-                                        <span className="text-[10px] font-bold uppercase tracking-wider bg-blue-600 text-white px-2 py-1 rounded">Auto-Assigned</span>
+                                        <span className="text-[10px] font-bold uppercase tracking-wider bg-primary text-primary-foreground px-2 py-1 rounded">Auto-Assigned</span>
                                     </div>
                                 </div>
                             </div>
                             <div className="mt-6 flex justify-end">
-                                <Button className="bg-blue-900 hover:bg-blue-800 text-white" onClick={proceedToInsuranceReview}>
+                                <Button className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={proceedToInsuranceReview}>
                                     Next: Review Lender Insurance →
                                 </Button>
                             </div>
@@ -499,13 +499,13 @@ function CheckoutContent() {
                     {step === 3 && (
                         <Card className="p-6 border-gray-200 shadow-sm">
                             <h2 className="text-lg font-bold text-gray-900 mb-1 flex items-center">
-                                <span className="h-6 w-6 rounded-full bg-blue-100 text-blue-900 flex items-center justify-center text-xs mr-2">3</span>
+                                <span className="h-6 w-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs mr-2">3</span>
                                 Review Lender's Insurance
                             </h2>
                             <p className="text-xs text-gray-400 mb-4 ml-8">Required before payment — Trust & Confirm policy</p>
 
                             {insuranceLoading ? (
-                                <div className="flex items-center justify-center py-12"><Loader2 className="animate-spin h-6 w-6 text-blue-600" /></div>
+                                <div className="flex items-center justify-center py-12"><Loader2 className="animate-spin h-6 w-6 text-primary" /></div>
                             ) : (
                                 <LenderInsuranceReview
                                     lenderInsurance={lenderInsurance}
@@ -516,7 +516,7 @@ function CheckoutContent() {
 
                             <div className="mt-6 flex justify-end">
                                 <Button
-                                    className="bg-blue-900 hover:bg-blue-800 text-white"
+                                    className="bg-primary hover:bg-primary/90 text-primary-foreground"
                                     onClick={proceedToCredentials}
                                     disabled={!insuranceApproved || insuranceLoading}
                                 >
@@ -530,7 +530,7 @@ function CheckoutContent() {
                     {step === 3.5 && (
                         <Card className="p-6 border-gray-200 shadow-sm">
                             <h2 className="text-lg font-bold text-gray-900 mb-1 flex items-center">
-                                <span className="h-6 w-6 rounded-full bg-blue-100 text-blue-900 flex items-center justify-center text-xs mr-2">4</span>
+                                <span className="h-6 w-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs mr-2">4</span>
                                 Worker Credentials &amp; Company
                             </h2>
                             <p className="text-xs text-gray-400 mb-5 ml-8">Review certifications and confirm the lending company before payment.</p>
@@ -565,12 +565,12 @@ function CheckoutContent() {
                                                         {certs.map((cert: any, idx: number) => (
                                                             <div key={idx} className="flex items-center justify-between py-1.5 border-b border-gray-50 last:border-0">
                                                                 <div className="flex items-center gap-2">
-                                                                    <ShieldCheck size={13} className="text-blue-500 shrink-0" />
+                                                                    <ShieldCheck size={13} className="text-primary shrink-0" />
                                                                     <span className="text-sm text-gray-800">{cert.name || cert.custom_name}</span>
                                                                 </div>
                                                                 {cert.document_url && (
                                                                     <a href={cert.document_url} target="_blank" rel="noopener noreferrer"
-                                                                        className="text-xs text-blue-600 hover:underline flex items-center gap-1">
+                                                                        className="text-xs text-primary hover:underline flex items-center gap-1">
                                                                         <ExternalLink size={11} /> View PDF
                                                                     </a>
                                                                 )}
@@ -583,14 +583,14 @@ function CheckoutContent() {
                                     );
                                 })}
 
-                                <div className="flex items-start gap-3 p-4 bg-blue-50 rounded-lg border border-blue-200">
+                                <div className="flex items-start gap-3 p-4 bg-primary/5 rounded-lg border border-primary/20">
                                     <Checkbox
                                         id="creds-ok"
                                         checked={credsApproved}
                                         onCheckedChange={v => setCredsApproved(v as boolean)}
                                         className="mt-0.5"
                                     />
-                                    <label htmlFor="creds-ok" className="text-sm text-blue-900 font-medium cursor-pointer leading-snug">
+                                    <label htmlFor="creds-ok" className="text-sm text-primary font-medium cursor-pointer leading-snug">
                                         I confirm I have reviewed the worker certifications and the lending company above.
                                     </label>
                                 </div>
@@ -598,7 +598,7 @@ function CheckoutContent() {
 
                             <div className="mt-6 flex justify-end">
                                 <Button
-                                    className="bg-blue-900 hover:bg-blue-800 text-white"
+                                    className="bg-primary hover:bg-primary/90 text-primary-foreground"
                                     onClick={proceedToPayment}
                                     disabled={!credsApproved}
                                 >
@@ -612,7 +612,7 @@ function CheckoutContent() {
                     {step === 4 && (
                         <Card className="p-6 border-gray-200 shadow-sm">
                             <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center">
-                                <span className="h-6 w-6 rounded-full bg-blue-100 text-blue-900 flex items-center justify-center text-xs mr-2">4</span>
+                                <span className="h-6 w-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs mr-2">4</span>
                                 Payment Method
                             </h2>
 
@@ -622,7 +622,7 @@ function CheckoutContent() {
 
                             {cardsLoading ? (
                                 <div className="flex items-center justify-center py-6">
-                                    <Loader2 className="animate-spin h-6 w-6 text-blue-600" />
+                                    <Loader2 className="animate-spin h-6 w-6 text-primary" />
                                 </div>
                             ) : (
                                 <div className="space-y-4">
@@ -637,14 +637,14 @@ function CheckoutContent() {
                                                     }}
                                                     className={`border rounded-lg p-4 cursor-pointer flex items-center gap-3 transition-colors ${
                                                         paymentMethodId === pm.id && !useNewCard 
-                                                            ? 'border-blue-600 bg-blue-50 ring-1 ring-blue-600' 
-                                                            : 'border-gray-200 hover:border-blue-300 bg-white'
+                                                            ? 'border-primary bg-primary/5 ring-1 ring-primary' 
+                                                            : 'border-gray-200 hover:border-primary/20 bg-white'
                                                     }`}
                                                 >
                                                     <div className={`h-4 w-4 rounded-full border flex items-center justify-center ${
-                                                        paymentMethodId === pm.id && !useNewCard ? 'border-blue-600' : 'border-gray-300'
+                                                        paymentMethodId === pm.id && !useNewCard ? 'border-primary' : 'border-gray-300'
                                                     }`}>
-                                                        {paymentMethodId === pm.id && !useNewCard && <div className="h-2 w-2 rounded-full bg-blue-600" />}
+                                                        {paymentMethodId === pm.id && !useNewCard && <div className="h-2 w-2 rounded-full bg-primary" />}
                                                     </div>
                                                     <div className="bg-gray-100 p-2 rounded-md border border-gray-200">
                                                         <CreditCard size={18} className="text-gray-600" />
@@ -662,14 +662,14 @@ function CheckoutContent() {
                                                 onClick={() => setUseNewCard(true)}
                                                 className={`border rounded-lg p-4 cursor-pointer flex items-center gap-3 transition-colors ${
                                                     useNewCard 
-                                                        ? 'border-blue-600 bg-blue-50 ring-1 ring-blue-600' 
-                                                        : 'border-gray-200 hover:border-blue-300 bg-white'
+                                                        ? 'border-primary bg-primary/5 ring-1 ring-primary' 
+                                                        : 'border-gray-200 hover:border-primary/20 bg-white'
                                                 }`}
                                             >
                                                 <div className={`h-4 w-4 rounded-full border flex items-center justify-center ${
-                                                    useNewCard ? 'border-blue-600' : 'border-gray-300'
+                                                    useNewCard ? 'border-primary' : 'border-gray-300'
                                                 }`}>
-                                                    {useNewCard && <div className="h-2 w-2 rounded-full bg-blue-600" />}
+                                                    {useNewCard && <div className="h-2 w-2 rounded-full bg-primary" />}
                                                 </div>
                                                 <div className="font-medium text-sm text-gray-900">Add a new payment method</div>
                                             </div>
@@ -706,7 +706,7 @@ function CheckoutContent() {
                                             I adhere to the Terms & Conditions
                                         </label>
                                         <p className="text-xs text-gray-500">
-                                            I agree to the <a href="#" className="underline text-blue-600 hover:text-blue-800">Master Service Agreement</a> and <a href="#" className="underline text-blue-600 hover:text-blue-800">Privacy Policy</a>
+                                            I agree to the <a href="#" className="underline text-primary hover:text-primary">Master Service Agreement</a> and <a href="#" className="underline text-primary hover:text-primary">Privacy Policy</a>
                                         </p>
                                     </div>
                                 </div>
@@ -748,7 +748,7 @@ function CheckoutContent() {
                             </div>
                             <div className="pt-3 mt-3 border-t border-gray-200 flex justify-between">
                                 <span className="font-bold text-gray-900 text-base">Total Est. Weekly</span>
-                                <span className="font-bold text-blue-900 text-xl">${totalWeeklyEst.toFixed(2)}</span>
+                                <span className="font-bold text-primary text-xl">${totalWeeklyEst.toFixed(2)}</span>
                             </div>
                         </div>
 
@@ -773,7 +773,7 @@ function CheckoutContent() {
                         {step === 4 && (
                             <>
                                 <Button
-                                    className="w-full mt-6 bg-blue-900 hover:bg-blue-800 h-12 text-lg text-white disabled:bg-gray-300 disabled:text-gray-500"
+                                    className="w-full mt-6 bg-primary hover:bg-primary/90 h-12 text-lg text-primary-foreground disabled:bg-gray-300 disabled:text-gray-500"
                                     onClick={handleConfirm}
                                     disabled={processing || !paymentMethodId || !agreedToTerms}
                                 >
