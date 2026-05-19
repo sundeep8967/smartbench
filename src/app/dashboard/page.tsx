@@ -338,31 +338,6 @@ export default async function DashboardPage() {
                         </CardContent>
                     </Card>
 
-                    {/* Quick Actions */}
-                    <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-6">
-                        <h3 className="font-bold text-gray-900 mb-4">Quick Actions</h3>
-                        <div className="space-y-3">
-                            <Link href="/dashboard/marketplace" className="block w-full">
-                                <Button className="w-full bg-primary hover:bg-primary/90 text-primary-foreground justify-start h-12 text-base font-medium shadow-sm">
-                                    <Search size={18} className="mr-3" />
-                                    Search Employees
-                                </Button>
-                            </Link>
-                            <Link href="/dashboard/projects" className="block w-full">
-                                <Button variant="outline" className="w-full justify-start h-12 text-base font-medium text-gray-700 border-gray-300 hover:bg-gray-50">
-                                    <Plus size={18} className="mr-3" />
-                                    Create Project
-                                </Button>
-                            </Link>
-                            <Link href="/dashboard/employees" className="block w-full">
-                                <Button variant="outline" className="w-full justify-start h-12 text-base font-medium text-gray-700 border-gray-300 hover:bg-gray-50">
-                                    <UserPlus size={18} className="mr-3" />
-                                    Add Employee
-                                </Button>
-                            </Link>
-                        </div>
-                    </div>
-
                     {/* Pro Tip */}
                     <div className="bg-gray-50 rounded-xl border border-gray-200 p-6">
                         <div className="flex items-center space-x-2 mb-3">
