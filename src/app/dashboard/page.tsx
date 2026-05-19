@@ -49,7 +49,6 @@ export default async function DashboardPage() {
     let totalBorrowerHours = 0;
     let totalLenderRevenue = 0;
     let totalBorrowerSpend = 0;
-    let weeklyChartData: { date: string, label: string, hours: number }[] = [];
 
     if (member) {
         const companyId = member.company_id;
@@ -143,20 +142,6 @@ export default async function DashboardPage() {
         totalLenderRevenue = (lTime.data || []).reduce((sum, e) => sum + (e.payout_amount || 0), 0);
         totalBorrowerSpend = (bTime.data || []).reduce((sum, e) => sum + ((e.payout_amount || 0) * 1.30), 0);
 
-        // Compute 7-day chart
-        const allEntries = [...(lTime.data || []), ...(bTime.data || [])];
-        weeklyChartData = Array.from({ length: 7 }).map((_, i) => {
-            const d = new Date();
-            d.setDate(d.getDate() - (6 - i));
-            const ymd = d.toISOString().split('T')[0];
-            const daily = allEntries.filter(e => e.clock_in && e.clock_in.startsWith(ymd));
-            return {
-                date: ymd,
-                label: d.toLocaleDateString('en-US', { weekday: 'short' }),
-                hours: calcHours(daily)
-            };
-        });
-
         // Format recent bookings
         recentBookings = (recentBookingsRes.data || []).map((b: any, i: number) => {
             const workerName = b.worker?.full_name || 'Unknown Employee';
@@ -191,8 +176,6 @@ export default async function DashboardPage() {
                 return "bg-gray-50 text-gray-700 border border-gray-100";
         }
     };
-
-    const maxChartHours = Math.max(...weeklyChartData.map(d => d.hours), 1);
 
     return (
         <div className="space-y-6">
@@ -280,34 +263,7 @@ export default async function DashboardPage() {
                         </Card>
                     </div>
 
-                    {/* Chart Card */}
-                    <Card noPadding={true} className="shadow-sm border-gray-200 overflow-hidden">
-                        <div className="p-6 border-b border-gray-100">
-                            <h3 className="font-semibold text-gray-900">Activity (Last 7 Days)</h3>
-                        </div>
-                        <CardContent className="p-6">
-                            <div className="h-48 flex items-end justify-between gap-2 px-2">
-                                {weeklyChartData.map((d, i) => {
-                                    const heightPct = Math.max((d.hours / maxChartHours) * 100, 2); // min 2% height for visibility
-                                    return (
-                                        <div key={i} className="flex flex-col items-center flex-1 group">
-                                            <div className="w-full relative flex justify-center group-hover:scale-y-105 transition-transform origin-bottom" style={{ height: '150px' }}>
-                                                {/* Tooltip */}
-                                                <div className="opacity-0 group-hover:opacity-100 absolute -top-10 bg-gray-900 text-white text-xs py-1 px-2 rounded whitespace-nowrap z-10 transition-opacity">
-                                                    {d.hours.toFixed(1)} hrs
-                                                </div>
-                                                <div
-                                                    className="w-full max-w-[40px] bg-primary/50 rounded-t-sm absolute bottom-0 transition-all duration-500 ease-out shadow-sm"
-                                                    style={{ height: `${heightPct}%` }}
-                                                ></div>
-                                            </div>
-                                            <span className="text-xs text-gray-400 mt-3 font-medium">{d.label}</span>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        </CardContent>
-                    </Card>
+
 
                     {/* Recent Bookings Table */}
                     <Card noPadding={true} className="shadow-sm border-gray-200">
