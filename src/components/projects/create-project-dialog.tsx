@@ -123,9 +123,6 @@ export function CreateProjectDialog({ onProjectCreated }: { onProjectCreated?: (
             >
                 <DialogHeader>
                     <DialogTitle>Create New Project</DialogTitle>
-                    <DialogDescription>
-                        Set up a new job site location.
-                    </DialogDescription>
                 </DialogHeader>
                 <form onSubmit={handleSubmit} className="space-y-4">
                     <div className="space-y-2">

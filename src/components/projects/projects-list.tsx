@@ -1,12 +1,12 @@
 "use client";
 
-import { useState, useMemo, useRef, useEffect, useTransition } from "react";
+import { useState, useMemo, useRef, useEffect, useTransition, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { MapPin, Clock, ArrowRight, Search, LayoutGrid, List, Download, Upload, Trash2, CheckSquare, Loader2, MoreVertical, MoreHorizontal, Pencil } from "lucide-react";
+import { MapPin, Clock, ArrowRight, Search, LayoutGrid, List, Download, Upload, Trash2, CheckSquare, Loader2, MoreVertical, MoreHorizontal, Pencil, ChevronLeft, ChevronRight } from "lucide-react";
 import { CreateProjectDialog } from "@/components/projects/create-project-dialog";
 import { EditProjectDialog } from "@/components/projects/edit-project-dialog";
 import { DeleteProjectButton } from "@/components/projects/delete-project-button";
@@ -33,6 +33,9 @@ function formatTime12hr(time: string): string {
     return `${h}:${mStr}${suffix}`;
 }
 
+const CARDS_PER_PAGE = 12;
+const ROWS_PER_PAGE = 15;
+
 export function ProjectsList({ projects }: { projects: Project[] }) {
     const [viewState, setViewState] = useState<"card" | "table">("card");
 
@@ -44,10 +47,12 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
     const setView = (v: "card" | "table") => {
         setViewState(v);
         localStorage.setItem("smartbench_projects_view", v);
+        setCurrentPage(1);
     };
 
     const view = viewState;
     const [searchTerm, setSearchTerm] = useState("");
+    const [currentPage, setCurrentPage] = useState(1);
     const [selectedProjects, setSelectedProjects] = useState<Set<string>>(new Set());
     const [selectionMode, setSelectionMode] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
@@ -69,6 +74,80 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
             );
         });
     }, [projects, searchTerm]);
+
+    // Reset to page 1 when search changes
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [searchTerm]);
+
+    const itemsPerPage = view === "card" ? CARDS_PER_PAGE : ROWS_PER_PAGE;
+    const totalPages = Math.max(1, Math.ceil(filteredProjects.length / itemsPerPage));
+    const paginatedProjects = useMemo(() => {
+        const start = (currentPage - 1) * itemsPerPage;
+        return filteredProjects.slice(start, start + itemsPerPage);
+    }, [filteredProjects, currentPage, itemsPerPage]);
+
+    const goToPage = useCallback((page: number) => {
+        setCurrentPage(Math.min(Math.max(1, page), totalPages));
+    }, [totalPages]);
+
+    // Pagination UI renderer — always visible
+    const PaginationControls = () => {
+        const pageRange: (number | "...")[] = [];
+        if (totalPages <= 7) {
+            for (let i = 1; i <= totalPages; i++) pageRange.push(i);
+        } else {
+            pageRange.push(1);
+            if (currentPage > 3) pageRange.push("...");
+            const start = Math.max(2, currentPage - 1);
+            const end = Math.min(totalPages - 1, currentPage + 1);
+            for (let i = start; i <= end; i++) pageRange.push(i);
+            if (currentPage < totalPages - 2) pageRange.push("...");
+            pageRange.push(totalPages);
+        }
+        return (
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+                <p className="text-sm text-gray-500">
+                    Showing {filteredProjects.length === 0 ? 0 : Math.min((currentPage - 1) * itemsPerPage + 1, filteredProjects.length)}–{Math.min(currentPage * itemsPerPage, filteredProjects.length)} of {filteredProjects.length} projects
+                </p>
+                <div className="flex items-center gap-1">
+                    <button
+                        onClick={() => goToPage(currentPage - 1)}
+                        disabled={currentPage === 1}
+                        className="p-1.5 rounded-md border border-gray-200 text-gray-500 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                        aria-label="Previous page"
+                    >
+                        <ChevronLeft className="h-4 w-4" />
+                    </button>
+                    {pageRange.map((p, i) =>
+                        p === "..." ? (
+                            <span key={`ellipsis-${i}`} className="px-2 text-gray-400 text-sm select-none">…</span>
+                        ) : (
+                            <button
+                                key={p}
+                                onClick={() => goToPage(p as number)}
+                                className={`min-w-[32px] h-8 px-2 rounded-md text-sm font-medium transition-colors border ${
+                                    currentPage === p
+                                        ? "bg-primary text-white border-primary shadow-sm"
+                                        : "border-gray-200 text-gray-600 hover:bg-gray-100"
+                                }`}
+                            >
+                                {p}
+                            </button>
+                        )
+                    )}
+                    <button
+                        onClick={() => goToPage(currentPage + 1)}
+                        disabled={currentPage === totalPages}
+                        className="p-1.5 rounded-md border border-gray-200 text-gray-500 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                        aria-label="Next page"
+                    >
+                        <ChevronRight className="h-4 w-4" />
+                    </button>
+                </div>
+            </div>
+        );
+    };
 
     useEffect(() => {
         // Auto-exit selection mode if no projects are selected
@@ -313,7 +392,7 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
             {view === "card" ? (
                 <div className="space-y-4">
                     <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }}>
-                        {filteredProjects.map((project) => {
+                        {paginatedProjects.map((project) => {
                             const [street, cityState] = formatAddress(project.address);
                             const isSelected = selectedProjects.has(project.id);
                             const isNavigatingThis = isPending && navigatingId === project.id;
@@ -411,10 +490,8 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                         })}
                     </div>
 
-                    <div className="px-2 flex items-center justify-between">
-                        <p className="text-sm text-gray-500">
-                            Showing {filteredProjects.length} of {projects.length} projects
-                        </p>
+                    <div className="px-2">
+                        <PaginationControls />
                     </div>
                 </div>
             ) : (
@@ -442,7 +519,7 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                                 </tr>
                             </thead>
                             <tbody>
-                                {filteredProjects.map((project) => {
+                                {paginatedProjects.map((project) => {
                                     const [street, cityState] = formatAddress(project.address);
                                     const isSelected = selectedProjects.has(project.id);
                                     const isNavigatingThis = isPending && navigatingId === project.id;
@@ -531,10 +608,8 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                         </table>
                     </div>
 
-                    <div className="border-t border-gray-100 p-4 flex items-center justify-between">
-                        <p className="text-sm text-gray-500">
-                            Showing {filteredProjects.length} of {projects.length} projects
-                        </p>
+                    <div className="border-t border-gray-100 p-4">
+                        <PaginationControls />
                     </div>
                 </div>
             )}
