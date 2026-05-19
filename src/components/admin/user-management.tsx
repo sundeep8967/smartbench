@@ -4,25 +4,50 @@ import { useState } from "react";
 import useSWR from "swr";
 import { fetcher } from "@/lib/swr-fetcher";
 import { createClient } from "@/lib/supabase/client";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Loader2, UserMinus, UserCheck, ShieldAlert, Shield, EyeOff, Eye, UserSquare } from "lucide-react";
+import { Loader2, UserMinus, UserCheck, EyeOff, Eye, UserSquare } from "lucide-react";
 import { useSWRConfig } from "swr";
+import { useToast } from "@/components/ui/use-toast";
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 
 export function UserManagement() {
     const { data, isLoading } = useSWR("/api/admin/users", fetcher);
     const { mutate } = useSWRConfig();
     const [updating, setUpdating] = useState<string | null>(null);
+    const { toast } = useToast();
+
+    // Dialog control states
+    const [impersonateTarget, setImpersonateTarget] = useState<{ id: string; name: string } | null>(null);
+    const [banTarget, setBanTarget] = useState<{ id: string; name: string; isBanned: boolean } | null>(null);
+    const [banReasonInput, setBanReasonInput] = useState("");
 
     const users = data?.users || [];
 
-    const handleBanToggle = async (userId: string, currentBanStatus: boolean) => {
-        setUpdating(userId);
-        const reason = currentBanStatus ? null : prompt("Reason for banning this user?");
-        if (!currentBanStatus && reason === null) {
-            setUpdating(null);
-            return; // Cancelled
+    const executeBanToggle = async () => {
+        if (!banTarget) return;
+        const { id: userId, isBanned } = banTarget;
+        
+        if (!isBanned && !banReasonInput.trim()) {
+            toast({
+                title: "Reason Required",
+                description: "Please enter a reason for banning this user.",
+                variant: "destructive"
+            });
+            return;
         }
+
+        setUpdating(userId);
+        const reason = isBanned ? null : banReasonInput.trim();
+        setBanTarget(null);
 
         try {
             const res = await fetch("/api/admin/users", {
@@ -31,13 +56,28 @@ export function UserManagement() {
                 body: JSON.stringify({
                     action: "ban",
                     userId,
-                    value: { isBanned: !currentBanStatus, reason }
+                    value: { isBanned: !isBanned, reason }
                 })
             });
             if (res.ok) {
                 mutate("/api/admin/users");
                 mutate("/api/admin/stats");
+                toast({
+                    title: isBanned ? "User Unbanned" : "User Banned",
+                    description: isBanned 
+                        ? "Successfully unbanned user." 
+                        : `Successfully banned user. Reason: ${reason}`,
+                });
+            } else {
+                const errData = await res.json().catch(() => ({}));
+                throw new Error(errData.error || "Failed to update ban status");
             }
+        } catch (e: any) {
+            toast({
+                title: "Error updating status",
+                description: e.message,
+                variant: "destructive"
+            });
         } finally {
             setUpdating(null);
         }
@@ -83,21 +123,19 @@ export function UserManagement() {
         }
     };
 
-    const handleImpersonate = async (userId: string, userName: string) => {
-        if (!confirm(`Are you sure you want to enter God Mode as ${userName || "this user"}?\n\nThis will log you out of your Admin session and log you in as them in READ-ONLY mode.`)) {
-            return;
-        }
-
+    const executeImpersonation = async () => {
+        if (!impersonateTarget) return;
+        const { id: userId } = impersonateTarget;
         setUpdating(userId);
+        setImpersonateTarget(null);
+        
         try {
-            // 1. Get current session token to pass as Authorization header
             const supabase = createClient();
             const { data: { session } } = await supabase.auth.getSession();
             if (!session?.access_token) {
                 throw new Error("No active session found. Please log in again.");
             }
 
-            // 2. Ask API to generate a magic link for target user
             const res = await fetch("/api/admin/impersonate", {
                 method: "POST",
                 headers: {
@@ -113,16 +151,23 @@ export function UserManagement() {
             }
             const data = await res.json();
 
-            // 3. Set Read-Only cookie instructing middleware to block writes
             document.cookie = `sb-impersonation-mode=true; path=/; max-age=1800; samesite=lax`;
             document.cookie = `sb-impersonation-target=${encodeURIComponent(data.targetName)}; path=/; max-age=1800; samesite=lax`;
 
-            // 4. Hard redirect to the action link which logs them in
+            toast({
+                title: "Entering God Mode",
+                description: "Logging in as " + data.targetName,
+            });
+
             window.location.href = data.actionLink;
 
         } catch (e: any) {
             console.error(e);
-            alert("Impersonation failed: " + e.message);
+            toast({
+                title: "Impersonation failed",
+                description: e.message,
+                variant: "destructive"
+            });
             setUpdating(null);
         }
     };
@@ -136,7 +181,8 @@ export function UserManagement() {
     }
 
     return (
-        <Card className="shadow-sm border-gray-100">
+        <>
+            <Card className="shadow-sm border-gray-100">
             <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center">
                 <h2 className="font-bold text-gray-900 text-lg">Platform Users</h2>
                 <span className="text-xs text-gray-500 font-medium bg-gray-100 px-2 py-1 rounded-md">{users.length} Total</span>
@@ -215,7 +261,7 @@ export function UserManagement() {
                                             size="sm"
                                             className="text-primary hover:text-primary hover:bg-primary/5"
                                             disabled={updating === u.id}
-                                            onClick={() => handleImpersonate(u.id, u.full_name)}
+                                            onClick={() => setImpersonateTarget({ id: u.id, name: u.full_name || u.email })}
                                             title="View platform as this user"
                                         >
                                             {updating === u.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <><UserSquare className="h-4 w-4 mr-1.5" /> View As</>}
@@ -237,7 +283,14 @@ export function UserManagement() {
                                             size="sm"
                                             className={u.is_banned ? "text-green-600 hover:text-green-700 hover:bg-green-50" : "text-red-600 hover:text-red-700 hover:bg-red-50"}
                                             disabled={updating === u.id}
-                                            onClick={() => handleBanToggle(u.id, u.is_banned)}
+                                            onClick={() => {
+                                                setBanTarget({
+                                                    id: u.id,
+                                                    name: u.full_name || u.email,
+                                                    isBanned: u.is_banned
+                                                });
+                                                setBanReasonInput("");
+                                            }}
                                         >
                                             {updating === u.id ? <Loader2 className="h-4 w-4 animate-spin" /> :
                                                 u.is_banned ? <><UserCheck className="h-4 w-4 mr-1.5" /> Unban</> :
@@ -257,5 +310,67 @@ export function UserManagement() {
                 </table>
             </div>
         </Card>
-    );
+
+        {/* Custom Dialog: Impersonation / God Mode confirmation */}
+        <Dialog open={impersonateTarget !== null} onOpenChange={(open) => !open && setImpersonateTarget(null)}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Enter God Mode?</DialogTitle>
+                    <DialogDescription>
+                        Are you sure you want to enter God Mode as <span className="font-semibold text-gray-900">{impersonateTarget?.name}</span>?
+                        <br /><br />
+                        This will log you out of your Admin session and log you in as them in <span className="font-semibold text-red-600">READ-ONLY</span> mode.
+                    </DialogDescription>
+                </DialogHeader>
+                <DialogFooter>
+                    <Button variant="outline" onClick={() => setImpersonateTarget(null)}>
+                        Cancel
+                    </Button>
+                    <Button onClick={executeImpersonation} className="bg-primary text-white">
+                        Confirm God Mode
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+
+        {/* Custom Dialog: Ban / Unban confirmation */}
+        <Dialog open={banTarget !== null} onOpenChange={(open) => !open && setBanTarget(null)}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>{banTarget?.isBanned ? "Unban User?" : "Ban User?"}</DialogTitle>
+                    <DialogDescription>
+                        {banTarget?.isBanned ? (
+                            <>Are you sure you want to restore access for <span className="font-semibold text-gray-900">{banTarget?.name}</span>?</>
+                        ) : (
+                            <>
+                                Please enter a reason for banning <span className="font-semibold text-gray-900">{banTarget?.name}</span>. This will restrict their access to the platform.
+                            </>
+                        )}
+                    </DialogDescription>
+                </DialogHeader>
+                {!banTarget?.isBanned && banTarget !== null && (
+                    <div className="py-2">
+                        <Input
+                            placeholder="Reason for banning"
+                            value={banReasonInput}
+                            onChange={(e) => setBanReasonInput(e.target.value)}
+                            className="w-full"
+                        />
+                    </div>
+                )}
+                <DialogFooter>
+                    <Button variant="outline" onClick={() => setBanTarget(null)}>
+                        Cancel
+                    </Button>
+                    <Button
+                        onClick={executeBanToggle}
+                        className={banTarget?.isBanned ? "bg-green-600 hover:bg-green-700 text-white" : "bg-red-600 hover:bg-red-700 text-white"}
+                    >
+                        {banTarget?.isBanned ? "Unban User" : "Ban User"}
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    </>
+);
 }
