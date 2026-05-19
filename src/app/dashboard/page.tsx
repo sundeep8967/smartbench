@@ -7,10 +7,6 @@ import {
     Calendar,
     Wallet,
     ClipboardCheck,
-    Search,
-    Plus,
-    UserPlus,
-    Lightbulb,
 } from "lucide-react";
 
 interface Booking {
@@ -338,16 +334,6 @@ export default async function DashboardPage() {
                         </CardContent>
                     </Card>
 
-                    {/* Pro Tip */}
-                    <div className="bg-gray-50 rounded-xl border border-gray-200 p-6">
-                        <div className="flex items-center space-x-2 mb-3">
-                            <Lightbulb size={18} className="text-orange-500 fill-orange-500" />
-                            <span className="font-bold text-gray-900">Pro Tip</span>
-                        </div>
-                        <p className="text-sm text-gray-600 leading-relaxed">
-                            Need to verify employees quickly? Use the bulk action tool in the Verification tab to process multiple profiles at once.
-                        </p>
-                    </div>
                 </div>
             </div>
         </div>
