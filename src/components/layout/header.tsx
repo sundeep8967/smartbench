@@ -112,7 +112,7 @@ export function Header() {
               {pathname.match(/^\/dashboard\/projects\/[a-zA-Z0-9-]+$/) && (
                 <>
                   <ChevronRight className="h-4 w-4 mx-1 text-gray-400 shrink-0" />
-                  <span className="text-gray-600 font-medium truncate">{workerName}</span>
+                  <span className="text-gray-600 font-medium truncate">Details</span>
                 </>
               )}
               {pathname.match(/^\/dashboard\/employee\/[a-zA-Z0-9-]+$/) && (
