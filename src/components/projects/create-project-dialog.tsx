@@ -201,42 +201,7 @@ export function CreateProjectDialog({ onProjectCreated }: { onProjectCreated?: (
                                 />
                             </div>
 
-                            {formData.city !== "" && formData.state !== "" && (
-                                <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-                                    <div className="space-y-1">
-                                        <Label className="text-xs text-muted-foreground">City</Label>
-                                        <Input
-                                            value={formData.city}
-                                            onChange={(e) => handleChange('city', e.target.value)}
-                                            className="h-8 text-sm"
-                                        />
-                                    </div>
-                                    <div className="space-y-1">
-                                        <Label className="text-xs text-muted-foreground">State</Label>
-                                        <Input
-                                            value={formData.state}
-                                            onChange={(e) => handleChange('state', e.target.value)}
-                                            className="h-8 text-sm"
-                                        />
-                                    </div>
-                                    <div className="space-y-1">
-                                        <Label className="text-xs text-muted-foreground">Zip Code</Label>
-                                        <Input
-                                            value={formData.zip}
-                                            onChange={(e) => handleChange('zip', e.target.value)}
-                                            className="h-8 text-sm"
-                                        />
-                                    </div>
-                                    <div className="space-y-1">
-                                        <Label className="text-xs text-muted-foreground">Timezone</Label>
-                                        <Input
-                                            value={formData.timezone}
-                                            disabled
-                                            className="h-8 text-sm bg-gray-50"
-                                        />
-                                    </div>
-                                </div>
-                            )}
+
                         </div>
                     )}
 
