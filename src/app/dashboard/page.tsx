@@ -204,7 +204,7 @@ export default async function DashboardPage() {
                     {/* Stats Cards */}
                     <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))' }}>
                         {/* Active Bookings */}
-                        <Card className="shadow-sm border-gray-200">
+                        <Card noPadding={true} className="shadow-sm border-gray-200">
                             <CardContent className="pt-6">
                                 <div className="flex flex-col h-full justify-between">
                                     <div className="h-10 w-10 bg-primary/5 text-primary rounded-lg flex items-center justify-center mb-4">
@@ -219,7 +219,7 @@ export default async function DashboardPage() {
                         </Card>
 
                         {/* Pending Verifications */}
-                        <Card className="shadow-sm border-gray-200">
+                        <Card noPadding={true} className="shadow-sm border-gray-200">
                             <CardContent className="pt-6">
                                 <div className="flex flex-col h-full justify-between">
                                     <div className="h-10 w-10 bg-orange-50 text-orange-600 rounded-lg flex items-center justify-center mb-4">
@@ -234,7 +234,7 @@ export default async function DashboardPage() {
                         </Card>
 
                         {/* Total Hours */}
-                        <Card className="shadow-sm border-gray-200">
+                        <Card noPadding={true} className="shadow-sm border-gray-200">
                             <CardContent className="pt-6">
                                 <div className="flex flex-col h-full justify-between">
                                     <div className="h-10 w-10 bg-indigo-50 text-indigo-600 rounded-lg flex items-center justify-center mb-4">
@@ -249,7 +249,7 @@ export default async function DashboardPage() {
                         </Card>
 
                         {/* Revenue / Spend */}
-                        <Card className="shadow-sm border-gray-200">
+                        <Card noPadding={true} className="shadow-sm border-gray-200">
                             <CardContent className="pt-6">
                                 <div className="flex flex-col h-full justify-between">
                                     <div className="h-10 w-10 bg-emerald-50 text-emerald-600 rounded-lg flex items-center justify-center mb-4">
@@ -281,7 +281,7 @@ export default async function DashboardPage() {
                     </div>
 
                     {/* Chart Card */}
-                    <Card className="shadow-sm border-gray-200 overflow-hidden">
+                    <Card noPadding={true} className="shadow-sm border-gray-200 overflow-hidden">
                         <div className="p-6 border-b border-gray-100">
                             <h3 className="font-semibold text-gray-900">Activity (Last 7 Days)</h3>
                         </div>
@@ -310,7 +310,7 @@ export default async function DashboardPage() {
                     </Card>
 
                     {/* Recent Bookings Table */}
-                    <Card className="shadow-sm border-gray-200">
+                    <Card noPadding={true} className="shadow-sm border-gray-200">
                         <div className="p-6 border-b border-gray-100 flex items-center justify-between">
                             <h3 className="font-semibold text-gray-900">Recent Bookings</h3>
                             <Link href="/dashboard/bookings" className="text-sm text-primary hover:text-primary font-medium">
@@ -370,7 +370,7 @@ export default async function DashboardPage() {
                 {/* Right Sidebar (1/3) */}
                 <div className="space-y-6">
                     {/* Financial Balance */}
-                    <Card className="shadow-sm border-gray-200 bg-white">
+                    <Card noPadding={true} className="shadow-sm border-gray-200 bg-white">
                         <CardContent className="pt-6">
                             <div className="h-10 w-10 bg-green-50 text-green-600 rounded-lg flex items-center justify-center mb-4">
                                 <Wallet size={20} />
@@ -386,19 +386,19 @@ export default async function DashboardPage() {
                     <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-6">
                         <h3 className="font-bold text-gray-900 mb-4">Quick Actions</h3>
                         <div className="space-y-3">
-                            <Link href="/dashboard/marketplace">
+                            <Link href="/dashboard/marketplace" className="block w-full">
                                 <Button className="w-full bg-primary hover:bg-primary/90 text-primary-foreground justify-start h-12 text-base font-medium shadow-sm">
                                     <Search size={18} className="mr-3" />
                                     Search Employees
                                 </Button>
                             </Link>
-                            <Link href="/dashboard/projects">
+                            <Link href="/dashboard/projects" className="block w-full">
                                 <Button variant="outline" className="w-full justify-start h-12 text-base font-medium text-gray-700 border-gray-300 hover:bg-gray-50">
                                     <Plus size={18} className="mr-3" />
                                     Create Project
                                 </Button>
                             </Link>
-                            <Link href="/dashboard/employees">
+                            <Link href="/dashboard/employees" className="block w-full">
                                 <Button variant="outline" className="w-full justify-start h-12 text-base font-medium text-gray-700 border-gray-300 hover:bg-gray-50">
                                     <UserPlus size={18} className="mr-3" />
                                     Add Employee
