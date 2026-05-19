@@ -329,7 +329,7 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                                     className="group outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xl relative block animate-in fade-in zoom-in-95 duration-300"
                                     style={{ animationFillMode: 'both', animationDelay: `${Math.min(filteredProjects.indexOf(project) * 50, 500)}ms` }}
                                 >
-                                    <Card className={`h-full transition-all duration-300 ease-out hover:-translate-y-1 hover:shadow-lg cursor-pointer flex flex-col relative overflow-hidden ${isSelected ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-gray-200 hover:border-primary/50'} ${isNavigatingThis ? 'opacity-80' : ''}`}>
+                                    <Card noPadding={true} className={`h-full transition-all duration-300 ease-out hover:-translate-y-1 hover:shadow-lg cursor-pointer flex flex-col relative overflow-hidden ${isSelected ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-gray-200 hover:border-primary/50'} ${isNavigatingThis ? 'opacity-80' : ''}`}>
                                         {isNavigatingThis && (
                                             <div className="absolute inset-0 bg-white/50 backdrop-blur-[1px] z-20 flex items-center justify-center">
                                                 <Loader2 className="h-6 w-6 text-primary animate-spin" />
@@ -359,7 +359,7 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                                         </div>
                                         {/* Selection Checkbox */}
                                         {selectionMode && (
-                                            <div className="absolute top-3 left-3 z-10 animate-in zoom-in spin-in-12 duration-200">
+                                            <div className="absolute top-4 left-4 z-10 animate-in zoom-in spin-in-12 duration-200">
                                                 <input
                                                     type="checkbox"
                                                     checked={isSelected}
@@ -368,7 +368,7 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                                                 />
                                             </div>
                                         )}
-                                        <div className={`p-3 pb-2 ${selectionMode ? 'pl-9' : ''} pr-9 flex-grow`}>
+                                        <div className={`p-4 pb-2 ${selectionMode ? 'pl-10' : ''} pr-10 flex-grow`}>
                                             <h3 className="text-[15px] font-bold text-gray-900 group-hover:text-primary transition-colors truncate mb-1">
                                                 {project.name}
                                             </h3>
@@ -386,7 +386,7 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                                             </p>
                                         </div>
 
-                                        <div className="px-3 pb-2.5 mt-auto flex flex-wrap gap-1.5">
+                                        <div className="px-4 pb-2.5 mt-auto flex flex-wrap gap-1.5">
                                             {project.daily_start_time && (
                                                 <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[11px] font-medium bg-primary/5 text-primary border border-primary/20">
                                                     <Clock className="h-3 w-3 mr-1" />
@@ -400,7 +400,7 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                                             )}
                                         </div>
 
-                                        <div className="px-3 pb-3 pt-1 mt-auto">
+                                        <div className="px-4 pb-4 pt-1 mt-auto">
                                             <Button variant="outline" className="w-full flex items-center justify-center font-medium transition-all duration-300 ease-out group-hover:bg-primary/5 group-hover:text-primary group-hover:border-primary/20">
                                                 View Details <ArrowRight className="ml-2 h-4 w-4 transition-transform duration-300 ease-out group-hover:translate-x-1" />
                                             </Button>
