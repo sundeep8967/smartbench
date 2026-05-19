@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Loader2, UserMinus, UserCheck, EyeOff, Eye, UserSquare } from "lucide-react";
+import { setImpersonationSession } from "@/components/dashboard/impersonation-banner";
 import { useSWRConfig } from "swr";
 import { useToast } from "@/components/ui/use-toast";
 import {
@@ -26,7 +27,7 @@ export function UserManagement() {
     const { toast } = useToast();
 
     // Dialog control states
-    const [impersonateTarget, setImpersonateTarget] = useState<{ id: string; name: string } | null>(null);
+    const [impersonateTarget, setImpersonateTarget] = useState<{ id: string; name: string; email?: string; avatar_url?: string | null } | null>(null);
     const [banTarget, setBanTarget] = useState<{ id: string; name: string; isBanned: boolean } | null>(null);
     const [banReasonInput, setBanReasonInput] = useState("");
 
@@ -125,10 +126,10 @@ export function UserManagement() {
 
     const executeImpersonation = async () => {
         if (!impersonateTarget) return;
-        const { id: userId } = impersonateTarget;
-        setUpdating(userId);
+        const target = impersonateTarget;
+        setUpdating(target.id);
         setImpersonateTarget(null);
-        
+
         try {
             const supabase = createClient();
             const { data: { session } } = await supabase.auth.getSession();
@@ -136,13 +137,14 @@ export function UserManagement() {
                 throw new Error("No active session found. Please log in again.");
             }
 
+            // 1. Get the hashed token from our secure API
             const res = await fetch("/api/admin/impersonate", {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
                     "Authorization": `Bearer ${session.access_token}`,
                 },
-                body: JSON.stringify({ targetUserId: userId }),
+                body: JSON.stringify({ targetUserId: target.id }),
             });
 
             if (!res.ok) {
@@ -151,15 +153,24 @@ export function UserManagement() {
             }
             const data = await res.json();
 
-            document.cookie = `sb-impersonation-mode=true; path=/; max-age=1800; samesite=lax`;
-            document.cookie = `sb-impersonation-target=${encodeURIComponent(data.targetName)}; path=/; max-age=1800; samesite=lax`;
-
-            toast({
-                title: "Entering God Mode",
-                description: "Logging in as " + data.targetName,
+            // 2. Mark impersonation so the banner shows across the whole dashboard
+            setImpersonationSession({
+                name: target.name,
+                email: target.email || "",
+                avatar_url: target.avatar_url ?? null,
             });
 
-            window.location.href = data.actionLink;
+            // 3. Verify the OTP token directly in the browser — writes the new session
+            //    into document.cookie without any redirect needed
+            const { error: otpError } = await supabase.auth.verifyOtp({
+                token_hash: data.hashedToken,
+                type: "magiclink",
+            });
+
+            if (otpError) throw new Error(otpError.message);
+
+            // 4. Hard navigation so Next.js server reads the new cookies
+            window.location.replace("/dashboard");
 
         } catch (e: any) {
             console.error(e);
@@ -261,7 +272,7 @@ export function UserManagement() {
                                             size="sm"
                                             className="text-primary hover:text-primary hover:bg-primary/5"
                                             disabled={updating === u.id}
-                                            onClick={() => setImpersonateTarget({ id: u.id, name: u.full_name || u.email })}
+                                            onClick={() => setImpersonateTarget({ id: u.id, name: u.full_name || u.email, email: u.email, avatar_url: u.avatar_url ?? null })}
                                             title="View platform as this user"
                                         >
                                             {updating === u.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <><UserSquare className="h-4 w-4 mr-1.5" /> View As</>}
