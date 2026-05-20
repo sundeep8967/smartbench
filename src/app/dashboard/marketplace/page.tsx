@@ -168,7 +168,7 @@ export default function MarketplacePage() {
 
     // UI state
     const [view, setView] = useState<"card" | "table">("card");
-    const [activeTab, setActiveTab] = useState<"search" | "saved">("search");
+    const [activeTab, setActiveTab] = useState<"search" | "saved_workers" | "saved">("search");
     const [selectedWorker, setSelectedWorker] = useState<WorkerData | null>(null);
     const [reviewTarget, setReviewTarget] = useState<WorkerData | null>(null);
     const [addingToCart, setAddingToCart] = useState<string | null>(null);
@@ -252,10 +252,23 @@ export default function MarketplacePage() {
     const { data: projectsData } = useSWR(
         companyId ? `/api/projects/list?companyId=${companyId}` : null, fetcher
     );
+    const { data: favoritesData } = useSWR(
+        user?.id ? "/api/marketplace/favorites" : null, fetcher
+    );
+
+    useEffect(() => {
+        if (favoritesData?.favorites) {
+            setFavorites(new Set(favoritesData.favorites));
+        }
+    }, [favoritesData]);
 
     const workers: WorkerData[] = searchData?.workers || [];
     const savedSearches: SavedSearch[] = savedSearchesData || [];
     const companyProjects: any[] = projectsData || [];
+
+    const displayedWorkers = activeTab === "saved_workers" 
+        ? workers.filter(w => favorites.has(w.user_id)) 
+        : workers;
 
     // Cascading catalog
     const allTrades = catalogData?.trades?.filter((t: any) => t.is_active) || [];
@@ -271,8 +284,10 @@ export default function MarketplacePage() {
         : allSpecialties.filter((s: any) => selectedRoleIds.includes(s.role_id));
 
     // Favorites toggle
-    const toggleFavorite = useCallback(async (workerId: string, e: React.MouseEvent) => {
-        e.stopPropagation();
+    const toggleFavorite = useCallback(async (workerId: string, e?: React.MouseEvent | Event) => {
+        if (e && typeof e.stopPropagation === 'function') {
+            e.stopPropagation();
+        }
         const isFav = favorites.has(workerId);
         setFavorites(prev => {
             const next = new Set(prev);
@@ -853,6 +868,7 @@ export default function MarketplacePage() {
             <div className="flex border-b border-gray-200 gap-6">
                 {[
                     { id: "search", label: "Find Professionals", icon: <Search size={14} /> },
+                    { id: "saved_workers", label: "Saved Professionals", icon: <Heart size={14} /> },
                     { id: "saved", label: "Saved Searches", icon: <Bookmark size={14} /> },
                 ].map(tab => (
                     <button key={tab.id}
@@ -864,7 +880,7 @@ export default function MarketplacePage() {
                 ))}
             </div>
 
-            {activeTab === "search" ? (
+            {activeTab === "search" || activeTab === "saved_workers" ? (
                 <div className="mt-4">
                     {/* ── Results Area ── */}
                     <div className="flex-1 min-w-0">
@@ -877,7 +893,7 @@ export default function MarketplacePage() {
                                     </h2>
                                 ) : (
                                     <h2 className="text-[22px] font-bold text-primary tracking-tight">
-                                        Available Talent <span className="text-[17px] font-medium text-gray-500 ml-1 tracking-normal">({workers.length} results)</span>
+                                        {activeTab === "saved_workers" ? "Saved Professionals" : "Available Talent"} <span className="text-[17px] font-medium text-gray-500 ml-1 tracking-normal">({displayedWorkers.length} results)</span>
                                     </h2>
                                 )}
                             </div>
@@ -967,18 +983,22 @@ export default function MarketplacePage() {
                         )}
 
                         {/* ── Empty ── */}
-                        {!isLoading && workers.length === 0 && (
+                        {!isLoading && displayedWorkers.length === 0 && (
                             <div className="text-center py-16 bg-gray-50 rounded-xl border border-dashed border-gray-200">
                                 <Users className="mx-auto h-12 w-12 text-gray-300 mb-4" />
-                                <p className="text-gray-600 font-medium mb-1">No workers found</p>
-                                <p className="text-gray-400 text-sm">Try adjusting your search filters.</p>
+                                <p className="text-gray-600 font-medium mb-1">
+                                    {activeTab === "saved_workers" ? "No saved professionals found" : "No workers found"}
+                                </p>
+                                <p className="text-gray-400 text-sm">
+                                    {activeTab === "saved_workers" ? "Try adjusting your filters or saving a professional first." : "Try adjusting your search filters."}
+                                </p>
                             </div>
                         )}
 
                         {/* ── Card View ── */}
-                        {!isLoading && workers.length > 0 && (view === "card" || typeof window !== 'undefined' && window.innerWidth < 1024) && (
+                        {!isLoading && displayedWorkers.length > 0 && (view === "card" || typeof window !== 'undefined' && window.innerWidth < 1024) && (
                             <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
-                                {workers.map(worker => (
+                                {displayedWorkers.map(worker => (
                                     <WorkerCard
                                         key={worker.user_id}
                                         worker={worker}
@@ -996,7 +1016,7 @@ export default function MarketplacePage() {
                         )}
 
                         {/* ── Table View ── */}
-                        {!isLoading && workers.length > 0 && view === "table" && (
+                        {!isLoading && displayedWorkers.length > 0 && view === "table" && (
                             <Card className="border-gray-200 shadow-sm p-5">
                                 <div className="overflow-x-auto rounded-xl border border-gray-100 overflow-hidden">
                                     <table className="w-full text-left text-sm">
@@ -1012,7 +1032,7 @@ export default function MarketplacePage() {
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-gray-100 bg-white">
-                                            {workers.map(worker => (
+                                            {displayedWorkers.map(worker => (
                                                 <tr key={worker.user_id}
                                                     className="hover:bg-blue-50/30 cursor-pointer transition-colors"
                                                     onClick={() => router.push(`/dashboard/marketplace/worker/${worker.user_id}`)}>
@@ -1137,7 +1157,7 @@ function WorkerCard({ worker, isFav, isInCart, isAdding, onOpen, onFavorite, onD
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
                         <DropdownMenuItem onSelect={(e) => { e.preventDefault(); onFavorite(e as any); }} className="cursor-pointer">
-                            <Heart className={`mr-2 h-4 w-4 ${isFav ? 'fill-red-500 text-red-500' : ''}`} /> {isFav ? "Unfavorite" : "Favorite"}
+                            <Heart className={`mr-2 h-4 w-4 ${isFav ? 'fill-red-500 text-red-500' : ''}`} /> {isFav ? "Unsave" : "Save"}
                         </DropdownMenuItem>
                         <DropdownMenuItem onSelect={(e) => { e.preventDefault(); onDm(e as any); }} className="cursor-pointer">
                             <MessageSquare className="mr-2 h-4 w-4" /> Message
