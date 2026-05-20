@@ -1,7 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
-import { sendWorkerInvite } from "@/lib/services/mail";
+import { sendWorkerInvite, sendInviteCancelledEmail } from "@/lib/services/mail";
 
 export async function deleteEmployeeAction(userId: string) {
     try {
@@ -104,7 +104,7 @@ export async function deleteInviteAction(inviteId: string) {
         // get the invite
         const { data: invite } = await supabase
             .from('company_invitations')
-            .select('company_id')
+            .select('company_id, email')
             .eq('id', inviteId)
             .single();
             
@@ -113,7 +113,7 @@ export async function deleteInviteAction(inviteId: string) {
         // Verify company relation and admin role
         const { data: member } = await supabase
             .from('company_members')
-            .select('company_id, roles')
+            .select('company_id, roles, companies(name)')
             .eq('user_id', user.id)
             .eq('company_id', invite.company_id)
             .eq('status', 'Active')
@@ -133,6 +133,15 @@ export async function deleteInviteAction(inviteId: string) {
             .eq('id', inviteId);
 
         if (error) throw new Error(error.message);
+
+        // Send cancellation email
+        const companyData = Array.isArray(member.companies) ? member.companies[0] : member.companies;
+        const companyName = (companyData as any)?.name || 'SmartBench';
+        await sendInviteCancelledEmail(
+            invite.email,
+            companyName,
+            user.user_metadata?.full_name || 'An Admin'
+        );
 
         return { success: true };
     } catch (error: any) {
