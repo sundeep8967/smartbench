@@ -154,6 +154,11 @@ export default function BookingsPage() {
 
     const bookings: any[] = data || [];
 
+    const pendingLendingCount = useMemo(
+        () => bookings.filter(b => b.is_lender && b.status === 'Pending').length,
+        [bookings]
+    );
+
     const filteredBookings = useMemo(() => {
         return bookings.filter((b) => {
             const matchesTab = activeTab === "lending" ? b.is_lender : !b.is_lender;
@@ -360,13 +365,18 @@ export default function BookingsPage() {
                     </button>
                     <button
                         onClick={() => setActiveTab("lending")}
-                        className={`whitespace-nowrap pb-4 px-1 border-b-2 font-medium text-sm transition-colors ${
+                        className={`whitespace-nowrap pb-4 px-1 border-b-2 font-medium text-sm transition-colors flex items-center gap-2 ${
                             activeTab === "lending"
                                 ? "border-primary text-primary"
                                 : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
                         }`}
                     >
                         My Lending (Lending)
+                        {pendingLendingCount > 0 && (
+                            <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold bg-orange-500 text-white leading-none">
+                                {pendingLendingCount}
+                            </span>
+                        )}
                     </button>
                 </nav>
             </div>

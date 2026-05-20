@@ -166,7 +166,7 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                 expiration_date: finalExpirationDate,
                 document_url: publicUrl,
                 is_active: true,
-                is_self_certified_by_lender: true,
+                is_self_certified_by_lender: (selectedType === "Workers_Compensation" && isWcExempt) ? selfCertified : false,
             });
 
             if (error) {

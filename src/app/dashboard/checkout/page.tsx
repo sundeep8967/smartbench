@@ -105,9 +105,20 @@ function LenderInsuranceReview({
                                         </div>
 
                                         {isSelfCertified ? (
-                                            <p className="text-xs text-gray-500 pl-5">
-                                                This company has self-attested that they qualify for a Workers' Compensation exemption in their state.
-                                            </p>
+                                            <div className="pl-5 space-y-1">
+                                                <p className="text-xs text-gray-500">
+                                                    This company has self-attested that they qualify for a {
+                                                        policy.insurance_type === 'General_Liability'
+                                                            ? 'General Liability'
+                                                            : policy.insurance_type === 'Workers_Compensation'
+                                                            ? "Workers' Compensation"
+                                                            : policy.insurance_type
+                                                    } exemption in their state.
+                                                </p>
+                                                <p className="text-[11px] text-gray-400 font-medium italic">
+                                                    ℹ️ Exemption declared — no document upload required.
+                                                </p>
+                                            </div>
                                         ) : (
                                             <div className="pl-5 space-y-1">
                                                 <p className="text-xs text-gray-500">
@@ -154,7 +165,7 @@ function LenderInsuranceReview({
 function CheckoutContent() {
     const router = useRouter();
     const { toast } = useToast();
-    const [step, setStep] = useState(1); // 1=Details, 2=Terms, 3=Insurance, 3.5=Credentials, 4=Payment, 5=Success
+    const [step, setStep] = useState(1); // 1=Details, 2=Terms, 3=Insurance, 4=Credentials, 5=Payment, 6=Success
     const [loading, setLoading] = useState(true);
     const [processing, setProcessing] = useState(false);
     const [cartItems, setCartItems] = useState<CartItem[]>([]);
@@ -226,7 +237,7 @@ function CheckoutContent() {
                 }
 
                 if (data.length > 0) {
-                    fetchProjects((data[0] as any).borrower_company_id);
+                    await fetchProjects((data[0] as any).borrower_company_id);
                 }
             }
         } catch (error) {
@@ -267,6 +278,7 @@ function CheckoutContent() {
 
     // Step navigation with validation
     const proceedToInsuranceReview = () => {
+        setCheckoutError(null);
         if (!selectedProjectId) {
             toast({ title: "Project Required", description: "Please select a project to proceed.", variant: "destructive" });
             return;
@@ -276,19 +288,21 @@ function CheckoutContent() {
     };
 
     const proceedToCredentials = () => {
+        setCheckoutError(null);
         if (!insuranceApproved) {
             toast({ title: "Approval Required", description: "You must review and approve the Lender's insurance before proceeding.", variant: "destructive" });
             return;
         }
-        setStep(3.5);
+        setStep(4);
     };
 
     const proceedToPayment = () => {
+        setCheckoutError(null);
         if (!credsApproved) {
             toast({ title: "Approval Required", description: "You must review and acknowledge worker credentials before proceeding.", variant: "destructive" });
             return;
         }
-        setStep(4);
+        setStep(5);
     };
 
     const handleConfirm = async () => {
@@ -318,7 +332,7 @@ function CheckoutContent() {
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || "Checkout failed");
 
-            setStep(5);
+            setStep(6);
         } catch (error: any) {
             setCheckoutError(error.message);
         } finally {
@@ -337,8 +351,8 @@ function CheckoutContent() {
         return sum + (item.hourly_rate * 0.30 * diffDays * 8);
     }, 0);
 
-    // ── Step 5: Success ──
-    if (step === 5) {
+    // ── Step 6: Success ──
+    if (step === 6) {
         return (
             <div className="max-w-2xl mx-auto text-center space-y-6 pt-12">
                 <div className="h-20 w-20 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-6">
@@ -373,16 +387,17 @@ function CheckoutContent() {
         { num: 1, label: "Project" },
         { num: 2, label: "Terms" },
         { num: 3, label: "Insurance" },
-        { num: 3.5, label: "Credentials" },
-        { num: 4, label: "Payment" },
+        { num: 4, label: "Credentials" },
+        { num: 5, label: "Payment" },
     ];
 
     return (
         <div className="max-w-4xl mx-auto space-y-6">
             <button 
                 onClick={() => {
-                    if (step === 4) setStep(3.5);
-                    else if (step === 3.5) setStep(3);
+                    setCheckoutError(null);
+                    if (step === 5) setStep(4);
+                    else if (step === 4) setStep(3);
                     else if (step > 1) setStep(step - 1);
                     else router.back();
                 }} 
@@ -526,8 +541,8 @@ function CheckoutContent() {
                         </Card>
                     )}
 
-                    {/* ── STEP 3.5: Worker Credentials ── */}
-                    {step === 3.5 && (
+                    {/* ── STEP 4: Worker Credentials ── */}
+                    {step === 4 && (
                         <Card className="p-6 border-gray-200 shadow-sm">
                             <h2 className="text-lg font-bold text-gray-900 mb-1 flex items-center">
                                 <span className="h-6 w-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs mr-2">4</span>
@@ -608,11 +623,11 @@ function CheckoutContent() {
                         </Card>
                     )}
 
-                    {/* ── STEP 4: Payment ── */}
-                    {step === 4 && (
+                    {/* ── STEP 5: Payment ── */}
+                    {step === 5 && (
                         <Card className="p-6 border-gray-200 shadow-sm">
                             <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center">
-                                <span className="h-6 w-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs mr-2">4</span>
+                                <span className="h-6 w-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs mr-2">5</span>
                                 Payment Method
                             </h2>
 
@@ -720,21 +735,28 @@ function CheckoutContent() {
                     <Card className="p-6 border-gray-200 shadow-md bg-gray-50 sticky top-6">
                         <h3 className="font-bold text-gray-900 mb-4">Order Summary</h3>
                         <div className="space-y-4 mb-6 pb-6 border-b border-gray-200 max-h-60 overflow-y-auto">
-                            {cartItems.map(item => (
-                                <div key={item.id} className="flex items-center gap-3">
-                                    <div className="h-8 w-8 rounded-full bg-gray-900 text-white flex items-center justify-center font-bold text-xs border border-white shadow-sm shrink-0">
-                                        {(item as any).employee_user?.full_name?.charAt(0) || 'E'}
+                            {cartItems.map(item => {
+                                const fullName = (item as any).employee_user?.full_name || 'Employee';
+                                const parts = fullName.split(' ');
+                                const maskedName = parts[0] + (parts[1] ? ` ${parts[1][0]}.` : '');
+                                const displayName = step >= 4 ? fullName : maskedName;
+
+                                return (
+                                    <div key={item.id} className="flex items-center gap-3">
+                                        <div className="h-8 w-8 rounded-full bg-gray-900 text-white flex items-center justify-center font-bold text-xs border border-white shadow-sm shrink-0">
+                                            {fullName.charAt(0) || 'E'}
+                                        </div>
+                                        <div className="flex-grow">
+                                            <h4 className="font-bold text-gray-900 text-sm">{displayName}</h4>
+                                            <p className="text-xs text-gray-500">{(item as any).employee_profile?.trade || 'General Labor'}</p>
+                                        </div>
+                                        <div className="text-right">
+                                            <p className="text-sm font-medium text-gray-900">${(item.hourly_rate * 1.30).toFixed(2)}/hr</p>
+                                            <p className="text-[10px] text-gray-400 font-medium">All-inclusive</p>
+                                        </div>
                                     </div>
-                                    <div className="flex-grow">
-                                        <h4 className="font-bold text-gray-900 text-sm">{(item as any).employee_user?.full_name || 'Employee'}</h4>
-                                        <p className="text-xs text-gray-500">{(item as any).employee_profile?.trade || 'General Labor'}</p>
-                                    </div>
-                                    <div className="text-right">
-                                        <p className="text-sm font-medium text-gray-900">${(item.hourly_rate * 1.30).toFixed(2)}/hr</p>
-                                        <p className="text-[10px] text-gray-400 font-medium">All-inclusive</p>
-                                    </div>
-                                </div>
-                            ))}
+                                );
+                            })}
                         </div>
 
                         <div className="space-y-3 text-sm">
@@ -770,7 +792,7 @@ function CheckoutContent() {
                             </div>
                         )}
 
-                        {step === 4 && (
+                        {step === 5 && (
                             <>
                                 <Button
                                     className="w-full mt-6 bg-primary hover:bg-primary/90 h-12 text-lg text-primary-foreground disabled:bg-gray-300 disabled:text-gray-500"

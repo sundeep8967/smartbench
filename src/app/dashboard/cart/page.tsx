@@ -90,24 +90,31 @@ export default function CartPage() {
                 </div>
             ) : (
                 <div className="space-y-6">
-                    {cartItems.map((item) => (
-                        <Card key={item.id} className="overflow-hidden">
-                            <CardHeader className="bg-gray-50/50 border-b border-gray-100 pb-4">
-                                <div className="flex justify-between items-start">
-                                    <div className="flex gap-4">
-                                        <div className="h-12 w-12 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-lg border border-white shadow-sm">
-                                            {(item as any).employee_user?.full_name?.charAt(0) || 'E'}
-                                        </div>
-                                        <div>
-                                            <CardTitle className="text-xl">{(item as any).employee_user?.full_name || 'Employee'} </CardTitle>
-                                            <div className="flex items-center gap-2 mt-1">
-                                                <BadgeCheck size={16} className="text-green-500 fill-green-50" />
-                                                <span className="text-sm font-medium text-gray-700">
-                                                    {(item as any).employee_user?.company_members?.[0]?.companies?.name || 'Independent Contractor'}
-                                                </span>
+                    {cartItems.map((item) => {
+                        const fullName = (item as any).employee_user?.full_name || 'Employee';
+                        const parts = fullName.split(' ');
+                        const maskedName = parts[0] + (parts[1] ? ` ${parts[1][0]}.` : '');
+                        const initials = fullName.charAt(0) || 'E';
+
+                        return (
+                            <Card key={item.id} className="overflow-hidden">
+                                <CardHeader className="bg-gray-50/50 border-b border-gray-100 pb-4">
+                                    <div className="flex justify-between items-start">
+                                        <div className="flex gap-4">
+                                            <div className="h-12 w-12 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-lg border border-white shadow-sm">
+                                                {initials}
+                                            </div>
+                                            <div>
+                                                <CardTitle className="text-xl">{maskedName}</CardTitle>
+                                                <div className="flex items-center gap-2 mt-1">
+                                                    <BadgeCheck size={16} className="text-green-500 fill-green-50" />
+                                                    <span className="text-sm font-medium text-gray-700 filter blur-[3px] select-none" title="Revealed at checkout" style={{ pointerEvents: 'none' }}>
+                                                        Verified Company
+                                                    </span>
+                                                    <span className="text-xs text-slate-400">🔒 Revealed at checkout</span>
+                                                </div>
                                             </div>
                                         </div>
-                                    </div>
                                     <Button variant="ghost" size="sm" onClick={() => handleRemove(item.id)} className="text-red-500 hover:text-red-700 hover:bg-red-50">
                                         <Trash2 className="h-4 w-4 mr-2" />
                                         Remove
@@ -132,8 +139,9 @@ export default function CartPage() {
                                     </div>
                                 </div>
                             </CardContent>
-                        </Card>
-                    ))}
+                            </Card>
+                        );
+                    })}
 
                     <div className="flex flex-col md:flex-row justify-between items-start md:items-center bg-primary/5 p-6 rounded-lg border border-primary/20 gap-4">
                         <div>

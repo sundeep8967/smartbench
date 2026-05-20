@@ -64,6 +64,7 @@ export function Sidebar() {
     const { isOpen, close } = useSidebar();
     const [unreadMessages, setUnreadMessages] = useState(0);
     const [unreadNotifications, setUnreadNotifications] = useState(0);
+    const [pendingLendingBookings, setPendingLendingBookings] = useState(0);
     const [avatarUrl, setAvatarUrl] = useState("");
     const supabase = createClient();
 
@@ -117,6 +118,21 @@ export function Sidebar() {
         };
     }, [supabase]);
 
+    useEffect(() => {
+        async function fetchPendingBookings() {
+            try {
+                const res = await fetch("/api/bookings");
+                const data = await res.json();
+                const bookings: any[] = Array.isArray(data) ? data : [];
+                const count = bookings.filter(b => b.is_lender && b.status === 'Pending').length;
+                setPendingLendingBookings(count);
+            } catch {}
+        }
+        fetchPendingBookings();
+        const interval = setInterval(fetchPendingBookings, 30000);
+        return () => clearInterval(interval);
+    }, []);
+
     return (
         <>
             {/* Mobile overlay */}
@@ -169,7 +185,7 @@ export function Sidebar() {
                                     key={item.name}
                                     href={item.href}
                                     prefetch={true}
-                                    className={`group flex items-center px-3 py-2.5 text-sm font-medium rounded-md transition-all duration-200 ${isActive
+                                    className={`group flex items-center w-full px-3 py-2.5 text-sm font-medium rounded-md transition-all duration-200 ${isActive
                                         ? "bg-primary text-primary-foreground shadow-sm"
                                         : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
                                         }`}
@@ -188,6 +204,11 @@ export function Sidebar() {
                                     {item.name === "Notifications" && unreadNotifications > 0 && (
                                         <span className="ml-auto h-5 min-w-[20px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">
                                             {unreadNotifications > 99 ? "99+" : unreadNotifications}
+                                        </span>
+                                    )}
+                                    {item.name === "Bookings" && pendingLendingBookings > 0 && (
+                                        <span className="ml-auto h-5 min-w-[20px] px-1 rounded-full bg-orange-500 text-white text-[10px] font-bold flex items-center justify-center">
+                                            {pendingLendingBookings > 99 ? "99+" : pendingLendingBookings}
                                         </span>
                                     )}
                                 </Link>

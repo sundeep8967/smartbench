@@ -116,7 +116,7 @@ function Avatar({ photoUrl, name, size = "md" }: { photoUrl: string | null; name
     return (
         <div className={`${dim} rounded-full bg-gray-800 text-white flex items-center justify-center font-bold ${text} border-2 border-white shadow-sm overflow-hidden shrink-0`}>
             {photoUrl
-                ? <img src={photoUrl} alt={name} className="h-full w-full object-cover" />
+                ? <img src={photoUrl} alt={name} className="h-full w-full object-cover blur-md" />
                 : getInitials(name)}
         </div>
     );
@@ -997,18 +997,18 @@ export default function MarketplacePage() {
 
                         {/* ── Table View ── */}
                         {!isLoading && workers.length > 0 && view === "table" && (
-                            <Card className="border-gray-200 shadow-sm overflow-hidden">
-                                <div className="overflow-x-auto">
+                            <Card className="border-gray-200 shadow-sm p-5">
+                                <div className="overflow-x-auto rounded-xl border border-gray-100 overflow-hidden">
                                     <table className="w-full text-left text-sm">
                                         <thead className="bg-gray-50 border-b border-gray-100 text-xs uppercase text-gray-500 font-semibold">
                                             <tr>
-                                                <th className="px-5 py-3">Professional</th>
-                                                <th className="px-5 py-3">Primary Role</th>
-                                                <th className="px-5 py-3">Secondary Roles</th>
-                                                <th className="px-5 py-3 text-center">Rate</th>
-                                                <th className="px-5 py-3 text-center">Total Shifts</th>
-                                                <th className="px-5 py-3 text-center">On Time %</th>
-                                                <th className="px-5 py-3 text-right">Action</th>
+                                                <th className="px-5 py-4">Professional</th>
+                                                <th className="px-5 py-4">Primary Role</th>
+                                                <th className="px-5 py-4">Secondary Roles</th>
+                                                <th className="px-5 py-4 text-center">Rate</th>
+                                                <th className="px-5 py-4 text-center">Total Shifts</th>
+                                                <th className="px-5 py-4 text-center">On Time %</th>
+                                                <th className="px-5 py-4 text-right">Action</th>
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-gray-100 bg-white">
@@ -1016,18 +1016,18 @@ export default function MarketplacePage() {
                                                 <tr key={worker.user_id}
                                                     className="hover:bg-blue-50/30 cursor-pointer transition-colors"
                                                     onClick={() => router.push(`/dashboard/marketplace/worker/${worker.user_id}`)}>
-                                                    <td className="px-5 py-3">
+                                                    <td className="px-5 py-4">
                                                         <div className="flex items-center gap-3">
                                                             <Avatar photoUrl={worker.photo_url} name={worker.display_name} size="sm" />
                                                             <div>
-                                                                <p className="font-bold text-gray-900">{formatPrivacyName(worker.display_name)}</p>
+                                                                <p className="font-bold text-gray-900">{worker.display_name}</p>
                                                                 {worker.long_term_eligible && (
                                                                     <span className="text-xs text-green-700 font-semibold">Long-Term Eligible</span>
                                                                 )}
                                                             </div>
                                                         </div>
                                                     </td>
-                                                    <td className="px-5 py-3">
+                                                    <td className="px-5 py-4">
                                                         {worker.primary_role ? (
                                                             <div>
                                                                 <p className="font-semibold text-gray-900">{worker.primary_role.role_name}</p>
@@ -1039,19 +1039,19 @@ export default function MarketplacePage() {
                                                             </div>
                                                         ) : <span className="text-gray-400">—</span>}
                                                     </td>
-                                                    <td className="px-5 py-3">
+                                                    <td className="px-5 py-4">
                                                         <SecondaryRolesList roles={worker.secondary_roles} />
                                                     </td>
-                                                    <td className="px-5 py-3 text-center">
+                                                    <td className="px-5 py-4 text-center">
                                                         <p className="font-bold text-gray-900">{formatRate(worker.hourly_rate)}</p>
                                                     </td>
-                                                    <td className="px-5 py-3 text-center">
+                                                    <td className="px-5 py-4 text-center">
                                                         <span className="font-semibold text-gray-800 text-sm">{worker.shifts_worked}</span>
                                                     </td>
-                                                    <td className="px-5 py-3 text-center">
+                                                    <td className="px-5 py-4 text-center">
                                                         <OnTimeBadge pct={worker.on_time_pct} />
                                                     </td>
-                                                    <td className="px-5 py-3 text-right">
+                                                    <td className="px-5 py-4 text-right">
                                                         <Button variant="outline" size="icon"
                                                             className={`border-primary/20 ${isInCart(worker.user_id) ? "text-green-600 bg-green-50" : "text-primary hover:bg-primary/5"}`}
                                                             onClick={e => { e.stopPropagation(); handleAddToCartClick(worker); }}
@@ -1150,7 +1150,7 @@ function WorkerCard({ worker, isFav, isInCart, isAdding, onOpen, onFavorite, onD
             <div className="flex items-start gap-3 mb-2 pr-8">
                 <Avatar photoUrl={worker.photo_url} name={worker.display_name} size="md" />
                 <div className="pt-0.5 space-y-0.5">
-                    <h3 className="font-bold text-[16px] text-gray-900 group-hover:text-primary transition-colors leading-none">{formatPrivacyName(worker.display_name)}</h3>
+                    <h3 className="font-bold text-[16px] text-gray-900 group-hover:text-primary transition-colors leading-none">{worker.display_name}</h3>
                     <div className="flex items-center gap-2">
                         <span className="text-sm font-bold text-primary">{formatRate(worker.hourly_rate)}</span>
                         {worker.long_term_eligible && (

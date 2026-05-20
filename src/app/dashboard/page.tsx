@@ -116,7 +116,7 @@ export default async function DashboardPage() {
         const [lenderRes, borrowerRes] = financialsRes;
         const moneyIn = (lenderRes.data || []).reduce((sum, b) => sum + (b.total_amount || 0), 0);
         const moneyOut = (borrowerRes.data || []).reduce((sum, b) => sum + (b.total_amount || 0), 0);
-        balance = moneyIn - moneyOut;
+        balance = (moneyIn - moneyOut) / 100;
 
         activeBookings = bookingsRes.count || 0;
         pendingVerifications = verificationsRes.count || 0;
@@ -135,8 +135,8 @@ export default async function DashboardPage() {
 
         totalLenderHours = calcHours(lTime.data || []);
         totalBorrowerHours = calcHours(bTime.data || []);
-        totalLenderRevenue = (lTime.data || []).reduce((sum, e) => sum + (e.payout_amount || 0), 0);
-        totalBorrowerSpend = (bTime.data || []).reduce((sum, e) => sum + ((e.payout_amount || 0) * 1.30), 0);
+        totalLenderRevenue = ((lTime.data || []).reduce((sum, e) => sum + (e.payout_amount || 0), 0)) / 100;
+        totalBorrowerSpend = ((bTime.data || []).reduce((sum, e) => sum + ((e.payout_amount || 0) * 1.30), 0)) / 100;
 
         // Format recent bookings
         recentBookings = (recentBookingsRes.data || []).map((b: any, i: number) => {
@@ -188,7 +188,7 @@ export default async function DashboardPage() {
                             </div>
                             <div>
                                 <p className="text-sm font-medium text-gray-500">Active Bookings</p>
-                                <p className="text-3xl font-bold text-gray-900 mt-1">{activeBookings}</p>
+                                <p className="text-xl font-bold text-gray-900 mt-1">{activeBookings}</p>
                             </div>
                         </div>
                     </CardContent>
@@ -203,7 +203,7 @@ export default async function DashboardPage() {
                             </div>
                             <div>
                                 <p className="text-sm font-medium text-gray-500">Pending Actions</p>
-                                <p className="text-3xl font-bold text-gray-900 mt-1">{pendingVerifications}</p>
+                                <p className="text-xl font-bold text-gray-900 mt-1">{pendingVerifications}</p>
                             </div>
                         </div>
                     </CardContent>
@@ -218,7 +218,7 @@ export default async function DashboardPage() {
                             </div>
                             <div>
                                 <p className="text-sm font-medium text-gray-500">Total Hours (All-Time)</p>
-                                <p className="text-3xl font-bold text-gray-900 mt-1">{(totalLenderHours + totalBorrowerHours).toFixed(1)}</p>
+                                <p className="text-xl font-bold text-gray-900 mt-1">{(totalLenderHours + totalBorrowerHours).toFixed(1)}</p>
                             </div>
                         </div>
                     </CardContent>
@@ -247,7 +247,7 @@ export default async function DashboardPage() {
                                 {totalLenderRevenue === 0 && totalBorrowerSpend === 0 && (
                                     <>
                                         <p className="text-sm font-medium text-gray-500">Total Value</p>
-                                        <p className="text-3xl font-bold text-gray-900 mt-1">$0.00</p>
+                                        <p className="text-xl font-bold text-gray-900 mt-1">$0.00</p>
                                     </>
                                 )}
                             </div>
@@ -264,7 +264,7 @@ export default async function DashboardPage() {
                             </div>
                             <div>
                                 <p className="text-sm font-medium text-gray-500">Balance</p>
-                                <p className="text-3xl font-bold text-gray-900 mt-1">{formatCurrency(balance)}</p>
+                                <p className="text-xl font-bold text-gray-900 mt-1">{formatCurrency(balance)}</p>
                             </div>
                         </div>
                     </CardContent>

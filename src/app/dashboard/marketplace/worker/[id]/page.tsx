@@ -158,7 +158,7 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
                 <div className="flex gap-[14px] items-start mb-[16px]">
                     <div className="w-[82px] h-[82px] rounded-full bg-slate-200 shrink-0 flex items-center justify-center text-[26px] font-semibold text-slate-400 overflow-hidden">
                         {worker.photo_url ? (
-                            <img src={worker.photo_url} alt={worker.display_name} className="w-full h-full object-cover" />
+                            <img src={worker.photo_url} alt={worker.display_name} className="w-full h-full object-cover blur-md" />
                         ) : initials}
                     </div>
                     <div className="flex-1 min-w-0">
