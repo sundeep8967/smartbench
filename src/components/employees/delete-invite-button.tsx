@@ -24,7 +24,8 @@ export function DeleteInviteButton({ inviteId, email, trigger }: DeleteInviteBut
 
         setIsDeleting(true);
         try {
-            await deleteInviteAction(inviteId);
+            const res = await deleteInviteAction(inviteId);
+            if (res && res.error) throw new Error(res.error);
             toast({
                 title: "Invite Cancelled",
                 description: `Cancelled the invitation for ${email}.`,

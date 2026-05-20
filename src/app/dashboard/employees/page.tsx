@@ -559,7 +559,7 @@ export default function EmployeesPage() {
                     )}
                 </div>
             ) : (
-                <Card className="border border-gray-200 shadow-sm overflow-hidden">
+                <Card noPadding={true} className="border border-gray-200 shadow-sm overflow-hidden">
                     <div className="overflow-x-auto">
                         <table className="w-full text-left text-sm">
                             <thead className="bg-gray-50 border-b border-gray-100 text-xs uppercase font-semibold text-gray-500">

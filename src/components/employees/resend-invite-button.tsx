@@ -20,7 +20,8 @@ export function ResendInviteButton({ inviteId, email, trigger }: ResendInviteBut
     const handleResend = async () => {
         setIsSending(true);
         try {
-            await resendInviteAction(inviteId);
+            const res = await resendInviteAction(inviteId);
+            if (res && res.error) throw new Error(res.error);
             toast({
                 title: "Resent email invitation",
                 description: `Email delivered to ${email}`,

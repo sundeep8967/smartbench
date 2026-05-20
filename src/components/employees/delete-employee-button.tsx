@@ -24,7 +24,8 @@ export function DeleteEmployeeButton({ employeeId, employeeName, trigger }: Dele
 
         setIsDeleting(true);
         try {
-            await deleteEmployeeAction(employeeId);
+            const res = await deleteEmployeeAction(employeeId);
+            if (res && res.error) throw new Error(res.error);
             toast({
                 title: "Employee Removed",
                 description: `${employeeName} was successfully removed.`,
