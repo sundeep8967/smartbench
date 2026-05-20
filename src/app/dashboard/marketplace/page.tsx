@@ -16,7 +16,7 @@ import {
     Search, BadgeCheck, Loader2, Users, Bookmark, Clock, Star, Filter,
     LayoutGrid, List, X, ChevronRight, Heart, MessageSquare,
     Shield, MapPin, Briefcase, Save, ArrowUpDown, CheckCircle2,
-    AlertCircle, FileText, Zap, Building2, Calendar, ChevronDown, ShoppingCart, MoreVertical
+    AlertCircle, FileText, Zap, Building2, Calendar, ChevronDown, ShoppingCart, MoreVertical, Trash2
 } from "lucide-react";
 import {
     DropdownMenu,
@@ -213,8 +213,7 @@ export default function MarketplacePage() {
         if (saved === "card" || saved === "table") setView(saved);
     }, []);
 
-    useEffect(() => { setSelectedRoleIds([]); setSelectedSpecialtyId("All"); }, [selectedTradeId]);
-    useEffect(() => { setSelectedSpecialtyId("All"); }, [selectedRoleIds]);
+
 
     // Build SWR key
     const draftParams = new URLSearchParams();
@@ -380,6 +379,11 @@ export default function MarketplacePage() {
                 certification_id: selectedCertId !== "All" ? selectedCertId : null,
                 long_term_only: longTermOnly || null,
                 searchTerm: searchTerm || null,
+                start_date: filterStartDate ? filterStartDate.toISOString() : null,
+                end_date: filterEndDate ? filterEndDate.toISOString() : null,
+                shift_hours: shiftHours < 8 ? shiftHours : null,
+                start_times: startTimes.length > 0 && !startTimes.includes("Any") ? startTimes : null,
+                project_id: selectedProjectId !== "All" ? selectedProjectId : null,
             };
             const res = await fetch("/api/marketplace/saved-searches", {
                 method: "POST",
@@ -400,6 +404,17 @@ export default function MarketplacePage() {
             toast({ title: "Error", description: err.message, variant: "destructive" });
         } finally {
             setIsSaving(false);
+        }
+    };
+
+    const handleDeleteSavedSearch = async (id: string) => {
+        try {
+            const res = await fetch(`/api/marketplace/saved-searches?id=${id}`, { method: "DELETE" });
+            if (!res.ok) throw new Error((await res.json()).error);
+            await mutateSaved();
+            toast({ title: "Saved Search deleted", variant: "success" });
+        } catch (err: any) {
+            toast({ title: "Error", description: err.message, variant: "destructive" });
         }
     };
 
@@ -688,7 +703,11 @@ export default function MarketplacePage() {
                             {/* TRADE MASTER SWITCH */}
                             <div className="space-y-1.5 mt-5">
                                 <Label className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Category / Trade</Label>
-                                <Select value={selectedTradeId} onValueChange={setSelectedTradeId}>
+                                <Select value={selectedTradeId} onValueChange={(val) => {
+                                    setSelectedTradeId(val);
+                                    setSelectedRoleIds([]);
+                                    setSelectedSpecialtyId("All");
+                                }}>
                                     <SelectTrigger className="h-10 bg-primary text-primary-foreground border-0 shadow-md rounded-lg w-full font-medium">
                                         <SelectValue placeholder="All Categories" />
                                     </SelectTrigger>
@@ -723,6 +742,7 @@ export default function MarketplacePage() {
                                                             onCheckedChange={(checked) => {
                                                                 if (checked) setSelectedRoleIds([...selectedRoleIds, r.id]);
                                                                 else setSelectedRoleIds(selectedRoleIds.filter(id => id !== r.id));
+                                                                setSelectedSpecialtyId("All");
                                                             }}
                                                         />
                                                         <label htmlFor={`role-${r.id}`} className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-gray-700 cursor-pointer">
@@ -1098,31 +1118,139 @@ export default function MarketplacePage() {
                             <p className="text-gray-500">No saved searches yet.</p>
                             <p className="text-sm text-gray-400 mt-1">Save a search to get alerts for new matching workers.</p>
                         </div>
-                    ) : savedSearches.map(s => (
-                        <Card key={s.id} className="p-4 border-gray-200 flex items-center justify-between">
-                            <div>
-                                <p className="font-semibold text-gray-900">{s.name}</p>
-                                <p className="text-xs text-gray-500 mt-0.5">
-                                    Alert: {s.alert_preference === "Daily_Digest" ? "Daily Digest" : "Instant"} ·
-                                    Created {new Date(s.created_at).toLocaleDateString()}
-                                </p>
-                            </div>
-                            <Button variant="outline" size="sm"
-                                onClick={() => {
-                                    const c = s.search_criteria;
-                                    if (c.trade_ids && c.trade_ids.length > 0) setSelectedTradeId(c.trade_ids[0]);
-                                    else if (c.trade_id) setSelectedTradeId(c.trade_id);
+                    ) : savedSearches.map(s => {
+                        const c = s.search_criteria;
+                        const tags = [];
+                        
+                        // Trade
+                        if (c.trade_ids && c.trade_ids.length > 0) {
+                            const t = allTrades.find((x: any) => x.id === c.trade_ids[0]);
+                            if (t) tags.push(t.name);
+                        } else if (c.trade_id) {
+                            const t = allTrades.find((x: any) => x.id === c.trade_id);
+                            if (t) tags.push(t.name);
+                        }
 
-                                    if (c.role_ids) setSelectedRoleIds(c.role_ids);
-                                    else if (c.role_id) setSelectedRoleIds([c.role_id]);
-                                    if (c.specialty_id) setSelectedSpecialtyId(c.specialty_id);
-                                    if (c.long_term_only) setLongTermOnly(true);
-                                    setActiveTab("search");
-                                }}>
-                                Run Search
-                            </Button>
-                        </Card>
-                    ))}
+                        // Roles
+                        if (c.role_ids && c.role_ids.length > 0) {
+                            const roles = allRoles.filter((x: any) => c.role_ids.includes(x.id));
+                            if (roles.length > 0) tags.push(...roles.map((r: any) => r.name));
+                        } else if (c.role_id) {
+                            const r = allRoles.find((x: any) => x.id === c.role_id);
+                            if (r) tags.push(r.name);
+                        }
+
+                        // Specialty
+                        if (c.specialty_id) {
+                            const sp = allSpecialties.find((x: any) => x.id === c.specialty_id);
+                            if (sp) tags.push(sp.name);
+                        }
+
+                        // Cert
+                        if (c.certification_id) {
+                            const cert = allCerts.find((x: any) => x.id === c.certification_id);
+                            if (cert) tags.push(cert.name);
+                        }
+
+                        // Long Term
+                        if (c.long_term_only) tags.push("Long Term");
+
+                        // Search Term
+                        if (c.searchTerm) tags.push(`"${c.searchTerm}"`);
+
+                        // Date Range
+                        if (c.start_date || c.end_date) {
+                            const fmt = (d: string) => new Date(d).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+                            const from = c.start_date ? fmt(c.start_date) : "Any";
+                            const to = c.end_date ? fmt(c.end_date) : "Any";
+                            tags.push(`${from} → ${to}`);
+                        }
+
+                        // Shift Hours
+                        if (c.shift_hours) tags.push(`${c.shift_hours}h shift`);
+
+                        // Start Times
+                        if (c.start_times && c.start_times.length > 0) tags.push(`Start: ${c.start_times.join(", ")}`);
+
+                        // Project / Zip Code
+                        if (c.project_id) {
+                            const p = companyProjects.find((x: any) => x.id === c.project_id);
+                            if (p) tags.push(`Project: ${p.name || p.address}`);
+                            else tags.push("Project Selected");
+                        }
+
+                        return (
+                            <Card key={s.id} className="p-4 border-gray-200 flex items-center justify-between">
+                                <div>
+                                    <p className="font-semibold text-gray-900">{s.name}</p>
+                                    <p className="text-xs text-gray-500 mt-0.5">
+                                        Alert: {s.alert_preference === "Daily_Digest" ? "Daily Digest" : "Instant"} ·
+                                        Created {new Date(s.created_at).toLocaleDateString()}
+                                    </p>
+                                    <div className="flex flex-wrap gap-1.5 mt-2.5">
+                                        {tags.length > 0 ? tags.map((tag, i) => (
+                                            <span key={i} className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-blue-50 text-blue-700 border border-blue-100">
+                                                {tag}
+                                            </span>
+                                        )) : (
+                                            <span className="text-[11px] text-gray-400 italic">No specific filters</span>
+                                        )}
+                                    </div>
+                                </div>
+                                <div className="flex gap-2 items-center">
+                                    <Button variant="outline" size="sm"
+                                        onClick={() => {
+                                            const c = s.search_criteria;
+                                            
+                                            // Reset or set Trade
+                                            if (c.trade_ids && c.trade_ids.length > 0) setSelectedTradeId(c.trade_ids[0]);
+                                            else if (c.trade_id) setSelectedTradeId(c.trade_id);
+                                            else setSelectedTradeId("All");
+
+                                            // Reset or set Roles
+                                            if (c.role_ids) setSelectedRoleIds(c.role_ids);
+                                            else if (c.role_id) setSelectedRoleIds([c.role_id]);
+                                            else setSelectedRoleIds([]);
+
+                                            // Reset or set Specialty
+                                            if (c.specialty_id) setSelectedSpecialtyId(c.specialty_id);
+                                            else setSelectedSpecialtyId("All");
+
+                                            // Reset or set Certifications
+                                            if (c.certification_id) setSelectedCertId(c.certification_id);
+                                            else setSelectedCertId("All");
+
+                                            // Reset or set Long Term
+                                            setLongTermOnly(!!c.long_term_only);
+
+                                            // Reset or set Search Term
+                                            setSearchTerm(c.searchTerm || "");
+
+                                            // Reset or set Date Range
+                                            setFilterStartDate(c.start_date ? new Date(c.start_date) : undefined);
+                                            setFilterEndDate(c.end_date ? new Date(c.end_date) : undefined);
+
+                                            // Reset or set Shift Hours
+                                            setShiftHours(c.shift_hours ?? 8);
+
+                                            // Reset or set Start Times
+                                            setStartTimes(c.start_times ?? ["Any"]);
+
+                                            // Reset or set Project
+                                            setSelectedProjectId(c.project_id || "All");
+
+                                            // Switch to search tab
+                                            setActiveTab("search");
+                                        }}>
+                                        Run Search
+                                    </Button>
+                                    <Button variant="outline" size="sm" className="text-red-500 hover:text-red-600 hover:bg-red-50 px-2" onClick={() => handleDeleteSavedSearch(s.id)}>
+                                        <Trash2 size={16} />
+                                    </Button>
+                                </div>
+                            </Card>
+                        );
+                    })}
                 </div>
             )}
         </div>
