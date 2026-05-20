@@ -5,6 +5,8 @@ import { Loader2, Trash2 } from "lucide-react";
 import { useSWRConfig } from "swr";
 import { useToast } from "@/components/ui/use-toast";
 import { deleteEmployeeAction } from "@/app/dashboard/employees/actions";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 
 interface DeleteEmployeeButtonProps {
     employeeId: string;
@@ -13,15 +15,12 @@ interface DeleteEmployeeButtonProps {
 }
 
 export function DeleteEmployeeButton({ employeeId, employeeName, trigger }: DeleteEmployeeButtonProps) {
+    const [isOpen, setIsOpen] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
     const { mutate } = useSWRConfig();
     const { toast } = useToast();
 
     const handleDelete = async () => {
-        if (!confirm(`Are you sure you want to remove ${employeeName} from your company? This action cannot be undone.`)) {
-            return;
-        }
-
         setIsDeleting(true);
         try {
             const res = await deleteEmployeeAction(employeeId);
@@ -31,6 +30,7 @@ export function DeleteEmployeeButton({ employeeId, employeeName, trigger }: Dele
                 description: `${employeeName} was successfully removed.`,
             });
             mutate("/api/employees");
+            setIsOpen(false);
         } catch (error: any) {
             console.error("Failed to delete employee", error);
             toast({
@@ -43,32 +43,55 @@ export function DeleteEmployeeButton({ employeeId, employeeName, trigger }: Dele
         }
     };
 
-    if (trigger && isValidElement(trigger)) {
-        return cloneElement(trigger as React.ReactElement<any>, {
+    const triggerElement = trigger && isValidElement(trigger) ? (
+        cloneElement(trigger as React.ReactElement<any>, {
             onSelect: (e: any) => {
                 e.preventDefault();
-                handleDelete();
+                setIsOpen(true);
                 if ((trigger as React.ReactElement<any>).props.onSelect) {
                     (trigger as React.ReactElement<any>).props.onSelect(e);
                 }
             },
             onClick: (e: any) => {
-                handleDelete();
+                e.preventDefault();
+                setIsOpen(true);
                 if ((trigger as React.ReactElement<any>).props.onClick) {
                     (trigger as React.ReactElement<any>).props.onClick(e);
                 }
             }
-        });
-    }
-
-    return (
+        })
+    ) : (
         <button
-            onClick={handleDelete}
+            onClick={(e) => { e.preventDefault(); setIsOpen(true); }}
             disabled={isDeleting}
             className="p-1.5 rounded-md hover:bg-red-50 text-red-600 transition-colors disabled:opacity-50"
             title="Remove Employee"
         >
             {isDeleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
         </button>
+    );
+
+    return (
+        <Dialog open={isOpen} onOpenChange={setIsOpen}>
+            <DialogTrigger asChild>
+                {triggerElement}
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-[425px]" onClick={(e) => e.stopPropagation()}>
+                <DialogHeader>
+                    <DialogTitle>Remove Employee</DialogTitle>
+                    <DialogDescription>
+                        Are you sure you want to remove {employeeName} from your company? This action cannot be undone.
+                    </DialogDescription>
+                </DialogHeader>
+                <DialogFooter className="mt-4 flex gap-2 sm:justify-end">
+                    <Button variant="outline" onClick={(e) => { e.stopPropagation(); setIsOpen(false); }} disabled={isDeleting}>
+                        Cancel
+                    </Button>
+                    <Button variant="destructive" className="text-white" onClick={(e) => { e.stopPropagation(); handleDelete(); }} disabled={isDeleting}>
+                        {isDeleting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Removing...</> : "Yes, Remove"}
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     );
 }
