@@ -131,7 +131,7 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
             <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
                 <div className="flex items-center justify-between">
                     <CardTitle className="text-base font-bold text-gray-900 flex items-center">
-                        <Calendar size={18} className="mr-2 text-blue-900" />
+                        <Calendar size={18} className="mr-2 text-primary" />
                         Availability Calendar
                     </CardTitle>
                     <div className="flex gap-2">
@@ -140,7 +140,7 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
                                 <X size={13} className="mr-1" /> Clear All
                             </Button>
                         )}
-                        <Button size="sm" className="bg-blue-900 hover:bg-blue-800 text-white h-8 px-4" onClick={handleSave} disabled={saving}>
+                        <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground h-8 px-4" onClick={handleSave} disabled={saving}>
                             {saving ? <Loader2 size={13} className="animate-spin mr-1" /> : <Save size={13} className="mr-1" />}
                             Save
                         </Button>
@@ -200,7 +200,7 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
                                             className={`
                                                 relative aspect-square flex items-center justify-center rounded-lg text-xs font-semibold transition-all
                                                 ${isPast ? "opacity-30 cursor-not-allowed text-gray-400" : "cursor-pointer hover:scale-105"}
-                                                ${isToday ? "ring-2 ring-blue-900" : ""}
+                                                ${isToday ? "ring-2 ring-primary" : ""}
                                                 ${status === "blocked"
                                                     ? "bg-red-100 text-red-700 hover:bg-red-200"
                                                     : status === "available"

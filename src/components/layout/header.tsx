@@ -3,13 +3,17 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Plus, Download, Upload, ShoppingCart, Bookmark, UserPlus, Menu, ChevronRight, Loader2, ShieldCheck } from "lucide-react";
+import { Plus, Download, Upload, ShoppingCart, Bookmark, UserPlus, Menu, ChevronRight, Loader2, ShieldCheck, ChevronDown, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCart } from "@/lib/contexts/CartContext";
 import { useSidebar } from "@/lib/contexts/SidebarContext";
 import { CreateProjectDialog } from "@/components/projects/create-project-dialog";
+import { EditProjectDialog } from "@/components/projects/edit-project-dialog";
+import { DeleteProjectButton } from "@/components/projects/delete-project-button";
+import { createClient } from "@/lib/supabase/client";
 import { BulkInviteEmployeeDialog } from "@/components/employees/bulk-invite-employee-dialog";
 import { InviteEmployeeDialog } from "@/components/employees/invite-employee-dialog";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import useSWR, { mutate } from "swr";
 
 const routeConfig: Record<string, { section: string; page: string }> = {
@@ -56,6 +60,19 @@ export function Header() {
       (url) => fetch(url).then(res => res.json())
   );
   const workerName = workerData?.worker?.display_name || "Profile";
+  
+  const projectMatch = pathname.match(/^\/dashboard\/projects\/([a-zA-Z0-9-]+)$/);
+  const projectId = projectMatch ? projectMatch[1] : null;
+  const { data: projectData } = useSWR(
+    projectId ? `project-${projectId}` : null,
+    async () => {
+      const supabase = createClient();
+      const { data, error } = await supabase.from('projects').select('*').eq('id', projectId!).single();
+      if (error) throw error;
+      return data;
+    }
+  );
+
   const isEmployees = pathname.includes("/employees");
   const isEmployeeProfile = !!pathname.match(/^\/dashboard\/employee\/[a-zA-Z0-9-]+$/);
   
@@ -103,15 +120,15 @@ export function Header() {
           ) : (
             <div className="flex items-center text-sm min-w-0">
               <span className="flex items-center text-gray-900 font-semibold shrink-0">
-                {config.section === "Super Admin" && <ShieldCheck size={16} className="text-blue-900 mr-1.5" />}
-                <span className={config.section === "Super Admin" ? "text-blue-900 uppercase tracking-wider text-xs font-bold" : ""}>
+                {config.section === "Super Admin" && <ShieldCheck size={16} className="text-primary mr-1.5" />}
+                <span className={config.section === "Super Admin" ? "text-primary uppercase tracking-wider text-xs font-bold" : ""}>
                     {config.section}
                 </span>
               </span>
               {pathname.match(/^\/dashboard\/projects\/[a-zA-Z0-9-]+$/) && (
                 <>
                   <ChevronRight className="h-4 w-4 mx-1 text-gray-400 shrink-0" />
-                  <span className="text-gray-600 font-medium truncate">{workerName}</span>
+                  <span className="text-gray-600 font-medium truncate">Details</span>
                 </>
               )}
               {pathname.match(/^\/dashboard\/employee\/[a-zA-Z0-9-]+$/) && (
@@ -133,10 +150,42 @@ export function Header() {
 
       {/* Actions */}
       <div className="flex items-center space-x-2 sm:space-x-3">
+        {/* Quick Actions Dropdown */}
+        {pathname === "/dashboard" && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="sm" className="flex items-center text-gray-700 h-9 px-3 border-gray-200 hover:bg-gray-50 gap-1.5 font-medium text-xs sm:text-sm">
+                <span>Quick Actions</span>
+                <ChevronDown size={14} className="text-gray-500" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-48 bg-white border border-gray-200 rounded-lg shadow-lg py-1">
+              <DropdownMenuItem asChild>
+                <Link href="/dashboard/marketplace" className="flex items-center w-full px-3 py-2 text-xs sm:text-sm text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer">
+                  <Search size={14} className="mr-2 text-gray-500" />
+                  <span>Search Employees</span>
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href="/dashboard/projects" className="flex items-center w-full px-3 py-2 text-xs sm:text-sm text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer">
+                  <Plus size={14} className="mr-2 text-gray-500" />
+                  <span>Create Project</span>
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href="/dashboard/employees" className="flex items-center w-full px-3 py-2 text-xs sm:text-sm text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer">
+                  <UserPlus size={14} className="mr-2 text-gray-500" />
+                  <span>Add Employee</span>
+                </Link>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+
         {isMarketplace ? (
           <>
             <Link href="/dashboard/cart">
-              <Button size="sm" className="bg-blue-900 hover:bg-blue-800 text-white flex items-center shadow-sm relative h-9 px-3 sm:px-4">
+              <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground flex items-center shadow-sm relative h-9 px-3 sm:px-4">
                 <ShoppingCart size={16} className="sm:mr-2" />
                 <span className="hidden sm:inline">Cart</span>
                 {cartCount > 0 && (
@@ -166,7 +215,7 @@ export function Header() {
               disabled={isEmployeeProfileSaving || !isEmployeeProfileDirty}
               className={`flex items-center shadow-sm h-9 px-4 lg:px-8 transition-all duration-200 ${
                 isEmployeeProfileDirty 
-                  ? "bg-blue-900 hover:bg-blue-800 text-white" 
+                  ? "bg-primary hover:bg-primary/90 text-primary-foreground" 
                   : "bg-gray-200 text-gray-400 cursor-not-allowed"
               }`}
               onClick={() => {
@@ -184,36 +233,33 @@ export function Header() {
             <BulkInviteEmployeeDialog onInvitesSent={() => mutate("/api/employees")} />
             <InviteEmployeeDialog onInviteSent={() => mutate("/api/employees")} />
           </>
-        ) : pathname.includes("/projects") ? (
+        ) : projectId ? (
           <>
-            <Button
-              variant="outline"
-              size="sm"
-              className="hidden md:flex items-center text-gray-700 h-9"
-              onClick={() => {
-                if (typeof window !== 'undefined') {
-                  window.dispatchEvent(new Event('triggerProjectsExport'));
+            {projectData ? (
+              <EditProjectDialog
+                project={projectData}
+                trigger={
+                  <Button variant="outline" size="sm" className="h-9">
+                    Edit
+                  </Button>
                 }
-              }}
-            >
-              <Download size={16} className="mr-2" />
-              Export
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="hidden md:flex items-center text-gray-700 h-9"
-              onClick={() => {
-                if (typeof window !== 'undefined') {
-                  window.dispatchEvent(new Event('triggerProjectsImport'));
-                }
-              }}
-            >
-              <Upload size={16} className="mr-2" />
-              Import
-            </Button>
-            <CreateProjectDialog />
+              />
+            ) : (
+              <Button variant="outline" size="sm" className="h-9" disabled>
+                Edit
+              </Button>
+            )}
+            <DeleteProjectButton
+              projectId={projectId}
+              trigger={
+                <Button variant="outline" size="sm" className="h-9 text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700">
+                  Delete
+                </Button>
+              }
+            />
           </>
+        ) : pathname === "/dashboard/projects" ? (
+          null
         ) : pathname.includes("/bookings") ? (
           <>
             <Button
@@ -230,7 +276,7 @@ export function Header() {
               Export Report
             </Button>
             <Link href="/dashboard/marketplace">
-              <Button size="sm" className="bg-blue-900 hover:bg-blue-800 text-white flex items-center shadow-sm h-9 px-3 sm:px-4">
+              <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground flex items-center shadow-sm h-9 px-3 sm:px-4">
                 <Plus size={16} className="sm:mr-2" />
                 <span className="hidden sm:inline">New Booking</span>
               </Button>

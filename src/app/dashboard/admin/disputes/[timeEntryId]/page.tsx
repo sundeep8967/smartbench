@@ -110,7 +110,7 @@ export default function EvidenceViewPage() {
                 <div className="lg:col-span-5 space-y-6">
                     <Card className="shadow-sm border-gray-200 overflow-hidden">
                         <div className="bg-gray-50 border-b border-gray-200 px-4 py-3 flex items-center gap-2">
-                            <Clock className="h-4 w-4 text-blue-600" />
+                            <Clock className="h-4 w-4 text-primary" />
                             <h3 className="font-bold text-sm text-gray-900">System Records vs Submitted</h3>
                         </div>
                         <CardContent className="p-0">
@@ -201,7 +201,7 @@ export default function EvidenceViewPage() {
                     <Card className="shadow-sm border-gray-200">
                         <div className="bg-blue-50/50 border-b border-gray-200 px-4 py-3 flex items-center justify-between">
                             <div className="flex items-center gap-2">
-                                <MessageSquare className="h-4 w-4 text-blue-600" />
+                                <MessageSquare className="h-4 w-4 text-primary" />
                                 <h3 className="font-bold text-sm text-gray-900">Dispute Transcript</h3>
                             </div>
                             <span className="text-xs text-gray-500 font-medium">{evidence.chatTranscript.length} messages</span>

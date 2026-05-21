@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useMemo, useRef, useEffect, useTransition } from "react";
+import { useState, useMemo, useRef, useEffect, useTransition, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { MapPin, Clock, ArrowRight, Search, LayoutGrid, List, Download, Upload, Trash2, CheckSquare, Loader2, MoreVertical, MoreHorizontal, Pencil } from "lucide-react";
+import { MapPin, Clock, ArrowRight, Search, LayoutGrid, List, Download, Upload, Trash2, CheckSquare, Loader2, MoreVertical, MoreHorizontal, Pencil, ChevronLeft, ChevronRight } from "lucide-react";
 import { CreateProjectDialog } from "@/components/projects/create-project-dialog";
 import { EditProjectDialog } from "@/components/projects/edit-project-dialog";
 import { DeleteProjectButton } from "@/components/projects/delete-project-button";
@@ -32,6 +33,9 @@ function formatTime12hr(time: string): string {
     return `${h}:${mStr}${suffix}`;
 }
 
+const CARDS_PER_PAGE = 12;
+const ROWS_PER_PAGE = 15;
+
 export function ProjectsList({ projects }: { projects: Project[] }) {
     const [viewState, setViewState] = useState<"card" | "table">("card");
 
@@ -43,10 +47,12 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
     const setView = (v: "card" | "table") => {
         setViewState(v);
         localStorage.setItem("smartbench_projects_view", v);
+        setCurrentPage(1);
     };
 
     const view = viewState;
     const [searchTerm, setSearchTerm] = useState("");
+    const [currentPage, setCurrentPage] = useState(1);
     const [selectedProjects, setSelectedProjects] = useState<Set<string>>(new Set());
     const [selectionMode, setSelectionMode] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
@@ -68,6 +74,80 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
             );
         });
     }, [projects, searchTerm]);
+
+    // Reset to page 1 when search changes
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [searchTerm]);
+
+    const itemsPerPage = view === "card" ? CARDS_PER_PAGE : ROWS_PER_PAGE;
+    const totalPages = Math.max(1, Math.ceil(filteredProjects.length / itemsPerPage));
+    const paginatedProjects = useMemo(() => {
+        const start = (currentPage - 1) * itemsPerPage;
+        return filteredProjects.slice(start, start + itemsPerPage);
+    }, [filteredProjects, currentPage, itemsPerPage]);
+
+    const goToPage = useCallback((page: number) => {
+        setCurrentPage(Math.min(Math.max(1, page), totalPages));
+    }, [totalPages]);
+
+    // Pagination UI renderer — always visible
+    const PaginationControls = () => {
+        const pageRange: (number | "...")[] = [];
+        if (totalPages <= 7) {
+            for (let i = 1; i <= totalPages; i++) pageRange.push(i);
+        } else {
+            pageRange.push(1);
+            if (currentPage > 3) pageRange.push("...");
+            const start = Math.max(2, currentPage - 1);
+            const end = Math.min(totalPages - 1, currentPage + 1);
+            for (let i = start; i <= end; i++) pageRange.push(i);
+            if (currentPage < totalPages - 2) pageRange.push("...");
+            pageRange.push(totalPages);
+        }
+        return (
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+                <p className="text-sm text-gray-500">
+                    Showing {filteredProjects.length === 0 ? 0 : Math.min((currentPage - 1) * itemsPerPage + 1, filteredProjects.length)}–{Math.min(currentPage * itemsPerPage, filteredProjects.length)} of {filteredProjects.length} projects
+                </p>
+                <div className="flex items-center gap-1">
+                    <button
+                        onClick={() => goToPage(currentPage - 1)}
+                        disabled={currentPage === 1}
+                        className="p-1.5 rounded-md border border-gray-200 text-gray-500 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                        aria-label="Previous page"
+                    >
+                        <ChevronLeft className="h-4 w-4" />
+                    </button>
+                    {pageRange.map((p, i) =>
+                        p === "..." ? (
+                            <span key={`ellipsis-${i}`} className="px-2 text-gray-400 text-sm select-none">…</span>
+                        ) : (
+                            <button
+                                key={p}
+                                onClick={() => goToPage(p as number)}
+                                className={`min-w-[32px] h-8 px-2 rounded-md text-sm font-medium transition-colors border ${
+                                    currentPage === p
+                                        ? "bg-primary text-white border-primary shadow-sm"
+                                        : "border-gray-200 text-gray-600 hover:bg-gray-100"
+                                }`}
+                            >
+                                {p}
+                            </button>
+                        )
+                    )}
+                    <button
+                        onClick={() => goToPage(currentPage + 1)}
+                        disabled={currentPage === totalPages}
+                        className="p-1.5 rounded-md border border-gray-200 text-gray-500 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                        aria-label="Next page"
+                    >
+                        <ChevronRight className="h-4 w-4" />
+                    </button>
+                </div>
+            </div>
+        );
+    };
 
     useEffect(() => {
         // Auto-exit selection mode if no projects are selected
@@ -280,7 +360,7 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                     <div className="flex items-center">
                         <button
                             onClick={() => setView("card")}
-                            className={`p-2.5 transition-all duration-200 hover:scale-105 active:scale-95 ${view === "card" ? "text-blue-600 bg-blue-50 rounded-md" : "text-gray-400 hover:text-gray-600"}`}
+                            className={`p-2.5 transition-all duration-200 hover:scale-105 active:scale-95 ${view === "card" ? "text-primary bg-primary/5 rounded-md" : "text-gray-400 hover:text-gray-600"}`}
                             title="Card view"
                         >
                             <LayoutGrid className="h-4 w-4" />
@@ -288,7 +368,7 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                         <div className="w-px bg-gray-200 self-stretch" />
                         <button
                             onClick={() => setView("table")}
-                            className={`p-2.5 transition-all duration-200 hover:scale-105 active:scale-95 ${view === "table" ? "text-blue-600 bg-blue-50 rounded-md" : "text-gray-400 hover:text-gray-600"}`}
+                            className={`p-2.5 transition-all duration-200 hover:scale-105 active:scale-95 ${view === "table" ? "text-primary bg-primary/5 rounded-md" : "text-gray-400 hover:text-gray-600"}`}
                             title="Table view"
                         >
                             <List className="h-4 w-4" />
@@ -312,7 +392,7 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
             {view === "card" ? (
                 <div className="space-y-4">
                     <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }}>
-                        {filteredProjects.map((project) => {
+                        {paginatedProjects.map((project) => {
                             const [street, cityState] = formatAddress(project.address);
                             const isSelected = selectedProjects.has(project.id);
                             const isNavigatingThis = isPending && navigatingId === project.id;
@@ -328,14 +408,14 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                                     className="group outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xl relative block animate-in fade-in zoom-in-95 duration-300"
                                     style={{ animationFillMode: 'both', animationDelay: `${Math.min(filteredProjects.indexOf(project) * 50, 500)}ms` }}
                                 >
-                                    <Card className={`h-full transition-all duration-300 ease-out hover:-translate-y-1 hover:shadow-lg cursor-pointer flex flex-col relative overflow-hidden ${isSelected ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-gray-200 hover:border-primary/50'} ${isNavigatingThis ? 'opacity-80' : ''}`}>
+                                    <Card noPadding={true} className={`h-full transition-all duration-300 ease-out hover:-translate-y-1 hover:shadow-lg cursor-pointer flex flex-col relative overflow-hidden ${isSelected ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-gray-200 hover:border-primary/50'} ${isNavigatingThis ? 'opacity-80' : ''}`}>
                                         {isNavigatingThis && (
                                             <div className="absolute inset-0 bg-white/50 backdrop-blur-[1px] z-20 flex items-center justify-center">
                                                 <Loader2 className="h-6 w-6 text-primary animate-spin" />
                                             </div>
                                         )}
                                         {/* Action Menu (Top Right) */}
-                                        <div className="absolute top-2 right-2 z-30 opacity-0 xl:opacity-0 lg:opacity-100 md:opacity-100 sm:opacity-100 group-hover:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
+                                        <div className="absolute top-4 right-4 z-30 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
                                             <DropdownMenu>
                                                 <DropdownMenuTrigger asChild>
                                                     <button className="p-1.5 rounded-md bg-white/80 backdrop-blur-sm border border-gray-200 shadow-sm hover:bg-white text-gray-500 transition-colors">
@@ -358,7 +438,7 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                                         </div>
                                         {/* Selection Checkbox */}
                                         {selectionMode && (
-                                            <div className="absolute top-3 left-3 z-10 animate-in zoom-in spin-in-12 duration-200">
+                                            <div className="absolute top-4 left-4 z-10 animate-in zoom-in spin-in-12 duration-200">
                                                 <input
                                                     type="checkbox"
                                                     checked={isSelected}
@@ -367,8 +447,8 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                                                 />
                                             </div>
                                         )}
-                                        <div className={`p-3 pb-2 ${selectionMode ? 'pl-9' : ''} pr-9 flex-grow`}>
-                                            <h3 className="text-[15px] font-bold text-blue-700 hover:text-blue-900 transition-colors truncate mb-1">
+                                        <div className={`p-4 pb-2 ${selectionMode ? 'pl-10' : ''} pr-10 flex-grow`}>
+                                            <h3 className="text-[15px] font-bold text-gray-900 group-hover:text-primary transition-colors truncate mb-1">
                                                 {project.name}
                                             </h3>
                                             <div className="flex items-start text-[13px] text-gray-500 mb-2">
@@ -385,9 +465,9 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                                             </p>
                                         </div>
 
-                                        <div className="px-3 pb-2.5 mt-auto flex flex-wrap gap-1.5">
+                                        <div className="px-4 pb-2.5 mt-auto flex flex-wrap gap-1.5">
                                             {project.daily_start_time && (
-                                                <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[11px] font-medium bg-blue-50 text-blue-700 border border-blue-100">
+                                                <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[11px] font-medium bg-primary/5 text-primary border border-primary/20">
                                                     <Clock className="h-3 w-3 mr-1" />
                                                     {formatTime12hr(project.daily_start_time)}
                                                 </span>
@@ -399,21 +479,19 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                                             )}
                                         </div>
 
-                                        <div className="px-3 pb-3 pt-1 mt-auto">
-                                            <div className="flex items-center justify-center w-full rounded-md border border-gray-200 bg-white px-3 py-1.5 text-sm font-medium transition-all duration-300 ease-out group-hover:bg-blue-50 group-hover:text-blue-700 group-hover:border-blue-200 shadow-sm group-hover:shadow">
+                                        <div className="px-4 pb-4 pt-1 mt-auto">
+                                            <Button variant="outline" className="w-full flex items-center justify-center font-medium transition-all duration-300 ease-out group-hover:bg-primary/5 group-hover:text-primary group-hover:border-primary/20">
                                                 View Details <ArrowRight className="ml-2 h-4 w-4 transition-transform duration-300 ease-out group-hover:translate-x-1" />
-                                            </div>
+                                            </Button>
                                         </div>
                                     </Card>
                                 </div>
                             );
                         })}
                     </div>
-                    
-                    <div className="px-2 flex items-center justify-between">
-                        <p className="text-sm text-gray-500">
-                            Showing {filteredProjects.length} of {projects.length} projects
-                        </p>
+
+                    <div className="px-2">
+                        <PaginationControls />
                     </div>
                 </div>
             ) : (
@@ -441,7 +519,7 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                                 </tr>
                             </thead>
                             <tbody>
-                                {filteredProjects.map((project) => {
+                                {paginatedProjects.map((project) => {
                                     const [street, cityState] = formatAddress(project.address);
                                     const isSelected = selectedProjects.has(project.id);
                                     const isNavigatingThis = isPending && navigatingId === project.id;
@@ -471,7 +549,7 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                                                 />
                                             </td>
                                             <td className="px-2 py-3">
-                                                <span className="font-medium text-blue-700 hover:text-blue-900">
+                                                <span className="font-bold text-gray-900 hover:text-primary transition-colors">
                                                     {project.name}
                                                 </span>
                                             </td>
@@ -486,7 +564,7 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                                             </td>
                                             <td className="px-4 py-3 hidden sm:table-cell">
                                                 {project.daily_start_time ? (
-                                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700 border border-blue-100">
+                                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary/5 text-primary border border-primary/20">
                                                         {formatTime12hr(project.daily_start_time)}
                                                     </span>
                                                 ) : (
@@ -529,11 +607,9 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                             </tbody>
                         </table>
                     </div>
-                    
-                    <div className="border-t border-gray-100 p-4 flex items-center justify-between">
-                        <p className="text-sm text-gray-500">
-                            Showing {filteredProjects.length} of {projects.length} projects
-                        </p>
+
+                    <div className="border-t border-gray-100 p-4">
+                        <PaginationControls />
                     </div>
                 </div>
             )}
@@ -545,8 +621,8 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                         {selectedProjects.size} selected
                     </span>
                     <div className="h-5 w-px bg-gray-200" />
-                    <BulkDeleteProjectsDialog 
-                        selectedCount={selectedProjects.size} 
+                    <BulkDeleteProjectsDialog
+                        selectedCount={selectedProjects.size}
                         onConfirm={handleBulkDelete}
                         isDeleting={isDeleting}
                     />

@@ -90,7 +90,7 @@ export function TradesManagement() {
                             <Button
                                 onClick={() => { if (newTrade.trim()) { apiCall("create", "trade", { name: newTrade.trim() }); setNewTrade(""); } }}
                                 disabled={saving || !newTrade.trim()}
-                                className="bg-blue-900 hover:bg-blue-800 shrink-0"
+                                className="bg-primary hover:bg-primary/90 shrink-0"
                             >
                                 {saving ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
                             </Button>
@@ -153,7 +153,7 @@ export function TradesManagement() {
                                     }
                                 }}
                                 disabled={saving || !newRoleName.trim() || !newRoleTradeId}
-                                className="bg-blue-900 hover:bg-blue-800 shrink-0"
+                                className="bg-primary hover:bg-primary/90 shrink-0"
                             >
                                 {saving ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
                             </Button>
@@ -233,7 +233,7 @@ export function TradesManagement() {
                                     }
                                 }}
                                 disabled={saving || !newSpecName.trim() || !newSpecTradeId || !newSpecRoleId}
-                                className="bg-blue-900 hover:bg-blue-800 shrink-0"
+                                className="bg-primary hover:bg-primary/90 shrink-0"
                             >
                                 {saving ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
                             </Button>
@@ -287,7 +287,7 @@ export function TradesManagement() {
                             <Button
                                 onClick={() => { if (newCertName.trim()) { apiCall("create", "certification", { name: newCertName.trim() }); setNewCertName(""); } }}
                                 disabled={saving || !newCertName.trim()}
-                                className="bg-blue-900 hover:bg-blue-800 shrink-0"
+                                className="bg-primary hover:bg-primary/90 shrink-0"
                             >
                                 {saving ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
                             </Button>
@@ -298,7 +298,7 @@ export function TradesManagement() {
                             {certs.map((c: any) => (
                                 <div key={c.id} className="flex items-center justify-between px-4 py-3 bg-white hover:bg-gray-50">
                                     <div className="flex items-center gap-2">
-                                        <Award size={14} className="text-blue-500" />
+                                        <Award size={14} className="text-primary" />
                                         <span className="font-medium text-gray-900 text-sm">{c.name}</span>
                                     </div>
                                     <Button

@@ -251,7 +251,7 @@ export function WorkerProfileForm({ initialData }: { initialData?: ExtendedWorke
                     </div>
 
                     <div className="flex justify-end pt-4">
-                        <Button type="submit" className="bg-blue-900 hover:bg-blue-800 text-white" disabled={loading || (formData.lat !== undefined && !isPinConfirmed)}>
+                        <Button type="submit" className="bg-primary hover:bg-primary/90 text-primary-foreground" disabled={loading || (formData.lat !== undefined && !isPinConfirmed)}>
                             {loading ? "Saving..." : "Save Preferences"}
                         </Button>
                     </div>

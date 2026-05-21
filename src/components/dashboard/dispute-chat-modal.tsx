@@ -166,7 +166,7 @@ export function DisputeChatModal({ isOpen, onClose, timeEntryId, currentCompanyI
                                     </div>
                                     <div
                                         className={`px-4 py-2 rounded-2xl max-w-[85%] text-sm shadow-sm ${isMe
-                                                ? 'bg-blue-600 text-white rounded-br-sm'
+                                                ? 'bg-primary text-primary-foreground rounded-br-sm'
                                                 : 'bg-white text-gray-900 border border-gray-100 rounded-bl-sm'
                                             }`}
                                     >
@@ -186,13 +186,13 @@ export function DisputeChatModal({ isOpen, onClose, timeEntryId, currentCompanyI
                             value={newMessage}
                             onChange={(e) => setNewMessage(e.target.value)}
                             placeholder="Type your message..."
-                            className="flex-1 px-4 py-2 text-sm border border-gray-300 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-gray-50"
+                            className="flex-1 px-4 py-2 text-sm border border-gray-300 rounded-full focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-gray-50"
                             disabled={isSending || isLoading}
                         />
                         <Button
                             type="submit"
                             size="icon"
-                            className="rounded-full bg-blue-600 hover:bg-blue-700 h-10 w-10 shrink-0"
+                            className="rounded-full bg-primary hover:bg-primary/90 text-primary-foreground h-10 w-10 shrink-0"
                             disabled={!newMessage.trim() || isSending || isLoading}
                         >
                             {isSending ? <Loader2 className="h-4 w-4 animate-spin text-white" /> : <Send className="h-4 w-4 text-white ml-0.5" />}

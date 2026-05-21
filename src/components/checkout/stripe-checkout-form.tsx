@@ -76,7 +76,7 @@ export function StripeCheckoutForm({
             <Button
                 type="submit"
                 disabled={isLoading || !stripe || !elements}
-                className="w-full mt-4 bg-blue-900 hover:bg-blue-800 text-white"
+                className="w-full mt-4 bg-primary hover:bg-primary/90 text-primary-foreground"
             >
                 {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : "Save Payment Method"}
             </Button>

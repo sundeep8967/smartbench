@@ -77,13 +77,13 @@ export function DataRetention() {
 
             {/* Policy Overview Cards */}
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-                <Card className="bg-blue-50/50 border-blue-100 shadow-sm">
+                <Card className="bg-blue-50/50 border-primary/20 shadow-sm">
                     <CardHeader className="pb-2">
-                        <CardDescription className="text-[10px] font-bold uppercase tracking-wider text-blue-800 flex items-center gap-1.5"><Database className="h-3 w-3" /> Bookings & TXNs</CardDescription>
-                        <CardTitle className="text-xl text-blue-900">7 Years</CardTitle>
+                        <CardDescription className="text-[10px] font-bold uppercase tracking-wider text-primary flex items-center gap-1.5"><Database className="h-3 w-3" /> Bookings & TXNs</CardDescription>
+                        <CardTitle className="text-xl text-primary">7 Years</CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <p className="text-xs text-blue-700/80">IRS compliance. Anonymized after expiration.</p>
+                        <p className="text-xs text-primary/80">IRS compliance. Anonymized after expiration.</p>
                     </CardContent>
                 </Card>
 

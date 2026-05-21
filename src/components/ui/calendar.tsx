@@ -63,12 +63,12 @@ function Calendar({
                 day: "group h-9 w-9 text-center text-sm p-0 relative [&:has([aria-selected].day-range-end)]:rounded-r-md focus-within:relative focus-within:z-20",
                 day_button: cn(
                     buttonVariants({ variant: "ghost" }),
-                    "h-9 w-9 p-0 font-semibold rounded-md hover:bg-blue-50 hover:text-blue-900 group-aria-selected:hover:!bg-blue-900 group-aria-selected:!text-white group-aria-selected:hover:!text-white transition-colors"
+                    "h-9 w-9 p-0 font-semibold rounded-md hover:bg-primary/5 hover:text-primary group-aria-selected:hover:!bg-primary group-aria-selected:!text-primary-foreground group-aria-selected:hover:!text-primary-foreground transition-colors"
                 ),
                 range_end: "day-range-end",
                 selected:
-                    "!bg-blue-900 !text-white !font-bold rounded-md shadow-md",
-                today: "text-blue-600 font-bold ring-2 ring-blue-600 ring-offset-2 ring-inset",
+                    "!bg-primary !text-primary-foreground !font-bold rounded-md shadow-md",
+                today: "text-primary font-bold ring-2 ring-primary ring-offset-2 ring-inset",
                 outside:
                     "day-outside text-neutral-400 opacity-50 aria-selected:bg-neutral-100/50 aria-selected:text-neutral-500 aria-selected:opacity-30 dark:text-neutral-400 dark:aria-selected:bg-neutral-800/50",
                 disabled: "text-neutral-500 opacity-50 dark:text-neutral-400",

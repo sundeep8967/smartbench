@@ -87,9 +87,9 @@ export function EndBookingModal({ booking, open, onOpenChange, onSuccess }: Prop
             <div className="grid gap-4 mt-4">
                 <button
                     onClick={() => setStep('CONVENIENCE')}
-                    className="flex flex-col text-left p-4 border rounded-xl hover:bg-gray-50 hover:border-blue-300 transition-all gap-1"
+                    className="flex flex-col text-left p-4 border rounded-xl hover:bg-gray-50 hover:border-primary/20 transition-all gap-1"
                 >
-                    <div className="flex items-center text-blue-800 font-semibold gap-2">
+                    <div className="flex items-center text-primary font-semibold gap-2">
                         <Info size={18} /> End for Convenience
                     </div>
                     <span className="text-sm text-gray-500">
@@ -191,7 +191,7 @@ export function EndBookingModal({ booking, open, onOpenChange, onSuccess }: Prop
             <DialogFooter>
                 <Button variant="outline" onClick={() => setStep('DECISION')}>Back</Button>
                 <Button
-                    className="bg-blue-900 hover:bg-blue-800"
+                    className="bg-primary hover:bg-primary/90"
                     disabled={!notes.trim()}
                     onClick={() => {
                         if (severity === 'Critical') setStep('SAFETY_CHECK');
@@ -231,9 +231,9 @@ export function EndBookingModal({ booking, open, onOpenChange, onSuccess }: Prop
                 <button
                     onClick={() => submitIncident('Critical')} // Keeps booking active, just pauses payment
                     disabled={loading}
-                    className="flex flex-col text-left p-4 border rounded-xl hover:bg-blue-50 border-blue-200 transition-all gap-1"
+                    className="flex flex-col text-left p-4 border rounded-xl hover:bg-primary/5 border-primary/20 transition-all gap-1"
                 >
-                    <div className="flex items-center text-blue-800 font-semibold gap-2">
+                    <div className="flex items-center text-primary font-semibold gap-2">
                         Option A: Dispute Shift Only (Keep Booking)
                     </div>
                     <span className="text-sm text-gray-600">

@@ -176,7 +176,7 @@ export function WorkerSkillsForm({ initialData }: { initialData?: WorkerProfile 
                 <CardContent className="p-6">
                     <div className="flex items-center gap-5">
                         <div className="relative">
-                            <div className="h-20 w-20 rounded-full bg-blue-100 border-2 border-blue-200 overflow-hidden flex items-center justify-center">
+                            <div className="h-20 w-20 rounded-full bg-primary/10 border-2 border-primary/20 overflow-hidden flex items-center justify-center">
                                 {photoUrl ? (
                                     <img src={photoUrl} alt="Profile" className="h-full w-full object-cover" />
                                 ) : (
@@ -186,7 +186,7 @@ export function WorkerSkillsForm({ initialData }: { initialData?: WorkerProfile 
                             <button
                                 type="button"
                                 onClick={() => fileInputRef.current?.click()}
-                                className="absolute -bottom-1 -right-1 h-7 w-7 rounded-full bg-blue-900 text-white flex items-center justify-center hover:bg-blue-800 transition"
+                                className="absolute -bottom-1 -right-1 h-7 w-7 rounded-full bg-primary text-primary-foreground flex items-center justify-center hover:bg-primary/90 transition"
                             >
                                 <Camera className="h-3.5 w-3.5" />
                             </button>
@@ -194,7 +194,7 @@ export function WorkerSkillsForm({ initialData }: { initialData?: WorkerProfile 
                         <div>
                             <p className="text-sm font-medium text-gray-700">Upload a professional photo</p>
                             <p className="text-xs text-gray-500 mt-0.5">JPG or PNG, max 5MB. Shown on your public marketplace profile.</p>
-                            <Button type="button" variant="outline" size="sm" className="mt-2 text-blue-700 border-blue-200 hover:bg-blue-50" onClick={() => fileInputRef.current?.click()} disabled={uploading}>
+                            <Button type="button" variant="outline" size="sm" className="mt-2 text-primary border-primary/20 hover:bg-primary/5" onClick={() => fileInputRef.current?.click()} disabled={uploading}>
                                 {uploading ? "Uploading..." : "Choose Photo"}
                             </Button>
                         </div>
@@ -350,7 +350,7 @@ export function WorkerSkillsForm({ initialData }: { initialData?: WorkerProfile 
             </Card>
 
             <div className="flex justify-end">
-                <Button type="submit" className="bg-blue-900 hover:bg-blue-800 text-white" disabled={loading || !trade}>
+                <Button type="submit" className="bg-primary hover:bg-primary/90 text-primary-foreground" disabled={loading || !trade}>
                     {loading ? "Saving..." : "Save Profile"}
                 </Button>
             </div>

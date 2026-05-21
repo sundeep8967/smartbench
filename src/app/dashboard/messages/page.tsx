@@ -250,13 +250,13 @@ export default function MessagesPage() {
                                         onClick={() => openConversation(conv)}
                                         className={`w-full text-left px-3 py-3 rounded-xl transition-all flex items-center gap-3 ${
                                             selected?.other_company_id === conv.other_company_id
-                                                ? "bg-blue-50 text-blue-900"
+                                                ? "bg-primary/5 text-primary"
                                                 : "hover:bg-gray-50"
                                         }`}
                                     >
                                         {/* Avatar */}
                                         <div className={`h-10 w-10 rounded-full flex items-center justify-center font-bold text-sm shrink-0 ${
-                                            selected?.other_company_id === conv.other_company_id ? "bg-blue-900 text-white" : "bg-gray-200 text-gray-700"
+                                            selected?.other_company_id === conv.other_company_id ? "bg-primary text-primary-foreground" : "bg-gray-200 text-gray-700"
                                         }`}>
                                             {getInitial(conv.other_company_name)}
                                         </div>
@@ -270,7 +270,7 @@ export default function MessagesPage() {
                                             <div className="flex items-center justify-between mt-0.5">
                                                 <p className="text-xs text-gray-500 truncate">{conv.last_message}</p>
                                                 {conv.unread_count > 0 && (
-                                                    <span className="h-4 min-w-[16px] px-1 rounded-full bg-blue-600 text-white text-[10px] font-bold flex items-center justify-center shrink-0 ml-1">
+                                                    <span className="h-4 min-w-[16px] px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center shrink-0 ml-1">
                                                         {conv.unread_count}
                                                     </span>
                                                 )}
@@ -295,7 +295,7 @@ export default function MessagesPage() {
                         <>
                             {/* Chat header */}
                             <div className="px-5 py-3.5 border-b border-gray-100 flex items-center gap-3 shrink-0 bg-white">
-                                <div className="h-9 w-9 rounded-full bg-blue-900 text-white flex items-center justify-center font-bold text-sm">
+                                <div className="h-9 w-9 rounded-full bg-primary text-primary-foreground flex items-center justify-center font-bold text-sm">
                                     {getInitial(selected.other_company_name)}
                                 </div>
                                 <div>
@@ -324,7 +324,7 @@ export default function MessagesPage() {
                                                             msg.id.startsWith('tmp-') ? "opacity-70" : "opacity-100"
                                                         } ${
                                                             msg.is_mine
-                                                                ? "bg-blue-900 text-white rounded-br-md"
+                                                                ? "bg-primary text-primary-foreground rounded-br-md"
                                                                 : "bg-white text-gray-800 border border-gray-200 rounded-bl-md shadow-sm"
                                                         }`}>
                                                             {msg.message}
@@ -363,7 +363,7 @@ export default function MessagesPage() {
                                     <button
                                         onClick={sendReply}
                                         disabled={!reply.trim() || sending}
-                                        className="h-8 w-8 rounded-full bg-blue-900 text-white flex items-center justify-center shrink-0 disabled:opacity-40 hover:bg-blue-800 transition-colors"
+                                        className="h-8 w-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center shrink-0 disabled:opacity-40 hover:bg-primary/90 transition-colors"
                                     >
                                         <Send size={14} />
                                     </button>

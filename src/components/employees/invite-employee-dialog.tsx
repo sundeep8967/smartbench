@@ -57,9 +57,9 @@ export function InviteEmployeeDialog({ onInviteSent }: { onInviteSent?: () => vo
                 title: 'Invitation Sent',
                 description: data.inviteUrl ? (
                     <div className="flex flex-col gap-1 mt-1">
-                        <span className="font-medium text-blue-700">Mock Mode Active: Email simulated.</span>
+                        <span className="font-medium text-primary">Mock Mode Active: Email simulated.</span>
                         <span className="text-xs text-gray-500">Copy this link to accept the invite:</span>
-                        <a href={data.inviteUrl} target="_blank" rel="noreferrer" className="text-xs text-blue-600 underline break-all bg-blue-50 p-2 rounded border border-blue-100 mt-1">
+                        <a href={data.inviteUrl} target="_blank" rel="noreferrer" className="text-xs text-primary underline break-all bg-primary/5 p-2 rounded border border-primary/20 mt-1">
                             {data.inviteUrl}
                         </a>
                     </div>
@@ -84,7 +84,7 @@ export function InviteEmployeeDialog({ onInviteSent }: { onInviteSent?: () => vo
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-                <Button size="sm" className="bg-blue-900 hover:bg-blue-800 text-white flex items-center shadow-sm h-9 px-3 sm:px-4">
+                <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground flex items-center shadow-sm h-9 px-3 sm:px-4">
                     <UserPlus size={16} className="sm:mr-2" /> <span className="hidden sm:inline">NEW EMPLOYEE</span>
                 </Button>
             </DialogTrigger>

@@ -91,7 +91,7 @@ export function SubscriptionManagement() {
     const getStatusBadge = (status: string) => {
         const config: Record<string, { label: string; className: string }> = {
             active: { label: '✓ Active', className: 'bg-green-50 text-green-700 border-green-200' },
-            trial: { label: '⏳ Free Trial', className: 'bg-blue-50 text-blue-700 border-blue-200' },
+            trial: { label: '⏳ Free Trial', className: 'bg-primary/5 text-primary border-primary/20' },
             past_due: { label: '⚠ Past Due', className: 'bg-yellow-50 text-yellow-700 border-yellow-200' },
             canceled: { label: '✕ Canceled', className: 'bg-red-50 text-red-700 border-red-200' },
             none: { label: 'No Subscription', className: 'bg-gray-100 text-gray-600 border-gray-200' },
@@ -181,9 +181,9 @@ export function SubscriptionManagement() {
                     ) : (
                         <div className="space-y-4">
                             {subData?.status === 'trial' && (
-                                <div className="flex items-center gap-2 p-3 bg-blue-50 rounded-lg border border-blue-100">
-                                    <Zap size={14} className="text-blue-600 shrink-0" />
-                                    <p className="text-sm text-blue-800">
+                                <div className="flex items-center gap-2 p-3 bg-primary/5 rounded-lg border border-primary/20">
+                                    <Zap size={14} className="text-primary shrink-0" />
+                                    <p className="text-sm text-primary">
                                         Free trial active — expires <strong>{expiresDateStr}</strong>. Subscribe to continue after trial ends.
                                     </p>
                                 </div>
@@ -221,7 +221,7 @@ export function SubscriptionManagement() {
                     <CardContent className="p-6">
                         <div className="grid md:grid-cols-2 gap-4">
                             {/* Monthly */}
-                            <div className="relative p-5 rounded-xl border-2 border-gray-200 hover:border-blue-300 transition-colors">
+                            <div className="relative p-5 rounded-xl border-2 border-gray-200 hover:border-primary/20 transition-colors">
                                 <div className="flex items-center gap-2 mb-3">
                                     <CreditCard size={16} className="text-gray-500" />
                                     <span className="font-semibold text-gray-900">Monthly</span>
@@ -233,7 +233,7 @@ export function SubscriptionManagement() {
                                     <li className="flex items-center gap-1.5"><CheckCircle size={13} className="text-green-500" /> Auto-renewal</li>
                                 </ul>
                                 <Button
-                                    className="w-full mt-5 bg-blue-900 hover:bg-blue-800 text-white"
+                                    className="w-full mt-5 bg-primary hover:bg-primary/90 text-primary-foreground"
                                     disabled={!!checkoutLoading}
                                     onClick={() => handleSubscribe('monthly')}
                                 >
@@ -245,23 +245,23 @@ export function SubscriptionManagement() {
                             </div>
 
                             {/* Annual */}
-                            <div className="relative p-5 rounded-xl border-2 border-blue-600 bg-blue-50/40">
+                            <div className="relative p-5 rounded-xl border-2 border-primary bg-blue-50/40">
                                 <div className="absolute top-3 right-3">
-                                    <Badge className="bg-blue-600 text-white text-xs">Save $60/yr</Badge>
+                                    <Badge className="bg-primary text-primary-foreground text-xs">Save $60/yr</Badge>
                                 </div>
                                 <div className="flex items-center gap-2 mb-3">
-                                    <Calendar size={16} className="text-blue-600" />
+                                    <Calendar size={16} className="text-primary" />
                                     <span className="font-semibold text-gray-900">Annual</span>
                                 </div>
                                 <p className="text-3xl font-bold text-gray-900">$300 <span className="text-base font-normal text-gray-500">/ year</span></p>
-                                <p className="text-xs text-blue-600 mt-0.5">$25/month — best value</p>
+                                <p className="text-xs text-primary mt-0.5">$25/month — best value</p>
                                 <ul className="mt-4 space-y-2 text-sm text-gray-600">
                                     <li className="flex items-center gap-1.5"><CheckCircle size={13} className="text-green-500" /> Everything in Monthly</li>
                                     <li className="flex items-center gap-1.5"><CheckCircle size={13} className="text-green-500" /> 2 months free</li>
                                     <li className="flex items-center gap-1.5"><CheckCircle size={13} className="text-green-500" /> Priority support</li>
                                 </ul>
                                 <Button
-                                    className="w-full mt-5 bg-blue-600 hover:bg-blue-700 text-white"
+                                    className="w-full mt-5 bg-primary hover:bg-primary/90 text-primary-foreground"
                                     disabled={!!checkoutLoading}
                                     onClick={() => handleSubscribe('annual')}
                                 >

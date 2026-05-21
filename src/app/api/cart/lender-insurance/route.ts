@@ -79,9 +79,13 @@ export async function GET(request: NextRequest) {
     if (policies && policies.length > 0) {
         for (let i = 0; i < policies.length; i++) {
             if (policies[i].document_url && !policies[i].is_self_certified_by_lender) {
+                let path = policies[i].document_url as string;
+                if (path.includes('/object/public/insurance-docs/')) {
+                    path = path.split('/object/public/insurance-docs/')[1];
+                }
                 const { data } = await adminSupabase.storage
                     .from('insurance-docs')
-                    .createSignedUrl(policies[i].document_url as string, 3600); // 1 hour expiry
+                    .createSignedUrl(path, 3600); // 1 hour expiry
                 
                 if (data?.signedUrl) {
                     policies[i].document_url = data.signedUrl;

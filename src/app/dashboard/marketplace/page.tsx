@@ -16,8 +16,14 @@ import {
     Search, BadgeCheck, Loader2, Users, Bookmark, Clock, Star, Filter,
     LayoutGrid, List, X, ChevronRight, Heart, MessageSquare,
     Shield, MapPin, Briefcase, Save, ArrowUpDown, CheckCircle2,
-    AlertCircle, FileText, Zap, Building2, Calendar, ChevronDown, ShoppingCart
+    AlertCircle, FileText, Zap, Building2, Calendar, ChevronDown, ShoppingCart, MoreVertical, Trash2
 } from "lucide-react";
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useCart } from "@/lib/contexts/CartContext";
 import { useAuth } from "@/lib/contexts/AuthContext";
 import { useToast } from "@/components/ui/use-toast";
@@ -108,9 +114,9 @@ function Avatar({ photoUrl, name, size = "md" }: { photoUrl: string | null; name
     const dim = size === "lg" ? "h-16 w-16" : size === "sm" ? "h-9 w-9" : "h-14 w-14";
     const text = size === "lg" ? "text-xl" : "text-sm";
     return (
-        <div className={`${dim} rounded-2xl bg-gray-800 text-white flex items-center justify-center font-bold ${text} border-2 border-white shadow-sm overflow-hidden shrink-0`}>
+        <div className={`${dim} rounded-full bg-gray-800 text-white flex items-center justify-center font-bold ${text} border-2 border-white shadow-sm overflow-hidden shrink-0`}>
             {photoUrl
-                ? <img src={photoUrl} alt={name} className="h-full w-full object-cover" />
+                ? <img src={photoUrl} alt={name} className="h-full w-full object-cover blur-md" />
                 : getInitials(name)}
         </div>
     );
@@ -135,7 +141,7 @@ function SecondaryRolesList({ roles, maxVisible = 3 }: { roles: WorkerRole[], ma
                 {hiddenRoles.length > 0 && (
                     <Tooltip delayDuration={200}>
                         <TooltipTrigger asChild>
-                            <span className="bg-blue-50 text-blue-700 border border-blue-100 text-[10px] font-bold px-2 py-0.5 rounded-full cursor-help whitespace-nowrap">
+                            <span className="bg-primary/5 text-primary border border-primary/20 text-[10px] font-bold px-2 py-0.5 rounded-full cursor-help whitespace-nowrap">
                                 +{hiddenRoles.length} More
                             </span>
                         </TooltipTrigger>
@@ -162,7 +168,7 @@ export default function MarketplacePage() {
 
     // UI state
     const [view, setView] = useState<"card" | "table">("card");
-    const [activeTab, setActiveTab] = useState<"search" | "saved">("search");
+    const [activeTab, setActiveTab] = useState<"search" | "saved_workers" | "saved">("search");
     const [selectedWorker, setSelectedWorker] = useState<WorkerData | null>(null);
     const [reviewTarget, setReviewTarget] = useState<WorkerData | null>(null);
     const [addingToCart, setAddingToCart] = useState<string | null>(null);
@@ -207,8 +213,7 @@ export default function MarketplacePage() {
         if (saved === "card" || saved === "table") setView(saved);
     }, []);
 
-    useEffect(() => { setSelectedRoleIds([]); setSelectedSpecialtyId("All"); }, [selectedTradeId]);
-    useEffect(() => { setSelectedSpecialtyId("All"); }, [selectedRoleIds]);
+
 
     // Build SWR key
     const draftParams = new URLSearchParams();
@@ -246,18 +251,31 @@ export default function MarketplacePage() {
     const { data: projectsData } = useSWR(
         companyId ? `/api/projects/list?companyId=${companyId}` : null, fetcher
     );
+    const { data: favoritesData } = useSWR(
+        user?.id ? "/api/marketplace/favorites" : null, fetcher
+    );
+
+    useEffect(() => {
+        if (favoritesData?.favorites) {
+            setFavorites(new Set(favoritesData.favorites));
+        }
+    }, [favoritesData]);
 
     const workers: WorkerData[] = searchData?.workers || [];
     const savedSearches: SavedSearch[] = savedSearchesData || [];
     const companyProjects: any[] = projectsData || [];
+
+    const displayedWorkers = activeTab === "saved_workers" 
+        ? workers.filter(w => favorites.has(w.user_id)) 
+        : workers;
 
     // Cascading catalog
     const allTrades = catalogData?.trades?.filter((t: any) => t.is_active) || [];
     const allRoles = catalogData?.roles?.filter((r: any) => r.is_active) || [];
     const allSpecialties = catalogData?.specialties?.filter((s: any) => s.is_active) || [];
     const allCerts = catalogData?.certifications?.filter((c: any) => c.is_active) || [];
-    const filteredRoles = selectedTradeId === "All" 
-        ? allRoles 
+    const filteredRoles = selectedTradeId === "All"
+        ? allRoles
         : allRoles.filter((r: any) => r.trade_id === selectedTradeId);
 
     const filteredSpecialties = selectedRoleIds.length === 0
@@ -265,8 +283,10 @@ export default function MarketplacePage() {
         : allSpecialties.filter((s: any) => selectedRoleIds.includes(s.role_id));
 
     // Favorites toggle
-    const toggleFavorite = useCallback(async (workerId: string, e: React.MouseEvent) => {
-        e.stopPropagation();
+    const toggleFavorite = useCallback(async (workerId: string, e?: React.MouseEvent | Event) => {
+        if (e && typeof e.stopPropagation === 'function') {
+            e.stopPropagation();
+        }
         const isFav = favorites.has(workerId);
         setFavorites(prev => {
             const next = new Set(prev);
@@ -330,9 +350,9 @@ export default function MarketplacePage() {
             });
             if (!res.ok) throw new Error((await res.json()).error || "Failed to add to cart");
             await refreshCart();
-            toast({ 
-                title: "Added to cart", 
-                description: `${employeeToBook.display_name} has been added to your cart.`, 
+            toast({
+                title: "Added to cart",
+                description: `${employeeToBook.display_name} has been added to your cart.`,
                 variant: "success",
                 action: <ToastAction altText="Go to cart" onClick={() => router.push('/dashboard/cart')}>Go to cart</ToastAction>
             });
@@ -359,6 +379,11 @@ export default function MarketplacePage() {
                 certification_id: selectedCertId !== "All" ? selectedCertId : null,
                 long_term_only: longTermOnly || null,
                 searchTerm: searchTerm || null,
+                start_date: filterStartDate ? filterStartDate.toISOString() : null,
+                end_date: filterEndDate ? filterEndDate.toISOString() : null,
+                shift_hours: shiftHours < 8 ? shiftHours : null,
+                start_times: startTimes.length > 0 && !startTimes.includes("Any") ? startTimes : null,
+                project_id: selectedProjectId !== "All" ? selectedProjectId : null,
             };
             const res = await fetch("/api/marketplace/saved-searches", {
                 method: "POST",
@@ -379,6 +404,17 @@ export default function MarketplacePage() {
             toast({ title: "Error", description: err.message, variant: "destructive" });
         } finally {
             setIsSaving(false);
+        }
+    };
+
+    const handleDeleteSavedSearch = async (id: string) => {
+        try {
+            const res = await fetch(`/api/marketplace/saved-searches?id=${id}`, { method: "DELETE" });
+            if (!res.ok) throw new Error((await res.json()).error);
+            await mutateSaved();
+            toast({ title: "Saved Search deleted", variant: "success" });
+        } catch (err: any) {
+            toast({ title: "Error", description: err.message, variant: "destructive" });
         }
     };
 
@@ -426,11 +462,11 @@ export default function MarketplacePage() {
                             if (dmError) setDmError("");
                         }}
                         placeholder="Hi, I'm interested in booking this worker for a 3-week project starting May 1st..."
-                        className="w-full border border-gray-200 rounded-lg p-3 text-sm min-h-[120px] resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        className="w-full border border-gray-200 rounded-lg p-3 text-sm min-h-[120px] resize-none focus:outline-none focus:ring-2 focus:ring-primary"
                     />
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setDmTarget(null)}>Cancel</Button>
-                        <Button onClick={handleSendDm} disabled={sendingDm} className="bg-blue-800 hover:bg-blue-900 text-white">
+                        <Button onClick={handleSendDm} disabled={sendingDm} className="bg-primary hover:bg-primary/90 text-primary-foreground">
                             {sendingDm ? <><Loader2 size={14} className="mr-2 animate-spin" />Sending...</> : "Send Message"}
                         </Button>
                     </DialogFooter>
@@ -450,11 +486,10 @@ export default function MarketplacePage() {
                             <div className="grid grid-cols-2 gap-2">
                                 <button
                                     onClick={() => setBookingMode("short")}
-                                    className={`py-2.5 px-3 rounded-lg border text-sm font-semibold transition-all ${
-                                        bookingMode === "short"
-                                            ? "bg-[#0a2558] text-white border-[#0a2558]"
+                                    className={`py-2.5 px-3 rounded-lg border text-sm font-semibold transition-all ${bookingMode === "short"
+                                            ? "bg-primary text-primary-foreground border-primary"
                                             : "bg-white text-gray-600 border-gray-200 hover:border-gray-300"
-                                    }`}
+                                        }`}
                                 >
                                     📅 Short-Term
                                     <p className="text-[10px] font-normal mt-0.5 opacity-75">Specific start &amp; end dates</p>
@@ -462,13 +497,12 @@ export default function MarketplacePage() {
                                 <button
                                     onClick={() => setBookingMode("long")}
                                     disabled={!employeeToBook.long_term_eligible}
-                                    className={`py-2.5 px-3 rounded-lg border text-sm font-semibold transition-all ${
-                                        bookingMode === "long"
+                                    className={`py-2.5 px-3 rounded-lg border text-sm font-semibold transition-all ${bookingMode === "long"
                                             ? "bg-green-700 text-white border-green-700"
                                             : employeeToBook.long_term_eligible
                                                 ? "bg-white text-gray-600 border-gray-200 hover:border-gray-300"
                                                 : "bg-gray-50 text-gray-300 border-gray-100 cursor-not-allowed"
-                                    }`}
+                                        }`}
                                 >
                                     🔄 Long-Term
                                     <p className="text-[10px] font-normal mt-0.5 opacity-75">
@@ -497,7 +531,7 @@ export default function MarketplacePage() {
                         </div>
                         <DialogFooter>
                             <Button variant="outline" onClick={() => { setEmployeeToBook(null); setBookingMode("short"); }}>Cancel</Button>
-                            <Button onClick={confirmAddToCart} disabled={!!addingToCart} className="bg-blue-900 hover:bg-blue-800">
+                            <Button onClick={confirmAddToCart} disabled={!!addingToCart} className="bg-primary hover:bg-primary/90">
                                 {addingToCart ? <><Loader2 size={14} className="mr-2 animate-spin" />Adding...</> : "Add to Cart"}
                             </Button>
                         </DialogFooter>
@@ -519,7 +553,7 @@ export default function MarketplacePage() {
                 />
             )}
 
-            
+
             {/* Filter Drawer */}
             {isFilterOpen && (
                 <div className="fixed inset-0 z-50 flex justify-end">
@@ -545,7 +579,7 @@ export default function MarketplacePage() {
                                         setFilterEndDate(undefined);
                                         setZipInputValue("");
                                     }}
-                                    className="text-xs font-semibold text-blue-600 hover:text-blue-800 transition-colors"
+                                    className="text-xs font-semibold text-primary hover:text-primary transition-colors"
                                 >
                                     Clear All
                                 </button>
@@ -561,17 +595,17 @@ export default function MarketplacePage() {
                                 <div className="relative">
                                     {/* When a project is selected, show chip with name + zip */}
                                     {selectedProjectId !== "All" ? (
-                                        <div 
-                                            className="bg-blue-50 rounded-lg shadow-sm min-h-[40px] flex items-center px-3 gap-2 border border-blue-200 cursor-pointer hover:bg-blue-100/50 transition-colors"
+                                        <div
+                                            className="bg-primary/5 rounded-lg shadow-sm min-h-[40px] flex items-center px-3 gap-2 border border-primary/20 cursor-pointer hover:bg-blue-100/50 transition-colors"
                                             onClick={() => {
                                                 setSelectedProjectId("All");
                                                 setZipInputValue("");
                                                 setIsProjectDropdownOpen(true);
                                             }}
                                         >
-                                            <MapPin size={16} className="text-blue-500 shrink-0" />
+                                            <MapPin size={16} className="text-primary shrink-0" />
                                             <div className="flex-1 min-w-0">
-                                                <p className="text-sm font-semibold text-[#0a2558] truncate">
+                                                <p className="text-sm font-semibold text-primary truncate">
                                                     {(() => {
                                                         const proj = companyProjects.find((p: any) => p.id === selectedProjectId);
                                                         if (!proj) return "Selected Project";
@@ -580,12 +614,12 @@ export default function MarketplacePage() {
                                                 </p>
                                             </div>
                                             <button
-                                                onClick={(e) => { 
+                                                onClick={(e) => {
                                                     e.stopPropagation();
-                                                    setZipInputValue(""); 
-                                                    setSelectedProjectId("All"); 
+                                                    setZipInputValue("");
+                                                    setSelectedProjectId("All");
                                                 }}
-                                                className="p-0.5 hover:bg-blue-200 rounded outline-none transition-colors text-blue-500 hover:text-blue-700 shrink-0"
+                                                className="p-0.5 hover:bg-primary/20 rounded outline-none transition-colors text-primary hover:text-primary shrink-0"
                                             >
                                                 <X size={14} />
                                             </button>
@@ -609,7 +643,7 @@ export default function MarketplacePage() {
                                             </button>
                                         </div>
                                     )}
-                                    
+
                                     {isProjectDropdownOpen && selectedProjectId === "All" && (() => {
                                         const trimmed = zipInputValue.trim().toLowerCase();
                                         const filtered = trimmed
@@ -624,7 +658,7 @@ export default function MarketplacePage() {
                                                     <p className="px-3 py-3 text-sm text-gray-400 text-center">No matching projects</p>
                                                 ) : (
                                                     filtered.map((p: any) => (
-                                                        <div 
+                                                        <div
                                                             key={p.id}
                                                             className="px-3 py-2.5 hover:bg-gray-50 cursor-pointer"
                                                             onClick={() => {
@@ -646,31 +680,35 @@ export default function MarketplacePage() {
                                 </div>
                             </div>
 
-                            
+
                             {/* DATE RANGE */}
                             <div className="space-y-1.5">
                                 <Label className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Date Range</Label>
                                 <div className="flex flex-col gap-2">
-                                    <DatePicker 
-                                        placeholder="Start Date" 
-                                        value={filterStartDate} 
-                                        onChange={setFilterStartDate} 
+                                    <DatePicker
+                                        placeholder="Start Date"
+                                        value={filterStartDate}
+                                        onChange={setFilterStartDate}
                                         className="h-10 bg-white border-gray-200 rounded-lg text-sm shadow-sm"
                                     />
-                                    <DatePicker 
-                                        placeholder="End Date" 
-                                        value={filterEndDate} 
-                                        onChange={setFilterEndDate} 
+                                    <DatePicker
+                                        placeholder="End Date"
+                                        value={filterEndDate}
+                                        onChange={setFilterEndDate}
                                         className="h-10 bg-white border-gray-200 rounded-lg text-sm shadow-sm"
                                     />
                                 </div>
                             </div>
-                            
+
                             {/* TRADE MASTER SWITCH */}
                             <div className="space-y-1.5 mt-5">
                                 <Label className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Category / Trade</Label>
-                                <Select value={selectedTradeId} onValueChange={setSelectedTradeId}>
-                                    <SelectTrigger className="h-10 bg-[#0a2558] text-white border-0 shadow-md rounded-lg w-full font-medium">
+                                <Select value={selectedTradeId} onValueChange={(val) => {
+                                    setSelectedTradeId(val);
+                                    setSelectedRoleIds([]);
+                                    setSelectedSpecialtyId("All");
+                                }}>
+                                    <SelectTrigger className="h-10 bg-primary text-primary-foreground border-0 shadow-md rounded-lg w-full font-medium">
                                         <SelectValue placeholder="All Categories" />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -691,19 +729,20 @@ export default function MarketplacePage() {
                                         <AccordionTrigger className="hover:no-underline px-4 py-3">
                                             <div className="flex items-center justify-between w-full">
                                                 <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Roles</span>
-                                                {selectedRoleIds.length > 0 && <span className="bg-blue-100 text-blue-800 text-[10px] font-bold px-2 py-0.5 rounded-full">{selectedRoleIds.length} Selected</span>}
+                                                {selectedRoleIds.length > 0 && <span className="bg-primary/10 text-primary text-[10px] font-bold px-2 py-0.5 rounded-full">{selectedRoleIds.length} Selected</span>}
                                             </div>
                                         </AccordionTrigger>
                                         <AccordionContent className="px-4 pb-4">
                                             <div className="space-y-3 pt-1 max-h-[200px] overflow-y-auto">
                                                 {filteredRoles.length === 0 ? <p className="text-xs text-gray-400">No roles available</p> : filteredRoles.map((r: any) => (
                                                     <div key={r.id} className="flex items-center space-x-3">
-                                                        <Checkbox 
-                                                            id={`role-${r.id}`} 
+                                                        <Checkbox
+                                                            id={`role-${r.id}`}
                                                             checked={selectedRoleIds.includes(r.id)}
                                                             onCheckedChange={(checked) => {
                                                                 if (checked) setSelectedRoleIds([...selectedRoleIds, r.id]);
                                                                 else setSelectedRoleIds(selectedRoleIds.filter(id => id !== r.id));
+                                                                setSelectedSpecialtyId("All");
                                                             }}
                                                         />
                                                         <label htmlFor={`role-${r.id}`} className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-gray-700 cursor-pointer">
@@ -717,7 +756,7 @@ export default function MarketplacePage() {
                                 )}
 
                             </Accordion>
-                            
+
                             {/* Specialty */}
                             {selectedTradeId !== "All" && (
                                 <div className="space-y-1.5 mt-4 animate-in fade-in slide-in-from-top-4 duration-300">
@@ -735,7 +774,7 @@ export default function MarketplacePage() {
                                     </Select>
                                 </div>
                             )}
-                            
+
                             {/* Certifications */}
                             <div className="space-y-1.5 mt-4">
                                 <Label className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Certifications</Label>
@@ -762,7 +801,7 @@ export default function MarketplacePage() {
                                     <AccordionTrigger className="hover:no-underline px-4 py-3">
                                         <div className="flex items-center justify-between w-full">
                                             <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Start Time</span>
-                                            {!startTimes.includes("Any") && startTimes.length > 0 && <span className="text-[10px] font-bold text-blue-800 bg-blue-100 px-2 py-0.5 rounded-full">{startTimes.length} Selected</span>}
+                                            {!startTimes.includes("Any") && startTimes.length > 0 && <span className="text-[10px] font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-full">{startTimes.length} Selected</span>}
                                         </div>
                                     </AccordionTrigger>
                                     <AccordionContent className="px-4 pb-4">
@@ -785,7 +824,7 @@ export default function MarketplacePage() {
                                                                 }
                                                             }
                                                         }}
-                                                        className={`py-2 px-3 rounded-lg border text-sm font-semibold transition-all ${isSelected ? "bg-blue-900 text-white border-blue-900" : "bg-white text-gray-700 border-gray-200 hover:bg-gray-50"}`}
+                                                        className={`py-2 px-3 rounded-lg border text-sm font-semibold transition-all ${isSelected ? "bg-primary text-primary-foreground border-primary" : "bg-white text-gray-700 border-gray-200 hover:bg-gray-50"}`}
                                                     >
                                                         {time}
                                                     </button>
@@ -800,7 +839,7 @@ export default function MarketplacePage() {
                             <div className="bg-white shadow-sm rounded-lg p-4 space-y-4 mt-3">
                                 <div className="flex justify-between items-center">
                                     <Label className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Shift Length</Label>
-                                    <span className="text-sm font-bold text-blue-900">{shiftHours === 8 ? "8+ hrs" : `${shiftHours} hrs`}</span>
+                                    <span className="text-sm font-bold text-primary">{shiftHours === 8 ? "8+ hrs" : `${shiftHours} hrs`}</span>
                                 </div>
                                 <div className="px-2">
                                     <Slider
@@ -820,7 +859,7 @@ export default function MarketplacePage() {
                                 </div>
                             </div>
 
-                            
+
                             {/* Long-Term Only toggle */}
                             <div className="flex items-center gap-2 h-10 px-4 bg-white rounded-lg shadow-sm border-0 w-full mt-2">
                                 <input
@@ -828,14 +867,14 @@ export default function MarketplacePage() {
                                     id="lt-only"
                                     checked={longTermOnly}
                                     onChange={e => setLongTermOnly(e.target.checked)}
-                                    className="h-4 w-4 accent-[#0a2558] cursor-pointer shrink-0"
+                                    className="h-4 w-4 accent-primary cursor-pointer shrink-0"
                                 />
                                 <label htmlFor="lt-only" className="text-sm font-semibold text-gray-700 cursor-pointer flex-1">Long-Term Only</label>
                             </div>
                         </div>
                         <div className="p-5 border-t border-gray-100 bg-white shrink-0">
-                             <Button 
-                                className={`w-full text-white transition-colors ${hasFilterChanges ? "bg-[#0a2558] hover:bg-[#081d45] shadow-md" : "bg-gray-300 hover:bg-gray-400 cursor-default"}`} 
+                            <Button
+                                className={`w-full text-primary-foreground transition-colors ${hasFilterChanges ? "bg-primary hover:bg-primary/90 shadow-md" : "bg-gray-300 hover:bg-gray-400 cursor-default"}`}
                                 onClick={() => setIsFilterOpen(false)}
                             >
                                 {hasFilterChanges ? "Show Results" : "Close Filters"}
@@ -844,225 +883,230 @@ export default function MarketplacePage() {
                     </div>
                 </div>
             )}
-    
+
             {/* ── Tabs ── */}
             <div className="flex border-b border-gray-200 gap-6">
                 {[
                     { id: "search", label: "Find Professionals", icon: <Search size={14} /> },
+                    { id: "saved_workers", label: "Saved Professionals", icon: <Heart size={14} /> },
                     { id: "saved", label: "Saved Searches", icon: <Bookmark size={14} /> },
                 ].map(tab => (
                     <button key={tab.id}
                         onClick={() => setActiveTab(tab.id as any)}
-                        className={`pb-3 text-sm font-medium transition-colors border-b-2 flex items-center gap-2 ${activeTab === tab.id ? "border-blue-900 text-blue-900" : "border-transparent text-gray-500 hover:text-gray-700"}`}
+                        className={`pb-3 text-sm font-medium transition-colors border-b-2 flex items-center gap-2 ${activeTab === tab.id ? "border-primary text-primary" : "border-transparent text-gray-500 hover:text-gray-700"}`}
                     >
                         {tab.icon}{tab.label}
                     </button>
                 ))}
             </div>
 
-            {activeTab === "search" ? (
+            {activeTab === "search" || activeTab === "saved_workers" ? (
                 <div className="mt-4">
                     {/* ── Results Area ── */}
                     <div className="flex-1 min-w-0">
                         {/* ── Results Header ── */}
                         <div className="flex flex-col lg:flex-row lg:items-center justify-between mb-6 gap-4">
-                        <div>
-                            {isLoading ? (
-                                <h2 className="text-[22px] font-bold text-primary tracking-tight">
-                                    Loading...
-                                </h2>
-                            ) : (
-                                <h2 className="text-[22px] font-bold text-primary tracking-tight">
-                                    Available Talent <span className="text-[17px] font-medium text-gray-500 ml-1 tracking-normal">({workers.length} results)</span>
-                                </h2>
-                            )}
-                        </div>
-
-                        <div className="flex items-center gap-3 w-full lg:w-auto overflow-x-auto pb-2 lg:pb-0 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-                            {/* Filter Button */}
-                            <Button variant="outline" size="sm" className="flex-shrink-0 flex items-center border-gray-200 text-gray-600 h-9 bg-white shadow-sm hover:bg-gray-50" onClick={() => setIsFilterOpen(true)}>
-                                <Filter size={14} className="mr-2" /> Filter Results
-                            </Button>
-                            {/* View toggle — desktop only */}
-                            <div className="hidden lg:flex flex-shrink-0 bg-[#f4f7fb] rounded-lg p-1 border border-gray-100">
-                                <button onClick={() => { setView("card"); localStorage.setItem("marketplace_view_preference", "card"); }}
-                                    className={`p-1.5 rounded-md transition-shadow ${view === "card" ? "bg-white text-gray-900 shadow-sm" : "text-gray-400 hover:text-gray-600"}`}>
-                                    <LayoutGrid size={16} />
-                                </button>
-                                <button onClick={() => { setView("table"); localStorage.setItem("marketplace_view_preference", "table"); }}
-                                    className={`p-1.5 rounded-md transition-shadow ${view === "table" ? "bg-white text-gray-900 shadow-sm" : "text-gray-400 hover:text-gray-600"}`}>
-                                    <List size={16} />
-                                </button>
+                            <div>
+                                {isLoading ? (
+                                    <h2 className="text-[22px] font-bold text-primary tracking-tight">
+                                        Loading...
+                                    </h2>
+                                ) : (
+                                    <h2 className="text-[22px] font-bold text-primary tracking-tight">
+                                        {activeTab === "saved_workers" ? "Saved Professionals" : "Available Talent"} <span className="text-[17px] font-medium text-gray-500 ml-1 tracking-normal">({displayedWorkers.length} results)</span>
+                                    </h2>
+                                )}
                             </div>
 
-                            {/* Sort */}
-                            <div className="flex-shrink-0 flex items-center">
-                                <span className="text-sm font-bold text-gray-700 mr-2">Sort By:</span>
-                                <Select value={sortBy} onValueChange={setSortBy}>
-                                    <SelectTrigger className="border-0 shadow-none bg-transparent hover:bg-gray-50 focus:ring-0 text-sm font-semibold text-gray-900 px-2 w-auto h-auto min-w-0">
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent align="end">
-                                        <SelectItem value="best_match">Best Match</SelectItem>
-                                        <SelectItem value="top_rated">Top Rated</SelectItem>
-                                        <SelectItem value="lowest_price">Lowest Price</SelectItem>
-                                        <SelectItem value="experience">Most Experience</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                            </div>
+                            <div className="flex items-center gap-3 w-full lg:w-auto overflow-x-auto pb-2 lg:pb-0 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+                                {/* Filter Button */}
+                                <Button variant="outline" size="sm" className="flex-shrink-0 flex items-center border-gray-200 text-gray-600 h-9 bg-white shadow-sm hover:bg-gray-50" onClick={() => setIsFilterOpen(true)}>
+                                    <Filter size={14} className="mr-2" /> Filter Results
+                                </Button>
+                                {/* View toggle — desktop only */}
+                                <div className="hidden lg:flex flex-shrink-0 bg-[#f4f7fb] rounded-lg p-1 border border-gray-100">
+                                    <button onClick={() => { setView("card"); localStorage.setItem("marketplace_view_preference", "card"); }}
+                                        className={`p-1.5 rounded-md transition-shadow ${view === "card" ? "bg-white text-gray-900 shadow-sm" : "text-gray-400 hover:text-gray-600"}`}>
+                                        <LayoutGrid size={16} />
+                                    </button>
+                                    <button onClick={() => { setView("table"); localStorage.setItem("marketplace_view_preference", "table"); }}
+                                        className={`p-1.5 rounded-md transition-shadow ${view === "table" ? "bg-white text-gray-900 shadow-sm" : "text-gray-400 hover:text-gray-600"}`}>
+                                        <List size={16} />
+                                    </button>
+                                </div>
 
-                            {/* Save search */}
-                            <Dialog open={isSaveModalOpen} onOpenChange={setIsSaveModalOpen}>
-                                <DialogTrigger asChild>
-                                    <Button variant="outline" size="sm" className="flex-shrink-0 border-gray-200 text-gray-600 h-9">
-                                        <Save size={14} className="mr-2" /> Save Search
-                                    </Button>
-                                </DialogTrigger>
-                                {/* Modal content keeps functioning but button is mostly replaced by auto-saves or removed from view as per mockup */}
-                                <DialogContent className="sm:max-w-[425px]">
-                                    <DialogHeader>
-                                        <DialogTitle>Save Search Criteria</DialogTitle>
-                                        <DialogDescription>Save these filters and get alerts when new matching workers are listed.</DialogDescription>
-                                    </DialogHeader>
-                                    <div className="grid gap-4 py-4">
-                                        <div className="space-y-2">
-                                            <Label>Search Name *</Label>
-                                            <Input placeholder="e.g. Senior Plumbers – Minneapolis" value={newSearchName} onChange={e => setNewSearchName(e.target.value)} />
-                                        </div>
-                                        <div className="space-y-2">
-                                            <Label className="font-semibold">Alert Preferences</Label>
-                                            <RadioGroup value={alertPref} onValueChange={setAlertPref} className="gap-0">
-                                                <div className="flex items-center gap-2 py-2">
-                                                    <RadioGroupItem value="instant" id="a-instant" />
-                                                    <Label htmlFor="a-instant" className="font-normal cursor-pointer">Instant Alerts</Label>
-                                                </div>
-                                                <div className="flex items-center gap-2 py-2">
-                                                    <RadioGroupItem value="daily" id="a-daily" />
-                                                    <Label htmlFor="a-daily" className="font-normal cursor-pointer">Daily Digest (5:00 AM)</Label>
-                                                </div>
-                                            </RadioGroup>
-                                        </div>
-                                    </div>
-                                    <DialogFooter>
-                                        <Button variant="outline" onClick={() => setIsSaveModalOpen(false)}>Cancel</Button>
-                                        <Button onClick={handleSaveSearch} disabled={isSaving} className="bg-blue-900 hover:bg-blue-800">
-                                            {isSaving ? <><Loader2 size={14} className="mr-2 animate-spin" />Saving...</> : "Save Search"}
+                                {/* Sort */}
+                                <div className="flex-shrink-0 flex items-center">
+                                    <span className="text-sm font-bold text-gray-700 mr-2">Sort By:</span>
+                                    <Select value={sortBy} onValueChange={setSortBy}>
+                                        <SelectTrigger className="border-0 shadow-none bg-transparent hover:bg-gray-50 focus:ring-0 text-sm font-semibold text-gray-900 px-2 w-auto h-auto min-w-0">
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent align="end">
+                                            <SelectItem value="best_match">Best Match</SelectItem>
+                                            <SelectItem value="top_rated">Top Rated</SelectItem>
+                                            <SelectItem value="lowest_price">Lowest Price</SelectItem>
+                                            <SelectItem value="experience">Most Experience</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+
+                                {/* Save search */}
+                                <Dialog open={isSaveModalOpen} onOpenChange={setIsSaveModalOpen}>
+                                    <DialogTrigger asChild>
+                                        <Button variant="outline" size="sm" className="flex-shrink-0 border-gray-200 text-gray-600 h-9">
+                                            <Save size={14} className="mr-2" /> Save Search
                                         </Button>
-                                    </DialogFooter>
-                                </DialogContent>
-                            </Dialog>
-                        </div>
-                    </div>
-
-                    {/* ── Loading ── */}
-                    {isLoading && (
-                        <div className="flex items-center justify-center py-16">
-                            <Loader2 className="h-7 w-7 animate-spin text-gray-400 mr-3" />
-                            <span className="text-gray-500">Finding available talent...</span>
-                        </div>
-                    )}
-
-                    {/* ── Empty ── */}
-                    {!isLoading && workers.length === 0 && (
-                        <div className="text-center py-16 bg-gray-50 rounded-xl border border-dashed border-gray-200">
-                            <Users className="mx-auto h-12 w-12 text-gray-300 mb-4" />
-                            <p className="text-gray-600 font-medium mb-1">No workers found</p>
-                            <p className="text-gray-400 text-sm">Try adjusting your search filters.</p>
-                        </div>
-                    )}
-
-                    {/* ── Card View ── */}
-                    {!isLoading && workers.length > 0 && (view === "card" || typeof window !== 'undefined' && window.innerWidth < 1024) && (
-                        <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
-                            {workers.map(worker => (
-                                <WorkerCard
-                                    key={worker.user_id}
-                                    worker={worker}
-                                    isFav={favorites.has(worker.user_id)}
-                                    isInCart={isInCart(worker.user_id)}
-                                    isAdding={addingToCart === worker.user_id}
-                                    onOpen={() => router.push(`/dashboard/marketplace/worker/${worker.user_id}`)}
-                                    onFavorite={e => toggleFavorite(worker.user_id, e)}
-                                    onDm={e => { e.stopPropagation(); setDmTarget(worker); }}
-                                    onAddToCart={e => { e.stopPropagation(); handleAddToCartClick(worker); }}
-                                    onViewProfile={e => { e.stopPropagation(); router.push(`/dashboard/marketplace/worker/${worker.user_id}`); }}
-                                />
-                            ))}
-                        </div>
-                    )}
-
-                    {/* ── Table View ── */}
-                    {!isLoading && workers.length > 0 && view === "table" && (
-                        <Card className="border-gray-200 shadow-sm overflow-hidden">
-                            <div className="overflow-x-auto">
-                                <table className="w-full text-left text-sm">
-                                    <thead className="bg-gray-50 border-b border-gray-100 text-xs uppercase text-gray-500 font-semibold">
-                                        <tr>
-                                            <th className="px-5 py-3">Professional</th>
-                                            <th className="px-5 py-3">Primary Role</th>
-                                            <th className="px-5 py-3">Secondary Roles</th>
-                                            <th className="px-5 py-3 text-center">Rate</th>
-                                            <th className="px-5 py-3 text-center">Total Shifts</th>
-                                            <th className="px-5 py-3 text-center">On Time %</th>
-                                            <th className="px-5 py-3 text-right">Action</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody className="divide-y divide-gray-100 bg-white">
-                                        {workers.map(worker => (
-                                            <tr key={worker.user_id}
-                                                className="hover:bg-blue-50/30 cursor-pointer transition-colors"
-                                                onClick={() => router.push(`/dashboard/marketplace/worker/${worker.user_id}`)}>
-                                                <td className="px-5 py-3">
-                                                    <div className="flex items-center gap-3">
-                                                        <Avatar photoUrl={worker.photo_url} name={worker.display_name} size="sm" />
-                                                        <div>
-                                                            <p className="font-bold text-gray-900">{formatPrivacyName(worker.display_name)}</p>
-                                                            {worker.long_term_eligible && (
-                                                                <span className="text-xs text-green-700 font-semibold">Long-Term Eligible</span>
-                                                            )}
-                                                        </div>
+                                    </DialogTrigger>
+                                    {/* Modal content keeps functioning but button is mostly replaced by auto-saves or removed from view as per mockup */}
+                                    <DialogContent className="sm:max-w-[425px]">
+                                        <DialogHeader>
+                                            <DialogTitle>Save Search Criteria</DialogTitle>
+                                            <DialogDescription>Save these filters and get alerts when new matching workers are listed.</DialogDescription>
+                                        </DialogHeader>
+                                        <div className="grid gap-4 py-4">
+                                            <div className="space-y-2">
+                                                <Label>Search Name *</Label>
+                                                <Input placeholder="e.g. Senior Plumbers – Minneapolis" value={newSearchName} onChange={e => setNewSearchName(e.target.value)} />
+                                            </div>
+                                            <div className="space-y-2">
+                                                <Label className="font-semibold">Alert Preferences</Label>
+                                                <RadioGroup value={alertPref} onValueChange={setAlertPref} className="gap-0">
+                                                    <div className="flex items-center gap-2 py-2">
+                                                        <RadioGroupItem value="instant" id="a-instant" />
+                                                        <Label htmlFor="a-instant" className="font-normal cursor-pointer">Instant Alerts</Label>
                                                     </div>
-                                                </td>
-                                                <td className="px-5 py-3">
-                                                    {worker.primary_role ? (
-                                                        <div>
-                                                            <p className="font-semibold text-gray-900">{worker.primary_role.role_name}</p>
-                                                            <p className="text-xs text-gray-500">{worker.primary_role.trade_name}</p>
-                                                        </div>
-                                                    ) : worker.trade ? (
-                                                        <div>
-                                                            <p className="font-semibold text-gray-900">{worker.trade}</p>
-                                                        </div>
-                                                    ) : <span className="text-gray-400">—</span>}
-                                                </td>
-                                                <td className="px-5 py-3">
-                                                    <SecondaryRolesList roles={worker.secondary_roles} />
-                                                </td>
-                                                <td className="px-5 py-3 text-center">
-                                                    <p className="font-bold text-gray-900">{formatRate(worker.hourly_rate)}</p>
-                                                </td>
-                                                <td className="px-5 py-3 text-center">
-                                                    <span className="font-semibold text-gray-800 text-sm">{worker.shifts_worked}</span>
-                                                </td>
-                                                <td className="px-5 py-3 text-center">
-                                                    <OnTimeBadge pct={worker.on_time_pct} />
-                                                </td>
-                                                <td className="px-5 py-3 text-right">
-                                                    <Button variant="outline" size="icon"
-                                                        className={`border-blue-200 ${isInCart(worker.user_id) ? "text-green-600 bg-green-50" : "text-blue-900 hover:bg-blue-50"}`}
-                                                        onClick={e => { e.stopPropagation(); handleAddToCartClick(worker); }}
-                                                        disabled={isInCart(worker.user_id)}
-                                                        title={isInCart(worker.user_id) ? "In Cart" : "Add to Cart"}>
-                                                        {isInCart(worker.user_id) ? <CheckCircle2 size={16} /> : <ShoppingCart size={16} />}
-                                                    </Button>
-                                                </td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
+                                                    <div className="flex items-center gap-2 py-2">
+                                                        <RadioGroupItem value="daily" id="a-daily" />
+                                                        <Label htmlFor="a-daily" className="font-normal cursor-pointer">Daily Digest (5:00 AM)</Label>
+                                                    </div>
+                                                </RadioGroup>
+                                            </div>
+                                        </div>
+                                        <DialogFooter>
+                                            <Button variant="outline" onClick={() => setIsSaveModalOpen(false)}>Cancel</Button>
+                                            <Button onClick={handleSaveSearch} disabled={isSaving} className="bg-primary hover:bg-primary/90">
+                                                {isSaving ? <><Loader2 size={14} className="mr-2 animate-spin" />Saving...</> : "Save Search"}
+                                            </Button>
+                                        </DialogFooter>
+                                    </DialogContent>
+                                </Dialog>
                             </div>
-                        </Card>
-                    )}
+                        </div>
+
+                        {/* ── Loading ── */}
+                        {isLoading && (
+                            <div className="flex items-center justify-center py-16">
+                                <Loader2 className="h-7 w-7 animate-spin text-gray-400 mr-3" />
+                                <span className="text-gray-500">Finding available talent...</span>
+                            </div>
+                        )}
+
+                        {/* ── Empty ── */}
+                        {!isLoading && displayedWorkers.length === 0 && (
+                            <div className="text-center py-16 bg-gray-50 rounded-xl border border-dashed border-gray-200">
+                                <Users className="mx-auto h-12 w-12 text-gray-300 mb-4" />
+                                <p className="text-gray-600 font-medium mb-1">
+                                    {activeTab === "saved_workers" ? "No saved professionals found" : "No workers found"}
+                                </p>
+                                <p className="text-gray-400 text-sm">
+                                    {activeTab === "saved_workers" ? "Try adjusting your filters or saving a professional first." : "Try adjusting your search filters."}
+                                </p>
+                            </div>
+                        )}
+
+                        {/* ── Card View ── */}
+                        {!isLoading && displayedWorkers.length > 0 && (view === "card" || typeof window !== 'undefined' && window.innerWidth < 1024) && (
+                            <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+                                {displayedWorkers.map(worker => (
+                                    <WorkerCard
+                                        key={worker.user_id}
+                                        worker={worker}
+                                        isFav={favorites.has(worker.user_id)}
+                                        isInCart={isInCart(worker.user_id)}
+                                        isAdding={addingToCart === worker.user_id}
+                                        onOpen={() => router.push(`/dashboard/marketplace/worker/${worker.user_id}`)}
+                                        onFavorite={e => toggleFavorite(worker.user_id, e)}
+                                        onDm={e => { e.stopPropagation(); setDmTarget(worker); }}
+                                        onAddToCart={e => { e.stopPropagation(); handleAddToCartClick(worker); }}
+                                        onViewProfile={e => { e.stopPropagation(); router.push(`/dashboard/marketplace/worker/${worker.user_id}`); }}
+                                    />
+                                ))}
+                            </div>
+                        )}
+
+                        {/* ── Table View ── */}
+                        {!isLoading && displayedWorkers.length > 0 && view === "table" && (
+                            <Card className="border-gray-200 shadow-sm p-5">
+                                <div className="overflow-x-auto rounded-xl border border-gray-100 overflow-hidden">
+                                    <table className="w-full text-left text-sm">
+                                        <thead className="bg-gray-50 border-b border-gray-100 text-xs uppercase text-gray-500 font-semibold">
+                                            <tr>
+                                                <th className="px-5 py-4">Professional</th>
+                                                <th className="px-5 py-4">Primary Role</th>
+                                                <th className="px-5 py-4">Secondary Roles</th>
+                                                <th className="px-5 py-4 text-center">Rate</th>
+                                                <th className="px-5 py-4 text-center">Total Shifts</th>
+                                                <th className="px-5 py-4 text-center">On Time %</th>
+                                                <th className="px-5 py-4 text-right">Action</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-gray-100 bg-white">
+                                            {displayedWorkers.map(worker => (
+                                                <tr key={worker.user_id}
+                                                    className="hover:bg-blue-50/30 cursor-pointer transition-colors"
+                                                    onClick={() => router.push(`/dashboard/marketplace/worker/${worker.user_id}`)}>
+                                                    <td className="px-5 py-4">
+                                                        <div className="flex items-center gap-3">
+                                                            <Avatar photoUrl={worker.photo_url} name={worker.display_name} size="sm" />
+                                                            <div>
+                                                                <p className="font-bold text-gray-900">{worker.display_name}</p>
+                                                                {worker.long_term_eligible && (
+                                                                    <span className="text-xs text-green-700 font-semibold">Long-Term Eligible</span>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                    <td className="px-5 py-4">
+                                                        {worker.primary_role ? (
+                                                            <div>
+                                                                <p className="font-semibold text-gray-900">{worker.primary_role.role_name}</p>
+                                                                <p className="text-xs text-gray-500">{worker.primary_role.trade_name}</p>
+                                                            </div>
+                                                        ) : worker.trade ? (
+                                                            <div>
+                                                                <p className="font-semibold text-gray-900">{worker.trade}</p>
+                                                            </div>
+                                                        ) : <span className="text-gray-400">—</span>}
+                                                    </td>
+                                                    <td className="px-5 py-4">
+                                                        <SecondaryRolesList roles={worker.secondary_roles} />
+                                                    </td>
+                                                    <td className="px-5 py-4 text-center">
+                                                        <p className="font-bold text-gray-900">{formatRate(worker.hourly_rate)}</p>
+                                                    </td>
+                                                    <td className="px-5 py-4 text-center">
+                                                        <span className="font-semibold text-gray-800 text-sm">{worker.shifts_worked}</span>
+                                                    </td>
+                                                    <td className="px-5 py-4 text-center">
+                                                        <OnTimeBadge pct={worker.on_time_pct} />
+                                                    </td>
+                                                    <td className="px-5 py-4 text-right">
+                                                        <Button variant="outline" size="icon"
+                                                            className={`border-primary/20 ${isInCart(worker.user_id) ? "text-green-600 bg-green-50" : "text-primary hover:bg-primary/5"}`}
+                                                            onClick={e => { e.stopPropagation(); handleAddToCartClick(worker); }}
+                                                            disabled={isInCart(worker.user_id)}
+                                                            title={isInCart(worker.user_id) ? "In Cart" : "Add to Cart"}>
+                                                            {isInCart(worker.user_id) ? <CheckCircle2 size={16} /> : <ShoppingCart size={16} />}
+                                                        </Button>
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </Card>
+                        )}
                     </div>
                 </div>
             ) : (
@@ -1074,31 +1118,139 @@ export default function MarketplacePage() {
                             <p className="text-gray-500">No saved searches yet.</p>
                             <p className="text-sm text-gray-400 mt-1">Save a search to get alerts for new matching workers.</p>
                         </div>
-                    ) : savedSearches.map(s => (
-                        <Card key={s.id} className="p-4 border-gray-200 flex items-center justify-between">
-                            <div>
-                                <p className="font-semibold text-gray-900">{s.name}</p>
-                                <p className="text-xs text-gray-500 mt-0.5">
-                                    Alert: {s.alert_preference === "Daily_Digest" ? "Daily Digest" : "Instant"} ·
-                                    Created {new Date(s.created_at).toLocaleDateString()}
-                                </p>
-                            </div>
-                            <Button variant="outline" size="sm"
-                                onClick={() => {
-                                    const c = s.search_criteria;
-                                    if (c.trade_ids && c.trade_ids.length > 0) setSelectedTradeId(c.trade_ids[0]);
-                                    else if (c.trade_id) setSelectedTradeId(c.trade_id);
-                                    
-                                    if (c.role_ids) setSelectedRoleIds(c.role_ids);
-                                    else if (c.role_id) setSelectedRoleIds([c.role_id]);
-                                    if (c.specialty_id) setSelectedSpecialtyId(c.specialty_id);
-                                    if (c.long_term_only) setLongTermOnly(true);
-                                    setActiveTab("search");
-                                }}>
-                                Run Search
-                            </Button>
-                        </Card>
-                    ))}
+                    ) : savedSearches.map(s => {
+                        const c = s.search_criteria;
+                        const tags = [];
+                        
+                        // Trade
+                        if (c.trade_ids && c.trade_ids.length > 0) {
+                            const t = allTrades.find((x: any) => x.id === c.trade_ids[0]);
+                            if (t) tags.push(t.name);
+                        } else if (c.trade_id) {
+                            const t = allTrades.find((x: any) => x.id === c.trade_id);
+                            if (t) tags.push(t.name);
+                        }
+
+                        // Roles
+                        if (c.role_ids && c.role_ids.length > 0) {
+                            const roles = allRoles.filter((x: any) => c.role_ids.includes(x.id));
+                            if (roles.length > 0) tags.push(...roles.map((r: any) => r.name));
+                        } else if (c.role_id) {
+                            const r = allRoles.find((x: any) => x.id === c.role_id);
+                            if (r) tags.push(r.name);
+                        }
+
+                        // Specialty
+                        if (c.specialty_id) {
+                            const sp = allSpecialties.find((x: any) => x.id === c.specialty_id);
+                            if (sp) tags.push(sp.name);
+                        }
+
+                        // Cert
+                        if (c.certification_id) {
+                            const cert = allCerts.find((x: any) => x.id === c.certification_id);
+                            if (cert) tags.push(cert.name);
+                        }
+
+                        // Long Term
+                        if (c.long_term_only) tags.push("Long Term");
+
+                        // Search Term
+                        if (c.searchTerm) tags.push(`"${c.searchTerm}"`);
+
+                        // Date Range
+                        if (c.start_date || c.end_date) {
+                            const fmt = (d: string) => new Date(d).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+                            const from = c.start_date ? fmt(c.start_date) : "Any";
+                            const to = c.end_date ? fmt(c.end_date) : "Any";
+                            tags.push(`${from} → ${to}`);
+                        }
+
+                        // Shift Hours
+                        if (c.shift_hours) tags.push(`${c.shift_hours}h shift`);
+
+                        // Start Times
+                        if (c.start_times && c.start_times.length > 0) tags.push(`Start: ${c.start_times.join(", ")}`);
+
+                        // Project / Zip Code
+                        if (c.project_id) {
+                            const p = companyProjects.find((x: any) => x.id === c.project_id);
+                            if (p) tags.push(`Project: ${p.name || p.address}`);
+                            else tags.push("Project Selected");
+                        }
+
+                        return (
+                            <Card key={s.id} className="p-4 border-gray-200 flex items-center justify-between">
+                                <div>
+                                    <p className="font-semibold text-gray-900">{s.name}</p>
+                                    <p className="text-xs text-gray-500 mt-0.5">
+                                        Alert: {s.alert_preference === "Daily_Digest" ? "Daily Digest" : "Instant"} ·
+                                        Created {new Date(s.created_at).toLocaleDateString()}
+                                    </p>
+                                    <div className="flex flex-wrap gap-1.5 mt-2.5">
+                                        {tags.length > 0 ? tags.map((tag, i) => (
+                                            <span key={i} className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-blue-50 text-blue-700 border border-blue-100">
+                                                {tag}
+                                            </span>
+                                        )) : (
+                                            <span className="text-[11px] text-gray-400 italic">No specific filters</span>
+                                        )}
+                                    </div>
+                                </div>
+                                <div className="flex gap-2 items-center">
+                                    <Button variant="outline" size="sm"
+                                        onClick={() => {
+                                            const c = s.search_criteria;
+                                            
+                                            // Reset or set Trade
+                                            if (c.trade_ids && c.trade_ids.length > 0) setSelectedTradeId(c.trade_ids[0]);
+                                            else if (c.trade_id) setSelectedTradeId(c.trade_id);
+                                            else setSelectedTradeId("All");
+
+                                            // Reset or set Roles
+                                            if (c.role_ids) setSelectedRoleIds(c.role_ids);
+                                            else if (c.role_id) setSelectedRoleIds([c.role_id]);
+                                            else setSelectedRoleIds([]);
+
+                                            // Reset or set Specialty
+                                            if (c.specialty_id) setSelectedSpecialtyId(c.specialty_id);
+                                            else setSelectedSpecialtyId("All");
+
+                                            // Reset or set Certifications
+                                            if (c.certification_id) setSelectedCertId(c.certification_id);
+                                            else setSelectedCertId("All");
+
+                                            // Reset or set Long Term
+                                            setLongTermOnly(!!c.long_term_only);
+
+                                            // Reset or set Search Term
+                                            setSearchTerm(c.searchTerm || "");
+
+                                            // Reset or set Date Range
+                                            setFilterStartDate(c.start_date ? new Date(c.start_date) : undefined);
+                                            setFilterEndDate(c.end_date ? new Date(c.end_date) : undefined);
+
+                                            // Reset or set Shift Hours
+                                            setShiftHours(c.shift_hours ?? 8);
+
+                                            // Reset or set Start Times
+                                            setStartTimes(c.start_times ?? ["Any"]);
+
+                                            // Reset or set Project
+                                            setSelectedProjectId(c.project_id || "All");
+
+                                            // Switch to search tab
+                                            setActiveTab("search");
+                                        }}>
+                                        Run Search
+                                    </Button>
+                                    <Button variant="outline" size="sm" className="text-red-500 hover:text-red-600 hover:bg-red-50 px-2" onClick={() => handleDeleteSavedSearch(s.id)}>
+                                        <Trash2 size={16} />
+                                    </Button>
+                                </div>
+                            </Card>
+                        );
+                    })}
                 </div>
             )}
         </div>
@@ -1120,26 +1272,33 @@ function WorkerCard({ worker, isFav, isInCart, isAdding, onOpen, onFavorite, onD
     return (
         <Card
             noPadding={true}
-            className="p-5 border-gray-100 shadow-sm hover:shadow-md transition-all cursor-pointer hover:border-gray-300 group relative bg-white rounded-xl flex flex-col"
+            className="p-5 border-gray-200 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-300 ease-out cursor-pointer hover:border-primary/50 group relative bg-white rounded-xl flex flex-col"
             onClick={e => onViewProfile(e as any)}
         >
-            {/* Action icons absolute in Top Right */}
-            <div className="absolute top-4 right-4 flex flex-col gap-2" onClick={e => e.stopPropagation()}>
-                <button onClick={onFavorite}
-                    className={`p-1.5 rounded-full transition-colors bg-white shadow-sm border border-gray-100 ${isFav ? "text-red-500" : "text-gray-400 hover:text-red-400"}`}>
-                    <Heart size={15} className={isFav ? "fill-red-500" : ""} />
-                </button>
-                <button onClick={onDm}
-                    className="p-1.5 rounded-full transition-colors bg-white shadow-sm border border-gray-100 text-gray-400 hover:text-blue-600">
-                    <MessageSquare size={15} />
-                </button>
+            {/* Action Menu (Top Right) */}
+            <div className={`absolute top-4 right-4 z-30 transition-opacity duration-200 ${isFav ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'}`} onClick={e => e.stopPropagation()}>
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <button className="p-1.5 rounded-md bg-white/80 backdrop-blur-sm border border-gray-200 shadow-sm hover:bg-white text-gray-500 transition-colors">
+                            <MoreVertical className="h-4 w-4" />
+                        </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+                        <DropdownMenuItem onSelect={(e) => { e.preventDefault(); onFavorite(e as any); }} className="cursor-pointer">
+                            <Heart className={`mr-2 h-4 w-4 ${isFav ? 'fill-red-500 text-red-500' : ''}`} /> {isFav ? "Unsave" : "Save"}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onSelect={(e) => { e.preventDefault(); onDm(e as any); }} className="cursor-pointer">
+                            <MessageSquare className="mr-2 h-4 w-4" /> Message
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
             </div>
 
             {/* Header row */}
             <div className="flex items-start gap-3 mb-2 pr-8">
                 <Avatar photoUrl={worker.photo_url} name={worker.display_name} size="md" />
                 <div className="pt-0.5 space-y-0.5">
-                    <h3 className="font-bold text-[16px] text-gray-900 group-hover:text-blue-900 transition-colors leading-none">{formatPrivacyName(worker.display_name)}</h3>
+                    <h3 className="font-bold text-[16px] text-gray-900 group-hover:text-primary transition-colors leading-none">{worker.display_name}</h3>
                     <div className="flex items-center gap-2">
                         <span className="text-sm font-bold text-primary">{formatRate(worker.hourly_rate)}</span>
                         {worker.long_term_eligible && (
@@ -1204,7 +1363,7 @@ function WorkerCard({ worker, isFav, isInCart, isAdding, onOpen, onFavorite, onD
 
             {/* CTA row */}
             <div className="flex flex-wrap gap-2 mt-auto pt-4" onClick={e => e.stopPropagation()}>
-                <Button variant="outline" className="flex-1 min-w-[100px] text-[#0a2558] border-gray-200 hover:bg-gray-50 font-semibold h-9 rounded-lg text-xs"
+                <Button variant="outline" className="flex-1 min-w-[100px] border-gray-200 hover:bg-gray-50 font-semibold h-9 rounded-lg text-xs"
                     onClick={onViewProfile}>
                     View Profile
                 </Button>
@@ -1215,7 +1374,7 @@ function WorkerCard({ worker, isFav, isInCart, isAdding, onOpen, onFavorite, onD
                     {isInCart ? (
                         <>In Cart</>
                     ) : (
-                        <><ShoppingCart size={14} className="mr-1.5" /> Add</>
+                        <>Add to Cart</>
                     )}
                 </Button>
             </div>
@@ -1239,7 +1398,7 @@ function WorkerDrawer({ worker, isFav, isInCart, onClose, onFavorite, onDm, onAd
                         <X size={20} />
                     </button>
                     <div className="flex items-center gap-2">
-                        <button onClick={onDm} className="p-2 rounded-lg text-gray-500 hover:text-blue-700 hover:bg-blue-50 transition-colors">
+                        <button onClick={onDm} className="p-2 rounded-lg text-gray-500 hover:text-primary hover:bg-primary/5 transition-colors">
                             <MessageSquare size={18} />
                         </button>
                         <button onClick={onFavorite} className={`p-2 rounded-lg transition-colors ${isFav ? "text-red-500" : "text-gray-300 hover:text-red-400"}`}>
@@ -1335,7 +1494,7 @@ function WorkerDrawer({ worker, isFav, isInCart, onClose, onFavorite, onDm, onAd
                                 {worker.certifications.map((cert, i) => {
                                     const isExpired = cert.expiration_date && new Date(cert.expiration_date) < new Date();
                                     return (
-                                        <div key={i} className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium ${isExpired ? "border-red-200 bg-red-50 text-red-700" : "border-blue-200 bg-blue-50 text-blue-900"}`}>
+                                        <div key={i} className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium ${isExpired ? "border-red-200 bg-red-50 text-red-700" : "border-primary/20 bg-primary/5 text-primary"}`}>
                                             {isExpired ? <AlertCircle size={11} /> : <Shield size={11} />}
                                             {cert.name}
                                         </div>
@@ -1380,8 +1539,8 @@ function WorkerDrawer({ worker, isFav, isInCart, onClose, onFavorite, onDm, onAd
                             <div className="flex items-center justify-between mb-4">
                                 <p className="text-xl font-bold flex items-center gap-2 flex-wrap">
                                     <Building2 size={18} className="text-primary-foreground/60 shrink-0" />
-                                    <span style={{filter:'blur(6px)', userSelect:'none', pointerEvents:'none'}} title="Company name revealed at checkout">Verified Company</span>
-                                    <span className="text-[10px] font-normal text-primary-foreground/60 bg-black/20 px-2 py-0.5 rounded-full normal-case tracking-normal" style={{filter:'none'}}>🔒 Revealed at checkout</span>
+                                    <span style={{ filter: 'blur(6px)', userSelect: 'none', pointerEvents: 'none' }} title="Company name revealed at checkout">Verified Company</span>
+                                    <span className="text-[10px] font-normal text-primary-foreground/60 bg-black/20 px-2 py-0.5 rounded-full normal-case tracking-normal" style={{ filter: 'none' }}>🔒 Revealed at checkout</span>
                                 </p>
                                 <div className="h-10 w-10 rounded-xl bg-black/20 flex items-center justify-center">
                                     <Building2 size={16} className="text-primary-foreground/60" />

@@ -74,10 +74,10 @@ export function NotificationPreferencesForm({ initialData }: { initialData?: Par
                         const Icon = ch.icon;
                         const enabled = prefs[ch.key];
                         return (
-                            <div key={ch.key} className={`flex items-center justify-between p-4 rounded-lg border transition-colors ${enabled ? "border-blue-200 bg-blue-50/40" : "border-gray-200 bg-gray-50/20"}`}>
+                            <div key={ch.key} className={`flex items-center justify-between p-4 rounded-lg border transition-colors ${enabled ? "border-primary/20 bg-blue-50/40" : "border-gray-200 bg-gray-50/20"}`}>
                                 <div className="flex items-center gap-3">
-                                    <div className={`h-10 w-10 rounded-lg flex items-center justify-center ${enabled ? "bg-blue-100" : "bg-gray-100"}`}>
-                                        <Icon className={`h-5 w-5 ${enabled ? "text-blue-700" : "text-gray-400"}`} />
+                                    <div className={`h-10 w-10 rounded-lg flex items-center justify-center ${enabled ? "bg-primary/10" : "bg-gray-100"}`}>
+                                        <Icon className={`h-5 w-5 ${enabled ? "text-primary" : "text-gray-400"}`} />
                                     </div>
                                     <div>
                                         <p className="text-sm font-semibold text-gray-900">{ch.label}</p>
@@ -87,7 +87,7 @@ export function NotificationPreferencesForm({ initialData }: { initialData?: Par
                                 <button
                                     type="button"
                                     onClick={() => toggle(ch.key)}
-                                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none ${enabled ? "bg-blue-900" : "bg-gray-300"}`}
+                                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none ${enabled ? "bg-primary" : "bg-gray-300"}`}
                                     role="switch"
                                     aria-checked={enabled}
                                 >
@@ -134,7 +134,7 @@ export function NotificationPreferencesForm({ initialData }: { initialData?: Par
             </Card>
 
             <div className="flex justify-end">
-                <Button type="submit" className="bg-blue-900 hover:bg-blue-800 text-white" disabled={saving}>
+                <Button type="submit" className="bg-primary hover:bg-primary/90 text-primary-foreground" disabled={saving}>
                     {saving ? "Saving..." : "Save Preferences"}
                 </Button>
             </div>

@@ -34,16 +34,16 @@ export default function OnboardingPage() {
                             id="terms"
                             checked={accepted}
                             onCheckedChange={(checked) => setAccepted(!!checked)}
-                            className="mt-0.5 border-gray-400 data-[state=checked]:bg-blue-600 data-[state=checked]:border-blue-600"
+                            className="mt-0.5 border-gray-400 data-[state=checked]:bg-primary data-[state=checked]:border-primary"
                         />
                         <label htmlFor="terms" className="text-sm font-medium leading-tight text-gray-700 cursor-pointer">
-                            I have read and agree to the <Link href="/terms" className="text-blue-600 hover:underline" target="_blank">Terms of Service</Link> and <Link href="/privacy" className="text-blue-600 hover:underline" target="_blank">Privacy Policy</Link>.
+                            I have read and agree to the <Link href="/terms" className="text-primary hover:underline" target="_blank">Terms of Service</Link> and <Link href="/privacy" className="text-primary hover:underline" target="_blank">Privacy Policy</Link>.
                         </label>
                     </div>
                 </CardContent>
                 <CardFooter>
                     <Button 
-                        className="w-full bg-blue-600 hover:bg-blue-700 text-white h-12 text-base font-semibold" 
+                        className="w-full bg-primary hover:bg-primary/90 text-primary-foreground h-12 text-base font-semibold" 
                         disabled={!accepted}
                         onClick={handleContinue}
                     >

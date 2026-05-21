@@ -333,7 +333,7 @@ export default function GodModePage() {
                                         className={`flex-shrink-0 flex items-center gap-1.5 text-xs ${
                                             isSelf ? "opacity-40 cursor-not-allowed" :
                                             isConfirming ? "bg-amber-500 hover:bg-amber-600 text-white" :
-                                            "bg-blue-900 hover:bg-blue-800 text-white"
+                                            "bg-primary hover:bg-primary/90 text-primary-foreground"
                                         }`}
                                     >
                                         {impersonating === u.id ? (

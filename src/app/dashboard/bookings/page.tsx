@@ -60,7 +60,7 @@ function CancelDialog({
                         <div className="grid grid-cols-2 gap-3">
                             <button
                                 onClick={() => setFault("borrower")}
-                                className={`border rounded-lg p-3 text-sm font-medium transition-all ${fault === "borrower" ? "border-blue-500 bg-blue-50 text-blue-800" : "border-gray-200 hover:border-gray-300 text-gray-600"}`}
+                                className={`border rounded-lg p-3 text-sm font-medium transition-all ${fault === "borrower" ? "border-primary bg-primary/5 text-primary" : "border-gray-200 hover:border-gray-300 text-gray-600"}`}
                             >
                                 <div className="font-semibold">Our Company</div>
                                 <div className="text-xs opacity-70 mt-0.5">We are cancelling</div>
@@ -153,6 +153,11 @@ export default function BookingsPage() {
     });
 
     const bookings: any[] = data || [];
+
+    const pendingLendingCount = useMemo(
+        () => bookings.filter(b => b.is_lender && b.status === 'Pending').length,
+        [bookings]
+    );
 
     const filteredBookings = useMemo(() => {
         return bookings.filter((b) => {
@@ -352,7 +357,7 @@ export default function BookingsPage() {
                         onClick={() => setActiveTab("borrowing")}
                         className={`whitespace-nowrap pb-4 px-1 border-b-2 font-medium text-sm transition-colors ${
                             activeTab === "borrowing"
-                                ? "border-blue-500 text-blue-600"
+                                ? "border-primary text-primary"
                                 : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
                         }`}
                     >
@@ -360,13 +365,18 @@ export default function BookingsPage() {
                     </button>
                     <button
                         onClick={() => setActiveTab("lending")}
-                        className={`whitespace-nowrap pb-4 px-1 border-b-2 font-medium text-sm transition-colors ${
+                        className={`whitespace-nowrap pb-4 px-1 border-b-2 font-medium text-sm transition-colors flex items-center gap-2 ${
                             activeTab === "lending"
-                                ? "border-blue-500 text-blue-600"
+                                ? "border-primary text-primary"
                                 : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
                         }`}
                     >
                         My Lending (Lending)
+                        {pendingLendingCount > 0 && (
+                            <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold bg-orange-500 text-white leading-none">
+                                {pendingLendingCount}
+                            </span>
+                        )}
                     </button>
                 </nav>
             </div>
@@ -401,11 +411,11 @@ export default function BookingsPage() {
                     </div>
                     <div className="w-px bg-gray-200 self-stretch" />
                     <div className="flex items-center">
-                        <button onClick={() => setView("card")} className={`p-2.5 transition-colors ${view === "card" ? "text-blue-600 bg-blue-50" : "text-gray-400 hover:text-gray-600"}`} title="Card view">
+                        <button onClick={() => setView("card")} className={`p-2.5 transition-colors ${view === "card" ? "text-primary bg-primary/5" : "text-gray-400 hover:text-gray-600"}`} title="Card view">
                             <LayoutGrid className="h-4 w-4" />
                         </button>
                         <div className="w-px bg-gray-200 self-stretch" />
-                        <button onClick={() => setView("table")} className={`p-2.5 transition-colors ${view === "table" ? "text-blue-600 bg-blue-50" : "text-gray-400 hover:text-gray-600"}`} title="Table view">
+                        <button onClick={() => setView("table")} className={`p-2.5 transition-colors ${view === "table" ? "text-primary bg-primary/5" : "text-gray-400 hover:text-gray-600"}`} title="Table view">
                             <List className="h-4 w-4" />
                         </button>
                     </div>
@@ -438,7 +448,7 @@ export default function BookingsPage() {
                         <Card key={booking.id} className="p-[25px] border border-gray-200 hover:shadow-md transition-all">
                             <div className="flex justify-between items-start mb-4">
                                 <div className="flex items-center gap-3">
-                                    <div className="h-10 w-10 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-bold text-sm flex-shrink-0">
+                                    <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-sm flex-shrink-0">
                                         {booking.worker?.full_name?.charAt(0) || "W"}
                                     </div>
                                     <div className="min-w-0">
@@ -510,7 +520,7 @@ export default function BookingsPage() {
                                     {booking.status === "Completed" && (
                                         <button
                                             onClick={() => setReviewTarget(booking)}
-                                            className="text-xs text-blue-600 hover:text-blue-800 font-medium flex items-center gap-1"
+                                            className="text-xs text-primary hover:text-primary font-medium flex items-center gap-1"
                                         >
                                             <Star size={12} className="fill-blue-100" /> Leave Review
                                         </button>
@@ -544,15 +554,15 @@ export default function BookingsPage() {
                                 ) : currentBookings.map((booking) => (
                                     <tr key={booking.id} className="hover:bg-gray-50 transition-colors">
                                         <td className="px-6 py-4">
-                                            <span className="font-medium text-blue-700">#{booking.id.slice(0, 8)}</span>
+                                            <span className="font-medium text-primary">#{booking.id.slice(0, 8)}</span>
                                         </td>
                                         <td className="px-6 py-4">
                                             <div className="flex items-center gap-3">
-                                                <div className="h-8 w-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-bold text-xs shrink-0">
+                                                <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-xs shrink-0">
                                                     {booking.worker?.full_name?.charAt(0) || "W"}
                                                 </div>
                                                 <div>
-                                                    <p className="font-medium text-blue-700">{booking.worker?.full_name || "Unknown"}</p>
+                                                    <p className="font-medium text-primary">{booking.worker?.full_name || "Unknown"}</p>
                                                     <p className="text-xs text-gray-400">{booking.project?.name || "Direct Hire"}</p>
                                                 </div>
                                             </div>
@@ -615,7 +625,7 @@ export default function BookingsPage() {
                                             {booking.status === "Completed" && (
                                                 <button
                                                     onClick={() => setReviewTarget(booking)}
-                                                    className="text-gray-400 hover:text-blue-600 transition-colors p-1 rounded"
+                                                    className="text-gray-400 hover:text-primary transition-colors p-1 rounded"
                                                     title="Leave Review"
                                                 >
                                                     <Star size={16} />

@@ -39,21 +39,25 @@ export async function GET(request: NextRequest) {
     const { data: profiles } = userIds.length > 0
         ? await adminSupabase
             .from('worker_profiles')
-            .select('user_id, trade, skills, photo_url, home_zip_code')
+            .select('user_id, trade, skills, photo_url, home_zip_code, shifts_worked, on_time_rating, overall_rating')
             .in('user_id', userIds)
         : { data: [] };
 
     const profilesMap = new Map((profiles || []).map(p => [p.user_id, p]));
 
-    // Get structured roles
+    // Get structured roles (with specialties + experience)
     const { data: workerRoles } = userIds.length > 0
         ? await adminSupabase
             .from('worker_roles')
             .select(`
                 worker_id,
                 role_type,
+                years_of_experience,
                 trades!inner(name),
-                roles!inner(name)
+                roles!inner(name),
+                worker_role_specialties(
+                    specialties(id, name)
+                )
             `)
             .in('worker_id', userIds)
         : { data: [] };
@@ -63,8 +67,10 @@ export async function GET(request: NextRequest) {
         const list = rolesByWorker.get(r.worker_id) || [];
         list.push({
             role_type: r.role_type,
-            trade_name: r.trades?.name || "",
-            role_name: r.roles?.name || ""
+            trade_name: (r.trades as any)?.name || "",
+            role_name: (r.roles as any)?.name || "",
+            years_of_experience: r.years_of_experience || 0,
+            specialties: ((r as any).worker_role_specialties || []).map((s: any) => s.specialties).filter(Boolean),
         });
         rolesByWorker.set(r.worker_id, list);
     }
@@ -150,7 +156,9 @@ export async function GET(request: NextRequest) {
             roles: m.roles,
             primary_role: primaryRole ? {
                 role_name: primaryRole.role_name,
-                trade_name: primaryRole.trade_name
+                trade_name: primaryRole.trade_name,
+                years_of_experience: primaryRole.years_of_experience || 0,
+                specialties: primaryRole.specialties || [],
             } : null,
             secondary_roles: secondaryRoles,
             status: m.status,
@@ -160,6 +168,9 @@ export async function GET(request: NextRequest) {
             photo_url: workerProfile?.photo_url || null,
             hourly_rate: ratesMap.get(m.user_id) || null,
             home_zip_code: workerProfile?.home_zip_code || null,
+            shifts_worked: (workerProfile as any)?.shifts_worked ?? 0,
+            on_time_rating: (workerProfile as any)?.on_time_rating ?? null,
+            overall_rating: (workerProfile as any)?.overall_rating ?? null,
         };
     });
 

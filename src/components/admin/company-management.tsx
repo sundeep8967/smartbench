@@ -115,7 +115,7 @@ export function CompanyManagement() {
                                     <p className="text-xs text-gray-500">Phone: {c.phone || "—"} | EIN: {c.ein || "—"}</p>
                                 </td>
                                 <td className="px-6 py-4">
-                                    <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${c.type === "Lender" ? "bg-purple-50 text-purple-700" : "bg-blue-50 text-blue-700"}`}>
+                                    <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${c.type === "Lender" ? "bg-purple-50 text-purple-700" : "bg-primary/5 text-primary"}`}>
                                         {c.type}
                                     </span>
                                 </td>

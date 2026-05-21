@@ -100,7 +100,7 @@ export default function Step2KYB() {
             <div className="border rounded-lg p-6 text-center space-y-4">
                 {status === "idle" && (
                     <>
-                        <div className="h-12 w-12 mx-auto bg-blue-50 text-blue-600 rounded-full flex items-center justify-center">
+                        <div className="h-12 w-12 mx-auto bg-primary/5 text-primary rounded-full flex items-center justify-center">
                             <ExternalLink size={24} />
                         </div>
                         <div>
@@ -115,14 +115,14 @@ export default function Step2KYB() {
 
                 {status === "redirecting" && (
                     <>
-                        <Loader2 className="h-10 w-10 mx-auto animate-spin text-blue-600" />
+                        <Loader2 className="h-10 w-10 mx-auto animate-spin text-primary" />
                         <p className="text-sm text-gray-500">Preparing your Stripe account...</p>
                     </>
                 )}
 
                 {status === "checking" && (
                     <>
-                        <Loader2 className="h-10 w-10 mx-auto animate-spin text-blue-600" />
+                        <Loader2 className="h-10 w-10 mx-auto animate-spin text-primary" />
                         <p className="text-sm text-gray-500">Checking your account status...</p>
                     </>
                 )}

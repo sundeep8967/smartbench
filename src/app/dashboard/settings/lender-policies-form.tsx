@@ -85,9 +85,9 @@ export function LenderPoliciesForm({ initialData, companyId }: LenderPoliciesFor
     return (
         <form onSubmit={handleSave} className="space-y-6">
             {/* Long-Term Recall Notice */}
-            <Card className="shadow-sm border-blue-200 bg-blue-50/30">
-                <CardHeader className="border-b border-blue-100 bg-blue-50/50 pb-4">
-                    <CardTitle className="text-base font-bold text-blue-900">Long-Term Recall Policy</CardTitle>
+            <Card className="shadow-sm border-primary/20 bg-blue-50/30">
+                <CardHeader className="border-b border-primary/20 bg-blue-50/50 pb-4">
+                    <CardTitle className="text-base font-bold text-primary">Long-Term Recall Policy</CardTitle>
                     <CardDescription>How many days notice you must give a borrower before recalling a long-term worker.</CardDescription>
                 </CardHeader>
                 <CardContent className="p-6">
@@ -154,7 +154,7 @@ export function LenderPoliciesForm({ initialData, companyId }: LenderPoliciesFor
                             placeholder='e.g. "Workers receive one 10-minute paid break per 4 hours worked. A 30-minute unpaid lunch is required after 5 hours of continuous work."'
                             value={formData.break_policy_details}
                             onChange={e => handleChange('break_policy_details', e.target.value)}
-                            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm resize-none"
+                            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary text-sm resize-none"
                         />
                         <p className="text-xs text-gray-400">{formData.break_policy_details.length}/500 characters — this text is shown publicly in the marketplace.</p>
                     </div>
@@ -286,7 +286,7 @@ export function LenderPoliciesForm({ initialData, companyId }: LenderPoliciesFor
             </div>
 
             <div className="flex justify-end">
-                <Button type="submit" className="bg-blue-900 hover:bg-blue-800 text-white" disabled={saving || !selfAttested}>
+                <Button type="submit" className="bg-primary hover:bg-primary/90 text-primary-foreground" disabled={saving || !selfAttested}>
                     {saving ? "Saving..." : "Save Policies"}
                 </Button>
             </div>

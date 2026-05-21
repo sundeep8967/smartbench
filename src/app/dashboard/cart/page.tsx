@@ -57,7 +57,7 @@ export default function CartPage() {
         router.push("/dashboard/checkout");
     };
 
-    if (loading || statusLoading) return <div className="p-8 flex justify-center"><Loader2 className="animate-spin h-8 w-8 text-blue-600" /></div>;
+    if (loading || statusLoading) return <div className="p-8 flex justify-center"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div>;
 
     const totalEstimated = cartItems.reduce((sum, item) => {
         // Estimate 40 hours per week or based on dates
@@ -84,30 +84,37 @@ export default function CartPage() {
                     </div>
                     <h3 className="text-lg font-medium text-gray-900">Your cart is empty</h3>
                     <p className="text-gray-500 mb-6 max-w-sm mx-auto">Looks like you haven't added any employees to your team yet.</p>
-                    <Button className="bg-blue-900 hover:bg-blue-800" asChild>
+                    <Button className="bg-primary hover:bg-primary/90" asChild>
                         <Link href="/dashboard/marketplace">Browse Marketplace</Link>
                     </Button>
                 </div>
             ) : (
                 <div className="space-y-6">
-                    {cartItems.map((item) => (
-                        <Card key={item.id} className="overflow-hidden">
-                            <CardHeader className="bg-gray-50/50 border-b border-gray-100 pb-4">
-                                <div className="flex justify-between items-start">
-                                    <div className="flex gap-4">
-                                        <div className="h-12 w-12 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-lg border border-white shadow-sm">
-                                            {(item as any).employee_user?.full_name?.charAt(0) || 'E'}
-                                        </div>
-                                        <div>
-                                            <CardTitle className="text-xl">{(item as any).employee_user?.full_name || 'Employee'} </CardTitle>
-                                            <div className="flex items-center gap-2 mt-1">
-                                                <BadgeCheck size={16} className="text-green-500 fill-green-50" />
-                                                <span className="text-sm font-medium text-gray-700">
-                                                    {(item as any).employee_user?.company_members?.[0]?.companies?.name || 'Independent Contractor'}
-                                                </span>
+                    {cartItems.map((item) => {
+                        const fullName = (item as any).employee_user?.full_name || 'Employee';
+                        const parts = fullName.split(' ');
+                        const maskedName = parts[0] + (parts[1] ? ` ${parts[1][0]}.` : '');
+                        const initials = fullName.charAt(0) || 'E';
+
+                        return (
+                            <Card key={item.id} className="overflow-hidden">
+                                <CardHeader className="bg-gray-50/50 border-b border-gray-100 pb-4">
+                                    <div className="flex justify-between items-start">
+                                        <div className="flex gap-4">
+                                            <div className="h-12 w-12 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-lg border border-white shadow-sm">
+                                                {initials}
+                                            </div>
+                                            <div>
+                                                <CardTitle className="text-xl">{maskedName}</CardTitle>
+                                                <div className="flex items-center gap-2 mt-1">
+                                                    <BadgeCheck size={16} className="text-green-500 fill-green-50" />
+                                                    <span className="text-sm font-medium text-gray-700 filter blur-[3px] select-none" title="Revealed at checkout" style={{ pointerEvents: 'none' }}>
+                                                        Verified Company
+                                                    </span>
+                                                    <span className="text-xs text-slate-400">🔒 Revealed at checkout</span>
+                                                </div>
                                             </div>
                                         </div>
-                                    </div>
                                     <Button variant="ghost" size="sm" onClick={() => handleRemove(item.id)} className="text-red-500 hover:text-red-700 hover:bg-red-50">
                                         <Trash2 className="h-4 w-4 mr-2" />
                                         Remove
@@ -132,14 +139,15 @@ export default function CartPage() {
                                     </div>
                                 </div>
                             </CardContent>
-                        </Card>
-                    ))}
+                            </Card>
+                        );
+                    })}
 
-                    <div className="flex flex-col md:flex-row justify-between items-start md:items-center bg-blue-50 p-6 rounded-lg border border-blue-100 gap-4">
+                    <div className="flex flex-col md:flex-row justify-between items-start md:items-center bg-primary/5 p-6 rounded-lg border border-primary/20 gap-4">
                         <div>
-                            <p className="text-blue-900 font-medium">Estimated Total (Weekly)</p>
-                            <p className="text-3xl font-bold text-blue-900">${totalEstimated.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-                            <p className="text-blue-600 text-xs">Excludes applicable taxes</p>
+                            <p className="text-primary font-medium">Estimated Total (Weekly)</p>
+                            <p className="text-3xl font-bold text-primary">${totalEstimated.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                            <p className="text-primary text-xs">Excludes applicable taxes</p>
                         </div>
                         <div className="w-full md:w-auto flex flex-col items-end gap-3">
                             {stripeStatus && !stripeStatus.is_fully_onboarded && (
@@ -156,7 +164,7 @@ export default function CartPage() {
                                 size="lg" 
                                 onClick={handleCheckout} 
                                 disabled={stripeStatus && !stripeStatus.is_fully_onboarded}
-                                className="w-full md:w-auto bg-blue-900 hover:bg-blue-800 h-12 md:px-8 text-lg shadow-lg shadow-blue-900/20 disabled:bg-gray-400 disabled:shadow-none"
+                                className="w-full md:w-auto bg-primary hover:bg-primary/90 h-12 md:px-8 text-lg shadow-lg shadow-primary/20 disabled:bg-gray-400 disabled:shadow-none"
                             >
                                 Proceed to Checkout <ArrowRight className="ml-2 h-5 w-5" />
                             </Button>

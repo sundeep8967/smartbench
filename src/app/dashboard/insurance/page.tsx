@@ -176,7 +176,7 @@ export default function InsurancePage() {
                             </div>
 
                             {type === "Workers_Compensation" && (
-                                <div className="space-y-2 bg-blue-50 p-4 rounded-md border border-blue-100 flex items-start gap-3 mt-2">
+                                <div className="space-y-2 bg-primary/5 p-4 rounded-md border border-primary/20 flex items-start gap-3 mt-2">
                                     <Checkbox
                                         id="wc-exempt"
                                         checked={isWcExempt}
@@ -184,10 +184,10 @@ export default function InsurancePage() {
                                         className="mt-1"
                                     />
                                     <div className="space-y-1">
-                                        <Label htmlFor="wc-exempt" className="text-sm font-semibold text-blue-900 cursor-pointer">
+                                        <Label htmlFor="wc-exempt" className="text-sm font-semibold text-primary cursor-pointer">
                                             I am exempt from Workers' Compensation requirements in my state.
                                         </Label>
-                                        <p className="text-xs text-blue-700">
+                                        <p className="text-xs text-primary">
                                             By checking this box, you self-attest that your company meets the legal criteria to operate without Workers' Compensation insurance in your jurisdiction.
                                         </p>
                                     </div>
@@ -228,7 +228,7 @@ export default function InsurancePage() {
                                             <Button
                                                 type="button"
                                                 variant="outline"
-                                                className="border-dashed border-gray-300 hover:border-blue-400 hover:bg-blue-50/50"
+                                                className="border-dashed border-gray-300 hover:border-primary hover:bg-blue-50/50"
                                                 onClick={() => document.getElementById('policy-file-input')?.click()}
                                             >
                                                 <Upload className="h-4 w-4 mr-2 text-gray-400" />

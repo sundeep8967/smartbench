@@ -194,7 +194,7 @@ export default function SettingsPage() {
     const ROLE_COLORS: Record<string, string> = {
         Admin: "bg-red-100 text-red-700 border-red-200",
         Manager: "bg-orange-100 text-orange-700 border-orange-200",
-        Supervisor: "bg-blue-100 text-blue-700 border-blue-200",
+        Supervisor: "bg-primary/10 text-primary border-primary/20",
         "Field Worker": "bg-gray-100 text-gray-700 border-gray-200",
     };
 
@@ -208,11 +208,11 @@ export default function SettingsPage() {
                             key={tab.name}
                             onClick={() => setActiveTab(tab.name)}
                             className={`pb-3 px-2 flex items-center text-sm font-medium border-b-2 transition-all whitespace-nowrap ${activeTab === tab.name
-                                ? "border-blue-900 text-blue-900"
+                                ? "border-primary text-primary"
                                 : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
                                 }`}
                         >
-                            <tab.icon size={15} className={`mr-1.5 ${activeTab === tab.name ? "text-blue-900" : "text-gray-400"}`} />
+                            <tab.icon size={15} className={`mr-1.5 ${activeTab === tab.name ? "text-primary" : "text-gray-400"}`} />
                             {tab.name}
                         </button>
                     ))}
@@ -234,37 +234,37 @@ export default function SettingsPage() {
                                         <div className="h-16 w-16 rounded-lg bg-orange-100 flex items-center justify-center text-2xl border border-orange-200 text-orange-600">
                                             <Building2 />
                                         </div>
-                                        <Button type="button" variant="outline" size="sm" className="text-blue-600 border-blue-200 hover:bg-blue-50">Upload Logo</Button>
+                                        <Button type="button" variant="outline" size="sm" className="text-primary border-primary/20 hover:bg-primary/5">Upload Logo</Button>
                                     </div>
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <div>
                                             <label className="block text-sm font-medium text-gray-700 mb-1">Company Name</label>
-                                            <input name="name" type="text" defaultValue={company?.name || ""} className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm" />
+                                            <input name="name" type="text" defaultValue={company?.name || ""} className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary text-sm" />
                                         </div>
                                         <div>
                                             <label className="block text-sm font-medium text-gray-700 mb-1">EIN / Tax ID</label>
                                             <div className="relative">
-                                                <input name="ein" type="text" defaultValue={company?.ein || ""} className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm md:pr-24" />
+                                                <input name="ein" type="text" defaultValue={company?.ein || ""} className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary text-sm md:pr-24" />
                                                 <span className="hidden md:flex absolute right-2 top-1/2 -translate-y-1/2 items-center text-xs text-green-600 font-medium"><Check size={12} className="mr-1" /> Verified</span>
                                             </div>
                                         </div>
                                         <div>
                                             <label className="block text-sm font-medium text-gray-700 mb-1">Website</label>
-                                            <input name="website" type="text" defaultValue={company?.website || ""} placeholder="https://" className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm" />
+                                            <input name="website" type="text" defaultValue={company?.website || ""} placeholder="https://" className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary text-sm" />
                                         </div>
                                         <div>
                                             <label className="block text-sm font-medium text-gray-700 mb-1">Phone Number</label>
-                                            <input name="contact_phone" type="text" defaultValue={company?.contact_phone || ""} className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm" />
+                                            <input name="contact_phone" type="text" defaultValue={company?.contact_phone || ""} className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary text-sm" />
                                         </div>
                                         <div>
                                             <label className="block text-sm font-medium text-gray-700 mb-1">Minimum Shift Length (Hours)</label>
-                                            <select name="min_shift_length" defaultValue={company?.minimum_shift_length_hours?.toString() || "8"} className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm bg-white">
+                                            <select name="min_shift_length" defaultValue={company?.minimum_shift_length_hours?.toString() || "8"} className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary text-sm bg-white">
                                                 {[2, 3, 4, 5, 6, 7, 8].map(h => <option key={h} value={h}>{h} Hours</option>)}
                                             </select>
                                         </div>
                                     </div>
                                     <div className="pt-2 flex justify-end">
-                                        <Button type="submit" disabled={isSavingCompany} className="bg-blue-900 hover:bg-blue-800 text-white">
+                                        <Button type="submit" disabled={isSavingCompany} className="bg-primary hover:bg-primary/90 text-primary-foreground">
                                             {isSavingCompany ? "Saving..." : "Save Changes"}
                                         </Button>
                                     </div>
@@ -313,7 +313,7 @@ export default function SettingsPage() {
                                                 </>
                                             ) : stripeAccountId ? (
                                                 <>
-                                                    <p className="font-bold text-gray-900 flex items-center text-blue-700">Verification in Progress <Clock size={14} className="ml-1" /></p>
+                                                    <p className="font-bold text-gray-900 flex items-center text-primary">Verification in Progress <Clock size={14} className="ml-1" /></p>
                                                     <p className="text-sm text-gray-500">Stripe is verifying your details.</p>
                                                 </>
                                             ) : (
@@ -503,7 +503,7 @@ export default function SettingsPage() {
                                     return (
                                         <div key={member.id} className="flex items-center justify-between px-6 py-4 hover:bg-gray-50/50 transition-colors">
                                             <div className="flex items-center gap-3">
-                                                <div className="h-9 w-9 rounded-full bg-blue-100 flex items-center justify-center text-sm font-semibold text-blue-700">
+                                                <div className="h-9 w-9 rounded-full bg-primary/10 flex items-center justify-center text-sm font-semibold text-primary">
                                                     {user?.full_name?.split(" ").map((n: string) => n[0]).join("").toUpperCase().slice(0, 2) || "?"}
                                                 </div>
                                                 <div>
