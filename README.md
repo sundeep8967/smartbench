@@ -9,7 +9,7 @@ SmartBench allows established non-union construction companies and solopreneurs 
 - **Lending Companies** turn Fixed Costs (Payroll) into Variable Revenue during slow periods
 - **Borrowing Companies** get on-demand access to the best qualified professionals
 
-## Target Market
+## Target Marke
 
 Solo contractors and small construction companies (typically 1-10 employees), where idle time represents a disproportionately high percentage of their workforce.
 
