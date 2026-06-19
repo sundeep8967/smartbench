@@ -492,7 +492,8 @@ export default function TimeClockClient({
                                     )}
 
                                     <Button
-                                        className="h-14 text-base font-medium bg-red-600 hover:bg-red-700 text-white shadow-sm"
+                                        variant="destructive"
+                                        className="h-14 text-base font-medium shadow-sm"
                                         onClick={openDraftMode}
                                     >
                                         <LogOut className="h-4 w-4 mr-2" /> Clock Out
@@ -539,7 +540,7 @@ export default function TimeClockClient({
                                             </div>
                                             <DialogFooter className="pt-4">
                                                 <Button type="button" variant="outline" onClick={() => setIsDraftModeOpen(false)}>Cancel</Button>
-                                                <Button type="submit" disabled={draftSubmitting} className="bg-red-600 text-white hover:bg-red-700">
+                                                <Button type="submit" disabled={draftSubmitting} variant="destructive">
                                                     {draftSubmitting ? <Loader2 size={16} className="animate-spin mr-2" /> : <LogOut size={16} className="mr-2" />}
                                                     Confirm & Clock Out
                                                 </Button>

@@ -67,7 +67,7 @@ export function DeleteAccountModal() {
     return (
         <Dialog open={isOpen} onOpenChange={setIsOpen}>
             <DialogTrigger asChild>
-                <Button variant="destructive" className="bg-red-600 hover:bg-red-700 text-white font-medium">
+                <Button variant="destructive">
                     Close Account
                 </Button>
             </DialogTrigger>
@@ -107,7 +107,6 @@ export function DeleteAccountModal() {
                         variant="destructive"
                         onClick={handleDelete}
                         disabled={!isConfirmed || isLoading}
-                        className="bg-red-600 hover:bg-red-700 text-white"
                     >
                         {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                         {isLoading ? "Closing..." : "Close Account"}

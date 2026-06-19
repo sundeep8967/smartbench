@@ -29,8 +29,15 @@ export function ImpersonationBanner() {
     useEffect(() => {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
-            try { setData(JSON.parse(raw)); } catch {}
+            try { 
+                setData(JSON.parse(raw)); 
+                document.documentElement.style.setProperty('--banner-height', '40px');
+            } catch {}
         }
+        
+        return () => {
+            document.documentElement.style.removeProperty('--banner-height');
+        };
     }, []);
 
     if (!data) return null;
@@ -45,7 +52,7 @@ export function ImpersonationBanner() {
     const initials = data.name.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2);
 
     return (
-        <div className="w-full bg-amber-500 text-white px-4 py-2 flex items-center justify-between gap-3 z-50 shadow-sm">
+        <div className="fixed top-0 left-0 right-0 h-[40px] w-full bg-amber-500 text-white px-4 flex items-center justify-between gap-3 z-[100] shadow-sm">
             <div className="flex items-center gap-2.5">
                 {/* Avatar */}
                 <div className="h-6 w-6 rounded-full overflow-hidden flex-shrink-0 bg-amber-700 border border-amber-300">

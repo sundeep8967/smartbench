@@ -144,8 +144,9 @@ export function Sidebar() {
             )}
 
             <aside
+                style={{ top: 'var(--banner-height, 0px)', height: 'calc(100vh - var(--banner-height, 0px))' }}
                 className={`
-                    w-64 bg-white border-r border-card-border h-screen fixed left-0 top-0 flex flex-col z-50
+                    w-64 bg-white border-r border-card-border fixed left-0 flex flex-col z-50
                     transition-transform duration-300 ease-in-out
                     ${isOpen ? "translate-x-0" : "-translate-x-full"}
                     lg:translate-x-0

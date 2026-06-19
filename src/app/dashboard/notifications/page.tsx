@@ -185,24 +185,20 @@ export default function NotificationsPage() {
 
     return (
         <div className="w-full space-y-dynamic animate-in fade-in duration-500">
-            {/* Header Block */}
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-card-border pb-6 mb-8">
-                <div>
-                    <h1 className="text-3xl font-bold text-gray-900 tracking-tight">Notifications</h1>
-                    <p className="text-text-secondary mt-1.5 text-sm">Stay updated on your marketplace activity and alerts.</p>
-                </div>
-                {notifications.some(n => !n.read) && (
+            {/* Actions Block */}
+            {notifications.some(n => !n.read) && (
+                <div className="flex justify-end mb-6">
                     <Button onClick={markAllAsRead} variant="outline" className="shrink-0 flex items-center text-text-secondary h-9 px-3 font-medium">
                         <CheckCircle2 size={16} className="mr-2" />
                         Mark All As Read
                     </Button>
-                )}
-            </div>
+                </div>
+            )}
 
             {loading ? (
                 <div className="flex flex-col gap-4">
                     {[1, 2, 3, 4].map(i => (
-                        <Card key={i} className="p-6 h-28 animate-pulse bg-white border-gray-100 shadow-sm rounded-2xl" />
+                        <Card noPadding key={i} className="p-6 h-28 animate-pulse bg-white border-gray-100 shadow-sm rounded-2xl" />
                     ))}
                 </div>
             ) : notifications.length === 0 ? (
@@ -223,6 +219,7 @@ export default function NotificationsPage() {
                                 <div className="space-y-3">
                                     {groupNotifications.map((notification) => (
                                         <Card
+                                            noPadding
                                             key={notification.id}
                                             onClick={() => { if (!notification.read) markAsRead(notification.id) }}
                                             className={`group relative overflow-hidden transition-all duration-300 rounded-2xl cursor-pointer border
@@ -257,7 +254,7 @@ export default function NotificationsPage() {
 
                                                     {notification.action_url && (
                                                         <div className="mt-4">
-                                                            <Link href={notification.action_url} className="inline-flex items-center text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 px-4 py-2 rounded-lg transition-colors">
+                                                            <Link href={notification.action_url} className="inline-flex items-center text-sm font-semibold text-primary-foreground bg-primary hover:bg-primary/90 px-4 py-2 rounded-lg transition-colors">
                                                                 View Details
                                                                 <ExternalLink size={14} className="ml-2" />
                                                             </Link>

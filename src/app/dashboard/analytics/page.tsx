@@ -340,7 +340,7 @@ export default function AnalyticsPage() {
                                     <button
                                         key={m}
                                         onClick={() => setMetric(m)}
-                                        className={`flex-shrink-0 px-2.5 py-1 rounded-md text-xs font-medium capitalize transition-all ${metric === m ? 'bg-gray-900 text-white' : 'text-text-secondary hover:bg-gray-100'}`}
+                                        className={`flex-shrink-0 px-2.5 py-1 rounded-md text-xs font-medium capitalize transition-all ${metric === m ? 'bg-primary text-primary-foreground' : 'text-text-secondary hover:bg-gray-100'}`}
                                     >
                                         {m}
                                     </button>

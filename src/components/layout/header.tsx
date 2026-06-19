@@ -28,7 +28,7 @@ const routeConfig: Record<string, { section: string; page: string }> = {
   "/dashboard/cart": { section: "Cart", page: "Review" },
   "/dashboard/checkout": { section: "Checkout", page: "Confirm" },
   "/dashboard/saved-searches": { section: "System", page: "Saved Searches" },
-  "/dashboard/notifications": { section: "System", page: "Notifications" },
+  "/dashboard/notifications": { section: "Notifications", page: "Alerts" },
   "/dashboard/messages": { section: "Messages", page: "Inbox" },
   "/dashboard/settings": { section: "System", page: "Settings" },
   "/dashboard/profile": { section: "My Profile", page: "Details" },

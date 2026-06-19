@@ -21,10 +21,15 @@ export function ImpersonationBanner() {
 
         if (modeCookie && modeCookie.split("=")[1] === "true") {
             setIsImpersonating(true);
+            document.documentElement.style.setProperty('--banner-height', '52px'); // Admin banner is slightly taller
             if (targetCookie) {
                 setTargetName(decodeURIComponent(targetCookie.split("=")[1]));
             }
         }
+        
+        return () => {
+            document.documentElement.style.removeProperty('--banner-height');
+        };
     }, []);
 
     const handleExit = async () => {
@@ -49,7 +54,7 @@ export function ImpersonationBanner() {
     if (!isImpersonating) return null;
 
     return (
-        <div className="fixed top-0 left-0 right-0 z-50 bg-red-600 border-b border-red-700 shadow-lg px-4 py-2 flex items-center justify-between text-white">
+        <div className="fixed top-0 left-0 right-0 z-[100] h-[52px] w-full bg-red-600 border-b border-red-700 shadow-lg px-4 flex items-center justify-between text-white">
             <div className="flex items-center gap-3">
                 <div className="bg-white/20 p-1.5 rounded-full animate-pulse">
                     <Eye className="h-4 w-4 text-white" />
