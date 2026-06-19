@@ -500,15 +500,15 @@ export default function MarketplacePage() {
                                 <button
                                     onClick={() => setBookingMode("long")}
                                     disabled={!employeeToBook.long_term_eligible}
-                                    className={`py-2.5 px-3 rounded-lg border text-sm font-semibold transition-all ${bookingMode === "long"
+                                    className={`py-2.5 px-3 rounded-lg border text-sm font-bold transition-all ${bookingMode === "long"
                                             ? "bg-green-700 text-white border-green-700"
                                             : employeeToBook.long_term_eligible
                                                 ? "bg-white text-text-tertiary border-card-border hover:border-table-border"
-                                                : "bg-gray-50 text-gray-300 border-gray-100 cursor-not-allowed"
+                                                : "bg-gray-100 text-gray-950 border-gray-400 cursor-not-allowed"
                                         }`}
                                 >
                                     🔄 Long-Term
-                                    <p className="text-[10px] font-normal mt-0.5 opacity-75">
+                                    <p className={`text-[10px] font-bold mt-0.5 ${!employeeToBook.long_term_eligible ? "text-gray-800" : "opacity-75"}`}>
                                         {employeeToBook.long_term_eligible ? "Open-ended, recall-based" : "Not eligible"}
                                     </p>
                                 </button>

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Plus, Download, Upload, ShoppingCart, Bookmark, UserPlus, Menu, ChevronRight, Loader2, ShieldCheck, ChevronDown, Search, Save, X, CheckCheck, PenSquare, Trash2 } from "lucide-react";
+import { Plus, Download, Upload, ShoppingCart, Bookmark, UserPlus, Menu, ChevronRight, Loader2, ShieldCheck, ChevronDown, Search, Save, X, CheckCheck, PenSquare, Trash2, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCart } from "@/lib/contexts/CartContext";
 import { useSidebar } from "@/lib/contexts/SidebarContext";
@@ -307,6 +307,13 @@ export function Header() {
             <Download size={16} className="mr-2" />
             Export Data
           </Button>
+        ) : pathname === "/dashboard/cart" ? (
+          <Link href="/dashboard/marketplace">
+            <Button variant="outline" size="sm" className="flex items-center h-9 px-3">
+              <ArrowRight className="rotate-180 h-4 w-4 mr-2" />
+              Continue Shopping
+            </Button>
+          </Link>
         ) : (
           null
         )}

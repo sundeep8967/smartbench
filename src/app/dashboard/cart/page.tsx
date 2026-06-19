@@ -71,11 +71,6 @@ export default function CartPage() {
 
     return (
         <div className="w-full space-y-dynamic">
-            <div className="flex justify-end gap-3">
-                <Button variant="outline" asChild className="w-full sm:w-auto flex items-center">
-                    <Link href="/dashboard/marketplace"><ArrowRight className="rotate-180 h-4 w-4 mr-2" />Continue Shopping</Link>
-                </Button>
-            </div>
 
             {cartItems.length === 0 ? (
                 <div className="text-center py-16 border-2 border-dashed border-card-border rounded-lg bg-gray-50/50">
@@ -84,7 +79,7 @@ export default function CartPage() {
                     </div>
                     <h3 className="text-lg font-medium text-gray-900">Your cart is empty</h3>
                     <p className="text-text-secondary mb-6 max-w-sm mx-auto">Looks like you haven't added any employees to your team yet.</p>
-                    <Button className=" flex items-center" asChild>
+                    <Button className="mx-auto flex items-center w-fit" asChild>
                         <Link href="/dashboard/marketplace"><ShoppingCart className="h-4 w-4 mr-2" />Browse Marketplace</Link>
                     </Button>
                 </div>
