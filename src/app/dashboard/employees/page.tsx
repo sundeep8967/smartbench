@@ -331,10 +331,10 @@ export default function EmployeesPage() {
                             )}
 
                             {/* Action Menu (Top Right) */}
-                            <div className="absolute top-4 right-4 z-30 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
+                            <div className="absolute top-4 right-4 z-30" onClick={(e) => e.stopPropagation()}>
                                 <DropdownMenu>
                                     <DropdownMenuTrigger asChild>
-                                        <button className="p-1.5 rounded-md bg-white/80 backdrop-blur-sm border border-card-border shadow-sm hover:bg-white text-text-secondary transition-colors">
+                                        <button className="p-1.5 rounded-md hover:bg-gray-100 text-text-secondary transition-colors">
                                             <MoreVertical className="h-4 w-4" />
                                         </button>
                                     </DropdownMenuTrigger>

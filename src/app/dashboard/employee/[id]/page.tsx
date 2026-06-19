@@ -447,7 +447,7 @@ export default function WorkerProfilePage() {
             </button>
 
             {/* ── SECTION 1: Photo + Basic Info ── */}
-            <Card className="p-6 border-card-border shadow-sm bg-white">
+            <Card>
                 <div className="flex flex-col sm:flex-row gap-6">
                     {/* Photo Upload */}
                     <div className="flex flex-col items-center gap-2 shrink-0">
@@ -543,7 +543,7 @@ export default function WorkerProfilePage() {
 
             {/* ── SECTION 2: Admin-Only Controls ── */}
             {/* ── SECTION 2: Admin-Only Controls ── */}
-            <div className="bg-[#f4f7fb] border border-primary/20 border-l-4 border-l-blue-700 rounded-xl p-6 shadow-sm flex flex-col md:flex-row gap-8">
+            <div className="bg-[#f4f7fb] border border-primary/20 border-l-4 border-l-blue-700 rounded-xl p-dynamic shadow-sm flex flex-col md:flex-row gap-dynamic">
                 {/* Left Side */}
                 <div className="flex-1 space-y-6">
                     <div className="flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-6">
@@ -619,7 +619,7 @@ export default function WorkerProfilePage() {
             {/* ── SECTION 3: Roles ── */}
             <div className="space-y-4">
                 <h2 className="text-[13px] font-bold text-gray-900 tracking-wide">PRIMARY ROLE</h2>
-                <Card className="p-6 border-card-border shadow-sm bg-white relative">
+                <Card className="relative">
                     <RoleEditor
                         role={primaryRole || { trade_id: "", role_id: "", years_of_experience: 0, specialty_ids: [] }}
                         trades={trades}
@@ -637,7 +637,7 @@ export default function WorkerProfilePage() {
                 <div className="space-y-3">
                     {secondaryRoles.map((role, idx) => {
                         return (
-                            <Card key={role.id || `new-${idx}`} className="p-6 border-card-border shadow-sm bg-white">
+                            <Card key={role.id || `new-${idx}`}>
                                 <RoleEditor
                                     role={role}
                                     trades={trades}
@@ -665,7 +665,7 @@ export default function WorkerProfilePage() {
 
                     <button
                         onClick={addSecondaryRole}
-                        className="w-full flex flex-col items-center justify-center p-8 bg-white border-2 border-dashed border-card-border rounded-xl hover:border-table-border hover:bg-slate-50 transition-colors group"
+                        className="w-full flex flex-col items-center justify-center p-dynamic bg-white border-2 border-dashed border-card-border rounded-xl hover:border-table-border hover:bg-slate-50 transition-colors group"
                     >
                         <div className="h-10 w-10 min-h-10 rounded-full border-2 border-slate-400 text-slate-500 group-hover:bg-slate-100 flex items-center justify-center mb-3 transition-colors">
                             <Plus size={20} className="stroke-[2.5]" />
@@ -680,7 +680,7 @@ export default function WorkerProfilePage() {
                 <h2 className="text-[13px] font-bold text-gray-900 tracking-wide">Certifications</h2>
                 <div className="space-y-3">
                     {certifications.filter(c => !c.isNew).map((cert, idx) => (
-                        <Card key={cert.id} className="p-4 border-card-border shadow-sm bg-white">
+                        <Card key={cert.id}>
                             <CertificationRow
                                 cert={cert}
                                 systemCerts={systemCerts}
@@ -699,7 +699,7 @@ export default function WorkerProfilePage() {
 
                     {/* New Certs */}
                     {certifications.filter(c => c.isNew).map((cert, idx) => (
-                        <Card key={`new-cert-${idx}`} className="p-4 border-card-border shadow-sm bg-white">
+                        <Card key={`new-cert-${idx}`}>
                             <CertificationRow
                                 cert={cert}
                                 systemCerts={systemCerts}
@@ -718,7 +718,7 @@ export default function WorkerProfilePage() {
 
                     <button
                         onClick={addCertification}
-                        className="w-full flex flex-col items-center justify-center p-8 bg-white border-2 border-dashed border-card-border rounded-xl hover:border-table-border hover:bg-slate-50 transition-colors group"
+                        className="w-full flex flex-col items-center justify-center p-dynamic bg-white border-2 border-dashed border-card-border rounded-xl hover:border-table-border hover:bg-slate-50 transition-colors group"
                     >
                         <div className="h-10 w-10 min-h-10 rounded-full border-2 border-slate-400 text-slate-500 group-hover:bg-slate-100 flex items-center justify-center mb-3 transition-colors">
                             <Plus size={20} className="stroke-[2.5]" />
