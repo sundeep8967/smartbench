@@ -15,7 +15,7 @@ import { LocationPickerMap } from "@/components/ui/location-picker-map";
 import { createProjectAction } from "@/app/dashboard/projects/actions";
 import tzlookup from "tz-lookup";
 
-export function CreateProjectDialog({ onProjectCreated }: { onProjectCreated?: () => void } = {}) {
+export function CreateProjectDialog({ onProjectCreated, trigger }: { onProjectCreated?: () => void, trigger?: React.ReactNode } = {}) {
     const router = useRouter();
     const searchParams = useSearchParams();
     const pathname = usePathname();
@@ -119,7 +119,7 @@ export function CreateProjectDialog({ onProjectCreated }: { onProjectCreated?: (
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-                <Button><Plus className="mr-2 h-4 w-4" /> Create Project</Button>
+                {trigger || <Button><Plus className="mr-2 h-4 w-4" /> Create Project</Button>}
             </DialogTrigger>
             <DialogContent
                 className="sm:max-w-[525px]"

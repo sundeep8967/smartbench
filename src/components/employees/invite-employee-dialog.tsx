@@ -24,7 +24,7 @@ import {
 import { UserPlus, Mail, Loader2, Send, X } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 
-export function InviteEmployeeDialog({ onInviteSent }: { onInviteSent?: () => void }) {
+export function InviteEmployeeDialog({ onInviteSent, trigger }: { onInviteSent?: () => void, trigger?: React.ReactNode }) {
     const [open, setOpen] = useState(false);
     const [loading, setLoading] = useState(false);
     const { toast } = useToast();
@@ -95,9 +95,12 @@ export function InviteEmployeeDialog({ onInviteSent }: { onInviteSent?: () => vo
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-                <Button size="sm" className=" flex items-center shadow-sm h-9 px-3 sm:px-4">
-                    <UserPlus size={16} className="sm:mr-2" /> <span className="hidden sm:inline">New Employee</span>
-                </Button>
+                {trigger || (
+                    <Button className="flex items-center shadow-sm">
+                        <UserPlus size={16} className="mr-2" />
+                        Invite Employees
+                    </Button>
+                )}
             </DialogTrigger>
             <DialogContent className="sm:max-w-[425px]">
                 <DialogHeader>
