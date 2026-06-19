@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,12 +17,21 @@ import tzlookup from "tz-lookup";
 
 export function CreateProjectDialog({ onProjectCreated }: { onProjectCreated?: () => void } = {}) {
     const router = useRouter();
+    const searchParams = useSearchParams();
+    const pathname = usePathname();
     const { toast } = useToast();
     const [open, setOpen] = useState(false);
     const [loading, setLoading] = useState(false);
 
     const [isPinMoved, setIsPinMoved] = useState(false);
     const [isPinConfirmed, setIsPinConfirmed] = useState(false);
+
+    useEffect(() => {
+        if (searchParams.get("action") === "create") {
+            setOpen(true);
+            router.replace(pathname, { scroll: false });
+        }
+    }, [searchParams, pathname, router]);
 
     useEffect(() => {
         if (open) {
@@ -110,7 +119,7 @@ export function CreateProjectDialog({ onProjectCreated }: { onProjectCreated?: (
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-                <Button><Plus className="mr-2 h-4 w-4" /> New Project</Button>
+                <Button><Plus className="mr-2 h-4 w-4" /> Create Project</Button>
             </DialogTrigger>
             <DialogContent
                 className="sm:max-w-[525px]"

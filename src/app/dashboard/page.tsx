@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { stripe } from "@/lib/stripe";
 import { redirect } from "next/navigation";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -116,7 +117,28 @@ export default async function DashboardPage() {
         const [lenderRes, borrowerRes] = financialsRes;
         const moneyIn = (lenderRes.data || []).reduce((sum, b) => sum + (b.total_amount || 0), 0);
         const moneyOut = (borrowerRes.data || []).reduce((sum, b) => sum + (b.total_amount || 0), 0);
-        balance = (moneyIn - moneyOut) / 100;
+        
+        // Fetch real Stripe balance
+        const { data: company } = await supabase
+            .from('companies')
+            .select('stripe_account_id')
+            .eq('id', companyId)
+            .single();
+            
+        let stripeBalanceCents = 0;
+        if (company?.stripe_account_id) {
+            try {
+                const stripeData = await stripe.balance.retrieve(
+                    undefined as any,
+                    { stripeAccount: company.stripe_account_id }
+                );
+                const availUSD = stripeData.available.find(b => b.currency === 'usd');
+                stripeBalanceCents = availUSD?.amount || 0;
+            } catch (e) {
+                console.error("Error fetching stripe balance for dashboard:", e);
+            }
+        }
+        balance = stripeBalanceCents / 100;
 
         activeBookings = bookingsRes.count || 0;
         pendingVerifications = verificationsRes.count || 0;
@@ -263,7 +285,7 @@ export default async function DashboardPage() {
                                 <Wallet size={20} />
                             </div>
                             <div>
-                                <p className="text-sm font-medium text-text-secondary">Balance</p>
+                                <p className="text-sm font-medium text-text-secondary">Stripe balance</p>
                                 <p className="text-xl font-bold text-gray-900 mt-1">{formatCurrency(Math.abs(balance))}</p>
                             </div>
                         </div>

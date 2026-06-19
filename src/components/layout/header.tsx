@@ -161,19 +161,19 @@ export function Header() {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48 bg-white border border-card-border rounded-lg shadow-lg py-1">
               <DropdownMenuItem asChild>
-                <Link href="/dashboard/marketplace" className="flex items-center w-full px-3 py-2 text-xs sm:text-sm text-text-secondary hover:bg-gray-100 transition-colors cursor-pointer">
+                <Link href="/dashboard/employees" className="flex items-center w-full px-3 py-2 text-xs sm:text-sm text-text-secondary hover:bg-gray-100 transition-colors cursor-pointer">
                   <Search size={14} className="mr-2 text-text-secondary" />
                   <span>Search Employees</span>
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
-                <Link href="/dashboard/projects" className="flex items-center w-full px-3 py-2 text-xs sm:text-sm text-text-secondary hover:bg-gray-100 transition-colors cursor-pointer">
+                <Link href="/dashboard/projects?action=create" className="flex items-center w-full px-3 py-2 text-xs sm:text-sm text-text-secondary hover:bg-gray-100 transition-colors cursor-pointer">
                   <Plus size={14} className="mr-2 text-text-secondary" />
                   <span>Create Project</span>
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
-                <Link href="/dashboard/employees" className="flex items-center w-full px-3 py-2 text-xs sm:text-sm text-text-secondary hover:bg-gray-100 transition-colors cursor-pointer">
+                <Link href="/dashboard/employees?action=add" className="flex items-center w-full px-3 py-2 text-xs sm:text-sm text-text-secondary hover:bg-gray-100 transition-colors cursor-pointer">
                   <UserPlus size={14} className="mr-2 text-text-secondary" />
                   <span>Add Employee</span>
                 </Link>
@@ -247,7 +247,18 @@ export function Header() {
             />
           </>
         ) : pathname === "/dashboard/projects" ? (
-          null
+          <>
+            <Button variant="outline" size="sm" className="hidden md:flex items-center h-9 px-3" onClick={() => {
+                if (typeof window !== 'undefined') {
+                  window.dispatchEvent(new Event('triggerProjectsImport'));
+                }
+              }}
+            >
+              <Upload size={16} className="mr-2" />
+              Import CSV
+            </Button>
+            <CreateProjectDialog />
+          </>
         ) : pathname.includes("/bookings") ? (
           <>
             <Button variant="outline" size="sm" className="hidden md:flex items-center h-9" onClick={() => {
