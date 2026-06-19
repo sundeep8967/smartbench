@@ -936,11 +936,11 @@ export default function MarketplacePage() {
                         <div className="flex flex-col lg:block relative mb-0">
                             <div className="inline-block">
                                 {isLoading ? (
-                                    <h2 ref={h2Ref} className="flex items-baseline text-[22px] font-bold text-primary tracking-tight leading-none bg-yellow-200 inline-block">
+                                    <h2 ref={h2Ref} className="flex items-baseline text-[22px] font-bold text-primary tracking-tight leading-none">
                                         Loading...
                                     </h2>
                                 ) : (
-                                    <h2 ref={h2Ref} className="flex items-baseline text-[22px] font-bold text-primary tracking-tight leading-none bg-yellow-200 inline-block">
+                                    <h2 ref={h2Ref} className="flex items-baseline text-[22px] font-bold text-primary tracking-tight leading-none">
                                         <span>{activeTab === "saved_workers" ? "Saved Professionals" : "Available Talent"}</span>
                                         <span className="text-[17px] font-medium text-gray-500 ml-1.5 tracking-normal">({displayedWorkers.length} results)</span>
                                     </h2>
@@ -1047,10 +1047,6 @@ export default function MarketplacePage() {
                         {/* ── Card View ── */}
                         {!isLoading && displayedWorkers.length > 0 && (view === "card" || typeof window !== 'undefined' && window.innerWidth < 1024) && (
                             <div className="grid gap-dynamic grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 relative mt-[21px]">
-                                {/* VISUAL TESTER: 25px height between header and card */}
-                                <div className="absolute -top-[25px] left-8 w-[25px] h-[25px] bg-red-500 z-50 pointer-events-none flex items-center justify-center">
-                                    <span className="text-[10px] text-white font-bold leading-none rotate-90">25px</span>
-                                </div>
                                 {displayedWorkers.map((worker, index) => (
                                     <WorkerCard
                                         ref={index === 0 ? cardRef : undefined}
@@ -1340,11 +1336,6 @@ const WorkerCard = forwardRef<HTMLDivElement, {
                         </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
-            </div>
-
-            {/* VISUAL TESTER: 25px padding inside the card top */}
-            <div className="absolute top-0 left-8 w-[25px] h-[25px] bg-blue-500 z-50 pointer-events-none flex items-center justify-center">
-                <span className="text-[10px] text-white font-bold leading-none rotate-90">25px</span>
             </div>
 
             {/* Header row */}
