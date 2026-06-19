@@ -1197,72 +1197,74 @@ export default function MarketplacePage() {
                         }
 
                         return (
-                            <Card key={s.id} className="p-dynamic border-card-border flex items-center justify-between">
-                                <div>
-                                    <p className="font-semibold text-gray-900">{s.name}</p>
-                                    <p className="text-xs text-text-secondary mt-0.5">
-                                        Alert: {s.alert_preference === "Daily_Digest" ? "Daily Digest" : "Instant"} ·
-                                        Created {new Date(s.created_at).toLocaleDateString()}
-                                    </p>
-                                    <div className="flex flex-wrap gap-1.5 mt-2.5">
-                                        {tags.length > 0 ? tags.map((tag, i) => (
-                                            <span key={i} className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-blue-50 text-blue-700 border border-blue-100">
-                                                {tag}
-                                            </span>
-                                        )) : (
-                                            <span className="text-[11px] text-text-tertiary italic">No specific filters</span>
-                                        )}
+                            <Card key={s.id} className="border-card-border">
+                                <div className="flex flex-row items-center justify-between gap-4 w-full">
+                                    <div>
+                                        <p className="font-semibold text-gray-900">{s.name}</p>
+                                        <p className="text-xs text-text-secondary mt-0.5">
+                                            Alert: {s.alert_preference === "Daily_Digest" ? "Daily Digest" : "Instant"} ·
+                                            Created {new Date(s.created_at).toLocaleDateString()}
+                                        </p>
+                                        <div className="flex flex-wrap gap-1.5 mt-2.5">
+                                            {tags.length > 0 ? tags.map((tag, i) => (
+                                                <span key={i} className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-blue-50 text-blue-700 border border-blue-100">
+                                                    {tag}
+                                                </span>
+                                            )) : (
+                                                <span className="text-[11px] text-text-tertiary italic">No specific filters</span>
+                                            )}
+                                        </div>
                                     </div>
-                                </div>
-                                <div className="flex gap-2 items-center">
-                                    <Button variant="outline" size="sm" onClick={() => {
-                                            const c = s.search_criteria;
-                                            
-                                            // Reset or set Trade
-                                            if (c.trade_ids && c.trade_ids.length > 0) setSelectedTradeId(c.trade_ids[0]);
-                                            else if (c.trade_id) setSelectedTradeId(c.trade_id);
-                                            else setSelectedTradeId("All");
+                                    <div className="flex gap-2 items-center shrink-0">
+                                        <Button variant="outline" size="sm" onClick={() => {
+                                                const c = s.search_criteria;
+                                                
+                                                // Reset or set Trade
+                                                if (c.trade_ids && c.trade_ids.length > 0) setSelectedTradeId(c.trade_ids[0]);
+                                                else if (c.trade_id) setSelectedTradeId(c.trade_id);
+                                                else setSelectedTradeId("All");
 
-                                            // Reset or set Roles
-                                            if (c.role_ids) setSelectedRoleIds(c.role_ids);
-                                            else if (c.role_id) setSelectedRoleIds([c.role_id]);
-                                            else setSelectedRoleIds([]);
+                                                // Reset or set Roles
+                                                if (c.role_ids) setSelectedRoleIds(c.role_ids);
+                                                else if (c.role_id) setSelectedRoleIds([c.role_id]);
+                                                else setSelectedRoleIds([]);
 
-                                            // Reset or set Specialty
-                                            if (c.specialty_id) setSelectedSpecialtyId(c.specialty_id);
-                                            else setSelectedSpecialtyId("All");
+                                                // Reset or set Specialty
+                                                if (c.specialty_id) setSelectedSpecialtyId(c.specialty_id);
+                                                else setSelectedSpecialtyId("All");
 
-                                            // Reset or set Certifications
-                                            if (c.certification_id) setSelectedCertId(c.certification_id);
-                                            else setSelectedCertId("All");
+                                                // Reset or set Certifications
+                                                if (c.certification_id) setSelectedCertId(c.certification_id);
+                                                else setSelectedCertId("All");
 
-                                            // Reset or set Long Term
-                                            setLongTermOnly(!!c.long_term_only);
+                                                // Reset or set Long Term
+                                                setLongTermOnly(!!c.long_term_only);
 
-                                            // Reset or set Search Term
-                                            setSearchTerm(c.searchTerm || "");
+                                                // Reset or set Search Term
+                                                setSearchTerm(c.searchTerm || "");
 
-                                            // Reset or set Date Range
-                                            setFilterStartDate(c.start_date ? new Date(c.start_date) : undefined);
-                                            setFilterEndDate(c.end_date ? new Date(c.end_date) : undefined);
+                                                // Reset or set Date Range
+                                                setFilterStartDate(c.start_date ? new Date(c.start_date) : undefined);
+                                                setFilterEndDate(c.end_date ? new Date(c.end_date) : undefined);
 
-                                            // Reset or set Shift Hours
-                                            setShiftHours(c.shift_hours ?? 8);
+                                                // Reset or set Shift Hours
+                                                setShiftHours(c.shift_hours ?? 8);
 
-                                            // Reset or set Start Times
-                                            setStartTimes(c.start_times ?? ["Any"]);
+                                                // Reset or set Start Times
+                                                setStartTimes(c.start_times ?? ["Any"]);
 
-                                            // Reset or set Project
-                                            setSelectedProjectId(c.project_id || "All");
+                                                // Reset or set Project
+                                                setSelectedProjectId(c.project_id || "All");
 
-                                            // Switch to search tab
-                                            setActiveTab("search");
-                                        }}>
-                                        Run Search
-                                    </Button>
-                                    <Button variant="outline" size="sm" className="text-red-500 hover:text-red-600 hover:bg-red-50 px-2" onClick={() => handleDeleteSavedSearch(s.id)}>
-                                        <Trash2 size={16} />
-                                    </Button>
+                                                // Switch to search tab
+                                                setActiveTab("search");
+                                            }}>
+                                            Search
+                                        </Button>
+                                        <Button variant="outline" size="sm" className="text-red-500 hover:text-red-600 hover:bg-red-50 p-2 h-9 w-9 flex items-center justify-center shrink-0" onClick={() => handleDeleteSavedSearch(s.id)}>
+                                            <Trash2 size={16} />
+                                        </Button>
+                                    </div>
                                 </div>
                             </Card>
                         );
@@ -1289,10 +1291,10 @@ const WorkerCard = forwardRef<HTMLDivElement, {
             onClick={e => onViewProfile(e as any)}
         >
             {/* Action Menu (Top Right) */}
-            <div className={`absolute top-4 right-4 z-30 transition-opacity duration-200 ${isFav ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'}`} onClick={e => e.stopPropagation()}>
+            <div className="absolute top-4 right-4 z-30" onClick={e => e.stopPropagation()}>
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                        <button className="p-1.5 rounded-md bg-white/80 backdrop-blur-sm border border-card-border shadow-sm hover:bg-white text-text-secondary transition-colors">
+                        <button className="p-1.5 rounded-md text-text-secondary hover:bg-gray-100 transition-colors">
                             <MoreVertical className="h-4 w-4" />
                         </button>
                     </DropdownMenuTrigger>
