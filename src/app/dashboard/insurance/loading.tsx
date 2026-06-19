@@ -3,7 +3,7 @@ import { Card, CardHeader, CardContent } from "@/components/ui/card";
 
 export default function InsuranceLoading() {
     return (
-        <div className="max-w-4xl mx-auto p-6 space-y-8 animate-in fade-in duration-300">
+        <div className="w-full p-dynamic space-y-dynamic animate-in fade-in duration-300">
             <div>
                 <Skeleton className="h-9 w-64 mb-2" />
                 <Skeleton className="h-5 w-96" />

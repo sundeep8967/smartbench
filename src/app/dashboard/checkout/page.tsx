@@ -354,7 +354,7 @@ function CheckoutContent() {
     // ── Step 6: Success ──
     if (step === 6) {
         return (
-            <div className="max-w-2xl mx-auto text-center space-y-6 pt-12">
+            <div className="w-full text-center space-y-dynamic pt-12">
                 <div className="h-20 w-20 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-6">
                     <CheckCircle2 size={40} />
                 </div>
@@ -374,7 +374,7 @@ function CheckoutContent() {
 
     if (cartItems.length === 0) {
         return (
-            <div className="max-w-4xl mx-auto text-center pt-12 space-y-4">
+            <div className="w-full text-center pt-12 space-y-dynamic">
                 <AlertCircle className="h-12 w-12 text-yellow-500 mx-auto" />
                 <h2 className="text-xl font-bold">Your cart is empty</h2>
                 <Button variant="outline" onClick={() => router.push('/dashboard/marketplace')}>Return to Marketplace</Button>
@@ -392,7 +392,7 @@ function CheckoutContent() {
     ];
 
     return (
-        <div className="max-w-4xl mx-auto space-y-6">
+        <div className="w-full space-y-dynamic">
             <button 
                 onClick={() => {
                     setCheckoutError(null);

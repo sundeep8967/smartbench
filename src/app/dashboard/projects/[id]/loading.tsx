@@ -4,7 +4,7 @@ import { ArrowLeft } from "lucide-react";
 
 export default function ProjectDetailLoading() {
     return (
-        <div className="max-w-6xl mx-auto p-6 space-y-8 animate-in fade-in duration-300">
+        <div className="w-full p-dynamic space-y-dynamic animate-in fade-in duration-300">
             {/* Header Skeleton */}
             <div className="space-y-4">
                 <div className="flex items-center text-muted-foreground -ml-2 mb-4">

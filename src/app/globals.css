@@ -89,6 +89,20 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+
+  --spacing-dynamic: 0.9375rem; /* 15px mobile default */
+}
+
+@media (min-width: 768px) {
+  :root {
+    --spacing-dynamic: 1.25rem; /* 20px tablet */
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --spacing-dynamic: 1.5625rem; /* 25px desktop */
+  }
 }
 
 .dark {
@@ -165,4 +179,53 @@
   100% {
     background-position: left 16px top, right 16px bottom, left bottom 16px, right top 16px;
   }
+}
+
+/* ─── Responsive Dynamic Spacing Utilities ─────────────────────────────────
+   --spacing-dynamic: 15px (mobile) → 20px (tablet ≥768px) → 25px (desktop ≥1024px)
+   These utilities use the CSS variable defined in :root with media queries.
+   ────────────────────────────────────────────────────────────────────────── */
+@utility p-dynamic {
+  padding: var(--spacing-dynamic);
+}
+
+@utility pt-dynamic {
+  padding-top: var(--spacing-dynamic);
+}
+
+@utility pb-dynamic {
+  padding-bottom: var(--spacing-dynamic);
+}
+
+@utility px-dynamic {
+  padding-left: var(--spacing-dynamic);
+  padding-right: var(--spacing-dynamic);
+}
+
+@utility py-dynamic {
+  padding-top: var(--spacing-dynamic);
+  padding-bottom: var(--spacing-dynamic);
+}
+
+@utility gap-dynamic {
+  gap: var(--spacing-dynamic);
+}
+
+@utility space-y-dynamic {
+  & > :not([hidden]) ~ :not([hidden]) {
+    margin-top: var(--spacing-dynamic);
+  }
+}
+
+@utility mb-dynamic {
+  margin-bottom: var(--spacing-dynamic);
+}
+
+@utility mt-dynamic {
+  margin-top: var(--spacing-dynamic);
+}
+
+@utility mx-dynamic {
+  margin-left: var(--spacing-dynamic);
+  margin-right: var(--spacing-dynamic);
 }

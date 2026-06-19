@@ -184,7 +184,7 @@ export default function NotificationsPage() {
     };
 
     return (
-        <div className="max-w-4xl mx-auto py-6 sm:py-10 space-y-8 animate-in fade-in duration-500 px-4 sm:px-0">
+        <div className="w-full space-y-dynamic animate-in fade-in duration-500">
             {/* Header Block */}
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-gray-100 pb-6 mb-8">
                 <div>
@@ -192,9 +192,9 @@ export default function NotificationsPage() {
                     <p className="text-gray-500 mt-1.5 text-sm">Stay updated on your marketplace activity and alerts.</p>
                 </div>
                 {notifications.some(n => !n.read) && (
-                    <Button onClick={markAllAsRead} variant="outline" className="shrink-0 text-primary border-primary/20 hover:bg-primary/5 font-medium">
+                    <Button onClick={markAllAsRead} variant="outline" className="shrink-0 flex items-center text-gray-700 h-9 px-3 font-medium">
                         <CheckCircle2 size={16} className="mr-2" />
-                        Mark all as read
+                        Mark All As Read
                     </Button>
                 )}
             </div>

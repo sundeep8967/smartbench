@@ -85,7 +85,7 @@ export function InviteEmployeeDialog({ onInviteSent }: { onInviteSent?: () => vo
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
                 <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground flex items-center shadow-sm h-9 px-3 sm:px-4">
-                    <UserPlus size={16} className="sm:mr-2" /> <span className="hidden sm:inline">NEW EMPLOYEE</span>
+                    <UserPlus size={16} className="sm:mr-2" /> <span className="hidden sm:inline">New Employee</span>
                 </Button>
             </DialogTrigger>
             <DialogContent className="sm:max-w-[425px]">

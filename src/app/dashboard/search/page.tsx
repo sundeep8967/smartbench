@@ -90,7 +90,7 @@ export default function WorkerSearchPage() {
     };
 
     return (
-        <div className="max-w-6xl mx-auto p-6 space-y-8">
+        <div className="w-full space-y-dynamic">
             <div className="flex justify-between items-center">
 
 
@@ -117,7 +117,7 @@ export default function WorkerSearchPage() {
             {loading ? (
                 <div>Loading workers...</div>
             ) : (
-                <div className="grid gap-6" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }}>
+                <div className="grid gap-dynamic" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }}>
                     {workers.map((worker) => {
                         const isInCart = cartItems.some(item => item.employee_id === worker.user_id);
                         return (

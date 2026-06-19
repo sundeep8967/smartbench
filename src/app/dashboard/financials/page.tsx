@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import useSWR from "swr";
 import { fetcher } from "@/lib/swr-fetcher";
 import { Card, CardContent } from "@/components/ui/card";
@@ -37,6 +37,7 @@ export default function FinancialsPage() {
         dedupingInterval: 60000,
     });
 
+
     // Real-time Stripe balance from connected account
     const { data: stripeBalance, isLoading: balanceLoading, mutate: mutateBalance } = useSWR(
         '/api/stripe/withdraw',
@@ -47,6 +48,36 @@ export default function FinancialsPage() {
     const moneyIn: number = data?.moneyIn || 0;
     const moneyOut: number = data?.moneyOut || 0;
     const transactions: Transaction[] = data?.transactions || [];
+
+    // Export to CSV when triggered from the top bar
+    useEffect(() => {
+        const handleExport = () => {
+            const rows = transactions;
+            if (!rows.length) return;
+            const headers = ['Date', 'Description', 'Type', 'Amount', 'Status'];
+            const csv = [
+                headers.join(','),
+                ...rows.map(tx =>
+                    [
+                        new Date(tx.date).toLocaleDateString('en-US'),
+                        `"${tx.description}"`,
+                        tx.type,
+                        tx.amount.toFixed(2),
+                        tx.status,
+                    ].join(',')
+                ),
+            ].join('\n');
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `financials-${new Date().toISOString().split('T')[0]}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+        };
+        window.addEventListener('triggerFinancialsExport', handleExport);
+        return () => window.removeEventListener('triggerFinancialsExport', handleExport);
+    }, [transactions]);
 
     const availableCents: number = stripeBalance?.available_cents || 0;
     const pendingCents: number = stripeBalance?.pending_cents || 0;
@@ -101,16 +132,6 @@ export default function FinancialsPage() {
 
     return (
         <div className="space-y-8">
-            {/* Header */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-
-
-                <Button variant="outline" className="text-gray-700 border-gray-300 bg-white shadow-sm">
-                    <Download size={16} className="mr-2" />
-                    Export Data
-                </Button>
-            </div>
-
             {/* Balance Card */}
             <Card className="!bg-primary !text-primary-foreground shadow-lg border-none overflow-hidden relative">
                 <CardContent className="p-8">

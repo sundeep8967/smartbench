@@ -165,7 +165,7 @@ export default function TimesheetsPage() {
     ];
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-dynamic">
             {/* Header */}
             <div className="flex items-center justify-end">
                 {activeTab === "Pending_Verification" && selectedIds.size > 0 && (
@@ -183,7 +183,7 @@ export default function TimesheetsPage() {
             </div>
 
             {/* Tabs & Pagination wrapper */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-dynamic">
                 <div className="flex space-x-1 bg-gray-100 p-1 rounded-full w-fit">
                     {tabs.map((tab) => (
                         <button
@@ -296,7 +296,7 @@ export default function TimesheetsPage() {
                                 key={item.id}
                                 className={`p-0 shadow-sm border overflow-hidden hover:shadow-md transition-all ${isSelected ? "border-primary ring-1 ring-blue-400" : hasDiff ? "border-amber-300" : "border-gray-200"}`}
                             >
-                                <div className="p-5 flex items-center justify-between gap-4 flex-wrap">
+                                <div className="p-dynamic flex items-center justify-between gap-4 flex-wrap">
                                     {/* Checkbox + Worker */}
                                     <div className="flex items-center gap-4 min-w-[200px]">
                                         {activeTab === "Pending_Verification" && (
@@ -416,7 +416,7 @@ export default function TimesheetsPage() {
 
                                 {/* Story 5.8: Visual Diff Strip — shown only when draft edits changed the time */}
                                 {hasDiff && sysIn && (
-                                    <div className="border-t border-amber-200 bg-amber-50/60 px-5 py-3">
+                                    <div className="border-t border-amber-200 bg-amber-50/60 px-dynamic py-3">
                                         <div className="flex items-center gap-1.5 mb-2">
                                             <GitCompare size={13} className="text-amber-600" />
                                             <span className="text-[11px] font-semibold text-amber-700 uppercase tracking-wide">Time Edit Detected</span>

@@ -199,7 +199,7 @@ export default function SettingsPage() {
     };
 
     return (
-        <div className="space-y-6 pt-2">
+        <div className="w-full space-y-dynamic pt-2">
             {/* Tab Navigation */}
             <div className="border-b border-gray-200 overflow-x-auto">
                 <nav className="flex space-x-1 min-w-max">
@@ -221,8 +221,8 @@ export default function SettingsPage() {
 
             {/* ─── Company Profile Tab ─── */}
             {activeTab === "Company Profile" && (
-                <div className="grid gap-6 lg:grid-cols-3">
-                    <div className="lg:col-span-2 space-y-6">
+                <div className="grid gap-dynamic lg:grid-cols-3">
+                    <div className="lg:col-span-2 space-y-dynamic">
                         <Card className="shadow-sm border-gray-200">
                             <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
                                 <CardTitle className="text-base font-bold text-gray-900">Company Identity</CardTitle>
@@ -287,7 +287,7 @@ export default function SettingsPage() {
                     </div>
 
                     {/* Payout Sidebar */}
-                    <div className="space-y-6">
+                    <div className="space-y-dynamic">
                         <Card className="shadow-sm border-gray-200">
                             <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
                                 <CardTitle className="text-base font-bold text-gray-900">Payout Method</CardTitle>
@@ -356,7 +356,7 @@ export default function SettingsPage() {
 
             {/* ─── Work Preferences Tab ─── */}
             {activeTab === "Work Preferences" && (
-                <div className="space-y-6">
+                <div className="space-y-dynamic">
                     <WorkerProfileForm initialData={profile || undefined} />
                     <WorkerAvailabilityCalendar />
                 </div>

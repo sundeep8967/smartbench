@@ -6,7 +6,7 @@ import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { MapPin, Clock, ArrowRight, Search, LayoutGrid, List, Download, Upload, Trash2, CheckSquare, Loader2, MoreVertical, MoreHorizontal, Pencil, ChevronLeft, ChevronRight } from "lucide-react";
+import { MapPin, Clock, ArrowRight, Search, LayoutGrid, List, Download, Upload, Trash2, CheckSquare, Loader2, MoreVertical, Pencil, ChevronLeft, ChevronRight } from "lucide-react";
 import { CreateProjectDialog } from "@/components/projects/create-project-dialog";
 import { EditProjectDialog } from "@/components/projects/edit-project-dialog";
 import { DeleteProjectButton } from "@/components/projects/delete-project-button";
@@ -337,7 +337,7 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
     }
 
     return (
-        <div className="space-y-4 relative">
+        <div className="space-y-dynamic relative">
             {/* Unified Filter Bar & Actions */}
             <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
                 <div className="flex flex-wrap items-stretch bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden flex-1">
@@ -391,7 +391,7 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
 
             {view === "card" ? (
                 <div className="space-y-4">
-                    <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }}>
+                    <div className="grid gap-dynamic" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }}>
                         {paginatedProjects.map((project) => {
                             const [street, cityState] = formatAddress(project.address);
                             const isSelected = selectedProjects.has(project.id);
@@ -405,7 +405,7 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                                     onMouseLeave={handlePressEnd}
                                     onTouchStart={(e) => handlePressStart(project.id, e)}
                                     onTouchEnd={handlePressEnd}
-                                    className="group outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xl relative block animate-in fade-in zoom-in-95 duration-300"
+                                    className="group outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xl relative flex flex-col h-full animate-in fade-in zoom-in-95 duration-300"
                                     style={{ animationFillMode: 'both', animationDelay: `${Math.min(filteredProjects.indexOf(project) * 50, 500)}ms` }}
                                 >
                                     <Card noPadding={true} className={`h-full transition-all duration-300 ease-out hover:-translate-y-1 hover:shadow-lg cursor-pointer flex flex-col relative overflow-hidden ${isSelected ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-gray-200 hover:border-primary/50'} ${isNavigatingThis ? 'opacity-80' : ''}`}>
@@ -447,42 +447,44 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                                                 />
                                             </div>
                                         )}
-                                        <div className={`p-4 pb-2 ${selectionMode ? 'pl-10' : ''} pr-10 flex-grow`}>
-                                            <h3 className="text-[15px] font-bold text-gray-900 group-hover:text-primary transition-colors truncate mb-1">
-                                                {project.name}
-                                            </h3>
-                                            <div className="flex items-start text-[13px] text-gray-500 mb-2">
-                                                <MapPin className="h-3.5 w-3.5 mr-1.5 mt-0.5 flex-shrink-0 text-gray-400" />
-                                                <div className="leading-[1.5]">
-                                                    <p className="truncate">{street}</p>
-                                                    {cityState && (
-                                                        <p className="truncate">{cityState}</p>
-                                                    )}
+                                        <div className="p-dynamic flex flex-col h-full justify-between">
+                                            <div className={`pb-2 ${selectionMode ? 'pl-10' : ''} pr-10 flex-grow`}>
+                                                    <h3 className="text-[15px] font-bold text-gray-900 group-hover:text-primary transition-colors truncate mb-1 leading-none -mt-[2px]">
+                                                    {project.name}
+                                                </h3>
+                                                <div className="flex items-start text-[13px] text-gray-500 mb-2">
+                                                    <MapPin className="h-3.5 w-3.5 mr-1.5 mt-0.5 flex-shrink-0 text-gray-400" />
+                                                    <div className="leading-[1.5]">
+                                                        <p className="truncate">{street}</p>
+                                                        {cityState && (
+                                                            <p className="truncate">{cityState}</p>
+                                                        )}
+                                                    </div>
                                                 </div>
+                                                <p className="text-[13px] text-gray-400 line-clamp-1">
+                                                    {project.project_description || "No description provided."}
+                                                </p>
                                             </div>
-                                            <p className="text-[13px] text-gray-400 line-clamp-1">
-                                                {project.project_description || "No description provided."}
-                                            </p>
-                                        </div>
 
-                                        <div className="px-4 pb-2.5 mt-auto flex flex-wrap gap-1.5">
-                                            {project.daily_start_time && (
-                                                <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[11px] font-medium bg-primary/5 text-primary border border-primary/20">
-                                                    <Clock className="h-3 w-3 mr-1" />
-                                                    {formatTime12hr(project.daily_start_time)}
-                                                </span>
-                                            )}
-                                            {project.meeting_location_type && (
-                                                <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-100">
-                                                    {project.meeting_location_type}
-                                                </span>
-                                            )}
-                                        </div>
+                                            <div className="pb-2.5 flex flex-wrap gap-1.5 flex-shrink-0">
+                                                {project.daily_start_time && (
+                                                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[11px] font-medium bg-primary/5 text-primary border border-primary/20">
+                                                        <Clock className="h-3 w-3 mr-1" />
+                                                        {formatTime12hr(project.daily_start_time)}
+                                                    </span>
+                                                )}
+                                                {project.meeting_location_type && (
+                                                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-100">
+                                                        {project.meeting_location_type}
+                                                    </span>
+                                                )}
+                                            </div>
 
-                                        <div className="px-4 pb-4 pt-1 mt-auto">
-                                            <Button variant="outline" className="w-full flex items-center justify-center font-medium transition-all duration-300 ease-out group-hover:bg-primary/5 group-hover:text-primary group-hover:border-primary/20">
-                                                View Details <ArrowRight className="ml-2 h-4 w-4 transition-transform duration-300 ease-out group-hover:translate-x-1" />
-                                            </Button>
+                                            <div className="pt-1 flex-shrink-0">
+                                                <Button variant="outline" className="w-full flex items-center justify-center font-medium transition-all duration-300 ease-out group-hover:bg-primary/5 group-hover:text-primary group-hover:border-primary/20">
+                                                    View Details <ArrowRight className="ml-2 h-4 w-4 transition-transform duration-300 ease-out group-hover:translate-x-1" />
+                                                </Button>
+                                            </div>
                                         </div>
                                     </Card>
                                 </div>
@@ -498,9 +500,9 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                 <div className="bg-white rounded-lg border shadow-sm overflow-hidden relative">
                     <div className="overflow-x-auto">
                         <table className="w-full text-sm">
-                            <thead className="bg-white border-b border-gray-100 text-xs uppercase font-semibold text-gray-500">
+                            <thead className="bg-gray-50 border-b border-gray-300 text-xs uppercase font-semibold text-gray-500">
                                 <tr>
-                                    <th className="px-4 py-3 w-10 text-center">
+                                    <th className="px-dynamic py-3 w-10 text-center">
                                         {filteredProjects.length > 0 && (
                                             <input
                                                 type="checkbox"
@@ -510,12 +512,12 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                                             />
                                         )}
                                     </th>
-                                    <th className="text-left px-2 py-3 tracking-wider">Project Name</th>
-                                    <th className="text-left px-4 py-3 tracking-wider">Address</th>
-                                    <th className="text-left px-4 py-3 tracking-wider hidden lg:table-cell">Description</th>
-                                    <th className="text-left px-4 py-3 tracking-wider hidden sm:table-cell">Earliest Start</th>
-                                    <th className="text-left px-4 py-3 tracking-wider hidden md:table-cell">Meeting Point</th>
-                                    <th className="px-4 py-3 w-12"></th>
+                                    <th className="text-left px-dynamic py-3 tracking-wider">Project Name</th>
+                                    <th className="text-left px-dynamic py-3 tracking-wider">Address</th>
+                                    <th className="text-left px-dynamic py-3 tracking-wider hidden lg:table-cell">Description</th>
+                                    <th className="text-left px-dynamic py-3 tracking-wider hidden sm:table-cell">Earliest Start</th>
+                                    <th className="text-left px-dynamic py-3 tracking-wider hidden md:table-cell">Meeting Point</th>
+                                    <th className="px-dynamic py-3 w-12"></th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -526,7 +528,7 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                                     return (
                                         <tr
                                             key={project.id}
-                                            className={`border-b last:border-0 hover:bg-gray-50 cursor-pointer transition-colors duration-200 animate-in fade-in slide-in-from-left-4 relative ${isSelected ? 'bg-primary/5' : ''}`}
+                                            className={`border-b border-gray-200 last:border-0 hover:bg-gray-50 cursor-pointer transition-colors duration-200 animate-in fade-in slide-in-from-left-4 relative ${isSelected ? 'bg-primary/5' : ''}`}
                                             style={{ animationFillMode: 'both', animationDelay: `${Math.min(filteredProjects.indexOf(project) * 30, 300)}ms` }}
                                             onClick={(e) => handleItemClick(project.id, e)}
                                             onMouseDown={(e) => handlePressStart(project.id, e)}
@@ -535,7 +537,7 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                                             onTouchStart={(e) => handlePressStart(project.id, e)}
                                             onTouchEnd={handlePressEnd}
                                         >
-                                            <td className="px-4 py-3 text-center relative" onClick={(e) => e.stopPropagation()}>
+                                            <td className="px-dynamic py-3 text-center relative" onClick={(e) => e.stopPropagation()}>
                                                 {isNavigatingThis && (
                                                     <div className="absolute inset-0 bg-white/60 backdrop-blur-[1px] z-20 flex items-center justify-center rounded-l-lg">
                                                         <Loader2 className="h-4 w-4 text-primary animate-spin" />
@@ -548,21 +550,21 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                                                     className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary shadow-sm cursor-pointer"
                                                 />
                                             </td>
-                                            <td className="px-2 py-3">
+                                            <td className="px-dynamic py-3">
                                                 <span className="font-bold text-gray-900 hover:text-primary transition-colors">
                                                     {project.name}
                                                 </span>
                                             </td>
-                                            <td className="px-4 py-3 text-gray-600">
+                                            <td className="px-dynamic py-3 text-gray-600">
                                                 <div className="leading-tight">
                                                     <p>{street}</p>
                                                     {cityState && <p className="text-xs text-gray-400">{cityState}</p>}
                                                 </div>
                                             </td>
-                                            <td className="px-4 py-3 text-gray-500 max-w-xs truncate hidden lg:table-cell">
+                                            <td className="px-dynamic py-3 text-gray-500 max-w-xs truncate hidden lg:table-cell">
                                                 {project.project_description || "—"}
                                             </td>
-                                            <td className="px-4 py-3 hidden sm:table-cell">
+                                            <td className="px-dynamic py-3 hidden sm:table-cell">
                                                 {project.daily_start_time ? (
                                                     <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary/5 text-primary border border-primary/20">
                                                         {formatTime12hr(project.daily_start_time)}
@@ -571,7 +573,7 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                                                     <span className="text-gray-400">—</span>
                                                 )}
                                             </td>
-                                            <td className="px-4 py-3 hidden md:table-cell">
+                                            <td className="px-dynamic py-3 hidden md:table-cell">
                                                 {project.meeting_location_type ? (
                                                     <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-100">
                                                         {project.meeting_location_type}
@@ -580,11 +582,11 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                                                     <span className="text-gray-400">—</span>
                                                 )}
                                             </td>
-                                            <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
+                                            <td className="px-dynamic py-3 text-right" onClick={(e) => e.stopPropagation()}>
                                                 <DropdownMenu>
                                                     <DropdownMenuTrigger asChild>
                                                         <button className="p-1.5 rounded-md hover:bg-gray-200 text-gray-500 transition-colors">
-                                                            <MoreHorizontal className="h-4 w-4" />
+                                                            <MoreVertical className="h-4 w-4" />
                                                         </button>
                                                     </DropdownMenuTrigger>
                                                     <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
@@ -608,7 +610,7 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                         </table>
                     </div>
 
-                    <div className="border-t border-gray-100 p-4">
+                    <div className="border-t border-gray-200 p-dynamic">
                         <PaginationControls />
                     </div>
                 </div>

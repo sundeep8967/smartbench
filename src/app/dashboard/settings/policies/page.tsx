@@ -87,7 +87,7 @@ export default function PolicyConfigPage() {
     if (loading) return <div className="p-8">Loading policies...</div>;
 
     return (
-        <div className="max-w-4xl mx-auto p-6 space-y-8">
+        <div className="w-full p-dynamic space-y-dynamic">
             <h1 className="text-3xl font-bold tracking-tight">Policy Configuration</h1>
             <p className="text-muted-foreground">Define your company's rules for breaks, lunch, and overtime.</p>
 

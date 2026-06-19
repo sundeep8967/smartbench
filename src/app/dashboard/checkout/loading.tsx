@@ -4,7 +4,7 @@ import { ChevronLeft } from "lucide-react";
 
 export default function CheckoutLoading() {
     return (
-        <div className="max-w-4xl mx-auto space-y-6 animate-in fade-in duration-300">
+        <div className="w-full space-y-dynamic animate-in fade-in duration-300">
             <div className="flex items-center text-sm text-gray-400">
                 <ChevronLeft size={16} className="mr-1" />
                 <Skeleton className="h-4 w-24" />

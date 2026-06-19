@@ -4,7 +4,7 @@ import { ChevronLeft } from "lucide-react";
 
 export default function CartLoading() {
     return (
-        <div className="max-w-4xl mx-auto p-6 space-y-8 animate-in fade-in duration-300">
+        <div className="w-full space-y-dynamic animate-in fade-in duration-300">
             <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
                 <Skeleton className="h-9 w-64" />
                 <Skeleton className="h-10 w-full sm:w-48 rounded-md" />

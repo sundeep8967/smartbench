@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Plus, Download, Upload, ShoppingCart, Bookmark, UserPlus, Menu, ChevronRight, Loader2, ShieldCheck, ChevronDown, Search } from "lucide-react";
+import { Plus, Download, Upload, ShoppingCart, Bookmark, UserPlus, Menu, ChevronRight, Loader2, ShieldCheck, ChevronDown, Search, Save, X, CheckCheck, PenSquare, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCart } from "@/lib/contexts/CartContext";
 import { useSidebar } from "@/lib/contexts/SidebarContext";
@@ -98,7 +98,7 @@ export function Header() {
   }, []);
 
   return (
-    <header className="min-h-[4rem] py-2 bg-white border-b border-gray-200 flex items-center justify-between px-4 sm:px-6 sticky top-0 z-40">
+    <header className="min-h-[4rem] py-2 bg-white border-b border-gray-200 flex items-center justify-between px-dynamic sticky top-0 z-40">
       {/* Left: hamburger + breadcrumbs */}
       <div className="flex items-center gap-3 min-w-0">
         {/* Mobile hamburger */}
@@ -201,14 +201,14 @@ export function Header() {
             <Button
               variant="outline"
               size="sm"
-              className="h-9"
+              className="hidden md:flex items-center text-gray-700 h-9 px-3"
               onClick={() => {
                 if (typeof window !== 'undefined') {
                   window.dispatchEvent(new Event('triggerEmployeeProfileCancel'));
                 }
               }}
             >
-              Cancel
+              <X size={16} className="mr-2" /> Cancel
             </Button>
             <Button
               size="sm"
@@ -224,7 +224,7 @@ export function Header() {
                 }
               }}
             >
-              {isEmployeeProfileSaving && <Loader2 size={16} className="mr-2 animate-spin" />}
+              {isEmployeeProfileSaving ? <Loader2 size={16} className="mr-2 animate-spin" /> : <Save size={16} className="mr-2" />}
               Save Profile
             </Button>
           </>
@@ -239,21 +239,21 @@ export function Header() {
               <EditProjectDialog
                 project={projectData}
                 trigger={
-                  <Button variant="outline" size="sm" className="h-9">
-                    Edit
+                  <Button variant="outline" size="sm" className="hidden md:flex items-center text-gray-700 h-9 px-3">
+                    <PenSquare size={16} className="mr-2" /> Edit
                   </Button>
                 }
               />
             ) : (
-              <Button variant="outline" size="sm" className="h-9" disabled>
-                Edit
+              <Button variant="outline" size="sm" className="hidden md:flex items-center text-gray-700 h-9 px-3" disabled>
+                <PenSquare size={16} className="mr-2" /> Edit
               </Button>
             )}
             <DeleteProjectButton
               projectId={projectId}
               trigger={
-                <Button variant="outline" size="sm" className="h-9 text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700">
-                  Delete
+                <Button variant="outline" size="sm" className="hidden md:flex items-center h-9 px-3 text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700">
+                  <Trash2 size={16} className="mr-2" /> Delete
                 </Button>
               }
             />
@@ -287,16 +287,30 @@ export function Header() {
             <Button 
                 variant="outline" 
                 size="sm" 
-                className="hidden md:flex items-center text-gray-700 h-9"
+                className="hidden md:flex items-center text-gray-700 h-9 px-3"
                 onClick={() => {
                   if (typeof window !== 'undefined') {
                     window.dispatchEvent(new Event('triggerMarkAllRead'));
                   }
                 }}
             >
-              Mark all as read
+              <CheckCheck size={16} className="mr-2" /> Mark All As Read
             </Button>
           </>
+        ) : pathname.includes("/financials") ? (
+          <Button
+            variant="outline"
+            size="sm"
+            className="hidden md:flex items-center text-gray-700 h-9 px-3"
+            onClick={() => {
+              if (typeof window !== 'undefined') {
+                window.dispatchEvent(new Event('triggerFinancialsExport'));
+              }
+            }}
+          >
+            <Download size={16} className="mr-2" />
+            Export Data
+          </Button>
         ) : (
           null
         )}

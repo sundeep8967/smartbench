@@ -20,7 +20,10 @@ import {
     Loader2,
     MoreVertical,
     Trash2,
-    CheckSquare
+    CheckSquare,
+    Globe,
+    CalendarDays,
+    LogOut
 } from "lucide-react";
 import { InviteEmployeeDialog } from "@/components/employees/invite-employee-dialog";
 import { BulkInviteEmployeeDialog } from "@/components/employees/bulk-invite-employee-dialog";
@@ -229,7 +232,7 @@ export default function EmployeesPage() {
     }
 
     return (
-        <div className="space-y-6">
+        <div className="w-full space-y-dynamic">
 
 
             {/* Unified Filter Bar */}
@@ -298,12 +301,12 @@ export default function EmployeesPage() {
             )}
 
             {view === "card" ? (
-                <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="grid gap-dynamic grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
                     {filteredEmployees.map((employee) => (
                         <Card
                             key={employee.id}
                             noPadding={true}
-                            className={`p-5 border-gray-200 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-300 ease-out cursor-pointer hover:border-primary/50 group relative bg-white rounded-xl flex flex-col h-full ${navigatingTo === employee.user_id ? 'opacity-60 scale-[0.98]' : ''} ${selectedEmployees.has(employee.user_id) ? 'border-primary bg-primary/5 ring-1 ring-primary' : ''}`}
+                            className={`p-dynamic border-gray-200 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-300 ease-out cursor-pointer hover:border-primary/50 group relative bg-white rounded-xl flex flex-col h-full ${navigatingTo === employee.user_id ? 'opacity-60 scale-[0.98]' : ''} ${selectedEmployees.has(employee.user_id) ? 'border-primary bg-primary/5 ring-1 ring-primary' : ''}`}
                             onClick={(e) => handleItemClick(employee, e as any)}
                             onMouseDown={(e) => handlePressStart(employee.user_id, e)}
                             onMouseUp={handlePressEnd}
@@ -519,8 +522,8 @@ export default function EmployeesPage() {
                                             hasInsurance={'has_all_insurance' in companySettings ? (companySettings as any).has_all_insurance : true}
                                             onListSuccess={handleListSuccess}
                                             trigger={
-                                                <Button className="flex-1 bg-primary hover:bg-primary/90 text-white font-semibold h-9 rounded-lg text-xs shadow-sm">
-                                                    List
+                                                <Button size="sm" className="flex-1 bg-primary hover:bg-primary/90 text-white font-semibold h-9 rounded-lg text-xs shadow-sm flex items-center justify-center">
+                                                    <Globe size={13} className="mr-1.5" /> List
                                                 </Button>
                                             }
                                         />
@@ -531,8 +534,8 @@ export default function EmployeesPage() {
                                                 employeeId={employee.user_id}
                                                 employeeName={employee.name}
                                                 trigger={
-                                                    <Button variant="outline" className="flex-1 border-gray-200 hover:bg-gray-50 font-semibold h-9 rounded-lg text-xs">
-                                                        Availability
+                                                    <Button variant="outline" size="sm" className="flex-1 border-gray-200 hover:bg-gray-50 font-semibold h-9 rounded-lg text-xs flex items-center justify-center">
+                                                        <CalendarDays size={13} className="mr-1.5" /> Availability
                                                     </Button>
                                                 }
                                             />
@@ -541,8 +544,8 @@ export default function EmployeesPage() {
                                                 employeeName={employee.name}
                                                 onUnlistSuccess={handleListSuccess}
                                                 trigger={
-                                                    <Button className="flex-1 bg-primary hover:bg-primary/90 text-white font-semibold h-9 rounded-lg text-xs shadow-sm">
-                                                        Unlist
+                                                    <Button size="sm" className="flex-1 bg-primary hover:bg-primary/90 text-white font-semibold h-9 rounded-lg text-xs shadow-sm flex items-center justify-center">
+                                                        <LogOut size={13} className="mr-1.5" /> Unlist
                                                     </Button>
                                                 }
                                             />
@@ -562,9 +565,9 @@ export default function EmployeesPage() {
                 <Card noPadding={true} className="border border-gray-200 shadow-sm overflow-hidden">
                     <div className="overflow-x-auto">
                         <table className="w-full text-left text-sm">
-                            <thead className="bg-gray-50 border-b border-gray-100 text-xs uppercase font-semibold text-gray-500">
+                            <thead className="bg-gray-50 border-b border-gray-300 text-xs uppercase font-semibold text-gray-500">
                                 <tr>
-                                    <th className="px-5 py-3 w-10 text-center">
+                                    <th className="px-dynamic py-3 w-10 text-center">
                                         {filteredEmployees.length > 0 && (
                                             <input
                                                 type="checkbox"
@@ -574,18 +577,18 @@ export default function EmployeesPage() {
                                             />
                                         )}
                                     </th>
-                                    <th className="px-5 py-3 w-1/4 whitespace-nowrap">Employee</th>
-                                    <th className="px-5 py-3 text-left w-1/5 whitespace-nowrap">Primary Role</th>
-                                    <th className="px-5 py-3 text-left w-[24%] whitespace-nowrap">Secondary Roles</th>
-                                    <th className="px-5 py-3 text-center w-24 whitespace-nowrap">Status</th>
-                                    <th className="px-5 py-3 text-center w-32 whitespace-nowrap">Lending Rate</th>
-                                    <th className="px-5 py-3 w-12 text-right"></th>
+                                    <th className="px-dynamic py-3 w-1/4 whitespace-nowrap">Employee</th>
+                                    <th className="px-dynamic py-3 text-left w-1/5 whitespace-nowrap">Primary Role</th>
+                                    <th className="px-dynamic py-3 text-left w-[24%] whitespace-nowrap">Secondary Roles</th>
+                                    <th className="px-dynamic py-3 text-center w-24 whitespace-nowrap">Status</th>
+                                    <th className="px-dynamic py-3 text-center w-32 whitespace-nowrap">Lending Rate</th>
+                                    <th className="px-dynamic py-3 w-12 text-right"></th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-gray-100 bg-white">
+                            <tbody className="divide-y divide-gray-200 bg-white">
                                 {filteredEmployees.map((employee) => (
                                     <tr key={employee.id} className={`hover:bg-gray-50 transition-colors ${selectedEmployees.has(employee.user_id) ? 'bg-primary/5' : ''}`}>
-                                        <td className="px-5 py-3 text-center">
+                                        <td className="px-dynamic py-3 text-center">
                                             <input
                                                 type="checkbox"
                                                 checked={selectedEmployees.has(employee.user_id)}
@@ -593,7 +596,7 @@ export default function EmployeesPage() {
                                                 className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary shadow-sm cursor-pointer"
                                             />
                                         </td>
-                                        <td className="px-5 py-3">
+                                        <td className="px-dynamic py-3">
                                             <div className="flex items-center space-x-3">
                                                 <div className="h-9 w-9 rounded-full bg-gray-800 text-white border-2 border-white shadow-sm flex items-center justify-center font-bold text-sm overflow-hidden shrink-0">
                                                     {employee.photo_url ? (
@@ -614,7 +617,7 @@ export default function EmployeesPage() {
                                                 </div>
                                             </div>
                                         </td>
-                                        <td className="px-5 py-3">
+                                        <td className="px-dynamic py-3">
                                             {employee.primary_role ? (
                                                 <div>
                                                     <p className="font-semibold text-gray-900">{employee.primary_role.role_name}</p>
@@ -624,7 +627,7 @@ export default function EmployeesPage() {
                                                 <span className="text-gray-400">—</span>
                                             )}
                                         </td>
-                                        <td className="px-5 py-3">
+                                        <td className="px-dynamic py-3">
                                             {employee.secondary_roles && employee.secondary_roles.length > 0 ? (
                                                 <TooltipProvider>
                                                     <div className="flex flex-wrap gap-1.5 items-center max-w-[220px]">
@@ -655,7 +658,7 @@ export default function EmployeesPage() {
                                                 <span className="text-gray-400">—</span>
                                             )}
                                         </td>
-                                        <td className="px-5 py-3 text-center">
+                                        <td className="px-dynamic py-3 text-center">
                                             <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold ${employee.deployment_status === "Hired"
                                                 ? "bg-green-50 text-green-600 border border-green-100"
                                                 : employee.deployment_status === "Listed"
@@ -667,10 +670,10 @@ export default function EmployeesPage() {
                                                 {employee.deployment_status}
                                             </span>
                                         </td>
-                                        <td className="px-5 py-3 text-center font-bold text-gray-900">
+                                        <td className="px-dynamic py-3 text-center font-bold text-gray-900">
                                             {employee.hourly_rate ? `$${Number(employee.hourly_rate).toFixed(2)}/hr` : "—"}
                                         </td>
-                                        <td className="px-5 py-3 text-right">
+                                        <td className="px-dynamic py-3 text-right">
                                             <div className="flex items-center justify-end space-x-2">
                                                 {employee.deployment_status === "Available" && !employee.is_invitation && (
                                                     <ListEmployeeDialog
@@ -761,7 +764,7 @@ export default function EmployeesPage() {
                                 ))}
                                 {filteredEmployees.length === 0 && (
                                     <tr>
-                                        <td colSpan={6} className="px-6 py-12 text-center text-gray-400">
+                                        <td colSpan={6} className="px-dynamic py-12 text-center text-gray-400">
                                             {employees.length === 0 ? "No employees added yet. Invite employees to get started." : "No employees match your search."}
                                         </td>
                                     </tr>
@@ -771,7 +774,7 @@ export default function EmployeesPage() {
                     </div>
 
 
-                    <div className="border-t border-gray-100 p-4 flex items-center justify-between">
+                    <div className="border-t border-gray-200 p-dynamic flex items-center justify-between">
                         <p className="text-sm text-gray-500">
                             Showing {filteredEmployees.length} of {employees.length} employees
                         </p>

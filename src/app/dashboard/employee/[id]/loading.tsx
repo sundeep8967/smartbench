@@ -4,7 +4,7 @@ import { ChevronLeft } from "lucide-react";
 
 export default function WorkerProfileLoading() {
     return (
-        <div className="space-y-6 max-w-5xl mx-auto animate-in fade-in duration-300">
+        <div className="w-full space-y-dynamic animate-in fade-in duration-300">
             {/* Back Button */}
             <div className="flex items-center text-sm text-gray-400">
                 <ChevronLeft size={16} className="mr-1" />

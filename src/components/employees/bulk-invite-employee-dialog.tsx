@@ -125,8 +125,8 @@ export function BulkInviteEmployeeDialog({ onInvitesSent }: { onInvitesSent?: ()
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-                <Button variant="outline" size="sm" className="border-primary/20 text-primary hover:bg-primary/5 flex items-center h-9 px-3 sm:px-4">
-                    <Users size={16} className="sm:mr-2" /> <span className="hidden sm:inline">BULK INVITE</span>
+                <Button variant="outline" size="sm" className="hidden md:flex items-center text-gray-700 h-9 px-3 sm:px-4">
+                    <Users size={16} className="mr-2" /> Bulk Invite
                 </Button>
             </DialogTrigger>
             <DialogContent className="sm:max-w-[700px] max-h-[90vh] flex flex-col">

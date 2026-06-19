@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/use-toast";
-import { Loader2, Trash2, ArrowRight, BadgeCheck, AlertTriangle } from "lucide-react";
+import { Loader2, Trash2, ArrowRight, BadgeCheck, AlertTriangle, ShoppingCart } from "lucide-react";
 import Link from "next/link";
 import { CartItem } from "@/types";
 import { useCart } from "@/lib/contexts/CartContext";
@@ -70,10 +70,10 @@ export default function CartPage() {
     }, 0);
 
     return (
-        <div className="max-w-4xl mx-auto p-6 space-y-8">
+        <div className="w-full space-y-dynamic">
             <div className="flex justify-end gap-3">
-                <Button variant="outline" asChild className="w-full sm:w-auto">
-                    <Link href="/dashboard/projects">Continue Shopping</Link>
+                <Button variant="outline" asChild className="w-full sm:w-auto flex items-center">
+                    <Link href="/dashboard/marketplace"><ArrowRight className="rotate-180 h-4 w-4 mr-2" />Continue Shopping</Link>
                 </Button>
             </div>
 
@@ -84,8 +84,8 @@ export default function CartPage() {
                     </div>
                     <h3 className="text-lg font-medium text-gray-900">Your cart is empty</h3>
                     <p className="text-gray-500 mb-6 max-w-sm mx-auto">Looks like you haven't added any employees to your team yet.</p>
-                    <Button className="bg-primary hover:bg-primary/90" asChild>
-                        <Link href="/dashboard/marketplace">Browse Marketplace</Link>
+                    <Button className="bg-primary hover:bg-primary/90 flex items-center" asChild>
+                        <Link href="/dashboard/marketplace"><ShoppingCart className="h-4 w-4 mr-2" />Browse Marketplace</Link>
                     </Button>
                 </div>
             ) : (

@@ -161,7 +161,7 @@ export default function AnalyticsPage() {
     };
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-dynamic">
             {/* Header */}
             <div className="flex justify-end items-center gap-2">
                 {/* Weeks filter */}
@@ -205,7 +205,7 @@ export default function AnalyticsPage() {
             )}
 
             {/* KPI Cards */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-dynamic">
                 {[
                     { label: 'Active Bookings', value: loading ? '—' : String(kpis?.activeBookings ?? 0), icon: <Calendar size={18} />, iconBg: 'bg-primary/5 text-primary', delta: null },
                     { label: 'Total Hours', value: loading ? '—' : `${kpis?.totalHours ?? 0}h`, icon: <Clock size={18} />, iconBg: 'bg-indigo-50 text-indigo-600', delta: null },
@@ -226,7 +226,7 @@ export default function AnalyticsPage() {
 
             {/* Financial KPIs (Admin only) */}
             {data?.isAdmin && data.kpis && (data.kpis.totalRevenue !== null || data.kpis.totalSpend !== null) && (
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-dynamic">
                     {data.kpis.totalRevenue !== null && (
                         <Card className="shadow-sm border-emerald-200 bg-emerald-50/40">
                             <CardContent className="pt-5 pb-4 px-5">
@@ -266,9 +266,9 @@ export default function AnalyticsPage() {
                 </div>
             )}
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-dynamic">
                 {/* Chart + Top Workers (left 2/3) */}
-                <div className="lg:col-span-2 space-y-6">
+                <div className="lg:col-span-2 space-y-dynamic">
                     {/* Bar Chart */}
                     <Card className="shadow-sm border-gray-200">
                         <div className="p-5 border-b border-gray-100">
@@ -362,7 +362,7 @@ export default function AnalyticsPage() {
                 </div>
 
                 {/* Right sidebar (1/3) */}
-                <div className="space-y-6">
+                <div className="space-y-dynamic">
                     {/* Alerts Panel */}
                     <Card className="shadow-sm border-gray-200">
                         <div className="p-5 border-b border-gray-100">

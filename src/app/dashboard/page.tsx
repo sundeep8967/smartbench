@@ -174,14 +174,14 @@ export default async function DashboardPage() {
     };
 
     return (
-        <div className="max-w-6xl mx-auto space-y-6">
+        <div className="w-full space-y-dynamic">
 
 
             {/* Stats Cards */}
-            <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-5">
+            <div className="grid gap-dynamic grid-cols-1 sm:grid-cols-2 lg:grid-cols-5">
                 {/* Active Bookings */}
                 <Card noPadding={true} className="shadow-sm border-gray-200">
-                    <CardContent className="pt-6">
+                    <CardContent className="pt-dynamic">
                         <div className="flex flex-col h-full justify-between">
                             <div className="h-10 w-10 bg-primary/5 text-primary rounded-lg flex items-center justify-center mb-4">
                                 <Calendar size={20} />
@@ -196,7 +196,7 @@ export default async function DashboardPage() {
 
                 {/* Pending Verifications */}
                 <Card noPadding={true} className="shadow-sm border-gray-200">
-                    <CardContent className="pt-6">
+                    <CardContent className="pt-dynamic">
                         <div className="flex flex-col h-full justify-between">
                             <div className="h-10 w-10 bg-orange-50 text-orange-600 rounded-lg flex items-center justify-center mb-4">
                                 <ClipboardCheck size={20} />
@@ -211,7 +211,7 @@ export default async function DashboardPage() {
 
                 {/* Total Hours */}
                 <Card noPadding={true} className="shadow-sm border-gray-200">
-                    <CardContent className="pt-6">
+                    <CardContent className="pt-dynamic">
                         <div className="flex flex-col h-full justify-between">
                             <div className="h-10 w-10 bg-indigo-50 text-indigo-600 rounded-lg flex items-center justify-center mb-4">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>
@@ -226,7 +226,7 @@ export default async function DashboardPage() {
 
                 {/* Revenue / Spend */}
                 <Card noPadding={true} className="shadow-sm border-gray-200">
-                    <CardContent className="pt-6">
+                    <CardContent className="pt-dynamic">
                         <div className="flex flex-col h-full justify-between">
                             <div className="h-10 w-10 bg-emerald-50 text-emerald-600 rounded-lg flex items-center justify-center mb-4">
                                 <Wallet size={20} />
@@ -257,7 +257,7 @@ export default async function DashboardPage() {
 
                 {/* Financial Balance */}
                 <Card noPadding={true} className="shadow-sm border-gray-200 bg-white">
-                    <CardContent className="pt-6">
+                    <CardContent className="pt-dynamic">
                         <div className="flex flex-col h-full justify-between">
                             <div className="h-10 w-10 bg-green-50 text-green-600 rounded-lg flex items-center justify-center mb-4">
                                 <Wallet size={20} />
@@ -271,9 +271,8 @@ export default async function DashboardPage() {
                 </Card>
             </div>
 
-            {/* Recent Bookings Table */}
             <Card noPadding={true} className="shadow-sm border-gray-200">
-                <div className="p-6 border-b border-gray-100 flex items-center justify-between">
+                <div className="p-dynamic border-b border-gray-100 flex items-center justify-between">
                     <h3 className="font-semibold text-gray-900">Recent Bookings</h3>
                     <Link href="/dashboard/bookings" className="text-sm text-primary hover:text-primary font-medium">
                         View All
@@ -283,11 +282,11 @@ export default async function DashboardPage() {
                     <table className="w-full text-sm text-left">
                         <thead className="bg-gray-50 text-gray-500 uppercase text-xs font-semibold">
                             <tr>
-                                <th className="px-6 py-3">Booking ID</th>
-                                <th className="px-6 py-3">Employee</th>
-                                <th className="px-6 py-3">Dates</th>
-                                <th className="px-6 py-3">Status</th>
-                                <th className="px-6 py-3 text-right">Action</th>
+                                <th className="px-dynamic py-3">Booking ID</th>
+                                <th className="px-dynamic py-3">Employee</th>
+                                <th className="px-dynamic py-3">Dates</th>
+                                <th className="px-dynamic py-3">Status</th>
+                                <th className="px-dynamic py-3 text-right">Action</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100">
@@ -300,8 +299,8 @@ export default async function DashboardPage() {
                             ) : (
                                 recentBookings.map((booking) => (
                                     <tr key={booking.realId} className="hover:bg-gray-50 transition-colors">
-                                        <td className="px-6 py-4 font-medium text-gray-900">{booking.id}</td>
-                                        <td className="px-6 py-4">
+                                        <td className="px-dynamic py-4 font-medium text-gray-900">{booking.id}</td>
+                                        <td className="px-dynamic py-4">
                                             <div className="flex items-center space-x-3">
                                                 <div className="h-8 w-8 rounded-full bg-gray-200 flex items-center justify-center text-xs font-bold text-gray-600">
                                                     {booking.avatar}
@@ -309,13 +308,13 @@ export default async function DashboardPage() {
                                                 <span className="text-gray-900 font-medium">{booking.worker}</span>
                                             </div>
                                         </td>
-                                        <td className="px-6 py-4 text-gray-500">{booking.dates}</td>
-                                        <td className="px-6 py-4">
+                                        <td className="px-dynamic py-4 text-gray-500">{booking.dates}</td>
+                                        <td className="px-dynamic py-4">
                                             <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${statusColor(booking.status)}`}>
                                                 {booking.status}
                                             </span>
                                         </td>
-                                        <td className="px-6 py-4 text-right">
+                                        <td className="px-dynamic py-4 text-right">
                                             <Link href="/dashboard/bookings" className="text-gray-400 hover:text-gray-600">
                                                 View
                                             </Link>

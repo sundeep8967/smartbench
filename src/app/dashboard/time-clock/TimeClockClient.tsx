@@ -80,14 +80,14 @@ export default function TimeClockClient({
 
     // Offline Sync State
     const [isOnline, setIsOnline] = useState(true);
-    const [isSyncing, setIsSyncing] = useState(false);
+    const isSyncingRef = useRef(false);
 
     useEffect(() => {
         setIsOnline(navigator.onLine);
 
         const syncQueue = async () => {
-            if (isSyncing) return;
-            setIsSyncing(true);
+            if (isSyncingRef.current) return;
+            isSyncingRef.current = true;
             try {
                 const actions = await getPendingActions();
                 if (actions.length === 0) return;
@@ -126,7 +126,7 @@ export default function TimeClockClient({
                     // Give server actions a moment to revalidate
                 }
             } finally {
-                setIsSyncing(false);
+                isSyncingRef.current = false;
             }
         };
 
@@ -151,7 +151,7 @@ export default function TimeClockClient({
             window.removeEventListener('online', handleOnline);
             window.removeEventListener('offline', handleOffline);
         };
-    }, [initialActiveShift, isSyncing, toast]);
+    }, [initialActiveShift, toast]);
 
     // OPTIMISTIC UI: This gives us instant 0ms visual updates before the server responds
     const [optimisticActiveShift, addOptimisticAction] = useOptimistic<
@@ -393,7 +393,7 @@ export default function TimeClockClient({
     const weeklyM = weeklyTotalMin % 60;
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-dynamic">
             <div className="flex items-center justify-end gap-3">
                 {gpsStatus === "capturing" && (
                     <span className="flex items-center text-xs text-primary font-medium bg-primary/5 px-3 py-1.5 rounded-full border border-primary/20">
@@ -421,9 +421,9 @@ export default function TimeClockClient({
                 </div>
             </div>
 
-            <div className="grid gap-6 lg:grid-cols-3">
-                <Card className="lg:col-span-2 shadow-sm border-gray-200">
-                    <CardContent className="p-8">
+            <div className="grid gap-dynamic lg:grid-cols-3">
+                <Card noPadding={true} className="lg:col-span-2 shadow-sm border-gray-200">
+                    <CardContent className="p-dynamic">
                         {optimisticActiveShift ? (
                             <>
                                 <div className="flex items-center justify-between mb-8">
@@ -663,7 +663,7 @@ export default function TimeClockClient({
                     </CardContent>
                 </Card>
 
-                <Card className="shadow-sm border-gray-200 h-fit">
+                <Card noPadding={true} className="shadow-sm border-gray-200 h-fit">
                     <CardHeader className="border-b border-gray-100 bg-gray-50/50">
                         <CardTitle className="text-base font-bold text-gray-900 flex items-center">
                             <History size={18} className="mr-2 text-gray-400" />
@@ -672,7 +672,7 @@ export default function TimeClockClient({
                     </CardHeader>
                     <CardContent className="p-0">
                         {recentShifts.length === 0 ? (
-                            <div className="p-6 text-center text-gray-400 text-sm">
+                            <div className="p-dynamic text-center text-gray-400 text-sm">
                                 No shifts this week yet.
                             </div>
                         ) : (
@@ -685,7 +685,7 @@ export default function TimeClockClient({
                                     const duration = clockOut ? formatDuration(shift.clock_in, shift.clock_out!, shift.total_break_minutes) : "—";
 
                                     return (
-                                        <div key={shift.id} className="p-4 hover:bg-gray-50 transition-colors">
+                                        <div key={shift.id} className="p-dynamic hover:bg-gray-50 transition-colors">
                                             <div className="flex items-center justify-between mb-1">
                                                 <span className="font-semibold text-gray-900 text-sm">{dayLabel}</span>
                                                 <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${shift.status === "Verified" ? "bg-green-50 text-green-700" : "bg-orange-50 text-orange-700"
@@ -702,7 +702,7 @@ export default function TimeClockClient({
                                 })}
                             </div>
                         )}
-                        <div className="p-4 bg-gray-50 border-t border-gray-200 rounded-b-xl">
+                        <div className="p-dynamic bg-gray-50 border-t border-gray-200 rounded-b-xl">
                             <div className="flex justify-between items-center">
                                 <span className="text-sm font-medium text-gray-600">Total Hours</span>
                                 <span className="text-lg font-bold text-primary">{weeklyH}h {weeklyM.toString().padStart(2, "0")}m</span>

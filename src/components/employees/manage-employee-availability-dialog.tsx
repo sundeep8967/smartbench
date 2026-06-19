@@ -19,7 +19,7 @@ export function ManageAvailabilityDialog({ employeeId, employeeName, trigger }: 
         <Dialog open={isOpen} onOpenChange={setIsOpen}>
             <DialogTrigger asChild>
                 {trigger ? trigger : (
-                    <Button variant="outline" size="sm" className="h-8 font-medium text-primary border-primary/20 hover:bg-primary/5">
+                    <Button variant="outline" size="sm" className="h-8 font-medium flex items-center">
                         <CalendarDays size={14} className="mr-1.5" />
                         Availability
                     </Button>

@@ -150,7 +150,7 @@ export default function InsurancePage() {
     if (loading) return <div className="p-8">Loading insurance policies...</div>;
 
     return (
-        <div className="max-w-4xl mx-auto p-6 space-y-8">
+        <div className="w-full p-dynamic space-y-dynamic">
 
 
             <div className="grid gap-6" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }}>

@@ -52,7 +52,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
 
     if (!project) {
         return (
-            <div className="space-y-8">
+            <div className="w-full space-y-dynamic">
                 <Button variant="ghost" size="sm" asChild className="-ml-2 mb-4">
                     <Link href="/dashboard/projects"><ArrowLeft className="mr-2 h-4 w-4" /> Back to Projects</Link>
                 </Button>
@@ -64,7 +64,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
     }
 
     return (
-        <div className="space-y-8">
+        <div className="w-full space-y-dynamic">
             {/* Header */}
             <div className="flex items-center gap-4">
                 <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">{project.name}</h1>
