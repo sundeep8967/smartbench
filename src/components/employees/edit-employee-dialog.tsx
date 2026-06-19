@@ -88,7 +88,7 @@ export function EditEmployeeDialog({ employeeId, employeeName, trade, currentRat
                 })
             ) : (
                 <DialogTrigger asChild>
-                    <Button variant="ghost" size="sm" className="text-text-tertiary hover:text-primary h-8 w-8 p-0" title="Edit Employee">
+                    <Button variant="ghost" size="sm" className=" hover:text-primary h-8 w-8 p-0" title="Edit Employee">
                         <PenSquare size={16} />
                     </Button>
                 </DialogTrigger>
@@ -160,11 +160,7 @@ export function EditEmployeeDialog({ employeeId, employeeName, trade, currentRat
                         <Button type="button" variant="outline" onClick={() => setOpen(false)}>
                             <X className="mr-2 h-4 w-4" /> Cancel
                         </Button>
-                        <Button
-                            type="submit"
-                            disabled={loading || !hourlyRate}
-                            className="bg-primary hover:bg-primary/90 text-primary-foreground"
-                        >
+                        <Button type="submit" disabled={loading || !hourlyRate}  >
                             {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
                             Save Changes
                         </Button>

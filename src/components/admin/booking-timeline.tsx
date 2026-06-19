@@ -51,7 +51,7 @@ export function BookingTimeline() {
                     onChange={(e) => setBookingId(e.target.value)}
                     className="flex-1"
                 />
-                <Button type="submit" disabled={loading || !bookingId} className="bg-primary hover:bg-primary/90 text-primary-foreground">
+                <Button type="submit" disabled={loading || !bookingId} >
                     {loading ? <Loader2 size={16} className="animate-spin" /> : <Search size={16} />}
                 </Button>
             </form>

@@ -82,7 +82,7 @@ export function ListEmployeeDialog({ employeeId, employeeName, trade, rate, home
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
                 {trigger || (
-                    <Button variant="outline" size="sm" className="text-primary border-primary/20 hover:bg-primary/5">
+                    <Button variant="outline" size="sm" className="text-primary border-primary/20 hover:/5">
                         <Store size={14} className="mr-1.5" /> List
                     </Button>
                 )}
@@ -124,12 +124,7 @@ export function ListEmployeeDialog({ employeeId, employeeName, trade, rate, home
                                 <div>
                                     <strong>Insurance Required:</strong>
                                     <p className="mt-1">Both General Liability and Employees' Compensation (or an exemption) must be uploaded to your company profile before you can list employees.</p>
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        className="mt-2 bg-white text-red-700 border-red-200 hover:bg-red-50"
-                                        onClick={() => window.location.href = '/dashboard/insurance'}
+                                    <Button type="button" variant="outline" size="sm" className="mt-2 bg-white text-red-700 border-red-200 hover:bg-red-50" onClick={() => window.location.href = '/dashboard/insurance'}
                                     >
                                         Go to Insurance Compliance
                                     </Button>
@@ -167,12 +162,7 @@ export function ListEmployeeDialog({ employeeId, employeeName, trade, rate, home
                                         </p>
                                     </div>
                                 </div>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    className="w-full bg-white text-red-700 border-red-200 hover:bg-red-50"
-                                    onClick={() => window.location.href = '/dashboard/settings?tab=Insurance'}
+                                <Button type="button" variant="outline" size="sm" className="w-full bg-white text-red-700 border-red-200 hover:bg-red-50" onClick={() => window.location.href = '/dashboard/settings?tab=Insurance'}
                                 >
                                     Go to Insurance Settings
                                 </Button>
@@ -203,11 +193,7 @@ export function ListEmployeeDialog({ employeeId, employeeName, trade, rate, home
                         <Button type="button" variant="outline" onClick={() => setOpen(false)}>
                             <X className="mr-2 h-4 w-4" /> Cancel
                         </Button>
-                        <Button
-                            type="submit"
-                            disabled={loading || !trade || !homeZipCode || !hourlyRate || userState === 'Pending_Profile' || !!insuranceError || !hasInsurance}
-                            className="bg-primary hover:bg-primary/90 text-primary-foreground"
-                        >
+                        <Button type="submit" disabled={loading || !trade || !homeZipCode || !hourlyRate || userState === 'Pending_Profile' || !!insuranceError || !hasInsurance}  >
                             {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Store className="mr-2 h-4 w-4" />}
                             List Employee
                         </Button>

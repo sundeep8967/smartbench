@@ -190,10 +190,7 @@ export function EndBookingModal({ booking, open, onOpenChange, onSuccess }: Prop
 
             <DialogFooter>
                 <Button variant="outline" onClick={() => setStep('DECISION')}>Back</Button>
-                <Button
-                    className="bg-primary hover:bg-primary/90"
-                    disabled={!notes.trim()}
-                    onClick={() => {
+                <Button  disabled={!notes.trim()} onClick={() => {
                         if (severity === 'Critical') setStep('SAFETY_CHECK');
                         else submitIncident('Warning');
                     }}

@@ -211,11 +211,7 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
 
                                     <div className="mt-4 pt-4 border-t border-primary/20/50">
                                         <p className="text-[10px] tracking-wider font-bold text-blue-400 mb-2">Don't have insurance?</p>
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            className="bg-white text-primary border-primary/20 hover:bg-primary/5 hover:text-primary"
-                                            onClick={() => window.open('https://www.nextinsurance.com/', '_blank')}
+                                        <Button variant="outline" size="sm" className="bg-white text-primary border-primary/20 hover:/5 hover:text-primary" onClick={() => window.open('https://www.nextinsurance.com/', '_blank')}
                                         >
                                             Get Instant Coverage
                                         </Button>
@@ -321,11 +317,7 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                             <div className="space-y-2">
                                 <Label>Insurance Policy Document (PDF)</Label>
                                 <div className="flex items-center gap-3">
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        className="border-dashed border-table-border hover:border-primary hover:bg-blue-50/50"
-                                        onClick={() => document.getElementById('policy-file-input')?.click()}
+                                    <Button type="button" variant="outline" className="border-dashed border-table-border hover:border-primary hover:bg-blue-50/50" onClick={() => document.getElementById('policy-file-input')?.click()}
                                     >
                                         <Upload className="h-4 w-4 mr-2 text-text-tertiary" />
                                         {selectedFile ? "Change File" : "Choose PDF"}
@@ -373,11 +365,7 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                             </div>
                         </div>
 
-                        <Button
-                            type="submit"
-                            className="bg-primary hover:bg-primary/90 text-primary-foreground flex items-center gap-2"
-                            disabled={saving || !selfCertified || (!isWcExempt && (!expirationDate || !selectedFile)) || !companyId}
-                        >
+                        <Button type="submit" className=" flex items-center gap-2" disabled={saving || !selfCertified || (!isWcExempt && (!expirationDate || !selectedFile)) || !companyId} >
                             <Upload className="h-4 w-4" />
                             {saving ? "Processing..." : (isWcExempt ? "Certify Exemption" : "Upload Policy")}
                         </Button>

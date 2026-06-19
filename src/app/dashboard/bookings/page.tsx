@@ -118,9 +118,7 @@ function CancelDialog({
                     <Button variant="outline" className="flex-1" onClick={onClose} disabled={loading}>
                         Keep Booking
                     </Button>
-                    <Button
-                        className="flex-1 bg-red-600 hover:bg-red-700 text-white"
-                        onClick={() => onConfirm(fault, reason)}
+                    <Button className="flex-1 bg-red-600 hover:bg-red-700 " onClick={() => onConfirm(fault, reason)}
                         disabled={loading}
                     >
                         {loading ? <><Loader2 size={15} className="mr-2 animate-spin" /> Processing...</> : "Confirm Cancel"}
@@ -322,7 +320,7 @@ export default function BookingsPage() {
                         </p>
                         <div className="flex gap-3 pt-2">
                             <Button variant="outline" className="flex-1" onClick={() => setApproveTarget(null)} disabled={actionLoading}>Cancel</Button>
-                            <Button className="flex-1 bg-green-600 hover:bg-green-700 text-white" onClick={handleApprove} disabled={actionLoading}>
+                            <Button className="flex-1 bg-green-600 hover:bg-green-700 " onClick={handleApprove} disabled={actionLoading}>
                                 {actionLoading ? <Loader2 className="animate-spin w-4 h-4 mr-2" /> : <Check className="w-4 h-4 mr-2" />}
                                 Approve
                             </Button>
@@ -340,7 +338,7 @@ export default function BookingsPage() {
                         </p>
                         <div className="flex gap-3 pt-2">
                             <Button variant="outline" className="flex-1" onClick={() => setRejectTarget(null)} disabled={actionLoading}>Cancel</Button>
-                            <Button className="flex-1 bg-red-600 hover:bg-red-700 text-white" onClick={handleReject} disabled={actionLoading}>
+                            <Button className="flex-1 bg-red-600 hover:bg-red-700 " onClick={handleReject} disabled={actionLoading}>
                                 {actionLoading ? <Loader2 className="animate-spin w-4 h-4 mr-2" /> : <X className="w-4 h-4 mr-2" />}
                                 Reject
                             </Button>

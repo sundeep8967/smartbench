@@ -364,7 +364,7 @@ function CheckoutContent() {
                 </p>
                 <div className="pt-8 flex gap-4 justify-center">
                     <Button variant="outline" onClick={() => router.push('/dashboard/marketplace')}>Browse More Employees</Button>
-                    <Button className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={() => router.push('/dashboard/bookings')}>View My Bookings</Button>
+                    <Button  onClick={() => router.push('/dashboard/bookings')}>View My Bookings</Button>
                 </div>
             </div>
         );
@@ -444,7 +444,7 @@ function CheckoutContent() {
                                         <div className="p-3 bg-yellow-50 border border-yellow-200 rounded-md text-sm text-yellow-800 flex flex-col space-y-2">
                                             <p className="font-medium flex items-center"><AlertCircle className="w-4 h-4 mr-2" />No projects available</p>
                                             <p className="text-xs">You must create a project before you can book employees.</p>
-                                            <Button variant="outline" size="sm" className="w-full bg-white hover:bg-yellow-100 text-yellow-900 border-yellow-300 mt-2" onClick={() => router.push('/dashboard/projects')}>
+                                            <Button variant="outline" size="sm" className="w-full mt-2" onClick={() => router.push('/dashboard/projects')}>
                                                 Create a Project
                                             </Button>
                                         </div>
@@ -471,7 +471,7 @@ function CheckoutContent() {
                                 </div>
                             </div>
                             <div className="mt-6 flex justify-end">
-                                <Button className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={() => setStep(2)} disabled={!selectedProjectId}>
+                                <Button  onClick={() => setStep(2)} disabled={!selectedProjectId}>
                                     Next: Booking Terms →
                                 </Button>
                             </div>
@@ -503,7 +503,7 @@ function CheckoutContent() {
                                 </div>
                             </div>
                             <div className="mt-6 flex justify-end">
-                                <Button className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={proceedToInsuranceReview}>
+                                <Button  onClick={proceedToInsuranceReview}>
                                     Next: Review Lender Insurance →
                                 </Button>
                             </div>
@@ -530,11 +530,7 @@ function CheckoutContent() {
                             )}
 
                             <div className="mt-6 flex justify-end">
-                                <Button
-                                    className="bg-primary hover:bg-primary/90 text-primary-foreground"
-                                    onClick={proceedToCredentials}
-                                    disabled={!insuranceApproved || insuranceLoading}
-                                >
+                                <Button  onClick={proceedToCredentials} disabled={!insuranceApproved || insuranceLoading} >
                                     Next: Verify Worker Credentials →
                                 </Button>
                             </div>
@@ -612,11 +608,7 @@ function CheckoutContent() {
                             </div>
 
                             <div className="mt-6 flex justify-end">
-                                <Button
-                                    className="bg-primary hover:bg-primary/90 text-primary-foreground"
-                                    onClick={proceedToPayment}
-                                    disabled={!credsApproved}
-                                >
+                                <Button  onClick={proceedToPayment} disabled={!credsApproved} >
                                     Next: Payment →
                                 </Button>
                             </div>
@@ -794,11 +786,7 @@ function CheckoutContent() {
 
                         {step === 5 && (
                             <>
-                                <Button
-                                    className="w-full mt-6 bg-primary hover:bg-primary/90 h-12 text-lg text-primary-foreground disabled:bg-gray-300 disabled:text-text-secondary"
-                                    onClick={handleConfirm}
-                                    disabled={processing || !paymentMethodId || !agreedToTerms}
-                                >
+                                <Button className="w-full mt-6 h-12 text-lg disabled:bg-gray-300 disabled:" onClick={handleConfirm} disabled={processing || !paymentMethodId || !agreedToTerms} >
                                     {processing ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Processing...</> : "Confirm Booking"}
                                 </Button>
                                 <p className="text-xs text-center text-text-tertiary mt-3">Your card is authorized now. Payment is captured only after Lender approval.</p>

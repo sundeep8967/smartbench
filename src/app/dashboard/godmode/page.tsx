@@ -169,13 +169,7 @@ export default function GodModePage() {
                         Your session will be replaced — sign out &amp; back in with Google to return.
                     </p>
                 </div>
-                <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={fetchUsers}
-                    disabled={loading}
-                    className="flex items-center gap-2"
-                >
+                <Button variant="outline" size="sm" onClick={fetchUsers} disabled={loading} className="flex items-center gap-2" >
                     <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
                     Refresh
                 </Button>
@@ -207,19 +201,12 @@ export default function GodModePage() {
                         <p className="text-xs text-text-secondary truncate">{confirmTarget.email} · Your current session will be replaced</p>
                     </div>
                     <div className="flex items-center gap-2 flex-shrink-0">
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setConfirmTarget(null)}
+                        <Button size="sm" variant="outline" onClick={() => setConfirmTarget(null)}
                             className="text-xs border-table-border"
                         >
                             Cancel
                         </Button>
-                        <Button
-                            size="sm"
-                            onClick={executeImpersonate}
-                            className="text-xs bg-amber-600 hover:bg-amber-700 text-white flex items-center gap-1.5"
-                        >
+                        <Button size="sm" onClick={executeImpersonate} className="text-xs bg-amber-600 hover:bg-amber-700 flex items-center gap-1.5" >
                             <LogIn size={13} />
                             Confirm Login
                         </Button>
@@ -320,11 +307,7 @@ export default function GodModePage() {
                                     </div>
 
                                     {/* Impersonate button */}
-                                    <Button
-                                        size="sm"
-                                        variant={isSelf ? "outline" : "default"}
-                                        disabled={isSelf || impersonating !== null}
-                                        onClick={() => !isSelf && setConfirmTarget({
+                                    <Button size="sm" variant={isSelf ? "outline" : "default"} disabled={isSelf || impersonating !== null} onClick={() => !isSelf && setConfirmTarget({
                                             id: u.id,
                                             name: u.full_name || u.email || "this user",
                                             email: u.email,

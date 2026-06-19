@@ -469,7 +469,7 @@ export default function MarketplacePage() {
                     />
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setDmTarget(null)}>Cancel</Button>
-                        <Button onClick={handleSendDm} disabled={sendingDm} className="bg-primary hover:bg-primary/90 text-primary-foreground">
+                        <Button onClick={handleSendDm} disabled={sendingDm} >
                             {sendingDm ? <><Loader2 size={14} className="mr-2 animate-spin" />Sending...</> : "Send Message"}
                         </Button>
                     </DialogFooter>
@@ -534,7 +534,7 @@ export default function MarketplacePage() {
                         </div>
                         <DialogFooter>
                             <Button variant="outline" onClick={() => { setEmployeeToBook(null); setBookingMode("short"); }}>Cancel</Button>
-                            <Button onClick={confirmAddToCart} disabled={!!addingToCart} className="bg-primary hover:bg-primary/90">
+                            <Button onClick={confirmAddToCart} disabled={!!addingToCart} >
                                 {addingToCart ? <><Loader2 size={14} className="mr-2 animate-spin" />Adding...</> : "Add to Cart"}
                             </Button>
                         </DialogFooter>
@@ -876,9 +876,7 @@ export default function MarketplacePage() {
                             </div>
                         </div>
                         <div className="p-dynamic border-t border-gray-100 bg-white shrink-0">
-                            <Button
-                                className={`w-full text-primary-foreground transition-colors ${hasFilterChanges ? "bg-primary hover:bg-primary/90 shadow-md" : "bg-gray-300 hover:bg-gray-400 cursor-default"}`}
-                                onClick={() => setIsFilterOpen(false)}
+                            <Button className={`w-full transition-colors ${hasFilterChanges ? " shadow-md" : "bg-gray-300 hover:bg-gray-400 cursor-default"}`} onClick={() => setIsFilterOpen(false)}
                             >
                                 {hasFilterChanges ? "Show Results" : "Close Filters"}
                             </Button>
@@ -924,7 +922,7 @@ export default function MarketplacePage() {
 
                             <div className="flex items-center gap-dynamic w-full lg:w-auto overflow-x-auto pb-2 lg:pb-0 lg:absolute lg:right-0 lg:bottom-0 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
                                 {/* Filter Button */}
-                                <Button variant="outline" size="sm" className="flex-shrink-0 flex items-center border-card-border text-text-tertiary h-9 bg-white shadow-sm hover:bg-gray-50" onClick={() => setIsFilterOpen(true)}>
+                                <Button variant="outline" size="sm" className="flex-shrink-0 flex items-center h-9 " onClick={() => setIsFilterOpen(true)}>
                                     <Filter size={14} className="mr-2" /> Filter Results
                                 </Button>
                                 {/* View toggle — desktop only */}
@@ -958,7 +956,7 @@ export default function MarketplacePage() {
                                 {/* Save search */}
                                 <Dialog open={isSaveModalOpen} onOpenChange={setIsSaveModalOpen}>
                                     <DialogTrigger asChild>
-                                        <Button variant="outline" size="sm" className="flex-shrink-0 border-card-border text-text-tertiary h-9">
+                                        <Button variant="outline" size="sm" className="flex-shrink-0 h-9">
                                             <Save size={14} className="mr-2" /> Save Search
                                         </Button>
                                     </DialogTrigger>
@@ -989,7 +987,7 @@ export default function MarketplacePage() {
                                         </div>
                                         <DialogFooter>
                                             <Button variant="outline" onClick={() => setIsSaveModalOpen(false)}>Cancel</Button>
-                                            <Button onClick={handleSaveSearch} disabled={isSaving} className="bg-primary hover:bg-primary/90">
+                                            <Button onClick={handleSaveSearch} disabled={isSaving} >
                                                 {isSaving ? <><Loader2 size={14} className="mr-2 animate-spin" />Saving...</> : "Save Search"}
                                             </Button>
                                         </DialogFooter>
@@ -1098,9 +1096,7 @@ export default function MarketplacePage() {
                                                     <td className="px-dynamic py-3 text-center">
                                                         <div className="flex items-center justify-center gap-2">
                                                             <OnTimeBadge pct={worker.on_time_pct} />
-                                                            <Button variant="outline" size="icon"
-                                                                className={`border-primary/20 h-8 w-8 flex-shrink-0 ${isInCart(worker.user_id) ? "text-green-600 bg-green-50" : "text-primary hover:bg-primary/5"}`}
-                                                                onClick={e => { e.stopPropagation(); handleAddToCartClick(worker); }}
+                                                            <Button variant="outline" size="icon" className={`border-primary/20 h-8 w-8 flex-shrink-0 ${isInCart(worker.user_id) ? "text-green-600 bg-green-50" : "text-primary hover:/5"}`} onClick={e => { e.stopPropagation(); handleAddToCartClick(worker); }}
                                                                 disabled={isInCart(worker.user_id)}
                                                                 title={isInCart(worker.user_id) ? "In Cart" : "Add to Cart"}>
                                                                 {isInCart(worker.user_id) ? <CheckCircle2 size={16} /> : <ShoppingCart size={16} />}
@@ -1219,8 +1215,7 @@ export default function MarketplacePage() {
                                     </div>
                                 </div>
                                 <div className="flex gap-2 items-center">
-                                    <Button variant="outline" size="sm"
-                                        onClick={() => {
+                                    <Button variant="outline" size="sm" onClick={() => {
                                             const c = s.search_criteria;
                                             
                                             // Reset or set Trade
@@ -1381,13 +1376,10 @@ const WorkerCard = forwardRef<HTMLDivElement, {
 
             {/* CTA row */}
             <div className="flex flex-wrap gap-2 mt-auto pt-4" onClick={e => e.stopPropagation()}>
-                <Button variant="outline" className="flex-1 min-w-[100px] border-card-border hover:bg-gray-50 font-semibold h-9 rounded-lg text-xs flex items-center justify-center"
-                    onClick={onViewProfile}>
+                <Button variant="outline" className="flex-1 min-w-[100px] font-semibold h-9 rounded-lg text-xs flex items-center justify-center" onClick={onViewProfile}>
                     <User size={13} className="mr-1.5" /> View Profile
                 </Button>
-                <Button className="flex-1 min-w-[100px] bg-primary hover:bg-primary/90 text-primary-foreground font-semibold h-9 rounded-lg shadow-sm text-xs flex items-center justify-center"
-                    onClick={onAddToCart}
-                    disabled={isAdding || isInCart}>
+                <Button className="flex-1 min-w-[100px] font-semibold h-9 rounded-lg shadow-sm text-xs flex items-center justify-center" onClick={onAddToCart} disabled={isAdding || isInCart}>
                     {isAdding ? <Loader2 size={13} className="mr-1.5 animate-spin" /> : <ShoppingCart size={13} className="mr-1.5" />}
                     {isInCart ? (
                         <>In Cart</>
@@ -1451,7 +1443,7 @@ function WorkerDrawer({ worker, isFav, isInCart, onClose, onFavorite, onDm, onAd
                                 <Zap size={11} /> Long-Term Eligible
                             </span>
                         )}
-                        <Button className="w-full bg-primary hover:bg-primary/90 text-primary-foreground mt-3 h-10" onClick={onAddToCart} disabled={isInCart}>
+                        <Button className="w-full mt-3 h-10" onClick={onAddToCart} disabled={isInCart}>
                             {isInCart ? <><BadgeCheck size={15} className="mr-2" />Already in Cart</> : <><ShoppingCart size={16} className="mr-2" />Add to Cart</>}
                         </Button>
                     </div>

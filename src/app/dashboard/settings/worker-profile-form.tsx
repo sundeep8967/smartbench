@@ -127,13 +127,7 @@ export function WorkerProfileForm({ initialData }: { initialData?: ExtendedWorke
                             <div className="space-y-2">
                                 <div className="flex items-center justify-between max-w-[50%]">
                                     <Label>Confirm Pin Location</Label>
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        variant={isPinConfirmed ? "outline" : "default"}
-                                        className={isPinConfirmed ? "border-green-500 text-green-700 bg-green-50 hover:bg-green-100 hover:text-green-800" : ""}
-                                        disabled={!isPinMoved || isPinConfirmed}
-                                        onClick={() => setIsPinConfirmed(true)}
+                                    <Button type="button" size="sm" variant={isPinConfirmed ? "outline" : "default"} className={isPinConfirmed ? "border-green-500 text-green-700 bg-green-50 hover:bg-green-100 hover:text-green-800" : ""} disabled={!isPinMoved || isPinConfirmed} onClick={() => setIsPinConfirmed(true)}
                                     >
                                         {isPinConfirmed ? "Confirmed ✓" : "Confirm Pin"}
                                     </Button>
@@ -251,7 +245,7 @@ export function WorkerProfileForm({ initialData }: { initialData?: ExtendedWorke
                     </div>
 
                     <div className="flex justify-end pt-4">
-                        <Button type="submit" className="bg-primary hover:bg-primary/90 text-primary-foreground" disabled={loading || (formData.lat !== undefined && !isPinConfirmed)}>
+                        <Button type="submit"  disabled={loading || (formData.lat !== undefined && !isPinConfirmed)}>
                             {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : <><Save className="mr-2 h-4 w-4" /> Save Preferences</>}
                         </Button>
                     </div>

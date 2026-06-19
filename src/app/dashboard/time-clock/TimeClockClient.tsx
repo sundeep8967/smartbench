@@ -450,20 +450,14 @@ export default function TimeClockClient({
 
                                 <div className="grid grid-cols-3 gap-4 mt-8">
                                     {optimisticActiveShift.travel_start ? (
-                                        <Button
-                                            variant="outline"
-                                            className="h-14 text-base font-medium border-table-border hover:bg-gray-50 flex flex-col justify-center items-center py-2 relative"
-                                            onClick={() => handleAction("end_travel")}
+                                        <Button variant="outline" className="h-14 text-base font-medium border-table-border flex flex-col justify-center items-center py-2 relative" onClick={() => handleAction("end_travel")}
                                             disabled={!!optimisticActiveShift.break_start}
                                         >
                                             <span className="absolute top-1 right-2 w-2 h-2 rounded-full bg-primary/50 animate-pulse" />
                                             <div className="flex items-center"><MapPin className="h-4 w-4 mr-1 text-primary" /> End Travel</div>
                                         </Button>
                                     ) : (
-                                        <Button
-                                            variant="outline"
-                                            className="h-14 text-base font-medium border-table-border hover:bg-gray-50"
-                                            onClick={() => handleAction("start_travel")}
+                                        <Button variant="outline" className="h-14 text-base font-medium border-table-border " onClick={() => handleAction("start_travel")}
                                             disabled={!!optimisticActiveShift.break_start}
                                         >
                                             <MapPin className="h-4 w-4 mr-2 text-text-secondary" /> Start Travel
@@ -471,31 +465,21 @@ export default function TimeClockClient({
                                     )}
 
                                     {optimisticActiveShift.break_start ? (
-                                        <Button
-                                            variant="outline"
-                                            className="h-14 text-base font-medium border-table-border hover:bg-gray-50 flex flex-col justify-center items-center py-2 relative"
-                                            onClick={() => handleAction("end_break")}
+                                        <Button variant="outline" className="h-14 text-base font-medium border-table-border flex flex-col justify-center items-center py-2 relative" onClick={() => handleAction("end_break")}
                                             disabled={!!optimisticActiveShift.travel_start}
                                         >
                                             <span className="absolute top-1 right-2 w-2 h-2 rounded-full bg-orange-500 animate-pulse" />
                                             <div className="flex items-center"><Coffee className="h-4 w-4 mr-1 text-orange-500" /> End Break</div>
                                         </Button>
                                     ) : (
-                                        <Button
-                                            variant="outline"
-                                            className="h-14 text-base font-medium border-table-border hover:bg-gray-50"
-                                            onClick={() => handleAction("start_break")}
+                                        <Button variant="outline" className="h-14 text-base font-medium border-table-border " onClick={() => handleAction("start_break")}
                                             disabled={!!optimisticActiveShift.travel_start}
                                         >
                                             <Coffee className="h-4 w-4 mr-2 text-text-secondary" /> Start Break
                                         </Button>
                                     )}
 
-                                    <Button
-                                        variant="destructive"
-                                        className="h-14 text-base font-medium shadow-sm"
-                                        onClick={openDraftMode}
-                                    >
+                                    <Button variant="destructive" className="h-14 text-base font-medium shadow-sm" onClick={openDraftMode} >
                                         <LogOut className="h-4 w-4 mr-2" /> Clock Out
                                     </Button>
                                 </div>
@@ -571,11 +555,7 @@ export default function TimeClockClient({
                                         </select>
                                     )}
 
-                                    <Button
-                                        className="h-14 px-10 text-base font-medium bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm transition-all active:scale-95"
-                                        onClick={handleClockInClick}
-                                        disabled={uploadingPhoto}
-                                    >
+                                    <Button className="h-14 px-10 text-base font-medium shadow-sm transition-all active:scale-95" onClick={handleClockInClick} disabled={uploadingPhoto} >
                                         {uploadingPhoto ? (
                                             <>
                                                 <Loader2 size={20} className="mr-2 animate-spin" />
@@ -600,7 +580,7 @@ export default function TimeClockClient({
                                     <div className="mt-8 pt-6 border-t border-gray-100 w-full text-center">
                                         <Dialog open={isManualEntryOpen} onOpenChange={setIsManualEntryOpen}>
                                             <DialogTrigger asChild>
-                                                <Button variant="link" className="text-text-secondary hover:text-primary font-medium">
+                                                <Button variant="link" className=" hover:text-primary font-medium">
                                                     <FileEdit size={16} className="mr-2" />
                                                     Forgot to clock in? Submit a manual timesheet
                                                 </Button>
@@ -649,7 +629,7 @@ export default function TimeClockClient({
                                                     </div>
                                                     <DialogFooter className="pt-4">
                                                         <Button type="button" variant="outline" onClick={() => setIsManualEntryOpen(false)}>Cancel</Button>
-                                                        <Button type="submit" disabled={manualEntrySubmitting} className="bg-primary text-primary-foreground hover:bg-primary/90">
+                                                        <Button type="submit" disabled={manualEntrySubmitting} >
                                                             {manualEntrySubmitting ? <Loader2 size={16} className="animate-spin mr-2" /> : null}
                                                             Submit Timesheet
                                                         </Button>

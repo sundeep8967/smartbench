@@ -185,12 +185,7 @@ export function DataRetention() {
                             </div>
                         )}
 
-                        <Button
-                            variant="destructive"
-                            disabled={isRunning}
-                            onClick={handleRunJob}
-                            className="bg-red-600 hover:bg-red-700 text-white font-bold tracking-wide"
-                        >
+                        <Button variant="destructive" disabled={isRunning} onClick={handleRunJob} className="bg-red-600 hover:bg-red-700 font-bold tracking-wide" >
                             {isRunning ? (
                                 <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Processing Sweep...</>
                             ) : (

@@ -157,9 +157,7 @@ export default function WorkerSearchPage() {
                                 </div>
                             </CardContent>
                             <CardFooter className="bg-muted/10">
-                                <Button
-                                    className="w-full"
-                                    onClick={() => handleAddToCart(worker)}
+                                <Button className="w-full" onClick={() => handleAddToCart(worker)}
                                     disabled={!!addingToCart || isInCart}
                                     variant={isInCart ? "outline" : "default"}
                                 >

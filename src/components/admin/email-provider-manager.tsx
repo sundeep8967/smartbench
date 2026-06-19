@@ -164,13 +164,7 @@ export function EmailProviderManager() {
               </p>
             )}
           </div>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={clearError}
-            disabled={clearing}
-            className="flex-shrink-0 text-xs border-amber-300 text-amber-700 hover:bg-amber-100"
-          >
+          <Button size="sm" variant="outline" onClick={clearError} disabled={clearing} className="flex-shrink-0 text-xs border-amber-300 text-amber-700 hover:bg-amber-100" >
             {clearing ? <Loader2 size={12} className="animate-spin" /> : "Dismiss"}
           </Button>
         </div>
@@ -217,11 +211,7 @@ export function EmailProviderManager() {
 
                 <p className="text-xs text-text-secondary mb-4 leading-relaxed">{p.description}</p>
 
-                <Button
-                  size="sm"
-                  variant={isActive ? "outline" : "default"}
-                  disabled={isActive || switching !== null}
-                  onClick={() => switchProvider(p.id)}
+                <Button size="sm" variant={isActive ? "outline" : "default"} disabled={isActive || switching !== null} onClick={() => switchProvider(p.id)}
                   className={`w-full text-xs ${
                     isActive
                       ? "border-green-200 text-green-700 bg-green-50 cursor-default"

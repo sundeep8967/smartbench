@@ -188,7 +188,7 @@ export default function NotificationsPage() {
             {/* Actions Block */}
             {notifications.some(n => !n.read) && (
                 <div className="flex justify-end mb-6">
-                    <Button onClick={markAllAsRead} variant="outline" className="shrink-0 flex items-center text-text-secondary h-9 px-3 font-medium">
+                    <Button onClick={markAllAsRead} variant="outline" className="shrink-0 flex items-center h-9 px-3 font-medium">
                         <CheckCircle2 size={16} className="mr-2" />
                         Mark All As Read
                     </Button>

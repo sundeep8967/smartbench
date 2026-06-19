@@ -502,10 +502,7 @@ export default function EmployeesPage() {
                                 {/* Action Buttons — View Profile (outline) + Primary action (solid blue) */}
                                 <div className="flex gap-2" onClick={(e) => e.stopPropagation()}>
                                     {!employee.is_invitation && (
-                                        <Button
-                                            variant="outline"
-                                            className="flex-1 border-card-border hover:bg-gray-50 font-semibold h-9 rounded-lg text-xs"
-                                            onClick={() => router.push('/dashboard/employee/' + employee.user_id)}
+                                        <Button variant="outline" className="flex-1 font-semibold h-9 rounded-lg text-xs" onClick={() => router.push('/dashboard/employee/' + employee.user_id)}
                                         >
                                             View Profile
                                         </Button>
@@ -522,7 +519,7 @@ export default function EmployeesPage() {
                                             hasInsurance={'has_all_insurance' in companySettings ? (companySettings as any).has_all_insurance : true}
                                             onListSuccess={handleListSuccess}
                                             trigger={
-                                                <Button size="sm" className="flex-1 bg-primary hover:bg-primary/90 text-white font-semibold h-9 rounded-lg text-xs shadow-sm flex items-center justify-center">
+                                                <Button size="sm" className="flex-1 font-semibold h-9 rounded-lg text-xs shadow-sm flex items-center justify-center">
                                                     <Globe size={13} className="mr-1.5" /> List
                                                 </Button>
                                             }
@@ -534,7 +531,7 @@ export default function EmployeesPage() {
                                                 employeeId={employee.user_id}
                                                 employeeName={employee.name}
                                                 trigger={
-                                                    <Button variant="outline" size="sm" className="flex-1 border-card-border hover:bg-gray-50 font-semibold h-9 rounded-lg text-xs flex items-center justify-center">
+                                                    <Button variant="outline" size="sm" className="flex-1 font-semibold h-9 rounded-lg text-xs flex items-center justify-center">
                                                         <CalendarDays size={13} className="mr-1.5" /> Availability
                                                     </Button>
                                                 }
@@ -544,7 +541,7 @@ export default function EmployeesPage() {
                                                 employeeName={employee.name}
                                                 onUnlistSuccess={handleListSuccess}
                                                 trigger={
-                                                    <Button size="sm" className="flex-1 bg-primary hover:bg-primary/90 text-white font-semibold h-9 rounded-lg text-xs shadow-sm flex items-center justify-center">
+                                                    <Button size="sm" className="flex-1 font-semibold h-9 rounded-lg text-xs shadow-sm flex items-center justify-center">
                                                         <LogOut size={13} className="mr-1.5" /> Unlist
                                                     </Button>
                                                 }

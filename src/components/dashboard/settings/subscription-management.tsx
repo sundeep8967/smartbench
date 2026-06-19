@@ -166,12 +166,7 @@ export function SubscriptionManagement() {
                                 <span className="text-sm text-text-secondary">Worker bookings unlocked</span>
                             </div>
 
-                            <Button
-                                variant="outline"
-                                onClick={handleManagePortal}
-                                disabled={portalLoading}
-                                className="w-full border-table-border"
-                            >
+                            <Button variant="outline" onClick={handleManagePortal} disabled={portalLoading} className="w-full border-table-border" >
                                 {portalLoading
                                     ? <><Loader2 size={14} className="mr-2 animate-spin" /> Opening Portal...</>
                                     : <><ExternalLink size={14} className="mr-2" /> Manage Billing & Cancel</>
@@ -232,10 +227,7 @@ export function SubscriptionManagement() {
                                     <li className="flex items-center gap-1.5"><CheckCircle size={13} className="text-green-500" /> Cancel anytime</li>
                                     <li className="flex items-center gap-1.5"><CheckCircle size={13} className="text-green-500" /> Auto-renewal</li>
                                 </ul>
-                                <Button
-                                    className="w-full mt-5 bg-primary hover:bg-primary/90 text-primary-foreground"
-                                    disabled={!!checkoutLoading}
-                                    onClick={() => handleSubscribe('monthly')}
+                                <Button className="w-full mt-5 " disabled={!!checkoutLoading} onClick={() => handleSubscribe('monthly')}
                                 >
                                     {checkoutLoading === 'monthly'
                                         ? <><Loader2 size={14} className="mr-2 animate-spin" /> Redirecting...</>
@@ -260,10 +252,7 @@ export function SubscriptionManagement() {
                                     <li className="flex items-center gap-1.5"><CheckCircle size={13} className="text-green-500" /> 2 months free</li>
                                     <li className="flex items-center gap-1.5"><CheckCircle size={13} className="text-green-500" /> Priority support</li>
                                 </ul>
-                                <Button
-                                    className="w-full mt-5 bg-primary hover:bg-primary/90 text-primary-foreground"
-                                    disabled={!!checkoutLoading}
-                                    onClick={() => handleSubscribe('annual')}
+                                <Button className="w-full mt-5 " disabled={!!checkoutLoading} onClick={() => handleSubscribe('annual')}
                                 >
                                     {checkoutLoading === 'annual'
                                         ? <><Loader2 size={14} className="mr-2 animate-spin" /> Redirecting...</>

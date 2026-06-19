@@ -68,7 +68,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
             {/* Header */}
             <div className="flex items-center gap-4">
                 <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">{project.name}</h1>
-                <Button variant="ghost" size="sm" asChild className="group transition-all duration-300 h-8 px-2 text-text-secondary hover:text-gray-900">
+                <Button variant="ghost" size="sm" asChild className="group transition-all duration-300 h-8 px-2 hover:text-gray-900">
                     <Link href="/dashboard/projects">
                         <ArrowLeft className="mr-1.5 h-4 w-4 transition-transform duration-300 group-hover:-translate-x-1" />
                         Back

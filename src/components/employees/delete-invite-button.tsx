@@ -87,7 +87,7 @@ export function DeleteInviteButton({ inviteId, email, trigger }: DeleteInviteBut
                     <Button variant="outline" onClick={(e) => { e.stopPropagation(); setIsOpen(false); }} disabled={isDeleting}>
                         <X className="mr-2 h-4 w-4" /> Keep Invite
                     </Button>
-                    <Button variant="destructive" className="text-white" onClick={(e) => { e.stopPropagation(); handleDelete(); }} disabled={isDeleting}>
+                    <Button variant="destructive"  onClick={(e) => { e.stopPropagation(); handleDelete(); }} disabled={isDeleting}>
                         {isDeleting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Cancelling...</> : <><Trash2 className="mr-2 h-4 w-4" /> Yes, Cancel Invite</>}
                     </Button>
                 </DialogFooter>

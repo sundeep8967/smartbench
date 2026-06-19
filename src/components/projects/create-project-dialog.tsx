@@ -170,13 +170,7 @@ export function CreateProjectDialog({ onProjectCreated }: { onProjectCreated?: (
                             <div className="space-y-2">
                                 <div className="flex items-center justify-between">
                                     <Label>Confirm Pin Location</Label>
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        variant={isPinConfirmed ? "outline" : "default"}
-                                        className={isPinConfirmed ? "border-green-500 text-green-700 bg-green-50 hover:bg-green-100 hover:text-green-800" : ""}
-                                        disabled={!isPinMoved || isPinConfirmed}
-                                        onClick={() => setIsPinConfirmed(true)}
+                                    <Button type="button" size="sm" variant={isPinConfirmed ? "outline" : "default"} className={isPinConfirmed ? "border-green-500 text-green-700 bg-green-50 hover:bg-green-100 hover:text-green-800" : ""} disabled={!isPinMoved || isPinConfirmed} onClick={() => setIsPinConfirmed(true)}
                                     >
                                         {isPinConfirmed ? "Confirmed ✓" : "Confirm Pin"}
                                     </Button>

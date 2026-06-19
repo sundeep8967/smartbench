@@ -87,8 +87,7 @@ export function TradesManagement() {
                                 onChange={e => setNewTrade(e.target.value)}
                                 onKeyDown={e => { if (e.key === "Enter" && newTrade.trim()) { apiCall("create", "trade", { name: newTrade.trim() }); setNewTrade(""); } }}
                             />
-                            <Button
-                                onClick={() => { if (newTrade.trim()) { apiCall("create", "trade", { name: newTrade.trim() }); setNewTrade(""); } }}
+                            <Button onClick={() => { if (newTrade.trim()) { apiCall("create", "trade", { name: newTrade.trim() }); setNewTrade(""); } }}
                                 disabled={saving || !newTrade.trim()}
                                 className="bg-primary hover:bg-primary/90 shrink-0"
                             >
@@ -107,10 +106,7 @@ export function TradesManagement() {
                                             {roles.filter((r: any) => r.trade_id === t.id).length} roles
                                         </Badge>
                                     </div>
-                                    <Button
-                                        variant="ghost" size="sm"
-                                        className="text-red-500 hover:text-red-700 hover:bg-red-50 h-7 w-7 p-0"
-                                        onClick={() => apiCall("delete", "trade", { id: t.id })}
+                                    <Button variant="ghost" size="sm" className="text-red-500 hover:text-red-700 hover:bg-red-50 h-7 w-7 p-0" onClick={() => apiCall("delete", "trade", { id: t.id })}
                                         disabled={saving}
                                     >
                                         <Trash2 size={13} />
@@ -145,8 +141,7 @@ export function TradesManagement() {
                                 value={newRoleName}
                                 onChange={e => setNewRoleName(e.target.value)}
                             />
-                            <Button
-                                onClick={() => {
+                            <Button onClick={() => {
                                     if (newRoleName.trim() && newRoleTradeId) {
                                         apiCall("create", "role", { name: newRoleName.trim(), trade_id: newRoleTradeId });
                                         setNewRoleName("");
@@ -170,10 +165,7 @@ export function TradesManagement() {
                                             {tradeRoles.map((r: any) => (
                                                 <div key={r.id} className="flex items-center justify-between px-4 py-3 bg-white hover:bg-gray-50">
                                                     <span className="font-medium text-gray-900 text-sm">{r.name}</span>
-                                                    <Button
-                                                        variant="ghost" size="sm"
-                                                        className="text-red-500 hover:text-red-700 hover:bg-red-50 h-7 w-7 p-0"
-                                                        onClick={() => apiCall("delete", "role", { id: r.id })}
+                                                    <Button variant="ghost" size="sm" className="text-red-500 hover:text-red-700 hover:bg-red-50 h-7 w-7 p-0" onClick={() => apiCall("delete", "role", { id: r.id })}
                                                         disabled={saving}
                                                     >
                                                         <Trash2 size={13} />
@@ -221,8 +213,7 @@ export function TradesManagement() {
                                 onChange={e => setNewSpecName(e.target.value)}
                                 className="flex-1 min-w-[160px]"
                             />
-                            <Button
-                                onClick={() => {
+                            <Button onClick={() => {
                                     if (newSpecName.trim() && newSpecTradeId && newSpecRoleId) {
                                         apiCall("create", "specialty", {
                                             name: newSpecName.trim(),
@@ -252,10 +243,7 @@ export function TradesManagement() {
                                                 {trade?.name}{role ? ` › ${role.name}` : ""}
                                             </p>
                                         </div>
-                                        <Button
-                                            variant="ghost" size="sm"
-                                            className="text-red-500 hover:text-red-700 hover:bg-red-50 h-7 w-7 p-0"
-                                            onClick={() => apiCall("delete", "specialty", { id: s.id })}
+                                        <Button variant="ghost" size="sm" className="text-red-500 hover:text-red-700 hover:bg-red-50 h-7 w-7 p-0" onClick={() => apiCall("delete", "specialty", { id: s.id })}
                                             disabled={saving}
                                         >
                                             <Trash2 size={13} />
@@ -284,8 +272,7 @@ export function TradesManagement() {
                                 onChange={e => setNewCertName(e.target.value)}
                                 onKeyDown={e => { if (e.key === "Enter" && newCertName.trim()) { apiCall("create", "certification", { name: newCertName.trim() }); setNewCertName(""); } }}
                             />
-                            <Button
-                                onClick={() => { if (newCertName.trim()) { apiCall("create", "certification", { name: newCertName.trim() }); setNewCertName(""); } }}
+                            <Button onClick={() => { if (newCertName.trim()) { apiCall("create", "certification", { name: newCertName.trim() }); setNewCertName(""); } }}
                                 disabled={saving || !newCertName.trim()}
                                 className="bg-primary hover:bg-primary/90 shrink-0"
                             >
@@ -301,10 +288,7 @@ export function TradesManagement() {
                                         <Award size={14} className="text-primary" />
                                         <span className="font-medium text-gray-900 text-sm">{c.name}</span>
                                     </div>
-                                    <Button
-                                        variant="ghost" size="sm"
-                                        className="text-red-500 hover:text-red-700 hover:bg-red-50 h-7 w-7 p-0"
-                                        onClick={() => apiCall("delete", "certification", { id: c.id })}
+                                    <Button variant="ghost" size="sm" className="text-red-500 hover:text-red-700 hover:bg-red-50 h-7 w-7 p-0" onClick={() => apiCall("delete", "certification", { id: c.id })}
                                         disabled={saving}
                                     >
                                         <Trash2 size={13} />

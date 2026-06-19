@@ -189,12 +189,7 @@ export function DisputeChatModal({ isOpen, onClose, timeEntryId, currentCompanyI
                             className="flex-1 px-4 py-2 text-sm border border-table-border rounded-full focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-gray-50"
                             disabled={isSending || isLoading}
                         />
-                        <Button
-                            type="submit"
-                            size="icon"
-                            className="rounded-full bg-primary hover:bg-primary/90 text-primary-foreground h-10 w-10 shrink-0"
-                            disabled={!newMessage.trim() || isSending || isLoading}
-                        >
+                        <Button type="submit" size="icon" className="rounded-full h-10 w-10 shrink-0" disabled={!newMessage.trim() || isSending || isLoading} >
                             {isSending ? <Loader2 className="h-4 w-4 animate-spin text-white" /> : <Send className="h-4 w-4 text-white ml-0.5" />}
                         </Button>
                     </form>

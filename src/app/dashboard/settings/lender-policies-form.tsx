@@ -286,7 +286,7 @@ export function LenderPoliciesForm({ initialData, companyId }: LenderPoliciesFor
             </div>
 
             <div className="flex justify-end">
-                <Button type="submit" className="bg-primary hover:bg-primary/90 text-primary-foreground" disabled={saving || !selfAttested}>
+                <Button type="submit"  disabled={saving || !selfAttested}>
                     {saving ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : <><Save className="mr-2 h-4 w-4" /> Save Policies</>}
                 </Button>
             </div>

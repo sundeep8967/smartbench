@@ -142,43 +142,23 @@ export function CompanyManagement() {
                                 </td>
                                 <td className="px-6 py-4 text-center">
                                     <div className="flex items-center justify-center gap-2">
-                                        <Button
-                                            variant="outline"
-                                            size="icon"
-                                            className="h-6 w-6 rounded-full"
-                                            disabled={updating === c.id || c.strikes === 0}
-                                            onClick={() => handleStrikeUpdate(c.id, c.strikes, -1)}
+                                        <Button variant="outline" size="icon" className="h-6 w-6 rounded-full" disabled={updating === c.id || c.strikes === 0} onClick={() => handleStrikeUpdate(c.id, c.strikes, -1)}
                                         >-</Button>
                                         <span className={`font-bold w-4 text-center ${c.strikes > 0 ? "text-orange-600" : "text-gray-900"}`}>{c.strikes || 0}</span>
-                                        <Button
-                                            variant="outline"
-                                            size="icon"
-                                            className="h-6 w-6 rounded-full"
-                                            disabled={updating === c.id}
-                                            onClick={() => handleStrikeUpdate(c.id, c.strikes, 1)}
+                                        <Button variant="outline" size="icon" className="h-6 w-6 rounded-full" disabled={updating === c.id} onClick={() => handleStrikeUpdate(c.id, c.strikes, 1)}
                                         >+</Button>
                                     </div>
                                 </td>
                                 <td className="px-6 py-4 text-right">
                                     <div className="flex items-center justify-end gap-2">
-                                        <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            className={c.is_shadow_banned ? "text-text-tertiary hover:text-text-secondary hover:bg-gray-100" : "text-text-tertiary hover:text-text-tertiary hover:bg-gray-50"}
-                                            disabled={updating === c.id}
-                                            onClick={() => handleShadowBanToggle(c.id, c.is_shadow_banned)}
+                                        <Button variant="ghost" size="sm" className={c.is_shadow_banned ? " hover: hover:bg-gray-100" : " hover: "} disabled={updating === c.id} onClick={() => handleShadowBanToggle(c.id, c.is_shadow_banned)}
                                             title={c.is_shadow_banned ? "Remove Shadow Ban" : "Shadow Ban (Invisible to others)"}
                                         >
                                             {updating === c.id ? <Loader2 className="h-4 w-4 animate-spin" /> :
                                                 c.is_shadow_banned ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />
                                             }
                                         </Button>
-                                        <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            className={c.is_banned ? "text-green-600 hover:text-green-700 hover:bg-green-50" : "text-red-600 hover:text-red-700 hover:bg-red-50"}
-                                            disabled={updating === c.id}
-                                            onClick={() => handleBanToggle(c.id, c.is_banned)}
+                                        <Button variant="ghost" size="sm" className={c.is_banned ? "text-green-600 hover:text-green-700 hover:bg-green-50" : "text-red-600 hover:text-red-700 hover:bg-red-50"} disabled={updating === c.id} onClick={() => handleBanToggle(c.id, c.is_banned)}
                                         >
                                             {updating === c.id ? <Loader2 className="h-4 w-4 animate-spin" /> :
                                                 c.is_banned ? <><Shield className="h-4 w-4 mr-1.5" /> Unban</> :

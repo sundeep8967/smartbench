@@ -170,11 +170,7 @@ export default function TimesheetsPage() {
             {/* Header */}
             <div className="flex items-center justify-end">
                 {activeTab === "Pending_Verification" && selectedIds.size > 0 && (
-                    <Button
-                        className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm h-9 px-6 font-medium"
-                        onClick={handleBatchApprove}
-                        disabled={batchLoading}
-                    >
+                    <Button className=" shadow-sm h-9 px-6 font-medium" onClick={handleBatchApprove} disabled={batchLoading} >
                         {batchLoading
                             ? <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Approving...</>
                             : <><CheckSquare size={16} className="mr-2" /> Approve Selected ({selectedIds.size})</>
@@ -353,19 +349,12 @@ export default function TimesheetsPage() {
                                         <div className="flex items-center gap-2">
                                             {activeTab === "Pending_Verification" && (
                                                 <>
-                                                    <Button
-                                                        variant="outline"
-                                                        size="sm"
-                                                        className="text-text-tertiary border-card-border hover:bg-gray-50 h-9 font-medium"
-                                                        onClick={() => handleAction(item.id, "dispute")}
+                                                    <Button variant="outline" size="sm" className=" h-9 font-medium" onClick={() => handleAction(item.id, "dispute")}
                                                         disabled={actionLoading === item.id}
                                                     >
                                                         Dispute
                                                     </Button>
-                                                    <Button
-                                                        size="sm"
-                                                        className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm h-9 px-6 font-medium"
-                                                        onClick={() => handleAction(item.id, "approve")}
+                                                    <Button size="sm" className=" shadow-sm h-9 px-6 font-medium" onClick={() => handleAction(item.id, "approve")}
                                                         disabled={actionLoading === item.id}
                                                     >
                                                         {actionLoading === item.id ? <Loader2 className="h-4 w-4 animate-spin" /> : "Approve"}
@@ -374,18 +363,11 @@ export default function TimesheetsPage() {
                                             )}
                                             {activeTab === "Disputed" && (
                                                 <div className="flex gap-2">
-                                                    <Button
-                                                        variant="outline"
-                                                        size="sm"
-                                                        className="text-text-tertiary border-card-border hover:bg-gray-50 h-9 font-medium"
-                                                        onClick={() => setChatModalEntryId(item.id)}
+                                                    <Button variant="outline" size="sm" className=" h-9 font-medium" onClick={() => setChatModalEntryId(item.id)}
                                                     >
                                                         <MessageSquare size={16} className="mr-2" /> Chat
                                                     </Button>
-                                                    <Button
-                                                        size="sm"
-                                                        className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm h-9 px-6 font-medium"
-                                                        onClick={() => handleAction(item.id, "approve")}
+                                                    <Button size="sm" className=" shadow-sm h-9 px-6 font-medium" onClick={() => handleAction(item.id, "approve")}
                                                         disabled={actionLoading === item.id}
                                                     >
                                                         Resolve & Approve
@@ -394,11 +376,7 @@ export default function TimesheetsPage() {
                                             )}
                                             {activeTab === "Verified" && (
                                                 <div className="flex items-center gap-3">
-                                                    <Button
-                                                        variant="outline"
-                                                        size="sm"
-                                                        className="text-text-tertiary border-card-border hover:bg-gray-50 h-8 font-medium px-3"
-                                                        onClick={() => setChatModalEntryId(item.id)}
+                                                    <Button variant="outline" size="sm" className=" h-8 font-medium px-3" onClick={() => setChatModalEntryId(item.id)}
                                                     >
                                                         <MessageSquare size={14} className="mr-1.5" /> Chat
                                                     </Button>

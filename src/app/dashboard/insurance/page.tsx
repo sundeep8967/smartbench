@@ -200,13 +200,7 @@ export default function InsurancePage() {
                                         <Label>Expiration Date</Label>
                                         <Popover>
                                             <PopoverTrigger asChild>
-                                                <Button
-                                                    variant={"outline"}
-                                                    className={cn(
-                                                        "w-full justify-start text-left font-normal",
-                                                        !expirationDate && "text-muted-foreground"
-                                                    )}
-                                                >
+                                                <Button variant={"outline"} className={cn( "w-full justify-start text-left font-normal", !expirationDate && "text-muted-foreground" )} >
                                                     <CalendarIcon className="mr-2 h-4 w-4" />
                                                     {expirationDate ? format(expirationDate, "PPP") : <span>Pick a date</span>}
                                                 </Button>
@@ -225,11 +219,7 @@ export default function InsurancePage() {
                                     <div className="space-y-2">
                                         <Label>Policy Document (PDF)</Label>
                                         <div className="flex items-center gap-3">
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                className="border-dashed border-table-border hover:border-primary hover:bg-blue-50/50"
-                                                onClick={() => document.getElementById('policy-file-input')?.click()}
+                                            <Button type="button" variant="outline" className="border-dashed border-table-border hover:border-primary hover:bg-blue-50/50" onClick={() => document.getElementById('policy-file-input')?.click()}
                                             >
                                                 <Upload className="h-4 w-4 mr-2 text-text-tertiary" />
                                                 {file ? "Change File" : "Choose PDF"}

@@ -186,11 +186,7 @@ export function SystemMonitoring() {
                                             {format(new Date(log.created_at), "MMM d, h:mm a")}
                                         </div>
                                         {(log.level === 'error' || log.level === 'critical' || log.level === 'warning') && (
-                                            <Button
-                                                size="sm"
-                                                variant={log.resolved ? "outline" : "default"}
-                                                className={`h-7 text-xs ${!log.resolved ? "bg-slate-800 hover:bg-slate-700" : ""}`}
-                                                onClick={() => handleResolve(log.id, log.resolved)}
+                                            <Button size="sm" variant={log.resolved ? "outline" : "default"} className={`h-7 text-xs ${!log.resolved ? "bg-slate-800 hover:bg-slate-700" : ""}`} onClick={() => handleResolve(log.id, log.resolved)}
                                                 disabled={resolvingId === log.id}
                                             >
                                                 {resolvingId === log.id ? "Updating..." : log.resolved ? "Unresolve" : "Acknowledge"}

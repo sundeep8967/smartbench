@@ -912,8 +912,7 @@ function RoleEditor({ role, trades, rolesForTrade, specialtiesForRole, onChange,
                     />
                 </div>
                 {showDelete && onDelete && (
-                    <Button variant="ghost" size="sm" onClick={onDelete}
-                        className="text-red-400 hover:text-red-600 hover:bg-red-50 mb-0.5 ml-auto">
+                    <Button variant="ghost" size="sm" onClick={onDelete} className="text-red-400 hover:text-red-600 hover:bg-red-50 mb-0.5 ml-auto">
                         <Trash2 size={16} className="mr-1" /> Remove
                     </Button>
                 )}
@@ -940,8 +939,7 @@ function SecondaryRoleRow({ tradeName, roleName, yearsExp, onDelete, onEdit }: {
                     </p>
                 </div>
             </div>
-            <Button variant="ghost" size="sm" onClick={onDelete}
-                className="text-text-tertiary hover:text-red-500 hover:bg-red-50 h-8 w-8 p-0">
+            <Button variant="ghost" size="sm" onClick={onDelete} className=" hover:text-red-500 hover:bg-red-50 h-8 w-8 p-0">
                 <Trash2 size={14} />
             </Button>
         </div>
@@ -1097,13 +1095,13 @@ function CertificationRow({ cert, systemCerts, workerId, onChange, onDelete, isG
                                     {isImage ? (
                                         <>
                                             <div className="absolute bottom-6 right-6 z-50 flex items-center gap-1 bg-black/70 border border-white/10 backdrop-blur-md rounded-xl p-1.5 shadow-xl">
-                                                <Button type="button" variant="ghost" size="icon" className="h-10 w-10 text-white hover:bg-white/20 rounded-lg" onClick={() => setImageZoom(z => Math.max(0.5, z - 0.25))}>
+                                                <Button type="button" variant="ghost" size="icon" className="h-10 w-10 hover:bg-white/20 rounded-lg" onClick={() => setImageZoom(z => Math.max(0.5, z - 0.25))}>
                                                     <ZoomOut size={18} />
                                                 </Button>
                                                 <div className="flex items-center text-sm font-mono text-white/90 px-3 min-w-[70px] justify-center select-none">
                                                     {Math.round(imageZoom * 100)}%
                                                 </div>
-                                                <Button type="button" variant="ghost" size="icon" className="h-10 w-10 text-white hover:bg-white/20 rounded-lg" onClick={() => setImageZoom(z => Math.min(5, z + 0.25))}>
+                                                <Button type="button" variant="ghost" size="icon" className="h-10 w-10 hover:bg-white/20 rounded-lg" onClick={() => setImageZoom(z => Math.min(5, z + 0.25))}>
                                                     <ZoomIn size={18} />
                                                 </Button>
                                             </div>
@@ -1143,12 +1141,7 @@ function CertificationRow({ cert, systemCerts, workerId, onChange, onDelete, isG
                             className="hidden"
                             onChange={e => { const f = e.target.files?.[0]; if (f) handleFileUpload(f); }}
                         />
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className={`h-9 flex-1 border-dashed transition-colors ${isDragging ? "border-primary text-primary bg-blue-50/50" : "border-table-border text-text-secondary hover:border-primary hover:text-primary hover:bg-gray-50"}`}
-                            onClick={() => fileRef.current?.click()}
+                        <Button type="button" variant="outline" size="sm" className={`h-9 flex-1 border-dashed transition-colors ${isDragging ? "border-primary text-primary bg-blue-50/50" : "border-table-border hover:border-primary hover:text-primary "}`} onClick={() => fileRef.current?.click()}
                             disabled={uploading}
                         >
                             {uploading
@@ -1160,8 +1153,7 @@ function CertificationRow({ cert, systemCerts, workerId, onChange, onDelete, isG
             </div>
 
             {/* Delete */}
-            <Button variant="ghost" size="sm" onClick={onDelete}
-                className="text-text-tertiary hover:text-red-500 hover:bg-red-50 h-9 w-9 p-0 shrink-0">
+            <Button variant="ghost" size="sm" onClick={onDelete} className=" hover:text-red-500 hover:bg-red-50 h-9 w-9 p-0 shrink-0">
                 <Trash2 size={15} />
             </Button>
         </div>

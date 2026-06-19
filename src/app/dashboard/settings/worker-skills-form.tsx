@@ -194,7 +194,7 @@ export function WorkerSkillsForm({ initialData }: { initialData?: WorkerProfile 
                         <div>
                             <p className="text-sm font-medium text-text-secondary">Upload a professional photo</p>
                             <p className="text-xs text-text-secondary mt-0.5">JPG or PNG, max 5MB. Shown on your public marketplace profile.</p>
-                            <Button type="button" variant="outline" size="sm" className="mt-2 text-primary border-primary/20 hover:bg-primary/5" onClick={() => fileInputRef.current?.click()} disabled={uploading}>
+                            <Button type="button" variant="outline" size="sm" className="mt-2 text-primary border-primary/20 hover:/5" onClick={() => fileInputRef.current?.click()} disabled={uploading}>
                                 {uploading ? "Uploading..." : "Choose Photo"}
                             </Button>
                         </div>
@@ -350,7 +350,7 @@ export function WorkerSkillsForm({ initialData }: { initialData?: WorkerProfile 
             </Card>
 
             <div className="flex justify-end">
-                <Button type="submit" className="bg-primary hover:bg-primary/90 text-primary-foreground" disabled={loading || !trade}>
+                <Button type="submit"  disabled={loading || !trade}>
                     {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : <><Save className="mr-2 h-4 w-4" /> Save Profile</>}
                 </Button>
             </div>

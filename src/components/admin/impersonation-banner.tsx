@@ -64,13 +64,7 @@ export function ImpersonationBanner() {
                     <p className="text-[10px] text-red-100 tracking-widest font-semibold">Read-Only. Any Actions Taken Will Be Blocked By The Server.</p>
                 </div>
             </div>
-            <Button
-                size="sm"
-                variant="outline"
-                onClick={handleExit}
-                disabled={isExiting}
-                className="bg-white text-red-700 hover:bg-red-50 hover:text-red-800 border-transparent font-bold text-xs h-8"
-            >
+            <Button size="sm" variant="outline" onClick={handleExit} disabled={isExiting} className="bg-white text-red-700 hover:bg-red-50 hover:text-red-800 border-transparent font-bold text-xs h-8" >
                 {isExiting ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldX className="h-4 w-4 mr-1.5" />}
                 {isExiting ? "Exiting..." : "Exit Target"}
             </Button>

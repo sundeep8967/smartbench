@@ -425,8 +425,8 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                                             </div>
 
                                             <div className="pt-1 flex-shrink-0">
-                                                <Button variant="outline" className="w-full flex items-center justify-center font-medium transition-all duration-300 ease-out group-hover:bg-primary/5 group-hover:text-primary group-hover:border-primary/20">
-                                                    View Details <ArrowRight className="ml-2 h-4 w-4 transition-transform duration-300 ease-out group-hover:translate-x-1" />
+                                                <Button variant="outline" className="w-full flex items-center justify-center">
+                                                    View Details
                                                 </Button>
                                             </div>
                                         </div>

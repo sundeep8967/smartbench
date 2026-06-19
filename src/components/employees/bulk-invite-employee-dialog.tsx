@@ -125,7 +125,7 @@ export function BulkInviteEmployeeDialog({ onInvitesSent }: { onInvitesSent?: ()
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-                <Button variant="outline" size="sm" className="hidden md:flex items-center text-text-secondary h-9 px-3 sm:px-4">
+                <Button variant="outline" size="sm" className="hidden md:flex items-center h-9 px-3 sm:px-4">
                     <Users size={16} className="mr-2" /> Bulk Invite
                 </Button>
             </DialogTrigger>
@@ -189,12 +189,7 @@ export function BulkInviteEmployeeDialog({ onInvitesSent }: { onInvitesSent?: ()
                                         </div>
                                     </div>
                                     <div className={`${index === 0 ? 'mt-[22px]' : ''} flex items-center`}>
-                                        <Button
-                                            type="button"
-                                            variant="ghost"
-                                            size="icon"
-                                            className="text-text-tertiary hover:text-red-600 h-10 w-10 shrink-0"
-                                            onClick={() => handleRemoveRow(invite.id)}
+                                        <Button type="button" variant="ghost" size="icon" className=" hover:text-red-600 h-10 w-10 shrink-0" onClick={() => handleRemoveRow(invite.id)}
                                             disabled={invites.length === 1}
                                         >
                                             <Trash2 size={16} />
@@ -205,13 +200,7 @@ export function BulkInviteEmployeeDialog({ onInvitesSent }: { onInvitesSent?: ()
                         </div>
 
                         <div className="mt-4">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={handleAddRow}
-                                className="border-dashed"
-                            >
+                            <Button type="button" variant="outline" size="sm" onClick={handleAddRow} className="border-dashed" >
                                 <Plus size={14} className="mr-1" /> Add Row
                             </Button>
                         </div>
@@ -221,7 +210,7 @@ export function BulkInviteEmployeeDialog({ onInvitesSent }: { onInvitesSent?: ()
                         <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
                             <X className="mr-2 h-4 w-4" /> Cancel
                         </Button>
-                        <Button type="submit" disabled={loading} className="bg-primary hover:bg-primary/90 text-primary-foreground">
+                        <Button type="submit" disabled={loading} >
                             {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
                             Send {invites.filter(i => i.email && i.firstName).length || 1} Invitations
                         </Button>

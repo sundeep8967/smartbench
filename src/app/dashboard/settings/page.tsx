@@ -234,7 +234,7 @@ export default function SettingsPage() {
                                         <div className="h-16 w-16 rounded-lg bg-orange-100 flex items-center justify-center text-2xl border border-orange-200 text-orange-600">
                                             <Building2 />
                                         </div>
-                                        <Button type="button" variant="outline" size="sm" className="text-primary border-primary/20 hover:bg-primary/5">Upload Logo</Button>
+                                        <Button type="button" variant="outline" size="sm" className="text-primary border-primary/20 hover:/5">Upload Logo</Button>
                                     </div>
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <div>
@@ -264,7 +264,7 @@ export default function SettingsPage() {
                                         </div>
                                     </div>
                                     <div className="pt-2 flex justify-end">
-                                        <Button type="submit" disabled={isSavingCompany} className="bg-primary hover:bg-primary/90 text-primary-foreground">
+                                        <Button type="submit" disabled={isSavingCompany} >
                                             {isSavingCompany ? "Saving..." : "Save Changes"}
                                         </Button>
                                     </div>
@@ -324,13 +324,7 @@ export default function SettingsPage() {
                                             )}
                                         </div>
                                     </div>
-                                    <Button
-                                        size="sm"
-                                        className={stripeAccountId && isStripeFullyOnboarded ? "text-purple-700 hover:bg-purple-100 w-full" : "bg-purple-600 hover:bg-purple-700 text-white w-full"}
-                                        variant={stripeAccountId && isStripeFullyOnboarded ? "ghost" : "default"}
-                                        onClick={handleConnectStripe}
-                                        disabled={isConnectingStripe || isLoadingStripe}
-                                    >
+                                    <Button size="sm" className={stripeAccountId && isStripeFullyOnboarded ? "text-purple-700 hover:bg-purple-100 w-full" : "bg-purple-600 hover:bg-purple-700 w-full"} variant={stripeAccountId && isStripeFullyOnboarded ? "ghost" : "default"} onClick={handleConnectStripe} disabled={isConnectingStripe || isLoadingStripe} >
                                         {isConnectingStripe ? "Opening..." : stripeAccountId ? "Manage Stripe Account" : "Connect Stripe"}
                                     </Button>
                                 </div>
@@ -422,12 +416,7 @@ export default function SettingsPage() {
                                     )}
                                 </div>
                             </div>
-                            <Button
-                                className={isStripeFullyOnboarded ? "text-purple-700 hover:bg-purple-100" : "bg-purple-600 hover:bg-purple-700 text-white"}
-                                variant={isStripeFullyOnboarded ? "ghost" : "default"}
-                                onClick={handleConnectStripe}
-                                disabled={isConnectingStripe}
-                            >
+                            <Button className={isStripeFullyOnboarded ? "text-purple-700 hover:bg-purple-100" : "bg-purple-600 hover:bg-purple-700 "} variant={isStripeFullyOnboarded ? "ghost" : "default"} onClick={handleConnectStripe} disabled={isConnectingStripe} >
                                 {isConnectingStripe ? "Opening Stripe..." : isStripeFullyOnboarded ? "Manage Stripe Account" : "Connect Stripe"}
                             </Button>
                         </div>
@@ -444,12 +433,7 @@ export default function SettingsPage() {
                                     </p>
                                     <Dialog open={isResetDialogOpen} onOpenChange={setIsResetDialogOpen}>
                                         <DialogTrigger asChild>
-                                            <Button 
-                                                size="sm" 
-                                                variant="outline" 
-                                                className="text-red-700 border-red-200 hover:bg-red-100 w-full"
-                                                disabled={isLoadingStripe}
-                                            >
+                                            <Button size="sm" variant="outline" className="text-red-700 border-red-200 hover:bg-red-100 w-full" disabled={isLoadingStripe} >
                                                 Execute Reset
                                             </Button>
                                         </DialogTrigger>
@@ -464,7 +448,7 @@ export default function SettingsPage() {
                                             </DialogHeader>
                                             <DialogFooter className="mt-4">
                                                 <Button variant="outline" onClick={() => setIsResetDialogOpen(false)}>Cancel</Button>
-                                                <Button variant="destructive" onClick={handleDevResetStripe} disabled={isLoadingStripe} className="text-white">
+                                                <Button variant="destructive" onClick={handleDevResetStripe} disabled={isLoadingStripe} >
                                                     {isLoadingStripe ? "Resetting..." : "Yes, Reset Connection"}
                                                 </Button>
                                             </DialogFooter>

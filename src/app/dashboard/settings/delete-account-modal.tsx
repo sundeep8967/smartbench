@@ -96,18 +96,12 @@ export function DeleteAccountModal() {
                 </div>
 
                 <DialogFooter className="flex space-x-2">
-                    <Button
-                        variant="outline"
-                        onClick={() => setIsOpen(false)}
+                    <Button variant="outline" onClick={() => setIsOpen(false)}
                         disabled={isLoading}
                     >
                         Cancel
                     </Button>
-                    <Button
-                        variant="destructive"
-                        onClick={handleDelete}
-                        disabled={!isConfirmed || isLoading}
-                    >
+                    <Button variant="destructive" onClick={handleDelete} disabled={!isConfirmed || isLoading} >
                         {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                         {isLoading ? "Closing..." : "Close Account"}
                     </Button>

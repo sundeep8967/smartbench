@@ -72,11 +72,7 @@ export function DeleteProjectButton({ projectId, trigger }: { projectId: string,
                 </DialogHeader>
                 <DialogFooter>
                     <Button variant="outline" onClick={() => setOpen(false)}><X className="mr-2 h-4 w-4" /> Cancel</Button>
-                    <Button
-                        onClick={handleDelete}
-                        className="bg-red-600 hover:bg-red-700"
-                        disabled={loading}
-                    >
+                    <Button onClick={handleDelete} className="bg-red-600 hover:bg-red-700" disabled={loading} >
                         {loading ? <><Trash2 className="mr-2 h-4 w-4" /> Deleting...</> : <><Trash2 className="mr-2 h-4 w-4" /> Delete Project</>}
                     </Button>
                 </DialogFooter>

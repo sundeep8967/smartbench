@@ -187,14 +187,7 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
                             <div className="text-[20px] font-semibold text-[#1D9E75] leading-none mt-[2px]">{worker.on_time_pct ? `${Math.round(worker.on_time_pct)}%` : '--'}</div>
                         </div>
                     </div>
-                    <Button
-                        onClick={handleAddToCart}
-                        disabled={isAdding || isInCart}
-                        className={`shrink-0 min-w-[140px] justify-center rounded-lg px-[16px] py-[10px] text-[13px] font-medium flex items-center gap-[8px] transition-colors whitespace-nowrap h-auto ${
-                            isInCart
-                                ? "bg-green-600 hover:bg-green-700 text-white"
-                                : "bg-primary hover:bg-primary/90 text-primary-foreground"
-                        }`}>
+                    <Button onClick={handleAddToCart} disabled={isAdding || isInCart} className={`shrink-0 min-w-[140px] justify-center rounded-lg px-[16px] py-[10px] text-[13px] font-medium flex items-center gap-[8px] transition-colors whitespace-nowrap h-auto ${ isInCart ? "bg-green-600 hover:bg-green-700 " : " " }`}>
                         {isAdding ? (
                             <><Loader2 size={16} className="shrink-0 animate-spin" /> Adding...</>
                         ) : isInCart ? (

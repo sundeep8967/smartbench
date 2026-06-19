@@ -174,11 +174,7 @@ export default function FinancialsPage() {
                         </div>
 
                         <div className="flex items-end">
-                            <Button
-                                className="!bg-orange-500 hover:!bg-orange-600 text-white text-base font-semibold shadow-md py-6 px-8 rounded-lg transition-all duration-200 transform hover:scale-[1.02] disabled:opacity-60 disabled:scale-100"
-                                onClick={handleWithdraw}
-                                disabled={withdrawing || availableCents <= 0 || !hasStripe}
-                            >
+                            <Button className="!bg-orange-500 hover:!bg-orange-600 text-base font-semibold shadow-md py-6 px-8 rounded-lg transition-all duration-200 transform hover:scale-[1.02] disabled:opacity-60 disabled:scale-100" onClick={handleWithdraw} disabled={withdrawing || availableCents <= 0 || !hasStripe} >
                                 {withdrawing ? (
                                     <><Loader2 size={20} className="mr-2.5 animate-spin" /> Processing...</>
                                 ) : (

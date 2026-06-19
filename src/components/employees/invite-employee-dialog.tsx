@@ -84,7 +84,7 @@ export function InviteEmployeeDialog({ onInviteSent }: { onInviteSent?: () => vo
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-                <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground flex items-center shadow-sm h-9 px-3 sm:px-4">
+                <Button size="sm" className=" flex items-center shadow-sm h-9 px-3 sm:px-4">
                     <UserPlus size={16} className="sm:mr-2" /> <span className="hidden sm:inline">New Employee</span>
                 </Button>
             </DialogTrigger>

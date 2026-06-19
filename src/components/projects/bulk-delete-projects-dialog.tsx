@@ -50,11 +50,7 @@ export function BulkDeleteProjectsDialog({
                 </DialogHeader>
                 <DialogFooter>
                     <Button variant="outline" onClick={() => setOpen(false)}><X className="mr-2 h-4 w-4" /> Cancel</Button>
-                    <Button
-                        onClick={handleConfirm}
-                        className="bg-red-600 hover:bg-red-700 text-white"
-                        disabled={isDeleting}
-                    >
+                    <Button onClick={handleConfirm} className="bg-red-600 hover:bg-red-700 " disabled={isDeleting} >
                         {isDeleting ? <><Trash2 className="mr-2 h-4 w-4" /> Deleting...</> : <><Trash2 className="mr-2 h-4 w-4" /> Delete {selectedCount} Projects</>}
                     </Button>
                 </DialogFooter>

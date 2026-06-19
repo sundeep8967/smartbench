@@ -154,7 +154,7 @@ export function Header() {
         {pathname === "/dashboard" && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className="flex items-center text-text-secondary h-9 px-3 border-card-border hover:bg-gray-50 gap-1.5 font-medium text-xs sm:text-sm">
+              <Button variant="outline" size="sm" className="flex items-center h-9 px-3 gap-1.5 font-medium text-xs sm:text-sm">
                 <span>Quick Actions</span>
                 <ChevronDown size={14} className="text-text-secondary" />
               </Button>
@@ -185,7 +185,7 @@ export function Header() {
         {isMarketplace ? (
           <>
             <Link href="/dashboard/cart">
-              <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground flex items-center shadow-sm relative h-9 px-3 sm:px-4">
+              <Button size="sm" className="flex items-center shadow-sm relative h-9 px-3 sm:px-4">
                 <ShoppingCart size={16} className="sm:mr-2" />
                 <span className="hidden sm:inline">Cart</span>
                 {cartCount > 0 && (
@@ -198,11 +198,7 @@ export function Header() {
           </>
         ) : isEmployeeProfile ? (
           <>
-            <Button
-              variant="outline"
-              size="sm"
-              className="hidden md:flex items-center text-text-secondary h-9 px-3"
-              onClick={() => {
+            <Button variant="outline" size="sm" className="hidden md:flex items-center h-9 px-3" onClick={() => {
                 if (typeof window !== 'undefined') {
                   window.dispatchEvent(new Event('triggerEmployeeProfileCancel'));
                 }
@@ -210,15 +206,7 @@ export function Header() {
             >
               <X size={16} className="mr-2" /> Cancel
             </Button>
-            <Button
-              size="sm"
-              disabled={isEmployeeProfileSaving || !isEmployeeProfileDirty}
-              className={`flex items-center shadow-sm h-9 px-4 lg:px-8 transition-all duration-200 ${
-                isEmployeeProfileDirty 
-                  ? "bg-primary hover:bg-primary/90 text-primary-foreground" 
-                  : "bg-gray-200 text-text-tertiary cursor-not-allowed"
-              }`}
-              onClick={() => {
+            <Button size="sm" disabled={isEmployeeProfileSaving || !isEmployeeProfileDirty} className={`flex items-center shadow-sm h-9 px-4 lg:px-8 transition-all duration-200 ${ isEmployeeProfileDirty ? " " : "bg-gray-200 cursor-not-allowed" }`} onClick={() => {
                 if (typeof window !== 'undefined') {
                   window.dispatchEvent(new Event('triggerEmployeeProfileSave'));
                 }
@@ -239,13 +227,13 @@ export function Header() {
               <EditProjectDialog
                 project={projectData}
                 trigger={
-                  <Button variant="outline" size="sm" className="hidden md:flex items-center text-text-secondary h-9 px-3">
+                  <Button variant="outline" size="sm" className="hidden md:flex items-center h-9 px-3">
                     <PenSquare size={16} className="mr-2" /> Edit
                   </Button>
                 }
               />
             ) : (
-              <Button variant="outline" size="sm" className="hidden md:flex items-center text-text-secondary h-9 px-3" disabled>
+              <Button variant="outline" size="sm" className="hidden md:flex items-center h-9 px-3" disabled>
                 <PenSquare size={16} className="mr-2" /> Edit
               </Button>
             )}
@@ -262,11 +250,7 @@ export function Header() {
           null
         ) : pathname.includes("/bookings") ? (
           <>
-            <Button
-              variant="outline"
-              size="sm"
-              className="hidden md:flex items-center text-text-secondary h-9"
-              onClick={() => {
+            <Button variant="outline" size="sm" className="hidden md:flex items-center h-9" onClick={() => {
                 if (typeof window !== 'undefined') {
                   window.dispatchEvent(new Event('triggerBookingsExport'));
                 }
@@ -276,7 +260,7 @@ export function Header() {
               Export Report
             </Button>
             <Link href="/dashboard/marketplace">
-              <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground flex items-center shadow-sm h-9 px-3 sm:px-4">
+              <Button size="sm" className="flex items-center shadow-sm h-9 px-3 sm:px-4">
                 <Plus size={16} className="sm:mr-2" />
                 <span className="hidden sm:inline">New Booking</span>
               </Button>
@@ -284,11 +268,7 @@ export function Header() {
           </>
         ) : pathname.includes("/notifications") ? (
           <>
-            <Button 
-                variant="outline" 
-                size="sm" 
-                className="hidden md:flex items-center text-text-secondary h-9 px-3"
-                onClick={() => {
+            <Button variant="outline" size="sm" className="hidden md:flex items-center h-9 px-3" onClick={() => {
                   if (typeof window !== 'undefined') {
                     window.dispatchEvent(new Event('triggerMarkAllRead'));
                   }
@@ -298,11 +278,7 @@ export function Header() {
             </Button>
           </>
         ) : pathname.includes("/financials") ? (
-          <Button
-            variant="outline"
-            size="sm"
-            className="hidden md:flex items-center text-text-secondary h-9 px-3"
-            onClick={() => {
+          <Button variant="outline" size="sm" className="hidden md:flex items-center h-9 px-3" onClick={() => {
               if (typeof window !== 'undefined') {
                 window.dispatchEvent(new Event('triggerFinancialsExport'));
               }

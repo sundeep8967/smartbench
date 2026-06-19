@@ -84,7 +84,7 @@ export default function CartPage() {
                     </div>
                     <h3 className="text-lg font-medium text-gray-900">Your cart is empty</h3>
                     <p className="text-text-secondary mb-6 max-w-sm mx-auto">Looks like you haven't added any employees to your team yet.</p>
-                    <Button className="bg-primary hover:bg-primary/90 flex items-center" asChild>
+                    <Button className=" flex items-center" asChild>
                         <Link href="/dashboard/marketplace"><ShoppingCart className="h-4 w-4 mr-2" />Browse Marketplace</Link>
                     </Button>
                 </div>
@@ -160,12 +160,7 @@ export default function CartPage() {
                                     <AlertTriangle className="h-5 w-5 ml-2 shrink-0 text-orange-600 hidden md:block" />
                                 </div>
                             )}
-                            <Button 
-                                size="lg" 
-                                onClick={handleCheckout} 
-                                disabled={stripeStatus && !stripeStatus.is_fully_onboarded}
-                                className="w-full md:w-auto bg-primary hover:bg-primary/90 h-12 md:px-8 text-lg shadow-lg shadow-primary/20 disabled:bg-gray-400 disabled:shadow-none"
-                            >
+                            <Button size="lg" onClick={handleCheckout} disabled={stripeStatus && !stripeStatus.is_fully_onboarded} className="w-full md:w-auto h-12 md:px-8 text-lg shadow-lg shadow-primary/20 disabled:bg-gray-400 disabled:shadow-none" >
                                 Proceed to Checkout <ArrowRight className="ml-2 h-5 w-5" />
                             </Button>
                         </div>

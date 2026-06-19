@@ -140,7 +140,7 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
                                 <X size={13} className="mr-1" /> Clear All
                             </Button>
                         )}
-                        <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground h-8 px-4" onClick={handleSave} disabled={saving}>
+                        <Button size="sm" className=" h-8 px-4" onClick={handleSave} disabled={saving}>
                             {saving ? <Loader2 size={13} className="animate-spin mr-1" /> : <Save size={13} className="mr-1" />}
                             Save
                         </Button>
