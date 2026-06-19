@@ -134,10 +134,10 @@ export function DisputeChatModal({ isOpen, onClose, timeEntryId, currentCompanyI
                 <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50/50">
                     {isLoading ? (
                         <div className="flex justify-center items-center h-full">
-                            <Loader2 className="h-6 w-6 animate-spin text-gray-400" />
+                            <Loader2 className="h-6 w-6 animate-spin text-text-tertiary" />
                         </div>
                     ) : messages.length === 0 ? (
-                        <div className="flex flex-col items-center justify-center h-full text-gray-500 space-y-2">
+                        <div className="flex flex-col items-center justify-center h-full text-text-secondary space-y-2">
                             <MessageSquare className="w-8 h-8 text-gray-300" />
                             <p className="text-sm">No messages yet. Start the conversation.</p>
                         </div>
@@ -159,14 +159,14 @@ export function DisputeChatModal({ isOpen, onClose, timeEntryId, currentCompanyI
                             return (
                                 <div key={msg.id} className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
                                     <div className="flex items-baseline space-x-2 mb-1">
-                                        <span className="text-xs font-semibold text-gray-700">{msg.sender_name}</span>
-                                        <span className="text-[10px] text-gray-400">
+                                        <span className="text-xs font-semibold text-text-secondary">{msg.sender_name}</span>
+                                        <span className="text-[10px] text-text-tertiary">
                                             {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                         </span>
                                     </div>
                                     <div
                                         className={`px-4 py-2 rounded-2xl max-w-[85%] text-sm shadow-sm ${isMe
-                                                ? 'bg-blue-600 text-white rounded-br-sm'
+                                                ? 'bg-primary text-primary-foreground rounded-br-sm'
                                                 : 'bg-white text-gray-900 border border-gray-100 rounded-bl-sm'
                                             }`}
                                     >
@@ -186,15 +186,10 @@ export function DisputeChatModal({ isOpen, onClose, timeEntryId, currentCompanyI
                             value={newMessage}
                             onChange={(e) => setNewMessage(e.target.value)}
                             placeholder="Type your message..."
-                            className="flex-1 px-4 py-2 text-sm border border-gray-300 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-gray-50"
+                            className="flex-1 px-4 py-2 text-sm border border-table-border rounded-full focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-gray-50"
                             disabled={isSending || isLoading}
                         />
-                        <Button
-                            type="submit"
-                            size="icon"
-                            className="rounded-full bg-blue-600 hover:bg-blue-700 h-10 w-10 shrink-0"
-                            disabled={!newMessage.trim() || isSending || isLoading}
-                        >
+                        <Button type="submit" size="icon" className="rounded-full h-10 w-10 shrink-0" disabled={!newMessage.trim() || isSending || isLoading} >
                             {isSending ? <Loader2 className="h-4 w-4 animate-spin text-white" /> : <Send className="h-4 w-4 text-white ml-0.5" />}
                         </Button>
                     </form>

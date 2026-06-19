@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { stripe } from "@/lib/stripe";
 import { redirect } from "next/navigation";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -7,10 +8,6 @@ import {
     Calendar,
     Wallet,
     ClipboardCheck,
-    Search,
-    Plus,
-    UserPlus,
-    Lightbulb,
 } from "lucide-react";
 
 interface Booking {
@@ -49,7 +46,6 @@ export default async function DashboardPage() {
     let totalBorrowerHours = 0;
     let totalLenderRevenue = 0;
     let totalBorrowerSpend = 0;
-    let weeklyChartData: { date: string, label: string, hours: number }[] = [];
 
     if (member) {
         const companyId = member.company_id;
@@ -121,7 +117,28 @@ export default async function DashboardPage() {
         const [lenderRes, borrowerRes] = financialsRes;
         const moneyIn = (lenderRes.data || []).reduce((sum, b) => sum + (b.total_amount || 0), 0);
         const moneyOut = (borrowerRes.data || []).reduce((sum, b) => sum + (b.total_amount || 0), 0);
-        balance = moneyIn - moneyOut;
+        
+        // Fetch real Stripe balance
+        const { data: company } = await supabase
+            .from('companies')
+            .select('stripe_account_id')
+            .eq('id', companyId)
+            .single();
+            
+        let stripeBalanceCents = 0;
+        if (company?.stripe_account_id) {
+            try {
+                const stripeData = await stripe.balance.retrieve(
+                    undefined as any,
+                    { stripeAccount: company.stripe_account_id }
+                );
+                const availUSD = stripeData.available.find(b => b.currency === 'usd');
+                stripeBalanceCents = availUSD?.amount || 0;
+            } catch (e) {
+                console.error("Error fetching stripe balance for dashboard:", e);
+            }
+        }
+        balance = stripeBalanceCents / 100;
 
         activeBookings = bookingsRes.count || 0;
         pendingVerifications = verificationsRes.count || 0;
@@ -140,22 +157,8 @@ export default async function DashboardPage() {
 
         totalLenderHours = calcHours(lTime.data || []);
         totalBorrowerHours = calcHours(bTime.data || []);
-        totalLenderRevenue = (lTime.data || []).reduce((sum, e) => sum + (e.payout_amount || 0), 0);
-        totalBorrowerSpend = (bTime.data || []).reduce((sum, e) => sum + ((e.payout_amount || 0) * 1.30), 0);
-
-        // Compute 7-day chart
-        const allEntries = [...(lTime.data || []), ...(bTime.data || [])];
-        weeklyChartData = Array.from({ length: 7 }).map((_, i) => {
-            const d = new Date();
-            d.setDate(d.getDate() - (6 - i));
-            const ymd = d.toISOString().split('T')[0];
-            const daily = allEntries.filter(e => e.clock_in && e.clock_in.startsWith(ymd));
-            return {
-                date: ymd,
-                label: d.toLocaleDateString('en-US', { weekday: 'short' }),
-                hours: calcHours(daily)
-            };
-        });
+        totalLenderRevenue = ((lTime.data || []).reduce((sum, e) => sum + (e.payout_amount || 0), 0)) / 100;
+        totalBorrowerSpend = ((bTime.data || []).reduce((sum, e) => sum + ((e.payout_amount || 0) * 1.30), 0)) / 100;
 
         // Format recent bookings
         recentBookings = (recentBookingsRes.data || []).map((b: any, i: number) => {
@@ -186,239 +189,165 @@ export default async function DashboardPage() {
             case "Pending":
                 return "bg-orange-50 text-orange-700 border border-orange-100";
             case "Completed":
-                return "bg-blue-50 text-blue-700 border border-blue-100";
+                return "bg-primary/5 text-primary border border-primary/20";
             default:
-                return "bg-gray-50 text-gray-700 border border-gray-100";
+                return "bg-gray-50 text-text-secondary border border-gray-100";
         }
     };
 
-    const maxChartHours = Math.max(...weeklyChartData.map(d => d.hours), 1);
-
     return (
-        <div className="space-y-6">
+        <div className="w-full space-y-dynamic">
 
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                {/* Main Column (2/3) */}
-                <div className="lg:col-span-2 space-y-6">
-                    {/* Stats Cards */}
-                    <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))' }}>
-                        {/* Active Bookings */}
-                        <Card className="shadow-sm border-gray-200">
-                            <CardContent className="pt-6">
-                                <div className="flex flex-col h-full justify-between">
-                                    <div className="h-10 w-10 bg-blue-50 text-blue-600 rounded-lg flex items-center justify-center mb-4">
-                                        <Calendar size={20} />
-                                    </div>
-                                    <div>
-                                        <p className="text-sm font-medium text-gray-500">Active Bookings</p>
-                                        <p className="text-3xl font-bold text-gray-900 mt-1">{activeBookings}</p>
-                                    </div>
-                                </div>
-                            </CardContent>
-                        </Card>
-
-                        {/* Pending Verifications */}
-                        <Card className="shadow-sm border-gray-200">
-                            <CardContent className="pt-6">
-                                <div className="flex flex-col h-full justify-between">
-                                    <div className="h-10 w-10 bg-orange-50 text-orange-600 rounded-lg flex items-center justify-center mb-4">
-                                        <ClipboardCheck size={20} />
-                                    </div>
-                                    <div>
-                                        <p className="text-sm font-medium text-gray-500">Pending Actions</p>
-                                        <p className="text-3xl font-bold text-gray-900 mt-1">{pendingVerifications}</p>
-                                    </div>
-                                </div>
-                            </CardContent>
-                        </Card>
-
-                        {/* Total Hours */}
-                        <Card className="shadow-sm border-gray-200">
-                            <CardContent className="pt-6">
-                                <div className="flex flex-col h-full justify-between">
-                                    <div className="h-10 w-10 bg-indigo-50 text-indigo-600 rounded-lg flex items-center justify-center mb-4">
-                                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>
-                                    </div>
-                                    <div>
-                                        <p className="text-sm font-medium text-gray-500">Total Hours (All-Time)</p>
-                                        <p className="text-3xl font-bold text-gray-900 mt-1">{(totalLenderHours + totalBorrowerHours).toFixed(1)}</p>
-                                    </div>
-                                </div>
-                            </CardContent>
-                        </Card>
-
-                        {/* Revenue / Spend */}
-                        <Card className="shadow-sm border-gray-200">
-                            <CardContent className="pt-6">
-                                <div className="flex flex-col h-full justify-between">
-                                    <div className="h-10 w-10 bg-emerald-50 text-emerald-600 rounded-lg flex items-center justify-center mb-4">
-                                        <Wallet size={20} />
-                                    </div>
-                                    <div className="space-y-1">
-                                        {totalLenderRevenue > 0 && (
-                                            <div className="flex justify-between items-center text-sm">
-                                                <span className="text-gray-500">Earned</span>
-                                                <span className="font-bold text-green-700">{formatCurrency(totalLenderRevenue)}</span>
-                                            </div>
-                                        )}
-                                        {totalBorrowerSpend > 0 && (
-                                            <div className="flex justify-between items-center text-sm">
-                                                <span className="text-gray-500">Spent</span>
-                                                <span className="font-bold text-rose-700">{formatCurrency(totalBorrowerSpend)}</span>
-                                            </div>
-                                        )}
-                                        {totalLenderRevenue === 0 && totalBorrowerSpend === 0 && (
-                                            <>
-                                                <p className="text-sm font-medium text-gray-500">Total Value</p>
-                                                <p className="text-3xl font-bold text-gray-900 mt-1">$0.00</p>
-                                            </>
-                                        )}
-                                    </div>
-                                </div>
-                            </CardContent>
-                        </Card>
-                    </div>
-
-                    {/* Chart Card */}
-                    <Card className="shadow-sm border-gray-200 overflow-hidden">
-                        <div className="p-6 border-b border-gray-100">
-                            <h3 className="font-semibold text-gray-900">Activity (Last 7 Days)</h3>
-                        </div>
-                        <CardContent className="p-6">
-                            <div className="h-48 flex items-end justify-between gap-2 px-2">
-                                {weeklyChartData.map((d, i) => {
-                                    const heightPct = Math.max((d.hours / maxChartHours) * 100, 2); // min 2% height for visibility
-                                    return (
-                                        <div key={i} className="flex flex-col items-center flex-1 group">
-                                            <div className="w-full relative flex justify-center group-hover:scale-y-105 transition-transform origin-bottom" style={{ height: '150px' }}>
-                                                {/* Tooltip */}
-                                                <div className="opacity-0 group-hover:opacity-100 absolute -top-10 bg-gray-900 text-white text-xs py-1 px-2 rounded whitespace-nowrap z-10 transition-opacity">
-                                                    {d.hours.toFixed(1)} hrs
-                                                </div>
-                                                <div
-                                                    className="w-full max-w-[40px] bg-blue-500 rounded-t-sm absolute bottom-0 transition-all duration-500 ease-out shadow-sm"
-                                                    style={{ height: `${heightPct}%` }}
-                                                ></div>
-                                            </div>
-                                            <span className="text-xs text-gray-400 mt-3 font-medium">{d.label}</span>
-                                        </div>
-                                    );
-                                })}
+            {/* Stats Cards */}
+            <div className="grid gap-dynamic grid-cols-1 sm:grid-cols-2 lg:grid-cols-5">
+                {/* Active Bookings */}
+                <Card noPadding={true} className="shadow-sm border-card-border">
+                    <CardContent className="pt-dynamic">
+                        <div className="flex flex-col h-full">
+                            <div className="h-10 w-10 bg-primary/5 text-primary rounded-lg flex items-center justify-center mb-4">
+                                <Calendar size={20} />
                             </div>
-                        </CardContent>
-                    </Card>
-
-                    {/* Recent Bookings Table */}
-                    <Card className="shadow-sm border-gray-200">
-                        <div className="p-6 border-b border-gray-100 flex items-center justify-between">
-                            <h3 className="font-semibold text-gray-900">Recent Bookings</h3>
-                            <Link href="/dashboard/bookings" className="text-sm text-blue-600 hover:text-blue-800 font-medium">
-                                View All
-                            </Link>
+                            <div>
+                                <p className="text-sm font-medium text-text-secondary">Active Bookings</p>
+                                <p className="text-xl font-bold text-gray-900 mt-1">{activeBookings}</p>
+                            </div>
                         </div>
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-sm text-left">
-                                <thead className="bg-gray-50 text-gray-500 uppercase text-xs font-semibold">
-                                    <tr>
-                                        <th className="px-6 py-3">Booking ID</th>
-                                        <th className="px-6 py-3">Employee</th>
-                                        <th className="px-6 py-3">Dates</th>
-                                        <th className="px-6 py-3">Status</th>
-                                        <th className="px-6 py-3 text-right">Action</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-gray-100">
-                                    {recentBookings.length === 0 ? (
-                                        <tr>
-                                            <td colSpan={5} className="px-6 py-10 text-center text-gray-400">
-                                                No bookings yet. Create a project and book employees from the Marketplace.
-                                            </td>
-                                        </tr>
-                                    ) : (
-                                        recentBookings.map((booking) => (
-                                            <tr key={booking.realId} className="hover:bg-gray-50 transition-colors">
-                                                <td className="px-6 py-4 font-medium text-gray-900">{booking.id}</td>
-                                                <td className="px-6 py-4">
-                                                    <div className="flex items-center space-x-3">
-                                                        <div className="h-8 w-8 rounded-full bg-gray-200 flex items-center justify-center text-xs font-bold text-gray-600">
-                                                            {booking.avatar}
-                                                        </div>
-                                                        <span className="text-gray-900 font-medium">{booking.worker}</span>
-                                                    </div>
-                                                </td>
-                                                <td className="px-6 py-4 text-gray-500">{booking.dates}</td>
-                                                <td className="px-6 py-4">
-                                                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${statusColor(booking.status)}`}>
-                                                        {booking.status}
-                                                    </span>
-                                                </td>
-                                                <td className="px-6 py-4 text-right">
-                                                    <Link href="/dashboard/bookings" className="text-gray-400 hover:text-gray-600">
-                                                        View
-                                                    </Link>
-                                                </td>
-                                            </tr>
-                                        ))
-                                    )}
-                                </tbody>
-                            </table>
-                        </div>
-                    </Card>
-                </div>
+                    </CardContent>
+                </Card>
 
-                {/* Right Sidebar (1/3) */}
-                <div className="space-y-6">
-                    {/* Financial Balance */}
-                    <Card className="shadow-sm border-gray-200 bg-white">
-                        <CardContent className="pt-6">
+                {/* Pending Verifications */}
+                <Card noPadding={true} className="shadow-sm border-card-border">
+                    <CardContent className="pt-dynamic">
+                        <div className="flex flex-col h-full">
+                            <div className="h-10 w-10 bg-orange-50 text-orange-600 rounded-lg flex items-center justify-center mb-4">
+                                <ClipboardCheck size={20} />
+                            </div>
+                            <div>
+                                <p className="text-sm font-medium text-text-secondary">Pending Actions</p>
+                                <p className="text-xl font-bold text-gray-900 mt-1">{pendingVerifications}</p>
+                            </div>
+                        </div>
+                    </CardContent>
+                </Card>
+
+                {/* Total Hours */}
+                <Card noPadding={true} className="shadow-sm border-card-border">
+                    <CardContent className="pt-dynamic">
+                        <div className="flex flex-col h-full">
+                            <div className="h-10 w-10 bg-indigo-50 text-indigo-600 rounded-lg flex items-center justify-center mb-4">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>
+                            </div>
+                            <div>
+                                <p className="text-sm font-medium text-text-secondary">Total Hours (All-Time)</p>
+                                <p className="text-xl font-bold text-gray-900 mt-1">{(totalLenderHours + totalBorrowerHours).toFixed(1)}</p>
+                            </div>
+                        </div>
+                    </CardContent>
+                </Card>
+
+                {/* Revenue / Spend */}
+                <Card noPadding={true} className="shadow-sm border-card-border">
+                    <CardContent className="pt-dynamic">
+                        <div className="flex flex-col h-full">
+                            <div className="h-10 w-10 bg-emerald-50 text-emerald-600 rounded-lg flex items-center justify-center mb-4">
+                                <Wallet size={20} />
+                            </div>
+                            <div className="space-y-1">
+                                {totalLenderRevenue > 0 && (
+                                    <div className="flex justify-between items-center text-sm">
+                                        <span className="text-text-secondary">Earned</span>
+                                        <span className="font-bold text-green-700">{formatCurrency(totalLenderRevenue)}</span>
+                                    </div>
+                                )}
+                                {totalBorrowerSpend > 0 && (
+                                    <div className="flex justify-between items-center text-sm">
+                                        <span className="text-text-secondary">Spent</span>
+                                        <span className="font-bold text-gray-900">{formatCurrency(totalBorrowerSpend)}</span>
+                                    </div>
+                                )}
+                                {totalLenderRevenue === 0 && totalBorrowerSpend === 0 && (
+                                    <>
+                                        <p className="text-sm font-medium text-text-secondary">Total Value</p>
+                                        <p className="text-xl font-bold text-gray-900 mt-1">$0.00</p>
+                                    </>
+                                )}
+                            </div>
+                        </div>
+                    </CardContent>
+                </Card>
+
+                {/* Financial Balance */}
+                <Card noPadding={true} className="shadow-sm border-card-border bg-white">
+                    <CardContent className="pt-dynamic">
+                        <div className="flex flex-col h-full justify-between">
                             <div className="h-10 w-10 bg-green-50 text-green-600 rounded-lg flex items-center justify-center mb-4">
                                 <Wallet size={20} />
                             </div>
                             <div>
-                                <p className="text-sm font-medium text-gray-500">Balance</p>
-                                <p className="text-3xl font-bold text-gray-900 mt-1">{formatCurrency(balance)}</p>
+                                <p className="text-sm font-medium text-text-secondary">Stripe balance</p>
+                                <p className="text-xl font-bold text-gray-900 mt-1">{formatCurrency(Math.abs(balance))}</p>
                             </div>
-                        </CardContent>
-                    </Card>
-
-                    {/* Quick Actions */}
-                    <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-6">
-                        <h3 className="font-bold text-gray-900 mb-4">Quick Actions</h3>
-                        <div className="space-y-3">
-                            <Link href="/dashboard/marketplace">
-                                <Button className="w-full bg-blue-900 hover:bg-blue-800 text-white justify-start h-12 text-base font-medium shadow-sm">
-                                    <Search size={18} className="mr-3" />
-                                    Search Employees
-                                </Button>
-                            </Link>
-                            <Link href="/dashboard/projects">
-                                <Button variant="outline" className="w-full justify-start h-12 text-base font-medium text-gray-700 border-gray-300 hover:bg-gray-50">
-                                    <Plus size={18} className="mr-3" />
-                                    Create Project
-                                </Button>
-                            </Link>
-                            <Link href="/dashboard/employees">
-                                <Button variant="outline" className="w-full justify-start h-12 text-base font-medium text-gray-700 border-gray-300 hover:bg-gray-50">
-                                    <UserPlus size={18} className="mr-3" />
-                                    Add Employee
-                                </Button>
-                            </Link>
                         </div>
-                    </div>
-
-                    {/* Pro Tip */}
-                    <div className="bg-gray-50 rounded-xl border border-gray-200 p-6">
-                        <div className="flex items-center space-x-2 mb-3">
-                            <Lightbulb size={18} className="text-orange-500 fill-orange-500" />
-                            <span className="font-bold text-gray-900">Pro Tip</span>
-                        </div>
-                        <p className="text-sm text-gray-600 leading-relaxed">
-                            Need to verify employees quickly? Use the bulk action tool in the Verification tab to process multiple profiles at once.
-                        </p>
-                    </div>
-                </div>
+                    </CardContent>
+                </Card>
             </div>
+
+            <Card noPadding={true} className="shadow-sm border-card-border">
+                <div className="p-dynamic border-b border-card-border flex items-center justify-between">
+                    <h3 className="font-semibold text-gray-900">Recent Bookings</h3>
+                    <Link href="/dashboard/bookings" className="text-sm text-primary hover:text-primary font-medium">
+                        View All
+                    </Link>
+                </div>
+                <div className="overflow-x-auto">
+                    <table className="w-full text-sm text-left">
+                        <thead className="bg-table-header text-text-secondary text-xs font-semibold">
+                            <tr>
+                                <th className="px-dynamic py-3">Booking ID</th>
+                                <th className="px-dynamic py-3">Employee</th>
+                                <th className="px-dynamic py-3">Dates</th>
+                                <th className="px-dynamic py-3">Status</th>
+                                <th className="px-dynamic py-3 text-right">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-table-border">
+                            {recentBookings.length === 0 ? (
+                                <tr>
+                                    <td colSpan={5} className="px-6 py-10 text-center text-text-tertiary">
+                                        No bookings yet. Create a project and book employees from the Marketplace.
+                                    </td>
+                                </tr>
+                            ) : (
+                                recentBookings.map((booking) => (
+                                    <tr key={booking.realId} className="hover:bg-gray-50 transition-colors">
+                                        <td className="px-dynamic py-4 font-medium text-gray-900">{booking.id}</td>
+                                        <td className="px-dynamic py-4">
+                                            <div className="flex items-center space-x-3">
+                                                <div className="h-8 w-8 rounded-full bg-gray-200 flex items-center justify-center text-xs font-bold text-text-tertiary">
+                                                    {booking.avatar}
+                                                </div>
+                                                <span className="text-gray-900 font-medium">{booking.worker}</span>
+                                            </div>
+                                        </td>
+                                        <td className="px-dynamic py-4 text-text-secondary">{booking.dates}</td>
+                                        <td className="px-dynamic py-4">
+                                            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${statusColor(booking.status)}`}>
+                                                {booking.status}
+                                            </span>
+                                        </td>
+                                        <td className="px-dynamic py-4 text-right">
+                                            <Link href="/dashboard/bookings" className="text-text-tertiary hover:text-text-tertiary">
+                                                View
+                                            </Link>
+                                        </td>
+                                    </tr>
+                                ))
+                            )}
+                        </tbody>
+                    </table>
+                </div>
+            </Card>
         </div>
     );
 }

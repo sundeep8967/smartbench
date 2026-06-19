@@ -4,11 +4,12 @@ import { createClient, createAdminClient } from "@/lib/supabase/server";
 // GET /api/marketplace/favorites — get current user's favorites
 export async function GET() {
     const supabase = await createClient();
+    const adminSupabase = await createAdminClient();
     const { data: { user } } = await supabase.auth.getUser();
 
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const { data: favorites, error } = await supabase
+    const { data: favorites, error } = await adminSupabase
         .from('favorites')
         .select('worker_id')
         .eq('user_id', user.id);

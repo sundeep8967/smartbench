@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, cloneElement, isValidElement } from "react";
 import { Button } from "@/components/ui/button";
 import { Store, Loader2 } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
@@ -9,9 +9,10 @@ interface UnlistEmployeeButtonProps {
     employeeId: string;
     employeeName: string;
     onUnlistSuccess?: () => void;
+    trigger?: React.ReactNode;
 }
 
-export function UnlistEmployeeButton({ employeeId, employeeName, onUnlistSuccess }: UnlistEmployeeButtonProps) {
+export function UnlistEmployeeButton({ employeeId, employeeName, onUnlistSuccess, trigger }: UnlistEmployeeButtonProps) {
     const [loading, setLoading] = useState(false);
     const { toast } = useToast();
 
@@ -51,14 +52,18 @@ export function UnlistEmployeeButton({ employeeId, employeeName, onUnlistSuccess
         }
     };
 
+    if (trigger && isValidElement(trigger)) {
+        return cloneElement(trigger as React.ReactElement<any>, {
+            onClick: (e: any) => {
+                e.stopPropagation();
+                handleUnlist();
+            },
+            disabled: loading,
+        });
+    }
+
     return (
-        <Button
-            variant="outline"
-            size="sm"
-            className="text-orange-600 border-orange-200 hover:bg-orange-50"
-            onClick={handleUnlist}
-            disabled={loading}
-        >
+        <Button variant="outline" size="sm" className="text-orange-600 border-orange-200 hover:bg-orange-50" onClick={handleUnlist} disabled={loading} >
             {loading ? <Loader2 size={14} className="mr-1.5 animate-spin" /> : <Store size={14} className="mr-1.5" />}
             Unlist
         </Button>

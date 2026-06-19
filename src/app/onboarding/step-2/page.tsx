@@ -90,7 +90,7 @@ export default function Step2KYB() {
         <div className="space-y-6">
             <div className="text-center md:text-left">
                 <h3 className="text-lg font-medium text-gray-900">Set Up Payments</h3>
-                <p className="text-sm text-gray-500">
+                <p className="text-sm text-text-secondary">
                     Connect your Stripe account to send and receive payments on SmartBench.
                     This is required for all financial transactions.
                 </p>
@@ -100,12 +100,12 @@ export default function Step2KYB() {
             <div className="border rounded-lg p-6 text-center space-y-4">
                 {status === "idle" && (
                     <>
-                        <div className="h-12 w-12 mx-auto bg-blue-50 text-blue-600 rounded-full flex items-center justify-center">
+                        <div className="h-12 w-12 mx-auto bg-primary/5 text-primary rounded-full flex items-center justify-center">
                             <ExternalLink size={24} />
                         </div>
                         <div>
                             <p className="font-medium text-gray-900">Stripe Connect Onboarding</p>
-                            <p className="text-sm text-gray-500 mt-1">
+                            <p className="text-sm text-text-secondary mt-1">
                                 You&apos;ll be redirected to Stripe to securely verify your business
                                 and set up bank account details for payouts.
                             </p>
@@ -115,15 +115,15 @@ export default function Step2KYB() {
 
                 {status === "redirecting" && (
                     <>
-                        <Loader2 className="h-10 w-10 mx-auto animate-spin text-blue-600" />
-                        <p className="text-sm text-gray-500">Preparing your Stripe account...</p>
+                        <Loader2 className="h-10 w-10 mx-auto animate-spin text-primary" />
+                        <p className="text-sm text-text-secondary">Preparing your Stripe account...</p>
                     </>
                 )}
 
                 {status === "checking" && (
                     <>
-                        <Loader2 className="h-10 w-10 mx-auto animate-spin text-blue-600" />
-                        <p className="text-sm text-gray-500">Checking your account status...</p>
+                        <Loader2 className="h-10 w-10 mx-auto animate-spin text-primary" />
+                        <p className="text-sm text-text-secondary">Checking your account status...</p>
                     </>
                 )}
 
@@ -134,7 +134,7 @@ export default function Step2KYB() {
                         </div>
                         <div>
                             <p className="font-medium text-green-700">Stripe Account Connected!</p>
-                            <p className="text-sm text-gray-500 mt-1">
+                            <p className="text-sm text-text-secondary mt-1">
                                 Your payment account is set up. You can proceed to the next step.
                             </p>
                         </div>
@@ -148,7 +148,7 @@ export default function Step2KYB() {
                         </div>
                         <div>
                             <p className="font-medium text-orange-700">Setup Incomplete</p>
-                            <p className="text-sm text-gray-500 mt-1">
+                            <p className="text-sm text-text-secondary mt-1">
                                 Your Stripe account setup isn&apos;t complete yet. Please click below to
                                 continue where you left off.
                             </p>
@@ -163,7 +163,7 @@ export default function Step2KYB() {
                         </div>
                         <div>
                             <p className="font-medium text-red-700">Something went wrong</p>
-                            <p className="text-sm text-gray-500 mt-1">{errorMessage}</p>
+                            <p className="text-sm text-text-secondary mt-1">{errorMessage}</p>
                         </div>
                     </>
                 )}

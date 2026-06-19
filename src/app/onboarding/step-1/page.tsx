@@ -252,15 +252,15 @@ export default function Step1Info() {
             </div>
 
             <div className="pt-2">
-                <div className="flex items-start space-x-3 rounded-md border border-gray-200 p-4 bg-gray-50">
+                <div className="flex items-start space-x-3 rounded-md border border-card-border p-4 bg-gray-50">
                     <Checkbox
                         id="terms"
                         checked={termsAccepted}
                         onCheckedChange={(checked) => setTermsAccepted(!!checked)}
-                        className="mt-0.5 data-[state=checked]:bg-blue-600 data-[state=checked]:border-blue-600"
+                        className="mt-0.5 data-[state=checked]:bg-primary data-[state=checked]:border-primary"
                     />
-                    <label htmlFor="terms" className="text-sm font-medium leading-tight text-gray-700 cursor-pointer">
-                        I have read and agree to the <Link href="/terms" onClick={(e) => e.stopPropagation()} className="text-blue-600 hover:text-blue-500 hover:underline" target="_blank">Terms of Service</Link> and <Link href="/privacy" onClick={(e) => e.stopPropagation()} className="text-blue-600 hover:text-blue-500 hover:underline" target="_blank">Privacy Policy</Link>.
+                    <label htmlFor="terms" className="text-sm font-medium leading-tight text-text-secondary cursor-pointer">
+                        I have read and agree to the <Link href="/terms" onClick={(e) => e.stopPropagation()} className="text-primary hover:text-primary hover:underline" target="_blank">Terms of Service</Link> and <Link href="/privacy" onClick={(e) => e.stopPropagation()} className="text-primary hover:text-primary hover:underline" target="_blank">Privacy Policy</Link>.
                     </label>
                 </div>
             </div>

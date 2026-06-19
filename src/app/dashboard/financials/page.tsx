@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import useSWR from "swr";
 import { fetcher } from "@/lib/swr-fetcher";
 import { Card, CardContent } from "@/components/ui/card";
@@ -37,6 +37,7 @@ export default function FinancialsPage() {
         dedupingInterval: 60000,
     });
 
+
     // Real-time Stripe balance from connected account
     const { data: stripeBalance, isLoading: balanceLoading, mutate: mutateBalance } = useSWR(
         '/api/stripe/withdraw',
@@ -47,6 +48,36 @@ export default function FinancialsPage() {
     const moneyIn: number = data?.moneyIn || 0;
     const moneyOut: number = data?.moneyOut || 0;
     const transactions: Transaction[] = data?.transactions || [];
+
+    // Export to CSV when triggered from the top bar
+    useEffect(() => {
+        const handleExport = () => {
+            const rows = transactions;
+            if (!rows.length) return;
+            const headers = ['Date', 'Description', 'Type', 'Amount', 'Status'];
+            const csv = [
+                headers.join(','),
+                ...rows.map(tx =>
+                    [
+                        new Date(tx.date).toLocaleDateString('en-US'),
+                        `"${tx.description}"`,
+                        tx.type,
+                        tx.amount.toFixed(2),
+                        tx.status,
+                    ].join(',')
+                ),
+            ].join('\n');
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `financials-${new Date().toISOString().split('T')[0]}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+        };
+        window.addEventListener('triggerFinancialsExport', handleExport);
+        return () => window.removeEventListener('triggerFinancialsExport', handleExport);
+    }, [transactions]);
 
     const availableCents: number = stripeBalance?.available_cents || 0;
     const pendingCents: number = stripeBalance?.pending_cents || 0;
@@ -93,31 +124,21 @@ export default function FinancialsPage() {
     if (loading) {
         return (
             <div className="flex items-center justify-center py-16">
-                <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
-                <span className="ml-3 text-gray-500">Loading financials...</span>
+                <Loader2 className="h-8 w-8 animate-spin text-text-tertiary" />
+                <span className="ml-3 text-text-secondary">Loading financials...</span>
             </div>
         );
     }
 
     return (
         <div className="space-y-8">
-            {/* Header */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-
-
-                <Button variant="outline" className="text-gray-700 border-gray-300 bg-white shadow-sm">
-                    <Download size={16} className="mr-2" />
-                    Export Data
-                </Button>
-            </div>
-
             {/* Balance Card */}
-            <Card className="!bg-blue-900 !text-white shadow-lg border-none overflow-hidden relative">
+            <Card className="!bg-primary !text-primary-foreground shadow-lg border-none overflow-hidden relative">
                 <CardContent className="p-8">
                     <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-8 h-full">
                         <div className="space-y-4">
                             <div>
-                                <p className="text-xs font-bold text-blue-200 uppercase tracking-widest mb-1">
+                                <p className="text-xs font-bold text-blue-200 tracking-widest mb-1">
                                     Stripe Available Balance
                                 </p>
                                 <div className="flex items-baseline gap-3">
@@ -146,18 +167,14 @@ export default function FinancialsPage() {
                                         <AlertCircle size={11} className="mr-1.5" /> Stripe Not Connected
                                     </span>
                                 )}
-                                <span className="inline-flex items-center text-xs text-blue-200 bg-blue-800 border border-blue-700 rounded-lg px-2.5 py-1">
+                                <span className="inline-flex items-center text-xs text-blue-200 bg-blue-800 border border-primary rounded-lg px-2.5 py-1">
                                     <Calendar size={12} className="mr-1.5 text-blue-300" /> From verified timesheets
                                 </span>
                             </div>
                         </div>
 
                         <div className="flex items-end">
-                            <Button
-                                className="!bg-orange-500 hover:!bg-orange-600 text-white text-base font-semibold shadow-md py-6 px-8 rounded-lg transition-all duration-200 transform hover:scale-[1.02] disabled:opacity-60 disabled:scale-100"
-                                onClick={handleWithdraw}
-                                disabled={withdrawing || availableCents <= 0 || !hasStripe}
-                            >
+                            <Button className="!bg-orange-500 hover:!bg-orange-600 text-base font-semibold shadow-md py-6 px-8 rounded-lg transition-all duration-200 transform hover:scale-[1.02] disabled:opacity-60 disabled:scale-100" onClick={handleWithdraw} disabled={withdrawing || availableCents <= 0 || !hasStripe} >
                                 {withdrawing ? (
                                     <><Loader2 size={20} className="mr-2.5 animate-spin" /> Processing...</>
                                 ) : (
@@ -175,11 +192,11 @@ export default function FinancialsPage() {
                     <CardContent className="p-6">
                         <div className="flex items-center justify-between">
                             <div>
-                                <p className="text-sm font-medium text-gray-500">Money In (Lending)</p>
+                                <p className="text-sm font-medium text-text-secondary">Money In (Lending)</p>
                                 <div className="flex items-baseline space-x-3 mt-2">
                                     <span className="text-3xl font-bold text-gray-900">{formatCurrency(moneyIn)}</span>
                                 </div>
-                                <p className="text-xs text-gray-400 mt-1">from confirmed bookings</p>
+                                <p className="text-xs text-text-tertiary mt-1">from confirmed bookings</p>
                             </div>
                             <div className="h-12 w-12 bg-green-50 text-green-600 rounded-full flex items-center justify-center">
                                 <ArrowUpRight size={24} />
@@ -192,13 +209,13 @@ export default function FinancialsPage() {
                     <CardContent className="p-6">
                         <div className="flex items-center justify-between">
                             <div>
-                                <p className="text-sm font-medium text-gray-500">Money Out (Labor Costs)</p>
+                                <p className="text-sm font-medium text-text-secondary">Money Out (Labor Costs)</p>
                                 <div className="flex items-baseline space-x-3 mt-2">
-                                    <span className="text-3xl font-bold text-gray-900">{formatCurrency(moneyOut)}</span>
+                                    <span className="text-3xl font-bold text-gray-900">{formatCurrency(Math.abs(moneyOut))}</span>
                                 </div>
-                                <p className="text-xs text-gray-400 mt-1">from confirmed bookings</p>
+                                <p className="text-xs text-text-tertiary mt-1">from confirmed bookings</p>
                             </div>
-                            <div className="h-12 w-12 bg-gray-100 text-gray-400 rounded-full flex items-center justify-center">
+                            <div className="h-12 w-12 bg-gray-100 text-text-tertiary rounded-full flex items-center justify-center">
                                 <ArrowRight size={24} />
                             </div>
                         </div>
@@ -231,10 +248,10 @@ export default function FinancialsPage() {
                     <h2 className="text-lg font-bold text-gray-900">Recent Transactions</h2>
                 </div>
 
-                <Card className="shadow-sm border border-gray-200 overflow-hidden rounded-lg">
+                <Card className="shadow-sm border border-card-border overflow-hidden rounded-lg">
                     <div className="overflow-x-auto">
                         <table className="w-full text-sm text-left">
-                            <thead className="bg-gray-50 text-gray-500 uppercase text-xs font-bold border-b border-gray-200">
+                            <thead className="bg-table-header text-text-secondary text-xs font-bold border-b border-card-border">
                                 <tr>
                                     <th className="px-6 py-4 font-bold tracking-wider">Date</th>
                                     <th className="px-6 py-4 font-bold tracking-wider">Description</th>
@@ -243,27 +260,27 @@ export default function FinancialsPage() {
                                     <th className="px-6 py-4 font-bold tracking-wider text-center">Status</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-gray-100 bg-white">
+                            <tbody className="divide-y divide-table-border bg-white">
                                 {transactions.length === 0 ? (
                                     <tr>
-                                        <td colSpan={5} className="px-6 py-12 text-center text-gray-400">
+                                        <td colSpan={5} className="px-6 py-12 text-center text-text-tertiary">
                                             No transactions yet. Financial data will appear once bookings are confirmed.
                                         </td>
                                     </tr>
                                 ) : (
                                     transactions.map((tx) => (
                                         <tr key={tx.id} className="hover:bg-gray-50 transition-colors">
-                                            <td className="px-6 py-4 text-gray-500 font-medium">
+                                            <td className="px-6 py-4 text-text-secondary font-medium">
                                                 {new Date(tx.date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
                                             </td>
                                             <td className="px-6 py-4">
                                                 <div>
                                                     <p className="font-bold text-gray-900">{tx.description}</p>
-                                                    <p className="text-xs text-gray-500 mt-0.5">{tx.subtext}</p>
+                                                    <p className="text-xs text-text-secondary mt-0.5">{tx.subtext}</p>
                                                 </div>
                                             </td>
                                             <td className="px-6 py-4">
-                                                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold ${tx.type === "Incoming" ? "bg-blue-50 text-blue-700" : "bg-gray-100 text-gray-600"}`}>
+                                                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold ${tx.type === "Incoming" ? "bg-primary/5 text-primary" : "bg-gray-100 text-text-tertiary"}`}>
                                                     {tx.type}
                                                 </span>
                                             </td>
@@ -273,10 +290,10 @@ export default function FinancialsPage() {
                                             <td className="px-6 py-4 text-center">
                                                 <div className="flex items-center justify-center space-x-2">
                                                     <div className={`h-2 w-2 rounded-full ${tx.status === "Completed" ? "bg-green-500" :
-                                                        tx.status === "Active" || tx.status === "Confirmed" ? "bg-blue-500" :
+                                                        tx.status === "Active" || tx.status === "Confirmed" ? "bg-primary/50" :
                                                             "bg-yellow-400"
                                                         }`} />
-                                                    <span className="font-medium text-gray-700">{tx.status}</span>
+                                                    <span className="font-medium text-text-secondary">{tx.status}</span>
                                                 </div>
                                             </td>
                                         </tr>
@@ -286,7 +303,7 @@ export default function FinancialsPage() {
                         </table>
                     </div>
                     <div className="bg-white px-6 py-4 border-t border-gray-100 flex items-center justify-between">
-                        <p className="text-xs text-gray-500 font-medium">
+                        <p className="text-xs text-text-secondary font-medium">
                             {transactions.length === 0 ? "No transactions" : `Showing ${transactions.length} transactions`}
                         </p>
                     </div>

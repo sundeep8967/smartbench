@@ -9,6 +9,7 @@ import { MapPin, AlertTriangle, ShieldCheck, Loader2, CheckCircle2, Clock, Check
 import { useToast } from "@/components/ui/use-toast";
 import { DisputeChatModal } from "@/components/dashboard/dispute-chat-modal";
 import { useAuth } from "@/lib/contexts/AuthContext";
+import { TablePagination } from "@/components/ui/table-pagination";
 
 interface TimeEntry {
     id: string;
@@ -165,15 +166,11 @@ export default function TimesheetsPage() {
     ];
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-dynamic">
             {/* Header */}
             <div className="flex items-center justify-end">
                 {activeTab === "Pending_Verification" && selectedIds.size > 0 && (
-                    <Button
-                        className="bg-blue-900 hover:bg-blue-800 text-white shadow-sm h-9 px-6 font-medium"
-                        onClick={handleBatchApprove}
-                        disabled={batchLoading}
-                    >
+                    <Button className=" shadow-sm h-9 px-6 font-medium" onClick={handleBatchApprove} disabled={batchLoading} >
                         {batchLoading
                             ? <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Approving...</>
                             : <><CheckSquare size={16} className="mr-2" /> Approve Selected ({selectedIds.size})</>
@@ -183,20 +180,20 @@ export default function TimesheetsPage() {
             </div>
 
             {/* Tabs & Pagination wrapper */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-dynamic">
                 <div className="flex space-x-1 bg-gray-100 p-1 rounded-full w-fit">
                     {tabs.map((tab) => (
                         <button
                             key={tab.key}
                             onClick={() => setActiveTab(tab.key)}
                             className={`px-4 py-1.5 text-sm font-medium rounded-full transition-all ${activeTab === tab.key
-                                ? "bg-blue-900 text-white shadow-sm"
-                                : "text-gray-600 hover:text-gray-900"
+                                ? "bg-primary text-primary-foreground shadow-sm"
+                                : "text-text-tertiary hover:text-gray-900"
                                 }`}
                         >
                             {tab.label}
                             {tab.count > 0 && (
-                                <span className={`ml-1 px-1.5 py-0.5 text-xs rounded-full ${activeTab === tab.key ? "bg-white/20 text-white" : "bg-gray-200 text-gray-600"}`}>
+                                <span className={`ml-1 px-1.5 py-0.5 text-xs rounded-full ${activeTab === tab.key ? "bg-white/20 text-white" : "bg-gray-200 text-text-tertiary"}`}>
                                     {tab.count}
                                 </span>
                             )}
@@ -205,27 +202,23 @@ export default function TimesheetsPage() {
                 </div>
 
                 {/* Pagination Controls */}
-                {!loading && entries.length > 0 && (
-                    <div className="flex items-center gap-4">
-                        <span className="text-xs text-gray-500">
-                            Showing {currentEntries.length > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0}-{Math.min(currentPage * itemsPerPage, entries.length)} of {entries.length}
-                        </span>
-                        {totalPages > 1 && (
-                            <div className="flex items-center gap-1.5 bg-white border rounded-lg p-1 shadow-sm">
-                                <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" disabled={currentPage === 1} onClick={() => setCurrentPage(p => p - 1)}>Prev</Button>
-                                <span className="text-xs font-semibold px-2">Pg {currentPage}</span>
-                                <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" disabled={currentPage === totalPages} onClick={() => setCurrentPage(p => p + 1)}>Next</Button>
-                            </div>
-                        )}
-                    </div>
+                {!loading && entries.length > 0 && totalPages > 1 && (
+                    <TablePagination
+                        currentPage={currentPage}
+                        totalPages={totalPages}
+                        totalItems={entries.length}
+                        itemsPerPage={itemsPerPage}
+                        itemLabel="timesheets"
+                        onPageChange={setCurrentPage}
+                    />
                 )}
             </div>
 
             {/* Loading */}
             {loading && (
                 <div className="flex items-center justify-center py-16">
-                    <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
-                    <span className="ml-3 text-gray-500">Loading timesheets...</span>
+                    <Loader2 className="h-8 w-8 animate-spin text-text-tertiary" />
+                    <span className="ml-3 text-text-secondary">Loading timesheets...</span>
                 </div>
             )}
 
@@ -233,12 +226,12 @@ export default function TimesheetsPage() {
             {!loading && entries.length === 0 && (
                 <div className="text-center py-16 bg-gray-50 rounded-lg border border-dashed">
                     <CheckCircle2 className="mx-auto h-12 w-12 text-gray-300 mb-4" />
-                    <p className="text-gray-500 mb-2">
+                    <p className="text-text-secondary mb-2">
                         {activeTab === "Pending_Verification" ? "No pending timesheets to review." :
                             activeTab === "Disputed" ? "No disputed timesheets." :
                                 "No verified timesheets yet."}
                     </p>
-                    <p className="text-gray-400 text-sm">Timesheets will appear here once workers clock out.</p>
+                    <p className="text-text-tertiary text-sm">Timesheets will appear here once workers clock out.</p>
                 </div>
             )}
 
@@ -247,15 +240,15 @@ export default function TimesheetsPage() {
                 <div className="flex items-center gap-3 pb-1">
                     <button
                         onClick={toggleSelectAll}
-                        className="flex items-center gap-2 text-sm text-gray-600 font-medium hover:text-gray-900 transition-colors"
+                        className="flex items-center gap-2 text-sm text-text-tertiary font-medium hover:text-gray-900 transition-colors"
                     >
                         {selectedIds.size === currentEntries.length && currentEntries.length > 0
-                            ? <CheckSquare size={16} className="text-blue-900" />
+                            ? <CheckSquare size={16} className="text-primary" />
                             : <Square size={16} />}
                         {selectedIds.size === currentEntries.length ? "Deselect Page" : "Select Page"}
                     </button>
                     {selectedIds.size > 0 && (
-                        <span className="text-xs text-gray-500">{selectedIds.size} selected</span>
+                        <span className="text-xs text-text-secondary">{selectedIds.size} selected</span>
                     )}
                 </div>
             )}
@@ -294,16 +287,16 @@ export default function TimesheetsPage() {
                         return (
                             <Card
                                 key={item.id}
-                                className={`p-0 shadow-sm border overflow-hidden hover:shadow-md transition-all ${isSelected ? "border-blue-500 ring-1 ring-blue-400" : hasDiff ? "border-amber-300" : "border-gray-200"}`}
+                                className={`p-0 shadow-sm border overflow-hidden hover:shadow-md transition-all ${isSelected ? "border-primary ring-1 ring-blue-400" : hasDiff ? "border-amber-300" : "border-card-border"}`}
                             >
-                                <div className="p-5 flex items-center justify-between gap-4 flex-wrap">
+                                <div className="p-dynamic flex items-center justify-between gap-4 flex-wrap">
                                     {/* Checkbox + Worker */}
                                     <div className="flex items-center gap-4 min-w-[200px]">
                                         {activeTab === "Pending_Verification" && (
                                             <button onClick={() => toggleSelect(item.id)} className="flex-shrink-0">
                                                 {isSelected
-                                                    ? <CheckSquare size={18} className="text-blue-900" />
-                                                    : <Square size={18} className="text-gray-300 hover:text-gray-500" />
+                                                    ? <CheckSquare size={18} className="text-primary" />
+                                                    : <Square size={18} className="text-gray-300 hover:text-text-secondary" />
                                                 }
                                             </button>
                                         )}
@@ -312,20 +305,20 @@ export default function TimesheetsPage() {
                                         </div>
                                         <div>
                                             <h3 className="font-bold text-gray-900 text-sm">{workerName}</h3>
-                                            <p className="text-xs text-gray-500">{(item.project as any)?.name || "No Project"}</p>
+                                            <p className="text-xs text-text-secondary">{(item.project as any)?.name || "No Project"}</p>
                                         </div>
                                     </div>
 
                                     {/* Date & Time */}
                                     <div className="text-center min-w-[100px]">
-                                        <p className="text-[10px] uppercase font-bold text-gray-400 tracking-wider">Date</p>
+                                        <p className="text-[10px] font-bold text-text-tertiary tracking-wider">Date</p>
                                         <p className="text-sm font-semibold text-gray-900">{date}</p>
-                                        <p className="text-xs text-gray-400">{timeIn} – {timeOut}</p>
+                                        <p className="text-xs text-text-tertiary">{timeIn} – {timeOut}</p>
                                     </div>
 
                                     {/* Hours */}
                                     <div className="text-center min-w-[80px]">
-                                        <p className="text-[10px] uppercase font-bold text-gray-400 tracking-wider">Hours</p>
+                                        <p className="text-[10px] font-bold text-text-tertiary tracking-wider">Hours</p>
                                         <p className="text-sm font-semibold text-gray-900">{hours}</p>
                                     </div>
 
@@ -342,7 +335,7 @@ export default function TimesheetsPage() {
                                             Clock-Out: {hasGpsOut ? `±${Math.round(item.gps_clock_out!.accuracy)}m` : "No GPS"}
                                         </span>
                                         {item.payout_released && (
-                                            <span className="flex items-center px-2.5 py-1 text-xs font-medium rounded-full border bg-blue-50 text-blue-700 border-blue-100 w-fit">
+                                            <span className="flex items-center px-2.5 py-1 text-xs font-medium rounded-full border bg-primary/5 text-primary border-primary/20 w-fit">
                                                 <ShieldCheck size={11} className="mr-1.5" /> Payout Released
                                             </span>
                                         )}
@@ -356,19 +349,12 @@ export default function TimesheetsPage() {
                                         <div className="flex items-center gap-2">
                                             {activeTab === "Pending_Verification" && (
                                                 <>
-                                                    <Button
-                                                        variant="outline"
-                                                        size="sm"
-                                                        className="text-gray-600 border-gray-200 hover:bg-gray-50 h-9 font-medium"
-                                                        onClick={() => handleAction(item.id, "dispute")}
+                                                    <Button variant="outline" size="sm" className=" h-9 font-medium" onClick={() => handleAction(item.id, "dispute")}
                                                         disabled={actionLoading === item.id}
                                                     >
                                                         Dispute
                                                     </Button>
-                                                    <Button
-                                                        size="sm"
-                                                        className="bg-blue-900 hover:bg-blue-800 text-white shadow-sm h-9 px-6 font-medium"
-                                                        onClick={() => handleAction(item.id, "approve")}
+                                                    <Button size="sm" className=" shadow-sm h-9 px-6 font-medium" onClick={() => handleAction(item.id, "approve")}
                                                         disabled={actionLoading === item.id}
                                                     >
                                                         {actionLoading === item.id ? <Loader2 className="h-4 w-4 animate-spin" /> : "Approve"}
@@ -377,18 +363,11 @@ export default function TimesheetsPage() {
                                             )}
                                             {activeTab === "Disputed" && (
                                                 <div className="flex gap-2">
-                                                    <Button
-                                                        variant="outline"
-                                                        size="sm"
-                                                        className="text-gray-600 border-gray-200 hover:bg-gray-50 h-9 font-medium"
-                                                        onClick={() => setChatModalEntryId(item.id)}
+                                                    <Button variant="outline" size="sm" className=" h-9 font-medium" onClick={() => setChatModalEntryId(item.id)}
                                                     >
                                                         <MessageSquare size={16} className="mr-2" /> Chat
                                                     </Button>
-                                                    <Button
-                                                        size="sm"
-                                                        className="bg-blue-900 hover:bg-blue-800 text-white shadow-sm h-9 px-6 font-medium"
-                                                        onClick={() => handleAction(item.id, "approve")}
+                                                    <Button size="sm" className=" shadow-sm h-9 px-6 font-medium" onClick={() => handleAction(item.id, "approve")}
                                                         disabled={actionLoading === item.id}
                                                     >
                                                         Resolve & Approve
@@ -397,11 +376,7 @@ export default function TimesheetsPage() {
                                             )}
                                             {activeTab === "Verified" && (
                                                 <div className="flex items-center gap-3">
-                                                    <Button
-                                                        variant="outline"
-                                                        size="sm"
-                                                        className="text-gray-600 border-gray-200 hover:bg-gray-50 h-8 font-medium px-3"
-                                                        onClick={() => setChatModalEntryId(item.id)}
+                                                    <Button variant="outline" size="sm" className=" h-8 font-medium px-3" onClick={() => setChatModalEntryId(item.id)}
                                                     >
                                                         <MessageSquare size={14} className="mr-1.5" /> Chat
                                                     </Button>
@@ -416,21 +391,21 @@ export default function TimesheetsPage() {
 
                                 {/* Story 5.8: Visual Diff Strip — shown only when draft edits changed the time */}
                                 {hasDiff && sysIn && (
-                                    <div className="border-t border-amber-200 bg-amber-50/60 px-5 py-3">
+                                    <div className="border-t border-amber-200 bg-amber-50/60 px-dynamic py-3">
                                         <div className="flex items-center gap-1.5 mb-2">
                                             <GitCompare size={13} className="text-amber-600" />
-                                            <span className="text-[11px] font-semibold text-amber-700 uppercase tracking-wide">Time Edit Detected</span>
+                                            <span className="text-[11px] font-semibold text-amber-700 tracking-wide">Time Edit Detected</span>
                                             <span className="text-[10px] text-amber-500 ml-1">Worker adjusted times in Draft Mode</span>
                                         </div>
                                         <div className="grid grid-cols-3 gap-2">
                                             {/* Header */}
-                                            <span className="text-[10px] font-semibold text-gray-500 uppercase tracking-wide">Field</span>
-                                            <span className="text-[10px] font-semibold text-gray-500 uppercase tracking-wide">System (Device)</span>
-                                            <span className="text-[10px] font-semibold text-gray-500 uppercase tracking-wide">Submitted</span>
+                                            <span className="text-[10px] font-semibold text-text-secondary tracking-wide">Field</span>
+                                            <span className="text-[10px] font-semibold text-text-secondary tracking-wide">System (Device)</span>
+                                            <span className="text-[10px] font-semibold text-text-secondary tracking-wide">Submitted</span>
 
                                             {/* Clock-In row */}
-                                            <span className="text-xs text-gray-600 font-medium">Clock-In</span>
-                                            <span className="text-xs font-mono text-gray-700">{fmtTime(sysIn)}</span>
+                                            <span className="text-xs text-text-tertiary font-medium">Clock-In</span>
+                                            <span className="text-xs font-mono text-text-secondary">{fmtTime(sysIn)}</span>
                                             <span className={`text-xs font-mono flex items-center gap-1`}>
                                                 {fmtTime(subIn)}
                                                 {inDeltaMin !== null && (
@@ -443,8 +418,8 @@ export default function TimesheetsPage() {
                                             {/* Clock-Out row */}
                                             {sysOut && subOut && (
                                                 <>
-                                                    <span className="text-xs text-gray-600 font-medium">Clock-Out</span>
-                                                    <span className="text-xs font-mono text-gray-700">{fmtTime(sysOut)}</span>
+                                                    <span className="text-xs text-text-tertiary font-medium">Clock-Out</span>
+                                                    <span className="text-xs font-mono text-text-secondary">{fmtTime(sysOut)}</span>
                                                     <span className="text-xs font-mono flex items-center gap-1">
                                                         {fmtTime(subOut)}
                                                         {outDeltaMin !== null && (

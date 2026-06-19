@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/components/ui/use-toast";
 import { updateWorkerProfileAction } from "./actions";
-import { MapPin, Clock } from "lucide-react";
+import { MapPin, Clock, Save, Loader2 } from "lucide-react";
 import { LocationPickerMap } from "@/components/ui/location-picker-map";
 import { WorkerProfile } from "@/types";
 import { AddressInput } from "@/components/ui/address-input";
@@ -64,10 +64,10 @@ export function WorkerProfileForm({ initialData }: { initialData?: ExtendedWorke
     };
 
     return (
-        <Card className="shadow-sm border-gray-200">
-            <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
+        <Card className="shadow-sm border-card-border">
+            <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4">
                 <CardTitle className="text-base font-bold text-gray-900">Work Preferences</CardTitle>
-                <p className="text-sm text-gray-500">Set your travel distance and working hour constraints for marketplace matching.</p>
+                <p className="text-sm text-text-secondary">Set your travel distance and working hour constraints for marketplace matching.</p>
             </CardHeader>
             <CardContent className="p-6">
                 <form onSubmit={handleSubmit} className="space-y-6">
@@ -75,7 +75,7 @@ export function WorkerProfileForm({ initialData }: { initialData?: ExtendedWorke
                         <div className="space-y-4">
                             <div className="space-y-2">
                                 <Label htmlFor="home_zip_code" className="flex items-center">
-                                    <MapPin className="w-4 h-4 mr-2 text-gray-400" />
+                                    <MapPin className="w-4 h-4 mr-2 text-text-tertiary" />
                                     Home Address
                                 </Label>
                                 <AddressInput
@@ -127,13 +127,7 @@ export function WorkerProfileForm({ initialData }: { initialData?: ExtendedWorke
                             <div className="space-y-2">
                                 <div className="flex items-center justify-between max-w-[50%]">
                                     <Label>Confirm Pin Location</Label>
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        variant={isPinConfirmed ? "outline" : "default"}
-                                        className={isPinConfirmed ? "border-green-500 text-green-700 bg-green-50 hover:bg-green-100 hover:text-green-800" : ""}
-                                        disabled={!isPinMoved || isPinConfirmed}
-                                        onClick={() => setIsPinConfirmed(true)}
+                                    <Button type="button" size="sm" variant={isPinConfirmed ? "outline" : "default"} className={isPinConfirmed ? "border-green-500 text-green-700 bg-green-50 hover:bg-green-100 hover:text-green-800" : ""} disabled={!isPinMoved || isPinConfirmed} onClick={() => setIsPinConfirmed(true)}
                                     >
                                         {isPinConfirmed ? "Confirmed ✓" : "Confirm Pin"}
                                     </Button>
@@ -202,7 +196,7 @@ export function WorkerProfileForm({ initialData }: { initialData?: ExtendedWorke
 
                         <div className="space-y-2">
                             <Label htmlFor="earliest_start_time" className="flex items-center">
-                                <Clock className="w-4 h-4 mr-2 text-gray-400" />
+                                <Clock className="w-4 h-4 mr-2 text-text-tertiary" />
                                 Earliest Start Time
                             </Label>
                             <Input
@@ -216,7 +210,7 @@ export function WorkerProfileForm({ initialData }: { initialData?: ExtendedWorke
 
                         <div className="space-y-2">
                             <Label htmlFor="latest_end_time" className="flex items-center">
-                                <Clock className="w-4 h-4 mr-2 text-gray-400" />
+                                <Clock className="w-4 h-4 mr-2 text-text-tertiary" />
                                 Latest End Time
                             </Label>
                             <Input
@@ -239,7 +233,7 @@ export function WorkerProfileForm({ initialData }: { initialData?: ExtendedWorke
                             <Label htmlFor="allow_public_testimonials" className="font-semibold text-gray-900">
                                 Allow Testimonials on Public Profile
                             </Label>
-                            <span className="text-sm text-gray-500">
+                            <span className="text-sm text-text-secondary">
                                 If enabled, borrowers can see written feedback from your past completed jobs on your marketplace profile.
                             </span>
                         </div>
@@ -251,8 +245,8 @@ export function WorkerProfileForm({ initialData }: { initialData?: ExtendedWorke
                     </div>
 
                     <div className="flex justify-end pt-4">
-                        <Button type="submit" className="bg-blue-900 hover:bg-blue-800 text-white" disabled={loading || (formData.lat !== undefined && !isPinConfirmed)}>
-                            {loading ? "Saving..." : "Save Preferences"}
+                        <Button type="submit"  disabled={loading || (formData.lat !== undefined && !isPinConfirmed)}>
+                            {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : <><Save className="mr-2 h-4 w-4" /> Save Preferences</>}
                         </Button>
                     </div>
                 </form>

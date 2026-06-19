@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -20,13 +21,23 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { UserPlus, Mail, Loader2 } from 'lucide-react';
+import { UserPlus, Mail, Loader2, Send, X } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 
-export function InviteEmployeeDialog({ onInviteSent }: { onInviteSent?: () => void }) {
+export function InviteEmployeeDialog({ onInviteSent, trigger }: { onInviteSent?: () => void, trigger?: React.ReactNode }) {
     const [open, setOpen] = useState(false);
     const [loading, setLoading] = useState(false);
     const { toast } = useToast();
+    const searchParams = useSearchParams();
+    const router = useRouter();
+    const pathname = usePathname();
+
+    useEffect(() => {
+        if (searchParams.get("action") === "add") {
+            setOpen(true);
+            router.replace(pathname, { scroll: false });
+        }
+    }, [searchParams, pathname, router]);
 
     const [formData, setFormData] = useState({
         email: '',
@@ -57,9 +68,9 @@ export function InviteEmployeeDialog({ onInviteSent }: { onInviteSent?: () => vo
                 title: 'Invitation Sent',
                 description: data.inviteUrl ? (
                     <div className="flex flex-col gap-1 mt-1">
-                        <span className="font-medium text-blue-700">Mock Mode Active: Email simulated.</span>
-                        <span className="text-xs text-gray-500">Copy this link to accept the invite:</span>
-                        <a href={data.inviteUrl} target="_blank" rel="noreferrer" className="text-xs text-blue-600 underline break-all bg-blue-50 p-2 rounded border border-blue-100 mt-1">
+                        <span className="font-medium text-primary">Mock Mode Active: Email simulated.</span>
+                        <span className="text-xs text-text-secondary">Copy this link to accept the invite:</span>
+                        <a href={data.inviteUrl} target="_blank" rel="noreferrer" className="text-xs text-primary underline break-all bg-primary/5 p-2 rounded border border-primary/20 mt-1">
                             {data.inviteUrl}
                         </a>
                     </div>
@@ -84,9 +95,12 @@ export function InviteEmployeeDialog({ onInviteSent }: { onInviteSent?: () => vo
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-                <Button size="sm" className="bg-blue-900 hover:bg-blue-800 text-white flex items-center shadow-sm h-9 px-3 sm:px-4">
-                    <UserPlus size={16} className="sm:mr-2" /> <span className="hidden sm:inline">NEW EMPLOYEE</span>
-                </Button>
+                {trigger || (
+                    <Button className="flex items-center shadow-sm">
+                        <UserPlus size={16} className="mr-2" />
+                        Invite Employees
+                    </Button>
+                )}
             </DialogTrigger>
             <DialogContent className="sm:max-w-[425px]">
                 <DialogHeader>
@@ -142,8 +156,9 @@ export function InviteEmployeeDialog({ onInviteSent }: { onInviteSent?: () => vo
                         </div>
                     </div>
                     <DialogFooter>
+                        <Button type="button" variant="outline" onClick={() => setOpen(false)}><X className="mr-2 h-4 w-4" /> Cancel</Button>
                         <Button type="submit" disabled={loading}>
-                            {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
                             Send Invitation
                         </Button>
                     </DialogFooter>

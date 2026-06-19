@@ -6,7 +6,7 @@ export default function PrivacyPolicyPage() {
             <div className="max-w-4xl mx-auto bg-white p-8 rounded-xl shadow-sm border border-gray-100 prose prose-blue max-w-none">
                 <div className="mb-8 border-b pb-4">
                     <h1 className="text-3xl font-bold tracking-tight text-gray-900 mb-2">Privacy Policy</h1>
-                    <p className="text-gray-500">Last Updated: {new Date().toLocaleDateString()}</p>
+                    <p className="text-text-secondary">Last Updated: {new Date().toLocaleDateString()}</p>
                 </div>
 
                 <h2>1. Information We Collect</h2>
@@ -35,7 +35,7 @@ export default function PrivacyPolicyPage() {
                 </p>
 
                 <div className="mt-12 pt-8 border-t flex justify-center">
-                    <Link href="/login" className="text-blue-600 hover:text-blue-800 font-medium">
+                    <Link href="/login" className="text-primary hover:text-primary font-medium">
                         &larr; Return to Login
                     </Link>
                 </div>

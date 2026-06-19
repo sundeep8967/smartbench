@@ -127,11 +127,11 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
     const blockedCount = blockedDates.size;
 
     return (
-        <Card className="shadow-sm border-gray-200">
-            <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
+        <Card className="shadow-sm border-card-border">
+            <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4">
                 <div className="flex items-center justify-between">
                     <CardTitle className="text-base font-bold text-gray-900 flex items-center">
-                        <Calendar size={18} className="mr-2 text-blue-900" />
+                        <Calendar size={18} className="mr-2 text-primary" />
                         Availability Calendar
                     </CardTitle>
                     <div className="flex gap-2">
@@ -140,7 +140,7 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
                                 <X size={13} className="mr-1" /> Clear All
                             </Button>
                         )}
-                        <Button size="sm" className="bg-blue-900 hover:bg-blue-800 text-white h-8 px-4" onClick={handleSave} disabled={saving}>
+                        <Button size="sm" className=" h-8 px-4" onClick={handleSave} disabled={saving}>
                             {saving ? <Loader2 size={13} className="animate-spin mr-1" /> : <Save size={13} className="mr-1" />}
                             Save
                         </Button>
@@ -149,17 +149,17 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
             </CardHeader>
             <CardContent className="p-5 space-y-5">
                 {loading ? (
-                    <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-gray-400" /></div>
+                    <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-text-tertiary" /></div>
                 ) : (
                     <>
                         {/* Date Range */}
                         <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-1.5">
-                                <Label className="text-xs text-gray-500 font-medium">Available From</Label>
+                                <Label className="text-xs text-text-secondary font-medium">Available From</Label>
                                 <Input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="h-9 text-sm" />
                             </div>
                             <div className="space-y-1.5">
-                                <Label className="text-xs text-gray-500 font-medium">Available Until (optional)</Label>
+                                <Label className="text-xs text-text-secondary font-medium">Available Until (optional)</Label>
                                 <Input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} min={startDate} className="h-9 text-sm" />
                             </div>
                         </div>
@@ -168,18 +168,18 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
                         <div>
                             <div className="flex items-center justify-between mb-3">
                                 <button onClick={prevMonth} className="p-1.5 rounded-md hover:bg-gray-100 transition-colors">
-                                    <ChevronLeft size={16} className="text-gray-600" />
+                                    <ChevronLeft size={16} className="text-text-tertiary" />
                                 </button>
                                 <h3 className="font-bold text-gray-900 text-sm">{MONTHS[month - 1]} {year}</h3>
                                 <button onClick={nextMonth} className="p-1.5 rounded-md hover:bg-gray-100 transition-colors">
-                                    <ChevronRight size={16} className="text-gray-600" />
+                                    <ChevronRight size={16} className="text-text-tertiary" />
                                 </button>
                             </div>
 
                             {/* Day-of-week headers */}
                             <div className="grid grid-cols-7 gap-1 mb-1">
                                 {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(d => (
-                                    <div key={d} className="text-center text-[10px] font-bold text-gray-400 uppercase py-1">{d}</div>
+                                    <div key={d} className="text-center text-[10px] font-bold text-text-tertiary py-1">{d}</div>
                                 ))}
                             </div>
 
@@ -199,13 +199,13 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
                                             title={status === "blocked" ? "Blocked — click to unblock" : status === "available" ? "Available — click to block" : ""}
                                             className={`
                                                 relative aspect-square flex items-center justify-center rounded-lg text-xs font-semibold transition-all
-                                                ${isPast ? "opacity-30 cursor-not-allowed text-gray-400" : "cursor-pointer hover:scale-105"}
-                                                ${isToday ? "ring-2 ring-blue-900" : ""}
+                                                ${isPast ? "opacity-30 cursor-not-allowed text-text-tertiary" : "cursor-pointer hover:scale-105"}
+                                                ${isToday ? "ring-2 ring-primary" : ""}
                                                 ${status === "blocked"
                                                     ? "bg-red-100 text-red-700 hover:bg-red-200"
                                                     : status === "available"
                                                         ? "bg-green-50 text-green-700 hover:bg-green-100"
-                                                        : "bg-gray-50 text-gray-500 hover:bg-gray-100"
+                                                        : "bg-gray-50 text-text-secondary hover:bg-gray-100"
                                                 }
                                             `}
                                         >
@@ -218,10 +218,10 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
 
                         {/* Legend + Stats */}
                         <div className="flex items-center justify-between pt-2 border-t border-gray-100">
-                            <div className="flex items-center gap-4 text-xs text-gray-500">
+                            <div className="flex items-center gap-4 text-xs text-text-secondary">
                                 <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-green-50 border border-green-200" /> Available</span>
                                 <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-red-100 border border-red-200" /> Blocked</span>
-                                <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-gray-50 border border-gray-200" /> Outside range</span>
+                                <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-gray-50 border border-card-border" /> Outside range</span>
                             </div>
                             {blockedCount > 0 && (
                                 <span className="text-xs font-medium text-orange-600">{blockedCount} day{blockedCount > 1 ? "s" : ""} blocked</span>
@@ -230,7 +230,7 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
 
                         {/* Recall Notice */}
                         <div className="space-y-1.5">
-                            <Label className="text-xs text-gray-500 font-medium">Recall Notice (days needed to withdraw)</Label>
+                            <Label className="text-xs text-text-secondary font-medium">Recall Notice (days needed to withdraw)</Label>
                             <Input
                                 type="number"
                                 min={1}
@@ -239,7 +239,7 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
                                 onChange={e => setRecallDays(Number(e.target.value))}
                                 className="h-9 text-sm w-32"
                             />
-                            <p className="text-xs text-gray-400">Worker requires {recallDays} day{recallDays > 1 ? "s" : ""} notice to cancel availability.</p>
+                            <p className="text-xs text-text-tertiary">Worker requires {recallDays} day{recallDays > 1 ? "s" : ""} notice to cancel availability.</p>
                         </div>
                     </>
                 )}

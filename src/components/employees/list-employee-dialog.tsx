@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Store, Loader2, AlertTriangle } from "lucide-react";
+import { Store, Loader2, AlertTriangle, X } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 
 interface ListEmployeeDialogProps {
@@ -18,9 +18,10 @@ interface ListEmployeeDialogProps {
     defaultMinShiftLength?: number;
     hasInsurance?: boolean;
     onListSuccess?: () => void;
+    trigger?: React.ReactNode;
 }
 
-export function ListEmployeeDialog({ employeeId, employeeName, trade, rate, homeZipCode, userState, defaultMinShiftLength = 8, hasInsurance = true, onListSuccess }: ListEmployeeDialogProps) {
+export function ListEmployeeDialog({ employeeId, employeeName, trade, rate, homeZipCode, userState, defaultMinShiftLength = 8, hasInsurance = true, onListSuccess, trigger }: ListEmployeeDialogProps) {
     const [open, setOpen] = useState(false);
     const [loading, setLoading] = useState(false);
     const [hourlyRate, setHourlyRate] = useState(rate ? String(rate) : "");
@@ -80,9 +81,11 @@ export function ListEmployeeDialog({ employeeId, employeeName, trade, rate, home
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-                <Button variant="outline" size="sm" className="text-blue-600 border-blue-200 hover:bg-blue-50">
-                    <Store size={14} className="mr-1.5" /> List
-                </Button>
+                {trigger || (
+                    <Button variant="outline" size="sm" className="text-primary border-primary/20 hover:/5">
+                        <Store size={14} className="mr-1.5" /> List
+                    </Button>
+                )}
             </DialogTrigger>
             <DialogContent className="sm:max-w-[425px]">
                 <form onSubmit={handleList}>
@@ -96,15 +99,15 @@ export function ListEmployeeDialog({ employeeId, employeeName, trade, rate, home
                     <div className="py-4 space-y-4">
                         <div className="bg-gray-50 p-3 rounded-lg border border-gray-100 mb-4">
                             <div className="flex justify-between items-center text-sm">
-                                <span className="text-gray-500">Trade:</span>
+                                <span className="text-text-secondary">Trade:</span>
                                 <span className="font-medium text-gray-900">{trade || 'N/A'}</span>
                             </div>
                             <div className="flex justify-between items-center text-sm mt-1">
-                                <span className="text-gray-500">Current Rate:</span>
+                                <span className="text-text-secondary">Current Rate:</span>
                                 <span className="font-medium text-gray-900">{hourlyRate ? `$${hourlyRate}/hr` : 'N/A'}</span>
                             </div>
                             <div className="flex justify-between items-center text-sm mt-1">
-                                <span className="text-gray-500">Home Zip Code:</span>
+                                <span className="text-text-secondary">Home Zip Code:</span>
                                 <span className="font-medium text-gray-900">{homeZipCode || 'N/A'}</span>
                             </div>
                         </div>
@@ -121,12 +124,7 @@ export function ListEmployeeDialog({ employeeId, employeeName, trade, rate, home
                                 <div>
                                     <strong>Insurance Required:</strong>
                                     <p className="mt-1">Both General Liability and Employees' Compensation (or an exemption) must be uploaded to your company profile before you can list employees.</p>
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        className="mt-2 bg-white text-red-700 border-red-200 hover:bg-red-50"
-                                        onClick={() => window.location.href = '/dashboard/insurance'}
+                                    <Button type="button" variant="outline" size="sm" className="mt-2 bg-white text-red-700 border-red-200 hover:bg-red-50" onClick={() => window.location.href = '/dashboard/insurance'}
                                     >
                                         Go to Insurance Compliance
                                     </Button>
@@ -137,7 +135,7 @@ export function ListEmployeeDialog({ employeeId, employeeName, trade, rate, home
                         <div className="space-y-2">
                             <Label htmlFor="hourly_rate">Lending Rate ($/hr)</Label>
                             <div className="relative">
-                                <span className="absolute left-3 top-2.5 text-gray-500 text-sm">$</span>
+                                <span className="absolute left-3 top-2.5 text-text-secondary text-sm">$</span>
                                 <input
                                     id="hourly_rate"
                                     type="number"
@@ -150,7 +148,7 @@ export function ListEmployeeDialog({ employeeId, employeeName, trade, rate, home
                                     required
                                 />
                             </div>
-                            <p className="text-xs text-gray-500">The hourly amount your company earns when this worker is booked.</p>
+                            <p className="text-xs text-text-secondary">The hourly amount your company earns when this worker is booked.</p>
                         </div>
 
                         {insuranceError && (
@@ -164,12 +162,7 @@ export function ListEmployeeDialog({ employeeId, employeeName, trade, rate, home
                                         </p>
                                     </div>
                                 </div>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    className="w-full bg-white text-red-700 border-red-200 hover:bg-red-50"
-                                    onClick={() => window.location.href = '/dashboard/settings?tab=Insurance'}
+                                <Button type="button" variant="outline" size="sm" className="w-full bg-white text-red-700 border-red-200 hover:bg-red-50" onClick={() => window.location.href = '/dashboard/settings?tab=Insurance'}
                                 >
                                     Go to Insurance Settings
                                 </Button>
@@ -192,20 +185,16 @@ export function ListEmployeeDialog({ employeeId, employeeName, trade, rate, home
                                     <SelectItem value="8">8 Hours</SelectItem>
                                 </SelectContent>
                             </Select>
-                            <p className="text-xs text-gray-500">This worker will only appear in searches for shifts meeting this minimum.</p>
+                            <p className="text-xs text-text-secondary">This worker will only appear in searches for shifts meeting this minimum.</p>
                         </div>
                     </div>
 
                     <DialogFooter>
                         <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-                            Cancel
+                            <X className="mr-2 h-4 w-4" /> Cancel
                         </Button>
-                        <Button
-                            type="submit"
-                            disabled={loading || !trade || !homeZipCode || !hourlyRate || userState === 'Pending_Profile' || !!insuranceError || !hasInsurance}
-                            className="bg-blue-900 hover:bg-blue-800 text-white"
-                        >
-                            {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        <Button type="submit" disabled={loading || !trade || !homeZipCode || !hourlyRate || userState === 'Pending_Profile' || !!insuranceError || !hasInsurance}  >
+                            {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Store className="mr-2 h-4 w-4" />}
                             List Employee
                         </Button>
                     </DialogFooter>

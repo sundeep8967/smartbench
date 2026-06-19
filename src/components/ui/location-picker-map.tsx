@@ -102,11 +102,11 @@ export function LocationPickerMap({ lat, lng, onChange }: LocationPickerMapProps
     }, [onChange]);
 
     if (loadError) return <div className="p-4 bg-gray-50 flex items-center justify-center h-[200px] text-red-500 rounded-lg">Error loading map preview</div>;
-    if (!isLoaded) return <div className="p-4 bg-gray-50 flex items-center justify-center h-[200px] text-gray-400 rounded-lg animate-pulse">Loading map preview...</div>;
+    if (!isLoaded) return <div className="p-4 bg-gray-50 flex items-center justify-center h-[200px] text-text-tertiary rounded-lg animate-pulse">Loading map preview...</div>;
 
     return (
         <div className="space-y-2">
-            <div className="border border-gray-200 rounded-lg overflow-hidden relative">
+            <div className="border border-card-border rounded-lg overflow-hidden relative">
                 <GoogleMap
                     mapContainerStyle={containerStyle}
                     center={localCenter}
@@ -125,7 +125,7 @@ export function LocationPickerMap({ lat, lng, onChange }: LocationPickerMapProps
                     />
                 </GoogleMap>
             </div>
-            <div className="text-sm font-medium text-gray-600 text-center">
+            <div className="text-sm font-medium text-text-tertiary text-center">
                 {isDragging ? <span className="text-purple-600">Updating address...</span> : 'First, drag the pin to select the exact location. Then, click the confirm button.'}
             </div>
         </div>

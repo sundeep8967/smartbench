@@ -133,7 +133,7 @@ export function LeaveReviewDialog({ open, onOpenChange, bookingId, workerId, wor
                     <Button variant="outline" onClick={() => onOpenChange(false)} disabled={loading}>
                         Cancel
                     </Button>
-                    <Button onClick={handleSubmit} disabled={isSubmitDisabled} className="bg-blue-900 hover:bg-blue-800 text-white">
+                    <Button onClick={handleSubmit} disabled={isSubmitDisabled} >
                         {loading ? "Submitting..." : "Submit Review"}
                     </Button>
                 </DialogFooter>

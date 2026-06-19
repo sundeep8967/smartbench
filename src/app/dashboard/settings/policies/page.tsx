@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { Save, Loader2 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -87,7 +88,7 @@ export default function PolicyConfigPage() {
     if (loading) return <div className="p-8">Loading policies...</div>;
 
     return (
-        <div className="max-w-4xl mx-auto p-6 space-y-8">
+        <div className="w-full p-dynamic space-y-dynamic">
             <h1 className="text-3xl font-bold tracking-tight">Policy Configuration</h1>
             <p className="text-muted-foreground">Define your company's rules for breaks, lunch, and overtime.</p>
 
@@ -196,7 +197,7 @@ export default function PolicyConfigPage() {
                 </Card>
 
                 <Button type="submit" size="lg" disabled={saving}>
-                    {saving ? "Saving..." : "Save Policies"}
+                    {saving ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : <><Save className="mr-2 h-4 w-4" /> Save Policies</>}
                 </Button>
             </form>
         </div>

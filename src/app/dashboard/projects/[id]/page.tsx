@@ -52,7 +52,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
 
     if (!project) {
         return (
-            <div className="space-y-8">
+            <div className="w-full space-y-dynamic">
                 <Button variant="ghost" size="sm" asChild className="-ml-2 mb-4">
                     <Link href="/dashboard/projects"><ArrowLeft className="mr-2 h-4 w-4" /> Back to Projects</Link>
                 </Button>
@@ -64,34 +64,25 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
     }
 
     return (
-        <div className="space-y-8">
+        <div className="w-full space-y-dynamic">
             {/* Header */}
-            <div className="space-y-4">
-                <Button variant="ghost" size="sm" asChild className="-ml-2 group transition-all duration-300">
+            <div className="flex items-center gap-4">
+                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">{project.name}</h1>
+                <Button variant="ghost" size="sm" asChild className="group transition-all duration-300 h-8 px-2 hover:text-gray-900">
                     <Link href="/dashboard/projects">
-                        <ArrowLeft className="mr-2 h-4 w-4 transition-transform duration-300 group-hover:-translate-x-1" />
-                        Back to Projects
+                        <ArrowLeft className="mr-1.5 h-4 w-4 transition-transform duration-300 group-hover:-translate-x-1" />
+                        Back
                     </Link>
                 </Button>
-
-                <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4">
-                    <div className="min-w-0">
-                        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight mb-2">{project.name}</h1>
-                    </div>
-                    <div className="flex items-center gap-3 flex-shrink-0">
-                        <EditProjectDialog project={project} />
-                        <DeleteProjectButton projectId={projectId} />
-                    </div>
-                </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-in fade-in slide-in-from-bottom-4 duration-500 fill-mode-both">
                 <div className="md:col-span-2 space-y-6">
                     <Card noPadding>
-                        <CardHeader className="px-6 py-4 border-b border-gray-100 bg-white">
+                        <CardHeader className="px-dynamic py-4 border-b border-card-border bg-white">
                             <CardTitle>Project Details</CardTitle>
                         </CardHeader>
-                        <CardContent className="p-6 space-y-4">
+                        <CardContent className="p-dynamic space-y-4">
                             <div>
                                 <h4 className="text-sm font-medium text-muted-foreground mb-1">Address</h4>
                                 <a
@@ -100,9 +91,9 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                                         : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(project.address)}`}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="flex items-center text-sm font-medium text-gray-900 hover:text-blue-600 transition-colors"
+                                    className="flex items-center text-sm font-medium text-gray-900 hover:text-primary transition-colors"
                                 >
-                                    <MapPin className="h-4 w-4 mr-2 flex-shrink-0 text-gray-500" />
+                                    <MapPin className="h-4 w-4 mr-2 flex-shrink-0 text-text-secondary" />
                                     <span className="underline underline-offset-2 break-words">{project.address}</span>
                                 </a>
                             </div>
@@ -116,7 +107,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                                 <div>
                                     <h4 className="text-sm font-medium text-muted-foreground mb-1">Earliest Start Time</h4>
                                     <p className="text-sm font-medium flex items-center">
-                                        <Clock className="w-4 h-4 mr-2 text-blue-600" />
+                                        <Clock className="w-4 h-4 mr-2 text-primary" />
                                         {project.daily_start_time ? (() => {
                                             const [h, m] = project.daily_start_time.slice(0, 5).split(":");
                                             let hr = parseInt(h, 10);
@@ -149,18 +140,18 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
 
                 <div className="space-y-6">
                     <Card className="overflow-hidden shadow-sm h-full flex flex-col" noPadding>
-                        <CardHeader className="px-6 py-4 border-b border-gray-100 bg-white z-10 relative">
+                        <CardHeader className="px-dynamic py-4 border-b border-card-border bg-white z-10 relative">
                             <CardTitle>
                                 Site Location
                             </CardTitle>
                         </CardHeader>
-                        <CardContent className="p-6 pt-4 flex-1 flex flex-col">
+                        <CardContent className="p-dynamic flex-1 flex flex-col">
                             {/* Map taking full container but padded */}
                             <div className="w-full flex-1 bg-gray-100 flex-shrink-0 min-h-[200px] max-h-[260px] rounded-md overflow-hidden relative">
                                 {project.lat && project.lng ? (
                                     <StaticMap lat={project.lat} lng={project.lng} zoom={18} />
                                 ) : (
-                                    <div className="w-full h-full flex items-center justify-center text-gray-400 text-sm p-4 text-center">
+                                    <div className="w-full h-full flex items-center justify-center text-text-tertiary text-sm p-4 text-center">
                                         No coordinates available for this location.
                                     </div>
                                 )}
@@ -171,7 +162,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                                         href={`https://www.google.com/maps/search/?api=1&query=${project.lat},${project.lng}`}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="flex items-center gap-1.5 text-sm font-semibold text-blue-600 hover:text-blue-800 transition-colors"
+                                        className="flex items-center gap-1.5 text-sm font-semibold text-primary hover:text-primary transition-colors"
                                     >
                                         <MapPin className="h-4 w-4" />
                                         Open in Google Maps

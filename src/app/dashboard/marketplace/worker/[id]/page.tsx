@@ -42,7 +42,7 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
                     {hiddenRoles.length > 0 && (
                         <Tooltip delayDuration={200}>
                             <TooltipTrigger asChild>
-                                <span className="bg-blue-50 text-blue-700 border border-blue-100 text-[12px] font-bold px-3 py-1 rounded-full cursor-help whitespace-nowrap">
+                                <span className="bg-primary/5 text-primary border border-primary/20 text-[12px] font-bold px-3 py-1 rounded-full cursor-help whitespace-nowrap">
                                     +{hiddenRoles.length} More
                                 </span>
                             </TooltipTrigger>
@@ -156,14 +156,14 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
                 {/* ── HEADER BLOCK ── */}
                 {/* Row 1: Avatar + Name/Rate — always horizontal */}
                 <div className="flex gap-[14px] items-start mb-[16px]">
-                    <div className="w-[82px] h-[82px] rounded-[10px] bg-slate-200 shrink-0 flex items-center justify-center text-[26px] font-semibold text-slate-400 overflow-hidden">
+                    <div className="w-[82px] h-[82px] rounded-full bg-slate-200 shrink-0 flex items-center justify-center text-[26px] font-semibold text-slate-400 overflow-hidden">
                         {worker.photo_url ? (
-                            <img src={worker.photo_url} alt={worker.display_name} className="w-full h-full object-cover" />
+                            <img src={worker.photo_url} alt={worker.display_name} className="w-full h-full object-cover blur-md" />
                         ) : initials}
                     </div>
                     <div className="flex-1 min-w-0">
                         <h2 className="text-[20px] font-semibold text-slate-900 mb-[2px]">{worker.display_name}</h2>
-                        <div className="text-[10px] text-slate-400 uppercase tracking-[0.6px] mb-[2px]">Hourly Rate</div>
+                        <div className="text-[10px] text-slate-400 tracking-[0.6px] mb-[2px]">Hourly Rate</div>
                         <div className="text-[22px] font-semibold text-primary">
                             ${(worker.hourly_rate * 1.30).toFixed(0)} <span className="text-[16px] font-normal text-slate-400">/ hr</span>
                         </div>
@@ -179,22 +179,15 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
                 <div className="flex items-center justify-between mb-[20px] gap-[12px]">
                     <div className="flex items-end gap-[20px]">
                         <div>
-                            <div className="text-[10px] text-slate-400 uppercase tracking-[0.5px] whitespace-nowrap">Total Shifts</div>
+                            <div className="text-[10px] text-slate-400 tracking-[0.5px] whitespace-nowrap">Total Shifts</div>
                             <div className="text-[20px] font-semibold text-slate-900 leading-none mt-[2px]">{worker.shifts_worked || 0}</div>
                         </div>
                         <div>
-                            <div className="text-[10px] text-slate-400 uppercase tracking-[0.5px] whitespace-nowrap">On-Time</div>
+                            <div className="text-[10px] text-slate-400 tracking-[0.5px] whitespace-nowrap">On-Time</div>
                             <div className="text-[20px] font-semibold text-[#1D9E75] leading-none mt-[2px]">{worker.on_time_pct ? `${Math.round(worker.on_time_pct)}%` : '--'}</div>
                         </div>
                     </div>
-                    <Button
-                        onClick={handleAddToCart}
-                        disabled={isAdding || isInCart}
-                        className={`shrink-0 min-w-[140px] justify-center rounded-lg px-[16px] py-[10px] text-[13px] font-medium flex items-center gap-[8px] transition-colors whitespace-nowrap h-auto ${
-                            isInCart
-                                ? "bg-green-600 hover:bg-green-700 text-white"
-                                : "bg-primary hover:bg-primary/90 text-primary-foreground"
-                        }`}>
+                    <Button onClick={handleAddToCart} disabled={isAdding || isInCart} className={`shrink-0 min-w-[140px] justify-center rounded-lg px-[16px] py-[10px] text-[13px] font-medium flex items-center gap-[8px] transition-colors whitespace-nowrap h-auto ${ isInCart ? "bg-green-600 hover:bg-green-700 " : " " }`}>
                         {isAdding ? (
                             <><Loader2 size={16} className="shrink-0 animate-spin" /> Adding...</>
                         ) : isInCart ? (
@@ -212,7 +205,7 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
                 </div>
 
                 {/* ── PRIMARY SKILL ── */}
-                <div className="bg-blue-50 border border-blue-100 rounded-[10px] p-[14px] mb-[20px]">
+                <div className="bg-primary/5 border border-primary/20 rounded-[10px] p-[14px] mb-[20px]">
                     {worker.primary_role ? (
                         <div className="flex justify-between items-start gap-[8px]">
                             <div>
@@ -220,7 +213,7 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
                                 {worker.primary_role.specialties && worker.primary_role.specialties.length > 0 && (
                                     <div className="text-[13px] text-slate-500 my-[4px]">{worker.primary_role.specialties.map((s:any) => s.name).join(", ")}</div>
                                 )}
-                                <div className="text-[11px] text-slate-400 uppercase tracking-[0.4px] mt-[2px]">{worker.primary_role.years_of_experience} Years Experience</div>
+                                <div className="text-[11px] text-slate-400 tracking-[0.4px] mt-[2px]">{worker.primary_role.years_of_experience} Years Experience</div>
                             </div>
                             <div className="text-[13px] text-slate-500 whitespace-nowrap">
                                 User Rating: <strong className="text-blue-950 font-semibold">{worker.overall_rating || 'New'}</strong>
@@ -230,7 +223,7 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
                         <div className="flex justify-between items-start gap-[8px]">
                             <div>
                                 <div className="text-[16px] font-semibold text-blue-950">{worker.trade}</div>
-                                <div className="text-[11px] text-slate-400 uppercase tracking-[0.4px] mt-[2px]">Primary Role</div>
+                                <div className="text-[11px] text-slate-400 tracking-[0.4px] mt-[2px]">Primary Role</div>
                             </div>
                             <div className="text-[13px] text-slate-500 whitespace-nowrap">
                                 User Rating: <strong className="text-blue-950 font-semibold">{worker.overall_rating || 'New'}</strong>
@@ -243,7 +236,7 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
 
                 {/* ── SECONDARY ROLES ── */}
                 <div className="mb-[20px]">
-                    <div className="text-[11px] font-medium text-slate-400 uppercase tracking-[0.8px] mb-[10px]">Secondary Roles</div>
+                    <div className="text-[11px] font-medium text-slate-400 tracking-[0.8px] mb-[10px]">Secondary Roles</div>
                     <div className="flex flex-wrap gap-[8px]">
                         <SecondaryRolesList />
                     </div>
@@ -251,11 +244,11 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
 
                 {/* ── CERTIFICATIONS ── */}
                 <div className="mb-[20px]">
-                    <div className="text-[11px] font-medium text-slate-400 uppercase tracking-[0.8px] mb-[10px]">Certifications</div>
+                    <div className="text-[11px] font-medium text-slate-400 tracking-[0.8px] mb-[10px]">Certifications</div>
                     <div className="flex flex-wrap gap-[8px]">
                         {worker.certifications && worker.certifications.length > 0 ? (
                             worker.certifications.map((cert: any, idx: number) => (
-                                <div key={idx} className="flex items-center gap-[6px] px-[12px] py-[6px] border border-blue-300 rounded-[20px] text-[13px] text-[#1D5FA5] bg-white">
+                                <div key={idx} className="flex items-center gap-[6px] px-[12px] py-[6px] border border-primary/20 rounded-[20px] text-[13px] text-[#1D5FA5] bg-white">
                                     <svg viewBox="0 0 24 24" className="w-[14px] h-[14px] stroke-[#1D5FA5] fill-none" strokeLinecap="round" strokeLinejoin="round">
                                         <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
                                     </svg>
@@ -273,7 +266,7 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
                 <div className="bg-slate-900 rounded-[12px] p-[16px] text-white overflow-hidden">
                     <div className="flex justify-between items-start mb-[4px]">
                         <div>
-                            <div className="text-[10px] text-slate-400 uppercase tracking-[0.8px] mb-[4px]">Lending Company</div>
+                            <div className="text-[10px] text-slate-400 tracking-[0.8px] mb-[4px]">Lending Company</div>
                             <div className="flex items-center gap-2 text-[20px] font-semibold text-white">
                                 <span
                                     style={{ filter: 'blur(6px)', userSelect: 'none', pointerEvents: 'none' }}
@@ -297,7 +290,7 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
                     
                     <hr className="border-t-[0.5px] border-slate-700 my-[12px]" />
                     
-                    <div className="flex items-center gap-[6px] text-[11px] text-slate-400 uppercase tracking-[0.5px] mb-[6px]">
+                    <div className="flex items-center gap-[6px] text-[11px] text-slate-400 tracking-[0.5px] mb-[6px]">
                         <svg viewBox="0 0 24 24" className="w-[14px] h-[14px] stroke-slate-400 fill-none" strokeLinecap="round" strokeLinejoin="round">
                             <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
                             <line x1="16" y1="2" x2="16" y2="6"/>
@@ -321,7 +314,7 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
                         )}
                     </div>
 
-                    <div className="text-[11px] text-slate-400 uppercase tracking-[0.8px] mt-[14px] mb-[10px]">Insurance Compliance</div>
+                    <div className="text-[11px] text-slate-400 tracking-[0.8px] mt-[14px] mb-[10px]">Insurance Compliance</div>
                     
                     {(worker.lender_insurances || []).length > 0 ? worker.lender_insurances.map((ins: any, idx: number) => (
                         <div key={`ins-${idx}`} className="flex justify-between items-center mb-[10px] last:mb-0">
@@ -334,7 +327,7 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
                                 <span className="capitalize">{(ins.name || ins.type || '').replace(/_/g, ' ').toLowerCase()}</span>
                             </div>
                             {ins.self_insured ? (
-                                <div className="bg-slate-800 rounded-[4px] px-[10px] py-[3px] text-[11px] text-slate-400 uppercase tracking-widest font-bold">Self-Insured</div>
+                                <div className="bg-slate-800 rounded-[4px] px-[10px] py-[3px] text-[11px] text-slate-400 tracking-widest font-bold">Self-Insured</div>
                             ) : ins.expiration_date ? (
                                 <div className="text-[12px] text-slate-400 font-bold">Exp: {new Date(ins.expiration_date).toLocaleDateString()}</div>
                             ) : null}

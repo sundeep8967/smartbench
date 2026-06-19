@@ -22,8 +22,8 @@ const PROVIDERS: { id: Provider; name: string; logo: string; description: string
     name: "SendGrid",
     logo: "SG",
     description: "Twilio SendGrid — reliable transactional email delivery with detailed analytics.",
-    color: "bg-blue-50 text-blue-700 border-blue-100",
-    activeColor: "bg-blue-900 text-white",
+    color: "bg-primary/5 text-primary border-primary/20",
+    activeColor: "bg-primary text-primary-foreground",
   },
   {
     id: "resend",
@@ -111,7 +111,7 @@ export function EmailProviderManager() {
 
   if (loading) {
     return (
-      <div className="flex items-center gap-3 py-10 justify-center text-gray-400">
+      <div className="flex items-center gap-3 py-10 justify-center text-text-tertiary">
         <Loader2 size={18} className="animate-spin" />
         <span className="text-sm">Loading email provider settings...</span>
       </div>
@@ -124,11 +124,11 @@ export function EmailProviderManager() {
       <div className="flex items-start justify-between">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <Mail size={16} className="text-blue-900" />
-            <span className="text-xs font-bold text-blue-900 uppercase tracking-wider">Email Provider</span>
+            <Mail size={16} className="text-primary" />
+            <span className="text-xs font-bold text-primary tracking-wider">Email Provider</span>
           </div>
           <h2 className="text-xl font-extrabold text-gray-900">Transactional Email</h2>
-          <p className="text-sm text-gray-500 mt-0.5">
+          <p className="text-sm text-text-secondary mt-0.5">
             Only one provider can be active at a time. Switching clears any recorded errors.
           </p>
         </div>
@@ -164,13 +164,7 @@ export function EmailProviderManager() {
               </p>
             )}
           </div>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={clearError}
-            disabled={clearing}
-            className="flex-shrink-0 text-xs border-amber-300 text-amber-700 hover:bg-amber-100"
-          >
+          <Button size="sm" variant="outline" onClick={clearError} disabled={clearing} className="flex-shrink-0 text-xs border-amber-300 text-amber-700 hover:bg-amber-100" >
             {clearing ? <Loader2 size={12} className="animate-spin" /> : "Dismiss"}
           </Button>
         </div>
@@ -186,8 +180,8 @@ export function EmailProviderManager() {
               key={p.id}
               className={`transition-all border-2 shadow-none ${
                 isActive
-                  ? "border-blue-900 ring-1 ring-blue-900/10 shadow-sm"
-                  : "border-gray-100 hover:border-gray-200"
+                  ? "border-primary ring-1 ring-primary/10 shadow-sm"
+                  : "border-gray-100 hover:border-card-border"
               }`}
             >
               <CardContent className="p-5">
@@ -211,21 +205,17 @@ export function EmailProviderManager() {
                   {isActive ? (
                     <CheckCircle2 size={18} className="text-green-500 flex-shrink-0" />
                   ) : (
-                    <div className="h-4.5 w-4.5 rounded-full border-2 border-gray-200 flex-shrink-0" />
+                    <div className="h-4.5 w-4.5 rounded-full border-2 border-card-border flex-shrink-0" />
                   )}
                 </div>
 
-                <p className="text-xs text-gray-500 mb-4 leading-relaxed">{p.description}</p>
+                <p className="text-xs text-text-secondary mb-4 leading-relaxed">{p.description}</p>
 
-                <Button
-                  size="sm"
-                  variant={isActive ? "outline" : "default"}
-                  disabled={isActive || switching !== null}
-                  onClick={() => switchProvider(p.id)}
+                <Button size="sm" variant={isActive ? "outline" : "default"} disabled={isActive || switching !== null} onClick={() => switchProvider(p.id)}
                   className={`w-full text-xs ${
                     isActive
                       ? "border-green-200 text-green-700 bg-green-50 cursor-default"
-                      : "bg-blue-900 hover:bg-blue-800 text-white"
+                      : "bg-primary hover:bg-primary/90 text-primary-foreground"
                   }`}
                 >
                   {isSwitching ? (
@@ -243,10 +233,10 @@ export function EmailProviderManager() {
       </div>
 
       {/* Env variable hint */}
-      <div className="rounded-lg border border-gray-100 bg-gray-50 px-4 py-3 text-xs text-gray-500 space-y-1">
-        <p className="font-semibold text-gray-700">Required Environment Variables</p>
-        <p><code className="bg-white border border-gray-200 rounded px-1">SENDGRID_API_KEY</code> + <code className="bg-white border border-gray-200 rounded px-1">SENDGRID_FROM_EMAIL</code> for SendGrid</p>
-        <p><code className="bg-white border border-gray-200 rounded px-1">RESEND_API_KEY</code> + <code className="bg-white border border-gray-200 rounded px-1">RESEND_FROM_EMAIL</code> (optional, falls back to SendGrid from) for Resend</p>
+      <div className="rounded-lg border border-gray-100 bg-gray-50 px-4 py-3 text-xs text-text-secondary space-y-1">
+        <p className="font-semibold text-text-secondary">Required Environment Variables</p>
+        <p><code className="bg-white border border-card-border rounded px-1">SENDGRID_API_KEY</code> + <code className="bg-white border border-card-border rounded px-1">SENDGRID_FROM_EMAIL</code> for SendGrid</p>
+        <p><code className="bg-white border border-card-border rounded px-1">RESEND_API_KEY</code> + <code className="bg-white border border-card-border rounded px-1">RESEND_FROM_EMAIL</code> (optional, falls back to SendGrid from) for Resend</p>
       </div>
     </div>
   );

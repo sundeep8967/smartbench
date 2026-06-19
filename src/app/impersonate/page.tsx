@@ -57,7 +57,7 @@ export default function ImpersonatePage() {
 
             <div>
                 <p className="text-xl font-bold text-gray-900">Switching session…</p>
-                <p className="text-sm text-gray-500 mt-1">Setting up your impersonated session</p>
+                <p className="text-sm text-text-secondary mt-1">Setting up your impersonated session</p>
             </div>
 
             <Loader2 className="h-5 w-5 animate-spin text-amber-500" />

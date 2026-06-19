@@ -214,7 +214,7 @@ export default function MessagesPage() {
             {/* Mobile back button — only needed when in a chat on small screens */}
             {!showList && (
                 <div className="mb-2 lg:hidden shrink-0">
-                    <button onClick={() => setShowList(true)} className="flex items-center gap-1.5 text-sm text-gray-600 hover:text-gray-900 px-1 py-1 rounded-lg hover:bg-gray-100">
+                    <button onClick={() => setShowList(true)} className="flex items-center gap-1.5 text-sm text-text-tertiary hover:text-gray-900 px-1 py-1 rounded-lg hover:bg-gray-100">
                         <ArrowLeft size={16} />
                         Back
                     </button>
@@ -223,11 +223,11 @@ export default function MessagesPage() {
 
             {/* Messenger layout */}
 
-            <div className="flex-1 flex overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm min-h-0">
+            <div className="flex-1 flex overflow-hidden rounded-2xl border border-card-border bg-white shadow-sm min-h-0">
                 {/* Conversation list */}
                 <div className={`w-full lg:w-[300px] flex-col border-r border-gray-100 shrink-0 ${showList ? "flex" : "hidden"} lg:flex`}>
-                    <div className="px-4 py-3 border-b border-gray-100">
-                        <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Conversations</p>
+                    <div className="px-4 py-3 border-b border-card-border">
+                        <p className="text-xs font-semibold text-text-tertiary tracking-wider">Conversations</p>
                     </div>
                     <div className="flex-1 overflow-y-auto">
                         {loading ? (
@@ -239,8 +239,8 @@ export default function MessagesPage() {
                         ) : conversations.length === 0 ? (
                             <div className="flex flex-col items-center justify-center h-full py-12 text-center px-4">
                                 <BellOff className="h-10 w-10 text-gray-200 mb-3" />
-                                <p className="text-sm font-medium text-gray-500">No messages yet</p>
-                                <p className="text-xs text-gray-400 mt-1">Send an inquiry from the Marketplace</p>
+                                <p className="text-sm font-medium text-text-secondary">No messages yet</p>
+                                <p className="text-xs text-text-tertiary mt-1">Send an inquiry from the Marketplace</p>
                             </div>
                         ) : (
                             <div className="p-2 space-y-1">
@@ -250,27 +250,27 @@ export default function MessagesPage() {
                                         onClick={() => openConversation(conv)}
                                         className={`w-full text-left px-3 py-3 rounded-xl transition-all flex items-center gap-3 ${
                                             selected?.other_company_id === conv.other_company_id
-                                                ? "bg-blue-50 text-blue-900"
+                                                ? "bg-primary/5 text-primary"
                                                 : "hover:bg-gray-50"
                                         }`}
                                     >
                                         {/* Avatar */}
                                         <div className={`h-10 w-10 rounded-full flex items-center justify-center font-bold text-sm shrink-0 ${
-                                            selected?.other_company_id === conv.other_company_id ? "bg-blue-900 text-white" : "bg-gray-200 text-gray-700"
+                                            selected?.other_company_id === conv.other_company_id ? "bg-primary text-primary-foreground" : "bg-gray-200 text-text-secondary"
                                         }`}>
                                             {getInitial(conv.other_company_name)}
                                         </div>
                                         <div className="flex-1 min-w-0">
                                             <div className="flex items-center justify-between">
-                                                <span className={`text-sm font-semibold truncate ${conv.unread_count > 0 ? "text-gray-900" : "text-gray-700"}`}>
+                                                <span className={`text-sm font-semibold truncate ${conv.unread_count > 0 ? "text-gray-900" : "text-text-secondary"}`}>
                                                     {cleanName(conv.other_company_name)}
                                                 </span>
-                                                <span className="text-[10px] text-gray-400 shrink-0 ml-1">{timeAgo(conv.last_message_at)}</span>
+                                                <span className="text-[10px] text-text-tertiary shrink-0 ml-1">{timeAgo(conv.last_message_at)}</span>
                                             </div>
                                             <div className="flex items-center justify-between mt-0.5">
-                                                <p className="text-xs text-gray-500 truncate">{conv.last_message}</p>
+                                                <p className="text-xs text-text-secondary truncate">{conv.last_message}</p>
                                                 {conv.unread_count > 0 && (
-                                                    <span className="h-4 min-w-[16px] px-1 rounded-full bg-blue-600 text-white text-[10px] font-bold flex items-center justify-center shrink-0 ml-1">
+                                                    <span className="h-4 min-w-[16px] px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center shrink-0 ml-1">
                                                         {conv.unread_count}
                                                     </span>
                                                 )}
@@ -288,19 +288,19 @@ export default function MessagesPage() {
                     {!selected ? (
                         <div className="flex-1 flex flex-col items-center justify-center text-center p-8">
                             <MessageSquare className="h-14 w-14 text-gray-200 mb-4" />
-                            <h3 className="text-base font-semibold text-gray-600">Select a conversation</h3>
-                            <p className="text-sm text-gray-400 mt-1">Choose a conversation from the left to start chatting</p>
+                            <h3 className="text-base font-semibold text-text-tertiary">Select a conversation</h3>
+                            <p className="text-sm text-text-tertiary mt-1">Choose a conversation from the left to start chatting</p>
                         </div>
                     ) : (
                         <>
                             {/* Chat header */}
-                            <div className="px-5 py-3.5 border-b border-gray-100 flex items-center gap-3 shrink-0 bg-white">
-                                <div className="h-9 w-9 rounded-full bg-blue-900 text-white flex items-center justify-center font-bold text-sm">
+                            <div className="px-5 py-3.5 border-b border-card-border flex items-center gap-3 shrink-0 bg-white">
+                                <div className="h-9 w-9 rounded-full bg-primary text-primary-foreground flex items-center justify-center font-bold text-sm">
                                     {getInitial(selected.other_company_name)}
                                 </div>
                                 <div>
                                     <div className="font-semibold text-gray-900 text-sm">{cleanName(selected.other_company_name)}</div>
-                                    <div className="text-xs text-gray-400">Company</div>
+                                    <div className="text-xs text-text-tertiary">Company</div>
                                 </div>
                             </div>
 
@@ -313,27 +313,27 @@ export default function MessagesPage() {
                                         return (
                                             <div key={msg.id}>
                                                 {showTime && (
-                                                    <div className="text-center text-[10px] text-gray-400 my-2">{formatTime(msg.created_at)}</div>
+                                                    <div className="text-center text-[10px] text-text-tertiary my-2">{formatTime(msg.created_at)}</div>
                                                 )}
                                                 <div className={`flex ${msg.is_mine ? "justify-end" : "justify-start"}`}>
                                                     <div className={`max-w-[70%] ${msg.is_mine ? "items-end" : "items-start"} flex flex-col`}>
                                                         {!msg.is_mine && (
-                                                            <span className="text-[10px] text-gray-400 mb-0.5 ml-1">{msg.sender_user_name}</span>
+                                                            <span className="text-[10px] text-text-tertiary mb-0.5 ml-1">{msg.sender_user_name}</span>
                                                         )}
                                                         <div className={`px-4 py-2.5 rounded-2xl text-sm leading-relaxed transition-opacity duration-300 ${
                                                             msg.id.startsWith('tmp-') ? "opacity-70" : "opacity-100"
                                                         } ${
                                                             msg.is_mine
-                                                                ? "bg-blue-900 text-white rounded-br-md"
-                                                                : "bg-white text-gray-800 border border-gray-200 rounded-bl-md shadow-sm"
+                                                                ? "bg-primary text-primary-foreground rounded-br-md"
+                                                                : "bg-white text-gray-800 border border-card-border rounded-bl-md shadow-sm"
                                                         }`}>
                                                             {msg.message}
                                                         </div>
                                                         {msg.id.startsWith('tmp-') && (
-                                                            <span className="text-[10px] text-gray-400 mt-1 mr-1 self-end animate-pulse">Sending...</span>
+                                                            <span className="text-[10px] text-text-tertiary mt-1 mr-1 self-end animate-pulse">Sending...</span>
                                                         )}
                                                         {msg.worker_name && (
-                                                            <span className="text-[10px] text-gray-400 mt-0.5 ml-1">re: {msg.worker_name}</span>
+                                                            <span className="text-[10px] text-text-tertiary mt-0.5 ml-1">re: {msg.worker_name}</span>
                                                         )}
                                                     </div>
                                                 </div>
@@ -363,12 +363,12 @@ export default function MessagesPage() {
                                     <button
                                         onClick={sendReply}
                                         disabled={!reply.trim() || sending}
-                                        className="h-8 w-8 rounded-full bg-blue-900 text-white flex items-center justify-center shrink-0 disabled:opacity-40 hover:bg-blue-800 transition-colors"
+                                        className="h-8 w-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center shrink-0 disabled:opacity-40 hover:bg-primary/90 transition-colors"
                                     >
                                         <Send size={14} />
                                     </button>
                                 </div>
-                                <p className="text-[10px] text-gray-400 mt-1.5 text-center">Press Enter to send · Shift+Enter for new line</p>
+                                <p className="text-[10px] text-text-tertiary mt-1.5 text-center">Press Enter to send · Shift+Enter for new line</p>
                             </div>
                         </>
                     )}

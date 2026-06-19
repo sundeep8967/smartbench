@@ -41,6 +41,8 @@ next-env.d.ts
 # Local Env Files
 .env*.local
 .env
+# Supabase
+supabase/.temp/
 
 # Playwright
 /test-results/

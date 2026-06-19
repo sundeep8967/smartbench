@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import React, { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { CalendarDays } from "lucide-react";
@@ -9,18 +9,21 @@ import WorkerAvailabilityCalendar from "@/app/dashboard/settings/worker-availabi
 interface ManageAvailabilityDialogProps {
     employeeId: string;
     employeeName: string;
+    trigger?: React.ReactNode;
 }
 
-export function ManageAvailabilityDialog({ employeeId, employeeName }: ManageAvailabilityDialogProps) {
+export function ManageAvailabilityDialog({ employeeId, employeeName, trigger }: ManageAvailabilityDialogProps) {
     const [isOpen, setIsOpen] = useState(false);
 
     return (
         <Dialog open={isOpen} onOpenChange={setIsOpen}>
             <DialogTrigger asChild>
-                <Button variant="outline" size="sm" className="h-8 font-medium text-blue-700 border-blue-200 hover:bg-blue-50">
-                    <CalendarDays size={14} className="mr-1.5" />
-                    Availability
-                </Button>
+                {trigger ? trigger : (
+                    <Button variant="outline" size="sm" className="h-8 font-medium flex items-center">
+                        <CalendarDays size={14} className="mr-1.5" />
+                        Availability
+                    </Button>
+                )}
             </DialogTrigger>
             <DialogContent className="sm:max-w-[700px] overflow-hidden p-0 bg-white">
                 <DialogHeader className="p-5 border-b bg-gray-50/50">

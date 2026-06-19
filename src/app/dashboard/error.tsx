@@ -18,12 +18,12 @@ export default function DashboardError({
 
     return (
         <div className="flex items-center justify-center min-h-[60vh] p-6">
-            <div className="max-w-md w-full bg-white rounded-xl shadow-sm border border-gray-200 p-8 text-center space-y-4">
+            <div className="max-w-md w-full bg-white rounded-xl shadow-sm border border-card-border p-8 text-center space-y-4">
                 <div className="mx-auto h-12 w-12 bg-orange-50 text-orange-600 rounded-full flex items-center justify-center">
                     <AlertTriangle size={24} />
                 </div>
                 <h2 className="text-xl font-bold text-gray-900">Something went wrong</h2>
-                <p className="text-sm text-gray-500">
+                <p className="text-sm text-text-secondary">
                     There was a problem loading this page. Please try again.
                 </p>
                 <div className="flex gap-3">

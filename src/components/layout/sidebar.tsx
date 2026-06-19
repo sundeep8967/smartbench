@@ -64,6 +64,7 @@ export function Sidebar() {
     const { isOpen, close } = useSidebar();
     const [unreadMessages, setUnreadMessages] = useState(0);
     const [unreadNotifications, setUnreadNotifications] = useState(0);
+    const [pendingLendingBookings, setPendingLendingBookings] = useState(0);
     const [avatarUrl, setAvatarUrl] = useState("");
     const supabase = createClient();
 
@@ -117,6 +118,21 @@ export function Sidebar() {
         };
     }, [supabase]);
 
+    useEffect(() => {
+        async function fetchPendingBookings() {
+            try {
+                const res = await fetch("/api/bookings");
+                const data = await res.json();
+                const bookings: any[] = Array.isArray(data) ? data : [];
+                const count = bookings.filter(b => b.is_lender && b.status === 'Pending').length;
+                setPendingLendingBookings(count);
+            } catch {}
+        }
+        fetchPendingBookings();
+        const interval = setInterval(fetchPendingBookings, 30000);
+        return () => clearInterval(interval);
+    }, []);
+
     return (
         <>
             {/* Mobile overlay */}
@@ -128,15 +144,16 @@ export function Sidebar() {
             )}
 
             <aside
+                style={{ top: 'var(--banner-height, 0px)', height: 'calc(100vh - var(--banner-height, 0px))' }}
                 className={`
-                    w-64 bg-white border-r border-gray-200 h-screen fixed left-0 top-0 flex flex-col z-50
+                    w-64 bg-white border-r border-card-border fixed left-0 flex flex-col z-50
                     transition-transform duration-300 ease-in-out
                     ${isOpen ? "translate-x-0" : "-translate-x-full"}
                     lg:translate-x-0
                 `}
             >
                 {/* Logo */}
-                <div className="h-16 flex items-center px-6 border-b border-gray-100 justify-between">
+                <div className="h-16 flex items-center px-6 border-b border-card-border justify-between">
                     <div className="flex items-center space-x-2.5">
                         <img src="/Logo.png" alt="SmartBench" className="h-8 w-8" />
                         <span className="text-xl font-bold text-gray-900 tracking-tight">SmartBench</span>
@@ -144,7 +161,7 @@ export function Sidebar() {
                     {/* Close button on mobile */}
                     <button
                         onClick={close}
-                        className="text-gray-400 hover:text-gray-600 transition-colors lg:hidden block"
+                        className="text-text-tertiary hover:text-text-tertiary transition-colors lg:hidden block"
                     >
                         <X size={20} />
                     </button>
@@ -169,25 +186,30 @@ export function Sidebar() {
                                     key={item.name}
                                     href={item.href}
                                     prefetch={true}
-                                    className={`group flex items-center px-3 py-2.5 text-sm font-medium rounded-md transition-all duration-200 ${isActive
-                                        ? "bg-blue-900 text-white shadow-sm"
-                                        : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
+                                    className={`group flex items-center w-full px-3 py-2.5 text-sm font-medium rounded-md transition-all duration-200 ${isActive
+                                        ? "bg-primary text-primary-foreground shadow-sm"
+                                        : "text-text-tertiary hover:bg-gray-50 hover:text-gray-900"
                                         }`}
                                 >
                                     <item.icon
                                         size={20}
-                                        className={`mr-3 transition-colors ${isActive ? "text-white" : "text-gray-400 group-hover:text-gray-500"
+                                        className={`mr-3 transition-colors ${isActive ? "text-white" : "text-text-tertiary group-hover:text-text-secondary"
                                             }`}
                                     />
                                     {item.name}
                                     {item.name === "Messages" && unreadMessages > 0 && (
-                                        <span className="ml-auto h-5 min-w-[20px] px-1 rounded-full bg-blue-600 text-white text-[10px] font-bold flex items-center justify-center">
+                                        <span className="ml-auto h-5 min-w-[20px] px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center">
                                             {unreadMessages > 99 ? "99+" : unreadMessages}
                                         </span>
                                     )}
                                     {item.name === "Notifications" && unreadNotifications > 0 && (
                                         <span className="ml-auto h-5 min-w-[20px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">
                                             {unreadNotifications > 99 ? "99+" : unreadNotifications}
+                                        </span>
+                                    )}
+                                    {item.name === "Bookings" && pendingLendingBookings > 0 && (
+                                        <span className="ml-auto h-5 min-w-[20px] px-1 rounded-full bg-orange-500 text-white text-[10px] font-bold flex items-center justify-center">
+                                            {pendingLendingBookings > 99 ? "99+" : pendingLendingBookings}
                                         </span>
                                     )}
                                 </Link>
@@ -209,10 +231,10 @@ export function Sidebar() {
                                     />
                                     <div className="ml-3 overflow-hidden">
                                         <p className="text-sm font-semibold text-gray-900 truncate">{user?.user_metadata?.full_name || 'User'}</p>
-                                        <p className="text-xs text-gray-500 truncate">{user?.email}</p>
+                                        <p className="text-xs text-text-secondary truncate">{user?.email}</p>
                                     </div>
                                 </div>
-                                <MoreVertical size={16} className="text-gray-400 group-hover:text-gray-600" />
+                                <MoreVertical size={16} className="text-text-tertiary group-hover:text-text-tertiary" />
                             </div>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="w-56">

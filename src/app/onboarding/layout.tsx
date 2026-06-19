@@ -39,7 +39,7 @@ export default function OnboardingLayout({ children }: { children: ReactNode }) 
             {/* Bottom Left User Profile */}
             {user && (
                 <div className="fixed bottom-6 left-6 z-50">
-                    <div className="bg-white/80 backdrop-blur-md border border-gray-200 shadow-sm rounded-xl p-3 flex items-center justify-between w-64 hover:bg-white transition-colors duration-200">
+                    <div className="bg-white/80 backdrop-blur-md border border-card-border shadow-sm rounded-xl p-3 flex items-center justify-between w-64 hover:bg-white transition-colors duration-200">
                         <div className="flex items-center min-w-0">
                             <img
                                 src={user?.user_metadata?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(user?.user_metadata?.full_name || user?.email || 'User')}&background=111827&color=fff`}
@@ -50,14 +50,14 @@ export default function OnboardingLayout({ children }: { children: ReactNode }) 
                                 <p className="text-sm font-semibold text-gray-900 truncate">
                                     {user?.user_metadata?.full_name || 'User'}
                                 </p>
-                                <p className="text-xs text-gray-500 truncate">
+                                <p className="text-xs text-text-secondary truncate">
                                     {user?.email}
                                 </p>
                             </div>
                         </div>
                         <button
                             onClick={logout}
-                            className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all ml-2"
+                            className="p-2 text-text-tertiary hover:text-red-600 hover:bg-red-50 rounded-lg transition-all ml-2"
                             title="Sign Out"
                         >
                             <LogOut size={18} />

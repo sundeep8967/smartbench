@@ -170,7 +170,7 @@ export default function NotificationsPage() {
             case 'success': return <CheckCircle2 size={20} className="text-emerald-600" />;
             case 'warning': return <AlertCircle size={20} className="text-amber-600" />;
             case 'error': return <XCircle size={20} className="text-rose-600" />;
-            default: return <Info size={20} className="text-blue-600" />;
+            default: return <Info size={20} className="text-primary" />;
         }
     };
 
@@ -179,30 +179,26 @@ export default function NotificationsPage() {
             case 'success': return "bg-emerald-50 border-emerald-100 shadow-emerald-100/50";
             case 'warning': return "bg-amber-50 border-amber-100 shadow-amber-100/50";
             case 'error': return "bg-rose-50 border-rose-100 shadow-rose-100/50";
-            default: return "bg-blue-50 border-blue-100 shadow-blue-100/50";
+            default: return "bg-primary/5 border-primary/20 shadow-blue-100/50";
         }
     };
 
     return (
-        <div className="max-w-4xl mx-auto py-6 sm:py-10 space-y-8 animate-in fade-in duration-500 px-4 sm:px-0">
-            {/* Header Block */}
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-gray-100 pb-6 mb-8">
-                <div>
-                    <h1 className="text-3xl font-bold text-gray-900 tracking-tight">Notifications</h1>
-                    <p className="text-gray-500 mt-1.5 text-sm">Stay updated on your marketplace activity and alerts.</p>
-                </div>
-                {notifications.some(n => !n.read) && (
-                    <Button onClick={markAllAsRead} variant="outline" className="shrink-0 text-blue-600 border-blue-200 hover:bg-blue-50 font-medium">
+        <div className="w-full space-y-dynamic animate-in fade-in duration-500">
+            {/* Actions Block */}
+            {notifications.some(n => !n.read) && (
+                <div className="flex justify-end mb-6">
+                    <Button onClick={markAllAsRead} variant="outline" className="shrink-0 flex items-center h-9 px-3 font-medium">
                         <CheckCircle2 size={16} className="mr-2" />
-                        Mark all as read
+                        Mark All As Read
                     </Button>
-                )}
-            </div>
+                </div>
+            )}
 
             {loading ? (
                 <div className="flex flex-col gap-4">
                     {[1, 2, 3, 4].map(i => (
-                        <Card key={i} className="p-6 h-28 animate-pulse bg-white border-gray-100 shadow-sm rounded-2xl" />
+                        <Card noPadding key={i} className="p-6 h-28 animate-pulse bg-white border-gray-100 shadow-sm rounded-2xl" />
                     ))}
                 </div>
             ) : notifications.length === 0 ? (
@@ -211,7 +207,7 @@ export default function NotificationsPage() {
                         <BellOff className="h-10 w-10 text-gray-300" />
                     </div>
                     <h3 className="text-xl font-semibold text-gray-900 mb-2">You're all caught up!</h3>
-                    <p className="text-gray-500 max-w-sm">When you get notifications about bookings, messages, or timesheets, they'll show up here.</p>
+                    <p className="text-text-secondary max-w-sm">When you get notifications about bookings, messages, or timesheets, they'll show up here.</p>
                 </div>
             ) : (
                 <div className="space-y-10">
@@ -219,20 +215,21 @@ export default function NotificationsPage() {
                         if (groupNotifications.length === 0) return null;
                         return (
                             <div key={groupName} className="space-y-4">
-                                <h4 className="text-xs font-bold uppercase tracking-wider text-gray-400 ml-2">{groupName}</h4>
+                                <h4 className="text-xs font-bold tracking-wider text-text-tertiary ml-2">{groupName}</h4>
                                 <div className="space-y-3">
                                     {groupNotifications.map((notification) => (
                                         <Card
+                                            noPadding
                                             key={notification.id}
                                             onClick={() => { if (!notification.read) markAsRead(notification.id) }}
                                             className={`group relative overflow-hidden transition-all duration-300 rounded-2xl cursor-pointer border
                                                 ${!notification.read 
-                                                    ? "bg-white shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)] border-blue-100 hover:shadow-[0_8px_30px_-4px_rgba(0,0,0,0.1)]" 
-                                                    : "bg-gray-50/50 border-gray-100 shadow-sm hover:shadow-md hover:bg-white hover:border-gray-200"}`}
+                                                    ? "bg-white shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)] border-primary/20 hover:shadow-[0_8px_30px_-4px_rgba(0,0,0,0.1)]" 
+                                                    : "bg-gray-50/50 border-gray-100 shadow-sm hover:shadow-md hover:bg-white hover:border-card-border"}`}
                                         >
                                             {/* Unread Indicator Line */}
                                             {!notification.read && (
-                                                <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-blue-600 shadow-[0_0_8px_rgba(37,99,235,0.4)]" />
+                                                <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-primary shadow-[0_0_8px_var(--primary-foreground)]" />
                                             )}
 
                                             <div className="p-5 sm:p-6 flex gap-4 sm:gap-6 items-start">
@@ -244,20 +241,20 @@ export default function NotificationsPage() {
                                                 {/* Content */}
                                                 <div className="flex-1 min-w-0">
                                                     <div className="flex justify-between items-start gap-4 mb-1.5">
-                                                        <h3 className={`text-base truncate tracking-tight ${!notification.read ? "font-semibold text-gray-900" : "font-medium text-gray-700"}`}>
+                                                        <h3 className={`text-base truncate tracking-tight ${!notification.read ? "font-semibold text-gray-900" : "font-medium text-text-secondary"}`}>
                                                             {notification.title}
                                                         </h3>
-                                                        <span className="text-[11px] sm:text-xs font-medium text-gray-400 whitespace-nowrap pt-1">
+                                                        <span className="text-[11px] sm:text-xs font-medium text-text-tertiary whitespace-nowrap pt-1">
                                                             {timeAgo(notification.created_at)}
                                                         </span>
                                                     </div>
-                                                    <p className={`text-[13px] sm:text-sm leading-relaxed pr-6 ${!notification.read ? "text-gray-600" : "text-gray-500"}`}>
+                                                    <p className={`text-[13px] sm:text-sm leading-relaxed pr-6 ${!notification.read ? "text-text-tertiary" : "text-text-secondary"}`}>
                                                         {notification.message}
                                                     </p>
 
                                                     {notification.action_url && (
                                                         <div className="mt-4">
-                                                            <Link href={notification.action_url} className="inline-flex items-center text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 px-4 py-2 rounded-lg transition-colors">
+                                                            <Link href={notification.action_url} className="inline-flex items-center text-sm font-semibold text-primary-foreground bg-primary hover:bg-primary/90 px-4 py-2 rounded-lg transition-colors">
                                                                 View Details
                                                                 <ExternalLink size={14} className="ml-2" />
                                                             </Link>
@@ -267,7 +264,7 @@ export default function NotificationsPage() {
                                                 
                                                 {/* Unread Dot Indicator */}
                                                 {!notification.read && (
-                                                    <div className="flex-shrink-0 mt-3 h-2.5 w-2.5 rounded-full bg-blue-600 shadow-[0_0_12px_rgba(37,99,235,0.8)]" />
+                                                    <div className="flex-shrink-0 mt-3 h-2.5 w-2.5 rounded-full bg-primary shadow-[0_0_12px_var(--primary-foreground)]" />
                                                 )}
                                             </div>
                                         </Card>

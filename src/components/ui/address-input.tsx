@@ -118,7 +118,7 @@ export function AddressInput({ value, onChange, placeholder = "Search for an add
                 }}
             >
                 <div className="relative">
-                    {!hideIcon && <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />}
+                    {!hideIcon && <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-text-secondary" />}
                     <Input
                         ref={inputRef}
                         type="text"

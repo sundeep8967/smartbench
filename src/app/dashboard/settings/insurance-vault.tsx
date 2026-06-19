@@ -166,7 +166,7 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                 expiration_date: finalExpirationDate,
                 document_url: publicUrl,
                 is_active: true,
-                is_self_certified_by_lender: true,
+                is_self_certified_by_lender: (selectedType === "Workers_Compensation" && isWcExempt) ? selfCertified : false,
             });
 
             if (error) {
@@ -193,29 +193,25 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
     return (
         <div className="space-y-6">
             {/* Current Policies */}
-            <Card className="shadow-sm border-gray-200">
-                <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
+            <Card className="shadow-sm border-card-border">
+                <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4">
                     <CardTitle className="text-base font-bold text-gray-900">Active Insurance Policies</CardTitle>
-                    <p className="text-sm text-gray-500">Your company's current insurance coverage status.</p>
+                    <p className="text-sm text-text-secondary">Your company's current insurance coverage status.</p>
                 </CardHeader>
                 <CardContent className="p-6">
                     {loading ? (
-                        <p className="text-sm text-gray-400">Loading policies...</p>
+                        <p className="text-sm text-text-tertiary">Loading policies...</p>
                     ) : (
                         <div className="space-y-6">
                             {policies.length === 0 && (
-                                <div className="text-center py-6 bg-blue-50/50 rounded-xl border border-blue-100 mb-2">
+                                <div className="text-center py-6 bg-blue-50/50 rounded-xl border border-primary/20 mb-2">
                                     <Shield className="h-10 w-10 text-blue-300 mx-auto mb-3" />
-                                    <p className="text-sm font-semibold text-blue-900">Compliance Required</p>
-                                    <p className="text-xs text-blue-600 mt-1 max-w-[280px] mx-auto">Upload your policies below. All lender companies must have active General Liability and Workers' Comp.</p>
+                                    <p className="text-sm font-semibold text-primary">Compliance Required</p>
+                                    <p className="text-xs text-primary mt-1 max-w-[280px] mx-auto">Upload your policies below. All lender companies must have active General Liability and Workers' Comp.</p>
 
-                                    <div className="mt-4 pt-4 border-t border-blue-100/50">
-                                        <p className="text-[10px] uppercase tracking-wider font-bold text-blue-400 mb-2">Don't have insurance?</p>
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            className="bg-white text-blue-700 border-blue-200 hover:bg-blue-50 hover:text-blue-800"
-                                            onClick={() => window.open('https://www.nextinsurance.com/', '_blank')}
+                                    <div className="mt-4 pt-4 border-t border-primary/20/50">
+                                        <p className="text-[10px] tracking-wider font-bold text-blue-400 mb-2">Don't have insurance?</p>
+                                        <Button variant="outline" size="sm" className="bg-white text-primary border-primary/20 hover:/5 hover:text-primary" onClick={() => window.open('https://www.nextinsurance.com/', '_blank')}
                                         >
                                             Get Instant Coverage
                                         </Button>
@@ -229,15 +225,15 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                                     const status = policy ? getPolicyStatus(policy.expiration_date) : null;
                                     const StatusIcon = status?.icon;
                                     return (
-                                        <div key={ptype.value} className="flex items-center justify-between p-4 rounded-lg border border-gray-200 bg-gray-50/30">
+                                        <div key={ptype.value} className="flex items-center justify-between p-4 rounded-lg border border-card-border bg-gray-50/30">
                                             <div className="flex items-center gap-3">
-                                                <div className={`h-10 w-10 rounded-lg flex items-center justify-center ${policy ? "bg-blue-100" : "bg-gray-100"}`}>
-                                                    <Shield className={`h-5 w-5 ${policy ? "text-blue-600" : "text-gray-400"}`} />
+                                                <div className={`h-10 w-10 rounded-lg flex items-center justify-center ${policy ? "bg-primary/10" : "bg-gray-100"}`}>
+                                                    <Shield className={`h-5 w-5 ${policy ? "text-primary" : "text-text-tertiary"}`} />
                                                 </div>
                                                 <div>
                                                     <p className="text-sm font-semibold text-gray-900">{ptype.label}</p>
                                                     {policy ? (
-                                                        <p className="text-xs text-gray-500">
+                                                        <p className="text-xs text-text-secondary">
                                                             Expires: {new Date(policy.expiration_date).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}
                                                         </p>
                                                     ) : (
@@ -251,7 +247,7 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                                                     {status.label}
                                                 </Badge>
                                             ) : (
-                                                <Badge className="bg-gray-100 text-gray-500 border border-gray-200">Missing</Badge>
+                                                <Badge className="bg-gray-100 text-text-secondary border border-card-border">Missing</Badge>
                                             )}
                                         </div>
                                     );
@@ -263,10 +259,10 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
             </Card>
 
             {/* Upload New Policy */}
-            <Card className="shadow-sm border-gray-200">
-                <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
+            <Card className="shadow-sm border-card-border">
+                <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4">
                     <CardTitle className="text-base font-bold text-gray-900">Upload / Renew Policy</CardTitle>
-                    <p className="text-sm text-gray-500">Add a new insurance policy or renew an existing one. The previous active policy will be deactivated.</p>
+                    <p className="text-sm text-text-secondary">Add a new insurance policy or renew an existing one. The previous active policy will be deactivated.</p>
                 </CardHeader>
                 <CardContent className="p-6">
                     <form onSubmit={handleUpload} className="space-y-5">
@@ -276,7 +272,7 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                                 <select
                                     value={selectedType}
                                     onChange={e => setSelectedType(e.target.value)}
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm bg-white"
+                                    className="w-full px-3 py-2 border border-table-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary text-sm bg-white"
                                 >
                                     {POLICY_TYPES.map(t => (
                                         <option key={t.value} value={t.value}>{t.label}</option>
@@ -285,7 +281,7 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                             </div>
                             
                             {selectedType === "Workers_Compensation" && (
-                                <div className="space-y-2 col-span-1 md:col-span-2 bg-blue-50 p-4 rounded-md border border-blue-100 flex items-start gap-3 mt-2">
+                                <div className="space-y-2 col-span-1 md:col-span-2 bg-primary/5 p-4 rounded-md border border-primary/20 flex items-start gap-3 mt-2">
                                     <Checkbox
                                         id="wc-exempt"
                                         checked={isWcExempt}
@@ -293,10 +289,10 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                                         className="mt-1"
                                     />
                                     <div className="space-y-1">
-                                        <Label htmlFor="wc-exempt" className="text-sm font-semibold text-blue-900 cursor-pointer">
+                                        <Label htmlFor="wc-exempt" className="text-sm font-semibold text-primary cursor-pointer">
                                             I am exempt from Workers' Compensation requirements in my state.
                                         </Label>
-                                        <p className="text-xs text-blue-700">
+                                        <p className="text-xs text-primary">
                                             By checking this box, you self-attest that your company meets the legal criteria to operate without Workers' Compensation insurance in your jurisdiction.
                                         </p>
                                     </div>
@@ -321,13 +317,9 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                             <div className="space-y-2">
                                 <Label>Insurance Policy Document (PDF)</Label>
                                 <div className="flex items-center gap-3">
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        className="border-dashed border-gray-300 hover:border-blue-400 hover:bg-blue-50/50"
-                                        onClick={() => document.getElementById('policy-file-input')?.click()}
+                                    <Button type="button" variant="outline" className="border-dashed border-table-border hover:border-primary hover:bg-blue-50/50" onClick={() => document.getElementById('policy-file-input')?.click()}
                                     >
-                                        <Upload className="h-4 w-4 mr-2 text-gray-400" />
+                                        <Upload className="h-4 w-4 mr-2 text-text-tertiary" />
                                         {selectedFile ? "Change File" : "Choose PDF"}
                                     </Button>
                                     <input
@@ -338,15 +330,15 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                                         onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
                                     />
                                     {selectedFile && (
-                                        <div className="flex items-center gap-2 bg-blue-50 px-2 py-1 rounded border border-blue-100 animate-in fade-in slide-in-from-left-2">
-                                            <CheckCircle className="h-3 w-3 text-blue-500" />
-                                            <span className="text-xs font-medium text-blue-700 max-w-[200px] truncate">
+                                        <div className="flex items-center gap-2 bg-primary/5 px-2 py-1 rounded border border-primary/20 animate-in fade-in slide-in-from-left-2">
+                                            <CheckCircle className="h-3 w-3 text-primary" />
+                                            <span className="text-xs font-medium text-primary max-w-[200px] truncate">
                                                 {selectedFile.name}
                                             </span>
                                         </div>
                                     )}
                                 </div>
-                                <p className="text-[10px] text-gray-400">Max size 10MB. Only PDF files are supported.</p>
+                                <p className="text-[10px] text-text-tertiary">Max size 10MB. Only PDF files are supported.</p>
                             </div>
                         )}
 
@@ -373,11 +365,7 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                             </div>
                         </div>
 
-                        <Button
-                            type="submit"
-                            className="bg-blue-900 hover:bg-blue-800 text-white flex items-center gap-2"
-                            disabled={saving || !selfCertified || (!isWcExempt && (!expirationDate || !selectedFile)) || !companyId}
-                        >
+                        <Button type="submit" className=" flex items-center gap-2" disabled={saving || !selfCertified || (!isWcExempt && (!expirationDate || !selectedFile)) || !companyId} >
                             <Upload className="h-4 w-4" />
                             {saving ? "Processing..." : (isWcExempt ? "Certify Exemption" : "Upload Policy")}
                         </Button>
