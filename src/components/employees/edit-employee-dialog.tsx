@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, PenSquare } from "lucide-react";
+import { Loader2, PenSquare, X, Save } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 
 interface EditEmployeeDialogProps {
@@ -158,14 +158,14 @@ export function EditEmployeeDialog({ employeeId, employeeName, trade, currentRat
 
                     <DialogFooter>
                         <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-                            Cancel
+                            <X className="mr-2 h-4 w-4" /> Cancel
                         </Button>
                         <Button
                             type="submit"
                             disabled={loading || !hourlyRate}
                             className="bg-primary hover:bg-primary/90 text-primary-foreground"
                         >
-                            {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
                             Save Changes
                         </Button>
                     </DialogFooter>

@@ -3,7 +3,7 @@
 import React, { useState, cloneElement, isValidElement } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Trash2 } from "lucide-react";
+import { Trash2, X } from "lucide-react";
 import {
     Dialog,
     DialogContent,
@@ -71,13 +71,13 @@ export function DeleteProjectButton({ projectId, trigger }: { projectId: string,
                     </DialogDescription>
                 </DialogHeader>
                 <DialogFooter>
-                    <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+                    <Button variant="outline" onClick={() => setOpen(false)}><X className="mr-2 h-4 w-4" /> Cancel</Button>
                     <Button
                         onClick={handleDelete}
                         className="bg-red-600 hover:bg-red-700"
                         disabled={loading}
                     >
-                        {loading ? "Deleting..." : "Delete Project"}
+                        {loading ? <><Trash2 className="mr-2 h-4 w-4" /> Deleting...</> : <><Trash2 className="mr-2 h-4 w-4" /> Delete Project</>}
                     </Button>
                 </DialogFooter>
             </DialogContent>

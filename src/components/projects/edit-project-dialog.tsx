@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/components/ui/use-toast";
-import { Pencil } from "lucide-react";
+import { Pencil, X, Save } from "lucide-react";
 import { AddressInput } from "@/components/ui/address-input";
 import { LocationPickerMap } from "@/components/ui/location-picker-map";
 import { updateProjectAction } from "@/app/dashboard/projects/actions";
@@ -282,9 +282,9 @@ export function EditProjectDialog({ project, trigger }: { project: Project, trig
                     )}
 
                     <DialogFooter>
-                        <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+                        <Button type="button" variant="outline" onClick={() => setOpen(false)}><X className="mr-2 h-4 w-4" /> Cancel</Button>
                         <Button type="submit" disabled={loading || (isPinMoved && !isPinConfirmed)}>
-                            {loading ? "Saving..." : "Save Changes"}
+                            {loading ? <><Save className="mr-2 h-4 w-4" /> Saving...</> : <><Save className="mr-2 h-4 w-4" /> Save Changes</>}
                         </Button>
                     </DialogFooter>
                 </form>

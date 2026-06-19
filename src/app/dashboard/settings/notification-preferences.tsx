@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/use-toast";
-import { Bell, Mail, MessageSquare, Smartphone } from "lucide-react";
+import { Bell, Mail, MessageSquare, Smartphone, Save, Loader2 } from "lucide-react";
 
 interface NotificationPrefs {
     sms_enabled: boolean;
@@ -135,7 +135,7 @@ export function NotificationPreferencesForm({ initialData }: { initialData?: Par
 
             <div className="flex justify-end">
                 <Button type="submit" className="bg-primary hover:bg-primary/90 text-primary-foreground" disabled={saving}>
-                    {saving ? "Saving..." : "Save Preferences"}
+                    {saving ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : <><Save className="mr-2 h-4 w-4" /> Save Preferences</>}
                 </Button>
             </div>
         </form>

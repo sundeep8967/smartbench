@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/use-toast";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { X, Plus, Camera, User } from "lucide-react";
+import { X, Plus, Camera, User, Save, Loader2 } from "lucide-react";
 
 const TRADES = [
     "Carpentry", "Electrical", "Plumbing", "HVAC", "Masonry", "Painting",
@@ -351,7 +351,7 @@ export function WorkerSkillsForm({ initialData }: { initialData?: WorkerProfile 
 
             <div className="flex justify-end">
                 <Button type="submit" className="bg-primary hover:bg-primary/90 text-primary-foreground" disabled={loading || !trade}>
-                    {loading ? "Saving..." : "Save Profile"}
+                    {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : <><Save className="mr-2 h-4 w-4" /> Save Profile</>}
                 </Button>
             </div>
         </form>

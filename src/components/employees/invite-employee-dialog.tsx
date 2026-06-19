@@ -20,7 +20,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { UserPlus, Mail, Loader2 } from 'lucide-react';
+import { UserPlus, Mail, Loader2, Send, X } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 
 export function InviteEmployeeDialog({ onInviteSent }: { onInviteSent?: () => void }) {
@@ -142,8 +142,9 @@ export function InviteEmployeeDialog({ onInviteSent }: { onInviteSent?: () => vo
                         </div>
                     </div>
                     <DialogFooter>
+                        <Button type="button" variant="outline" onClick={() => setOpen(false)}><X className="mr-2 h-4 w-4" /> Cancel</Button>
                         <Button type="submit" disabled={loading}>
-                            {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
                             Send Invitation
                         </Button>
                     </DialogFooter>

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, cloneElement, isValidElement } from "react";
-import { Loader2, Trash2 } from "lucide-react";
+import { Loader2, Trash2, X } from "lucide-react";
 import { useSWRConfig } from "swr";
 import { useToast } from "@/components/ui/use-toast";
 import { deleteInviteAction } from "@/app/dashboard/employees/actions";
@@ -85,10 +85,10 @@ export function DeleteInviteButton({ inviteId, email, trigger }: DeleteInviteBut
                 </DialogHeader>
                 <DialogFooter className="mt-4 flex gap-2 sm:justify-end">
                     <Button variant="outline" onClick={(e) => { e.stopPropagation(); setIsOpen(false); }} disabled={isDeleting}>
-                        Keep Invite
+                        <X className="mr-2 h-4 w-4" /> Keep Invite
                     </Button>
                     <Button variant="destructive" className="text-white" onClick={(e) => { e.stopPropagation(); handleDelete(); }} disabled={isDeleting}>
-                        {isDeleting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Cancelling...</> : "Yes, Cancel Invite"}
+                        {isDeleting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Cancelling...</> : <><Trash2 className="mr-2 h-4 w-4" /> Yes, Cancel Invite</>}
                     </Button>
                 </DialogFooter>
             </DialogContent>

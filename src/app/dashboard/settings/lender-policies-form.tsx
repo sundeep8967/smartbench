@@ -9,7 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/components/ui/use-toast";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, Save, Loader2 } from "lucide-react";
 
 interface PolicyData {
     break_policy_type: string;
@@ -287,7 +287,7 @@ export function LenderPoliciesForm({ initialData, companyId }: LenderPoliciesFor
 
             <div className="flex justify-end">
                 <Button type="submit" className="bg-primary hover:bg-primary/90 text-primary-foreground" disabled={saving || !selfAttested}>
-                    {saving ? "Saving..." : "Save Policies"}
+                    {saving ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : <><Save className="mr-2 h-4 w-4" /> Save Policies</>}
                 </Button>
             </div>
         </form>

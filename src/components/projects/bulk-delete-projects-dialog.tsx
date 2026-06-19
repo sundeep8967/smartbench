@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Trash2 } from "lucide-react";
+import { Trash2, X } from "lucide-react";
 import {
     Dialog,
     DialogContent,
@@ -49,13 +49,13 @@ export function BulkDeleteProjectsDialog({
                     </DialogDescription>
                 </DialogHeader>
                 <DialogFooter>
-                    <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+                    <Button variant="outline" onClick={() => setOpen(false)}><X className="mr-2 h-4 w-4" /> Cancel</Button>
                     <Button
                         onClick={handleConfirm}
                         className="bg-red-600 hover:bg-red-700 text-white"
                         disabled={isDeleting}
                     >
-                        {isDeleting ? "Deleting..." : `Delete ${selectedCount} Projects`}
+                        {isDeleting ? <><Trash2 className="mr-2 h-4 w-4" /> Deleting...</> : <><Trash2 className="mr-2 h-4 w-4" /> Delete {selectedCount} Projects</>}
                     </Button>
                 </DialogFooter>
             </DialogContent>

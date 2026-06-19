@@ -20,7 +20,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { UserPlus, Mail, Loader2, Plus, Minus, Users, Trash2 } from 'lucide-react';
+import { UserPlus, Mail, Loader2, Plus, Minus, Users, Trash2, X, Send } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 
 interface InviteRow {
@@ -219,10 +219,10 @@ export function BulkInviteEmployeeDialog({ onInvitesSent }: { onInvitesSent?: ()
 
                     <DialogFooter className="pt-4 border-t mt-auto">
                         <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
-                            Cancel
+                            <X className="mr-2 h-4 w-4" /> Cancel
                         </Button>
                         <Button type="submit" disabled={loading} className="bg-primary hover:bg-primary/90 text-primary-foreground">
-                            {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
                             Send {invites.filter(i => i.email && i.firstName).length || 1} Invitations
                         </Button>
                     </DialogFooter>

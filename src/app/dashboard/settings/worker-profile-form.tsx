@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/components/ui/use-toast";
 import { updateWorkerProfileAction } from "./actions";
-import { MapPin, Clock } from "lucide-react";
+import { MapPin, Clock, Save, Loader2 } from "lucide-react";
 import { LocationPickerMap } from "@/components/ui/location-picker-map";
 import { WorkerProfile } from "@/types";
 import { AddressInput } from "@/components/ui/address-input";
@@ -252,7 +252,7 @@ export function WorkerProfileForm({ initialData }: { initialData?: ExtendedWorke
 
                     <div className="flex justify-end pt-4">
                         <Button type="submit" className="bg-primary hover:bg-primary/90 text-primary-foreground" disabled={loading || (formData.lat !== undefined && !isPinConfirmed)}>
-                            {loading ? "Saving..." : "Save Preferences"}
+                            {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : <><Save className="mr-2 h-4 w-4" /> Save Preferences</>}
                         </Button>
                     </div>
                 </form>
