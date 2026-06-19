@@ -170,7 +170,7 @@ export function WorkerSkillsForm({ initialData }: { initialData?: WorkerProfile 
         <form onSubmit={handleSubmit} className="space-y-6">
             {/* Photo */}
             <Card className="shadow-sm border-gray-200">
-                <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
+                <CardHeader className="border-b border-gray-200 bg-gray-50/50 pb-4">
                     <CardTitle className="text-base font-bold text-gray-900">Profile Photo</CardTitle>
                 </CardHeader>
                 <CardContent className="p-6">
@@ -205,7 +205,7 @@ export function WorkerSkillsForm({ initialData }: { initialData?: WorkerProfile 
 
             {/* Trade & Skills */}
             <Card className="shadow-sm border-gray-200">
-                <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
+                <CardHeader className="border-b border-gray-200 bg-gray-50/50 pb-4">
                     <CardTitle className="text-base font-bold text-gray-900">Trade & Skills</CardTitle>
                     <p className="text-sm text-gray-500">Select your primary trade and the skills you are proficient in.</p>
                 </CardHeader>
@@ -266,7 +266,7 @@ export function WorkerSkillsForm({ initialData }: { initialData?: WorkerProfile 
 
             {/* Tools & Equipment */}
             <Card className="shadow-sm border-gray-200">
-                <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
+                <CardHeader className="border-b border-gray-200 bg-gray-50/50 pb-4">
                     <CardTitle className="text-base font-bold text-gray-900">Tools & Equipment</CardTitle>
                 </CardHeader>
                 <CardContent className="p-6">
@@ -283,7 +283,7 @@ export function WorkerSkillsForm({ initialData }: { initialData?: WorkerProfile 
 
             {/* Languages */}
             <Card className="shadow-sm border-gray-200">
-                <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
+                <CardHeader className="border-b border-gray-200 bg-gray-50/50 pb-4">
                     <CardTitle className="text-base font-bold text-gray-900">Languages</CardTitle>
                 </CardHeader>
                 <CardContent className="p-6 space-y-3">
@@ -323,7 +323,7 @@ export function WorkerSkillsForm({ initialData }: { initialData?: WorkerProfile 
 
             {/* Certifications */}
             <Card className="shadow-sm border-gray-200">
-                <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
+                <CardHeader className="border-b border-gray-200 bg-gray-50/50 pb-4">
                     <CardTitle className="text-base font-bold text-gray-900">Certifications</CardTitle>
                 </CardHeader>
                 <CardContent className="p-6 space-y-3">

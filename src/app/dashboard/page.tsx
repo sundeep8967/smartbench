@@ -272,7 +272,7 @@ export default async function DashboardPage() {
             </div>
 
             <Card noPadding={true} className="shadow-sm border-gray-200">
-                <div className="p-dynamic border-b border-gray-100 flex items-center justify-between">
+                <div className="p-dynamic border-b border-gray-200 flex items-center justify-between">
                     <h3 className="font-semibold text-gray-900">Recent Bookings</h3>
                     <Link href="/dashboard/bookings" className="text-sm text-primary hover:text-primary font-medium">
                         View All
@@ -289,7 +289,7 @@ export default async function DashboardPage() {
                                 <th className="px-dynamic py-3 text-right">Action</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-gray-100">
+                        <tbody className="divide-y divide-gray-300">
                             {recentBookings.length === 0 ? (
                                 <tr>
                                     <td colSpan={5} className="px-6 py-10 text-center text-gray-400">

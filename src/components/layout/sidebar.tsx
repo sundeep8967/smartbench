@@ -152,7 +152,7 @@ export function Sidebar() {
                 `}
             >
                 {/* Logo */}
-                <div className="h-16 flex items-center px-6 border-b border-gray-100 justify-between">
+                <div className="h-16 flex items-center px-6 border-b border-gray-200 justify-between">
                     <div className="flex items-center space-x-2.5">
                         <img src="/Logo.png" alt="SmartBench" className="h-8 w-8" />
                         <span className="text-xl font-bold text-gray-900 tracking-tight">SmartBench</span>

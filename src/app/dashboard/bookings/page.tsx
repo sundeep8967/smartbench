@@ -42,7 +42,7 @@ function CancelDialog({
     return (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
             <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md">
-                <div className="p-6 border-b border-gray-100">
+                <div className="p-6 border-b border-gray-200">
                     <div className="flex items-center gap-3 mb-1">
                         <div className="w-10 h-10 bg-red-100 rounded-full flex items-center justify-center">
                             <AlertTriangle size={18} className="text-red-600" />
@@ -529,31 +529,31 @@ export default function BookingsPage() {
                 </div>
             ) : (
                 /* Table View */
-                <Card className="shadow-sm border border-gray-200 overflow-hidden rounded-lg">
+                <Card noPadding={true} className="shadow-sm border border-gray-200 overflow-hidden rounded-lg">
                     <div className="overflow-x-auto">
                         <table className="w-full text-sm text-left">
-                            <thead className="bg-gray-50/50 border-b border-gray-200">
+                            <thead className="bg-gray-50 border-b border-gray-300 text-xs uppercase font-semibold text-gray-500">
                                 <tr>
-                                    <th className="px-dynamic py-3 font-medium text-gray-500 text-xs uppercase tracking-wider">Booking ID</th>
-                                    <th className="px-dynamic py-3 font-medium text-gray-500 text-xs uppercase tracking-wider">Worker</th>
-                                    <th className="px-dynamic py-3 font-medium text-gray-500 text-xs uppercase tracking-wider">Project</th>
-                                    <th className="px-dynamic py-3 font-medium text-gray-500 text-xs uppercase tracking-wider hidden md:table-cell">Schedule</th>
-                                    <th className="px-dynamic py-3 font-medium text-gray-500 text-xs uppercase tracking-wider hidden lg:table-cell">Total</th>
-                                    <th className="px-dynamic py-3 font-medium text-gray-500 text-xs uppercase tracking-wider">Status</th>
+                                    <th className="px-dynamic py-3">Booking ID</th>
+                                    <th className="px-dynamic py-3">Worker</th>
+                                    <th className="px-dynamic py-3">Project</th>
+                                    <th className="px-dynamic py-3 hidden md:table-cell">Schedule</th>
+                                    <th className="px-dynamic py-3 hidden lg:table-cell">Total</th>
+                                    <th className="px-dynamic py-3">Status</th>
                                     <th className="px-dynamic py-3 w-10" />
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-gray-100 bg-white">
+                            <tbody className="divide-y divide-gray-300 bg-white">
                                 {loading ? (
                                     <tr><td colSpan={7} className="px-6 py-12 text-center text-gray-500">Loading...</td></tr>
                                 ) : currentBookings.length === 0 ? (
                                     <tr><td colSpan={7} className="px-6 py-12 text-center text-gray-500">{bookings.length === 0 ? "No bookings found." : "No matches."}</td></tr>
                                 ) : currentBookings.map((booking) => (
                                     <tr key={booking.id} className="hover:bg-gray-50 transition-colors">
-                                        <td className="px-dynamic py-4">
+                                        <td className="px-dynamic py-3">
                                             <span className="font-medium text-primary">#{booking.id.slice(0, 8)}</span>
                                         </td>
-                                        <td className="px-dynamic py-4">
+                                        <td className="px-dynamic py-3">
                                             <div className="flex items-center gap-3">
                                                 <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-xs shrink-0">
                                                     {booking.worker?.full_name?.charAt(0) || "W"}
@@ -564,22 +564,22 @@ export default function BookingsPage() {
                                                 </div>
                                             </div>
                                         </td>
-                                        <td className="px-dynamic py-4">
+                                        <td className="px-dynamic py-3">
                                             <p className="font-medium text-gray-900">{booking.project?.name || "Untitled"}</p>
                                             <p className="text-xs text-gray-400 truncate max-w-[200px]">{booking.project?.address || ""}</p>
                                         </td>
-                                        <td className="px-6 py-4 hidden md:table-cell">
+                                        <td className="px-6 py-3 hidden md:table-cell">
                                             <p className="font-medium text-gray-900">{new Date(booking.start_date).toLocaleDateString()} - {new Date(booking.end_date).toLocaleDateString()}</p>
                                         </td>
-                                        <td className="px-6 py-4 hidden lg:table-cell">
+                                        <td className="px-6 py-3 hidden lg:table-cell">
                                             <span className="font-bold text-gray-900">${(booking.total_amount / 100).toFixed(2)}</span>
                                         </td>
-                                        <td className="px-dynamic py-4">
+                                        <td className="px-dynamic py-3">
                                             <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${statusBadgeClass(booking.status)}`}>
                                                 {booking.status}
                                             </span>
                                         </td>
-                                        <td className="px-dynamic py-4">
+                                        <td className="px-dynamic py-3">
                                             {booking.status === "Active" && (
                                                 <button
                                                     onClick={() => setEndBookingTarget(booking)}

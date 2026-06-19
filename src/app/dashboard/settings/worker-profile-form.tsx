@@ -65,7 +65,7 @@ export function WorkerProfileForm({ initialData }: { initialData?: ExtendedWorke
 
     return (
         <Card className="shadow-sm border-gray-200">
-            <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
+            <CardHeader className="border-b border-gray-200 bg-gray-50/50 pb-4">
                 <CardTitle className="text-base font-bold text-gray-900">Work Preferences</CardTitle>
                 <p className="text-sm text-gray-500">Set your travel distance and working hour constraints for marketplace matching.</p>
             </CardHeader>

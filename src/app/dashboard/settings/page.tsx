@@ -224,7 +224,7 @@ export default function SettingsPage() {
                 <div className="grid gap-dynamic lg:grid-cols-3">
                     <div className="lg:col-span-2 space-y-dynamic">
                         <Card className="shadow-sm border-gray-200">
-                            <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
+                            <CardHeader className="border-b border-gray-200 bg-gray-50/50 pb-4">
                                 <CardTitle className="text-base font-bold text-gray-900">Company Identity</CardTitle>
                                 <p className="text-sm text-gray-500">Update your company details and public information.</p>
                             </CardHeader>
@@ -289,7 +289,7 @@ export default function SettingsPage() {
                     {/* Payout Sidebar */}
                     <div className="space-y-dynamic">
                         <Card className="shadow-sm border-gray-200">
-                            <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
+                            <CardHeader className="border-b border-gray-200 bg-gray-50/50 pb-4">
                                 <CardTitle className="text-base font-bold text-gray-900">Payout Method</CardTitle>
                             </CardHeader>
                             <CardContent className="p-6">
@@ -392,7 +392,7 @@ export default function SettingsPage() {
             {/* ─── Banking & Payouts Tab ─── */}
             {activeTab === "Banking & Payouts" && (
                 <Card className="shadow-sm border-gray-200">
-                    <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
+                    <CardHeader className="border-b border-gray-200 bg-gray-50/50 pb-4">
                         <CardTitle className="text-base font-bold text-gray-900">Banking & Payouts</CardTitle>
                         <p className="text-sm text-gray-500">Manage your Stripe Connect account to receive employee lending payouts.</p>
                     </CardHeader>
@@ -480,7 +480,7 @@ export default function SettingsPage() {
             {/* ─── Team Members Tab ─── */}
             {activeTab === "Team Members" && (
                 <Card className="shadow-sm border-gray-200">
-                    <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
+                    <CardHeader className="border-b border-gray-200 bg-gray-50/50 pb-4">
                         <div className="flex items-center justify-between">
                             <div>
                                 <CardTitle className="text-base font-bold text-gray-900">Team Members</CardTitle>
@@ -496,7 +496,7 @@ export default function SettingsPage() {
                                 <p className="text-sm text-gray-500">No team members yet. Invite employees from the Employees page.</p>
                             </div>
                         ) : (
-                            <div className="divide-y divide-gray-100">
+                            <div className="divide-y divide-gray-300">
                                 {teamMembers.map((member: any) => {
                                     const user = Array.isArray(member.users) ? member.users[0] : member.users;
                                     const roles: string[] = Array.isArray(member.roles) ? member.roles : [];

@@ -65,7 +65,7 @@ export function NotificationPreferencesForm({ initialData }: { initialData?: Par
         <form onSubmit={handleSave} className="space-y-6">
             {/* Notification Channels */}
             <Card className="shadow-sm border-gray-200">
-                <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
+                <CardHeader className="border-b border-gray-200 bg-gray-50/50 pb-4">
                     <CardTitle className="text-base font-bold text-gray-900">Notification Channels</CardTitle>
                     <p className="text-sm text-gray-500">Choose how you want to be notified about activity on SmartBench.</p>
                 </CardHeader>
@@ -101,7 +101,7 @@ export function NotificationPreferencesForm({ initialData }: { initialData?: Par
 
             {/* Quiet Hours */}
             <Card className="shadow-sm border-gray-200">
-                <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
+                <CardHeader className="border-b border-gray-200 bg-gray-50/50 pb-4">
                     <CardTitle className="text-base font-bold text-gray-900 flex items-center gap-2">
                         <Bell className="h-4 w-4 text-gray-600" />
                         Quiet Hours

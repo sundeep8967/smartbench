@@ -22,7 +22,7 @@ export function DisputeManagement() {
 
     return (
         <Card className="shadow-sm border-gray-100">
-            <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-red-50/50">
+            <div className="px-6 py-4 border-b border-gray-200 flex justify-between items-center bg-red-50/50">
                 <div className="flex items-center gap-2 text-red-700">
                     <Scale size={20} />
                     <h2 className="font-bold text-lg">Active Disputes</h2>
@@ -33,7 +33,7 @@ export function DisputeManagement() {
             </div>
             <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm whitespace-nowrap">
-                    <thead className="bg-gray-50/50 border-b border-gray-100 text-xs uppercase font-semibold text-gray-500">
+                    <thead className="bg-gray-50/50 border-b border-gray-200 text-xs uppercase font-semibold text-gray-500">
                         <tr>
                             <th className="px-6 py-3">Dispute ID</th>
                             <th className="px-6 py-3">Date</th>

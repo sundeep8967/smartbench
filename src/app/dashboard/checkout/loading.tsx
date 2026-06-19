@@ -68,7 +68,7 @@ export default function CheckoutLoading() {
 
                             <div className="space-y-4">
                                 {[1, 2].map((i) => (
-                                    <div key={i} className="flex justify-between pb-4 border-b border-gray-100">
+                                    <div key={i} className="flex justify-between pb-4 border-b border-gray-200">
                                         <div className="space-y-2">
                                             <Skeleton className="h-4 w-24" />
                                             <Skeleton className="h-3 w-16" />

@@ -562,10 +562,10 @@ export default function EmployeesPage() {
                     )}
                 </div>
             ) : (
-                <Card noPadding={true} className="border border-gray-200 shadow-sm overflow-hidden">
+                <Card noPadding={true} className="border border-gray-100 shadow-sm overflow-hidden">
                     <div className="overflow-x-auto">
                         <table className="w-full text-left text-sm">
-                            <thead className="bg-gray-50 border-b border-gray-300 text-xs uppercase font-semibold text-gray-500">
+                            <thead className="bg-gray-50 border-b border-gray-200 text-xs uppercase font-semibold text-gray-500">
                                 <tr>
                                     <th className="px-dynamic py-3 w-10 text-center">
                                         {filteredEmployees.length > 0 && (

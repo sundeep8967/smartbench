@@ -167,7 +167,7 @@ export default function SuperAdminPage() {
                         {/* Recent Bookings */}
                         <Card className="shadow-sm border-gray-100">
                             <CardContent className="p-0">
-                                <div className="px-6 py-4 border-b border-gray-100">
+                                <div className="px-6 py-4 border-b border-gray-200">
                                     <h2 className="font-bold text-gray-900">Recent Bookings</h2>
                                 </div>
                                 <div className="divide-y divide-gray-50">
@@ -200,7 +200,7 @@ export default function SuperAdminPage() {
                         {/* Recent Users */}
                         <Card className="shadow-sm border-gray-100">
                             <CardContent className="p-0">
-                                <div className="px-6 py-4 border-b border-gray-100">
+                                <div className="px-6 py-4 border-b border-gray-200">
                                     <h2 className="font-bold text-gray-900">Recent Sign-Ups</h2>
                                 </div>
                                 <div className="divide-y divide-gray-50">

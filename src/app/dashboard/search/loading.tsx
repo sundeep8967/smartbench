@@ -7,7 +7,7 @@ export default function SearchLoading() {
             {/* Left Sidebar (Search Params + Results) */}
             <div className="w-full md:w-1/3 min-w-[320px] lg:w-2/5 xl:w-[450px] bg-white border-r border-gray-200 flex flex-col h-full shadow-sm z-10">
                 {/* Search Header */}
-                <div className="p-4 border-b border-gray-100 shrink-0 bg-white">
+                <div className="p-4 border-b border-gray-200 shrink-0 bg-white">
                     <div className="mb-4 flex items-center justify-between">
                         <Skeleton className="h-7 w-40" />
                         <Skeleton className="h-8 w-24 rounded-full" />

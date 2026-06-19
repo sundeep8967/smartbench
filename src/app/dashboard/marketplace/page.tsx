@@ -562,7 +562,7 @@ export default function MarketplacePage() {
                 <div className="fixed inset-0 z-50 flex justify-end">
                     <div className="flex-1 bg-transparent" onClick={() => setIsFilterOpen(false)} />
                     <div className="w-full max-w-sm bg-white shadow-2xl flex flex-col h-full animate-in slide-in-from-right duration-200 border-l border-gray-200">
-                        <div className="flex items-center justify-between p-dynamic border-b border-gray-100 bg-white shrink-0">
+                        <div className="flex items-center justify-between p-dynamic border-b border-gray-200 bg-white shrink-0">
                             <h3 className="font-bold text-gray-900 flex items-center gap-2">
                                 <Filter size={16} /> Filters
                             </h3>
@@ -1048,7 +1048,7 @@ export default function MarketplacePage() {
                             <Card noPadding={true} className="border-gray-200 shadow-sm overflow-hidden mt-[21px]">
                                 <div className="overflow-x-auto">
                                     <table className="w-full text-left text-sm">
-                                        <thead className="bg-gray-50 border-b border-gray-300 text-xs uppercase text-gray-500 font-semibold">
+                                        <thead className="bg-gray-50 border-b border-gray-200 text-xs uppercase text-gray-500 font-semibold">
                                             <tr>
                                                 <th className="px-dynamic py-3">Professional</th>
                                                 <th className="px-dynamic py-3">Primary Role</th>
@@ -1412,7 +1412,7 @@ function WorkerDrawer({ worker, isFav, isInCart, onClose, onFavorite, onDm, onAd
             <div className="flex-1 bg-black/40 backdrop-blur-sm" onClick={onClose} />
             <div className="w-full max-w-sm bg-white shadow-2xl flex flex-col overflow-y-auto">
                 {/* Header */}
-                <div className="flex items-center justify-between p-dynamic border-b border-gray-100 sticky top-0 bg-white z-10">
+                <div className="flex items-center justify-between p-dynamic border-b border-gray-200 sticky top-0 bg-white z-10">
                     <button onClick={onClose} className="text-gray-400 hover:text-gray-700 transition-colors p-1">
                         <X size={20} />
                     </button>
@@ -1429,7 +1429,7 @@ function WorkerDrawer({ worker, isFav, isInCart, onClose, onFavorite, onDm, onAd
                 {/* Body */}
                 <div className="flex-1 overflow-y-auto">
                     {/* Identity + Quick Stats */}
-                    <div className="p-dynamic border-b border-gray-100">
+                    <div className="p-dynamic border-b border-gray-200">
                         <div className="flex items-start justify-between mb-3">
                             <div className="flex items-center gap-3">
                                 <Avatar photoUrl={worker.photo_url} name={worker.display_name} size="lg" />
@@ -1458,7 +1458,7 @@ function WorkerDrawer({ worker, isFav, isInCart, onClose, onFavorite, onDm, onAd
 
                     {/* Primary Role */}
                     {worker.primary_role && (
-                        <div className="p-dynamic border-b border-gray-100">
+                        <div className="p-dynamic border-b border-gray-200">
                             <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
                                 <div className="flex items-start justify-between">
                                     <div>
@@ -1481,7 +1481,7 @@ function WorkerDrawer({ worker, isFav, isInCart, onClose, onFavorite, onDm, onAd
 
                     {/* Secondary Roles */}
                     {worker.secondary_roles.length > 0 && (
-                        <div className="p-dynamic border-b border-gray-100">
+                        <div className="p-dynamic border-b border-gray-200">
                             <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">Secondary Roles</p>
                             <div className="space-y-2">
                                 {worker.secondary_roles.map((role, i) => (
@@ -1507,7 +1507,7 @@ function WorkerDrawer({ worker, isFav, isInCart, onClose, onFavorite, onDm, onAd
 
                     {/* Certifications */}
                     {worker.certifications.length > 0 && (
-                        <div className="p-dynamic border-b border-gray-100">
+                        <div className="p-dynamic border-b border-gray-200">
                             <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">Certifications</p>
                             <div className="flex flex-wrap gap-2">
                                 {worker.certifications.map((cert, i) => {
@@ -1525,14 +1525,14 @@ function WorkerDrawer({ worker, isFav, isInCart, onClose, onFavorite, onDm, onAd
 
                     {/* Tools */}
                     {worker.tools_equipment && (
-                        <div className="p-dynamic border-b border-gray-100">
+                        <div className="p-dynamic border-b border-gray-200">
                             <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">Tools</p>
                             <p className="text-sm text-gray-700 bg-gray-50 p-3 rounded-lg border border-gray-100">{worker.tools_equipment}</p>
                         </div>
                     )}
 
                     {/* Distance + Rating */}
-                    <div className="p-dynamic border-b border-gray-100">
+                    <div className="p-dynamic border-b border-gray-200">
                         <div className="flex gap-3">
                             {worker.distance != null && (
                                 <div className="flex-1 bg-gray-50 rounded-xl p-3 border border-gray-100 text-center">

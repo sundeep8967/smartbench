@@ -271,7 +271,7 @@ export default function AnalyticsPage() {
                 <div className="lg:col-span-2 space-y-dynamic">
                     {/* Bar Chart */}
                     <Card className="shadow-sm border-gray-200">
-                        <div className="p-5 border-b border-gray-100">
+                        <div className="p-5 border-b border-gray-200">
                             {/* Row 1: Title */}
                             <h3 className="font-semibold text-gray-900 mb-3">Weekly Trends ({weeks} weeks)</h3>
                             {/* Row 2: Metric tabs — scrollable on mobile */}
@@ -300,7 +300,7 @@ export default function AnalyticsPage() {
 
                     {/* Recent Bookings */}
                     <Card className="shadow-sm border-gray-200">
-                        <div className="p-5 border-b border-gray-100 flex items-center justify-between">
+                        <div className="p-5 border-b border-gray-200 flex items-center justify-between">
                             <h3 className="font-semibold text-gray-900">Recent Bookings</h3>
                             <Link href="/dashboard/bookings" className="text-sm text-primary hover:text-primary font-medium">View All →</Link>
                         </div>
@@ -315,7 +315,7 @@ export default function AnalyticsPage() {
                                         {data?.isAdmin && <th className="px-5 py-3 text-right">Amount</th>}
                                     </tr>
                                 </thead>
-                                <tbody className="divide-y divide-gray-100">
+                                <tbody className="divide-y divide-gray-300">
                                     {loading ? (
                                         Array.from({ length: 4 }).map((_, i) => (
                                             <tr key={i}>
@@ -365,7 +365,7 @@ export default function AnalyticsPage() {
                 <div className="space-y-dynamic">
                     {/* Alerts Panel */}
                     <Card className="shadow-sm border-gray-200">
-                        <div className="p-5 border-b border-gray-100">
+                        <div className="p-5 border-b border-gray-200">
                             <h3 className="font-semibold text-gray-900 flex items-center gap-2">
                                 Alerts
                                 {alerts.length > 0 && (
@@ -382,7 +382,7 @@ export default function AnalyticsPage() {
                                     All clear — no alerts
                                 </div>
                             ) : (
-                                <div className="divide-y divide-gray-100 max-h-80 overflow-y-auto">
+                                <div className="divide-y divide-gray-300 max-h-80 overflow-y-auto">
                                     {alerts.map((a, i) => (
                                         <div key={i} className="p-4 flex items-start gap-3 hover:bg-gray-50 transition-colors">
                                             <AlertBadge type={a.type} />
@@ -401,7 +401,7 @@ export default function AnalyticsPage() {
 
                     {/* Top Workers */}
                     <Card className="shadow-sm border-gray-200">
-                        <div className="p-5 border-b border-gray-100 flex items-center gap-2">
+                        <div className="p-5 border-b border-gray-200 flex items-center gap-2">
                             <Users size={16} className="text-gray-400" />
                             <h3 className="font-semibold text-gray-900">Top Workers by Hours</h3>
                         </div>

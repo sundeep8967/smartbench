@@ -107,7 +107,7 @@ export function LenderPoliciesForm({ initialData, companyId }: LenderPoliciesFor
             </Card>
             {/* Break Policy */}
             <Card className="shadow-sm border-gray-200">
-                <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
+                <CardHeader className="border-b border-gray-200 bg-gray-50/50 pb-4">
                     <CardTitle className="text-base font-bold text-gray-900">Break Policy</CardTitle>
                     <CardDescription>Short rest periods (typically 10–15 minutes).</CardDescription>
                 </CardHeader>
@@ -138,7 +138,7 @@ export function LenderPoliciesForm({ initialData, companyId }: LenderPoliciesFor
 
             {/* Break Policy Details (free-text description) */}
             <Card className="shadow-sm border-gray-200">
-                <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
+                <CardHeader className="border-b border-gray-200 bg-gray-50/50 pb-4">
                     <CardTitle className="text-base font-bold text-gray-900">Break Policy Details</CardTitle>
                     <CardDescription>
                         A human-readable summary of your break policy shown to borrowers in the marketplace listing.
@@ -161,7 +161,7 @@ export function LenderPoliciesForm({ initialData, companyId }: LenderPoliciesFor
                 </CardContent>
             </Card>
             <Card className="shadow-sm border-gray-200">
-                <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
+                <CardHeader className="border-b border-gray-200 bg-gray-50/50 pb-4">
                     <CardTitle className="text-base font-bold text-gray-900">Lunch Policy</CardTitle>
                     <CardDescription>Meal periods (typically 30–60 minutes).</CardDescription>
                 </CardHeader>
@@ -192,7 +192,7 @@ export function LenderPoliciesForm({ initialData, companyId }: LenderPoliciesFor
 
             {/* Overtime */}
             <Card className="shadow-sm border-gray-200">
-                <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
+                <CardHeader className="border-b border-gray-200 bg-gray-50/50 pb-4">
                     <CardTitle className="text-base font-bold text-gray-900">Overtime Rules</CardTitle>
                     <CardDescription>Configure when overtime rates apply for your workers.</CardDescription>
                 </CardHeader>
@@ -230,7 +230,7 @@ export function LenderPoliciesForm({ initialData, companyId }: LenderPoliciesFor
 
             {/* Trial Period & No-Show Fee */}
             <Card className="shadow-sm border-gray-200">
-                <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
+                <CardHeader className="border-b border-gray-200 bg-gray-50/50 pb-4">
                     <CardTitle className="text-base font-bold text-gray-900">Trial Period & No-Show Policy</CardTitle>
                     <CardDescription>Configure trial options and fees for initial bookings and no-shows.</CardDescription>
                 </CardHeader>

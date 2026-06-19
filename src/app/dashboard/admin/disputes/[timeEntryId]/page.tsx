@@ -122,7 +122,7 @@ export default function EvidenceViewPage() {
                                         <th className="px-4 py-2 font-semibold border-l">User Submitted</th>
                                     </tr>
                                 </thead>
-                                <tbody className="divide-y divide-gray-100">
+                                <tbody className="divide-y divide-gray-300">
                                     {/* Clock IN */}
                                     <tr>
                                         <td className="px-4 py-3 font-medium text-gray-900 bg-gray-50/50">Clock In</td>
@@ -156,7 +156,7 @@ export default function EvidenceViewPage() {
 
                     {/* Sensor Data (GPS & Photos) */}
                     <Card className="shadow-sm border-gray-200 border-dashed">
-                        <div className="bg-white border-b border-gray-100 px-4 py-3 flex items-center gap-2">
+                        <div className="bg-white border-b border-gray-200 px-4 py-3 flex items-center gap-2">
                             <Target className="h-4 w-4 text-purple-600" />
                             <h3 className="font-bold text-sm text-gray-900">Sensor Evidence</h3>
                         </div>
@@ -243,7 +243,7 @@ export default function EvidenceViewPage() {
                         </div>
                         <CardContent className="p-0 max-h-[300px] overflow-y-auto">
                             <table className="w-full text-xs text-left">
-                                <tbody className="divide-y divide-gray-100">
+                                <tbody className="divide-y divide-gray-300">
                                     {evidence.auditTrail.length === 0 ? (
                                         <tr><td className="p-8 text-center text-gray-400 italic">No audit records bound to this entry.</td></tr>
                                     ) : (

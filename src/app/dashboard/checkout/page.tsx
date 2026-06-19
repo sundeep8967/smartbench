@@ -74,7 +74,7 @@ function LenderInsuranceReview({
                             </div>
                         </div>
                     ) : (
-                        <div className="divide-y divide-gray-100">
+                        <div className="divide-y divide-gray-300">
                             {lender.policies.map((policy: any) => {
                                 const isSelfCertified = policy.is_self_certified_by_lender;
                                 const expired = !isSelfCertified && isExpired(policy.expiration_date);
@@ -557,7 +557,7 @@ function CheckoutContent() {
                                     const companyName = item.lender_company?.name || "Verified Partner";
                                     return (
                                         <div key={item.id} className="border border-gray-200 rounded-xl overflow-hidden">
-                                            <div className="bg-gray-50 px-4 py-3 border-b border-gray-100 flex items-center justify-between">
+                                            <div className="bg-gray-50 px-4 py-3 border-b border-gray-200 flex items-center justify-between">
                                                 <div className="flex items-center gap-2">
                                                     <div className="h-8 w-8 rounded-full bg-gray-800 text-white flex items-center justify-center text-xs font-bold">
                                                         {name.charAt(0)}

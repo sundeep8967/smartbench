@@ -182,7 +182,7 @@ export default function GodModePage() {
             </div>
 
             {/* Stats bar */}
-            <div className="flex items-center gap-6 text-sm text-gray-500 border-b border-gray-100 pb-6">
+            <div className="flex items-center gap-6 text-sm text-gray-500 border-b border-gray-200 pb-6">
                 <span><strong className="text-gray-900 font-bold">{users.length}</strong> total users</span>
                 <span><strong className="text-gray-900 font-bold">{users.filter(u => u.is_onboarded).length}</strong> onboarded</span>
                 <span><strong className="text-gray-900 font-bold">{users.filter(u => !u.is_anonymous).length}</strong> real accounts</span>

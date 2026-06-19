@@ -664,7 +664,7 @@ export default function TimeClockClient({
                 </Card>
 
                 <Card noPadding={true} className="shadow-sm border-gray-200 h-fit">
-                    <CardHeader className="border-b border-gray-100 bg-gray-50/50">
+                    <CardHeader className="border-b border-gray-200 bg-gray-50/50">
                         <CardTitle className="text-base font-bold text-gray-900 flex items-center">
                             <History size={18} className="mr-2 text-gray-400" />
                             This Week&apos;s Shifts
@@ -676,7 +676,7 @@ export default function TimeClockClient({
                                 No shifts this week yet.
                             </div>
                         ) : (
-                            <div className="divide-y divide-gray-100">
+                            <div className="divide-y divide-gray-300">
                                 {recentShifts.map((shift) => {
                                     const clockIn = new Date(shift.clock_in);
                                     const clockOut = shift.clock_out ? new Date(shift.clock_out) : null;

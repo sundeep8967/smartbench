@@ -98,7 +98,7 @@ export default function CartPage() {
 
                         return (
                             <Card key={item.id} className="overflow-hidden">
-                                <CardHeader className="bg-gray-50/50 border-b border-gray-100 pb-4">
+                                <CardHeader className="bg-gray-50/50 border-b border-gray-200 pb-4">
                                     <div className="flex justify-between items-start">
                                         <div className="flex gap-4">
                                             <div className="h-12 w-12 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-lg border border-white shadow-sm">

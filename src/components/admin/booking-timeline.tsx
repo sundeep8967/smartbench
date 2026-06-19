@@ -58,7 +58,7 @@ export function BookingTimeline() {
 
             {data && (
                 <div className="mt-8">
-                    <div className="flex items-center justify-between mb-8 pb-4 border-b border-gray-100">
+                    <div className="flex items-center justify-between mb-8 pb-4 border-b border-gray-200">
                         <div>
                             <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Booking Overview</p>
                             <h3 className="text-lg font-bold font-mono text-gray-900">#{data.booking.id.slice(0, 8)}</h3>

@@ -74,7 +74,7 @@ export function TradesManagement() {
             {/* ── Trades ── */}
             <TabsContent value="trades">
                 <Card className="shadow-sm border-gray-200">
-                    <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
+                    <CardHeader className="border-b border-gray-200 bg-gray-50/50 pb-4">
                         <CardTitle className="text-base font-bold text-gray-900">Manage Trades</CardTitle>
                         <p className="text-sm text-gray-500">{trades.length} active trades in the system.</p>
                     </CardHeader>
@@ -96,7 +96,7 @@ export function TradesManagement() {
                             </Button>
                         </div>
                         {/* List */}
-                        <div className="divide-y divide-gray-100 rounded-lg border border-gray-200 overflow-hidden">
+                        <div className="divide-y divide-gray-300 rounded-lg border border-gray-200 overflow-hidden">
                             {trades.length === 0 && <p className="text-sm text-gray-400 text-center py-6">No trades yet.</p>}
                             {trades.map((t: any) => (
                                 <div key={t.id} className="flex items-center justify-between px-4 py-3 bg-white hover:bg-gray-50">
@@ -125,7 +125,7 @@ export function TradesManagement() {
             {/* ── Roles ── */}
             <TabsContent value="roles">
                 <Card className="shadow-sm border-gray-200">
-                    <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
+                    <CardHeader className="border-b border-gray-200 bg-gray-50/50 pb-4">
                         <CardTitle className="text-base font-bold text-gray-900">Manage Roles</CardTitle>
                         <p className="text-sm text-gray-500">{roles.length} active roles across all trades.</p>
                     </CardHeader>
@@ -166,7 +166,7 @@ export function TradesManagement() {
                                 return (
                                     <div key={t.id}>
                                         <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">{t.name}</p>
-                                        <div className="divide-y divide-gray-100 rounded-lg border border-gray-200 overflow-hidden">
+                                        <div className="divide-y divide-gray-300 rounded-lg border border-gray-200 overflow-hidden">
                                             {tradeRoles.map((r: any) => (
                                                 <div key={r.id} className="flex items-center justify-between px-4 py-3 bg-white hover:bg-gray-50">
                                                     <span className="font-medium text-gray-900 text-sm">{r.name}</span>
@@ -192,7 +192,7 @@ export function TradesManagement() {
             {/* ── Specialties ── */}
             <TabsContent value="specialties">
                 <Card className="shadow-sm border-gray-200">
-                    <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
+                    <CardHeader className="border-b border-gray-200 bg-gray-50/50 pb-4">
                         <CardTitle className="text-base font-bold text-gray-900">Manage Specialties</CardTitle>
                         <p className="text-sm text-gray-500">{specialties.length} active specialties in the system.</p>
                     </CardHeader>
@@ -239,7 +239,7 @@ export function TradesManagement() {
                             </Button>
                         </div>
                         {/* List */}
-                        <div className="divide-y divide-gray-100 rounded-lg border border-gray-200 overflow-hidden">
+                        <div className="divide-y divide-gray-300 rounded-lg border border-gray-200 overflow-hidden">
                             {specialties.length === 0 && <p className="text-sm text-gray-400 text-center py-6">No specialties yet.</p>}
                             {specialties.map((s: any) => {
                                 const trade = trades.find((t: any) => t.id === s.trade_id);
@@ -271,7 +271,7 @@ export function TradesManagement() {
             {/* ── Certifications ── */}
             <TabsContent value="certs">
                 <Card className="shadow-sm border-gray-200">
-                    <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
+                    <CardHeader className="border-b border-gray-200 bg-gray-50/50 pb-4">
                         <CardTitle className="text-base font-bold text-gray-900">System Certifications</CardTitle>
                         <p className="text-sm text-gray-500">{certs.length} certifications available platform-wide.</p>
                     </CardHeader>
@@ -293,7 +293,7 @@ export function TradesManagement() {
                             </Button>
                         </div>
                         {/* List */}
-                        <div className="divide-y divide-gray-100 rounded-lg border border-gray-200 overflow-hidden">
+                        <div className="divide-y divide-gray-300 rounded-lg border border-gray-200 overflow-hidden">
                             {certs.length === 0 && <p className="text-sm text-gray-400 text-center py-6">No certifications yet.</p>}
                             {certs.map((c: any) => (
                                 <div key={c.id} className="flex items-center justify-between px-4 py-3 bg-white hover:bg-gray-50">

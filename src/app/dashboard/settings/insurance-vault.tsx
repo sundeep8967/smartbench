@@ -194,7 +194,7 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
         <div className="space-y-6">
             {/* Current Policies */}
             <Card className="shadow-sm border-gray-200">
-                <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
+                <CardHeader className="border-b border-gray-200 bg-gray-50/50 pb-4">
                     <CardTitle className="text-base font-bold text-gray-900">Active Insurance Policies</CardTitle>
                     <p className="text-sm text-gray-500">Your company's current insurance coverage status.</p>
                 </CardHeader>
@@ -264,7 +264,7 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
 
             {/* Upload New Policy */}
             <Card className="shadow-sm border-gray-200">
-                <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
+                <CardHeader className="border-b border-gray-200 bg-gray-50/50 pb-4">
                     <CardTitle className="text-base font-bold text-gray-900">Upload / Renew Policy</CardTitle>
                     <p className="text-sm text-gray-500">Add a new insurance policy or renew an existing one. The previous active policy will be deactivated.</p>
                 </CardHeader>

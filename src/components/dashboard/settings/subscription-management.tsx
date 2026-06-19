@@ -122,7 +122,7 @@ export function SubscriptionManagement() {
         <div className="space-y-6">
             {/* Current Status Card */}
             <Card className="shadow-sm border-gray-200">
-                <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
+                <CardHeader className="border-b border-gray-200 bg-gray-50/50 pb-4">
                     <div className="flex items-center justify-between">
                         <div>
                             <CardTitle className="text-base font-bold text-gray-900">Subscription Status</CardTitle>
@@ -214,7 +214,7 @@ export function SubscriptionManagement() {
             {/* Plans Card — show when not active OR on trials to encourage upgrade */}
             {!isActiveSub && (
                 <Card className="shadow-sm border-gray-200">
-                    <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
+                    <CardHeader className="border-b border-gray-200 bg-gray-50/50 pb-4">
                         <CardTitle className="text-base font-bold text-gray-900">Choose a Plan</CardTitle>
                         <p className="text-sm text-gray-500">Booking workers requires an active subscription.</p>
                     </CardHeader>

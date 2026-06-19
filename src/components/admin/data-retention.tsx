@@ -130,7 +130,7 @@ export function DataRetention() {
                 </div>
                 <CardContent className="p-0">
                     <table className="w-full text-sm text-left">
-                        <thead className="bg-gray-50/50 text-xs text-gray-500 uppercase border-b border-gray-100">
+                        <thead className="bg-gray-50/50 text-xs text-gray-500 uppercase border-b border-gray-200">
                             <tr>
                                 <th className="px-6 py-3 font-semibold">Data Category</th>
                                 <th className="px-6 py-3 font-semibold">Total Records</th>
@@ -138,7 +138,7 @@ export function DataRetention() {
                                 <th className="px-6 py-3 font-semibold text-red-600">Action Required (Expired)</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-gray-100">
+                        <tbody className="divide-y divide-gray-300">
                             <tr className="hover:bg-gray-50/50 transition-colors">
                                 <td className="px-6 py-4 font-medium text-gray-900 border-l-4 border-l-blue-500">Bookings (7y)</td>
                                 <td className="px-6 py-4 font-mono text-gray-600">{data?.bookings?.total.toLocaleString() || 0}</td>

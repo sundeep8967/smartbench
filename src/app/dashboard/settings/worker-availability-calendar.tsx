@@ -128,7 +128,7 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
 
     return (
         <Card className="shadow-sm border-gray-200">
-            <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
+            <CardHeader className="border-b border-gray-200 bg-gray-50/50 pb-4">
                 <div className="flex items-center justify-between">
                     <CardTitle className="text-base font-bold text-gray-900 flex items-center">
                         <Calendar size={18} className="mr-2 text-primary" />

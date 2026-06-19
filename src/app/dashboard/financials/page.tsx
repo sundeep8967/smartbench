@@ -264,7 +264,7 @@ export default function FinancialsPage() {
                                     <th className="px-6 py-4 font-bold tracking-wider text-center">Status</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-gray-100 bg-white">
+                            <tbody className="divide-y divide-gray-300 bg-white">
                                 {transactions.length === 0 ? (
                                     <tr>
                                         <td colSpan={5} className="px-6 py-12 text-center text-gray-400">

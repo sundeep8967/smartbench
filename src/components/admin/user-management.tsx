@@ -194,13 +194,13 @@ export function UserManagement() {
     return (
         <>
             <Card className="shadow-sm border-gray-100">
-            <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center">
+            <div className="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
                 <h2 className="font-bold text-gray-900 text-lg">Platform Users</h2>
                 <span className="text-xs text-gray-500 font-medium bg-gray-100 px-2 py-1 rounded-md">{users.length} Total</span>
             </div>
             <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm whitespace-nowrap">
-                    <thead className="bg-gray-50/50 border-b border-gray-100 text-xs uppercase font-semibold text-gray-500">
+                    <thead className="bg-gray-50/50 border-b border-gray-200 text-xs uppercase font-semibold text-gray-500">
                         <tr>
                             <th className="px-6 py-3">User</th>
                             <th className="px-6 py-3">Company</th>

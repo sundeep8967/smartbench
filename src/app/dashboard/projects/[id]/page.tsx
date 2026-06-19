@@ -79,7 +79,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-in fade-in slide-in-from-bottom-4 duration-500 fill-mode-both">
                 <div className="md:col-span-2 space-y-6">
                     <Card noPadding>
-                        <CardHeader className="px-dynamic py-4 border-b border-gray-100 bg-white">
+                        <CardHeader className="px-dynamic py-4 border-b border-gray-200 bg-white">
                             <CardTitle>Project Details</CardTitle>
                         </CardHeader>
                         <CardContent className="p-dynamic space-y-4">
@@ -140,7 +140,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
 
                 <div className="space-y-6">
                     <Card className="overflow-hidden shadow-sm h-full flex flex-col" noPadding>
-                        <CardHeader className="px-dynamic py-4 border-b border-gray-100 bg-white z-10 relative">
+                        <CardHeader className="px-dynamic py-4 border-b border-gray-200 bg-white z-10 relative">
                             <CardTitle>
                                 Site Location
                             </CardTitle>
