@@ -1,6 +1,6 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { sendWorkerInvite, sendInviteCancelledEmail } from "@/lib/services/mail";
 
 export async function deleteEmployeeAction(userId: string) {
@@ -27,7 +27,8 @@ export async function deleteEmployeeAction(userId: string) {
     }
 
     // Remove from company
-        const { error } = await supabase
+        const adminSupabase = await createAdminClient();
+        const { error } = await adminSupabase
             .from('company_members')
             .delete()
             .eq('user_id', userId)
@@ -127,7 +128,8 @@ export async function deleteInviteAction(inviteId: string) {
             throw new Error("You must be an admin or manager to manage invites.");
         }
 
-        const { error } = await supabase
+        const adminSupabase = await createAdminClient();
+        const { error } = await adminSupabase
             .from('company_invitations')
             .delete()
             .eq('id', inviteId);
