@@ -179,24 +179,6 @@ export default function MarketplacePage() {
     const [sendingDm, setSendingDm] = useState(false);
     const [dmError, setDmError] = useState("");
 
-    // Debug measurement refs
-    const h2Ref = useRef<HTMLHeadingElement>(null);
-    const cardRef = useRef<HTMLDivElement>(null);
-    const [debugDistance, setDebugDistance] = useState<number | null>(null);
-
-    useEffect(() => {
-        const measure = () => {
-            if (h2Ref.current && cardRef.current) {
-                const h2Rect = h2Ref.current.getBoundingClientRect();
-                const cardRect = cardRef.current.getBoundingClientRect();
-                setDebugDistance(cardRect.top - h2Rect.bottom);
-            }
-        };
-        measure();
-        window.addEventListener('resize', measure);
-        return () => window.removeEventListener('resize', measure);
-    }, [activeTab, view]);
-
     // Filter state
     const [searchTerm, setSearchTerm] = useState("");
     const debouncedSearch = useDebounce(searchTerm, 400);
@@ -905,13 +887,6 @@ export default function MarketplacePage() {
                 </div>
             )}
 
-            {/* DEBUG BANNER */}
-            {debugDistance !== null && (
-                <div className="fixed bottom-0 left-0 bg-black text-green-400 p-4 z-[9999] font-mono text-lg font-bold">
-                    Distance from H2 bottom to Card top: {Math.round(debugDistance)}px
-                </div>
-            )}
-
             {/* ── Tabs ── */}
             <div className="flex border-b border-gray-200 gap-dynamic">
                 {[
@@ -936,11 +911,11 @@ export default function MarketplacePage() {
                         <div className="flex flex-col lg:block relative mb-0">
                             <div className="inline-block">
                                 {isLoading ? (
-                                    <h2 ref={h2Ref} className="flex items-baseline text-[22px] font-bold text-primary tracking-tight leading-none">
+                                    <h2 className="flex items-baseline text-[22px] font-bold text-primary tracking-tight leading-none">
                                         Loading...
                                     </h2>
                                 ) : (
-                                    <h2 ref={h2Ref} className="flex items-baseline text-[22px] font-bold text-primary tracking-tight leading-none">
+                                    <h2 className="flex items-baseline text-[22px] font-bold text-primary tracking-tight leading-none">
                                         <span>{activeTab === "saved_workers" ? "Saved Professionals" : "Available Talent"}</span>
                                         <span className="text-[17px] font-medium text-gray-500 ml-1.5 tracking-normal">({displayedWorkers.length} results)</span>
                                     </h2>
@@ -1049,7 +1024,6 @@ export default function MarketplacePage() {
                             <div className="grid gap-dynamic grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 relative mt-[21px]">
                                 {displayedWorkers.map((worker, index) => (
                                     <WorkerCard
-                                        ref={index === 0 ? cardRef : undefined}
                                         key={worker.user_id}
                                         worker={worker}
                                         isFav={favorites.has(worker.user_id)}
