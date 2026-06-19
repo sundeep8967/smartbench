@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
     Calendar, Search, MapPin, LayoutGrid,
-    List, X, AlertTriangle, Loader2, Star
+    List, X, AlertTriangle, Loader2, Star, ChevronDown
 } from "lucide-react";
 import useSWR from "swr";
 import { fetcher } from "@/lib/swr-fetcher";
@@ -15,6 +15,7 @@ import { EndBookingModal } from "@/components/dashboard/bookings/end-booking-mod
 import { Check } from "lucide-react";
 import Papa from "papaparse";
 import { TablePagination } from "@/components/ui/table-pagination";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 // Cancel Confirmation Dialog
 function CancelDialog({
@@ -380,10 +381,10 @@ export default function BookingsPage() {
                 </nav>
             </div>
 
-            {/* Filter Bar — 2 rows on mobile */}
-            <div className="bg-white rounded-lg border border-card-border shadow-sm overflow-hidden">
-                {/* Row 1: Search */}
-                <div className="flex items-center px-3 border-b border-card-border">
+            {/* Unified Filter Bar */}
+            <div className="flex flex-wrap items-stretch bg-white rounded-lg border border-card-border shadow-sm overflow-hidden mb-dynamic">
+                {/* Search */}
+                <div className="flex items-center flex-1 min-w-[200px] px-3">
                     <Search className="h-4 w-4 text-text-tertiary flex-shrink-0" />
                     <input
                         type="text"
@@ -393,31 +394,45 @@ export default function BookingsPage() {
                         className="w-full px-3 py-2.5 text-sm bg-transparent focus:outline-none"
                     />
                 </div>
-                {/* Row 2: Status filter + View toggle */}
-                <div className="flex items-stretch">
-                    <div className="flex items-center flex-1">
-                        <select
-                            value={statusFilter}
-                            onChange={(e) => setStatusFilter(e.target.value)}
-                            className="w-full px-4 py-2.5 text-sm text-text-tertiary bg-transparent border-none focus:outline-none cursor-pointer"
-                        >
-                            <option value="All">All Statuses</option>
-                            <option value="Confirmed">Confirmed</option>
-                            <option value="Pending">Pending</option>
-                            <option value="Completed">Completed</option>
-                            <option value="Cancelled">Cancelled</option>
-                        </select>
-                    </div>
+
+                {/* Divider */}
+                <div className="w-px bg-gray-200 self-stretch" />
+
+                {/* Status filter */}
+                <div className="flex items-center">
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <button className="flex items-center h-full px-4 py-2.5 gap-2 text-sm text-text-tertiary bg-transparent hover:text-text-secondary transition-colors focus:outline-none">
+                                <span>{statusFilter === "All" ? "All Statuses" : statusFilter}</span>
+                                <ChevronDown size={14} className="text-text-secondary" />
+                            </button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-56 bg-white border border-card-border rounded-lg shadow-lg py-1">
+                            {["All", "Confirmed", "Pending", "Completed", "Cancelled"].map(status => (
+                                <DropdownMenuItem 
+                                    key={status}
+                                    onSelect={() => setStatusFilter(status)}
+                                    className="flex items-center w-full px-3 py-2 text-sm text-text-secondary hover:bg-gray-100 transition-colors cursor-pointer"
+                                >
+                                    {status === "All" ? "All Statuses" : status}
+                                </DropdownMenuItem>
+                            ))}
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                </div>
+
+                {/* Divider */}
+                <div className="w-px bg-gray-200 self-stretch" />
+
+                {/* View toggle */}
+                <div className="flex items-center">
+                    <button onClick={() => setView("card")} className={`p-2.5 transition-colors ${view === "card" ? "text-primary bg-primary/5" : "text-text-tertiary hover:text-text-tertiary"}`} title="Card view">
+                        <LayoutGrid className="h-4 w-4" />
+                    </button>
                     <div className="w-px bg-gray-200 self-stretch" />
-                    <div className="flex items-center">
-                        <button onClick={() => setView("card")} className={`p-2.5 transition-colors ${view === "card" ? "text-primary bg-primary/5" : "text-text-tertiary hover:text-text-tertiary"}`} title="Card view">
-                            <LayoutGrid className="h-4 w-4" />
-                        </button>
-                        <div className="w-px bg-gray-200 self-stretch" />
-                        <button onClick={() => setView("table")} className={`p-2.5 transition-colors ${view === "table" ? "text-primary bg-primary/5" : "text-text-tertiary hover:text-text-tertiary"}`} title="Table view">
-                            <List className="h-4 w-4" />
-                        </button>
-                    </div>
+                    <button onClick={() => setView("table")} className={`p-2.5 transition-colors ${view === "table" ? "text-primary bg-primary/5" : "text-text-tertiary hover:text-text-tertiary"}`} title="Table view">
+                        <List className="h-4 w-4" />
+                    </button>
                 </div>
             </div>
 

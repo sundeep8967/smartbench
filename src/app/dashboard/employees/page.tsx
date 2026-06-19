@@ -23,7 +23,8 @@ import {
     CheckSquare,
     Globe,
     CalendarDays,
-    LogOut
+    LogOut,
+    ChevronDown
 } from "lucide-react";
 import { InviteEmployeeDialog } from "@/components/employees/invite-employee-dialog";
 import { BulkInviteEmployeeDialog } from "@/components/employees/bulk-invite-employee-dialog";
@@ -254,17 +255,25 @@ export default function EmployeesPage() {
 
                 {/* Status Filter */}
                 <div className="flex items-center">
-                    <select
-                        value={statusFilter}
-                        onChange={(e) => setStatusFilter(e.target.value)}
-                        className="h-full px-4 py-2.5 text-sm text-text-tertiary bg-transparent border-none focus:outline-none focus:ring-0 cursor-pointer appearance-none"
-                        style={{ backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e")`, backgroundPosition: 'right 0.5rem center', backgroundRepeat: 'no-repeat', backgroundSize: '1.25em 1.25em', paddingRight: '2rem' }}
-                    >
-                        <option value="All">All Statuses</option>
-                        <option value="Hired">Hired</option>
-                        <option value="Available">Available</option>
-                        <option value="Invite Sent">Invite Sent</option>
-                    </select>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <button className="flex items-center h-full px-4 py-2.5 gap-2 text-sm text-text-tertiary bg-transparent hover:text-text-secondary transition-colors focus:outline-none">
+                                <span>{statusFilter === "All" ? "All Statuses" : statusFilter}</span>
+                                <ChevronDown size={14} className="text-text-secondary" />
+                            </button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-40 bg-white border border-card-border rounded-lg shadow-lg py-1">
+                            {["All", "Hired", "Available", "Invite Sent"].map(status => (
+                                <DropdownMenuItem 
+                                    key={status}
+                                    onSelect={() => setStatusFilter(status)}
+                                    className="flex items-center w-full px-3 py-2 text-sm text-text-secondary hover:bg-gray-100 transition-colors cursor-pointer"
+                                >
+                                    {status === "All" ? "All Statuses" : status}
+                                </DropdownMenuItem>
+                            ))}
+                        </DropdownMenuContent>
+                    </DropdownMenu>
                 </div>
 
                 {/* Divider */}
