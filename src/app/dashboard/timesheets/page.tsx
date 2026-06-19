@@ -9,6 +9,7 @@ import { MapPin, AlertTriangle, ShieldCheck, Loader2, CheckCircle2, Clock, Check
 import { useToast } from "@/components/ui/use-toast";
 import { DisputeChatModal } from "@/components/dashboard/dispute-chat-modal";
 import { useAuth } from "@/lib/contexts/AuthContext";
+import { TablePagination } from "@/components/ui/table-pagination";
 
 interface TimeEntry {
     id: string;
@@ -205,19 +206,15 @@ export default function TimesheetsPage() {
                 </div>
 
                 {/* Pagination Controls */}
-                {!loading && entries.length > 0 && (
-                    <div className="flex items-center gap-4">
-                        <span className="text-xs text-gray-500">
-                            Showing {currentEntries.length > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0}-{Math.min(currentPage * itemsPerPage, entries.length)} of {entries.length}
-                        </span>
-                        {totalPages > 1 && (
-                            <div className="flex items-center gap-1.5 bg-white border rounded-lg p-1 shadow-sm">
-                                <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" disabled={currentPage === 1} onClick={() => setCurrentPage(p => p - 1)}>Prev</Button>
-                                <span className="text-xs font-semibold px-2">Pg {currentPage}</span>
-                                <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" disabled={currentPage === totalPages} onClick={() => setCurrentPage(p => p + 1)}>Next</Button>
-                            </div>
-                        )}
-                    </div>
+                {!loading && entries.length > 0 && totalPages > 1 && (
+                    <TablePagination
+                        currentPage={currentPage}
+                        totalPages={totalPages}
+                        totalItems={entries.length}
+                        itemsPerPage={itemsPerPage}
+                        itemLabel="timesheets"
+                        onPageChange={setCurrentPage}
+                    />
                 )}
             </div>
 

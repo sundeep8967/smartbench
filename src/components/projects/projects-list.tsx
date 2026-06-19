@@ -6,11 +6,12 @@ import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { MapPin, Clock, ArrowRight, Search, LayoutGrid, List, Download, Upload, Trash2, CheckSquare, Loader2, MoreVertical, Pencil, ChevronLeft, ChevronRight } from "lucide-react";
+import { MapPin, Clock, ArrowRight, Search, LayoutGrid, List, Download, Upload, Trash2, CheckSquare, Loader2, MoreVertical, Pencil } from "lucide-react";
 import { CreateProjectDialog } from "@/components/projects/create-project-dialog";
 import { EditProjectDialog } from "@/components/projects/edit-project-dialog";
 import { DeleteProjectButton } from "@/components/projects/delete-project-button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { TablePagination } from "@/components/ui/table-pagination";
 import type { Project } from "@/types";
 import { bulkDeleteProjectsAction, bulkImportProjectsAction } from "@/app/dashboard/projects/actions";
 import { BulkDeleteProjectsDialog } from "@/components/projects/bulk-delete-projects-dialog";
@@ -91,63 +92,6 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
         setCurrentPage(Math.min(Math.max(1, page), totalPages));
     }, [totalPages]);
 
-    // Pagination UI renderer — always visible
-    const PaginationControls = () => {
-        const pageRange: (number | "...")[] = [];
-        if (totalPages <= 7) {
-            for (let i = 1; i <= totalPages; i++) pageRange.push(i);
-        } else {
-            pageRange.push(1);
-            if (currentPage > 3) pageRange.push("...");
-            const start = Math.max(2, currentPage - 1);
-            const end = Math.min(totalPages - 1, currentPage + 1);
-            for (let i = start; i <= end; i++) pageRange.push(i);
-            if (currentPage < totalPages - 2) pageRange.push("...");
-            pageRange.push(totalPages);
-        }
-        return (
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-                <p className="text-sm text-gray-500">
-                    Showing {filteredProjects.length === 0 ? 0 : Math.min((currentPage - 1) * itemsPerPage + 1, filteredProjects.length)}–{Math.min(currentPage * itemsPerPage, filteredProjects.length)} of {filteredProjects.length} projects
-                </p>
-                <div className="flex items-center gap-1">
-                    <button
-                        onClick={() => goToPage(currentPage - 1)}
-                        disabled={currentPage === 1}
-                        className="p-1.5 rounded-md border border-gray-200 text-gray-500 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                        aria-label="Previous page"
-                    >
-                        <ChevronLeft className="h-4 w-4" />
-                    </button>
-                    {pageRange.map((p, i) =>
-                        p === "..." ? (
-                            <span key={`ellipsis-${i}`} className="px-2 text-gray-400 text-sm select-none">…</span>
-                        ) : (
-                            <button
-                                key={p}
-                                onClick={() => goToPage(p as number)}
-                                className={`min-w-[32px] h-8 px-2 rounded-md text-sm font-medium transition-colors border ${
-                                    currentPage === p
-                                        ? "bg-primary text-white border-primary shadow-sm"
-                                        : "border-gray-200 text-gray-600 hover:bg-gray-100"
-                                }`}
-                            >
-                                {p}
-                            </button>
-                        )
-                    )}
-                    <button
-                        onClick={() => goToPage(currentPage + 1)}
-                        disabled={currentPage === totalPages}
-                        className="p-1.5 rounded-md border border-gray-200 text-gray-500 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                        aria-label="Next page"
-                    >
-                        <ChevronRight className="h-4 w-4" />
-                    </button>
-                </div>
-            </div>
-        );
-    };
 
     useEffect(() => {
         // Auto-exit selection mode if no projects are selected
@@ -492,9 +436,18 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                         })}
                     </div>
 
-                    <div className="px-2">
-                        <PaginationControls />
-                    </div>
+                    {totalPages > 1 && (
+                        <div className="px-2">
+                            <TablePagination
+                                currentPage={currentPage}
+                                totalPages={totalPages}
+                                totalItems={filteredProjects.length}
+                                itemsPerPage={itemsPerPage}
+                                itemLabel="projects"
+                                onPageChange={goToPage}
+                            />
+                        </div>
+                    )}
                 </div>
             ) : (
                 <div className="bg-white rounded-lg border shadow-sm overflow-hidden relative">
@@ -528,7 +481,7 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                                     return (
                                         <tr
                                             key={project.id}
-                                            className={`border-b border-gray-200 last:border-0 hover:bg-gray-50 cursor-pointer transition-colors duration-200 animate-in fade-in slide-in-from-left-4 relative ${isSelected ? 'bg-primary/5' : ''}`}
+                                            className={`border-b border-gray-300 last:border-0 hover:bg-gray-50 cursor-pointer transition-colors duration-200 animate-in fade-in slide-in-from-left-4 relative ${isSelected ? 'bg-primary/5' : ''}`}
                                             style={{ animationFillMode: 'both', animationDelay: `${Math.min(filteredProjects.indexOf(project) * 30, 300)}ms` }}
                                             onClick={(e) => handleItemClick(project.id, e)}
                                             onMouseDown={(e) => handlePressStart(project.id, e)}
@@ -610,9 +563,18 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                         </table>
                     </div>
 
-                    <div className="border-t border-gray-200 p-dynamic">
-                        <PaginationControls />
-                    </div>
+                    {totalPages > 1 && (
+                        <div className="border-t border-gray-300 p-dynamic">
+                            <TablePagination
+                                currentPage={currentPage}
+                                totalPages={totalPages}
+                                totalItems={filteredProjects.length}
+                                itemsPerPage={itemsPerPage}
+                                itemLabel="projects"
+                                onPageChange={goToPage}
+                            />
+                        </div>
+                    )}
                 </div>
             )}
 

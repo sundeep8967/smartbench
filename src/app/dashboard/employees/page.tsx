@@ -585,7 +585,7 @@ export default function EmployeesPage() {
                                     <th className="px-dynamic py-3 w-12 text-right"></th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-gray-200 bg-white">
+                            <tbody className="divide-y divide-gray-300 bg-white">
                                 {filteredEmployees.map((employee) => (
                                     <tr key={employee.id} className={`hover:bg-gray-50 transition-colors ${selectedEmployees.has(employee.user_id) ? 'bg-primary/5' : ''}`}>
                                         <td className="px-dynamic py-3 text-center">
@@ -773,12 +773,6 @@ export default function EmployeesPage() {
                         </table>
                     </div>
 
-
-                    <div className="border-t border-gray-200 p-dynamic flex items-center justify-between">
-                        <p className="text-sm text-gray-500">
-                            Showing {filteredEmployees.length} of {employees.length} employees
-                        </p>
-                    </div>
                 </Card>
             )}
 

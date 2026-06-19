@@ -4,7 +4,7 @@ import { useState, useMemo, useEffect } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
-    Calendar, Search, MapPin, Download, Plus, LayoutGrid,
+    Calendar, Search, MapPin, LayoutGrid,
     List, X, AlertTriangle, Loader2, Star
 } from "lucide-react";
 import useSWR from "swr";
@@ -14,6 +14,7 @@ import { LeaveReviewDialog } from "@/components/bookings/leave-review-dialog";
 import { EndBookingModal } from "@/components/dashboard/bookings/end-booking-modal";
 import { Check } from "lucide-react";
 import Papa from "papaparse";
+import { TablePagination } from "@/components/ui/table-pagination";
 
 // Cancel Confirmation Dialog
 function CancelDialog({
@@ -422,18 +423,14 @@ export default function BookingsPage() {
                 </div>
             </div>
 
-            <div className="flex items-center justify-between">
-                <p className="text-xs text-gray-500">
-                    Showing {currentBookings.length > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0}–{Math.min(currentPage * itemsPerPage, filteredBookings.length)} of {filteredBookings.length} bookings
-                </p>
-                {totalPages > 1 && (
-                    <div className="flex items-center gap-1">
-                        <Button variant="outline" size="sm" className="h-7 text-xs px-2" disabled={currentPage === 1} onClick={() => setCurrentPage(p => p - 1)}>Prev</Button>
-                        <span className="text-xs font-medium px-2">Page {currentPage} of {totalPages}</span>
-                        <Button variant="outline" size="sm" className="h-7 text-xs px-2" disabled={currentPage === totalPages} onClick={() => setCurrentPage(p => p + 1)}>Next</Button>
-                    </div>
-                )}
-            </div>
+            <TablePagination
+                currentPage={currentPage}
+                totalPages={totalPages}
+                totalItems={filteredBookings.length}
+                itemsPerPage={itemsPerPage}
+                itemLabel="bookings"
+                onPageChange={setCurrentPage}
+            />
 
             {/* Card View */}
             {view === "card" ? (

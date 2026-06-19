@@ -79,10 +79,10 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-in fade-in slide-in-from-bottom-4 duration-500 fill-mode-both">
                 <div className="md:col-span-2 space-y-6">
                     <Card noPadding>
-                        <CardHeader className="px-6 py-4 border-b border-gray-100 bg-white">
+                        <CardHeader className="px-dynamic py-4 border-b border-gray-100 bg-white">
                             <CardTitle>Project Details</CardTitle>
                         </CardHeader>
-                        <CardContent className="p-6 space-y-4">
+                        <CardContent className="p-dynamic space-y-4">
                             <div>
                                 <h4 className="text-sm font-medium text-muted-foreground mb-1">Address</h4>
                                 <a
@@ -140,12 +140,12 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
 
                 <div className="space-y-6">
                     <Card className="overflow-hidden shadow-sm h-full flex flex-col" noPadding>
-                        <CardHeader className="px-6 py-4 border-b border-gray-100 bg-white z-10 relative">
+                        <CardHeader className="px-dynamic py-4 border-b border-gray-100 bg-white z-10 relative">
                             <CardTitle>
                                 Site Location
                             </CardTitle>
                         </CardHeader>
-                        <CardContent className="p-6 pt-4 flex-1 flex flex-col">
+                        <CardContent className="p-dynamic flex-1 flex flex-col">
                             {/* Map taking full container but padded */}
                             <div className="w-full flex-1 bg-gray-100 flex-shrink-0 min-h-[200px] max-h-[260px] rounded-md overflow-hidden relative">
                                 {project.lat && project.lng ? (

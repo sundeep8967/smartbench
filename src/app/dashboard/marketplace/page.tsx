@@ -14,10 +14,11 @@ import {
 } from "@/components/ui/select";
 import {
     Search, BadgeCheck, Loader2, Users, Bookmark, Clock, Star, Filter,
-    LayoutGrid, List, X, ChevronLeft, ChevronRight, Heart, MessageSquare,
+    LayoutGrid, List, X, Heart, MessageSquare,
     Shield, MapPin, Briefcase, Save, ArrowUpDown, CheckCircle2,
     AlertCircle, FileText, Zap, Building2, Calendar, ChevronDown, ShoppingCart, MoreVertical, Trash2, User
 } from "lucide-react";
+import { TablePagination } from "@/components/ui/table-pagination";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -1057,7 +1058,7 @@ export default function MarketplacePage() {
                                                 <th className="px-dynamic py-4 text-right"></th>
                                             </tr>
                                         </thead>
-                                        <tbody className="divide-y divide-gray-200 bg-white">
+                                        <tbody className="divide-y divide-gray-300 bg-white">
                                             {paginatedTableWorkers.map(worker => (
                                                 <tr key={worker.user_id}
                                                     className="hover:bg-blue-50/30 cursor-pointer transition-colors"
@@ -1113,39 +1114,15 @@ export default function MarketplacePage() {
                                 </div>
                                 {/* Pagination footer */}
                                 {tableTotalPages > 1 && (
-                                    <div className="border-t border-gray-200 p-dynamic flex items-center justify-between">
-                                        <p className="text-sm text-gray-500">
-                                            Showing {(safeTablePage - 1) * TABLE_PAGE_SIZE + 1}–{Math.min(safeTablePage * TABLE_PAGE_SIZE, displayedWorkers.length)} of {displayedWorkers.length} results
-                                        </p>
-                                        <div className="flex items-center gap-1">
-                                            <button
-                                                onClick={() => setTableCurrentPage(p => Math.max(1, p - 1))}
-                                                disabled={safeTablePage === 1}
-                                                className="p-1.5 rounded-md border border-gray-200 text-gray-500 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                                            >
-                                                <ChevronLeft className="h-4 w-4" />
-                                            </button>
-                                            {Array.from({ length: tableTotalPages }, (_, i) => i + 1).map(page => (
-                                                <button
-                                                    key={page}
-                                                    onClick={() => setTableCurrentPage(page)}
-                                                    className={`min-w-[32px] h-8 px-2 rounded-md text-sm font-medium transition-colors border ${
-                                                        safeTablePage === page
-                                                            ? "bg-primary text-white border-primary shadow-sm"
-                                                            : "border-gray-200 text-gray-600 hover:bg-gray-100"
-                                                    }`}
-                                                >
-                                                    {page}
-                                                </button>
-                                            ))}
-                                            <button
-                                                onClick={() => setTableCurrentPage(p => Math.min(tableTotalPages, p + 1))}
-                                                disabled={safeTablePage === tableTotalPages}
-                                                className="p-1.5 rounded-md border border-gray-200 text-gray-500 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                                            >
-                                                <ChevronRight className="h-4 w-4" />
-                                            </button>
-                                        </div>
+                                    <div className="border-t border-gray-300 p-dynamic">
+                                        <TablePagination
+                                            currentPage={safeTablePage}
+                                            totalPages={tableTotalPages}
+                                            totalItems={displayedWorkers.length}
+                                            itemsPerPage={TABLE_PAGE_SIZE}
+                                            itemLabel="results"
+                                            onPageChange={setTableCurrentPage}
+                                        />
                                     </div>
                                 )}
                             </Card>
