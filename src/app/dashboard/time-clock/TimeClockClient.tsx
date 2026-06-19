@@ -421,8 +421,8 @@ export default function TimeClockClient({
                 </div>
             </div>
 
-            <div className="grid gap-dynamic lg:grid-cols-3">
-                <Card noPadding={true} className="lg:col-span-2 shadow-sm border-card-border">
+            <div className="max-w-2xl mx-auto">
+                <Card noPadding={true} className="shadow-sm border-card-border">
                     <CardContent className="p-dynamic">
                         {optimisticActiveShift ? (
                             <>
@@ -644,53 +644,6 @@ export default function TimeClockClient({
                     </CardContent>
                 </Card>
 
-                <Card noPadding={true} className="shadow-sm border-card-border h-fit">
-                    <CardHeader className="border-b border-card-border bg-gray-50/50">
-                        <CardTitle className="text-base font-bold text-gray-900 flex items-center">
-                            <History size={18} className="mr-2 text-text-tertiary" />
-                            This Week&apos;s Shifts
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent className="p-0">
-                        {recentShifts.length === 0 ? (
-                            <div className="p-dynamic text-center text-text-tertiary text-sm">
-                                No shifts this week yet.
-                            </div>
-                        ) : (
-                            <div className="divide-y divide-table-border">
-                                {recentShifts.map((shift) => {
-                                    const clockIn = new Date(shift.clock_in);
-                                    const clockOut = shift.clock_out ? new Date(shift.clock_out) : null;
-                                    const dayLabel = clockIn.toLocaleDateString("en-US", { weekday: "long" });
-                                    const timeRange = `${clockIn.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })} - ${clockOut ? clockOut.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }) : "—"}`;
-                                    const duration = clockOut ? formatDuration(shift.clock_in, shift.clock_out!, shift.total_break_minutes) : "—";
-
-                                    return (
-                                        <div key={shift.id} className="p-dynamic hover:bg-gray-50 transition-colors">
-                                            <div className="flex items-center justify-between mb-1">
-                                                <span className="font-semibold text-gray-900 text-sm">{dayLabel}</span>
-                                                <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${shift.status === "Verified" ? "bg-green-50 text-green-700" : "bg-orange-50 text-orange-700"
-                                                    }`}>
-                                                    {shift.status}
-                                                </span>
-                                            </div>
-                                            <div className="flex justify-between items-center text-xs text-text-secondary mt-2">
-                                                <span>{timeRange}</span>
-                                                <span className="font-bold text-gray-900">{duration}</span>
-                                            </div>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        )}
-                        <div className="p-dynamic bg-gray-50 border-t border-card-border rounded-b-xl">
-                            <div className="flex justify-between items-center">
-                                <span className="text-sm font-medium text-text-tertiary">Total Hours</span>
-                                <span className="text-lg font-bold text-primary">{weeklyH}h {weeklyM.toString().padStart(2, "0")}m</span>
-                            </div>
-                        </div>
-                    </CardContent>
-                </Card>
             </div>
         </div>
     );
