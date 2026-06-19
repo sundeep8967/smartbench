@@ -149,7 +149,7 @@ export function Header() {
       </div>
 
       {/* Actions */}
-      <div className="flex items-center space-x-2 sm:space-x-3">
+      <div className="flex items-center space-x-2 sm:space-x-3" id="header-actions-portal">
         {/* Quick Actions Dropdown */}
         {pathname === "/dashboard" && (
           <DropdownMenu>
