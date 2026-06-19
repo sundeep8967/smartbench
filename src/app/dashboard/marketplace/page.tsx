@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef, forwardRef } from "react";
 import { useRouter } from "next/navigation";
 import useSWR from "swr";
 import { useDebounce } from "@/lib/hooks/use-debounce";
@@ -178,6 +178,24 @@ export default function MarketplacePage() {
     const [dmMessage, setDmMessage] = useState("");
     const [sendingDm, setSendingDm] = useState(false);
     const [dmError, setDmError] = useState("");
+
+    // Debug measurement refs
+    const h2Ref = useRef<HTMLHeadingElement>(null);
+    const cardRef = useRef<HTMLDivElement>(null);
+    const [debugDistance, setDebugDistance] = useState<number | null>(null);
+
+    useEffect(() => {
+        const measure = () => {
+            if (h2Ref.current && cardRef.current) {
+                const h2Rect = h2Ref.current.getBoundingClientRect();
+                const cardRect = cardRef.current.getBoundingClientRect();
+                setDebugDistance(cardRect.top - h2Rect.bottom);
+            }
+        };
+        measure();
+        window.addEventListener('resize', measure);
+        return () => window.removeEventListener('resize', measure);
+    }, [activeTab, view]);
 
     // Filter state
     const [searchTerm, setSearchTerm] = useState("");
@@ -887,6 +905,13 @@ export default function MarketplacePage() {
                 </div>
             )}
 
+            {/* DEBUG BANNER */}
+            {debugDistance !== null && (
+                <div className="fixed bottom-0 left-0 bg-black text-green-400 p-4 z-[9999] font-mono text-lg font-bold">
+                    Distance from H2 bottom to Card top: {Math.round(debugDistance)}px
+                </div>
+            )}
+
             {/* ── Tabs ── */}
             <div className="flex border-b border-gray-200 gap-dynamic">
                 {[
@@ -908,20 +933,21 @@ export default function MarketplacePage() {
                     {/* ── Results Area ── */}
                     <div className="flex-1 min-w-0">
                         {/* ── Results Header ── */}
-                        <div className="flex flex-col lg:flex-row lg:items-center justify-between mb-dynamic gap-dynamic">
-                            <div>
+                        <div className="flex flex-col lg:block relative mb-0">
+                            <div className="inline-block">
                                 {isLoading ? (
-                                    <h2 className="text-[22px] font-bold text-primary tracking-tight">
+                                    <h2 ref={h2Ref} className="flex items-baseline text-[22px] font-bold text-primary tracking-tight leading-none bg-yellow-200 inline-block">
                                         Loading...
                                     </h2>
                                 ) : (
-                                    <h2 className="text-[22px] font-bold text-primary tracking-tight">
-                                        {activeTab === "saved_workers" ? "Saved Professionals" : "Available Talent"} <span className="text-[17px] font-medium text-gray-500 ml-1 tracking-normal">({displayedWorkers.length} results)</span>
+                                    <h2 ref={h2Ref} className="flex items-baseline text-[22px] font-bold text-primary tracking-tight leading-none bg-yellow-200 inline-block">
+                                        <span>{activeTab === "saved_workers" ? "Saved Professionals" : "Available Talent"}</span>
+                                        <span className="text-[17px] font-medium text-gray-500 ml-1.5 tracking-normal">({displayedWorkers.length} results)</span>
                                     </h2>
                                 )}
                             </div>
 
-                            <div className="flex items-center gap-dynamic w-full lg:w-auto overflow-x-auto pb-2 lg:pb-0 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+                            <div className="flex items-center gap-dynamic w-full lg:w-auto overflow-x-auto pb-2 lg:pb-0 lg:absolute lg:right-0 lg:bottom-0 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
                                 {/* Filter Button */}
                                 <Button variant="outline" size="sm" className="flex-shrink-0 flex items-center border-gray-200 text-gray-600 h-9 bg-white shadow-sm hover:bg-gray-50" onClick={() => setIsFilterOpen(true)}>
                                     <Filter size={14} className="mr-2" /> Filter Results
@@ -1020,9 +1046,14 @@ export default function MarketplacePage() {
 
                         {/* ── Card View ── */}
                         {!isLoading && displayedWorkers.length > 0 && (view === "card" || typeof window !== 'undefined' && window.innerWidth < 1024) && (
-                            <div className="grid gap-dynamic grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
-                                {displayedWorkers.map(worker => (
+                            <div className="grid gap-dynamic grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 relative mt-[21px]">
+                                {/* VISUAL TESTER: 25px height between header and card */}
+                                <div className="absolute -top-[25px] left-8 w-[25px] h-[25px] bg-red-500 z-50 pointer-events-none flex items-center justify-center">
+                                    <span className="text-[10px] text-white font-bold leading-none rotate-90">25px</span>
+                                </div>
+                                {displayedWorkers.map((worker, index) => (
                                     <WorkerCard
+                                        ref={index === 0 ? cardRef : undefined}
                                         key={worker.user_id}
                                         worker={worker}
                                         isFav={favorites.has(worker.user_id)}
@@ -1044,18 +1075,17 @@ export default function MarketplacePage() {
                             const safeTablePage = Math.min(tableCurrentPage, tableTotalPages);
                             const paginatedTableWorkers = displayedWorkers.slice((safeTablePage - 1) * TABLE_PAGE_SIZE, safeTablePage * TABLE_PAGE_SIZE);
                             return (
-                            <Card noPadding={true} className="border-gray-200 shadow-sm overflow-hidden">
+                            <Card noPadding={true} className="border-gray-200 shadow-sm overflow-hidden mt-[21px]">
                                 <div className="overflow-x-auto">
                                     <table className="w-full text-left text-sm">
                                         <thead className="bg-gray-50 border-b border-gray-300 text-xs uppercase text-gray-500 font-semibold">
                                             <tr>
-                                                <th className="px-dynamic py-4">Professional</th>
-                                                <th className="px-dynamic py-4">Primary Role</th>
-                                                <th className="px-dynamic py-4">Secondary Roles</th>
-                                                <th className="px-dynamic py-4 text-center">Rate</th>
-                                                <th className="px-dynamic py-4 text-center">Total Shifts</th>
-                                                <th className="px-dynamic py-4 text-center">On Time %</th>
-                                                <th className="px-dynamic py-4 text-right"></th>
+                                                <th className="px-dynamic py-3">Professional</th>
+                                                <th className="px-dynamic py-3">Primary Role</th>
+                                                <th className="px-dynamic py-3">Secondary Roles</th>
+                                                <th className="px-dynamic py-3 text-center">Rate</th>
+                                                <th className="px-dynamic py-3 text-center">Total Shifts</th>
+                                                <th className="px-dynamic py-3 text-center">On Time %</th>
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-gray-300 bg-white">
@@ -1063,7 +1093,7 @@ export default function MarketplacePage() {
                                                 <tr key={worker.user_id}
                                                     className="hover:bg-blue-50/30 cursor-pointer transition-colors"
                                                     onClick={() => router.push(`/dashboard/marketplace/worker/${worker.user_id}`)}>
-                                                    <td className="px-dynamic py-4">
+                                                    <td className="px-dynamic py-3">
                                                         <div className="flex items-center gap-3">
                                                             <Avatar photoUrl={worker.photo_url} name={worker.display_name} size="sm" />
                                                             <div>
@@ -1074,7 +1104,7 @@ export default function MarketplacePage() {
                                                             </div>
                                                         </div>
                                                     </td>
-                                                    <td className="px-dynamic py-4">
+                                                    <td className="px-dynamic py-3">
                                                         {worker.primary_role ? (
                                                             <div>
                                                                 <p className="font-semibold text-gray-900">{worker.primary_role.role_name}</p>
@@ -1086,26 +1116,26 @@ export default function MarketplacePage() {
                                                             </div>
                                                         ) : <span className="text-gray-400">—</span>}
                                                     </td>
-                                                    <td className="px-dynamic py-4">
+                                                    <td className="px-dynamic py-3">
                                                         <SecondaryRolesList roles={worker.secondary_roles} />
                                                     </td>
-                                                    <td className="px-dynamic py-4 text-center">
+                                                    <td className="px-dynamic py-3 text-center">
                                                         <p className="font-bold text-gray-900">{formatRate(worker.hourly_rate)}</p>
                                                     </td>
-                                                    <td className="px-dynamic py-4 text-center">
+                                                    <td className="px-dynamic py-3 text-center">
                                                         <span className="font-semibold text-gray-800 text-sm">{worker.shifts_worked}</span>
                                                     </td>
-                                                    <td className="px-dynamic py-4 text-center">
-                                                        <OnTimeBadge pct={worker.on_time_pct} />
-                                                    </td>
-                                                    <td className="px-dynamic py-4 text-right">
-                                                        <Button variant="outline" size="icon"
-                                                            className={`border-primary/20 ${isInCart(worker.user_id) ? "text-green-600 bg-green-50" : "text-primary hover:bg-primary/5"}`}
-                                                            onClick={e => { e.stopPropagation(); handleAddToCartClick(worker); }}
-                                                            disabled={isInCart(worker.user_id)}
-                                                            title={isInCart(worker.user_id) ? "In Cart" : "Add to Cart"}>
-                                                            {isInCart(worker.user_id) ? <CheckCircle2 size={16} /> : <ShoppingCart size={16} />}
-                                                        </Button>
+                                                    <td className="px-dynamic py-3 text-center">
+                                                        <div className="flex items-center justify-center gap-2">
+                                                            <OnTimeBadge pct={worker.on_time_pct} />
+                                                            <Button variant="outline" size="icon"
+                                                                className={`border-primary/20 h-8 w-8 flex-shrink-0 ${isInCart(worker.user_id) ? "text-green-600 bg-green-50" : "text-primary hover:bg-primary/5"}`}
+                                                                onClick={e => { e.stopPropagation(); handleAddToCartClick(worker); }}
+                                                                disabled={isInCart(worker.user_id)}
+                                                                title={isInCart(worker.user_id) ? "In Cart" : "Add to Cart"}>
+                                                                {isInCart(worker.user_id) ? <CheckCircle2 size={16} /> : <ShoppingCart size={16} />}
+                                                            </Button>
+                                                        </div>
                                                     </td>
                                                 </tr>
                                             ))}
@@ -1279,19 +1309,16 @@ export default function MarketplacePage() {
 }
 
 // ─── Worker Card ──────────────────────────────────────────────────────────────
-function WorkerCard({ worker, isFav, isInCart, isAdding, onOpen, onFavorite, onDm, onAddToCart, onViewProfile }: {
+const WorkerCard = forwardRef<HTMLDivElement, {
     worker: WorkerData;
     isFav: boolean; isInCart: boolean; isAdding: boolean;
     onOpen: () => void; onFavorite: (e: React.MouseEvent) => void;
     onDm: (e: React.MouseEvent) => void; onAddToCart: (e: React.MouseEvent) => void;
     onViewProfile: (e: React.MouseEvent) => void;
-}) {
-    const secondarySkillNames = worker.secondary_roles.map(r => r.role_name).filter(Boolean);
-    const legacySkills = worker.skills || [];
-    const allOtherSkills = [...secondarySkillNames, ...legacySkills];
-
+}>(({ worker, isFav, isInCart, isAdding, onOpen, onFavorite, onDm, onAddToCart, onViewProfile }, ref) => {
     return (
         <Card
+            ref={ref}
             noPadding={true}
             className="p-dynamic border-gray-200 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-300 ease-out cursor-pointer hover:border-primary/50 group relative bg-white rounded-xl flex flex-col"
             onClick={e => onViewProfile(e as any)}
@@ -1313,6 +1340,11 @@ function WorkerCard({ worker, isFav, isInCart, isAdding, onOpen, onFavorite, onD
                         </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
+            </div>
+
+            {/* VISUAL TESTER: 25px padding inside the card top */}
+            <div className="absolute top-0 left-8 w-[25px] h-[25px] bg-blue-500 z-50 pointer-events-none flex items-center justify-center">
+                <span className="text-[10px] text-white font-bold leading-none rotate-90">25px</span>
             </div>
 
             {/* Header row */}
@@ -1401,7 +1433,8 @@ function WorkerCard({ worker, isFav, isInCart, isAdding, onOpen, onFavorite, onD
             </div>
         </Card>
     );
-}
+});
+WorkerCard.displayName = "WorkerCard";
 
 // ─── Worker Drawer ────────────────────────────────────────────────────────────
 function WorkerDrawer({ worker, isFav, isInCart, onClose, onFavorite, onDm, onAddToCart, onViewReviews }: {
