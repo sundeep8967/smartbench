@@ -5,9 +5,9 @@ export default function SearchLoading() {
     return (
         <div className="flex h-[calc(100vh-4rem)] flex-col md:flex-row overflow-hidden animate-in fade-in duration-300">
             {/* Left Sidebar (Search Params + Results) */}
-            <div className="w-full md:w-1/3 min-w-[320px] lg:w-2/5 xl:w-[450px] bg-white border-r border-gray-200 flex flex-col h-full shadow-sm z-10">
+            <div className="w-full md:w-1/3 min-w-[320px] lg:w-2/5 xl:w-[450px] bg-white border-r border-card-border flex flex-col h-full shadow-sm z-10">
                 {/* Search Header */}
-                <div className="p-4 border-b border-gray-100 shrink-0 bg-white">
+                <div className="p-4 border-b border-card-border shrink-0 bg-white">
                     <div className="mb-4 flex items-center justify-between">
                         <Skeleton className="h-7 w-40" />
                         <Skeleton className="h-8 w-24 rounded-full" />
@@ -26,7 +26,7 @@ export default function SearchLoading() {
                 <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50/50">
                     <Skeleton className="h-4 w-32 mb-4" />
                     {[1, 2, 3, 4].map((i) => (
-                        <Card key={i} className="cursor-pointer transition-all border-gray-200 shadow-none">
+                        <Card key={i} className="cursor-pointer transition-all border-card-border shadow-none">
                             <CardContent className="p-4 flex gap-4">
                                 <Skeleton className="h-16 w-16 rounded-full shrink-0" />
                                 <div className="flex-1 min-w-0">

@@ -45,7 +45,7 @@ export default function TimeClockLoading() {
                         </CardHeader>
                         <CardContent className="p-0">
                             <table className="w-full text-left text-sm">
-                                <thead className="bg-gray-50 border-y py-2">
+                                <thead className="bg-table-header border-y py-2">
                                     <tr>
                                         <th className="px-6 py-3"><Skeleton className="h-4 w-16" /></th>
                                         <th className="px-6 py-3"><Skeleton className="h-4 w-24" /></th>

@@ -92,7 +92,7 @@ export function EndBookingModal({ booking, open, onOpenChange, onSuccess }: Prop
                     <div className="flex items-center text-primary font-semibold gap-2">
                         <Info size={18} /> End for Convenience
                     </div>
-                    <span className="text-sm text-gray-500">
+                    <span className="text-sm text-text-secondary">
                         Project finished early, no longer needed, scheduling conflict.
                         Subject to 24-hour notice periods and cancellation fees.
                     </span>
@@ -104,7 +104,7 @@ export function EndBookingModal({ booking, open, onOpenChange, onSuccess }: Prop
                     <div className="flex items-center text-red-700 font-semibold gap-2">
                         <AlertTriangle size={18} /> End for Cause (Incident Report)
                     </div>
-                    <span className="text-sm text-gray-600">
+                    <span className="text-sm text-text-tertiary">
                         Safety issue, severe misconduct, or property damage.
                         Triggers immediate investigation and fast-track dispute.
                     </span>
@@ -157,14 +157,14 @@ export function EndBookingModal({ booking, open, onOpenChange, onSuccess }: Prop
                         className={`p-3 border rounded-lg text-sm text-left ${severity === 'Warning' ? 'bg-orange-50 border-orange-500' : 'hover:bg-gray-50'}`}
                     >
                         <strong className="block text-orange-700 mb-1">Warning (Level 1)</strong>
-                        <span className="text-gray-500 text-xs">Worker continues shift, but formal warning is documented.</span>
+                        <span className="text-text-secondary text-xs">Worker continues shift, but formal warning is documented.</span>
                     </button>
                     <button
                         onClick={() => setSeverity('Critical')}
                         className={`p-3 border rounded-lg text-sm text-left ${severity === 'Critical' ? 'bg-red-50 border-red-500' : 'hover:bg-gray-50'}`}
                     >
                         <strong className="block text-red-700 mb-1">Critical (Level 2)</strong>
-                        <span className="text-gray-500 text-xs">Severe violation requiring immediate removal from site.</span>
+                        <span className="text-text-secondary text-xs">Severe violation requiring immediate removal from site.</span>
                     </button>
                 </div>
             </div>
@@ -181,8 +181,8 @@ export function EndBookingModal({ booking, open, onOpenChange, onSuccess }: Prop
 
             <div className="space-y-2">
                 <Label>Evidence Photos (Optional)</Label>
-                <div className="border-2 border-dashed border-gray-200 rounded-lg p-6 text-center text-gray-500 text-sm flex flex-col items-center">
-                    <UploadCloud className="h-8 w-8 text-gray-400 mb-2" />
+                <div className="border-2 border-dashed border-card-border rounded-lg p-6 text-center text-text-secondary text-sm flex flex-col items-center">
+                    <UploadCloud className="h-8 w-8 text-text-tertiary mb-2" />
                     <span>Click to upload evidence photos</span>
                     <span className="text-xs mt-1">Maximum 3 photos (MVP constraint)</span>
                 </div>
@@ -190,10 +190,7 @@ export function EndBookingModal({ booking, open, onOpenChange, onSuccess }: Prop
 
             <DialogFooter>
                 <Button variant="outline" onClick={() => setStep('DECISION')}>Back</Button>
-                <Button
-                    className="bg-primary hover:bg-primary/90"
-                    disabled={!notes.trim()}
-                    onClick={() => {
+                <Button  disabled={!notes.trim()} onClick={() => {
                         if (severity === 'Critical') setStep('SAFETY_CHECK');
                         else submitIncident('Warning');
                     }}
@@ -236,7 +233,7 @@ export function EndBookingModal({ booking, open, onOpenChange, onSuccess }: Prop
                     <div className="flex items-center text-primary font-semibold gap-2">
                         Option A: Dispute Shift Only (Keep Booking)
                     </div>
-                    <span className="text-sm text-gray-600">
+                    <span className="text-sm text-text-tertiary">
                         Dispute today's timesheet but keep the worker scheduled for future days on this booking.
                         Funds are paused in escrow until admin review.
                     </span>
@@ -249,13 +246,13 @@ export function EndBookingModal({ booking, open, onOpenChange, onSuccess }: Prop
                     <div className="flex items-center text-red-700 font-semibold gap-2">
                         Option B: End Booking & Dispute
                     </div>
-                    <span className="text-sm text-gray-600">
+                    <span className="text-sm text-text-tertiary">
                         Terminate the entire booking immediately and dispute today's timesheet.
                         Worker is released back to marketplace.
                     </span>
                 </button>
             </div>
-            {loading && <div className="text-center text-sm text-gray-500 py-2"><Loader2 className="animate-spin inline mr-2" /> Processing Incident...</div>}
+            {loading && <div className="text-center text-sm text-text-secondary py-2"><Loader2 className="animate-spin inline mr-2" /> Processing Incident...</div>}
         </div>
     );
 

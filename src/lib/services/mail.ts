@@ -175,7 +175,6 @@ export async function sendInviteCancelledEmail(email: string, companyName: strin
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
           <h2>Invitation Cancelled</h2>
           <p>The invitation you received from <strong>${inviterName}</strong> to join <strong>${companyName}</strong> on SmartBench has been cancelled.</p>
-          <p>If you believe this was an error, please reach out directly to the person who invited you.</p>
         </div>
       `,
     });

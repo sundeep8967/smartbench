@@ -186,7 +186,7 @@ export function UserManagement() {
     if (isLoading) {
         return (
             <div className="flex items-center justify-center py-12">
-                <Loader2 className="h-6 w-6 animate-spin text-gray-400" />
+                <Loader2 className="h-6 w-6 animate-spin text-text-tertiary" />
             </div>
         );
     }
@@ -194,13 +194,13 @@ export function UserManagement() {
     return (
         <>
             <Card className="shadow-sm border-gray-100">
-            <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center">
+            <div className="px-6 py-4 border-b border-card-border flex justify-between items-center">
                 <h2 className="font-bold text-gray-900 text-lg">Platform Users</h2>
-                <span className="text-xs text-gray-500 font-medium bg-gray-100 px-2 py-1 rounded-md">{users.length} Total</span>
+                <span className="text-xs text-text-secondary font-medium bg-gray-100 px-2 py-1 rounded-md">{users.length} Total</span>
             </div>
             <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm whitespace-nowrap">
-                    <thead className="bg-gray-50/50 border-b border-gray-100 text-xs uppercase font-semibold text-gray-500">
+                    <thead className="bg-table-header/50 border-b border-card-border text-xs font-semibold text-text-secondary">
                         <tr>
                             <th className="px-6 py-3">User</th>
                             <th className="px-6 py-3">Company</th>
@@ -214,7 +214,7 @@ export function UserManagement() {
                             <tr key={u.id} className="hover:bg-gray-50/50 transition-colors">
                                 <td className="px-6 py-4">
                                     <p className="font-medium text-gray-900">{u.full_name || "—"}</p>
-                                    <p className="text-xs text-gray-500">{u.email}</p>
+                                    <p className="text-xs text-text-secondary">{u.email}</p>
                                 </td>
                                 <td className="px-6 py-4">
                                     {u.company_members?.[0]?.company?.name ? (
@@ -222,7 +222,7 @@ export function UserManagement() {
                                             {u.company_members[0].company.name}
                                         </span>
                                     ) : (
-                                        <span className="text-gray-400">—</span>
+                                        <span className="text-text-tertiary">—</span>
                                     )}
                                 </td>
                                 <td className="px-6 py-4">
@@ -239,7 +239,7 @@ export function UserManagement() {
                                                 Active
                                             </span>
                                             {u.is_shadow_banned && (
-                                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-gray-100 text-gray-500 border border-gray-200">
+                                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-gray-100 text-text-secondary border border-card-border">
                                                     <EyeOff size={10} /> Shadow Banned
                                                 </span>
                                             )}
@@ -248,53 +248,28 @@ export function UserManagement() {
                                 </td>
                                 <td className="px-6 py-4 text-center">
                                     <div className="flex items-center justify-center gap-2">
-                                        <Button
-                                            variant="outline"
-                                            size="icon"
-                                            className="h-6 w-6 rounded-full"
-                                            disabled={updating === u.id || u.strikes === 0}
-                                            onClick={() => handleStrikeUpdate(u.id, u.strikes, -1)}
+                                        <Button variant="outline" size="icon" className="h-6 w-6 rounded-full" disabled={updating === u.id || u.strikes === 0} onClick={() => handleStrikeUpdate(u.id, u.strikes, -1)}
                                         >-</Button>
                                         <span className={`font-bold w-4 text-center ${u.strikes > 0 ? "text-orange-600" : "text-gray-900"}`}>{u.strikes || 0}</span>
-                                        <Button
-                                            variant="outline"
-                                            size="icon"
-                                            className="h-6 w-6 rounded-full"
-                                            disabled={updating === u.id}
-                                            onClick={() => handleStrikeUpdate(u.id, u.strikes, 1)}
+                                        <Button variant="outline" size="icon" className="h-6 w-6 rounded-full" disabled={updating === u.id} onClick={() => handleStrikeUpdate(u.id, u.strikes, 1)}
                                         >+</Button>
                                     </div>
                                 </td>
                                 <td className="px-6 py-4 text-right">
                                     <div className="flex items-center justify-end gap-2">
-                                        <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            className="text-primary hover:text-primary hover:bg-primary/5"
-                                            disabled={updating === u.id}
-                                            onClick={() => setImpersonateTarget({ id: u.id, name: u.full_name || u.email, email: u.email, avatar_url: u.avatar_url ?? null })}
+                                        <Button variant="ghost" size="sm" className="text-primary hover:text-primary hover:/5" disabled={updating === u.id} onClick={() => setImpersonateTarget({ id: u.id, name: u.full_name || u.email, email: u.email, avatar_url: u.avatar_url ?? null })}
                                             title="View platform as this user"
                                         >
                                             {updating === u.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <><UserSquare className="h-4 w-4 mr-1.5" /> View As</>}
                                         </Button>
-                                        <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            className={u.is_shadow_banned ? "text-gray-600 hover:text-gray-700 hover:bg-gray-100" : "text-gray-400 hover:text-gray-600 hover:bg-gray-50"}
-                                            disabled={updating === u.id}
-                                            onClick={() => handleShadowBanToggle(u.id, u.is_shadow_banned)}
+                                        <Button variant="ghost" size="sm" className={u.is_shadow_banned ? " hover: hover:bg-gray-100" : " hover: "} disabled={updating === u.id} onClick={() => handleShadowBanToggle(u.id, u.is_shadow_banned)}
                                             title={u.is_shadow_banned ? "Remove Shadow Ban" : "Shadow Ban (Invisible to others)"}
                                         >
                                             {updating === u.id ? <Loader2 className="h-4 w-4 animate-spin" /> :
                                                 u.is_shadow_banned ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />
                                             }
                                         </Button>
-                                        <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            className={u.is_banned ? "text-green-600 hover:text-green-700 hover:bg-green-50" : "text-red-600 hover:text-red-700 hover:bg-red-50"}
-                                            disabled={updating === u.id}
-                                            onClick={() => {
+                                        <Button variant="ghost" size="sm" className={u.is_banned ? "text-green-600 hover:text-green-700 hover:bg-green-50" : "text-red-600 hover:text-red-700 hover:bg-red-50"} disabled={updating === u.id} onClick={() => {
                                                 setBanTarget({
                                                     id: u.id,
                                                     name: u.full_name || u.email,
@@ -314,7 +289,7 @@ export function UserManagement() {
                         ))}
                         {users.length === 0 && (
                             <tr>
-                                <td colSpan={5} className="py-8 text-center text-gray-500">No users found.</td>
+                                <td colSpan={5} className="py-8 text-center text-text-secondary">No users found.</td>
                             </tr>
                         )}
                     </tbody>
@@ -337,7 +312,7 @@ export function UserManagement() {
                     <Button variant="outline" onClick={() => setImpersonateTarget(null)}>
                         Cancel
                     </Button>
-                    <Button onClick={executeImpersonation} className="bg-primary text-white">
+                    <Button onClick={executeImpersonation} >
                         Confirm God Mode
                     </Button>
                 </DialogFooter>
@@ -373,10 +348,7 @@ export function UserManagement() {
                     <Button variant="outline" onClick={() => setBanTarget(null)}>
                         Cancel
                     </Button>
-                    <Button
-                        onClick={executeBanToggle}
-                        className={banTarget?.isBanned ? "bg-green-600 hover:bg-green-700 text-white" : "bg-red-600 hover:bg-red-700 text-white"}
-                    >
+                    <Button onClick={executeBanToggle} className={banTarget?.isBanned ? "bg-green-600 hover:bg-green-700 " : "bg-red-600 hover:bg-red-700 "} >
                         {banTarget?.isBanned ? "Unban User" : "Ban User"}
                     </Button>
                 </DialogFooter>

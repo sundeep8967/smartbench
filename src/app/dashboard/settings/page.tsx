@@ -185,8 +185,8 @@ export default function SettingsPage() {
     if (loadingPage) {
         return (
             <div className="flex items-center justify-center py-24">
-                <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
-                <span className="ml-3 text-gray-500">Loading settings...</span>
+                <Loader2 className="h-8 w-8 animate-spin text-text-tertiary" />
+                <span className="ml-3 text-text-secondary">Loading settings...</span>
             </div>
         );
     }
@@ -195,13 +195,13 @@ export default function SettingsPage() {
         Admin: "bg-red-100 text-red-700 border-red-200",
         Manager: "bg-orange-100 text-orange-700 border-orange-200",
         Supervisor: "bg-primary/10 text-primary border-primary/20",
-        "Field Worker": "bg-gray-100 text-gray-700 border-gray-200",
+        "Field Worker": "bg-gray-100 text-text-secondary border-card-border",
     };
 
     return (
-        <div className="space-y-6 pt-2">
+        <div className="w-full space-y-dynamic pt-2">
             {/* Tab Navigation */}
-            <div className="border-b border-gray-200 overflow-x-auto">
+            <div className="border-b border-card-border overflow-x-auto">
                 <nav className="flex space-x-1 min-w-max">
                     {tabs.map((tab) => (
                         <button
@@ -209,10 +209,10 @@ export default function SettingsPage() {
                             onClick={() => setActiveTab(tab.name)}
                             className={`pb-3 px-2 flex items-center text-sm font-medium border-b-2 transition-all whitespace-nowrap ${activeTab === tab.name
                                 ? "border-primary text-primary"
-                                : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
+                                : "border-transparent text-text-secondary hover:text-text-secondary hover:border-table-border"
                                 }`}
                         >
-                            <tab.icon size={15} className={`mr-1.5 ${activeTab === tab.name ? "text-primary" : "text-gray-400"}`} />
+                            <tab.icon size={15} className={`mr-1.5 ${activeTab === tab.name ? "text-primary" : "text-text-tertiary"}`} />
                             {tab.name}
                         </button>
                     ))}
@@ -221,12 +221,12 @@ export default function SettingsPage() {
 
             {/* ─── Company Profile Tab ─── */}
             {activeTab === "Company Profile" && (
-                <div className="grid gap-6 lg:grid-cols-3">
-                    <div className="lg:col-span-2 space-y-6">
-                        <Card className="shadow-sm border-gray-200">
-                            <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
+                <div className="grid gap-dynamic lg:grid-cols-3">
+                    <div className="lg:col-span-2 space-y-dynamic">
+                        <Card className="shadow-sm border-card-border">
+                            <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4">
                                 <CardTitle className="text-base font-bold text-gray-900">Company Identity</CardTitle>
-                                <p className="text-sm text-gray-500">Update your company details and public information.</p>
+                                <p className="text-sm text-text-secondary">Update your company details and public information.</p>
                             </CardHeader>
                             <CardContent className="p-6">
                                 <form onSubmit={handleCompanySubmit} className="space-y-6">
@@ -234,37 +234,37 @@ export default function SettingsPage() {
                                         <div className="h-16 w-16 rounded-lg bg-orange-100 flex items-center justify-center text-2xl border border-orange-200 text-orange-600">
                                             <Building2 />
                                         </div>
-                                        <Button type="button" variant="outline" size="sm" className="text-primary border-primary/20 hover:bg-primary/5">Upload Logo</Button>
+                                        <Button type="button" variant="outline" size="sm" className="text-primary border-primary/20 hover:/5">Upload Logo</Button>
                                     </div>
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <div>
-                                            <label className="block text-sm font-medium text-gray-700 mb-1">Company Name</label>
-                                            <input name="name" type="text" defaultValue={company?.name || ""} className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary text-sm" />
+                                            <label className="block text-sm font-medium text-text-secondary mb-1">Company Name</label>
+                                            <input name="name" type="text" defaultValue={company?.name || ""} className="w-full px-3 py-2 border border-table-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary text-sm" />
                                         </div>
                                         <div>
-                                            <label className="block text-sm font-medium text-gray-700 mb-1">EIN / Tax ID</label>
+                                            <label className="block text-sm font-medium text-text-secondary mb-1">EIN / Tax ID</label>
                                             <div className="relative">
-                                                <input name="ein" type="text" defaultValue={company?.ein || ""} className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary text-sm md:pr-24" />
+                                                <input name="ein" type="text" defaultValue={company?.ein || ""} className="w-full px-3 py-2 border border-table-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary text-sm md:pr-24" />
                                                 <span className="hidden md:flex absolute right-2 top-1/2 -translate-y-1/2 items-center text-xs text-green-600 font-medium"><Check size={12} className="mr-1" /> Verified</span>
                                             </div>
                                         </div>
                                         <div>
-                                            <label className="block text-sm font-medium text-gray-700 mb-1">Website</label>
-                                            <input name="website" type="text" defaultValue={company?.website || ""} placeholder="https://" className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary text-sm" />
+                                            <label className="block text-sm font-medium text-text-secondary mb-1">Website</label>
+                                            <input name="website" type="text" defaultValue={company?.website || ""} placeholder="https://" className="w-full px-3 py-2 border border-table-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary text-sm" />
                                         </div>
                                         <div>
-                                            <label className="block text-sm font-medium text-gray-700 mb-1">Phone Number</label>
-                                            <input name="contact_phone" type="text" defaultValue={company?.contact_phone || ""} className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary text-sm" />
+                                            <label className="block text-sm font-medium text-text-secondary mb-1">Phone Number</label>
+                                            <input name="contact_phone" type="text" defaultValue={company?.contact_phone || ""} className="w-full px-3 py-2 border border-table-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary text-sm" />
                                         </div>
                                         <div>
-                                            <label className="block text-sm font-medium text-gray-700 mb-1">Minimum Shift Length (Hours)</label>
-                                            <select name="min_shift_length" defaultValue={company?.minimum_shift_length_hours?.toString() || "8"} className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary text-sm bg-white">
+                                            <label className="block text-sm font-medium text-text-secondary mb-1">Minimum Shift Length (Hours)</label>
+                                            <select name="min_shift_length" defaultValue={company?.minimum_shift_length_hours?.toString() || "8"} className="w-full px-3 py-2 border border-table-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary text-sm bg-white">
                                                 {[2, 3, 4, 5, 6, 7, 8].map(h => <option key={h} value={h}>{h} Hours</option>)}
                                             </select>
                                         </div>
                                     </div>
                                     <div className="pt-2 flex justify-end">
-                                        <Button type="submit" disabled={isSavingCompany} className="bg-primary hover:bg-primary/90 text-primary-foreground">
+                                        <Button type="submit" disabled={isSavingCompany} >
                                             {isSavingCompany ? "Saving..." : "Save Changes"}
                                         </Button>
                                     </div>
@@ -279,7 +279,7 @@ export default function SettingsPage() {
                             <CardContent className="p-6 flex items-center justify-between">
                                 <div>
                                     <p className="font-bold text-gray-900">Close Account</p>
-                                    <p className="text-sm text-gray-500 text-balance max-w-md">Deactivate your account and revoke your access immediately. Your data will be kept on record per our retention policies.</p>
+                                    <p className="text-sm text-text-secondary text-balance max-w-md">Deactivate your account and revoke your access immediately. Your data will be kept on record per our retention policies.</p>
                                 </div>
                                 <DeleteAccountModal />
                             </CardContent>
@@ -287,9 +287,9 @@ export default function SettingsPage() {
                     </div>
 
                     {/* Payout Sidebar */}
-                    <div className="space-y-6">
-                        <Card className="shadow-sm border-gray-200">
-                            <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
+                    <div className="space-y-dynamic">
+                        <Card className="shadow-sm border-card-border">
+                            <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4">
                                 <CardTitle className="text-base font-bold text-gray-900">Payout Method</CardTitle>
                             </CardHeader>
                             <CardContent className="p-6">
@@ -300,37 +300,31 @@ export default function SettingsPage() {
                                         </div>
                                         <div className="flex-1">
                                             {isLoadingStripe ? (
-                                                <p className="text-sm text-gray-500">Checking status...</p>
+                                                <p className="text-sm text-text-secondary">Checking status...</p>
                                             ) : isStripeFullyOnboarded ? (
                                                 <>
                                                     <p className="font-bold text-gray-900 flex items-center">Stripe Connected <Check size={14} className="ml-1 text-green-600" /></p>
-                                                    {bankDetails && <p className="text-sm text-gray-500">{bankDetails.bankName} ending in •••• {bankDetails.last4}</p>}
+                                                    {bankDetails && <p className="text-sm text-text-secondary">{bankDetails.bankName} ending in •••• {bankDetails.last4}</p>}
                                                 </>
                                             ) : stripeNeedsAction ? (
                                                 <>
                                                     <p className="font-bold text-gray-900">Action Required <AlertTriangle size={14} className="inline ml-1 text-yellow-500" /></p>
-                                                    <p className="text-sm text-gray-500">Finish onboarding to enable payouts.</p>
+                                                    <p className="text-sm text-text-secondary">Finish onboarding to enable payouts.</p>
                                                 </>
                                             ) : stripeAccountId ? (
                                                 <>
                                                     <p className="font-bold text-gray-900 flex items-center text-primary">Verification in Progress <Clock size={14} className="ml-1" /></p>
-                                                    <p className="text-sm text-gray-500">Stripe is verifying your details.</p>
+                                                    <p className="text-sm text-text-secondary">Stripe is verifying your details.</p>
                                                 </>
                                             ) : (
                                                 <>
                                                     <p className="font-bold text-gray-900">Not Connected</p>
-                                                    <p className="text-sm text-gray-500">Connect to receive payouts.</p>
+                                                    <p className="text-sm text-text-secondary">Connect to receive payouts.</p>
                                                 </>
                                             )}
                                         </div>
                                     </div>
-                                    <Button
-                                        size="sm"
-                                        className={stripeAccountId && isStripeFullyOnboarded ? "text-purple-700 hover:bg-purple-100 w-full" : "bg-purple-600 hover:bg-purple-700 text-white w-full"}
-                                        variant={stripeAccountId && isStripeFullyOnboarded ? "ghost" : "default"}
-                                        onClick={handleConnectStripe}
-                                        disabled={isConnectingStripe || isLoadingStripe}
-                                    >
+                                    <Button size="sm" className={stripeAccountId && isStripeFullyOnboarded ? "text-purple-700 hover:bg-purple-100 w-full" : "bg-purple-600 hover:bg-purple-700 w-full"} variant={stripeAccountId && isStripeFullyOnboarded ? "ghost" : "default"} onClick={handleConnectStripe} disabled={isConnectingStripe || isLoadingStripe} >
                                         {isConnectingStripe ? "Opening..." : stripeAccountId ? "Manage Stripe Account" : "Connect Stripe"}
                                     </Button>
                                 </div>
@@ -356,7 +350,7 @@ export default function SettingsPage() {
 
             {/* ─── Work Preferences Tab ─── */}
             {activeTab === "Work Preferences" && (
-                <div className="space-y-6">
+                <div className="space-y-dynamic">
                     <WorkerProfileForm initialData={profile || undefined} />
                     <WorkerAvailabilityCalendar />
                 </div>
@@ -391,10 +385,10 @@ export default function SettingsPage() {
 
             {/* ─── Banking & Payouts Tab ─── */}
             {activeTab === "Banking & Payouts" && (
-                <Card className="shadow-sm border-gray-200">
-                    <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
+                <Card className="shadow-sm border-card-border">
+                    <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4">
                         <CardTitle className="text-base font-bold text-gray-900">Banking & Payouts</CardTitle>
-                        <p className="text-sm text-gray-500">Manage your Stripe Connect account to receive employee lending payouts.</p>
+                        <p className="text-sm text-text-secondary">Manage your Stripe Connect account to receive employee lending payouts.</p>
                     </CardHeader>
                     <CardContent className="p-6">
                         <div className="flex flex-col space-y-4 p-6 bg-purple-50 rounded-lg border border-purple-100 max-w-md">
@@ -404,30 +398,25 @@ export default function SettingsPage() {
                                 </div>
                                 <div>
                                     {isLoadingStripe ? (
-                                        <p className="text-sm text-gray-500">Checking Stripe status...</p>
+                                        <p className="text-sm text-text-secondary">Checking Stripe status...</p>
                                     ) : isStripeFullyOnboarded ? (
                                         <>
                                             <p className="font-bold text-gray-900">Stripe Connected ✓</p>
-                                            {bankDetails && <p className="text-sm text-gray-500">{bankDetails.bankName} •••• {bankDetails.last4}</p>}
+                                            {bankDetails && <p className="text-sm text-text-secondary">{bankDetails.bankName} •••• {bankDetails.last4}</p>}
                                         </>
                                     ) : (
                                         <>
                                             <p className="font-bold text-gray-900">
                                                 {stripeNeedsAction ? "Action Required" : stripeAccountId ? "Verification in Progress" : "Not Connected"}
                                             </p>
-                                            <p className="text-sm text-gray-500">
+                                            <p className="text-sm text-text-secondary">
                                                 {stripeNeedsAction ? "Finish Stripe setup to enable payouts." : stripeAccountId ? "Stripe is currently verifying your details." : "Connect your bank account to receive payouts."}
                                             </p>
                                         </>
                                     )}
                                 </div>
                             </div>
-                            <Button
-                                className={isStripeFullyOnboarded ? "text-purple-700 hover:bg-purple-100" : "bg-purple-600 hover:bg-purple-700 text-white"}
-                                variant={isStripeFullyOnboarded ? "ghost" : "default"}
-                                onClick={handleConnectStripe}
-                                disabled={isConnectingStripe}
-                            >
+                            <Button className={isStripeFullyOnboarded ? "text-purple-700 hover:bg-purple-100" : "bg-purple-600 hover:bg-purple-700 "} variant={isStripeFullyOnboarded ? "ghost" : "default"} onClick={handleConnectStripe} disabled={isConnectingStripe} >
                                 {isConnectingStripe ? "Opening Stripe..." : isStripeFullyOnboarded ? "Manage Stripe Account" : "Connect Stripe"}
                             </Button>
                         </div>
@@ -435,7 +424,7 @@ export default function SettingsPage() {
                         {/* Developer Only Reset Tool */}
                         {process.env.NODE_ENV === 'development' && (
                             <div className="mt-8 pt-8 border-t border-gray-100 max-w-md">
-                                <p className="text-xs font-bold text-red-600 uppercase tracking-wider mb-2">Developer Tools</p>
+                                <p className="text-xs font-bold text-red-600 tracking-wider mb-2">Developer Tools</p>
                                 <div className="p-4 bg-red-50 rounded-lg border border-red-100">
                                     <p className="text-sm font-bold text-red-800 mb-1">Reset Stripe Connection</p>
                                     <p className="text-xs text-red-600 mb-4 leading-relaxed">
@@ -444,12 +433,7 @@ export default function SettingsPage() {
                                     </p>
                                     <Dialog open={isResetDialogOpen} onOpenChange={setIsResetDialogOpen}>
                                         <DialogTrigger asChild>
-                                            <Button 
-                                                size="sm" 
-                                                variant="outline" 
-                                                className="text-red-700 border-red-200 hover:bg-red-100 w-full"
-                                                disabled={isLoadingStripe}
-                                            >
+                                            <Button size="sm" variant="outline" className="text-red-700 border-red-200 hover:bg-red-100 w-full" disabled={isLoadingStripe} >
                                                 Execute Reset
                                             </Button>
                                         </DialogTrigger>
@@ -464,7 +448,7 @@ export default function SettingsPage() {
                                             </DialogHeader>
                                             <DialogFooter className="mt-4">
                                                 <Button variant="outline" onClick={() => setIsResetDialogOpen(false)}>Cancel</Button>
-                                                <Button variant="destructive" onClick={handleDevResetStripe} disabled={isLoadingStripe} className="text-white">
+                                                <Button variant="destructive" onClick={handleDevResetStripe} disabled={isLoadingStripe} >
                                                     {isLoadingStripe ? "Resetting..." : "Yes, Reset Connection"}
                                                 </Button>
                                             </DialogFooter>
@@ -479,12 +463,12 @@ export default function SettingsPage() {
 
             {/* ─── Team Members Tab ─── */}
             {activeTab === "Team Members" && (
-                <Card className="shadow-sm border-gray-200">
-                    <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
+                <Card className="shadow-sm border-card-border">
+                    <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4">
                         <div className="flex items-center justify-between">
                             <div>
                                 <CardTitle className="text-base font-bold text-gray-900">Team Members</CardTitle>
-                                <p className="text-sm text-gray-500">Manage your company's members and their roles.</p>
+                                <p className="text-sm text-text-secondary">Manage your company's members and their roles.</p>
                             </div>
                             <Badge variant="outline" className="text-xs">{teamMembers.length} member{teamMembers.length !== 1 ? "s" : ""}</Badge>
                         </div>
@@ -493,10 +477,10 @@ export default function SettingsPage() {
                         {teamMembers.length === 0 ? (
                             <div className="text-center py-12">
                                 <Users className="h-12 w-12 text-gray-200 mx-auto mb-3" />
-                                <p className="text-sm text-gray-500">No team members yet. Invite employees from the Employees page.</p>
+                                <p className="text-sm text-text-secondary">No team members yet. Invite employees from the Employees page.</p>
                             </div>
                         ) : (
-                            <div className="divide-y divide-gray-100">
+                            <div className="divide-y divide-table-border">
                                 {teamMembers.map((member: any) => {
                                     const user = Array.isArray(member.users) ? member.users[0] : member.users;
                                     const roles: string[] = Array.isArray(member.roles) ? member.roles : [];
@@ -508,16 +492,16 @@ export default function SettingsPage() {
                                                 </div>
                                                 <div>
                                                     <p className="text-sm font-medium text-gray-900">{user?.full_name || "—"}</p>
-                                                    <p className="text-xs text-gray-500">{user?.email || user?.mobile_number || "—"}</p>
+                                                    <p className="text-xs text-text-secondary">{user?.email || user?.mobile_number || "—"}</p>
                                                 </div>
                                             </div>
                                             <div className="flex items-center gap-2">
                                                 {roles.map(role => (
-                                                    <Badge key={role} className={`text-xs border ${ROLE_COLORS[role] || "bg-gray-100 text-gray-600"}`}>
+                                                    <Badge key={role} className={`text-xs border ${ROLE_COLORS[role] || "bg-gray-100 text-text-tertiary"}`}>
                                                         {role}
                                                     </Badge>
                                                 ))}
-                                                <Badge variant="outline" className={`text-xs ml-1 ${member.status === 'Active' ? "text-green-700 border-green-200 bg-green-50" : "text-gray-500"}`}>
+                                                <Badge variant="outline" className={`text-xs ml-1 ${member.status === 'Active' ? "text-green-700 border-green-200 bg-green-50" : "text-text-secondary"}`}>
                                                     {member.status}
                                                 </Badge>
                                             </div>

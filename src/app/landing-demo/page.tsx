@@ -111,7 +111,7 @@ export default function LandingDemo() {
                 <div className="grid md:grid-cols-2 gap-8 lg:gap-16 items-center">
                     {/* Problem */}
                     <div className="bg-zinc-900/50 border border-white/10 p-10 rounded-3xl relative overflow-hidden backdrop-blur-sm">
-                        <div className="text-xs font-mono text-zinc-500 uppercase tracking-widest mb-6">The Problem</div>
+                        <div className="text-xs font-mono text-zinc-500 tracking-widest mb-6">The Problem</div>
                         <p className="text-xl leading-relaxed text-zinc-300">
                             Most subcontractors waste time and money hunting for labor, managing fragmented timesheets, and dealing with compliance risks because their tools are disconnected.
                         </p>
@@ -122,7 +122,7 @@ export default function LandingDemo() {
                         <div className="absolute top-0 right-0 p-10 opacity-10">
                             <CheckCircle2 className="w-32 h-32" />
                         </div>
-                        <div className="text-xs font-mono text-indigo-400 uppercase tracking-widest mb-6">The Solution</div>
+                        <div className="text-xs font-mono text-indigo-400 tracking-widest mb-6">The Solution</div>
                         <p className="text-xl leading-relaxed text-white relative z-10">
                             One unified platform that handles compliance, automatic timesheets, and connects you instantly with verified local talent. Less paperwork, more building.
                         </p>

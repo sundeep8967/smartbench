@@ -144,15 +144,16 @@ export function Sidebar() {
             )}
 
             <aside
+                style={{ top: 'var(--banner-height, 0px)', height: 'calc(100vh - var(--banner-height, 0px))' }}
                 className={`
-                    w-64 bg-white border-r border-gray-200 h-screen fixed left-0 top-0 flex flex-col z-50
+                    w-64 bg-white border-r border-card-border fixed left-0 flex flex-col z-50
                     transition-transform duration-300 ease-in-out
                     ${isOpen ? "translate-x-0" : "-translate-x-full"}
                     lg:translate-x-0
                 `}
             >
                 {/* Logo */}
-                <div className="h-16 flex items-center px-6 border-b border-gray-100 justify-between">
+                <div className="h-16 flex items-center px-6 border-b border-card-border justify-between">
                     <div className="flex items-center space-x-2.5">
                         <img src="/Logo.png" alt="SmartBench" className="h-8 w-8" />
                         <span className="text-xl font-bold text-gray-900 tracking-tight">SmartBench</span>
@@ -160,7 +161,7 @@ export function Sidebar() {
                     {/* Close button on mobile */}
                     <button
                         onClick={close}
-                        className="text-gray-400 hover:text-gray-600 transition-colors lg:hidden block"
+                        className="text-text-tertiary hover:text-text-tertiary transition-colors lg:hidden block"
                     >
                         <X size={20} />
                     </button>
@@ -187,12 +188,12 @@ export function Sidebar() {
                                     prefetch={true}
                                     className={`group flex items-center w-full px-3 py-2.5 text-sm font-medium rounded-md transition-all duration-200 ${isActive
                                         ? "bg-primary text-primary-foreground shadow-sm"
-                                        : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
+                                        : "text-text-tertiary hover:bg-gray-50 hover:text-gray-900"
                                         }`}
                                 >
                                     <item.icon
                                         size={20}
-                                        className={`mr-3 transition-colors ${isActive ? "text-white" : "text-gray-400 group-hover:text-gray-500"
+                                        className={`mr-3 transition-colors ${isActive ? "text-white" : "text-text-tertiary group-hover:text-text-secondary"
                                             }`}
                                     />
                                     {item.name}
@@ -230,10 +231,10 @@ export function Sidebar() {
                                     />
                                     <div className="ml-3 overflow-hidden">
                                         <p className="text-sm font-semibold text-gray-900 truncate">{user?.user_metadata?.full_name || 'User'}</p>
-                                        <p className="text-xs text-gray-500 truncate">{user?.email}</p>
+                                        <p className="text-xs text-text-secondary truncate">{user?.email}</p>
                                     </div>
                                 </div>
-                                <MoreVertical size={16} className="text-gray-400 group-hover:text-gray-600" />
+                                <MoreVertical size={16} className="text-text-tertiary group-hover:text-text-tertiary" />
                             </div>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="w-56">

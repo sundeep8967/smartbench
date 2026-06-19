@@ -80,14 +80,14 @@ export default function TimeClockClient({
 
     // Offline Sync State
     const [isOnline, setIsOnline] = useState(true);
-    const [isSyncing, setIsSyncing] = useState(false);
+    const isSyncingRef = useRef(false);
 
     useEffect(() => {
         setIsOnline(navigator.onLine);
 
         const syncQueue = async () => {
-            if (isSyncing) return;
-            setIsSyncing(true);
+            if (isSyncingRef.current) return;
+            isSyncingRef.current = true;
             try {
                 const actions = await getPendingActions();
                 if (actions.length === 0) return;
@@ -126,7 +126,7 @@ export default function TimeClockClient({
                     // Give server actions a moment to revalidate
                 }
             } finally {
-                setIsSyncing(false);
+                isSyncingRef.current = false;
             }
         };
 
@@ -151,7 +151,7 @@ export default function TimeClockClient({
             window.removeEventListener('online', handleOnline);
             window.removeEventListener('offline', handleOffline);
         };
-    }, [initialActiveShift, isSyncing, toast]);
+    }, [initialActiveShift, toast]);
 
     // OPTIMISTIC UI: This gives us instant 0ms visual updates before the server responds
     const [optimisticActiveShift, addOptimisticAction] = useOptimistic<
@@ -393,7 +393,7 @@ export default function TimeClockClient({
     const weeklyM = weeklyTotalMin % 60;
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-dynamic">
             <div className="flex items-center justify-end gap-3">
                 {gpsStatus === "capturing" && (
                     <span className="flex items-center text-xs text-primary font-medium bg-primary/5 px-3 py-1.5 rounded-full border border-primary/20">
@@ -415,20 +415,20 @@ export default function TimeClockClient({
                         Offline Mode
                     </span>
                 )}
-                <div className="flex items-center text-sm font-medium text-gray-600 bg-white px-3 py-1.5 rounded-md border border-gray-200 shadow-sm">
-                    <Clock size={16} className="mr-2 text-gray-400" />
+                <div className="flex items-center text-sm font-medium text-text-tertiary bg-white px-3 py-1.5 rounded-md border border-card-border shadow-sm">
+                    <Clock size={16} className="mr-2 text-text-tertiary" />
                     {today}
                 </div>
             </div>
 
-            <div className="grid gap-6 lg:grid-cols-3">
-                <Card className="lg:col-span-2 shadow-sm border-gray-200">
-                    <CardContent className="p-8">
+            <div className="max-w-2xl mx-auto">
+                <Card noPadding={true} className="shadow-sm border-card-border">
+                    <CardContent className="p-dynamic">
                         {optimisticActiveShift ? (
                             <>
                                 <div className="flex items-center justify-between mb-8">
                                     <div>
-                                        <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Current Project</p>
+                                        <p className="text-xs font-bold text-text-tertiary tracking-wider mb-1">Current Project</p>
                                         <h2 className="text-xl font-bold text-gray-900">
                                             {(optimisticActiveShift.project as any)?.name || "No Project"}
                                         </h2>
@@ -443,58 +443,43 @@ export default function TimeClockClient({
                                     <div className="text-7xl font-mono font-bold text-gray-900 tracking-wider">
                                         {formatTime(elapsed)}
                                     </div>
-                                    <p className="text-gray-500 mt-4 font-medium">
+                                    <p className="text-text-secondary mt-4 font-medium">
                                         Shift Started: {new Date(optimisticActiveShift.clock_in).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}
                                     </p>
                                 </div>
 
                                 <div className="grid grid-cols-3 gap-4 mt-8">
                                     {optimisticActiveShift.travel_start ? (
-                                        <Button
-                                            variant="outline"
-                                            className="h-14 text-base font-medium border-gray-300 hover:bg-gray-50 flex flex-col justify-center items-center py-2 relative"
-                                            onClick={() => handleAction("end_travel")}
+                                        <Button variant="outline" className="h-14 text-base font-medium border-table-border flex flex-col justify-center items-center py-2 relative" onClick={() => handleAction("end_travel")}
                                             disabled={!!optimisticActiveShift.break_start}
                                         >
                                             <span className="absolute top-1 right-2 w-2 h-2 rounded-full bg-primary/50 animate-pulse" />
                                             <div className="flex items-center"><MapPin className="h-4 w-4 mr-1 text-primary" /> End Travel</div>
                                         </Button>
                                     ) : (
-                                        <Button
-                                            variant="outline"
-                                            className="h-14 text-base font-medium border-gray-300 hover:bg-gray-50"
-                                            onClick={() => handleAction("start_travel")}
+                                        <Button variant="outline" className="h-14 text-base font-medium border-table-border " onClick={() => handleAction("start_travel")}
                                             disabled={!!optimisticActiveShift.break_start}
                                         >
-                                            <MapPin className="h-4 w-4 mr-2 text-gray-500" /> Start Travel
+                                            <MapPin className="h-4 w-4 mr-2 text-text-secondary" /> Start Travel
                                         </Button>
                                     )}
 
                                     {optimisticActiveShift.break_start ? (
-                                        <Button
-                                            variant="outline"
-                                            className="h-14 text-base font-medium border-gray-300 hover:bg-gray-50 flex flex-col justify-center items-center py-2 relative"
-                                            onClick={() => handleAction("end_break")}
+                                        <Button variant="outline" className="h-14 text-base font-medium border-table-border flex flex-col justify-center items-center py-2 relative" onClick={() => handleAction("end_break")}
                                             disabled={!!optimisticActiveShift.travel_start}
                                         >
                                             <span className="absolute top-1 right-2 w-2 h-2 rounded-full bg-orange-500 animate-pulse" />
                                             <div className="flex items-center"><Coffee className="h-4 w-4 mr-1 text-orange-500" /> End Break</div>
                                         </Button>
                                     ) : (
-                                        <Button
-                                            variant="outline"
-                                            className="h-14 text-base font-medium border-gray-300 hover:bg-gray-50"
-                                            onClick={() => handleAction("start_break")}
+                                        <Button variant="outline" className="h-14 text-base font-medium border-table-border " onClick={() => handleAction("start_break")}
                                             disabled={!!optimisticActiveShift.travel_start}
                                         >
-                                            <Coffee className="h-4 w-4 mr-2 text-gray-500" /> Start Break
+                                            <Coffee className="h-4 w-4 mr-2 text-text-secondary" /> Start Break
                                         </Button>
                                     )}
 
-                                    <Button
-                                        className="h-14 text-base font-medium bg-red-600 hover:bg-red-700 text-white shadow-sm"
-                                        onClick={openDraftMode}
-                                    >
+                                    <Button variant="destructive" className="h-14 text-base font-medium shadow-sm" onClick={openDraftMode} >
                                         <LogOut className="h-4 w-4 mr-2" /> Clock Out
                                     </Button>
                                 </div>
@@ -539,7 +524,7 @@ export default function TimeClockClient({
                                             </div>
                                             <DialogFooter className="pt-4">
                                                 <Button type="button" variant="outline" onClick={() => setIsDraftModeOpen(false)}>Cancel</Button>
-                                                <Button type="submit" disabled={draftSubmitting} className="bg-red-600 text-white hover:bg-red-700">
+                                                <Button type="submit" disabled={draftSubmitting} variant="destructive">
                                                     {draftSubmitting ? <Loader2 size={16} className="animate-spin mr-2" /> : <LogOut size={16} className="mr-2" />}
                                                     Confirm & Clock Out
                                                 </Button>
@@ -552,16 +537,16 @@ export default function TimeClockClient({
                             <>
                                 <div className="flex flex-col items-center justify-center py-16">
                                     <div className="h-20 w-20 rounded-full bg-gray-100 flex items-center justify-center mb-6">
-                                        <Clock size={36} className="text-gray-400" />
+                                        <Clock size={36} className="text-text-tertiary" />
                                     </div>
                                     <h2 className="text-xl font-bold text-gray-900 mb-2">Not Clocked In</h2>
-                                    <p className="text-gray-500 mb-8">Select a project and clock in to start tracking time.</p>
+                                    <p className="text-text-secondary mb-8">Select a project and clock in to start tracking time.</p>
 
                                     {projects.length > 0 && (
                                         <select
                                             value={selectedProject}
                                             onChange={(e) => setSelectedProject(e.target.value)}
-                                            className="mb-6 px-4 py-2.5 border border-gray-300 rounded-md bg-white text-sm text-gray-700 w-64 focus:ring-2 focus:ring-primary focus:outline-none"
+                                            className="mb-6 px-4 py-2.5 border border-table-border rounded-md bg-white text-sm text-text-secondary w-64 focus:ring-2 focus:ring-primary focus:outline-none"
                                         >
                                             <option value="">No Project</option>
                                             {projects.map(p => (
@@ -570,11 +555,7 @@ export default function TimeClockClient({
                                         </select>
                                     )}
 
-                                    <Button
-                                        className="h-14 px-10 text-base font-medium bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm transition-all active:scale-95"
-                                        onClick={handleClockInClick}
-                                        disabled={uploadingPhoto}
-                                    >
+                                    <Button className="h-14 px-10 text-base font-medium shadow-sm transition-all active:scale-95" onClick={handleClockInClick} disabled={uploadingPhoto} >
                                         {uploadingPhoto ? (
                                             <>
                                                 <Loader2 size={20} className="mr-2 animate-spin" />
@@ -599,7 +580,7 @@ export default function TimeClockClient({
                                     <div className="mt-8 pt-6 border-t border-gray-100 w-full text-center">
                                         <Dialog open={isManualEntryOpen} onOpenChange={setIsManualEntryOpen}>
                                             <DialogTrigger asChild>
-                                                <Button variant="link" className="text-gray-500 hover:text-primary font-medium">
+                                                <Button variant="link" className=" hover:text-primary font-medium">
                                                     <FileEdit size={16} className="mr-2" />
                                                     Forgot to clock in? Submit a manual timesheet
                                                 </Button>
@@ -648,7 +629,7 @@ export default function TimeClockClient({
                                                     </div>
                                                     <DialogFooter className="pt-4">
                                                         <Button type="button" variant="outline" onClick={() => setIsManualEntryOpen(false)}>Cancel</Button>
-                                                        <Button type="submit" disabled={manualEntrySubmitting} className="bg-primary text-primary-foreground hover:bg-primary/90">
+                                                        <Button type="submit" disabled={manualEntrySubmitting} >
                                                             {manualEntrySubmitting ? <Loader2 size={16} className="animate-spin mr-2" /> : null}
                                                             Submit Timesheet
                                                         </Button>
@@ -663,53 +644,6 @@ export default function TimeClockClient({
                     </CardContent>
                 </Card>
 
-                <Card className="shadow-sm border-gray-200 h-fit">
-                    <CardHeader className="border-b border-gray-100 bg-gray-50/50">
-                        <CardTitle className="text-base font-bold text-gray-900 flex items-center">
-                            <History size={18} className="mr-2 text-gray-400" />
-                            This Week&apos;s Shifts
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent className="p-0">
-                        {recentShifts.length === 0 ? (
-                            <div className="p-6 text-center text-gray-400 text-sm">
-                                No shifts this week yet.
-                            </div>
-                        ) : (
-                            <div className="divide-y divide-gray-100">
-                                {recentShifts.map((shift) => {
-                                    const clockIn = new Date(shift.clock_in);
-                                    const clockOut = shift.clock_out ? new Date(shift.clock_out) : null;
-                                    const dayLabel = clockIn.toLocaleDateString("en-US", { weekday: "long" });
-                                    const timeRange = `${clockIn.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })} - ${clockOut ? clockOut.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }) : "—"}`;
-                                    const duration = clockOut ? formatDuration(shift.clock_in, shift.clock_out!, shift.total_break_minutes) : "—";
-
-                                    return (
-                                        <div key={shift.id} className="p-4 hover:bg-gray-50 transition-colors">
-                                            <div className="flex items-center justify-between mb-1">
-                                                <span className="font-semibold text-gray-900 text-sm">{dayLabel}</span>
-                                                <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${shift.status === "Verified" ? "bg-green-50 text-green-700" : "bg-orange-50 text-orange-700"
-                                                    }`}>
-                                                    {shift.status}
-                                                </span>
-                                            </div>
-                                            <div className="flex justify-between items-center text-xs text-gray-500 mt-2">
-                                                <span>{timeRange}</span>
-                                                <span className="font-bold text-gray-900">{duration}</span>
-                                            </div>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        )}
-                        <div className="p-4 bg-gray-50 border-t border-gray-200 rounded-b-xl">
-                            <div className="flex justify-between items-center">
-                                <span className="text-sm font-medium text-gray-600">Total Hours</span>
-                                <span className="text-lg font-bold text-primary">{weeklyH}h {weeklyM.toString().padStart(2, "0")}m</span>
-                            </div>
-                        </div>
-                    </CardContent>
-                </Card>
             </div>
         </div>
     );

@@ -68,7 +68,7 @@ export function ResendInviteButton({ inviteId, email, trigger }: ResendInviteBut
             className="p-1.5 rounded-md hover:bg-gray-100 transition-colors disabled:opacity-50"
             title="Resend Invite"
         >
-            {isSending ? <Loader2 className="h-4 w-4 animate-spin text-gray-400" /> : <Mail className="h-4 w-4 text-gray-500" />}
+            {isSending ? <Loader2 className="h-4 w-4 animate-spin text-text-tertiary" /> : <Mail className="h-4 w-4 text-text-secondary" />}
         </button>
     );
 }

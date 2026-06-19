@@ -94,7 +94,7 @@ export function SubscriptionManagement() {
             trial: { label: '⏳ Free Trial', className: 'bg-primary/5 text-primary border-primary/20' },
             past_due: { label: '⚠ Past Due', className: 'bg-yellow-50 text-yellow-700 border-yellow-200' },
             canceled: { label: '✕ Canceled', className: 'bg-red-50 text-red-700 border-red-200' },
-            none: { label: 'No Subscription', className: 'bg-gray-100 text-gray-600 border-gray-200' },
+            none: { label: 'No Subscription', className: 'bg-gray-100 text-text-tertiary border-card-border' },
         };
         const c = config[status] || config.none;
         return <Badge className={`text-xs border font-medium ${c.className}`}>{c.label}</Badge>;
@@ -108,8 +108,8 @@ export function SubscriptionManagement() {
     if (loading) {
         return (
             <div className="flex items-center justify-center py-16">
-                <Loader2 className="h-6 w-6 animate-spin text-gray-400" />
-                <span className="ml-2 text-gray-500 text-sm">Loading subscription...</span>
+                <Loader2 className="h-6 w-6 animate-spin text-text-tertiary" />
+                <span className="ml-2 text-text-secondary text-sm">Loading subscription...</span>
             </div>
         );
     }
@@ -121,12 +121,12 @@ export function SubscriptionManagement() {
     return (
         <div className="space-y-6">
             {/* Current Status Card */}
-            <Card className="shadow-sm border-gray-200">
-                <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
+            <Card className="shadow-sm border-card-border">
+                <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4">
                     <div className="flex items-center justify-between">
                         <div>
                             <CardTitle className="text-base font-bold text-gray-900">Subscription Status</CardTitle>
-                            <p className="text-sm text-gray-500 mt-0.5">Manage your SmartBench platform subscription</p>
+                            <p className="text-sm text-text-secondary mt-0.5">Manage your SmartBench platform subscription</p>
                         </div>
                         {subData && getStatusBadge(subData.status)}
                     </div>
@@ -148,30 +148,25 @@ export function SubscriptionManagement() {
                         <div className="space-y-4">
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="p-4 bg-green-50 rounded-lg border border-green-100">
-                                    <p className="text-xs text-green-600 font-medium uppercase mb-1">Plan</p>
+                                    <p className="text-xs text-green-600 font-medium mb-1">Plan</p>
                                     <p className="font-bold text-gray-900 capitalize">{subData?.plan || 'Active'}</p>
-                                    <p className="text-xs text-gray-500 mt-1">
+                                    <p className="text-xs text-text-secondary mt-1">
                                         {subData?.plan === 'monthly' ? '$30 / month' : subData?.plan === 'annual' ? '$300 / year' : '—'}
                                     </p>
                                 </div>
-                                <div className="p-4 bg-gray-50 rounded-lg border border-gray-200">
-                                    <p className="text-xs text-gray-500 font-medium uppercase mb-1">Next Renewal</p>
+                                <div className="p-4 bg-gray-50 rounded-lg border border-card-border">
+                                    <p className="text-xs text-text-secondary font-medium mb-1">Next Renewal</p>
                                     <p className="font-bold text-gray-900">{expiresDateStr}</p>
-                                    <p className="text-xs text-gray-500 mt-1">Auto-renews via Stripe</p>
+                                    <p className="text-xs text-text-secondary mt-1">Auto-renews via Stripe</p>
                                 </div>
                             </div>
 
                             <div className="flex items-center gap-2 pt-2">
                                 <CheckCircle size={14} className="text-green-500" />
-                                <span className="text-sm text-gray-700">Worker bookings unlocked</span>
+                                <span className="text-sm text-text-secondary">Worker bookings unlocked</span>
                             </div>
 
-                            <Button
-                                variant="outline"
-                                onClick={handleManagePortal}
-                                disabled={portalLoading}
-                                className="w-full border-gray-300"
-                            >
+                            <Button variant="outline" onClick={handleManagePortal} disabled={portalLoading} className="w-full border-table-border" >
                                 {portalLoading
                                     ? <><Loader2 size={14} className="mr-2 animate-spin" /> Opening Portal...</>
                                     : <><ExternalLink size={14} className="mr-2" /> Manage Billing & Cancel</>
@@ -213,29 +208,26 @@ export function SubscriptionManagement() {
 
             {/* Plans Card — show when not active OR on trials to encourage upgrade */}
             {!isActiveSub && (
-                <Card className="shadow-sm border-gray-200">
-                    <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
+                <Card className="shadow-sm border-card-border">
+                    <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4">
                         <CardTitle className="text-base font-bold text-gray-900">Choose a Plan</CardTitle>
-                        <p className="text-sm text-gray-500">Booking workers requires an active subscription.</p>
+                        <p className="text-sm text-text-secondary">Booking workers requires an active subscription.</p>
                     </CardHeader>
                     <CardContent className="p-6">
                         <div className="grid md:grid-cols-2 gap-4">
                             {/* Monthly */}
-                            <div className="relative p-5 rounded-xl border-2 border-gray-200 hover:border-primary/20 transition-colors">
+                            <div className="relative p-5 rounded-xl border-2 border-card-border hover:border-primary/20 transition-colors">
                                 <div className="flex items-center gap-2 mb-3">
-                                    <CreditCard size={16} className="text-gray-500" />
+                                    <CreditCard size={16} className="text-text-secondary" />
                                     <span className="font-semibold text-gray-900">Monthly</span>
                                 </div>
-                                <p className="text-3xl font-bold text-gray-900">$30 <span className="text-base font-normal text-gray-500">/ month</span></p>
-                                <ul className="mt-4 space-y-2 text-sm text-gray-600">
+                                <p className="text-3xl font-bold text-gray-900">$30 <span className="text-base font-normal text-text-secondary">/ month</span></p>
+                                <ul className="mt-4 space-y-2 text-sm text-text-tertiary">
                                     <li className="flex items-center gap-1.5"><CheckCircle size={13} className="text-green-500" /> Unlimited worker bookings</li>
                                     <li className="flex items-center gap-1.5"><CheckCircle size={13} className="text-green-500" /> Cancel anytime</li>
                                     <li className="flex items-center gap-1.5"><CheckCircle size={13} className="text-green-500" /> Auto-renewal</li>
                                 </ul>
-                                <Button
-                                    className="w-full mt-5 bg-primary hover:bg-primary/90 text-primary-foreground"
-                                    disabled={!!checkoutLoading}
-                                    onClick={() => handleSubscribe('monthly')}
+                                <Button className="w-full mt-5 " disabled={!!checkoutLoading} onClick={() => handleSubscribe('monthly')}
                                 >
                                     {checkoutLoading === 'monthly'
                                         ? <><Loader2 size={14} className="mr-2 animate-spin" /> Redirecting...</>
@@ -253,17 +245,14 @@ export function SubscriptionManagement() {
                                     <Calendar size={16} className="text-primary" />
                                     <span className="font-semibold text-gray-900">Annual</span>
                                 </div>
-                                <p className="text-3xl font-bold text-gray-900">$300 <span className="text-base font-normal text-gray-500">/ year</span></p>
+                                <p className="text-3xl font-bold text-gray-900">$300 <span className="text-base font-normal text-text-secondary">/ year</span></p>
                                 <p className="text-xs text-primary mt-0.5">$25/month — best value</p>
-                                <ul className="mt-4 space-y-2 text-sm text-gray-600">
+                                <ul className="mt-4 space-y-2 text-sm text-text-tertiary">
                                     <li className="flex items-center gap-1.5"><CheckCircle size={13} className="text-green-500" /> Everything in Monthly</li>
                                     <li className="flex items-center gap-1.5"><CheckCircle size={13} className="text-green-500" /> 2 months free</li>
                                     <li className="flex items-center gap-1.5"><CheckCircle size={13} className="text-green-500" /> Priority support</li>
                                 </ul>
-                                <Button
-                                    className="w-full mt-5 bg-primary hover:bg-primary/90 text-primary-foreground"
-                                    disabled={!!checkoutLoading}
-                                    onClick={() => handleSubscribe('annual')}
+                                <Button className="w-full mt-5 " disabled={!!checkoutLoading} onClick={() => handleSubscribe('annual')}
                                 >
                                     {checkoutLoading === 'annual'
                                         ? <><Loader2 size={14} className="mr-2 animate-spin" /> Redirecting...</>
@@ -273,7 +262,7 @@ export function SubscriptionManagement() {
                             </div>
                         </div>
 
-                        <p className="text-xs text-gray-400 text-center mt-4">
+                        <p className="text-xs text-text-tertiary text-center mt-4">
                             Secure payments powered by Stripe. Cancel anytime from the billing portal.
                         </p>
                     </CardContent>

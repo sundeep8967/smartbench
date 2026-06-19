@@ -4,7 +4,7 @@ import { ChevronLeft } from "lucide-react";
 
 export default function CartLoading() {
     return (
-        <div className="max-w-4xl mx-auto p-6 space-y-8 animate-in fade-in duration-300">
+        <div className="w-full space-y-dynamic animate-in fade-in duration-300">
             <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
                 <Skeleton className="h-9 w-64" />
                 <Skeleton className="h-10 w-full sm:w-48 rounded-md" />
@@ -13,7 +13,7 @@ export default function CartLoading() {
             <div className="space-y-6">
                 {[1, 2].map((i) => (
                     <Card key={i} className="overflow-hidden">
-                        <CardHeader className="bg-gray-50/50 border-b border-gray-100 pb-4">
+                        <CardHeader className="bg-gray-50/50 border-b border-card-border pb-4">
                             <div className="flex justify-between items-start">
                                 <div className="flex gap-4">
                                     <Skeleton className="h-12 w-12 rounded-full border border-white shadow-sm" />

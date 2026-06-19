@@ -43,7 +43,7 @@ export function ProgressIndicator({ currentStep, totalSteps = 4 }: ProgressIndic
                                         text-sm font-semibold border-2
                                         ${isCompleted ? "border-emerald-500 text-white" : ""}
                                         ${isCurrent ? "border-primary text-white shadow-lg shadow-blue-500/30" : ""}
-                                        ${isUpcoming ? "border-gray-200 text-gray-400" : ""}
+                                        ${isUpcoming ? "border-card-border text-text-tertiary" : ""}
                                     `}
                                 >
                                     {isCompleted ? (
@@ -59,7 +59,7 @@ export function ProgressIndicator({ currentStep, totalSteps = 4 }: ProgressIndic
                                         mt-2 text-xs font-medium hidden sm:block
                                         ${isCompleted ? "text-emerald-600" : ""}
                                         ${isCurrent ? "text-primary" : ""}
-                                        ${isUpcoming ? "text-gray-400" : ""}
+                                        ${isUpcoming ? "text-text-tertiary" : ""}
                                     `}
                                 >
                                     {step.title}

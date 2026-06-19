@@ -154,8 +154,8 @@ export default function LoginPage() {
                                 )}
                             </Button>
 
-                            <p className="text-center text-xs text-gray-400 mt-6">
-                                By signing in, you agree to our <Link href="/terms" className="underline hover:text-gray-300 text-gray-400">Terms</Link> and <Link href="/privacy" className="underline hover:text-gray-300 text-gray-400">Privacy Policy</Link>.
+                            <p className="text-center text-xs text-text-tertiary mt-6">
+                                By signing in, you agree to our <Link href="/terms" className="underline hover:text-gray-300 text-text-tertiary">Terms</Link> and <Link href="/privacy" className="underline hover:text-gray-300 text-text-tertiary">Privacy Policy</Link>.
                             </p>
                         </div>
                     </div>

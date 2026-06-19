@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,20 +9,29 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/components/ui/use-toast";
-import { Plus } from "lucide-react";
+import { Plus, X, Check } from "lucide-react";
 import { AddressInput } from "@/components/ui/address-input";
 import { LocationPickerMap } from "@/components/ui/location-picker-map";
 import { createProjectAction } from "@/app/dashboard/projects/actions";
 import tzlookup from "tz-lookup";
 
-export function CreateProjectDialog({ onProjectCreated }: { onProjectCreated?: () => void } = {}) {
+export function CreateProjectDialog({ onProjectCreated, trigger }: { onProjectCreated?: () => void, trigger?: React.ReactNode } = {}) {
     const router = useRouter();
+    const searchParams = useSearchParams();
+    const pathname = usePathname();
     const { toast } = useToast();
     const [open, setOpen] = useState(false);
     const [loading, setLoading] = useState(false);
 
     const [isPinMoved, setIsPinMoved] = useState(false);
     const [isPinConfirmed, setIsPinConfirmed] = useState(false);
+
+    useEffect(() => {
+        if (searchParams.get("action") === "create") {
+            setOpen(true);
+            router.replace(pathname, { scroll: false });
+        }
+    }, [searchParams, pathname, router]);
 
     useEffect(() => {
         if (open) {
@@ -110,7 +119,7 @@ export function CreateProjectDialog({ onProjectCreated }: { onProjectCreated?: (
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-                <Button><Plus className="mr-2 h-4 w-4" /> New Project</Button>
+                {trigger || <Button><Plus className="mr-2 h-4 w-4" /> Create Project</Button>}
             </DialogTrigger>
             <DialogContent
                 className="sm:max-w-[525px]"
@@ -170,13 +179,7 @@ export function CreateProjectDialog({ onProjectCreated }: { onProjectCreated?: (
                             <div className="space-y-2">
                                 <div className="flex items-center justify-between">
                                     <Label>Confirm Pin Location</Label>
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        variant={isPinConfirmed ? "outline" : "default"}
-                                        className={isPinConfirmed ? "border-green-500 text-green-700 bg-green-50 hover:bg-green-100 hover:text-green-800" : ""}
-                                        disabled={!isPinMoved || isPinConfirmed}
-                                        onClick={() => setIsPinConfirmed(true)}
+                                    <Button type="button" size="sm" variant={isPinConfirmed ? "outline" : "default"} className={isPinConfirmed ? "border-green-500 text-green-700 bg-green-50 hover:bg-green-100 hover:text-green-800" : ""} disabled={!isPinMoved || isPinConfirmed} onClick={() => setIsPinConfirmed(true)}
                                     >
                                         {isPinConfirmed ? "Confirmed ✓" : "Confirm Pin"}
                                     </Button>
@@ -272,9 +275,9 @@ export function CreateProjectDialog({ onProjectCreated }: { onProjectCreated?: (
                     )}
 
                     <DialogFooter>
-                        <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+                        <Button type="button" variant="outline" onClick={() => setOpen(false)}><X className="mr-2 h-4 w-4" /> Cancel</Button>
                         <Button type="submit" disabled={loading || (formData.lat !== undefined && !isPinConfirmed)}>
-                            {loading ? "Creating..." : "Create Project"}
+                            {loading ? <><Check className="mr-2 h-4 w-4" /> Creating...</> : <><Check className="mr-2 h-4 w-4" /> Create Project</>}
                         </Button>
                     </DialogFooter>
                 </form>

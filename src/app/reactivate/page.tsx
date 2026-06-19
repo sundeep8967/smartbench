@@ -92,7 +92,7 @@ export default function ReactivateAccountPage() {
                         <Button
                             onClick={handleLogout}
                             variant="ghost"
-                            className="w-full h-12 text-gray-400 font-medium hover:text-white hover:bg-white/10 border-0"
+                            className="w-full h-12 text-text-tertiary font-medium hover:text-white hover:bg-white/10 border-0"
                             disabled={isLoading}
                         >
                             Sign out instead

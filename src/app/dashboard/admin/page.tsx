@@ -34,9 +34,9 @@ function StatCard({
             <CardContent className="p-6">
                 <div className="flex items-start justify-between">
                     <div>
-                        <p className="text-sm font-medium text-gray-500">{title}</p>
+                        <p className="text-sm font-medium text-text-secondary">{title}</p>
                         <p className="text-3xl font-extrabold text-gray-900 mt-1 tracking-tight">{value}</p>
-                        {sub && <p className="text-xs text-gray-400 mt-1">{sub}</p>}
+                        {sub && <p className="text-xs text-text-tertiary mt-1">{sub}</p>}
                     </div>
                     <div className={`h-11 w-11 rounded-xl flex items-center justify-center ${color}`}>
                         <Icon size={20} />
@@ -59,8 +59,8 @@ export default function SuperAdminPage() {
     if (loading) {
         return (
             <div className="flex items-center justify-center py-20">
-                <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
-                <span className="ml-3 text-gray-500">Loading platform stats...</span>
+                <Loader2 className="h-8 w-8 animate-spin text-text-tertiary" />
+                <span className="ml-3 text-text-secondary">Loading platform stats...</span>
             </div>
         );
     }
@@ -70,7 +70,7 @@ export default function SuperAdminPage() {
             <div className="flex flex-col items-center justify-center py-20 text-center">
                 <ShieldCheck size={48} className="text-gray-300 mb-4" />
                 <p className="text-xl font-bold text-gray-800">Super Admin Access Required</p>
-                <p className="text-gray-500 mt-2">Only Super Admins can view this dashboard.</p>
+                <p className="text-text-secondary mt-2">Only Super Admins can view this dashboard.</p>
             </div>
         );
     }
@@ -83,7 +83,7 @@ export default function SuperAdminPage() {
             <div className="flex items-center justify-between">
                 <div>
                     <h1 className="text-3xl font-extrabold text-gray-900 tracking-tight">Platform Overview</h1>
-                    <p className="text-gray-500 mt-1">Global metrics, user management, and system health.</p>
+                    <p className="text-text-secondary mt-1">Global metrics, user management, and system health.</p>
                 </div>
                 <div className="flex items-center gap-2 text-xs text-green-600 font-medium bg-green-50 px-3 py-2 rounded-full border border-green-100">
                     <Activity size={13} /> Live Data
@@ -158,7 +158,7 @@ export default function SuperAdminPage() {
                             value={formatCurrency(summary.totalPayoutsReleasedCents)}
                             sub="To lender Stripe accounts"
                             icon={CreditCard}
-                            color="bg-gray-100 text-gray-700"
+                            color="bg-gray-100 text-text-secondary"
                         />
                     </div>
 
@@ -167,17 +167,17 @@ export default function SuperAdminPage() {
                         {/* Recent Bookings */}
                         <Card className="shadow-sm border-gray-100">
                             <CardContent className="p-0">
-                                <div className="px-6 py-4 border-b border-gray-100">
+                                <div className="px-6 py-4 border-b border-card-border">
                                     <h2 className="font-bold text-gray-900">Recent Bookings</h2>
                                 </div>
                                 <div className="divide-y divide-gray-50">
                                     {(recentBookings || []).length === 0 ? (
-                                        <p className="px-6 py-8 text-gray-400 text-sm text-center">No bookings yet.</p>
+                                        <p className="px-6 py-8 text-text-tertiary text-sm text-center">No bookings yet.</p>
                                     ) : (recentBookings || []).map((b: any) => (
                                         <div key={b.id} className="px-6 py-3.5 flex items-center justify-between">
                                             <div>
                                                 <p className="font-mono text-xs text-primary font-bold">#{b.id.slice(0, 8)}</p>
-                                                <p className="text-xs text-gray-400 mt-0.5">
+                                                <p className="text-xs text-text-tertiary mt-0.5">
                                                     {new Date(b.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
                                                 </p>
                                             </div>
@@ -186,7 +186,7 @@ export default function SuperAdminPage() {
                                                 <span className={`inline-block text-xs font-medium px-2 py-0.5 rounded-full mt-0.5 ${b.status === "Confirmed" ? "bg-green-50 text-green-700" :
                                                     b.status === "Active" ? "bg-primary/5 text-primary" :
                                                         b.status === "Cancelled" ? "bg-red-50 text-red-600" :
-                                                            "bg-gray-100 text-gray-600"
+                                                            "bg-gray-100 text-text-tertiary"
                                                     }`}>
                                                     {b.status}
                                                 </span>
@@ -200,12 +200,12 @@ export default function SuperAdminPage() {
                         {/* Recent Users */}
                         <Card className="shadow-sm border-gray-100">
                             <CardContent className="p-0">
-                                <div className="px-6 py-4 border-b border-gray-100">
+                                <div className="px-6 py-4 border-b border-card-border">
                                     <h2 className="font-bold text-gray-900">Recent Sign-Ups</h2>
                                 </div>
                                 <div className="divide-y divide-gray-50">
                                     {(recentUsers || []).length === 0 ? (
-                                        <p className="px-6 py-8 text-gray-400 text-sm text-center">No users yet.</p>
+                                        <p className="px-6 py-8 text-text-tertiary text-sm text-center">No users yet.</p>
                                     ) : (recentUsers || []).map((u: any) => {
                                         const initials = (u.full_name || u.email || "?")
                                             .split(" ")
@@ -220,9 +220,9 @@ export default function SuperAdminPage() {
                                                 </div>
                                                 <div className="min-w-0 flex-1">
                                                     <p className="font-semibold text-gray-900 text-sm truncate">{u.full_name || "—"}</p>
-                                                    <p className="text-xs text-gray-400 truncate">{u.email}</p>
+                                                    <p className="text-xs text-text-tertiary truncate">{u.email}</p>
                                                 </div>
-                                                <p className="text-xs text-gray-400 flex-shrink-0">
+                                                <p className="text-xs text-text-tertiary flex-shrink-0">
                                                     {new Date(u.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
                                                 </p>
                                             </div>
@@ -238,7 +238,7 @@ export default function SuperAdminPage() {
                         <CardContent className="p-6">
                             <div className="flex items-center justify-between">
                                 <div>
-                                    <p className="text-blue-200 text-xs font-bold uppercase tracking-wider mb-1">System Health</p>
+                                    <p className="text-blue-200 text-xs font-bold tracking-wider mb-1">System Health</p>
                                     <div className="flex items-center gap-2">
                                         <div className="h-2 w-2 bg-green-400 rounded-full animate-pulse" />
                                         <span className="font-bold text-lg">All Systems Operational</span>
@@ -287,7 +287,7 @@ export default function SuperAdminPage() {
                     <div className="space-y-4">
                         <div>
                             <h2 className="text-lg font-bold text-gray-900">Trade Catalog Management</h2>
-                            <p className="text-sm text-gray-500 mt-1">Manage all trades, roles, specialties, and system certifications available on SmartBench.</p>
+                            <p className="text-sm text-text-secondary mt-1">Manage all trades, roles, specialties, and system certifications available on SmartBench.</p>
                         </div>
                         <TradesManagement />
                     </div>

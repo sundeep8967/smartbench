@@ -50,11 +50,7 @@ export function BulkDeleteEmployeesDialog({
                 </DialogHeader>
                 <DialogFooter>
                     <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-                    <Button
-                        onClick={handleConfirm}
-                        className="bg-red-600 hover:bg-red-700 text-white"
-                        disabled={isDeleting}
-                    >
+                    <Button onClick={handleConfirm} className="bg-red-600 hover:bg-red-700 " disabled={isDeleting} >
                         {isDeleting ? "Deleting..." : `Delete ${selectedCount} Employees`}
                     </Button>
                 </DialogFooter>

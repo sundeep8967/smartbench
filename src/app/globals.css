@@ -38,6 +38,7 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -54,6 +55,13 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  
+  /* Mapped Semantic Tokens */
+  --color-table-header: var(--ui-table-header);
+  --color-table-border: var(--ui-table-border);
+  --color-text-secondary: var(--ui-text-secondary);
+  --color-text-tertiary: var(--ui-text-tertiary);
+  --color-card-border: var(--ui-card-border);
 }
 
 :root {
@@ -73,6 +81,7 @@
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
+  --destructive-foreground: oklch(0.985 0 0);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
@@ -89,6 +98,27 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+
+  /* Semantic UI Tokens for Accessibility & Consistency */
+  --ui-table-header: oklch(0.97 0 0);       /* Light gray background for table headers (gray-50) */
+  --ui-table-border: oklch(0.85 0 0);       /* Darker, high-contrast borders (gray-300) */
+  --ui-text-secondary: oklch(0.35 0 0);     /* Darker secondary text for older users (gray-700) */
+  --ui-text-tertiary: oklch(0.45 0 0);      /* Readable tertiary text (gray-600) */
+  --ui-card-border: oklch(0.92 0 0);        /* Subtle borders for outer cards (gray-200) */
+
+  --spacing-dynamic: 0.9375rem; /* 15px mobile default */
+}
+
+@media (min-width: 768px) {
+  :root {
+    --spacing-dynamic: 1.25rem; /* 20px tablet */
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --spacing-dynamic: 1.5625rem; /* 25px desktop */
+  }
 }
 
 .dark {
@@ -107,6 +137,7 @@
   --accent: oklch(0.269 0 0);
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
+  --destructive-foreground: oklch(0.985 0 0);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);
@@ -165,4 +196,53 @@
   100% {
     background-position: left 16px top, right 16px bottom, left bottom 16px, right top 16px;
   }
+}
+
+/* ─── Responsive Dynamic Spacing Utilities ─────────────────────────────────
+   --spacing-dynamic: 15px (mobile) → 20px (tablet ≥768px) → 25px (desktop ≥1024px)
+   These utilities use the CSS variable defined in :root with media queries.
+   ────────────────────────────────────────────────────────────────────────── */
+@utility p-dynamic {
+  padding: var(--spacing-dynamic);
+}
+
+@utility pt-dynamic {
+  padding-top: var(--spacing-dynamic);
+}
+
+@utility pb-dynamic {
+  padding-bottom: var(--spacing-dynamic);
+}
+
+@utility px-dynamic {
+  padding-left: var(--spacing-dynamic);
+  padding-right: var(--spacing-dynamic);
+}
+
+@utility py-dynamic {
+  padding-top: var(--spacing-dynamic);
+  padding-bottom: var(--spacing-dynamic);
+}
+
+@utility gap-dynamic {
+  gap: var(--spacing-dynamic);
+}
+
+@utility space-y-dynamic {
+  & > :not([hidden]) ~ :not([hidden]) {
+    margin-top: var(--spacing-dynamic);
+  }
+}
+
+@utility mb-dynamic {
+  margin-bottom: var(--spacing-dynamic);
+}
+
+@utility mt-dynamic {
+  margin-top: var(--spacing-dynamic);
+}
+
+@utility mx-dynamic {
+  margin-left: var(--spacing-dynamic);
+  margin-right: var(--spacing-dynamic);
 }

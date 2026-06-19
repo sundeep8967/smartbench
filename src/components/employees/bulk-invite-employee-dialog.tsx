@@ -20,7 +20,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { UserPlus, Mail, Loader2, Plus, Minus, Users, Trash2 } from 'lucide-react';
+import { UserPlus, Mail, Loader2, Plus, Minus, Users, Trash2, X, Send } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 
 interface InviteRow {
@@ -94,7 +94,7 @@ export function BulkInviteEmployeeDialog({ onInvitesSent }: { onInvitesSent?: ()
                         <span className="font-medium text-primary">Mock Mode: Links generated</span>
                         {data.results.filter((r: any) => r.inviteUrl).map((r: any) => (
                             <div key={r.email} className="bg-primary/5 p-2 rounded border border-primary/20">
-                                <span className="text-xs text-gray-500 block mb-1">{r.email}</span>
+                                <span className="text-xs text-text-secondary block mb-1">{r.email}</span>
                                 <a href={r.inviteUrl} target="_blank" rel="noreferrer" className="text-xs text-primary underline break-all">
                                     {r.inviteUrl}
                                 </a>
@@ -125,8 +125,8 @@ export function BulkInviteEmployeeDialog({ onInvitesSent }: { onInvitesSent?: ()
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-                <Button variant="outline" size="sm" className="border-primary/20 text-primary hover:bg-primary/5 flex items-center h-9 px-3 sm:px-4">
-                    <Users size={16} className="sm:mr-2" /> <span className="hidden sm:inline">BULK INVITE</span>
+                <Button variant="outline" size="sm" className="hidden md:flex items-center h-9 px-3 sm:px-4">
+                    <Users size={16} className="mr-2" /> Bulk Invite
                 </Button>
             </DialogTrigger>
             <DialogContent className="sm:max-w-[700px] max-h-[90vh] flex flex-col">
@@ -144,7 +144,7 @@ export function BulkInviteEmployeeDialog({ onInvitesSent }: { onInvitesSent?: ()
                                 <div key={invite.id} className="flex gap-2 items-start relative group">
                                     <div className="flex-1 grid grid-cols-12 gap-2">
                                         <div className="col-span-3">
-                                            {index === 0 && <Label className="text-xs text-gray-500 mb-1 block">First Name <span className="text-red-500">*</span></Label>}
+                                            {index === 0 && <Label className="text-xs text-text-secondary mb-1 block">First Name <span className="text-red-500">*</span></Label>}
                                             <Input
                                                 placeholder="First"
                                                 value={invite.firstName}
@@ -153,7 +153,7 @@ export function BulkInviteEmployeeDialog({ onInvitesSent }: { onInvitesSent?: ()
                                             />
                                         </div>
                                         <div className="col-span-3">
-                                            {index === 0 && <Label className="text-xs text-gray-500 mb-1 block">Last Name</Label>}
+                                            {index === 0 && <Label className="text-xs text-text-secondary mb-1 block">Last Name</Label>}
                                             <Input
                                                 placeholder="Last"
                                                 value={invite.lastName}
@@ -161,7 +161,7 @@ export function BulkInviteEmployeeDialog({ onInvitesSent }: { onInvitesSent?: ()
                                             />
                                         </div>
                                         <div className="col-span-4">
-                                            {index === 0 && <Label className="text-xs text-gray-500 mb-1 block">Email <span className="text-red-500">*</span></Label>}
+                                            {index === 0 && <Label className="text-xs text-text-secondary mb-1 block">Email <span className="text-red-500">*</span></Label>}
                                             <Input
                                                 type="email"
                                                 placeholder="email@example.com"
@@ -171,7 +171,7 @@ export function BulkInviteEmployeeDialog({ onInvitesSent }: { onInvitesSent?: ()
                                             />
                                         </div>
                                         <div className="col-span-2">
-                                            {index === 0 && <Label className="text-xs text-gray-500 mb-1 block">Role</Label>}
+                                            {index === 0 && <Label className="text-xs text-text-secondary mb-1 block">Role</Label>}
                                             <Select
                                                 value={invite.role}
                                                 onValueChange={(value) => handleChange(invite.id, 'role', value)}
@@ -189,12 +189,7 @@ export function BulkInviteEmployeeDialog({ onInvitesSent }: { onInvitesSent?: ()
                                         </div>
                                     </div>
                                     <div className={`${index === 0 ? 'mt-[22px]' : ''} flex items-center`}>
-                                        <Button
-                                            type="button"
-                                            variant="ghost"
-                                            size="icon"
-                                            className="text-gray-400 hover:text-red-600 h-10 w-10 shrink-0"
-                                            onClick={() => handleRemoveRow(invite.id)}
+                                        <Button type="button" variant="ghost" size="icon" className=" hover:text-red-600 h-10 w-10 shrink-0" onClick={() => handleRemoveRow(invite.id)}
                                             disabled={invites.length === 1}
                                         >
                                             <Trash2 size={16} />
@@ -205,13 +200,7 @@ export function BulkInviteEmployeeDialog({ onInvitesSent }: { onInvitesSent?: ()
                         </div>
 
                         <div className="mt-4">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={handleAddRow}
-                                className="border-dashed"
-                            >
+                            <Button type="button" variant="outline" size="sm" onClick={handleAddRow} className="border-dashed" >
                                 <Plus size={14} className="mr-1" /> Add Row
                             </Button>
                         </div>
@@ -219,10 +208,10 @@ export function BulkInviteEmployeeDialog({ onInvitesSent }: { onInvitesSent?: ()
 
                     <DialogFooter className="pt-4 border-t mt-auto">
                         <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
-                            Cancel
+                            <X className="mr-2 h-4 w-4" /> Cancel
                         </Button>
-                        <Button type="submit" disabled={loading} className="bg-primary hover:bg-primary/90 text-primary-foreground">
-                            {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        <Button type="submit" disabled={loading} >
+                            {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
                             Send {invites.filter(i => i.email && i.firstName).length || 1} Invitations
                         </Button>
                     </DialogFooter>

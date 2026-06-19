@@ -20,7 +20,7 @@ export default async function ProjectsPage() {
 
     if (!member) {
         return (
-            <div className="p-8 text-center bg-gray-50 rounded-lg border border-dashed mt-6 max-w-6xl mx-auto">
+            <div className="p-dynamic text-center bg-gray-50 rounded-lg border border-dashed mt-6 w-full">
                 <p className="text-muted-foreground">You must be affiliated with an active company to view projects.</p>
             </div>
         );
@@ -33,7 +33,7 @@ export default async function ProjectsPage() {
         .order('created_at', { ascending: false });
 
     return (
-        <div className="space-y-6">
+        <div className="w-full space-y-dynamic">
 
 
 

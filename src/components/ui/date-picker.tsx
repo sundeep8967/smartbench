@@ -42,14 +42,7 @@ export function DatePicker({
         <div className="relative w-full">
             <Popover open={open} onOpenChange={setOpen}>
                 <PopoverTrigger asChild>
-                    <Button
-                        variant={"outline"}
-                        className={cn(
-                            "w-full justify-start text-left font-normal pr-8",
-                            !value && "text-muted-foreground",
-                            className
-                        )}
-                    >
+                    <Button variant={"outline"} className={cn( "w-full justify-start text-left font-normal pr-8", !value && "text-muted-foreground", className )} >
                         <CalendarIcon className="mr-2 h-4 w-4 shrink-0" />
                         <span className="truncate">{value ? format(value, "PPP") : <span>{placeholder}</span>}</span>
                     </Button>
@@ -77,7 +70,7 @@ export function DatePicker({
             {value && (
                 <button
                     type="button"
-                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors z-10"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-text-tertiary hover:text-text-tertiary hover:bg-gray-100 transition-colors z-10"
                     onClick={(e) => {
                         e.preventDefault();
                         e.stopPropagation();

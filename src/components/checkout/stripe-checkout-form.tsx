@@ -73,11 +73,7 @@ export function StripeCheckoutForm({
     return (
         <form onSubmit={handleSubmit} className="space-y-4">
             <PaymentElement />
-            <Button
-                type="submit"
-                disabled={isLoading || !stripe || !elements}
-                className="w-full mt-4 bg-primary hover:bg-primary/90 text-primary-foreground"
-            >
+            <Button type="submit" disabled={isLoading || !stripe || !elements} className="w-full mt-4 " >
                 {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : "Save Payment Method"}
             </Button>
         </form>
@@ -99,7 +95,7 @@ export function CheckoutStripeProvider({ onSuccess }: { onSuccess: (paymentMetho
     }, []);
 
     if (!clientSecret) {
-        return <div className="p-4 text-center text-sm text-gray-500">Loading secure payment form...</div>;
+        return <div className="p-4 text-center text-sm text-text-secondary">Loading secure payment form...</div>;
     }
 
     return (

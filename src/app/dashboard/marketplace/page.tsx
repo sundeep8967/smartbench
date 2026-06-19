@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef, forwardRef } from "react";
 import { useRouter } from "next/navigation";
 import useSWR from "swr";
 import { useDebounce } from "@/lib/hooks/use-debounce";
@@ -14,10 +14,11 @@ import {
 } from "@/components/ui/select";
 import {
     Search, BadgeCheck, Loader2, Users, Bookmark, Clock, Star, Filter,
-    LayoutGrid, List, X, ChevronRight, Heart, MessageSquare,
+    LayoutGrid, List, X, Heart, MessageSquare,
     Shield, MapPin, Briefcase, Save, ArrowUpDown, CheckCircle2,
-    AlertCircle, FileText, Zap, Building2, Calendar, ChevronDown, ShoppingCart, MoreVertical, Trash2
+    AlertCircle, FileText, Zap, Building2, Calendar, ChevronDown, ShoppingCart, MoreVertical, Trash2, User
 } from "lucide-react";
+import { TablePagination } from "@/components/ui/table-pagination";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -103,7 +104,7 @@ const formatRate = (rate: number) => `$${(rate * 1.30).toFixed(0)} / hr`;
 
 function OnTimeBadge({ pct }: { pct: number | null }) {
     if (pct === null || pct === undefined) return (
-        <span className="text-xs text-gray-400 font-medium">New</span>
+        <span className="text-xs text-text-tertiary font-medium">New</span>
     );
     const n = Math.round(pct);
     const color = n >= 90 ? "text-green-600" : n >= 75 ? "text-amber-500" : "text-red-500";
@@ -126,7 +127,7 @@ function SecondaryRolesList({ roles, maxVisible = 3 }: { roles: WorkerRole[], ma
     // Only use structured role names
     const rolesToDisplay = (roles || []).map(r => r.role_name).filter(Boolean);
 
-    if (rolesToDisplay.length === 0) return <span className="text-gray-400 text-sm">—</span>;
+    if (rolesToDisplay.length === 0) return <span className="text-text-tertiary text-sm">—</span>;
     const visibleRoles = rolesToDisplay.slice(0, maxVisible);
     const hiddenRoles = rolesToDisplay.slice(maxVisible);
 
@@ -134,7 +135,7 @@ function SecondaryRolesList({ roles, maxVisible = 3 }: { roles: WorkerRole[], ma
         <TooltipProvider>
             <div className="flex flex-wrap gap-1.5 items-center">
                 {visibleRoles.map((roleName, idx) => (
-                    <span key={idx} className="bg-gray-100 text-gray-700 border border-gray-200 text-[10.5px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap">
+                    <span key={idx} className="bg-gray-100 text-text-secondary border border-card-border text-[10.5px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap">
                         {roleName}
                     </span>
                 ))}
@@ -207,6 +208,8 @@ export default function MarketplacePage() {
     const [isFilterOpen, setIsFilterOpen] = useState(false);
     const [isProjectDropdownOpen, setIsProjectDropdownOpen] = useState(false);
     const [zipInputValue, setZipInputValue] = useState("");
+    const [tableCurrentPage, setTableCurrentPage] = useState(1);
+    const TABLE_PAGE_SIZE = 15;
 
     useEffect(() => {
         const saved = localStorage.getItem("marketplace_view_preference");
@@ -422,7 +425,7 @@ export default function MarketplacePage() {
 
     // ─── Render ───────────────────────────────────────────────────────────────
     return (
-        <div className="space-y-4">
+        <div className="space-y-dynamic">
             {/* Reviews dialog */}
             {reviewTarget && (
                 <ViewReviewsDialog
@@ -462,11 +465,11 @@ export default function MarketplacePage() {
                             if (dmError) setDmError("");
                         }}
                         placeholder="Hi, I'm interested in booking this worker for a 3-week project starting May 1st..."
-                        className="w-full border border-gray-200 rounded-lg p-3 text-sm min-h-[120px] resize-none focus:outline-none focus:ring-2 focus:ring-primary"
+                        className="w-full border border-card-border rounded-lg p-3 text-sm min-h-[120px] resize-none focus:outline-none focus:ring-2 focus:ring-primary"
                     />
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setDmTarget(null)}>Cancel</Button>
-                        <Button onClick={handleSendDm} disabled={sendingDm} className="bg-primary hover:bg-primary/90 text-primary-foreground">
+                        <Button onClick={handleSendDm} disabled={sendingDm} >
                             {sendingDm ? <><Loader2 size={14} className="mr-2 animate-spin" />Sending...</> : "Send Message"}
                         </Button>
                     </DialogFooter>
@@ -481,14 +484,14 @@ export default function MarketplacePage() {
                             <DialogTitle>Add to Cart — {employeeToBook.display_name}</DialogTitle>
                             <DialogDescription>Select your booking type and dates.</DialogDescription>
                         </DialogHeader>
-                        <div className="space-y-4 py-2">
+                        <div className="space-y-dynamic py-2">
                             {/* Booking type toggle */}
                             <div className="grid grid-cols-2 gap-2">
                                 <button
                                     onClick={() => setBookingMode("short")}
                                     className={`py-2.5 px-3 rounded-lg border text-sm font-semibold transition-all ${bookingMode === "short"
                                             ? "bg-primary text-primary-foreground border-primary"
-                                            : "bg-white text-gray-600 border-gray-200 hover:border-gray-300"
+                                            : "bg-white text-text-tertiary border-card-border hover:border-table-border"
                                         }`}
                                 >
                                     📅 Short-Term
@@ -497,15 +500,15 @@ export default function MarketplacePage() {
                                 <button
                                     onClick={() => setBookingMode("long")}
                                     disabled={!employeeToBook.long_term_eligible}
-                                    className={`py-2.5 px-3 rounded-lg border text-sm font-semibold transition-all ${bookingMode === "long"
+                                    className={`py-2.5 px-3 rounded-lg border text-sm font-bold transition-all ${bookingMode === "long"
                                             ? "bg-green-700 text-white border-green-700"
                                             : employeeToBook.long_term_eligible
-                                                ? "bg-white text-gray-600 border-gray-200 hover:border-gray-300"
-                                                : "bg-gray-50 text-gray-300 border-gray-100 cursor-not-allowed"
+                                                ? "bg-white text-text-tertiary border-card-border hover:border-table-border"
+                                                : "bg-gray-100 text-gray-950 border-gray-400 cursor-not-allowed"
                                         }`}
                                 >
                                     🔄 Long-Term
-                                    <p className="text-[10px] font-normal mt-0.5 opacity-75">
+                                    <p className={`text-[10px] font-bold mt-0.5 ${!employeeToBook.long_term_eligible ? "text-gray-800" : "opacity-75"}`}>
                                         {employeeToBook.long_term_eligible ? "Open-ended, recall-based" : "Not eligible"}
                                     </p>
                                 </button>
@@ -531,7 +534,7 @@ export default function MarketplacePage() {
                         </div>
                         <DialogFooter>
                             <Button variant="outline" onClick={() => { setEmployeeToBook(null); setBookingMode("short"); }}>Cancel</Button>
-                            <Button onClick={confirmAddToCart} disabled={!!addingToCart} className="bg-primary hover:bg-primary/90">
+                            <Button onClick={confirmAddToCart} disabled={!!addingToCart} >
                                 {addingToCart ? <><Loader2 size={14} className="mr-2 animate-spin" />Adding...</> : "Add to Cart"}
                             </Button>
                         </DialogFooter>
@@ -558,8 +561,8 @@ export default function MarketplacePage() {
             {isFilterOpen && (
                 <div className="fixed inset-0 z-50 flex justify-end">
                     <div className="flex-1 bg-transparent" onClick={() => setIsFilterOpen(false)} />
-                    <div className="w-full max-w-sm bg-white shadow-2xl flex flex-col h-full animate-in slide-in-from-right duration-200 border-l border-gray-200">
-                        <div className="flex items-center justify-between p-5 border-b border-gray-100 bg-white shrink-0">
+                    <div className="w-full max-w-sm bg-white shadow-2xl flex flex-col h-full animate-in slide-in-from-right duration-200 border-l border-card-border">
+                        <div className="flex items-center justify-between p-dynamic border-b border-card-border bg-white shrink-0">
                             <h3 className="font-bold text-gray-900 flex items-center gap-2">
                                 <Filter size={16} /> Filters
                             </h3>
@@ -583,15 +586,15 @@ export default function MarketplacePage() {
                                 >
                                     Clear All
                                 </button>
-                                <button onClick={() => setIsFilterOpen(false)} className="text-gray-400 hover:text-gray-700 transition-colors p-1 rounded-full hover:bg-gray-100">
+                                <button onClick={() => setIsFilterOpen(false)} className="text-text-tertiary hover:text-text-secondary transition-colors p-1 rounded-full hover:bg-gray-100">
                                     <X size={20} />
                                 </button>
                             </div>
                         </div>
-                        <div className="flex-1 overflow-y-auto p-5 space-y-5 bg-[#f4f7fb]">
+                        <div className="flex-1 overflow-y-auto p-dynamic space-y-dynamic bg-[#f4f7fb]">
                             {/* Project / Location */}
                             <div className="space-y-1.5">
-                                <Label className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Project Zip Code</Label>
+                                <Label className="text-[11px] font-bold text-text-secondary tracking-wide">Project Zip Code</Label>
                                 <div className="relative">
                                     {/* When a project is selected, show chip with name + zip */}
                                     {selectedProjectId !== "All" ? (
@@ -625,12 +628,12 @@ export default function MarketplacePage() {
                                             </button>
                                         </div>
                                     ) : (
-                                        <div className="bg-white rounded-lg shadow-sm h-10 flex items-center px-3 gap-2 border border-gray-200">
-                                            <MapPin size={16} className="text-gray-400 shrink-0" />
+                                        <div className="bg-white rounded-lg shadow-sm h-10 flex items-center px-3 gap-2 border border-card-border">
+                                            <MapPin size={16} className="text-text-tertiary shrink-0" />
                                             <input
                                                 type="text"
                                                 placeholder="Enter zip or select project..."
-                                                className="flex-1 text-sm bg-transparent outline-none text-gray-700 min-w-0"
+                                                className="flex-1 text-sm bg-transparent outline-none text-text-secondary min-w-0"
                                                 value={zipInputValue}
                                                 onChange={e => {
                                                     setZipInputValue(e.target.value);
@@ -639,7 +642,7 @@ export default function MarketplacePage() {
                                                 onBlur={() => setTimeout(() => setIsProjectDropdownOpen(false), 200)}
                                             />
                                             <button onClick={() => setIsProjectDropdownOpen(!isProjectDropdownOpen)} className="p-0.5 hover:bg-gray-100 rounded outline-none transition-colors">
-                                                <ChevronDown size={16} className={`text-gray-400 shrink-0 transition-transform ${isProjectDropdownOpen ? "rotate-180" : ""}`} />
+                                                <ChevronDown size={16} className={`text-text-tertiary shrink-0 transition-transform ${isProjectDropdownOpen ? "rotate-180" : ""}`} />
                                             </button>
                                         </div>
                                     )}
@@ -655,7 +658,7 @@ export default function MarketplacePage() {
                                         return (
                                             <div className="absolute top-11 left-0 z-50 w-full bg-white border border-gray-100 rounded-lg shadow-xl overflow-hidden py-1 max-h-56 overflow-y-auto">
                                                 {filtered.length === 0 ? (
-                                                    <p className="px-3 py-3 text-sm text-gray-400 text-center">No matching projects</p>
+                                                    <p className="px-3 py-3 text-sm text-text-tertiary text-center">No matching projects</p>
                                                 ) : (
                                                     filtered.map((p: any) => (
                                                         <div
@@ -668,7 +671,7 @@ export default function MarketplacePage() {
                                                             }}
                                                         >
                                                             <p className="text-sm font-medium text-gray-900">{p.name}</p>
-                                                            <p className="text-[11px] text-gray-400 mt-0.5">
+                                                            <p className="text-[11px] text-text-tertiary mt-0.5">
                                                                 {p.zip ? `Zip: ${p.zip}` : p.address || "No address on file"}
                                                             </p>
                                                         </div>
@@ -683,26 +686,26 @@ export default function MarketplacePage() {
 
                             {/* DATE RANGE */}
                             <div className="space-y-1.5">
-                                <Label className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Date Range</Label>
+                                <Label className="text-[11px] font-bold text-text-secondary tracking-wide">Date Range</Label>
                                 <div className="flex flex-col gap-2">
                                     <DatePicker
                                         placeholder="Start Date"
                                         value={filterStartDate}
                                         onChange={setFilterStartDate}
-                                        className="h-10 bg-white border-gray-200 rounded-lg text-sm shadow-sm"
+                                        className="h-10 bg-white border-card-border rounded-lg text-sm shadow-sm"
                                     />
                                     <DatePicker
                                         placeholder="End Date"
                                         value={filterEndDate}
                                         onChange={setFilterEndDate}
-                                        className="h-10 bg-white border-gray-200 rounded-lg text-sm shadow-sm"
+                                        className="h-10 bg-white border-card-border rounded-lg text-sm shadow-sm"
                                     />
                                 </div>
                             </div>
 
                             {/* TRADE MASTER SWITCH */}
                             <div className="space-y-1.5 mt-5">
-                                <Label className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Category / Trade</Label>
+                                <Label className="text-[11px] font-bold text-text-secondary tracking-wide">Category / Trade</Label>
                                 <Select value={selectedTradeId} onValueChange={(val) => {
                                     setSelectedTradeId(val);
                                     setSelectedRoleIds([]);
@@ -721,20 +724,20 @@ export default function MarketplacePage() {
                             </div>
 
                             {/* HYBRID ACCORDION FILTERS */}
-                            <Accordion type="multiple" className="w-full space-y-3 mt-3">
+                            <Accordion type="multiple" className="w-full space-y-dynamic mt-dynamic">
 
                                 {/* Role */}
                                 {selectedTradeId !== "All" && (
                                     <AccordionItem value="role" className="border-0 bg-white shadow-sm rounded-lg overflow-hidden animate-in fade-in slide-in-from-top-2 duration-300">
                                         <AccordionTrigger className="hover:no-underline px-4 py-3">
                                             <div className="flex items-center justify-between w-full">
-                                                <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Roles</span>
+                                                <span className="text-[11px] font-bold text-text-secondary tracking-wide">Roles</span>
                                                 {selectedRoleIds.length > 0 && <span className="bg-primary/10 text-primary text-[10px] font-bold px-2 py-0.5 rounded-full">{selectedRoleIds.length} Selected</span>}
                                             </div>
                                         </AccordionTrigger>
                                         <AccordionContent className="px-4 pb-4">
                                             <div className="space-y-3 pt-1 max-h-[200px] overflow-y-auto">
-                                                {filteredRoles.length === 0 ? <p className="text-xs text-gray-400">No roles available</p> : filteredRoles.map((r: any) => (
+                                                {filteredRoles.length === 0 ? <p className="text-xs text-text-tertiary">No roles available</p> : filteredRoles.map((r: any) => (
                                                     <div key={r.id} className="flex items-center space-x-3">
                                                         <Checkbox
                                                             id={`role-${r.id}`}
@@ -745,7 +748,7 @@ export default function MarketplacePage() {
                                                                 setSelectedSpecialtyId("All");
                                                             }}
                                                         />
-                                                        <label htmlFor={`role-${r.id}`} className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-gray-700 cursor-pointer">
+                                                        <label htmlFor={`role-${r.id}`} className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-text-secondary cursor-pointer">
                                                             {r.name}
                                                         </label>
                                                     </div>
@@ -760,9 +763,9 @@ export default function MarketplacePage() {
                             {/* Specialty */}
                             {selectedTradeId !== "All" && (
                                 <div className="space-y-1.5 mt-4 animate-in fade-in slide-in-from-top-4 duration-300">
-                                    <Label className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Specialty</Label>
+                                    <Label className="text-[11px] font-bold text-text-secondary tracking-wide">Specialty</Label>
                                     <Select value={selectedSpecialtyId} onValueChange={setSelectedSpecialtyId} disabled={filteredSpecialties.length === 0}>
-                                        <SelectTrigger className="h-10 bg-white border-0 shadow-sm text-gray-700 rounded-lg w-full">
+                                        <SelectTrigger className="h-10 bg-white border-0 shadow-sm text-text-secondary rounded-lg w-full">
                                             <SelectValue placeholder="All Specialties" />
                                         </SelectTrigger>
                                         <SelectContent>
@@ -777,9 +780,9 @@ export default function MarketplacePage() {
 
                             {/* Certifications */}
                             <div className="space-y-1.5 mt-4">
-                                <Label className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Certifications</Label>
+                                <Label className="text-[11px] font-bold text-text-secondary tracking-wide">Certifications</Label>
                                 <Select value={selectedCertId} onValueChange={setSelectedCertId}>
-                                    <SelectTrigger className="h-10 bg-white border-0 shadow-sm text-gray-700 rounded-lg w-full">
+                                    <SelectTrigger className="h-10 bg-white border-0 shadow-sm text-text-secondary rounded-lg w-full">
                                         <SelectValue placeholder="Any" />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -792,15 +795,15 @@ export default function MarketplacePage() {
                             </div>
 
                             <div className="w-full h-px bg-gray-100 my-4" />
-                            <Label className="text-[11px] font-bold text-gray-500 uppercase tracking-wide mb-2 block">Schedule Constraints</Label>
+                            <Label className="text-[11px] font-bold text-text-secondary tracking-wide mb-2 block">Schedule Constraints</Label>
 
                             {/* Schedule Accordion */}
-                            <Accordion type="multiple" className="w-full space-y-3 mt-1">
+                            <Accordion type="multiple" className="w-full space-y-dynamic mt-1">
                                 {/* Start Time */}
                                 <AccordionItem value="start-time" className="border-0 bg-white shadow-sm rounded-lg overflow-hidden">
                                     <AccordionTrigger className="hover:no-underline px-4 py-3">
                                         <div className="flex items-center justify-between w-full">
-                                            <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Start Time</span>
+                                            <span className="text-[11px] font-bold text-text-secondary tracking-wide">Start Time</span>
                                             {!startTimes.includes("Any") && startTimes.length > 0 && <span className="text-[10px] font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-full">{startTimes.length} Selected</span>}
                                         </div>
                                     </AccordionTrigger>
@@ -824,7 +827,7 @@ export default function MarketplacePage() {
                                                                 }
                                                             }
                                                         }}
-                                                        className={`py-2 px-3 rounded-lg border text-sm font-semibold transition-all ${isSelected ? "bg-primary text-primary-foreground border-primary" : "bg-white text-gray-700 border-gray-200 hover:bg-gray-50"}`}
+                                                        className={`py-2 px-3 rounded-lg border text-sm font-semibold transition-all ${isSelected ? "bg-primary text-primary-foreground border-primary" : "bg-white text-text-secondary border-card-border hover:bg-gray-50"}`}
                                                     >
                                                         {time}
                                                     </button>
@@ -836,9 +839,9 @@ export default function MarketplacePage() {
                             </Accordion>
 
                             {/* Shift Length */}
-                            <div className="bg-white shadow-sm rounded-lg p-4 space-y-4 mt-3">
+                            <div className="bg-white shadow-sm rounded-lg p-dynamic space-y-dynamic mt-dynamic">
                                 <div className="flex justify-between items-center">
-                                    <Label className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Shift Length</Label>
+                                    <Label className="text-[11px] font-bold text-text-secondary tracking-wide">Shift Length</Label>
                                     <span className="text-sm font-bold text-primary">{shiftHours === 8 ? "8+ hrs" : `${shiftHours} hrs`}</span>
                                 </div>
                                 <div className="px-2">
@@ -851,7 +854,7 @@ export default function MarketplacePage() {
                                         className="w-full"
                                     />
                                 </div>
-                                <div className="flex justify-between text-xs text-gray-400 font-medium px-1">
+                                <div className="flex justify-between text-xs text-text-tertiary font-medium px-1">
                                     <span>2h</span>
                                     <span>4h</span>
                                     <span>6h</span>
@@ -869,13 +872,11 @@ export default function MarketplacePage() {
                                     onChange={e => setLongTermOnly(e.target.checked)}
                                     className="h-4 w-4 accent-primary cursor-pointer shrink-0"
                                 />
-                                <label htmlFor="lt-only" className="text-sm font-semibold text-gray-700 cursor-pointer flex-1">Long-Term Only</label>
+                                <label htmlFor="lt-only" className="text-sm font-semibold text-text-secondary cursor-pointer flex-1">Long-Term Only</label>
                             </div>
                         </div>
-                        <div className="p-5 border-t border-gray-100 bg-white shrink-0">
-                            <Button
-                                className={`w-full text-primary-foreground transition-colors ${hasFilterChanges ? "bg-primary hover:bg-primary/90 shadow-md" : "bg-gray-300 hover:bg-gray-400 cursor-default"}`}
-                                onClick={() => setIsFilterOpen(false)}
+                        <div className="p-dynamic border-t border-gray-100 bg-white shrink-0">
+                            <Button className={`w-full transition-colors ${hasFilterChanges ? " shadow-md" : "bg-gray-300 hover:bg-gray-400 cursor-default"}`} onClick={() => setIsFilterOpen(false)}
                             >
                                 {hasFilterChanges ? "Show Results" : "Close Filters"}
                             </Button>
@@ -885,7 +886,7 @@ export default function MarketplacePage() {
             )}
 
             {/* ── Tabs ── */}
-            <div className="flex border-b border-gray-200 gap-6">
+            <div className="flex border-b border-card-border gap-dynamic">
                 {[
                     { id: "search", label: "Find Professionals", icon: <Search size={14} /> },
                     { id: "saved_workers", label: "Saved Professionals", icon: <Heart size={14} /> },
@@ -893,7 +894,7 @@ export default function MarketplacePage() {
                 ].map(tab => (
                     <button key={tab.id}
                         onClick={() => setActiveTab(tab.id as any)}
-                        className={`pb-3 text-sm font-medium transition-colors border-b-2 flex items-center gap-2 ${activeTab === tab.id ? "border-primary text-primary" : "border-transparent text-gray-500 hover:text-gray-700"}`}
+                        className={`pb-3 text-sm font-medium transition-colors border-b-2 flex items-center gap-2 ${activeTab === tab.id ? "border-primary text-primary" : "border-transparent text-text-secondary hover:text-text-secondary"}`}
                     >
                         {tab.icon}{tab.label}
                     </button>
@@ -905,39 +906,40 @@ export default function MarketplacePage() {
                     {/* ── Results Area ── */}
                     <div className="flex-1 min-w-0">
                         {/* ── Results Header ── */}
-                        <div className="flex flex-col lg:flex-row lg:items-center justify-between mb-6 gap-4">
-                            <div>
+                        <div className="flex flex-col lg:block relative mb-0">
+                            <div className="inline-block">
                                 {isLoading ? (
-                                    <h2 className="text-[22px] font-bold text-primary tracking-tight">
+                                    <h2 className="flex items-baseline text-[22px] font-bold text-primary tracking-tight leading-none">
                                         Loading...
                                     </h2>
                                 ) : (
-                                    <h2 className="text-[22px] font-bold text-primary tracking-tight">
-                                        {activeTab === "saved_workers" ? "Saved Professionals" : "Available Talent"} <span className="text-[17px] font-medium text-gray-500 ml-1 tracking-normal">({displayedWorkers.length} results)</span>
+                                    <h2 className="flex items-baseline text-[22px] font-bold text-primary tracking-tight leading-none">
+                                        <span>{activeTab === "saved_workers" ? "Saved Professionals" : "Available Talent"}</span>
+                                        <span className="text-[17px] font-medium text-text-secondary ml-1.5 tracking-normal">({displayedWorkers.length} results)</span>
                                     </h2>
                                 )}
                             </div>
 
-                            <div className="flex items-center gap-3 w-full lg:w-auto overflow-x-auto pb-2 lg:pb-0 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+                            <div className="flex items-center gap-dynamic w-full lg:w-auto overflow-x-auto pb-2 lg:pb-0 lg:absolute lg:right-0 lg:bottom-0 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
                                 {/* Filter Button */}
-                                <Button variant="outline" size="sm" className="flex-shrink-0 flex items-center border-gray-200 text-gray-600 h-9 bg-white shadow-sm hover:bg-gray-50" onClick={() => setIsFilterOpen(true)}>
+                                <Button variant="outline" size="sm" className="flex-shrink-0 flex items-center h-9 " onClick={() => setIsFilterOpen(true)}>
                                     <Filter size={14} className="mr-2" /> Filter Results
                                 </Button>
                                 {/* View toggle — desktop only */}
                                 <div className="hidden lg:flex flex-shrink-0 bg-[#f4f7fb] rounded-lg p-1 border border-gray-100">
                                     <button onClick={() => { setView("card"); localStorage.setItem("marketplace_view_preference", "card"); }}
-                                        className={`p-1.5 rounded-md transition-shadow ${view === "card" ? "bg-white text-gray-900 shadow-sm" : "text-gray-400 hover:text-gray-600"}`}>
+                                        className={`p-1.5 rounded-md transition-shadow ${view === "card" ? "bg-white text-gray-900 shadow-sm" : "text-text-tertiary hover:text-text-tertiary"}`}>
                                         <LayoutGrid size={16} />
                                     </button>
                                     <button onClick={() => { setView("table"); localStorage.setItem("marketplace_view_preference", "table"); }}
-                                        className={`p-1.5 rounded-md transition-shadow ${view === "table" ? "bg-white text-gray-900 shadow-sm" : "text-gray-400 hover:text-gray-600"}`}>
+                                        className={`p-1.5 rounded-md transition-shadow ${view === "table" ? "bg-white text-gray-900 shadow-sm" : "text-text-tertiary hover:text-text-tertiary"}`}>
                                         <List size={16} />
                                     </button>
                                 </div>
 
                                 {/* Sort */}
                                 <div className="flex-shrink-0 flex items-center">
-                                    <span className="text-sm font-bold text-gray-700 mr-2">Sort By:</span>
+                                    <span className="text-sm font-bold text-text-secondary mr-2">Sort By:</span>
                                     <Select value={sortBy} onValueChange={setSortBy}>
                                         <SelectTrigger className="border-0 shadow-none bg-transparent hover:bg-gray-50 focus:ring-0 text-sm font-semibold text-gray-900 px-2 w-auto h-auto min-w-0">
                                             <SelectValue />
@@ -954,7 +956,7 @@ export default function MarketplacePage() {
                                 {/* Save search */}
                                 <Dialog open={isSaveModalOpen} onOpenChange={setIsSaveModalOpen}>
                                     <DialogTrigger asChild>
-                                        <Button variant="outline" size="sm" className="flex-shrink-0 border-gray-200 text-gray-600 h-9">
+                                        <Button variant="outline" size="sm" className="flex-shrink-0 h-9">
                                             <Save size={14} className="mr-2" /> Save Search
                                         </Button>
                                     </DialogTrigger>
@@ -985,7 +987,7 @@ export default function MarketplacePage() {
                                         </div>
                                         <DialogFooter>
                                             <Button variant="outline" onClick={() => setIsSaveModalOpen(false)}>Cancel</Button>
-                                            <Button onClick={handleSaveSearch} disabled={isSaving} className="bg-primary hover:bg-primary/90">
+                                            <Button onClick={handleSaveSearch} disabled={isSaving} >
                                                 {isSaving ? <><Loader2 size={14} className="mr-2 animate-spin" />Saving...</> : "Save Search"}
                                             </Button>
                                         </DialogFooter>
@@ -997,19 +999,19 @@ export default function MarketplacePage() {
                         {/* ── Loading ── */}
                         {isLoading && (
                             <div className="flex items-center justify-center py-16">
-                                <Loader2 className="h-7 w-7 animate-spin text-gray-400 mr-3" />
-                                <span className="text-gray-500">Finding available talent...</span>
+                                <Loader2 className="h-7 w-7 animate-spin text-text-tertiary mr-3" />
+                                <span className="text-text-secondary">Finding available talent...</span>
                             </div>
                         )}
 
                         {/* ── Empty ── */}
                         {!isLoading && displayedWorkers.length === 0 && (
-                            <div className="text-center py-16 bg-gray-50 rounded-xl border border-dashed border-gray-200">
+                            <div className="text-center py-16 bg-gray-50 rounded-xl border border-dashed border-card-border">
                                 <Users className="mx-auto h-12 w-12 text-gray-300 mb-4" />
-                                <p className="text-gray-600 font-medium mb-1">
+                                <p className="text-text-tertiary font-medium mb-1">
                                     {activeTab === "saved_workers" ? "No saved professionals found" : "No workers found"}
                                 </p>
-                                <p className="text-gray-400 text-sm">
+                                <p className="text-text-tertiary text-sm">
                                     {activeTab === "saved_workers" ? "Try adjusting your filters or saving a professional first." : "Try adjusting your search filters."}
                                 </p>
                             </div>
@@ -1017,8 +1019,8 @@ export default function MarketplacePage() {
 
                         {/* ── Card View ── */}
                         {!isLoading && displayedWorkers.length > 0 && (view === "card" || typeof window !== 'undefined' && window.innerWidth < 1024) && (
-                            <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
-                                {displayedWorkers.map(worker => (
+                            <div className="grid gap-dynamic grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 relative mt-dynamic">
+                                {displayedWorkers.map((worker, index) => (
                                     <WorkerCard
                                         key={worker.user_id}
                                         worker={worker}
@@ -1036,27 +1038,30 @@ export default function MarketplacePage() {
                         )}
 
                         {/* ── Table View ── */}
-                        {!isLoading && displayedWorkers.length > 0 && view === "table" && (
-                            <Card className="border-gray-200 shadow-sm p-5">
-                                <div className="overflow-x-auto rounded-xl border border-gray-100 overflow-hidden">
+                        {!isLoading && displayedWorkers.length > 0 && view === "table" && (() => {
+                            const tableTotalPages = Math.max(1, Math.ceil(displayedWorkers.length / TABLE_PAGE_SIZE));
+                            const safeTablePage = Math.min(tableCurrentPage, tableTotalPages);
+                            const paginatedTableWorkers = displayedWorkers.slice((safeTablePage - 1) * TABLE_PAGE_SIZE, safeTablePage * TABLE_PAGE_SIZE);
+                            return (
+                            <Card noPadding={true} className="border-card-border shadow-sm overflow-hidden mt-dynamic">
+                                <div className="overflow-x-auto">
                                     <table className="w-full text-left text-sm">
-                                        <thead className="bg-gray-50 border-b border-gray-100 text-xs uppercase text-gray-500 font-semibold">
+                                        <thead className="bg-table-header border-b border-card-border text-xs text-text-secondary font-semibold">
                                             <tr>
-                                                <th className="px-5 py-4">Professional</th>
-                                                <th className="px-5 py-4">Primary Role</th>
-                                                <th className="px-5 py-4">Secondary Roles</th>
-                                                <th className="px-5 py-4 text-center">Rate</th>
-                                                <th className="px-5 py-4 text-center">Total Shifts</th>
-                                                <th className="px-5 py-4 text-center">On Time %</th>
-                                                <th className="px-5 py-4 text-right">Action</th>
+                                                <th className="px-dynamic py-3">Professional</th>
+                                                <th className="px-dynamic py-3">Primary Role</th>
+                                                <th className="px-dynamic py-3">Secondary Roles</th>
+                                                <th className="px-dynamic py-3 text-center">Rate</th>
+                                                <th className="px-dynamic py-3 text-center">Total Shifts</th>
+                                                <th className="px-dynamic py-3 text-center">On Time %</th>
                                             </tr>
                                         </thead>
-                                        <tbody className="divide-y divide-gray-100 bg-white">
-                                            {displayedWorkers.map(worker => (
+                                        <tbody className="divide-y divide-table-border bg-white">
+                                            {paginatedTableWorkers.map(worker => (
                                                 <tr key={worker.user_id}
                                                     className="hover:bg-blue-50/30 cursor-pointer transition-colors"
                                                     onClick={() => router.push(`/dashboard/marketplace/worker/${worker.user_id}`)}>
-                                                    <td className="px-5 py-4">
+                                                    <td className="px-dynamic py-3">
                                                         <div className="flex items-center gap-3">
                                                             <Avatar photoUrl={worker.photo_url} name={worker.display_name} size="sm" />
                                                             <div>
@@ -1067,46 +1072,58 @@ export default function MarketplacePage() {
                                                             </div>
                                                         </div>
                                                     </td>
-                                                    <td className="px-5 py-4">
+                                                    <td className="px-dynamic py-3">
                                                         {worker.primary_role ? (
                                                             <div>
                                                                 <p className="font-semibold text-gray-900">{worker.primary_role.role_name}</p>
-                                                                <p className="text-xs text-gray-500">{worker.primary_role.trade_name}</p>
+                                                                <p className="text-xs text-text-secondary">{worker.primary_role.trade_name}</p>
                                                             </div>
                                                         ) : worker.trade ? (
                                                             <div>
                                                                 <p className="font-semibold text-gray-900">{worker.trade}</p>
                                                             </div>
-                                                        ) : <span className="text-gray-400">—</span>}
+                                                        ) : <span className="text-text-tertiary">—</span>}
                                                     </td>
-                                                    <td className="px-5 py-4">
+                                                    <td className="px-dynamic py-3">
                                                         <SecondaryRolesList roles={worker.secondary_roles} />
                                                     </td>
-                                                    <td className="px-5 py-4 text-center">
+                                                    <td className="px-dynamic py-3 text-center">
                                                         <p className="font-bold text-gray-900">{formatRate(worker.hourly_rate)}</p>
                                                     </td>
-                                                    <td className="px-5 py-4 text-center">
+                                                    <td className="px-dynamic py-3 text-center">
                                                         <span className="font-semibold text-gray-800 text-sm">{worker.shifts_worked}</span>
                                                     </td>
-                                                    <td className="px-5 py-4 text-center">
-                                                        <OnTimeBadge pct={worker.on_time_pct} />
-                                                    </td>
-                                                    <td className="px-5 py-4 text-right">
-                                                        <Button variant="outline" size="icon"
-                                                            className={`border-primary/20 ${isInCart(worker.user_id) ? "text-green-600 bg-green-50" : "text-primary hover:bg-primary/5"}`}
-                                                            onClick={e => { e.stopPropagation(); handleAddToCartClick(worker); }}
-                                                            disabled={isInCart(worker.user_id)}
-                                                            title={isInCart(worker.user_id) ? "In Cart" : "Add to Cart"}>
-                                                            {isInCart(worker.user_id) ? <CheckCircle2 size={16} /> : <ShoppingCart size={16} />}
-                                                        </Button>
+                                                    <td className="px-dynamic py-3 text-center">
+                                                        <div className="flex items-center justify-center gap-2">
+                                                            <OnTimeBadge pct={worker.on_time_pct} />
+                                                            <Button variant="outline" size="icon" className={`border-primary/20 h-8 w-8 flex-shrink-0 ${isInCart(worker.user_id) ? "text-green-600 bg-green-50" : "text-primary hover:/5"}`} onClick={e => { e.stopPropagation(); handleAddToCartClick(worker); }}
+                                                                disabled={isInCart(worker.user_id)}
+                                                                title={isInCart(worker.user_id) ? "In Cart" : "Add to Cart"}>
+                                                                {isInCart(worker.user_id) ? <CheckCircle2 size={16} /> : <ShoppingCart size={16} />}
+                                                            </Button>
+                                                        </div>
                                                     </td>
                                                 </tr>
                                             ))}
                                         </tbody>
                                     </table>
                                 </div>
+                                {/* Pagination footer */}
+                                {tableTotalPages > 1 && (
+                                    <div className="border-t border-table-border p-dynamic">
+                                        <TablePagination
+                                            currentPage={safeTablePage}
+                                            totalPages={tableTotalPages}
+                                            totalItems={displayedWorkers.length}
+                                            itemsPerPage={TABLE_PAGE_SIZE}
+                                            itemLabel="results"
+                                            onPageChange={setTableCurrentPage}
+                                        />
+                                    </div>
+                                )}
                             </Card>
-                        )}
+                            );
+                        })()}
                     </div>
                 </div>
             ) : (
@@ -1115,8 +1132,8 @@ export default function MarketplacePage() {
                     {savedSearches.length === 0 ? (
                         <div className="text-center py-16 bg-gray-50 rounded-xl border border-dashed">
                             <Bookmark className="mx-auto h-10 w-10 text-gray-300 mb-3" />
-                            <p className="text-gray-500">No saved searches yet.</p>
-                            <p className="text-sm text-gray-400 mt-1">Save a search to get alerts for new matching workers.</p>
+                            <p className="text-text-secondary">No saved searches yet.</p>
+                            <p className="text-sm text-text-tertiary mt-1">Save a search to get alerts for new matching workers.</p>
                         </div>
                     ) : savedSearches.map(s => {
                         const c = s.search_criteria;
@@ -1180,10 +1197,11 @@ export default function MarketplacePage() {
                         }
 
                         return (
-                            <Card key={s.id} className="p-4 border-gray-200 flex items-center justify-between">
-                                <div>
+                            <Card key={s.id}>
+                                <div className="flex flex-row items-center justify-between gap-4 w-full">
+                                    <div>
                                     <p className="font-semibold text-gray-900">{s.name}</p>
-                                    <p className="text-xs text-gray-500 mt-0.5">
+                                    <p className="text-xs text-text-secondary mt-0.5">
                                         Alert: {s.alert_preference === "Daily_Digest" ? "Daily Digest" : "Instant"} ·
                                         Created {new Date(s.created_at).toLocaleDateString()}
                                     </p>
@@ -1193,13 +1211,12 @@ export default function MarketplacePage() {
                                                 {tag}
                                             </span>
                                         )) : (
-                                            <span className="text-[11px] text-gray-400 italic">No specific filters</span>
+                                            <span className="text-[11px] text-text-tertiary italic">No specific filters</span>
                                         )}
                                     </div>
                                 </div>
-                                <div className="flex gap-2 items-center">
-                                    <Button variant="outline" size="sm"
-                                        onClick={() => {
+                                <div className="flex gap-2 items-center shrink-0">
+                                    <Button variant="outline" size="sm" onClick={() => {
                                             const c = s.search_criteria;
                                             
                                             // Reset or set Trade
@@ -1242,12 +1259,13 @@ export default function MarketplacePage() {
                                             // Switch to search tab
                                             setActiveTab("search");
                                         }}>
-                                        Run Search
+                                        Search
                                     </Button>
-                                    <Button variant="outline" size="sm" className="text-red-500 hover:text-red-600 hover:bg-red-50 px-2" onClick={() => handleDeleteSavedSearch(s.id)}>
+                                    <Button variant="outline" size="sm" className="text-red-500 hover:text-red-600 hover:bg-red-50 p-2 h-9 w-9 flex items-center justify-center shrink-0" onClick={() => handleDeleteSavedSearch(s.id)}>
                                         <Trash2 size={16} />
                                     </Button>
                                 </div>
+                            </div>
                             </Card>
                         );
                     })}
@@ -1258,28 +1276,25 @@ export default function MarketplacePage() {
 }
 
 // ─── Worker Card ──────────────────────────────────────────────────────────────
-function WorkerCard({ worker, isFav, isInCart, isAdding, onOpen, onFavorite, onDm, onAddToCart, onViewProfile }: {
+const WorkerCard = forwardRef<HTMLDivElement, {
     worker: WorkerData;
     isFav: boolean; isInCart: boolean; isAdding: boolean;
     onOpen: () => void; onFavorite: (e: React.MouseEvent) => void;
     onDm: (e: React.MouseEvent) => void; onAddToCart: (e: React.MouseEvent) => void;
     onViewProfile: (e: React.MouseEvent) => void;
-}) {
-    const secondarySkillNames = worker.secondary_roles.map(r => r.role_name).filter(Boolean);
-    const legacySkills = worker.skills || [];
-    const allOtherSkills = [...secondarySkillNames, ...legacySkills];
-
+}>(({ worker, isFav, isInCart, isAdding, onOpen, onFavorite, onDm, onAddToCart, onViewProfile }, ref) => {
     return (
         <Card
+            ref={ref}
             noPadding={true}
-            className="p-5 border-gray-200 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-300 ease-out cursor-pointer hover:border-primary/50 group relative bg-white rounded-xl flex flex-col"
+            className="p-dynamic border-card-border shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-300 ease-out cursor-pointer hover:border-primary/50 group relative bg-white rounded-xl flex flex-col"
             onClick={e => onViewProfile(e as any)}
         >
             {/* Action Menu (Top Right) */}
-            <div className={`absolute top-4 right-4 z-30 transition-opacity duration-200 ${isFav ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'}`} onClick={e => e.stopPropagation()}>
+            <div className="absolute top-4 right-4 z-30" onClick={e => e.stopPropagation()}>
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                        <button className="p-1.5 rounded-md bg-white/80 backdrop-blur-sm border border-gray-200 shadow-sm hover:bg-white text-gray-500 transition-colors">
+                        <button className="p-1.5 rounded-md text-text-secondary hover:bg-gray-100 transition-colors">
                             <MoreVertical className="h-4 w-4" />
                         </button>
                     </DropdownMenuTrigger>
@@ -1302,7 +1317,7 @@ function WorkerCard({ worker, isFav, isInCart, isAdding, onOpen, onFavorite, onD
                     <div className="flex items-center gap-2">
                         <span className="text-sm font-bold text-primary">{formatRate(worker.hourly_rate)}</span>
                         {worker.long_term_eligible && (
-                            <span className="inline-flex items-center px-1.5 py-0.5 bg-[#0a6c42] text-white text-[9px] font-bold rounded-full uppercase tracking-widest">
+                            <span className="inline-flex items-center px-1.5 py-0.5 bg-[#0a6c42] text-white text-[9px] font-bold rounded-full tracking-widest">
                                 Long-Term
                             </span>
                         )}
@@ -1315,39 +1330,39 @@ function WorkerCard({ worker, isFav, isInCart, isAdding, onOpen, onFavorite, onD
                 <div className="mb-3">
                     <p className="text-[14px] font-bold text-gray-900 mb-0.5 leading-snug">{worker.primary_role?.role_name || worker.trade}</p>
                     {worker.primary_role?.specialties && worker.primary_role.specialties.length > 0 && (
-                        <p className="text-[12px] text-gray-500 mb-1 leading-snug truncate">
+                        <p className="text-[12px] text-text-secondary mb-1 leading-snug truncate">
                             {worker.primary_role.specialties.map(s => s.name).join(", ")}
                         </p>
                     )}
                     {(worker.primary_role?.years_of_experience !== undefined) && (
-                        <p className="text-[11px] font-medium text-gray-500">{worker.primary_role.years_of_experience} Yrs Exp</p>
+                        <p className="text-[11px] font-medium text-text-secondary">{worker.primary_role.years_of_experience} Yrs Exp</p>
                     )}
                 </div>
             )}
 
             {/* Secondary Roles */}
             <div className="border-t border-gray-100 pt-2 mt-2">
-                <p className="text-[10px] text-gray-500 font-bold mb-1 uppercase tracking-wider">Secondary Roles</p>
+                <p className="text-[10px] text-text-secondary font-bold mb-1 tracking-wider">Secondary Roles</p>
                 <SecondaryRolesList roles={worker.secondary_roles} maxVisible={2} />
             </div>
             {/* Metrics row */}
             <div className="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-gray-100 items-start">
                 <div>
-                    <p className="text-[9px] uppercase tracking-wider font-bold text-gray-400 mb-1">Shifts</p>
+                    <p className="text-[9px] tracking-wider font-bold text-text-tertiary mb-1">Shifts</p>
                     <p className="font-bold text-gray-900 text-base leading-none">{worker.shifts_worked}</p>
                 </div>
                 <div>
-                    <p className="text-[9px] uppercase tracking-wider font-bold text-gray-400 mb-1">On-Time</p>
+                    <p className="text-[9px] tracking-wider font-bold text-text-tertiary mb-1">On-Time</p>
                     <p className="text-base leading-none flex items-center">
                         {worker.on_time_pct != null ? (
                             <span className={`font-bold ${Math.round(worker.on_time_pct) >= 90 ? "text-[#0a6c42]" : Math.round(worker.on_time_pct) >= 75 ? "text-amber-500" : "text-red-500"}`}>{Math.round(worker.on_time_pct)}%</span>
                         ) : (
-                            <span className="text-gray-400 font-medium">New</span>
+                            <span className="text-text-tertiary font-medium">New</span>
                         )}
                     </p>
                 </div>
                 <div>
-                    <p className="text-[9px] uppercase tracking-wider font-bold text-gray-400 mb-1">Rating</p>
+                    <p className="text-[9px] tracking-wider font-bold text-text-tertiary mb-1">Rating</p>
                     <p className="flex items-center gap-1 font-bold text-gray-900 text-base leading-none">
                         {worker.overall_rating ? (
                             <>
@@ -1355,7 +1370,7 @@ function WorkerCard({ worker, isFav, isInCart, isAdding, onOpen, onFavorite, onD
                                 {worker.overall_rating}
                             </>
                         ) : (
-                            <span className="text-gray-400 font-medium">New</span>
+                            <span className="text-text-tertiary font-medium">New</span>
                         )}
                     </p>
                 </div>
@@ -1363,14 +1378,11 @@ function WorkerCard({ worker, isFav, isInCart, isAdding, onOpen, onFavorite, onD
 
             {/* CTA row */}
             <div className="flex flex-wrap gap-2 mt-auto pt-4" onClick={e => e.stopPropagation()}>
-                <Button variant="outline" className="flex-1 min-w-[100px] border-gray-200 hover:bg-gray-50 font-semibold h-9 rounded-lg text-xs"
-                    onClick={onViewProfile}>
-                    View Profile
+                <Button variant="outline" className="flex-1 min-w-[100px] font-semibold h-9 rounded-lg text-xs flex items-center justify-center" onClick={onViewProfile}>
+                    <User size={13} className="mr-1.5" /> View Profile
                 </Button>
-                <Button className="flex-1 min-w-[100px] bg-primary hover:bg-primary/90 text-primary-foreground font-semibold h-9 rounded-lg shadow-sm text-xs"
-                    onClick={onAddToCart}
-                    disabled={isAdding || isInCart}>
-                    {isAdding ? <Loader2 size={14} className="mr-2 animate-spin" /> : null}
+                <Button className="flex-1 min-w-[100px] font-semibold h-9 rounded-lg shadow-sm text-xs flex items-center justify-center" onClick={onAddToCart} disabled={isAdding || isInCart}>
+                    {isAdding ? <Loader2 size={13} className="mr-1.5 animate-spin" /> : <ShoppingCart size={13} className="mr-1.5" />}
                     {isInCart ? (
                         <>In Cart</>
                     ) : (
@@ -1380,7 +1392,8 @@ function WorkerCard({ worker, isFav, isInCart, isAdding, onOpen, onFavorite, onD
             </div>
         </Card>
     );
-}
+});
+WorkerCard.displayName = "WorkerCard";
 
 // ─── Worker Drawer ────────────────────────────────────────────────────────────
 function WorkerDrawer({ worker, isFav, isInCart, onClose, onFavorite, onDm, onAddToCart, onViewReviews }: {
@@ -1393,12 +1406,12 @@ function WorkerDrawer({ worker, isFav, isInCart, onClose, onFavorite, onDm, onAd
             <div className="flex-1 bg-black/40 backdrop-blur-sm" onClick={onClose} />
             <div className="w-full max-w-sm bg-white shadow-2xl flex flex-col overflow-y-auto">
                 {/* Header */}
-                <div className="flex items-center justify-between p-5 border-b border-gray-100 sticky top-0 bg-white z-10">
-                    <button onClick={onClose} className="text-gray-400 hover:text-gray-700 transition-colors p-1">
+                <div className="flex items-center justify-between p-dynamic border-b border-card-border sticky top-0 bg-white z-10">
+                    <button onClick={onClose} className="text-text-tertiary hover:text-text-secondary transition-colors p-1">
                         <X size={20} />
                     </button>
                     <div className="flex items-center gap-2">
-                        <button onClick={onDm} className="p-2 rounded-lg text-gray-500 hover:text-primary hover:bg-primary/5 transition-colors">
+                        <button onClick={onDm} className="p-2 rounded-lg text-text-secondary hover:text-primary hover:bg-primary/5 transition-colors">
                             <MessageSquare size={18} />
                         </button>
                         <button onClick={onFavorite} className={`p-2 rounded-lg transition-colors ${isFav ? "text-red-500" : "text-gray-300 hover:text-red-400"}`}>
@@ -1410,20 +1423,20 @@ function WorkerDrawer({ worker, isFav, isInCart, onClose, onFavorite, onDm, onAd
                 {/* Body */}
                 <div className="flex-1 overflow-y-auto">
                     {/* Identity + Quick Stats */}
-                    <div className="p-5 border-b border-gray-100">
+                    <div className="p-dynamic border-b border-card-border">
                         <div className="flex items-start justify-between mb-3">
                             <div className="flex items-center gap-3">
                                 <Avatar photoUrl={worker.photo_url} name={worker.display_name} size="lg" />
                                 <div>
                                     <h2 className="text-xl font-bold text-gray-900">{formatPrivacyName(worker.display_name)}</h2>
-                                    <p className="text-sm text-gray-500">Hourly Rate</p>
-                                    <p className="text-2xl font-bold text-primary">{formatRate(worker.hourly_rate)}<span className="text-sm font-normal text-gray-500">/hr</span></p>
+                                    <p className="text-sm text-text-secondary">Hourly Rate</p>
+                                    <p className="text-2xl font-bold text-primary">{formatRate(worker.hourly_rate)}<span className="text-sm font-normal text-text-secondary">/hr</span></p>
                                 </div>
                             </div>
                             <div className="text-right">
-                                <p className="text-xs text-gray-400 uppercase tracking-wide">Total Shifts</p>
+                                <p className="text-xs text-text-tertiary tracking-wide">Total Shifts</p>
                                 <p className="text-2xl font-bold text-gray-900">{worker.shifts_worked}</p>
-                                <p className="text-xs text-gray-400 uppercase tracking-wide mt-1">On-Time</p>
+                                <p className="text-xs text-text-tertiary tracking-wide mt-1">On-Time</p>
                                 <OnTimeBadge pct={worker.on_time_pct} />
                             </div>
                         </div>
@@ -1432,26 +1445,26 @@ function WorkerDrawer({ worker, isFav, isInCart, onClose, onFavorite, onDm, onAd
                                 <Zap size={11} /> Long-Term Eligible
                             </span>
                         )}
-                        <Button className="w-full bg-primary hover:bg-primary/90 text-primary-foreground mt-3 h-10" onClick={onAddToCart} disabled={isInCart}>
+                        <Button className="w-full mt-3 h-10" onClick={onAddToCart} disabled={isInCart}>
                             {isInCart ? <><BadgeCheck size={15} className="mr-2" />Already in Cart</> : <><ShoppingCart size={16} className="mr-2" />Add to Cart</>}
                         </Button>
                     </div>
 
                     {/* Primary Role */}
                     {worker.primary_role && (
-                        <div className="p-5 border-b border-gray-100">
+                        <div className="p-dynamic border-b border-card-border">
                             <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
                                 <div className="flex items-start justify-between">
                                     <div>
                                         <p className="text-base font-bold text-gray-900">{worker.primary_role.role_name}</p>
                                         {worker.primary_role.specialties && worker.primary_role.specialties.length > 0 && (
-                                            <p className="text-sm text-gray-500">{worker.primary_role.specialties.map(s => s.name).join(", ")}</p>
+                                            <p className="text-sm text-text-secondary">{worker.primary_role.specialties.map(s => s.name).join(", ")}</p>
                                         )}
-                                        <p className="text-xs text-gray-400 mt-1">{worker.primary_role.years_of_experience} Years Experience</p>
+                                        <p className="text-xs text-text-tertiary mt-1">{worker.primary_role.years_of_experience} Years Experience</p>
                                     </div>
                                     {worker.primary_role.average_rating && (
                                         <div className="text-right">
-                                            <p className="text-xs text-gray-400">User Rating:</p>
+                                            <p className="text-xs text-text-tertiary">User Rating:</p>
                                             <p className="font-bold text-gray-900">{Number(worker.primary_role.average_rating).toFixed(1)}</p>
                                         </div>
                                     )}
@@ -1462,21 +1475,21 @@ function WorkerDrawer({ worker, isFav, isInCart, onClose, onFavorite, onDm, onAd
 
                     {/* Secondary Roles */}
                     {worker.secondary_roles.length > 0 && (
-                        <div className="p-5 border-b border-gray-100">
-                            <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">Secondary Roles</p>
+                        <div className="p-dynamic border-b border-card-border">
+                            <p className="text-xs font-semibold text-text-tertiary tracking-wide mb-3">Secondary Roles</p>
                             <div className="space-y-2">
                                 {worker.secondary_roles.map((role, i) => (
                                     <div key={i} className="flex items-center justify-between py-2 border-b border-gray-50 last:border-0">
                                         <div>
                                             <p className="text-sm font-semibold text-gray-800">{role.role_name}</p>
                                             {role.specialties && role.specialties.length > 0 && (
-                                                <p className="text-[11px] text-gray-500">{role.specialties.map(s => s.name).join(", ")}</p>
+                                                <p className="text-[11px] text-text-secondary">{role.specialties.map(s => s.name).join(", ")}</p>
                                             )}
-                                            <p className="text-xs text-gray-400 mt-0.5">{role.years_of_experience} Years Experience</p>
+                                            <p className="text-xs text-text-tertiary mt-0.5">{role.years_of_experience} Years Experience</p>
                                         </div>
                                         {role.average_rating && (
                                             <div className="text-right">
-                                                <p className="text-[10px] text-gray-400">User Rating:</p>
+                                                <p className="text-[10px] text-text-tertiary">User Rating:</p>
                                                 <p className="text-sm font-bold text-gray-800">{Number(role.average_rating).toFixed(1)}</p>
                                             </div>
                                         )}
@@ -1488,8 +1501,8 @@ function WorkerDrawer({ worker, isFav, isInCart, onClose, onFavorite, onDm, onAd
 
                     {/* Certifications */}
                     {worker.certifications.length > 0 && (
-                        <div className="p-5 border-b border-gray-100">
-                            <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">Certifications</p>
+                        <div className="p-dynamic border-b border-card-border">
+                            <p className="text-xs font-semibold text-text-tertiary tracking-wide mb-3">Certifications</p>
                             <div className="flex flex-wrap gap-2">
                                 {worker.certifications.map((cert, i) => {
                                     const isExpired = cert.expiration_date && new Date(cert.expiration_date) < new Date();
@@ -1506,20 +1519,20 @@ function WorkerDrawer({ worker, isFav, isInCart, onClose, onFavorite, onDm, onAd
 
                     {/* Tools */}
                     {worker.tools_equipment && (
-                        <div className="p-5 border-b border-gray-100">
-                            <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">Tools</p>
-                            <p className="text-sm text-gray-700 bg-gray-50 p-3 rounded-lg border border-gray-100">{worker.tools_equipment}</p>
+                        <div className="p-dynamic border-b border-card-border">
+                            <p className="text-xs font-semibold text-text-tertiary tracking-wide mb-2">Tools</p>
+                            <p className="text-sm text-text-secondary bg-gray-50 p-3 rounded-lg border border-gray-100">{worker.tools_equipment}</p>
                         </div>
                     )}
 
                     {/* Distance + Rating */}
-                    <div className="p-5 border-b border-gray-100">
+                    <div className="p-dynamic border-b border-card-border">
                         <div className="flex gap-3">
                             {worker.distance != null && (
                                 <div className="flex-1 bg-gray-50 rounded-xl p-3 border border-gray-100 text-center">
-                                    <MapPin size={14} className="mx-auto text-gray-400 mb-1" />
+                                    <MapPin size={14} className="mx-auto text-text-tertiary mb-1" />
                                     <p className="text-sm font-bold text-gray-800">{worker.distance} mi</p>
-                                    <p className="text-[10px] text-gray-400">from site</p>
+                                    <p className="text-[10px] text-text-tertiary">from site</p>
                                 </div>
                             )}
                             {worker.overall_rating && (
@@ -1533,9 +1546,9 @@ function WorkerDrawer({ worker, isFav, isInCart, onClose, onFavorite, onDm, onAd
                     </div>
 
                     {/* Lender Company Card (company name shown since borrower is booking) */}
-                    <div className="p-5">
-                        <div className="bg-primary rounded-2xl p-5 text-primary-foreground">
-                            <p className="text-xs text-primary-foreground/60 uppercase tracking-widest mb-1">Lending Company</p>
+                    <div className="p-dynamic">
+                        <div className="bg-primary rounded-2xl p-dynamic text-primary-foreground">
+                            <p className="text-xs text-primary-foreground/60 tracking-widest mb-1">Lending Company</p>
                             <div className="flex items-center justify-between mb-4">
                                 <p className="text-xl font-bold flex items-center gap-2 flex-wrap">
                                     <Building2 size={18} className="text-primary-foreground/60 shrink-0" />
@@ -1548,7 +1561,7 @@ function WorkerDrawer({ worker, isFav, isInCart, onClose, onFavorite, onDm, onAd
                             </div>
                             {worker.lender_break_policy && (
                                 <div className="mb-3">
-                                    <p className="text-xs text-gray-400 uppercase tracking-wide mb-1 flex items-center gap-1">
+                                    <p className="text-xs text-text-tertiary tracking-wide mb-1 flex items-center gap-1">
                                         <Clock size={10} /> Break Policy
                                     </p>
                                     <p className="text-sm text-gray-200">{worker.lender_break_policy}</p>
@@ -1556,14 +1569,14 @@ function WorkerDrawer({ worker, isFav, isInCart, onClose, onFavorite, onDm, onAd
                             )}
                             {worker.lender_lunch_policy && (
                                 <div className="mb-3">
-                                    <p className="text-xs text-gray-400 uppercase tracking-wide mb-1">Lunch Policy</p>
+                                    <p className="text-xs text-text-tertiary tracking-wide mb-1">Lunch Policy</p>
                                     <p className="text-sm text-gray-200">{worker.lender_lunch_policy}</p>
                                 </div>
                             )}
                             {/* Insurance Compliance */}
                             {worker.lender_insurances && Array.isArray(worker.lender_insurances) && worker.lender_insurances.length > 0 && (
                                 <div className="mt-4 border-t border-gray-700 pt-4">
-                                    <p className="text-xs text-gray-400 uppercase tracking-wide mb-2">Insurance Compliance</p>
+                                    <p className="text-xs text-text-tertiary tracking-wide mb-2">Insurance Compliance</p>
                                     <div className="space-y-2">
                                         {worker.lender_insurances.map((ins: any, i: number) => (
                                             <div key={i} className="flex items-center justify-between">
@@ -1575,7 +1588,7 @@ function WorkerDrawer({ worker, isFav, isInCart, onClose, onFavorite, onDm, onAd
                                                     {ins.self_insured ? (
                                                         <span className="text-xs bg-gray-700 text-gray-300 px-2 py-0.5 rounded font-medium">Self-Insured</span>
                                                     ) : ins.expiration_date ? (
-                                                        <span className="text-xs text-gray-400">Exp: {new Date(ins.expiration_date).toLocaleDateString("en-US", { month: "numeric", day: "numeric", year: "numeric" })}</span>
+                                                        <span className="text-xs text-text-tertiary">Exp: {new Date(ins.expiration_date).toLocaleDateString("en-US", { month: "numeric", day: "numeric", year: "numeric" })}</span>
                                                     ) : null}
                                                 </div>
                                             </div>

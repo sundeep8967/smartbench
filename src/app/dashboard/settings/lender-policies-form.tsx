@@ -9,7 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/components/ui/use-toast";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, Save, Loader2 } from "lucide-react";
 
 interface PolicyData {
     break_policy_type: string;
@@ -101,13 +101,13 @@ export function LenderPoliciesForm({ initialData, companyId }: LenderPoliciesFor
                             onChange={e => handleChange('long_term_recall_notice_days', parseInt(e.target.value) || 3)}
                             className="w-24"
                         />
-                        <p className="text-xs text-gray-500">Default: 3 days</p>
+                        <p className="text-xs text-text-secondary">Default: 3 days</p>
                     </div>
                 </CardContent>
             </Card>
             {/* Break Policy */}
-            <Card className="shadow-sm border-gray-200">
-                <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
+            <Card className="shadow-sm border-card-border">
+                <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4">
                     <CardTitle className="text-base font-bold text-gray-900">Break Policy</CardTitle>
                     <CardDescription>Short rest periods (typically 10–15 minutes).</CardDescription>
                 </CardHeader>
@@ -137,8 +137,8 @@ export function LenderPoliciesForm({ initialData, companyId }: LenderPoliciesFor
             </Card>
 
             {/* Break Policy Details (free-text description) */}
-            <Card className="shadow-sm border-gray-200">
-                <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
+            <Card className="shadow-sm border-card-border">
+                <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4">
                     <CardTitle className="text-base font-bold text-gray-900">Break Policy Details</CardTitle>
                     <CardDescription>
                         A human-readable summary of your break policy shown to borrowers in the marketplace listing.
@@ -154,14 +154,14 @@ export function LenderPoliciesForm({ initialData, companyId }: LenderPoliciesFor
                             placeholder='e.g. "Workers receive one 10-minute paid break per 4 hours worked. A 30-minute unpaid lunch is required after 5 hours of continuous work."'
                             value={formData.break_policy_details}
                             onChange={e => handleChange('break_policy_details', e.target.value)}
-                            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary text-sm resize-none"
+                            className="w-full px-3 py-2 border border-table-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary text-sm resize-none"
                         />
-                        <p className="text-xs text-gray-400">{formData.break_policy_details.length}/500 characters — this text is shown publicly in the marketplace.</p>
+                        <p className="text-xs text-text-tertiary">{formData.break_policy_details.length}/500 characters — this text is shown publicly in the marketplace.</p>
                     </div>
                 </CardContent>
             </Card>
-            <Card className="shadow-sm border-gray-200">
-                <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
+            <Card className="shadow-sm border-card-border">
+                <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4">
                     <CardTitle className="text-base font-bold text-gray-900">Lunch Policy</CardTitle>
                     <CardDescription>Meal periods (typically 30–60 minutes).</CardDescription>
                 </CardHeader>
@@ -191,8 +191,8 @@ export function LenderPoliciesForm({ initialData, companyId }: LenderPoliciesFor
             </Card>
 
             {/* Overtime */}
-            <Card className="shadow-sm border-gray-200">
-                <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
+            <Card className="shadow-sm border-card-border">
+                <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4">
                     <CardTitle className="text-base font-bold text-gray-900">Overtime Rules</CardTitle>
                     <CardDescription>Configure when overtime rates apply for your workers.</CardDescription>
                 </CardHeader>
@@ -213,15 +213,15 @@ export function LenderPoliciesForm({ initialData, companyId }: LenderPoliciesFor
                         <div className="space-y-2">
                             <div className="flex items-center space-x-2">
                                 <Checkbox id="ot_daily" checked={formData.ot_rule_daily} onCheckedChange={c => handleChange('ot_rule_daily', c === true)} disabled={formData.ot_rate_type === 'No_OT'} />
-                                <Label htmlFor="ot_daily" className={formData.ot_rate_type === 'No_OT' ? 'text-gray-400' : ''}>Daily OT after 8 hours/day</Label>
+                                <Label htmlFor="ot_daily" className={formData.ot_rate_type === 'No_OT' ? 'text-text-tertiary' : ''}>Daily OT after 8 hours/day</Label>
                             </div>
                             <div className="flex items-center space-x-2">
                                 <Checkbox id="ot_weekly" checked={formData.ot_rule_weekly} onCheckedChange={c => handleChange('ot_rule_weekly', c === true)} disabled={formData.ot_rate_type === 'No_OT'} />
-                                <Label htmlFor="ot_weekly" className={formData.ot_rate_type === 'No_OT' ? 'text-gray-400' : ''}>Weekly OT after 40 hours/week</Label>
+                                <Label htmlFor="ot_weekly" className={formData.ot_rate_type === 'No_OT' ? 'text-text-tertiary' : ''}>Weekly OT after 40 hours/week</Label>
                             </div>
                             <div className="flex items-center space-x-2">
                                 <Checkbox id="ot_weekend" checked={formData.ot_rule_weekend} onCheckedChange={c => handleChange('ot_rule_weekend', c === true)} disabled={formData.ot_rate_type === 'No_OT'} />
-                                <Label htmlFor="ot_weekend" className={formData.ot_rate_type === 'No_OT' ? 'text-gray-400' : ''}>Weekend / Holiday rate applies</Label>
+                                <Label htmlFor="ot_weekend" className={formData.ot_rate_type === 'No_OT' ? 'text-text-tertiary' : ''}>Weekend / Holiday rate applies</Label>
                             </div>
                         </div>
                     </div>
@@ -229,8 +229,8 @@ export function LenderPoliciesForm({ initialData, companyId }: LenderPoliciesFor
             </Card>
 
             {/* Trial Period & No-Show Fee */}
-            <Card className="shadow-sm border-gray-200">
-                <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
+            <Card className="shadow-sm border-card-border">
+                <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4">
                     <CardTitle className="text-base font-bold text-gray-900">Trial Period & No-Show Policy</CardTitle>
                     <CardDescription>Configure trial options and fees for initial bookings and no-shows.</CardDescription>
                 </CardHeader>
@@ -246,7 +246,7 @@ export function LenderPoliciesForm({ initialData, companyId }: LenderPoliciesFor
                                     <SelectItem value="4_Hours">4 Hours (Default)</SelectItem>
                                 </SelectContent>
                             </Select>
-                            <p className="text-xs text-gray-500">Trial applies only on the first day of the first booking between a Borrower and Worker.</p>
+                            <p className="text-xs text-text-secondary">Trial applies only on the first day of the first booking between a Borrower and Worker.</p>
                         </div>
                         <div className="space-y-2">
                             <Label>No-Show Fee (hours)</Label>
@@ -258,7 +258,7 @@ export function LenderPoliciesForm({ initialData, companyId }: LenderPoliciesFor
                                 value={formData.no_show_fee_hours}
                                 onChange={e => handleChange('no_show_fee_hours', parseFloat(e.target.value) || 0)}
                             />
-                            <p className="text-xs text-gray-500">Billable hours charged when a worker or supervisor fails to show. Default: 4 hours.</p>
+                            <p className="text-xs text-text-secondary">Billable hours charged when a worker or supervisor fails to show. Default: 4 hours.</p>
                         </div>
                     </div>
                 </CardContent>
@@ -286,8 +286,8 @@ export function LenderPoliciesForm({ initialData, companyId }: LenderPoliciesFor
             </div>
 
             <div className="flex justify-end">
-                <Button type="submit" className="bg-primary hover:bg-primary/90 text-primary-foreground" disabled={saving || !selfAttested}>
-                    {saving ? "Saving..." : "Save Policies"}
+                <Button type="submit"  disabled={saving || !selfAttested}>
+                    {saving ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : <><Save className="mr-2 h-4 w-4" /> Save Policies</>}
                 </Button>
             </div>
         </form>

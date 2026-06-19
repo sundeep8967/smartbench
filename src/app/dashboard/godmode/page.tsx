@@ -145,7 +145,7 @@ export default function GodModePage() {
     if (authLoading) {
         return (
             <div className="flex items-center justify-center py-32">
-                <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
+                <Loader2 className="h-8 w-8 animate-spin text-text-tertiary" />
             </div>
         );
     }
@@ -161,28 +161,22 @@ export default function GodModePage() {
                         <div className="h-8 w-8 bg-red-600 rounded-lg flex items-center justify-center">
                             <ShieldAlert size={16} className="text-white" />
                         </div>
-                        <span className="text-xs font-black text-red-600 uppercase tracking-widest">God Mode</span>
+                        <span className="text-xs font-black text-red-600 tracking-widest">God Mode</span>
                     </div>
                     <h1 className="text-3xl font-extrabold text-gray-900 tracking-tight">User Impersonation</h1>
-                    <p className="text-gray-500 mt-1 text-sm">
+                    <p className="text-text-secondary mt-1 text-sm">
                         Click <strong>Login As</strong> to instantly enter any user's session.
                         Your session will be replaced — sign out &amp; back in with Google to return.
                     </p>
                 </div>
-                <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={fetchUsers}
-                    disabled={loading}
-                    className="flex items-center gap-2"
-                >
+                <Button variant="outline" size="sm" onClick={fetchUsers} disabled={loading} className="flex items-center gap-2" >
                     <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
                     Refresh
                 </Button>
             </div>
 
             {/* Stats bar */}
-            <div className="flex items-center gap-6 text-sm text-gray-500 border-b border-gray-100 pb-6">
+            <div className="flex items-center gap-6 text-sm text-text-secondary border-b border-card-border pb-6">
                 <span><strong className="text-gray-900 font-bold">{users.length}</strong> total users</span>
                 <span><strong className="text-gray-900 font-bold">{users.filter(u => u.is_onboarded).length}</strong> onboarded</span>
                 <span><strong className="text-gray-900 font-bold">{users.filter(u => !u.is_anonymous).length}</strong> real accounts</span>
@@ -204,22 +198,15 @@ export default function GodModePage() {
                         <p className="font-semibold text-gray-900 text-sm">
                             Login as <span className="text-amber-700">{confirmTarget.name}</span>?
                         </p>
-                        <p className="text-xs text-gray-500 truncate">{confirmTarget.email} · Your current session will be replaced</p>
+                        <p className="text-xs text-text-secondary truncate">{confirmTarget.email} · Your current session will be replaced</p>
                     </div>
                     <div className="flex items-center gap-2 flex-shrink-0">
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setConfirmTarget(null)}
-                            className="text-xs border-gray-300"
+                        <Button size="sm" variant="outline" onClick={() => setConfirmTarget(null)}
+                            className="text-xs border-table-border"
                         >
                             Cancel
                         </Button>
-                        <Button
-                            size="sm"
-                            onClick={executeImpersonate}
-                            className="text-xs bg-amber-600 hover:bg-amber-700 text-white flex items-center gap-1.5"
-                        >
+                        <Button size="sm" onClick={executeImpersonate} className="text-xs bg-amber-600 hover:bg-amber-700 flex items-center gap-1.5" >
                             <LogIn size={13} />
                             Confirm Login
                         </Button>
@@ -242,7 +229,7 @@ export default function GodModePage() {
 
             {/* Search */}
             <div className="relative">
-                <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+                <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-tertiary pointer-events-none" />
                 <Input
                     placeholder="Search by name or email..."
                     value={search}
@@ -261,7 +248,7 @@ export default function GodModePage() {
             ) : (
                 <div className="space-y-2">
                     {filtered.length === 0 ? (
-                        <div className="text-center py-16 text-gray-400">
+                        <div className="text-center py-16 text-text-tertiary">
                             <UserIcon size={40} className="mx-auto mb-3 opacity-30" />
                             <p>No users found</p>
                         </div>
@@ -299,7 +286,7 @@ export default function GodModePage() {
                                     <div className="flex-1 min-w-0">
                                         <div className="flex items-center gap-2">
                                             <p className="font-semibold text-gray-900 text-sm truncate">
-                                                {u.full_name || <span className="text-gray-400 italic">No name</span>}
+                                                {u.full_name || <span className="text-text-tertiary italic">No name</span>}
                                             </p>
                                             {isSelf && (
                                                 <span className="text-[10px] font-bold bg-red-600 text-white px-1.5 py-0.5 rounded-full">YOU</span>
@@ -310,21 +297,17 @@ export default function GodModePage() {
                                                 <XCircle size={13} className="text-gray-300 flex-shrink-0" />
                                             )}
                                         </div>
-                                        <p className="text-xs text-gray-500 truncate">{u.email}</p>
+                                        <p className="text-xs text-text-secondary truncate">{u.email}</p>
                                     </div>
 
                                     {/* Last login */}
-                                    <div className="hidden md:flex items-center gap-1.5 text-xs text-gray-400 flex-shrink-0">
+                                    <div className="hidden md:flex items-center gap-1.5 text-xs text-text-tertiary flex-shrink-0">
                                         <Clock size={12} />
                                         <span>{formatRelative(u.last_sign_in_at)}</span>
                                     </div>
 
                                     {/* Impersonate button */}
-                                    <Button
-                                        size="sm"
-                                        variant={isSelf ? "outline" : "default"}
-                                        disabled={isSelf || impersonating !== null}
-                                        onClick={() => !isSelf && setConfirmTarget({
+                                    <Button size="sm" variant={isSelf ? "outline" : "default"} disabled={isSelf || impersonating !== null} onClick={() => !isSelf && setConfirmTarget({
                                             id: u.id,
                                             name: u.full_name || u.email || "this user",
                                             email: u.email,

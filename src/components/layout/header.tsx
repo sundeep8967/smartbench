@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Plus, Download, Upload, ShoppingCart, Bookmark, UserPlus, Menu, ChevronRight, Loader2, ShieldCheck, ChevronDown, Search } from "lucide-react";
+import { Plus, Download, Upload, ShoppingCart, Bookmark, UserPlus, Menu, ChevronRight, Loader2, ShieldCheck, ChevronDown, Search, Save, X, CheckCheck, PenSquare, Trash2, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCart } from "@/lib/contexts/CartContext";
 import { useSidebar } from "@/lib/contexts/SidebarContext";
@@ -28,7 +28,7 @@ const routeConfig: Record<string, { section: string; page: string }> = {
   "/dashboard/cart": { section: "Cart", page: "Review" },
   "/dashboard/checkout": { section: "Checkout", page: "Confirm" },
   "/dashboard/saved-searches": { section: "System", page: "Saved Searches" },
-  "/dashboard/notifications": { section: "System", page: "Notifications" },
+  "/dashboard/notifications": { section: "Notifications", page: "Alerts" },
   "/dashboard/messages": { section: "Messages", page: "Inbox" },
   "/dashboard/settings": { section: "System", page: "Settings" },
   "/dashboard/profile": { section: "My Profile", page: "Details" },
@@ -98,13 +98,13 @@ export function Header() {
   }, []);
 
   return (
-    <header className="min-h-[4rem] py-2 bg-white border-b border-gray-200 flex items-center justify-between px-4 sm:px-6 sticky top-0 z-40">
+    <header className="min-h-[4rem] py-2 bg-white border-b border-card-border flex items-center justify-between px-dynamic sticky top-0 z-40">
       {/* Left: hamburger + breadcrumbs */}
       <div className="flex items-center gap-3 min-w-0">
         {/* Mobile hamburger */}
         <button
           onClick={toggle}
-          className="lg:hidden p-2 -ml-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-md transition-colors shrink-0"
+          className="lg:hidden p-2 -ml-2 text-text-tertiary hover:text-gray-900 hover:bg-gray-100 rounded-md transition-colors shrink-0"
           aria-label="Open menu"
         >
           <Menu size={22} />
@@ -115,32 +115,32 @@ export function Header() {
           {pathname.includes("/settings") ? (
             <>
               <h1 className="text-base md:text-lg font-bold text-gray-900 leading-none mb-1">Settings</h1>
-              <p className="text-[10px] md:text-xs text-gray-500 leading-none hidden sm:block">Manage company profile, insurance requirements, and billing details.</p>
+              <p className="text-[10px] md:text-xs text-text-secondary leading-none hidden sm:block">Manage company profile, insurance requirements, and billing details.</p>
             </>
           ) : (
             <div className="flex items-center text-sm min-w-0">
               <span className="flex items-center text-gray-900 font-semibold shrink-0">
                 {config.section === "Super Admin" && <ShieldCheck size={16} className="text-primary mr-1.5" />}
-                <span className={config.section === "Super Admin" ? "text-primary uppercase tracking-wider text-xs font-bold" : ""}>
+                <span className={config.section === "Super Admin" ? "text-primary tracking-wider text-xs font-bold" : ""}>
                     {config.section}
                 </span>
               </span>
               {pathname.match(/^\/dashboard\/projects\/[a-zA-Z0-9-]+$/) && (
                 <>
-                  <ChevronRight className="h-4 w-4 mx-1 text-gray-400 shrink-0" />
-                  <span className="text-gray-600 font-medium truncate">Details</span>
+                  <ChevronRight className="h-4 w-4 mx-1 text-text-tertiary shrink-0" />
+                  <span className="text-text-tertiary font-medium truncate">Details</span>
                 </>
               )}
               {pathname.match(/^\/dashboard\/employee\/[a-zA-Z0-9-]+$/) && (
                 <>
-                  <ChevronRight className="h-4 w-4 mx-1 text-gray-400 shrink-0" />
-                  <span className="text-gray-600 font-medium truncate">Profile</span>
+                  <ChevronRight className="h-4 w-4 mx-1 text-text-tertiary shrink-0" />
+                  <span className="text-text-tertiary font-medium truncate">Profile</span>
                 </>
               )}
               {pathname.match(/^\/dashboard\/marketplace\/worker\/[a-zA-Z0-9-]+$/) && (
                 <>
-                  <ChevronRight className="h-4 w-4 mx-1 text-gray-400 shrink-0" />
-                  <span className="text-gray-600 font-medium truncate block">{workerName}</span>
+                  <ChevronRight className="h-4 w-4 mx-1 text-text-tertiary shrink-0" />
+                  <span className="text-text-tertiary font-medium truncate block">{workerName}</span>
                 </>
               )}
             </div>
@@ -149,32 +149,32 @@ export function Header() {
       </div>
 
       {/* Actions */}
-      <div className="flex items-center space-x-2 sm:space-x-3">
+      <div className="flex items-center space-x-2 sm:space-x-3" id="header-actions-portal">
         {/* Quick Actions Dropdown */}
         {pathname === "/dashboard" && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className="flex items-center text-gray-700 h-9 px-3 border-gray-200 hover:bg-gray-50 gap-1.5 font-medium text-xs sm:text-sm">
+              <Button variant="outline" size="sm" className="flex items-center h-9 px-3 gap-1.5 font-medium text-xs sm:text-sm">
                 <span>Quick Actions</span>
-                <ChevronDown size={14} className="text-gray-500" />
+                <ChevronDown size={14} className="text-text-secondary" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48 bg-white border border-gray-200 rounded-lg shadow-lg py-1">
+            <DropdownMenuContent align="end" className="w-48 bg-white border border-card-border rounded-lg shadow-lg py-1">
               <DropdownMenuItem asChild>
-                <Link href="/dashboard/marketplace" className="flex items-center w-full px-3 py-2 text-xs sm:text-sm text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer">
-                  <Search size={14} className="mr-2 text-gray-500" />
+                <Link href="/dashboard/employees" className="flex items-center w-full px-3 py-2 text-xs sm:text-sm text-text-secondary hover:bg-gray-100 transition-colors cursor-pointer">
+                  <Search size={14} className="mr-2 text-text-secondary" />
                   <span>Search Employees</span>
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
-                <Link href="/dashboard/projects" className="flex items-center w-full px-3 py-2 text-xs sm:text-sm text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer">
-                  <Plus size={14} className="mr-2 text-gray-500" />
+                <Link href="/dashboard/projects?action=create" className="flex items-center w-full px-3 py-2 text-xs sm:text-sm text-text-secondary hover:bg-gray-100 transition-colors cursor-pointer">
+                  <Plus size={14} className="mr-2 text-text-secondary" />
                   <span>Create Project</span>
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
-                <Link href="/dashboard/employees" className="flex items-center w-full px-3 py-2 text-xs sm:text-sm text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer">
-                  <UserPlus size={14} className="mr-2 text-gray-500" />
+                <Link href="/dashboard/employees?action=add" className="flex items-center w-full px-3 py-2 text-xs sm:text-sm text-text-secondary hover:bg-gray-100 transition-colors cursor-pointer">
+                  <UserPlus size={14} className="mr-2 text-text-secondary" />
                   <span>Add Employee</span>
                 </Link>
               </DropdownMenuItem>
@@ -185,7 +185,7 @@ export function Header() {
         {isMarketplace ? (
           <>
             <Link href="/dashboard/cart">
-              <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground flex items-center shadow-sm relative h-9 px-3 sm:px-4">
+              <Button size="sm" className="flex items-center shadow-sm relative h-9 px-3 sm:px-4">
                 <ShoppingCart size={16} className="sm:mr-2" />
                 <span className="hidden sm:inline">Cart</span>
                 {cartCount > 0 && (
@@ -198,33 +198,21 @@ export function Header() {
           </>
         ) : isEmployeeProfile ? (
           <>
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-9"
-              onClick={() => {
+            <Button variant="outline" size="sm" className="hidden md:flex items-center h-9 px-3" onClick={() => {
                 if (typeof window !== 'undefined') {
                   window.dispatchEvent(new Event('triggerEmployeeProfileCancel'));
                 }
               }}
             >
-              Cancel
+              <X size={16} className="mr-2" /> Cancel
             </Button>
-            <Button
-              size="sm"
-              disabled={isEmployeeProfileSaving || !isEmployeeProfileDirty}
-              className={`flex items-center shadow-sm h-9 px-4 lg:px-8 transition-all duration-200 ${
-                isEmployeeProfileDirty 
-                  ? "bg-primary hover:bg-primary/90 text-primary-foreground" 
-                  : "bg-gray-200 text-gray-400 cursor-not-allowed"
-              }`}
-              onClick={() => {
+            <Button size="sm" disabled={isEmployeeProfileSaving || !isEmployeeProfileDirty} className={`flex items-center shadow-sm h-9 px-4 lg:px-8 transition-all duration-200 ${ isEmployeeProfileDirty ? " " : "bg-gray-200 cursor-not-allowed" }`} onClick={() => {
                 if (typeof window !== 'undefined') {
                   window.dispatchEvent(new Event('triggerEmployeeProfileSave'));
                 }
               }}
             >
-              {isEmployeeProfileSaving && <Loader2 size={16} className="mr-2 animate-spin" />}
+              {isEmployeeProfileSaving ? <Loader2 size={16} className="mr-2 animate-spin" /> : <Save size={16} className="mr-2" />}
               Save Profile
             </Button>
           </>
@@ -239,34 +227,50 @@ export function Header() {
               <EditProjectDialog
                 project={projectData}
                 trigger={
-                  <Button variant="outline" size="sm" className="h-9">
-                    Edit
+                  <Button variant="outline" size="sm" className="hidden md:flex items-center h-9 px-3">
+                    <PenSquare size={16} className="mr-2" /> Edit
                   </Button>
                 }
               />
             ) : (
-              <Button variant="outline" size="sm" className="h-9" disabled>
-                Edit
+              <Button variant="outline" size="sm" className="hidden md:flex items-center h-9 px-3" disabled>
+                <PenSquare size={16} className="mr-2" /> Edit
               </Button>
             )}
             <DeleteProjectButton
               projectId={projectId}
               trigger={
-                <Button variant="outline" size="sm" className="h-9 text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700">
-                  Delete
+                <Button variant="outline" size="sm" className="hidden md:flex items-center h-9 px-3 text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700">
+                  <Trash2 size={16} className="mr-2" /> Delete
                 </Button>
               }
             />
           </>
         ) : pathname === "/dashboard/projects" ? (
-          null
+          <div className="flex items-center space-x-2">
+            <Button variant="outline" size="sm" className="hidden md:flex items-center h-9 px-3" onClick={() => {
+                if (typeof window !== 'undefined') {
+                  window.dispatchEvent(new Event('triggerProjectsExport'));
+                }
+              }}
+            >
+              <Download size={16} className="mr-2" />
+              Export
+            </Button>
+            <Button variant="outline" size="sm" className="hidden md:flex items-center h-9 px-3" onClick={() => {
+                if (typeof window !== 'undefined') {
+                  window.dispatchEvent(new Event('triggerProjectsImport'));
+                }
+              }}
+            >
+              <Upload size={16} className="mr-2" />
+              Import
+            </Button>
+            <CreateProjectDialog />
+          </div>
         ) : pathname.includes("/bookings") ? (
           <>
-            <Button
-              variant="outline"
-              size="sm"
-              className="hidden md:flex items-center text-gray-700 h-9"
-              onClick={() => {
+            <Button variant="outline" size="sm" className="hidden md:flex items-center h-9" onClick={() => {
                 if (typeof window !== 'undefined') {
                   window.dispatchEvent(new Event('triggerBookingsExport'));
                 }
@@ -276,7 +280,7 @@ export function Header() {
               Export Report
             </Button>
             <Link href="/dashboard/marketplace">
-              <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground flex items-center shadow-sm h-9 px-3 sm:px-4">
+              <Button size="sm" className="flex items-center shadow-sm h-9 px-3 sm:px-4">
                 <Plus size={16} className="sm:mr-2" />
                 <span className="hidden sm:inline">New Booking</span>
               </Button>
@@ -284,19 +288,32 @@ export function Header() {
           </>
         ) : pathname.includes("/notifications") ? (
           <>
-            <Button 
-                variant="outline" 
-                size="sm" 
-                className="hidden md:flex items-center text-gray-700 h-9"
-                onClick={() => {
+            <Button variant="outline" size="sm" className="hidden md:flex items-center h-9 px-3" onClick={() => {
                   if (typeof window !== 'undefined') {
                     window.dispatchEvent(new Event('triggerMarkAllRead'));
                   }
                 }}
             >
-              Mark all as read
+              <CheckCheck size={16} className="mr-2" /> Mark All As Read
             </Button>
           </>
+        ) : pathname.includes("/financials") ? (
+          <Button variant="outline" size="sm" className="hidden md:flex items-center h-9 px-3" onClick={() => {
+              if (typeof window !== 'undefined') {
+                window.dispatchEvent(new Event('triggerFinancialsExport'));
+              }
+            }}
+          >
+            <Download size={16} className="mr-2" />
+            Export Data
+          </Button>
+        ) : pathname === "/dashboard/cart" ? (
+          <Link href="/dashboard/marketplace">
+            <Button variant="outline" size="sm" className="flex items-center h-9 px-3">
+              <ArrowRight className="rotate-180 h-4 w-4 mr-2" />
+              Continue Shopping
+            </Button>
+          </Link>
         ) : (
           null
         )}

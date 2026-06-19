@@ -16,7 +16,7 @@ export default function Loading() {
             </div>
             {/* Table */}
             <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
-                <div className="p-4 border-b border-gray-100 flex justify-between">
+                <div className="p-4 border-b border-card-border flex justify-between">
                     <Skeleton className="h-5 w-36" />
                     <Skeleton className="h-8 w-28 rounded-lg" />
                 </div>

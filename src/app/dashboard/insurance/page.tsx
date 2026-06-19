@@ -150,7 +150,7 @@ export default function InsurancePage() {
     if (loading) return <div className="p-8">Loading insurance policies...</div>;
 
     return (
-        <div className="max-w-4xl mx-auto p-6 space-y-8">
+        <div className="w-full p-dynamic space-y-dynamic">
 
 
             <div className="grid gap-6" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }}>
@@ -200,13 +200,7 @@ export default function InsurancePage() {
                                         <Label>Expiration Date</Label>
                                         <Popover>
                                             <PopoverTrigger asChild>
-                                                <Button
-                                                    variant={"outline"}
-                                                    className={cn(
-                                                        "w-full justify-start text-left font-normal",
-                                                        !expirationDate && "text-muted-foreground"
-                                                    )}
-                                                >
+                                                <Button variant={"outline"} className={cn( "w-full justify-start text-left font-normal", !expirationDate && "text-muted-foreground" )} >
                                                     <CalendarIcon className="mr-2 h-4 w-4" />
                                                     {expirationDate ? format(expirationDate, "PPP") : <span>Pick a date</span>}
                                                 </Button>
@@ -225,13 +219,9 @@ export default function InsurancePage() {
                                     <div className="space-y-2">
                                         <Label>Policy Document (PDF)</Label>
                                         <div className="flex items-center gap-3">
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                className="border-dashed border-gray-300 hover:border-primary hover:bg-blue-50/50"
-                                                onClick={() => document.getElementById('policy-file-input')?.click()}
+                                            <Button type="button" variant="outline" className="border-dashed border-table-border hover:border-primary hover:bg-blue-50/50" onClick={() => document.getElementById('policy-file-input')?.click()}
                                             >
-                                                <Upload className="h-4 w-4 mr-2 text-gray-400" />
+                                                <Upload className="h-4 w-4 mr-2 text-text-tertiary" />
                                                 {file ? "Change File" : "Choose PDF"}
                                             </Button>
                                             <Input
@@ -242,7 +232,7 @@ export default function InsurancePage() {
                                                 onChange={(e) => setFile(e.target.files?.[0] || null)}
                                             />
                                             {file && (
-                                                <span className="text-sm text-gray-600 font-medium truncate max-w-[200px]">
+                                                <span className="text-sm text-text-tertiary font-medium truncate max-w-[200px]">
                                                     {file.name}
                                                 </span>
                                             )}

@@ -2,11 +2,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export default function Loading() {
     return (
-        <div className="max-w-6xl mx-auto space-y-6">
+        <div className="w-full space-y-dynamic">
             {/* Stats row */}
-            <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-5">
+            <div className="grid gap-dynamic grid-cols-1 sm:grid-cols-2 lg:grid-cols-5">
                 {[1, 2, 3, 4, 5].map(i => (
-                    <div key={i} className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 space-y-3">
+                    <div key={i} className="bg-white rounded-xl border border-gray-100 shadow-sm p-dynamic space-y-3">
                         <Skeleton className="h-4 w-24" />
                         <Skeleton className="h-8 w-16" />
                     </div>
@@ -14,7 +14,7 @@ export default function Loading() {
             </div>
 
             {/* Main content area */}
-            <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6 space-y-4">
+            <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-dynamic space-y-4">
                 <div className="flex justify-between items-center">
                     <Skeleton className="h-5 w-36" />
                     <Skeleton className="h-4 w-16" />

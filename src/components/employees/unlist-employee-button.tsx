@@ -63,13 +63,7 @@ export function UnlistEmployeeButton({ employeeId, employeeName, onUnlistSuccess
     }
 
     return (
-        <Button
-            variant="outline"
-            size="sm"
-            className="text-orange-600 border-orange-200 hover:bg-orange-50"
-            onClick={handleUnlist}
-            disabled={loading}
-        >
+        <Button variant="outline" size="sm" className="text-orange-600 border-orange-200 hover:bg-orange-50" onClick={handleUnlist} disabled={loading} >
             {loading ? <Loader2 size={14} className="mr-1.5 animate-spin" /> : <Store size={14} className="mr-1.5" />}
             Unlist
         </Button>

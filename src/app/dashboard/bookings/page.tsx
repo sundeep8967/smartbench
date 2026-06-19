@@ -4,8 +4,8 @@ import { useState, useMemo, useEffect } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
-    Calendar, Search, MapPin, Download, Plus, LayoutGrid,
-    List, X, AlertTriangle, Loader2, Star
+    Calendar, Search, MapPin, LayoutGrid,
+    List, X, AlertTriangle, Loader2, Star, ChevronDown
 } from "lucide-react";
 import useSWR from "swr";
 import { fetcher } from "@/lib/swr-fetcher";
@@ -14,6 +14,8 @@ import { LeaveReviewDialog } from "@/components/bookings/leave-review-dialog";
 import { EndBookingModal } from "@/components/dashboard/bookings/end-booking-modal";
 import { Check } from "lucide-react";
 import Papa from "papaparse";
+import { TablePagination } from "@/components/ui/table-pagination";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 // Cancel Confirmation Dialog
 function CancelDialog({
@@ -41,14 +43,14 @@ function CancelDialog({
     return (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
             <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md">
-                <div className="p-6 border-b border-gray-100">
+                <div className="p-6 border-b border-card-border">
                     <div className="flex items-center gap-3 mb-1">
                         <div className="w-10 h-10 bg-red-100 rounded-full flex items-center justify-center">
                             <AlertTriangle size={18} className="text-red-600" />
                         </div>
                         <h2 className="text-lg font-bold text-gray-900">Cancel Booking</h2>
                     </div>
-                    <p className="text-sm text-gray-500 mt-1">
+                    <p className="text-sm text-text-secondary mt-1">
                         Booking #{booking.id.slice(0, 8)} · {booking.worker?.full_name}
                     </p>
                 </div>
@@ -56,18 +58,18 @@ function CancelDialog({
                 <div className="p-6 space-y-5">
                     {/* Fault Selection */}
                     <div className="space-y-2">
-                        <label className="text-sm font-semibold text-gray-700">Who is at fault?</label>
+                        <label className="text-sm font-semibold text-text-secondary">Who is at fault?</label>
                         <div className="grid grid-cols-2 gap-3">
                             <button
                                 onClick={() => setFault("borrower")}
-                                className={`border rounded-lg p-3 text-sm font-medium transition-all ${fault === "borrower" ? "border-primary bg-primary/5 text-primary" : "border-gray-200 hover:border-gray-300 text-gray-600"}`}
+                                className={`border rounded-lg p-3 text-sm font-medium transition-all ${fault === "borrower" ? "border-primary bg-primary/5 text-primary" : "border-card-border hover:border-table-border text-text-tertiary"}`}
                             >
                                 <div className="font-semibold">Our Company</div>
                                 <div className="text-xs opacity-70 mt-0.5">We are cancelling</div>
                             </button>
                             <button
                                 onClick={() => setFault("lender")}
-                                className={`border rounded-lg p-3 text-sm font-medium transition-all ${fault === "lender" ? "border-orange-500 bg-orange-50 text-orange-800" : "border-gray-200 hover:border-gray-300 text-gray-600"}`}
+                                className={`border rounded-lg p-3 text-sm font-medium transition-all ${fault === "lender" ? "border-orange-500 bg-orange-50 text-orange-800" : "border-card-border hover:border-table-border text-text-tertiary"}`}
                             >
                                 <div className="font-semibold">Lender at Fault</div>
                                 <div className="text-xs opacity-70 mt-0.5">They failed to deliver</div>
@@ -77,13 +79,13 @@ function CancelDialog({
 
                     {/* Refund Summary */}
                     <div className="bg-gray-50 rounded-lg p-4 space-y-2 text-sm">
-                        <p className="font-semibold text-gray-700">Refund Summary</p>
-                        <div className="flex justify-between text-gray-600">
+                        <p className="font-semibold text-text-secondary">Refund Summary</p>
+                        <div className="flex justify-between text-text-tertiary">
                             <span>Total Paid</span>
                             <span className="font-medium">${(totalCents / 100).toFixed(2)}</span>
                         </div>
                         {fault === "borrower" && hoursUntilStart < 24 && (
-                            <div className="flex justify-between text-gray-600">
+                            <div className="flex justify-between text-text-tertiary">
                                 <span>Service Fee Retained (late cancel)</span>
                                 <span className="font-medium text-red-600">-${(serviceFeeCents / 100).toFixed(2)}</span>
                             </div>
@@ -102,12 +104,12 @@ function CancelDialog({
 
                     {/* Reason */}
                     <div className="space-y-1.5">
-                        <label className="text-sm font-medium text-gray-600">Reason (optional)</label>
+                        <label className="text-sm font-medium text-text-tertiary">Reason (optional)</label>
                         <textarea
                             value={reason}
                             onChange={e => setReason(e.target.value)}
                             placeholder="Brief explanation for cancellation..."
-                            className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm text-gray-800 resize-none focus:outline-none focus:ring-2 focus:ring-blue-400"
+                            className="w-full border border-card-border rounded-lg px-3 py-2.5 text-sm text-gray-800 resize-none focus:outline-none focus:ring-2 focus:ring-blue-400"
                             rows={2}
                         />
                     </div>
@@ -117,9 +119,7 @@ function CancelDialog({
                     <Button variant="outline" className="flex-1" onClick={onClose} disabled={loading}>
                         Keep Booking
                     </Button>
-                    <Button
-                        className="flex-1 bg-red-600 hover:bg-red-700 text-white"
-                        onClick={() => onConfirm(fault, reason)}
+                    <Button className="flex-1 bg-red-600 hover:bg-red-700 " onClick={() => onConfirm(fault, reason)}
                         disabled={loading}
                     >
                         {loading ? <><Loader2 size={15} className="mr-2 animate-spin" /> Processing...</> : "Confirm Cancel"}
@@ -274,12 +274,12 @@ export default function BookingsPage() {
             case "Confirmed": return "bg-green-50 text-green-600 border border-green-100";
             case "Pending": return "bg-orange-50 text-orange-500 border border-orange-100";
             case "Cancelled": return "bg-red-50 text-red-500 border border-red-100";
-            default: return "bg-gray-100 text-gray-600 border border-gray-200";
+            default: return "bg-gray-100 text-text-tertiary border border-card-border";
         }
     };
 
     return (
-        <div className="space-y-6">
+        <div className="w-full space-y-dynamic">
             {/* Cancel Dialog */}
             {cancelTarget && (
                 <CancelDialog
@@ -316,12 +316,12 @@ export default function BookingsPage() {
                 <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
                     <div className="bg-white rounded-xl shadow-xl w-full max-w-sm p-6 space-y-4">
                         <h3 className="text-lg font-bold text-gray-900">Approve Booking</h3>
-                        <p className="text-sm text-gray-500">
+                        <p className="text-sm text-text-secondary">
                             By approving this request for <strong>{approveTarget.worker?.full_name}</strong>, their payment will be captured and the booking confirmed.
                         </p>
                         <div className="flex gap-3 pt-2">
                             <Button variant="outline" className="flex-1" onClick={() => setApproveTarget(null)} disabled={actionLoading}>Cancel</Button>
-                            <Button className="flex-1 bg-green-600 hover:bg-green-700 text-white" onClick={handleApprove} disabled={actionLoading}>
+                            <Button className="flex-1 bg-green-600 hover:bg-green-700 " onClick={handleApprove} disabled={actionLoading}>
                                 {actionLoading ? <Loader2 className="animate-spin w-4 h-4 mr-2" /> : <Check className="w-4 h-4 mr-2" />}
                                 Approve
                             </Button>
@@ -334,12 +334,12 @@ export default function BookingsPage() {
                 <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
                     <div className="bg-white rounded-xl shadow-xl w-full max-w-sm p-6 space-y-4">
                         <h3 className="text-lg font-bold text-gray-900">Reject Booking</h3>
-                        <p className="text-sm text-gray-500">
+                        <p className="text-sm text-text-secondary">
                             Are you sure you want to reject this booking for <strong>{rejectTarget.worker?.full_name}</strong>? The authorized payment will be cancelled.
                         </p>
                         <div className="flex gap-3 pt-2">
                             <Button variant="outline" className="flex-1" onClick={() => setRejectTarget(null)} disabled={actionLoading}>Cancel</Button>
-                            <Button className="flex-1 bg-red-600 hover:bg-red-700 text-white" onClick={handleReject} disabled={actionLoading}>
+                            <Button className="flex-1 bg-red-600 hover:bg-red-700 " onClick={handleReject} disabled={actionLoading}>
                                 {actionLoading ? <Loader2 className="animate-spin w-4 h-4 mr-2" /> : <X className="w-4 h-4 mr-2" />}
                                 Reject
                             </Button>
@@ -351,27 +351,27 @@ export default function BookingsPage() {
             {/* Actions removed (moved to header) */}
 
             {/* Tabs */}
-            <div className="border-b border-gray-200">
+            <div className="border-b border-card-border">
                 <nav className="-mb-px flex space-x-8">
                     <button
                         onClick={() => setActiveTab("borrowing")}
                         className={`whitespace-nowrap pb-4 px-1 border-b-2 font-medium text-sm transition-colors ${
                             activeTab === "borrowing"
                                 ? "border-primary text-primary"
-                                : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
+                                : "border-transparent text-text-secondary hover:text-text-secondary hover:border-table-border"
                         }`}
                     >
-                        My Hires (Borrowing)
+                        Borrowing
                     </button>
                     <button
                         onClick={() => setActiveTab("lending")}
                         className={`whitespace-nowrap pb-4 px-1 border-b-2 font-medium text-sm transition-colors flex items-center gap-2 ${
                             activeTab === "lending"
                                 ? "border-primary text-primary"
-                                : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
+                                : "border-transparent text-text-secondary hover:text-text-secondary hover:border-table-border"
                         }`}
                     >
-                        My Lending (Lending)
+                        Lending
                         {pendingLendingCount > 0 && (
                             <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold bg-orange-500 text-white leading-none">
                                 {pendingLendingCount}
@@ -381,11 +381,11 @@ export default function BookingsPage() {
                 </nav>
             </div>
 
-            {/* Filter Bar — 2 rows on mobile */}
-            <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden">
-                {/* Row 1: Search */}
-                <div className="flex items-center px-3 border-b border-gray-200">
-                    <Search className="h-4 w-4 text-gray-400 flex-shrink-0" />
+            {/* Unified Filter Bar */}
+            <div className="flex items-stretch bg-white rounded-lg border border-card-border shadow-sm overflow-hidden mb-dynamic overflow-x-auto">
+                {/* Search */}
+                <div className="flex items-center flex-1 min-w-[200px] px-3">
+                    <Search className="h-4 w-4 text-text-tertiary flex-shrink-0" />
                     <input
                         type="text"
                         placeholder="Search by employee, project..."
@@ -394,58 +394,68 @@ export default function BookingsPage() {
                         className="w-full px-3 py-2.5 text-sm bg-transparent focus:outline-none"
                     />
                 </div>
-                {/* Row 2: Status filter + View toggle */}
-                <div className="flex items-stretch">
-                    <div className="flex items-center flex-1">
-                        <select
-                            value={statusFilter}
-                            onChange={(e) => setStatusFilter(e.target.value)}
-                            className="w-full px-4 py-2.5 text-sm text-gray-600 bg-transparent border-none focus:outline-none cursor-pointer"
-                        >
-                            <option value="All">All Statuses</option>
-                            <option value="Confirmed">Confirmed</option>
-                            <option value="Pending">Pending</option>
-                            <option value="Completed">Completed</option>
-                            <option value="Cancelled">Cancelled</option>
-                        </select>
-                    </div>
+
+                {/* Divider */}
+                <div className="w-px bg-gray-200 self-stretch" />
+
+                {/* Status filter */}
+                <div className="flex items-center">
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <button className="flex items-center h-full px-4 py-2.5 gap-2 text-sm text-text-tertiary bg-transparent hover:text-text-secondary transition-colors focus:outline-none">
+                                <span>{statusFilter === "All" ? "All Statuses" : statusFilter}</span>
+                                <ChevronDown size={14} className="text-text-secondary" />
+                            </button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-56 bg-white border border-card-border rounded-lg shadow-lg py-1">
+                            {["All", "Confirmed", "Pending", "Completed", "Cancelled"].map(status => (
+                                <DropdownMenuItem 
+                                    key={status}
+                                    onSelect={() => setStatusFilter(status)}
+                                    className="flex items-center w-full px-3 py-2 text-sm text-text-secondary hover:bg-gray-100 transition-colors cursor-pointer"
+                                >
+                                    {status === "All" ? "All Statuses" : status}
+                                </DropdownMenuItem>
+                            ))}
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                </div>
+
+                {/* Divider */}
+                <div className="w-px bg-gray-200 self-stretch" />
+
+                {/* View toggle */}
+                <div className="flex items-center">
+                    <button onClick={() => setView("card")} className={`p-2.5 transition-colors ${view === "card" ? "text-primary bg-primary/5" : "text-text-tertiary hover:text-text-tertiary"}`} title="Card view">
+                        <LayoutGrid className="h-4 w-4" />
+                    </button>
                     <div className="w-px bg-gray-200 self-stretch" />
-                    <div className="flex items-center">
-                        <button onClick={() => setView("card")} className={`p-2.5 transition-colors ${view === "card" ? "text-primary bg-primary/5" : "text-gray-400 hover:text-gray-600"}`} title="Card view">
-                            <LayoutGrid className="h-4 w-4" />
-                        </button>
-                        <div className="w-px bg-gray-200 self-stretch" />
-                        <button onClick={() => setView("table")} className={`p-2.5 transition-colors ${view === "table" ? "text-primary bg-primary/5" : "text-gray-400 hover:text-gray-600"}`} title="Table view">
-                            <List className="h-4 w-4" />
-                        </button>
-                    </div>
+                    <button onClick={() => setView("table")} className={`p-2.5 transition-colors ${view === "table" ? "text-primary bg-primary/5" : "text-text-tertiary hover:text-text-tertiary"}`} title="Table view">
+                        <List className="h-4 w-4" />
+                    </button>
                 </div>
             </div>
 
-            <div className="flex items-center justify-between">
-                <p className="text-xs text-gray-500">
-                    Showing {currentBookings.length > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0} - {Math.min(currentPage * itemsPerPage, filteredBookings.length)} of {filteredBookings.length} bookings
-                </p>
-                {totalPages > 1 && (
-                    <div className="flex items-center gap-1">
-                        <Button variant="outline" size="sm" className="h-7 text-xs px-2" disabled={currentPage === 1} onClick={() => setCurrentPage(p => p - 1)}>Prev</Button>
-                        <span className="text-xs font-medium px-2">Page {currentPage} of {totalPages}</span>
-                        <Button variant="outline" size="sm" className="h-7 text-xs px-2" disabled={currentPage === totalPages} onClick={() => setCurrentPage(p => p + 1)}>Next</Button>
-                    </div>
-                )}
-            </div>
+            <TablePagination
+                currentPage={currentPage}
+                totalPages={totalPages}
+                totalItems={filteredBookings.length}
+                itemsPerPage={itemsPerPage}
+                itemLabel="bookings"
+                onPageChange={setCurrentPage}
+            />
 
             {/* Card View */}
             {view === "card" ? (
-                <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }}>
+                <div className="grid gap-dynamic" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }}>
                     {loading ? (
-                        <div className="col-span-full text-center py-12 text-gray-500">Loading...</div>
+                        <div className="col-span-full text-center py-12 text-text-secondary">Loading...</div>
                     ) : currentBookings.length === 0 ? (
                         <div className="col-span-full text-center py-12 bg-gray-50 rounded-lg border border-dashed">
                             <p className="text-muted-foreground">{bookings.length === 0 ? "No bookings found." : "No matches."}</p>
                         </div>
                     ) : currentBookings.map((booking) => (
-                        <Card key={booking.id} className="p-[25px] border border-gray-200 hover:shadow-md transition-all">
+                        <Card key={booking.id} noPadding={true} className="p-dynamic border border-card-border hover:shadow-md transition-all">
                             <div className="flex justify-between items-start mb-4">
                                 <div className="flex items-center gap-3">
                                     <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-sm flex-shrink-0">
@@ -453,7 +463,7 @@ export default function BookingsPage() {
                                     </div>
                                     <div className="min-w-0">
                                         <p className="font-bold text-gray-900 truncate">{booking.worker?.full_name || "Unknown Worker"}</p>
-                                        <p className="text-sm text-gray-500">{booking.project?.name || "Direct Hire"}</p>
+                                        <p className="text-sm text-text-secondary">{booking.project?.name || "Direct Hire"}</p>
                                     </div>
                                 </div>
                                 <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold shrink-0 ${statusBadgeClass(booking.status)}`}>
@@ -461,11 +471,11 @@ export default function BookingsPage() {
                                 </span>
                             </div>
                             <div className="space-y-3 text-sm">
-                                <div className="flex items-start text-gray-500">
+                                <div className="flex items-start text-text-secondary">
                                     <MapPin className="h-4 w-4 mr-2 mt-0.5 flex-shrink-0" />
                                     <span className="truncate">{booking.project?.name || "Untitled Project"}</span>
                                 </div>
-                                <div className="flex items-start text-gray-500">
+                                <div className="flex items-start text-text-secondary">
                                     <Calendar className="h-4 w-4 mr-2 mt-0.5 flex-shrink-0" />
                                     <span>{new Date(booking.start_date).toLocaleDateString()} - {new Date(booking.end_date).toLocaleDateString()}</span>
                                 </div>
@@ -497,7 +507,7 @@ export default function BookingsPage() {
                                         </div>
                                     )}
                                     {booking.status === "Pending" && !booking.is_lender && (
-                                        <span className="text-[10px] text-gray-400 font-medium bg-gray-100 px-2 py-1 rounded">Awaiting Approval</span>
+                                        <span className="text-[10px] text-text-tertiary font-medium bg-gray-100 px-2 py-1 rounded">Awaiting Approval</span>
                                     )}
 
                                     {/* Cancel — only for Borrower on non-terminal bookings */}
@@ -532,57 +542,65 @@ export default function BookingsPage() {
                 </div>
             ) : (
                 /* Table View */
-                <Card className="shadow-sm border border-gray-200 overflow-hidden rounded-lg">
+                <Card noPadding={true} className="shadow-sm border border-card-border overflow-hidden rounded-lg">
                     <div className="overflow-x-auto">
                         <table className="w-full text-sm text-left">
-                            <thead className="bg-gray-50/50 border-b border-gray-200">
+                            <thead className="bg-table-header border-b border-table-border text-xs font-semibold text-text-secondary">
                                 <tr>
-                                    <th className="px-6 py-3 font-medium text-gray-500 text-xs uppercase tracking-wider">Booking ID</th>
-                                    <th className="px-6 py-3 font-medium text-gray-500 text-xs uppercase tracking-wider">Worker</th>
-                                    <th className="px-6 py-3 font-medium text-gray-500 text-xs uppercase tracking-wider">Project</th>
-                                    <th className="px-6 py-3 font-medium text-gray-500 text-xs uppercase tracking-wider hidden md:table-cell">Schedule</th>
-                                    <th className="px-6 py-3 font-medium text-gray-500 text-xs uppercase tracking-wider hidden lg:table-cell">Total</th>
-                                    <th className="px-6 py-3 font-medium text-gray-500 text-xs uppercase tracking-wider">Status</th>
-                                    <th className="px-6 py-3 w-10" />
+                                    <th className="px-dynamic py-3">Booking ID</th>
+                                    <th className="px-dynamic py-3">{activeTab === "borrowing" ? "Worker" : "Employee"}</th>
+                                    <th className="px-dynamic py-3">{activeTab === "borrowing" ? "Lending Company" : "Borrowing Company"}</th>
+                                    <th className="px-dynamic py-3">Project</th>
+                                    <th className="px-dynamic py-3 hidden md:table-cell">Schedule</th>
+                                    <th className="px-dynamic py-3 hidden lg:table-cell">Total</th>
+                                    <th className="px-dynamic py-3">Status</th>
+                                    <th className="px-dynamic py-3 w-10" />
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-gray-100 bg-white">
+                            <tbody className="divide-y divide-table-border bg-white">
                                 {loading ? (
-                                    <tr><td colSpan={7} className="px-6 py-12 text-center text-gray-500">Loading...</td></tr>
+                                    <tr><td colSpan={8} className="px-6 py-12 text-center text-text-secondary">Loading...</td></tr>
                                 ) : currentBookings.length === 0 ? (
-                                    <tr><td colSpan={7} className="px-6 py-12 text-center text-gray-500">{bookings.length === 0 ? "No bookings found." : "No matches."}</td></tr>
+                                    <tr><td colSpan={8} className="px-6 py-12 text-center text-text-secondary">{bookings.length === 0 ? "No bookings found." : "No matches."}</td></tr>
                                 ) : currentBookings.map((booking) => (
                                     <tr key={booking.id} className="hover:bg-gray-50 transition-colors">
-                                        <td className="px-6 py-4">
+                                        <td className="px-dynamic py-3">
                                             <span className="font-medium text-primary">#{booking.id.slice(0, 8)}</span>
                                         </td>
-                                        <td className="px-6 py-4">
+                                        <td className="px-dynamic py-3">
                                             <div className="flex items-center gap-3">
                                                 <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-xs shrink-0">
                                                     {booking.worker?.full_name?.charAt(0) || "W"}
                                                 </div>
                                                 <div>
                                                     <p className="font-medium text-primary">{booking.worker?.full_name || "Unknown"}</p>
-                                                    <p className="text-xs text-gray-400">{booking.project?.name || "Direct Hire"}</p>
+                                                    <p className="text-xs text-text-tertiary">{booking.project?.name || "Direct Hire"}</p>
                                                 </div>
                                             </div>
                                         </td>
-                                        <td className="px-6 py-4">
-                                            <p className="font-medium text-gray-900">{booking.project?.name || "Untitled"}</p>
-                                            <p className="text-xs text-gray-400 truncate max-w-[200px]">{booking.project?.address || ""}</p>
+                                        <td className="px-dynamic py-3">
+                                            <span className="font-medium text-gray-900">
+                                                {activeTab === "borrowing" 
+                                                    ? booking.lender_company?.name || "Independent" 
+                                                    : booking.borrower_company?.name || "Unknown"}
+                                            </span>
                                         </td>
-                                        <td className="px-6 py-4 hidden md:table-cell">
+                                        <td className="px-dynamic py-3">
+                                            <p className="font-medium text-gray-900">{booking.project?.name || "Untitled"}</p>
+                                            <p className="text-xs text-text-tertiary truncate max-w-[200px]">{booking.project?.address || ""}</p>
+                                        </td>
+                                        <td className="px-6 py-3 hidden md:table-cell">
                                             <p className="font-medium text-gray-900">{new Date(booking.start_date).toLocaleDateString()} - {new Date(booking.end_date).toLocaleDateString()}</p>
                                         </td>
-                                        <td className="px-6 py-4 hidden lg:table-cell">
+                                        <td className="px-6 py-3 hidden lg:table-cell">
                                             <span className="font-bold text-gray-900">${(booking.total_amount / 100).toFixed(2)}</span>
                                         </td>
-                                        <td className="px-6 py-4">
+                                        <td className="px-dynamic py-3">
                                             <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${statusBadgeClass(booking.status)}`}>
                                                 {booking.status}
                                             </span>
                                         </td>
-                                        <td className="px-6 py-4">
+                                        <td className="px-dynamic py-3">
                                             {booking.status === "Active" && (
                                                 <button
                                                     onClick={() => setEndBookingTarget(booking)}
@@ -616,7 +634,7 @@ export default function BookingsPage() {
                                             {!booking.is_lender && booking.status !== "Cancelled" && booking.status !== "Completed" && booking.status !== "Active" && (
                                                 <button
                                                     onClick={() => setCancelTarget(booking)}
-                                                    className="text-gray-400 hover:text-red-500 transition-colors p-1 rounded"
+                                                    className="text-text-tertiary hover:text-red-500 transition-colors p-1 rounded"
                                                     title="Cancel booking"
                                                 >
                                                     <X size={16} />
@@ -625,7 +643,7 @@ export default function BookingsPage() {
                                             {booking.status === "Completed" && (
                                                 <button
                                                     onClick={() => setReviewTarget(booking)}
-                                                    className="text-gray-400 hover:text-primary transition-colors p-1 rounded"
+                                                    className="text-text-tertiary hover:text-primary transition-colors p-1 rounded"
                                                     title="Leave Review"
                                                 >
                                                     <Star size={16} />
