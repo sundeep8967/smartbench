@@ -382,7 +382,7 @@ export default function BookingsPage() {
             </div>
 
             {/* Unified Filter Bar */}
-            <div className="flex flex-wrap items-stretch bg-white rounded-lg border border-card-border shadow-sm overflow-hidden mb-dynamic">
+            <div className="flex items-stretch bg-white rounded-lg border border-card-border shadow-sm overflow-hidden mb-dynamic overflow-x-auto">
                 {/* Search */}
                 <div className="flex items-center flex-1 min-w-[200px] px-3">
                     <Search className="h-4 w-4 text-text-tertiary flex-shrink-0" />
