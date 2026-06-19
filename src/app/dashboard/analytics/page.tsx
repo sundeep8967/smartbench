@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -123,6 +124,11 @@ export default function AnalyticsPage() {
     const [loading, setLoading] = useState(true);
     const [weeks, setWeeks] = useState<WeeksFilter>(12);
     const [metric, setMetric] = useState<ChartMetric>('revenue');
+    const [portalTarget, setPortalTarget] = useState<Element | null>(null);
+
+    useEffect(() => {
+        setPortalTarget(document.getElementById('header-actions-portal'));
+    }, []);
 
     const load = useCallback(async (w: number) => {
         setLoading(true);
@@ -162,29 +168,32 @@ export default function AnalyticsPage() {
 
     return (
         <div className="space-y-dynamic">
-            {/* Header */}
-            <div className="flex justify-end items-center gap-2">
-                {/* Weeks filter */}
-                <div className="flex items-center gap-1 bg-gray-100 rounded-lg p-1">
-                    {([4, 8, 12] as WeeksFilter[]).map(w => (
-                        <button
-                            key={w}
-                            onClick={() => setWeeks(w)}
-                            className={`px-3 py-1.5 rounded-md text-sm font-medium transition-all ${weeks === w ? 'bg-white shadow text-gray-900' : 'text-text-secondary hover:text-text-secondary'}`}
-                        >
-                            {w}W
-                        </button>
-                    ))}
-                </div>
-                <Button variant="outline" size="sm" onClick={() => load(weeks)} disabled={loading}>
-                    <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-                </Button>
-                {data?.isAdmin && (
-                    <Button variant="outline" size="sm" onClick={exportCSV}>
-                        <Download size={14} className="mr-1" /> Export
+            {/* Header Controls (Portaled to Layout Header) */}
+            {portalTarget && createPortal(
+                <div className="flex justify-end items-center gap-2">
+                    {/* Weeks filter */}
+                    <div className="flex items-center gap-1 bg-gray-100 rounded-lg p-1">
+                        {([4, 8, 12] as WeeksFilter[]).map(w => (
+                            <button
+                                key={w}
+                                onClick={() => setWeeks(w)}
+                                className={`px-3 py-1.5 rounded-md text-sm font-medium transition-all ${weeks === w ? 'bg-white shadow text-gray-900' : 'text-text-secondary hover:text-text-secondary'}`}
+                            >
+                                {w}W
+                            </button>
+                        ))}
+                    </div>
+                    <Button variant="outline" size="sm" onClick={() => load(weeks)} disabled={loading}>
+                        <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
                     </Button>
-                )}
-            </div>
+                    {data?.isAdmin && (
+                        <Button variant="outline" size="sm" onClick={exportCSV}>
+                            <Download size={14} className="mr-1" /> Export
+                        </Button>
+                    )}
+                </div>,
+                portalTarget
+            )}
 
             {/* Critical alerts banner */}
             {criticals.length > 0 && (
@@ -212,62 +221,107 @@ export default function AnalyticsPage() {
                     { label: 'Pending Verifications', value: loading ? '—' : String(kpis?.pendingVerifications ?? 0), icon: <CheckCircle size={18} />, iconBg: 'bg-orange-50 text-orange-600', delta: null, urgent: (kpis?.pendingVerifications ?? 0) > 0 },
                     { label: 'Total Bookings', value: loading ? '—' : String(kpis?.totalBookings ?? 0), icon: <Briefcase size={18} />, iconBg: 'bg-purple-50 text-purple-600', delta: null },
                 ].map((kpi, i) => (
-                    <Card key={i} className={`shadow-sm border-card-border ${kpi.urgent ? 'border-orange-300 bg-orange-50/30' : ''}`}>
-                        <CardContent className="pt-5 pb-4 px-5">
-                            <div className={`h-9 w-9 ${kpi.iconBg} rounded-lg flex items-center justify-center mb-3`}>
+                    <Card key={i} noPadding className={`shadow-sm border-card-border ${kpi.urgent ? 'border-orange-300 bg-orange-50/30' : ''}`}>
+                        <CardContent className="pt-dynamic">
+                            <div className={`h-10 w-10 ${kpi.iconBg} rounded-lg flex items-center justify-center mb-4`}>
                                 {kpi.icon}
                             </div>
-                            <p className="text-xs font-medium text-text-secondary uppercase tracking-wide">{kpi.label}</p>
-                            <p className={`text-2xl font-bold mt-0.5 ${loading ? 'text-gray-300 animate-pulse' : 'text-gray-900'}`}>{kpi.value}</p>
+                            <div>
+                                <p className="text-sm font-medium text-text-secondary">{kpi.label}</p>
+                                {loading ? (
+                                    <div className="mt-1 h-7 flex items-center"><div className="h-6 w-16 bg-gray-200 rounded animate-pulse" /></div>
+                                ) : (
+                                    <p className="text-xl font-bold text-gray-900 mt-1">{kpi.value}</p>
+                                )}
+                            </div>
                         </CardContent>
                     </Card>
                 ))}
             </div>
 
-            {/* Financial KPIs (Admin only) */}
-            {data?.isAdmin && data.kpis && (data.kpis.totalRevenue !== null || data.kpis.totalSpend !== null) && (
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-dynamic">
-                    {data.kpis.totalRevenue !== null && (
-                        <Card className="shadow-sm border-emerald-200 bg-emerald-50/40">
-                            <CardContent className="pt-5 pb-4 px-5">
-                                <div className="h-9 w-9 bg-emerald-100 text-emerald-700 rounded-lg flex items-center justify-center mb-3">
-                                    <TrendingUp size={18} />
-                                </div>
-                                <p className="text-xs font-medium text-emerald-700 uppercase tracking-wide">Revenue Earned</p>
-                                <p className="text-2xl font-bold text-emerald-900 mt-0.5">{fmtFull(data.kpis.totalRevenue)}</p>
-                                <p className="text-xs text-emerald-600 mt-1">as Lender · {weeks}W</p>
-                            </CardContent>
-                        </Card>
-                    )}
-                    {data.kpis.totalSpend !== null && (
-                        <Card className="shadow-sm border-rose-200 bg-rose-50/40">
-                            <CardContent className="pt-5 pb-4 px-5">
-                                <div className="h-9 w-9 bg-rose-100 text-rose-700 rounded-lg flex items-center justify-center mb-3">
-                                    <DollarSign size={18} />
-                                </div>
-                                <p className="text-xs font-medium text-rose-700 uppercase tracking-wide">Total Spend</p>
-                                <p className="text-2xl font-bold text-rose-900 mt-0.5">{fmtFull(data.kpis.totalSpend)}</p>
-                                <p className="text-xs text-rose-600 mt-1">as Borrower · {weeks}W</p>
-                            </CardContent>
-                        </Card>
-                    )}
-                    {data.kpis.totalServiceFees !== null && data.kpis.totalServiceFees > 0 && (
-                        <Card className="shadow-sm border-card-border">
-                            <CardContent className="pt-5 pb-4 px-5">
-                                <div className="h-9 w-9 bg-gray-100 text-text-tertiary rounded-lg flex items-center justify-center mb-3">
-                                    <BarChart3 size={18} />
-                                </div>
-                                <p className="text-xs font-medium text-text-secondary uppercase tracking-wide">Platform Fees Paid</p>
-                                <p className="text-2xl font-bold text-gray-900 mt-0.5">{fmtFull(data.kpis.totalServiceFees)}</p>
-                                <p className="text-xs text-text-tertiary mt-1">Service fees · {weeks}W</p>
-                            </CardContent>
-                        </Card>
-                    )}
-                </div>
-            )}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-dynamic items-start">
+                
+                {/* Top Left: Financial KPIs */}
+                {(loading || data?.isAdmin) && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-dynamic lg:col-span-2">
+                        {(!data || data.kpis?.totalRevenue !== null) && (
+                            <Card noPadding className="shadow-sm border-emerald-200 bg-emerald-50/40">
+                                <CardContent className="pt-dynamic">
+                                    <div className="h-10 w-10 bg-emerald-100 text-emerald-700 rounded-lg flex items-center justify-center mb-4">
+                                        <TrendingUp size={20} />
+                                    </div>
+                                    <div>
+                                        <p className="text-sm font-medium text-emerald-700">Revenue Earned</p>
+                                        {loading ? (
+                                            <div className="mt-1 h-7 flex items-center"><div className="h-6 w-24 bg-emerald-200/50 rounded animate-pulse" /></div>
+                                        ) : (
+                                            <p className="text-xl font-bold text-emerald-900 mt-1">{fmtFull(data?.kpis.totalRevenue ?? 0)}</p>
+                                        )}
+                                        <p className="text-xs text-emerald-600 mt-1">as Lender · {weeks}W</p>
+                                    </div>
+                                </CardContent>
+                            </Card>
+                        )}
+                        {(!data || data.kpis?.totalSpend !== null) && (
+                            <Card noPadding className="shadow-sm border-rose-200 bg-rose-50/40">
+                                <CardContent className="pt-dynamic">
+                                    <div className="h-10 w-10 bg-rose-100 text-rose-700 rounded-lg flex items-center justify-center mb-4">
+                                        <DollarSign size={20} />
+                                    </div>
+                                    <div>
+                                        <p className="text-sm font-medium text-rose-700">Total Spend</p>
+                                        {loading ? (
+                                            <div className="mt-1 h-7 flex items-center"><div className="h-6 w-24 bg-rose-200/50 rounded animate-pulse" /></div>
+                                        ) : (
+                                            <p className="text-xl font-bold text-rose-900 mt-1">{fmtFull(data?.kpis.totalSpend ?? 0)}</p>
+                                        )}
+                                        <p className="text-xs text-rose-600 mt-1">as Borrower · {weeks}W</p>
+                                    </div>
+                                </CardContent>
+                            </Card>
+                        )}
+                    </div>
+                )}
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-dynamic">
-                {/* Chart + Top Workers (left 2/3) */}
+                {/* Top Right: Alerts */}
+                <div className="lg:col-span-1">
+                    <Card className="shadow-sm border-card-border">
+                        <div className="p-5 border-b border-card-border">
+                            <h3 className="font-semibold text-gray-900 flex items-center gap-2">
+                                Alerts
+                                {alerts.length > 0 && (
+                                    <Badge variant="destructive" className="text-xs px-1.5 h-5">{alerts.length}</Badge>
+                                )}
+                            </h3>
+                        </div>
+                        <CardContent className="pt-dynamic">
+                            {loading ? (
+                                <div className="p-5 text-text-tertiary text-sm">Loading…</div>
+                            ) : alerts.length === 0 ? (
+                                <div className="p-5 flex items-center gap-3 text-text-secondary text-sm">
+                                    <CheckCircle size={18} className="text-green-500" />
+                                    All clear — no alerts
+                                </div>
+                            ) : (
+                                <div className="divide-y divide-table-border max-h-80 overflow-y-auto">
+                                    {alerts.map((a, i) => (
+                                        <div key={i} className="p-4 flex items-start gap-3 hover:bg-gray-50 transition-colors">
+                                            <AlertBadge type={a.type} />
+                                            <div className="flex-1 min-w-0">
+                                                <p className="text-sm text-text-secondary leading-snug">{a.message}</p>
+                                                <Link href={a.action} className="text-xs text-primary hover:underline font-medium mt-0.5 inline-flex items-center gap-1">
+                                                    {a.actionLabel} <ChevronRight size={10} />
+                                                </Link>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </CardContent>
+                    </Card>
+                </div>
+
+                {/* Left: Chart & Bookings */}
                 <div className="lg:col-span-2 space-y-dynamic">
                     {/* Bar Chart */}
                     <Card className="shadow-sm border-card-border">
@@ -361,51 +415,15 @@ export default function AnalyticsPage() {
                     </Card>
                 </div>
 
-                {/* Right sidebar (1/3) */}
-                <div className="space-y-dynamic">
-                    {/* Alerts Panel */}
-                    <Card className="shadow-sm border-card-border">
-                        <div className="p-5 border-b border-card-border">
-                            <h3 className="font-semibold text-gray-900 flex items-center gap-2">
-                                Alerts
-                                {alerts.length > 0 && (
-                                    <Badge variant="destructive" className="text-xs px-1.5 h-5">{alerts.length}</Badge>
-                                )}
-                            </h3>
-                        </div>
-                        <CardContent className="p-0">
-                            {loading ? (
-                                <div className="p-5 text-text-tertiary text-sm">Loading…</div>
-                            ) : alerts.length === 0 ? (
-                                <div className="p-5 flex items-center gap-3 text-text-secondary text-sm">
-                                    <CheckCircle size={18} className="text-green-500" />
-                                    All clear — no alerts
-                                </div>
-                            ) : (
-                                <div className="divide-y divide-table-border max-h-80 overflow-y-auto">
-                                    {alerts.map((a, i) => (
-                                        <div key={i} className="p-4 flex items-start gap-3 hover:bg-gray-50 transition-colors">
-                                            <AlertBadge type={a.type} />
-                                            <div className="flex-1 min-w-0">
-                                                <p className="text-sm text-text-secondary leading-snug">{a.message}</p>
-                                                <Link href={a.action} className="text-xs text-primary hover:underline font-medium mt-0.5 inline-flex items-center gap-1">
-                                                    {a.actionLabel} <ChevronRight size={10} />
-                                                </Link>
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
-                            )}
-                        </CardContent>
-                    </Card>
-
+                {/* Right: Top Workers & Quick Actions */}
+                <div className="lg:col-span-1 space-y-dynamic">
                     {/* Top Workers */}
                     <Card className="shadow-sm border-card-border">
                         <div className="p-5 border-b border-card-border flex items-center gap-2">
                             <Users size={16} className="text-text-tertiary" />
                             <h3 className="font-semibold text-gray-900">Top Workers by Hours</h3>
                         </div>
-                        <CardContent className="p-4 space-y-3">
+                        <CardContent className="pt-dynamic space-y-3">
                             {loading ? (
                                 Array.from({ length: 3 }).map((_, i) => (
                                     <div key={i} className="h-8 bg-gray-100 rounded animate-pulse" />
