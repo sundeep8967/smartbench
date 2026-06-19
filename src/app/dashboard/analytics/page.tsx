@@ -267,20 +267,20 @@ export default function AnalyticsPage() {
                             </Card>
                         )}
                         {(!data || data.kpis?.totalSpend !== null) && (
-                            <Card noPadding className="shadow-sm border-rose-200 bg-rose-50/40 h-full">
+                            <Card noPadding className="shadow-sm border-gray-200 bg-gray-50/40 h-full">
                                 <CardContent className="pt-dynamic h-full">
                                     <div className="flex flex-col h-full justify-between">
-                                        <div className="h-10 w-10 bg-rose-100 text-rose-700 rounded-lg flex items-center justify-center mb-4">
+                                        <div className="h-10 w-10 bg-gray-100 text-gray-700 rounded-lg flex items-center justify-center mb-4">
                                             <DollarSign size={20} />
                                         </div>
                                         <div>
-                                            <p className="text-sm font-medium text-rose-700">Total Spend</p>
+                                            <p className="text-sm font-medium text-gray-700">Total Spend</p>
                                             {loading ? (
-                                                <div className="mt-1 h-7 flex items-center"><div className="h-6 w-24 bg-rose-200/50 rounded animate-pulse" /></div>
+                                                <div className="mt-1 h-7 flex items-center"><div className="h-6 w-24 bg-gray-200/50 rounded animate-pulse" /></div>
                                             ) : (
-                                                <p className="text-xl font-bold text-rose-900 mt-1">{fmtFull(data?.kpis.totalSpend ?? 0)}</p>
+                                                <p className="text-xl font-bold text-gray-900 mt-1">{fmtFull(Math.abs(data?.kpis.totalSpend ?? 0))}</p>
                                             )}
-                                            <p className="text-xs text-rose-600 mt-1">as Borrower · {weeks}W</p>
+                                            <p className="text-xs text-gray-600 mt-1">as Borrower · {weeks}W</p>
                                         </div>
                                     </div>
                                 </CardContent>

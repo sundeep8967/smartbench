@@ -211,7 +211,7 @@ export default function FinancialsPage() {
                             <div>
                                 <p className="text-sm font-medium text-text-secondary">Money Out (Labor Costs)</p>
                                 <div className="flex items-baseline space-x-3 mt-2">
-                                    <span className="text-3xl font-bold text-gray-900">{formatCurrency(moneyOut)}</span>
+                                    <span className="text-3xl font-bold text-gray-900">{formatCurrency(Math.abs(moneyOut))}</span>
                                 </div>
                                 <p className="text-xs text-text-tertiary mt-1">from confirmed bookings</p>
                             </div>

@@ -241,7 +241,7 @@ export default async function DashboardPage() {
                                 {totalBorrowerSpend > 0 && (
                                     <div className="flex justify-between items-center text-sm">
                                         <span className="text-text-secondary">Spent</span>
-                                        <span className="font-bold text-rose-700">{formatCurrency(totalBorrowerSpend)}</span>
+                                        <span className="font-bold text-gray-900">{formatCurrency(totalBorrowerSpend)}</span>
                                     </div>
                                 )}
                                 {totalLenderRevenue === 0 && totalBorrowerSpend === 0 && (
@@ -264,7 +264,7 @@ export default async function DashboardPage() {
                             </div>
                             <div>
                                 <p className="text-sm font-medium text-text-secondary">Balance</p>
-                                <p className="text-xl font-bold text-gray-900 mt-1">{formatCurrency(balance)}</p>
+                                <p className="text-xl font-bold text-gray-900 mt-1">{formatCurrency(Math.abs(balance))}</p>
                             </div>
                         </div>
                     </CardContent>
