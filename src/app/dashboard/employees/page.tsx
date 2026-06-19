@@ -431,7 +431,7 @@ export default function EmployeesPage() {
 
                             {/* Secondary Roles */}
                             <div className="border-t border-gray-100 pt-2 mt-2">
-                                <p className="text-[10px] text-text-secondary font-bold mb-1 uppercase tracking-wider">Secondary Roles</p>
+                                <p className="text-[10px] text-text-secondary font-bold mb-1 tracking-wider">Secondary Roles</p>
                                 <div className="flex flex-wrap gap-1.5 items-center">
                                     {employee.secondary_roles && employee.secondary_roles.length > 0 ? (
                                         <>
@@ -468,17 +468,17 @@ export default function EmployeesPage() {
                             {/* Metrics Row — matches Marketplace */}
                             <div className="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-gray-100 items-start">
                                 <div>
-                                    <p className="text-[9px] uppercase tracking-wider font-bold text-text-tertiary mb-1">Shifts</p>
+                                    <p className="text-[9px] tracking-wider font-bold text-text-tertiary mb-1">Shifts</p>
                                     <p className="font-bold text-gray-900 text-base leading-none">{(employee as any).shifts_worked ?? 0}</p>
                                 </div>
                                 <div>
-                                    <p className="text-[9px] uppercase tracking-wider font-bold text-text-tertiary mb-1">On-Time</p>
+                                    <p className="text-[9px] tracking-wider font-bold text-text-tertiary mb-1">On-Time</p>
                                     <p className="font-semibold text-text-secondary text-base leading-none">
                                         {(employee as any).on_time_rating != null ? `${Math.round((employee as any).on_time_rating)}%` : "New"}
                                     </p>
                                 </div>
                                 <div>
-                                    <p className="text-[9px] uppercase tracking-wider font-bold text-text-tertiary mb-1">Rating</p>
+                                    <p className="text-[9px] tracking-wider font-bold text-text-tertiary mb-1">Rating</p>
                                     <p className="font-semibold text-text-secondary text-base leading-none">
                                         {(employee as any).overall_rating != null ? Number((employee as any).overall_rating).toFixed(1) : "New"}
                                     </p>
@@ -565,7 +565,7 @@ export default function EmployeesPage() {
                 <Card noPadding={true} className="border border-gray-100 shadow-sm overflow-hidden">
                     <div className="overflow-x-auto">
                         <table className="w-full text-left text-sm">
-                            <thead className="bg-table-header border-b border-card-border text-xs uppercase font-semibold text-text-secondary">
+                            <thead className="bg-table-header border-b border-card-border text-xs font-semibold text-text-secondary">
                                 <tr>
                                     <th className="px-dynamic py-3 w-10 text-center">
                                         {filteredEmployees.length > 0 && (

@@ -124,17 +124,17 @@ export default function CartPage() {
                             <CardContent className="pt-6">
                                 <div className="grid gap-6 text-sm" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
                                     <div className="space-y-1">
-                                        <span className="text-text-secondary text-xs uppercase tracking-wider font-semibold">Role & Rate</span>
+                                        <span className="text-text-secondary text-xs tracking-wider font-semibold">Role & Rate</span>
                                         <p className="font-medium text-gray-900">{(item as any).employee_profile?.trade || 'General Labor'}</p>
                                         <p className="text-text-tertiary">${(item.hourly_rate * 1.30).toFixed(2)}/hr <span className="text-[10px] text-text-tertiary font-medium">(All-inclusive)</span></p>
                                     </div>
                                     <div className="space-y-1">
-                                        <span className="text-text-secondary text-xs uppercase tracking-wider font-semibold">Duration</span>
+                                        <span className="text-text-secondary text-xs tracking-wider font-semibold">Duration</span>
                                         <p className="font-medium text-gray-900">{new Date(item.start_date).toLocaleDateString()} - {new Date(item.end_date).toLocaleDateString()}</p>
                                         <p className="text-text-tertiary">Est. 40 hrs/week</p>
                                     </div>
                                     <div className="space-y-1">
-                                        <span className="text-text-secondary text-xs uppercase tracking-wider font-semibold">Assignment</span>
+                                        <span className="text-text-secondary text-xs tracking-wider font-semibold">Assignment</span>
                                         <p className="font-medium text-gray-900">Direct Hire</p>
                                     </div>
                                 </div>

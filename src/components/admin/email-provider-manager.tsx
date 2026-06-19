@@ -125,7 +125,7 @@ export function EmailProviderManager() {
         <div>
           <div className="flex items-center gap-2 mb-1">
             <Mail size={16} className="text-primary" />
-            <span className="text-xs font-bold text-primary uppercase tracking-wider">Email Provider</span>
+            <span className="text-xs font-bold text-primary tracking-wider">Email Provider</span>
           </div>
           <h2 className="text-xl font-extrabold text-gray-900">Transactional Email</h2>
           <p className="text-sm text-text-secondary mt-0.5">

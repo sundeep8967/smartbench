@@ -179,7 +179,7 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
                             {/* Day-of-week headers */}
                             <div className="grid grid-cols-7 gap-1 mb-1">
                                 {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(d => (
-                                    <div key={d} className="text-center text-[10px] font-bold text-text-tertiary uppercase py-1">{d}</div>
+                                    <div key={d} className="text-center text-[10px] font-bold text-text-tertiary py-1">{d}</div>
                                 ))}
                             </div>
 

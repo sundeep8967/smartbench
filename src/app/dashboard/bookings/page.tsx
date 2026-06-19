@@ -532,7 +532,7 @@ export default function BookingsPage() {
                 <Card noPadding={true} className="shadow-sm border border-card-border overflow-hidden rounded-lg">
                     <div className="overflow-x-auto">
                         <table className="w-full text-sm text-left">
-                            <thead className="bg-table-header border-b border-table-border text-xs uppercase font-semibold text-text-secondary">
+                            <thead className="bg-table-header border-b border-table-border text-xs font-semibold text-text-secondary">
                                 <tr>
                                     <th className="px-dynamic py-3">Booking ID</th>
                                     <th className="px-dynamic py-3">Worker</th>

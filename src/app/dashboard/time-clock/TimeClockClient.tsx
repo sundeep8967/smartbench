@@ -428,7 +428,7 @@ export default function TimeClockClient({
                             <>
                                 <div className="flex items-center justify-between mb-8">
                                     <div>
-                                        <p className="text-xs font-bold text-text-tertiary uppercase tracking-wider mb-1">Current Project</p>
+                                        <p className="text-xs font-bold text-text-tertiary tracking-wider mb-1">Current Project</p>
                                         <h2 className="text-xl font-bold text-gray-900">
                                             {(optimisticActiveShift.project as any)?.name || "No Project"}
                                         </h2>
@@ -689,7 +689,7 @@ export default function TimeClockClient({
                                         <div key={shift.id} className="p-dynamic hover:bg-gray-50 transition-colors">
                                             <div className="flex items-center justify-between mb-1">
                                                 <span className="font-semibold text-gray-900 text-sm">{dayLabel}</span>
-                                                <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${shift.status === "Verified" ? "bg-green-50 text-green-700" : "bg-orange-50 text-orange-700"
+                                                <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${shift.status === "Verified" ? "bg-green-50 text-green-700" : "bg-orange-50 text-orange-700"
                                                     }`}>
                                                     {shift.status}
                                                 </span>

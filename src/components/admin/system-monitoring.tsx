@@ -163,7 +163,7 @@ export function SystemMonitoring() {
                                         <div className="flex-1 min-w-0">
                                             <div className="flex items-center gap-2 mb-1 flex-wrap">
                                                 <LevelBadge level={log.level} />
-                                                <span className="text-sm font-semibold text-gray-900 truncate uppercase tracking-wider">{log.service.replace('_', ' ')}</span>
+                                                <span className="text-sm font-semibold text-gray-900 truncate tracking-wider">{log.service.replace('_', ' ')}</span>
                                                 <span className="text-xs text-text-secondary whitespace-nowrap">
                                                     {formatDistanceToNow(new Date(log.created_at), { addSuffix: true })}
                                                 </span>

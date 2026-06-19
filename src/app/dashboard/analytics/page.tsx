@@ -366,7 +366,7 @@ export default function AnalyticsPage() {
                         </div>
                         <div className="overflow-x-auto">
                             <table className="w-full text-sm text-left">
-                                <thead className="bg-table-header text-text-secondary text-xs uppercase font-semibold">
+                                <thead className="bg-table-header text-text-secondary text-xs font-semibold">
                                     <tr>
                                         <th className="px-5 py-3">Worker</th>
                                         <th className="px-5 py-3">Project</th>

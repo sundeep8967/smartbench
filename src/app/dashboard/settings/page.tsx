@@ -435,7 +435,7 @@ export default function SettingsPage() {
                         {/* Developer Only Reset Tool */}
                         {process.env.NODE_ENV === 'development' && (
                             <div className="mt-8 pt-8 border-t border-gray-100 max-w-md">
-                                <p className="text-xs font-bold text-red-600 uppercase tracking-wider mb-2">Developer Tools</p>
+                                <p className="text-xs font-bold text-red-600 tracking-wider mb-2">Developer Tools</p>
                                 <div className="p-4 bg-red-50 rounded-lg border border-red-100">
                                     <p className="text-sm font-bold text-red-800 mb-1">Reset Stripe Connection</p>
                                     <p className="text-xs text-red-600 mb-4 leading-relaxed">

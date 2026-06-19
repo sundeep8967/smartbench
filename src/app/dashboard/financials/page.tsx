@@ -138,7 +138,7 @@ export default function FinancialsPage() {
                     <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-8 h-full">
                         <div className="space-y-4">
                             <div>
-                                <p className="text-xs font-bold text-blue-200 uppercase tracking-widest mb-1">
+                                <p className="text-xs font-bold text-blue-200 tracking-widest mb-1">
                                     Stripe Available Balance
                                 </p>
                                 <div className="flex items-baseline gap-3">
@@ -255,7 +255,7 @@ export default function FinancialsPage() {
                 <Card className="shadow-sm border border-card-border overflow-hidden rounded-lg">
                     <div className="overflow-x-auto">
                         <table className="w-full text-sm text-left">
-                            <thead className="bg-table-header text-text-secondary uppercase text-xs font-bold border-b border-card-border">
+                            <thead className="bg-table-header text-text-secondary text-xs font-bold border-b border-card-border">
                                 <tr>
                                     <th className="px-6 py-4 font-bold tracking-wider">Date</th>
                                     <th className="px-6 py-4 font-bold tracking-wider">Description</th>

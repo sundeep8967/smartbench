@@ -121,7 +121,7 @@ export function Header() {
             <div className="flex items-center text-sm min-w-0">
               <span className="flex items-center text-gray-900 font-semibold shrink-0">
                 {config.section === "Super Admin" && <ShieldCheck size={16} className="text-primary mr-1.5" />}
-                <span className={config.section === "Super Admin" ? "text-primary uppercase tracking-wider text-xs font-bold" : ""}>
+                <span className={config.section === "Super Admin" ? "text-primary tracking-wider text-xs font-bold" : ""}>
                     {config.section}
                 </span>
               </span>

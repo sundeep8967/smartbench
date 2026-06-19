@@ -280,7 +280,7 @@ export default async function DashboardPage() {
                 </div>
                 <div className="overflow-x-auto">
                     <table className="w-full text-sm text-left">
-                        <thead className="bg-table-header text-text-secondary uppercase text-xs font-semibold">
+                        <thead className="bg-table-header text-text-secondary text-xs font-semibold">
                             <tr>
                                 <th className="px-dynamic py-3">Booking ID</th>
                                 <th className="px-dynamic py-3">Employee</th>

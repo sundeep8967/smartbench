@@ -315,14 +315,14 @@ export default function TimesheetsPage() {
 
                                     {/* Date & Time */}
                                     <div className="text-center min-w-[100px]">
-                                        <p className="text-[10px] uppercase font-bold text-text-tertiary tracking-wider">Date</p>
+                                        <p className="text-[10px] font-bold text-text-tertiary tracking-wider">Date</p>
                                         <p className="text-sm font-semibold text-gray-900">{date}</p>
                                         <p className="text-xs text-text-tertiary">{timeIn} – {timeOut}</p>
                                     </div>
 
                                     {/* Hours */}
                                     <div className="text-center min-w-[80px]">
-                                        <p className="text-[10px] uppercase font-bold text-text-tertiary tracking-wider">Hours</p>
+                                        <p className="text-[10px] font-bold text-text-tertiary tracking-wider">Hours</p>
                                         <p className="text-sm font-semibold text-gray-900">{hours}</p>
                                     </div>
 
@@ -416,14 +416,14 @@ export default function TimesheetsPage() {
                                     <div className="border-t border-amber-200 bg-amber-50/60 px-dynamic py-3">
                                         <div className="flex items-center gap-1.5 mb-2">
                                             <GitCompare size={13} className="text-amber-600" />
-                                            <span className="text-[11px] font-semibold text-amber-700 uppercase tracking-wide">Time Edit Detected</span>
+                                            <span className="text-[11px] font-semibold text-amber-700 tracking-wide">Time Edit Detected</span>
                                             <span className="text-[10px] text-amber-500 ml-1">Worker adjusted times in Draft Mode</span>
                                         </div>
                                         <div className="grid grid-cols-3 gap-2">
                                             {/* Header */}
-                                            <span className="text-[10px] font-semibold text-text-secondary uppercase tracking-wide">Field</span>
-                                            <span className="text-[10px] font-semibold text-text-secondary uppercase tracking-wide">System (Device)</span>
-                                            <span className="text-[10px] font-semibold text-text-secondary uppercase tracking-wide">Submitted</span>
+                                            <span className="text-[10px] font-semibold text-text-secondary tracking-wide">Field</span>
+                                            <span className="text-[10px] font-semibold text-text-secondary tracking-wide">System (Device)</span>
+                                            <span className="text-[10px] font-semibold text-text-secondary tracking-wide">Submitted</span>
 
                                             {/* Clock-In row */}
                                             <span className="text-xs text-text-tertiary font-medium">Clock-In</span>

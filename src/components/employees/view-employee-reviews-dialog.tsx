@@ -66,7 +66,7 @@ export function ViewReviewsDialog({ open, onOpenChange, workerId, workerName }: 
                         <div className="bg-gray-50 rounded-xl p-5 border border-gray-100 flex flex-col items-center justify-center shadow-inner">
                             <span className="text-4xl font-extrabold text-gray-900 mb-2">{averages.aggregate}</span>
                             {renderStars(Number(averages.aggregate))}
-                            <span className="text-xs font-medium text-text-secondary mt-2 uppercase tracking-wide">
+                            <span className="text-xs font-medium text-text-secondary mt-2 tracking-wide">
                                 Based on {reviews.length} completed book{reviews.length === 1 ? 'ing' : 'ings'}
                             </span>
                         </div>

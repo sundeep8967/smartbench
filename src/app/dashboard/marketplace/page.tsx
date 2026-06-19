@@ -594,7 +594,7 @@ export default function MarketplacePage() {
                         <div className="flex-1 overflow-y-auto p-dynamic space-y-dynamic bg-[#f4f7fb]">
                             {/* Project / Location */}
                             <div className="space-y-1.5">
-                                <Label className="text-[11px] font-bold text-text-secondary uppercase tracking-wide">Project Zip Code</Label>
+                                <Label className="text-[11px] font-bold text-text-secondary tracking-wide">Project Zip Code</Label>
                                 <div className="relative">
                                     {/* When a project is selected, show chip with name + zip */}
                                     {selectedProjectId !== "All" ? (
@@ -686,7 +686,7 @@ export default function MarketplacePage() {
 
                             {/* DATE RANGE */}
                             <div className="space-y-1.5">
-                                <Label className="text-[11px] font-bold text-text-secondary uppercase tracking-wide">Date Range</Label>
+                                <Label className="text-[11px] font-bold text-text-secondary tracking-wide">Date Range</Label>
                                 <div className="flex flex-col gap-2">
                                     <DatePicker
                                         placeholder="Start Date"
@@ -705,7 +705,7 @@ export default function MarketplacePage() {
 
                             {/* TRADE MASTER SWITCH */}
                             <div className="space-y-1.5 mt-5">
-                                <Label className="text-[11px] font-bold text-text-secondary uppercase tracking-wide">Category / Trade</Label>
+                                <Label className="text-[11px] font-bold text-text-secondary tracking-wide">Category / Trade</Label>
                                 <Select value={selectedTradeId} onValueChange={(val) => {
                                     setSelectedTradeId(val);
                                     setSelectedRoleIds([]);
@@ -731,7 +731,7 @@ export default function MarketplacePage() {
                                     <AccordionItem value="role" className="border-0 bg-white shadow-sm rounded-lg overflow-hidden animate-in fade-in slide-in-from-top-2 duration-300">
                                         <AccordionTrigger className="hover:no-underline px-4 py-3">
                                             <div className="flex items-center justify-between w-full">
-                                                <span className="text-[11px] font-bold text-text-secondary uppercase tracking-wide">Roles</span>
+                                                <span className="text-[11px] font-bold text-text-secondary tracking-wide">Roles</span>
                                                 {selectedRoleIds.length > 0 && <span className="bg-primary/10 text-primary text-[10px] font-bold px-2 py-0.5 rounded-full">{selectedRoleIds.length} Selected</span>}
                                             </div>
                                         </AccordionTrigger>
@@ -763,7 +763,7 @@ export default function MarketplacePage() {
                             {/* Specialty */}
                             {selectedTradeId !== "All" && (
                                 <div className="space-y-1.5 mt-4 animate-in fade-in slide-in-from-top-4 duration-300">
-                                    <Label className="text-[11px] font-bold text-text-secondary uppercase tracking-wide">Specialty</Label>
+                                    <Label className="text-[11px] font-bold text-text-secondary tracking-wide">Specialty</Label>
                                     <Select value={selectedSpecialtyId} onValueChange={setSelectedSpecialtyId} disabled={filteredSpecialties.length === 0}>
                                         <SelectTrigger className="h-10 bg-white border-0 shadow-sm text-text-secondary rounded-lg w-full">
                                             <SelectValue placeholder="All Specialties" />
@@ -780,7 +780,7 @@ export default function MarketplacePage() {
 
                             {/* Certifications */}
                             <div className="space-y-1.5 mt-4">
-                                <Label className="text-[11px] font-bold text-text-secondary uppercase tracking-wide">Certifications</Label>
+                                <Label className="text-[11px] font-bold text-text-secondary tracking-wide">Certifications</Label>
                                 <Select value={selectedCertId} onValueChange={setSelectedCertId}>
                                     <SelectTrigger className="h-10 bg-white border-0 shadow-sm text-text-secondary rounded-lg w-full">
                                         <SelectValue placeholder="Any" />
@@ -795,7 +795,7 @@ export default function MarketplacePage() {
                             </div>
 
                             <div className="w-full h-px bg-gray-100 my-4" />
-                            <Label className="text-[11px] font-bold text-text-secondary uppercase tracking-wide mb-2 block">Schedule Constraints</Label>
+                            <Label className="text-[11px] font-bold text-text-secondary tracking-wide mb-2 block">Schedule Constraints</Label>
 
                             {/* Schedule Accordion */}
                             <Accordion type="multiple" className="w-full space-y-dynamic mt-1">
@@ -803,7 +803,7 @@ export default function MarketplacePage() {
                                 <AccordionItem value="start-time" className="border-0 bg-white shadow-sm rounded-lg overflow-hidden">
                                     <AccordionTrigger className="hover:no-underline px-4 py-3">
                                         <div className="flex items-center justify-between w-full">
-                                            <span className="text-[11px] font-bold text-text-secondary uppercase tracking-wide">Start Time</span>
+                                            <span className="text-[11px] font-bold text-text-secondary tracking-wide">Start Time</span>
                                             {!startTimes.includes("Any") && startTimes.length > 0 && <span className="text-[10px] font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-full">{startTimes.length} Selected</span>}
                                         </div>
                                     </AccordionTrigger>
@@ -841,7 +841,7 @@ export default function MarketplacePage() {
                             {/* Shift Length */}
                             <div className="bg-white shadow-sm rounded-lg p-dynamic space-y-dynamic mt-dynamic">
                                 <div className="flex justify-between items-center">
-                                    <Label className="text-[11px] font-bold text-text-secondary uppercase tracking-wide">Shift Length</Label>
+                                    <Label className="text-[11px] font-bold text-text-secondary tracking-wide">Shift Length</Label>
                                     <span className="text-sm font-bold text-primary">{shiftHours === 8 ? "8+ hrs" : `${shiftHours} hrs`}</span>
                                 </div>
                                 <div className="px-2">
@@ -1048,7 +1048,7 @@ export default function MarketplacePage() {
                             <Card noPadding={true} className="border-card-border shadow-sm overflow-hidden mt-[21px]">
                                 <div className="overflow-x-auto">
                                     <table className="w-full text-left text-sm">
-                                        <thead className="bg-table-header border-b border-card-border text-xs uppercase text-text-secondary font-semibold">
+                                        <thead className="bg-table-header border-b border-card-border text-xs text-text-secondary font-semibold">
                                             <tr>
                                                 <th className="px-dynamic py-3">Professional</th>
                                                 <th className="px-dynamic py-3">Primary Role</th>
@@ -1320,7 +1320,7 @@ const WorkerCard = forwardRef<HTMLDivElement, {
                     <div className="flex items-center gap-2">
                         <span className="text-sm font-bold text-primary">{formatRate(worker.hourly_rate)}</span>
                         {worker.long_term_eligible && (
-                            <span className="inline-flex items-center px-1.5 py-0.5 bg-[#0a6c42] text-white text-[9px] font-bold rounded-full uppercase tracking-widest">
+                            <span className="inline-flex items-center px-1.5 py-0.5 bg-[#0a6c42] text-white text-[9px] font-bold rounded-full tracking-widest">
                                 Long-Term
                             </span>
                         )}
@@ -1345,17 +1345,17 @@ const WorkerCard = forwardRef<HTMLDivElement, {
 
             {/* Secondary Roles */}
             <div className="border-t border-gray-100 pt-2 mt-2">
-                <p className="text-[10px] text-text-secondary font-bold mb-1 uppercase tracking-wider">Secondary Roles</p>
+                <p className="text-[10px] text-text-secondary font-bold mb-1 tracking-wider">Secondary Roles</p>
                 <SecondaryRolesList roles={worker.secondary_roles} maxVisible={2} />
             </div>
             {/* Metrics row */}
             <div className="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-gray-100 items-start">
                 <div>
-                    <p className="text-[9px] uppercase tracking-wider font-bold text-text-tertiary mb-1">Shifts</p>
+                    <p className="text-[9px] tracking-wider font-bold text-text-tertiary mb-1">Shifts</p>
                     <p className="font-bold text-gray-900 text-base leading-none">{worker.shifts_worked}</p>
                 </div>
                 <div>
-                    <p className="text-[9px] uppercase tracking-wider font-bold text-text-tertiary mb-1">On-Time</p>
+                    <p className="text-[9px] tracking-wider font-bold text-text-tertiary mb-1">On-Time</p>
                     <p className="text-base leading-none flex items-center">
                         {worker.on_time_pct != null ? (
                             <span className={`font-bold ${Math.round(worker.on_time_pct) >= 90 ? "text-[#0a6c42]" : Math.round(worker.on_time_pct) >= 75 ? "text-amber-500" : "text-red-500"}`}>{Math.round(worker.on_time_pct)}%</span>
@@ -1365,7 +1365,7 @@ const WorkerCard = forwardRef<HTMLDivElement, {
                     </p>
                 </div>
                 <div>
-                    <p className="text-[9px] uppercase tracking-wider font-bold text-text-tertiary mb-1">Rating</p>
+                    <p className="text-[9px] tracking-wider font-bold text-text-tertiary mb-1">Rating</p>
                     <p className="flex items-center gap-1 font-bold text-gray-900 text-base leading-none">
                         {worker.overall_rating ? (
                             <>
@@ -1440,9 +1440,9 @@ function WorkerDrawer({ worker, isFav, isInCart, onClose, onFavorite, onDm, onAd
                                 </div>
                             </div>
                             <div className="text-right">
-                                <p className="text-xs text-text-tertiary uppercase tracking-wide">Total Shifts</p>
+                                <p className="text-xs text-text-tertiary tracking-wide">Total Shifts</p>
                                 <p className="text-2xl font-bold text-gray-900">{worker.shifts_worked}</p>
-                                <p className="text-xs text-text-tertiary uppercase tracking-wide mt-1">On-Time</p>
+                                <p className="text-xs text-text-tertiary tracking-wide mt-1">On-Time</p>
                                 <OnTimeBadge pct={worker.on_time_pct} />
                             </div>
                         </div>
@@ -1482,7 +1482,7 @@ function WorkerDrawer({ worker, isFav, isInCart, onClose, onFavorite, onDm, onAd
                     {/* Secondary Roles */}
                     {worker.secondary_roles.length > 0 && (
                         <div className="p-dynamic border-b border-card-border">
-                            <p className="text-xs font-semibold text-text-tertiary uppercase tracking-wide mb-3">Secondary Roles</p>
+                            <p className="text-xs font-semibold text-text-tertiary tracking-wide mb-3">Secondary Roles</p>
                             <div className="space-y-2">
                                 {worker.secondary_roles.map((role, i) => (
                                     <div key={i} className="flex items-center justify-between py-2 border-b border-gray-50 last:border-0">
@@ -1508,7 +1508,7 @@ function WorkerDrawer({ worker, isFav, isInCart, onClose, onFavorite, onDm, onAd
                     {/* Certifications */}
                     {worker.certifications.length > 0 && (
                         <div className="p-dynamic border-b border-card-border">
-                            <p className="text-xs font-semibold text-text-tertiary uppercase tracking-wide mb-3">Certifications</p>
+                            <p className="text-xs font-semibold text-text-tertiary tracking-wide mb-3">Certifications</p>
                             <div className="flex flex-wrap gap-2">
                                 {worker.certifications.map((cert, i) => {
                                     const isExpired = cert.expiration_date && new Date(cert.expiration_date) < new Date();
@@ -1526,7 +1526,7 @@ function WorkerDrawer({ worker, isFav, isInCart, onClose, onFavorite, onDm, onAd
                     {/* Tools */}
                     {worker.tools_equipment && (
                         <div className="p-dynamic border-b border-card-border">
-                            <p className="text-xs font-semibold text-text-tertiary uppercase tracking-wide mb-2">Tools</p>
+                            <p className="text-xs font-semibold text-text-tertiary tracking-wide mb-2">Tools</p>
                             <p className="text-sm text-text-secondary bg-gray-50 p-3 rounded-lg border border-gray-100">{worker.tools_equipment}</p>
                         </div>
                     )}
@@ -1554,7 +1554,7 @@ function WorkerDrawer({ worker, isFav, isInCart, onClose, onFavorite, onDm, onAd
                     {/* Lender Company Card (company name shown since borrower is booking) */}
                     <div className="p-dynamic">
                         <div className="bg-primary rounded-2xl p-dynamic text-primary-foreground">
-                            <p className="text-xs text-primary-foreground/60 uppercase tracking-widest mb-1">Lending Company</p>
+                            <p className="text-xs text-primary-foreground/60 tracking-widest mb-1">Lending Company</p>
                             <div className="flex items-center justify-between mb-4">
                                 <p className="text-xl font-bold flex items-center gap-2 flex-wrap">
                                     <Building2 size={18} className="text-primary-foreground/60 shrink-0" />
@@ -1567,7 +1567,7 @@ function WorkerDrawer({ worker, isFav, isInCart, onClose, onFavorite, onDm, onAd
                             </div>
                             {worker.lender_break_policy && (
                                 <div className="mb-3">
-                                    <p className="text-xs text-text-tertiary uppercase tracking-wide mb-1 flex items-center gap-1">
+                                    <p className="text-xs text-text-tertiary tracking-wide mb-1 flex items-center gap-1">
                                         <Clock size={10} /> Break Policy
                                     </p>
                                     <p className="text-sm text-gray-200">{worker.lender_break_policy}</p>
@@ -1575,14 +1575,14 @@ function WorkerDrawer({ worker, isFav, isInCart, onClose, onFavorite, onDm, onAd
                             )}
                             {worker.lender_lunch_policy && (
                                 <div className="mb-3">
-                                    <p className="text-xs text-text-tertiary uppercase tracking-wide mb-1">Lunch Policy</p>
+                                    <p className="text-xs text-text-tertiary tracking-wide mb-1">Lunch Policy</p>
                                     <p className="text-sm text-gray-200">{worker.lender_lunch_policy}</p>
                                 </div>
                             )}
                             {/* Insurance Compliance */}
                             {worker.lender_insurances && Array.isArray(worker.lender_insurances) && worker.lender_insurances.length > 0 && (
                                 <div className="mt-4 border-t border-gray-700 pt-4">
-                                    <p className="text-xs text-text-tertiary uppercase tracking-wide mb-2">Insurance Compliance</p>
+                                    <p className="text-xs text-text-tertiary tracking-wide mb-2">Insurance Compliance</p>
                                     <div className="space-y-2">
                                         {worker.lender_insurances.map((ins: any, i: number) => (
                                             <div key={i} className="flex items-center justify-between">

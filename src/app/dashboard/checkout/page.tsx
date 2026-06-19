@@ -94,13 +94,13 @@ function LenderInsuranceReview({
                                                 </span>
                                             </div>
                                             {isSelfCertified ? (
-                                                <span className="text-[10px] font-bold uppercase tracking-wide bg-purple-100 text-purple-700 rounded px-2 py-0.5 shrink-0">Self-Attested</span>
+                                                <span className="text-[10px] font-bold tracking-wide bg-purple-100 text-purple-700 rounded px-2 py-0.5 shrink-0">Self-Attested</span>
                                             ) : expired ? (
-                                                <span className="text-[10px] font-bold uppercase tracking-wide bg-red-100 text-red-700 rounded px-2 py-0.5 shrink-0">Expired</span>
+                                                <span className="text-[10px] font-bold tracking-wide bg-red-100 text-red-700 rounded px-2 py-0.5 shrink-0">Expired</span>
                                             ) : expiringSoon ? (
-                                                <span className="text-[10px] font-bold uppercase tracking-wide bg-yellow-100 text-yellow-700 rounded px-2 py-0.5 shrink-0">Expiring Soon</span>
+                                                <span className="text-[10px] font-bold tracking-wide bg-yellow-100 text-yellow-700 rounded px-2 py-0.5 shrink-0">Expiring Soon</span>
                                             ) : (
-                                                <span className="text-[10px] font-bold uppercase tracking-wide bg-green-100 text-green-700 rounded px-2 py-0.5 shrink-0">Active</span>
+                                                <span className="text-[10px] font-bold tracking-wide bg-green-100 text-green-700 rounded px-2 py-0.5 shrink-0">Active</span>
                                             )}
                                         </div>
 
@@ -498,7 +498,7 @@ function CheckoutContent() {
                                         </p>
                                     </div>
                                     <div className="ml-auto">
-                                        <span className="text-[10px] font-bold uppercase tracking-wider bg-primary text-primary-foreground px-2 py-1 rounded">Auto-Assigned</span>
+                                        <span className="text-[10px] font-bold tracking-wider bg-primary text-primary-foreground px-2 py-1 rounded">Auto-Assigned</span>
                                     </div>
                                 </div>
                             </div>
@@ -569,14 +569,14 @@ function CheckoutContent() {
                                                         </p>
                                                     </div>
                                                 </div>
-                                                <span className="text-[10px] font-bold uppercase tracking-wide bg-green-100 text-green-700 px-2 py-0.5 rounded">Company Revealed</span>
+                                                <span className="text-[10px] font-bold tracking-wide bg-green-100 text-green-700 px-2 py-0.5 rounded">Company Revealed</span>
                                             </div>
                                             <div className="p-4">
                                                 {certs.length === 0 ? (
                                                     <p className="text-sm text-text-tertiary">No certifications on file.</p>
                                                 ) : (
                                                     <div className="space-y-2">
-                                                        <p className="text-xs font-semibold text-text-secondary uppercase tracking-wide">Certifications</p>
+                                                        <p className="text-xs font-semibold text-text-secondary tracking-wide">Certifications</p>
                                                         {certs.map((cert: any, idx: number) => (
                                                             <div key={idx} className="flex items-center justify-between py-1.5 border-b border-gray-50 last:border-0">
                                                                 <div className="flex items-center gap-2">

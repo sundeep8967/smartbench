@@ -200,7 +200,7 @@ export function UserManagement() {
             </div>
             <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm whitespace-nowrap">
-                    <thead className="bg-table-header/50 border-b border-card-border text-xs uppercase font-semibold text-text-secondary">
+                    <thead className="bg-table-header/50 border-b border-card-border text-xs font-semibold text-text-secondary">
                         <tr>
                             <th className="px-6 py-3">User</th>
                             <th className="px-6 py-3">Company</th>

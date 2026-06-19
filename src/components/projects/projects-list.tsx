@@ -453,7 +453,7 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                 <div className="bg-white rounded-lg border shadow-sm overflow-hidden relative">
                     <div className="overflow-x-auto">
                         <table className="w-full text-sm">
-                            <thead className="bg-table-header border-b border-table-border text-xs uppercase font-semibold text-text-secondary">
+                            <thead className="bg-table-header border-b border-table-border text-xs font-semibold text-text-secondary">
                                 <tr>
                                     <th className="px-dynamic py-3 w-10 text-center">
                                         {filteredProjects.length > 0 && (

@@ -210,7 +210,7 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                                     <p className="text-xs text-primary mt-1 max-w-[280px] mx-auto">Upload your policies below. All lender companies must have active General Liability and Workers' Comp.</p>
 
                                     <div className="mt-4 pt-4 border-t border-primary/20/50">
-                                        <p className="text-[10px] uppercase tracking-wider font-bold text-blue-400 mb-2">Don't have insurance?</p>
+                                        <p className="text-[10px] tracking-wider font-bold text-blue-400 mb-2">Don't have insurance?</p>
                                         <Button
                                             variant="outline"
                                             size="sm"

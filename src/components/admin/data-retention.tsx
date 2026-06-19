@@ -79,7 +79,7 @@ export function DataRetention() {
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
                 <Card className="bg-blue-50/50 border-primary/20 shadow-sm">
                     <CardHeader className="pb-2">
-                        <CardDescription className="text-[10px] font-bold uppercase tracking-wider text-primary flex items-center gap-1.5"><Database className="h-3 w-3" /> Bookings & TXNs</CardDescription>
+                        <CardDescription className="text-[10px] font-bold tracking-wider text-primary flex items-center gap-1.5"><Database className="h-3 w-3" /> Bookings & TXNs</CardDescription>
                         <CardTitle className="text-xl text-primary">7 Years</CardTitle>
                     </CardHeader>
                     <CardContent>
@@ -89,7 +89,7 @@ export function DataRetention() {
 
                 <Card className="bg-emerald-50/50 border-emerald-100 shadow-sm">
                     <CardHeader className="pb-2">
-                        <CardDescription className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 flex items-center gap-1.5"><Shield className="h-3 w-3" /> Insurance Vault</CardDescription>
+                        <CardDescription className="text-[10px] font-bold tracking-wider text-emerald-800 flex items-center gap-1.5"><Shield className="h-3 w-3" /> Insurance Vault</CardDescription>
                         <CardTitle className="text-xl text-emerald-900">1 Year</CardTitle>
                     </CardHeader>
                     <CardContent>
@@ -99,7 +99,7 @@ export function DataRetention() {
 
                 <Card className="bg-gray-50/80 border-card-border shadow-sm">
                     <CardHeader className="pb-2">
-                        <CardDescription className="text-[10px] font-bold uppercase tracking-wider text-text-tertiary flex items-center gap-1.5"><History className="h-3 w-3" /> Audit Trail</CardDescription>
+                        <CardDescription className="text-[10px] font-bold tracking-wider text-text-tertiary flex items-center gap-1.5"><History className="h-3 w-3" /> Audit Trail</CardDescription>
                         <CardTitle className="text-xl text-gray-800">7 Years</CardTitle>
                     </CardHeader>
                     <CardContent>
@@ -109,7 +109,7 @@ export function DataRetention() {
 
                 <Card className="bg-gray-50/80 border-card-border shadow-sm">
                     <CardHeader className="pb-2">
-                        <CardDescription className="text-[10px] font-bold uppercase tracking-wider text-text-tertiary flex items-center gap-1.5"><Clock className="h-3 w-3" /> Communications</CardDescription>
+                        <CardDescription className="text-[10px] font-bold tracking-wider text-text-tertiary flex items-center gap-1.5"><Clock className="h-3 w-3" /> Communications</CardDescription>
                         <CardTitle className="text-xl text-gray-800">2 Years</CardTitle>
                     </CardHeader>
                     <CardContent>
@@ -130,7 +130,7 @@ export function DataRetention() {
                 </div>
                 <CardContent className="p-0">
                     <table className="w-full text-sm text-left">
-                        <thead className="bg-table-header/50 text-xs text-text-secondary uppercase border-b border-card-border">
+                        <thead className="bg-table-header/50 text-xs text-text-secondary border-b border-card-border">
                             <tr>
                                 <th className="px-6 py-3 font-semibold">Data Category</th>
                                 <th className="px-6 py-3 font-semibold">Total Records</th>

@@ -165,7 +165,7 @@ export function TradesManagement() {
                                 if (tradeRoles.length === 0) return null;
                                 return (
                                     <div key={t.id}>
-                                        <p className="text-xs font-bold text-text-tertiary uppercase tracking-wider mb-2">{t.name}</p>
+                                        <p className="text-xs font-bold text-text-tertiary tracking-wider mb-2">{t.name}</p>
                                         <div className="divide-y divide-table-border rounded-lg border border-card-border overflow-hidden">
                                             {tradeRoles.map((r: any) => (
                                                 <div key={r.id} className="flex items-center justify-between px-4 py-3 bg-white hover:bg-gray-50">

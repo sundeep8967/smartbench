@@ -161,7 +161,7 @@ export default function GodModePage() {
                         <div className="h-8 w-8 bg-red-600 rounded-lg flex items-center justify-center">
                             <ShieldAlert size={16} className="text-white" />
                         </div>
-                        <span className="text-xs font-black text-red-600 uppercase tracking-widest">God Mode</span>
+                        <span className="text-xs font-black text-red-600 tracking-widest">God Mode</span>
                     </div>
                     <h1 className="text-3xl font-extrabold text-gray-900 tracking-tight">User Impersonation</h1>
                     <p className="text-text-secondary mt-1 text-sm">

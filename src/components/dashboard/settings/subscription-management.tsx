@@ -148,14 +148,14 @@ export function SubscriptionManagement() {
                         <div className="space-y-4">
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="p-4 bg-green-50 rounded-lg border border-green-100">
-                                    <p className="text-xs text-green-600 font-medium uppercase mb-1">Plan</p>
+                                    <p className="text-xs text-green-600 font-medium mb-1">Plan</p>
                                     <p className="font-bold text-gray-900 capitalize">{subData?.plan || 'Active'}</p>
                                     <p className="text-xs text-text-secondary mt-1">
                                         {subData?.plan === 'monthly' ? '$30 / month' : subData?.plan === 'annual' ? '$300 / year' : '—'}
                                     </p>
                                 </div>
                                 <div className="p-4 bg-gray-50 rounded-lg border border-card-border">
-                                    <p className="text-xs text-text-secondary font-medium uppercase mb-1">Next Renewal</p>
+                                    <p className="text-xs text-text-secondary font-medium mb-1">Next Renewal</p>
                                     <p className="font-bold text-gray-900">{expiresDateStr}</p>
                                     <p className="text-xs text-text-secondary mt-1">Auto-renews via Stripe</p>
                                 </div>

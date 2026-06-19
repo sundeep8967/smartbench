@@ -58,12 +58,12 @@ export default function EvidenceViewPage() {
                     <div>
                         <div className="flex items-center gap-2 mb-1">
                             <Scale className="h-4 w-4 text-red-600" />
-                            <span className="text-xs font-bold uppercase tracking-wider text-red-600">Super Admin Evidence View</span>
+                            <span className="text-xs font-bold tracking-wider text-red-600">Super Admin Evidence View</span>
                         </div>
                         <h1 className="text-2xl font-extrabold text-gray-900 tracking-tight">Dispute Resolution</h1>
                     </div>
                 </div>
-                <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200 uppercase font-bold text-xs py-1 px-3">
+                <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200 font-bold text-xs py-1 px-3">
                     {evidence.timeEntry.status}
                 </Badge>
             </div>
@@ -72,7 +72,7 @@ export default function EvidenceViewPage() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <Card className="shadow-sm border-gray-100">
                     <CardHeader className="pb-2">
-                        <CardDescription className="text-xs font-bold uppercase tracking-wider text-text-tertiary">Worker & Lender</CardDescription>
+                        <CardDescription className="text-xs font-bold tracking-wider text-text-tertiary">Worker & Lender</CardDescription>
                         <CardTitle className="text-lg">{evidence.parties.workerName}</CardTitle>
                     </CardHeader>
                     <CardContent>
@@ -83,7 +83,7 @@ export default function EvidenceViewPage() {
 
                 <Card className="shadow-sm border-gray-100">
                     <CardHeader className="pb-2">
-                        <CardDescription className="text-xs font-bold uppercase tracking-wider text-text-tertiary">Booking & Borrower</CardDescription>
+                        <CardDescription className="text-xs font-bold tracking-wider text-text-tertiary">Booking & Borrower</CardDescription>
                         <CardTitle className="text-lg">{evidence.parties.borrowerCompanyName}</CardTitle>
                     </CardHeader>
                     <CardContent>
@@ -94,7 +94,7 @@ export default function EvidenceViewPage() {
 
                 <Card className="shadow-sm border-gray-100 bg-red-50 border-red-100">
                     <CardHeader className="pb-2">
-                        <CardDescription className="text-xs font-bold uppercase tracking-wider text-red-400">Time Entry ID</CardDescription>
+                        <CardDescription className="text-xs font-bold tracking-wider text-red-400">Time Entry ID</CardDescription>
                         <CardTitle className="text-lg font-mono text-red-900">{evidence.timeEntry.id.slice(0, 8).toUpperCase()}</CardTitle>
                     </CardHeader>
                     <CardContent>
@@ -115,7 +115,7 @@ export default function EvidenceViewPage() {
                         </div>
                         <CardContent className="p-0">
                             <table className="w-full text-sm text-left">
-                                <thead className="bg-table-header/50 text-xs text-text-secondary uppercase">
+                                <thead className="bg-table-header/50 text-xs text-text-secondary">
                                     <tr>
                                         <th className="px-4 py-2 font-semibold">Event</th>
                                         <th className="px-4 py-2 font-semibold border-l">Machine Time</th>
@@ -162,16 +162,16 @@ export default function EvidenceViewPage() {
                         </div>
                         <CardContent className="p-4 space-y-4">
                             <div>
-                                <h4 className="text-xs font-bold uppercase text-text-tertiary mb-2 flex items-center gap-1"><MapPin className="h-3 w-3" /> Location Telemetry</h4>
+                                <h4 className="text-xs font-bold text-text-tertiary mb-2 flex items-center gap-1"><MapPin className="h-3 w-3" /> Location Telemetry</h4>
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="bg-gray-50 p-3 rounded-lg border border-gray-100">
-                                        <p className="text-[10px] text-text-secondary uppercase font-bold mb-1">Clock In GPS</p>
+                                        <p className="text-[10px] text-text-secondary font-bold mb-1">Clock In GPS</p>
                                         {evidence.timeEntry.gpsClockIn ? (
                                             <p className="font-mono text-xs text-purple-700">{evidence.timeEntry.gpsClockIn.lat.toFixed(5)}, {evidence.timeEntry.gpsClockIn.lng.toFixed(5)}<br />(±{Math.round(evidence.timeEntry.gpsClockIn.accuracy)}m)</p>
                                         ) : <p className="text-xs text-text-tertiary italic">No telemetry</p>}
                                     </div>
                                     <div className="bg-gray-50 p-3 rounded-lg border border-gray-100">
-                                        <p className="text-[10px] text-text-secondary uppercase font-bold mb-1">Clock Out GPS</p>
+                                        <p className="text-[10px] text-text-secondary font-bold mb-1">Clock Out GPS</p>
                                         {evidence.timeEntry.gpsClockOut ? (
                                             <p className="font-mono text-xs text-purple-700">{evidence.timeEntry.gpsClockOut.lat.toFixed(5)}, {evidence.timeEntry.gpsClockOut.lng.toFixed(5)}<br />(±{Math.round(evidence.timeEntry.gpsClockOut.accuracy)}m)</p>
                                         ) : <p className="text-xs text-text-tertiary italic">No telemetry</p>}
@@ -180,7 +180,7 @@ export default function EvidenceViewPage() {
                             </div>
 
                             <div>
-                                <h4 className="text-xs font-bold uppercase text-text-tertiary mb-2 flex items-center gap-1 mt-4"><Camera className="h-3 w-3" /> Site Photos</h4>
+                                <h4 className="text-xs font-bold text-text-tertiary mb-2 flex items-center gap-1 mt-4"><Camera className="h-3 w-3" /> Site Photos</h4>
                                 <div className="grid grid-cols-2 gap-4">
                                     {evidence.timeEntry.photoClockIn ? (
                                         <img src={evidence.timeEntry.photoClockIn} alt="In" className="w-full h-24 object-cover rounded-md border" />
@@ -214,14 +214,14 @@ export default function EvidenceViewPage() {
                                     evidence.chatTranscript.map((msg: any) => (
                                         <div key={msg.id} className={`flex flex-col ${msg.isSystem ? 'items-center' : 'items-start'}`}>
                                             {msg.isSystem ? (
-                                                <div className="bg-gray-100 text-text-tertiary text-[10px] uppercase font-bold px-3 py-1 rounded-full my-2 flex items-center gap-1.5 border border-card-border">
+                                                <div className="bg-gray-100 text-text-tertiary text-[10px] font-bold px-3 py-1 rounded-full my-2 flex items-center gap-1.5 border border-card-border">
                                                     <Clock size={10} />
                                                     {msg.message}
                                                     <span className="text-text-tertiary font-normal normal-case ml-1">{fmtDateTime(msg.timestamp)}</span>
                                                 </div>
                                             ) : (
                                                 <div className="bg-white border text-sm text-gray-800 p-3 rounded-xl shadow-sm max-w-[85%]">
-                                                    <p className="text-[10px] text-text-secondary font-bold mb-1 uppercase tracking-wider flex justify-between gap-4">
+                                                    <p className="text-[10px] text-text-secondary font-bold mb-1 tracking-wider flex justify-between gap-4">
                                                         <span>{msg.sender}</span>
                                                         <span className="font-normal">{fmtTime(msg.timestamp)}</span>
                                                     </p>

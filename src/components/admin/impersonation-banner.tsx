@@ -60,8 +60,8 @@ export function ImpersonationBanner() {
                     <Eye className="h-4 w-4 text-white" />
                 </div>
                 <div>
-                    <h3 className="font-bold text-sm tracking-wide">GOD MODE <span className="text-red-200 mx-1">—</span> Viewing as {targetName || "User"}</h3>
-                    <p className="text-[10px] text-red-100 uppercase tracking-widest font-semibold">READ-ONLY. ANY ACTIONS TAKEN WILL BE BLOCKED BY THE SERVER.</p>
+                    <h3 className="font-bold text-sm tracking-wide">God Mode <span className="text-red-200 mx-1">—</span> Viewing as {targetName || "User"}</h3>
+                    <p className="text-[10px] text-red-100 tracking-widest font-semibold">Read-Only. Any Actions Taken Will Be Blocked By The Server.</p>
                 </div>
             </div>
             <Button

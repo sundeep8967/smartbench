@@ -215,7 +215,7 @@ export default function NotificationsPage() {
                         if (groupNotifications.length === 0) return null;
                         return (
                             <div key={groupName} className="space-y-4">
-                                <h4 className="text-xs font-bold uppercase tracking-wider text-text-tertiary ml-2">{groupName}</h4>
+                                <h4 className="text-xs font-bold tracking-wider text-text-tertiary ml-2">{groupName}</h4>
                                 <div className="space-y-3">
                                     {groupNotifications.map((notification) => (
                                         <Card

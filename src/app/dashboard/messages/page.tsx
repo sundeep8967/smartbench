@@ -227,7 +227,7 @@ export default function MessagesPage() {
                 {/* Conversation list */}
                 <div className={`w-full lg:w-[300px] flex-col border-r border-gray-100 shrink-0 ${showList ? "flex" : "hidden"} lg:flex`}>
                     <div className="px-4 py-3 border-b border-card-border">
-                        <p className="text-xs font-semibold text-text-tertiary uppercase tracking-wider">Conversations</p>
+                        <p className="text-xs font-semibold text-text-tertiary tracking-wider">Conversations</p>
                     </div>
                     <div className="flex-1 overflow-y-auto">
                         {loading ? (

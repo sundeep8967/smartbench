@@ -238,7 +238,7 @@ export default function SuperAdminPage() {
                         <CardContent className="p-6">
                             <div className="flex items-center justify-between">
                                 <div>
-                                    <p className="text-blue-200 text-xs font-bold uppercase tracking-wider mb-1">System Health</p>
+                                    <p className="text-blue-200 text-xs font-bold tracking-wider mb-1">System Health</p>
                                     <div className="flex items-center gap-2">
                                         <div className="h-2 w-2 bg-green-400 rounded-full animate-pulse" />
                                         <span className="font-bold text-lg">All Systems Operational</span>

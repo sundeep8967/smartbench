@@ -473,13 +473,13 @@ export default function WorkerProfilePage() {
                     <div className="flex-1 space-y-4">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div className="space-y-1.5">
-                                <Label className="text-xs text-text-secondary uppercase tracking-wide">First Name</Label>
+                                <Label className="text-xs text-text-secondary tracking-wide">First Name</Label>
                                 <Input value={formData.firstName}
                                     onChange={e => setFormData(p => ({ ...p, firstName: e.target.value }))}
                                     className="bg-white" />
                             </div>
                             <div className="space-y-1.5">
-                                <Label className="text-xs text-text-secondary uppercase tracking-wide">Last Name</Label>
+                                <Label className="text-xs text-text-secondary tracking-wide">Last Name</Label>
                                 <Input value={formData.lastName}
                                     onChange={e => setFormData(p => ({ ...p, lastName: e.target.value }))}
                                     className="bg-white" />
@@ -487,13 +487,13 @@ export default function WorkerProfilePage() {
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div className="space-y-1.5">
-                                <Label className="text-xs text-text-secondary uppercase tracking-wide">Home Zip Code</Label>
+                                <Label className="text-xs text-text-secondary tracking-wide">Home Zip Code</Label>
                                 <Input value={formData.home_zip_code}
                                     onChange={e => setFormData(p => ({ ...p, home_zip_code: e.target.value }))}
                                     placeholder="e.g. 55401" className="bg-white" />
                             </div>
                             <div className="space-y-1.5">
-                                <Label className="text-xs text-text-secondary uppercase tracking-wide">Max Travel Distance</Label>
+                                <Label className="text-xs text-text-secondary tracking-wide">Max Travel Distance</Label>
                                 <div className="flex items-center gap-2">
                                     <Input type="number" min={1} max={250}
                                         value={formData.max_travel_distance_miles}
@@ -505,7 +505,7 @@ export default function WorkerProfilePage() {
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div className="space-y-1.5">
-                                <Label className="text-xs text-text-secondary uppercase tracking-wide">Earliest Start Time</Label>
+                                <Label className="text-xs text-text-secondary tracking-wide">Earliest Start Time</Label>
                                 <Select value={formData.earliest_start_time}
                                     onValueChange={v => setFormData(p => ({ ...p, earliest_start_time: v }))}>
                                     <SelectTrigger className="bg-white">
@@ -521,7 +521,7 @@ export default function WorkerProfilePage() {
                                 </Select>
                             </div>
                             <div className="space-y-1.5">
-                                <Label className="text-xs text-text-secondary uppercase tracking-wide">Latest End Time</Label>
+                                <Label className="text-xs text-text-secondary tracking-wide">Latest End Time</Label>
                                 <Select value={formData.latest_end_time}
                                     onValueChange={v => setFormData(p => ({ ...p, latest_end_time: v }))}>
                                     <SelectTrigger className="bg-white">
@@ -549,12 +549,12 @@ export default function WorkerProfilePage() {
                     <div className="flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-6">
                         <div className="flex items-center gap-1.5 mt-1">
                             <Shield size={14} className="text-primary" />
-                            <span className="text-xs font-bold text-primary uppercase tracking-wider">Admin-Only Controls</span>
+                            <span className="text-xs font-bold text-primary tracking-wider">Admin-Only Controls</span>
                         </div>
                     </div>
 
                     <div className="space-y-2 max-w-[240px]">
-                        <Label className="text-[11px] text-text-secondary font-semibold uppercase tracking-wider">Hourly Rate</Label>
+                        <Label className="text-[11px] text-text-secondary font-semibold tracking-wider">Hourly Rate</Label>
                         <div className="relative">
                             <span className="absolute left-3 top-2.5 text-primary text-sm font-bold">$</span>
                             <Input
@@ -583,7 +583,7 @@ export default function WorkerProfilePage() {
                             placeholder="42"
                             className="text-3xl font-black text-primary text-center border-none p-0 h-auto w-full focus-visible:ring-0 shadow-none bg-transparent"
                         />
-                        <span className="text-[9px] font-bold text-text-secondary uppercase tracking-wider mt-2 text-center">Shifts Worked</span>
+                        <span className="text-[9px] font-bold text-text-secondary tracking-wider mt-2 text-center">Shifts Worked</span>
                     </div>
 
                     <div className="flex flex-col items-center justify-center p-4 bg-white rounded-xl shadow-sm border border-gray-100">
@@ -597,7 +597,7 @@ export default function WorkerProfilePage() {
                             />
                             <span className="text-xl font-black text-[#107c41] absolute right-[10%] top-1">%</span>
                         </div>
-                        <span className="text-[9px] font-bold text-text-secondary uppercase tracking-wider mt-2 text-center">On-Time Rating</span>
+                        <span className="text-[9px] font-bold text-text-secondary tracking-wider mt-2 text-center">On-Time Rating</span>
                     </div>
 
                     <div className="flex flex-col items-center justify-center p-4 bg-white rounded-xl shadow-sm border border-gray-100">
@@ -611,14 +611,14 @@ export default function WorkerProfilePage() {
                             />
                             <Star className="w-5 h-5 shrink-0 text-primary fill-blue-900 pb-1" />
                         </div>
-                        <span className="text-[9px] font-bold text-text-secondary uppercase tracking-wider mt-2 text-center">User Rating</span>
+                        <span className="text-[9px] font-bold text-text-secondary tracking-wider mt-2 text-center">User Rating</span>
                     </div>
                 </div>
             </div>
 
             {/* ── SECTION 3: Roles ── */}
             <div className="space-y-4">
-                <h2 className="text-[13px] font-bold text-gray-900 uppercase tracking-wide">PRIMARY ROLE</h2>
+                <h2 className="text-[13px] font-bold text-gray-900 tracking-wide">PRIMARY ROLE</h2>
                 <Card className="p-6 border-card-border shadow-sm bg-white relative">
                     <RoleEditor
                         role={primaryRole || { trade_id: "", role_id: "", years_of_experience: 0, specialty_ids: [] }}
@@ -633,7 +633,7 @@ export default function WorkerProfilePage() {
                 </Card>
 
                 {/* Secondary Roles */}
-                <h2 className="text-[13px] font-bold text-gray-900 uppercase tracking-wide mt-8">SECONDARY ROLES</h2>
+                <h2 className="text-[13px] font-bold text-gray-900 tracking-wide mt-8">SECONDARY ROLES</h2>
                 <div className="space-y-3">
                     {secondaryRoles.map((role, idx) => {
                         return (
@@ -677,7 +677,7 @@ export default function WorkerProfilePage() {
 
             {/* ── SECTION 4: Certifications ── */}
             <div className="space-y-4 pt-4">
-                <h2 className="text-[13px] font-bold text-gray-900 uppercase tracking-wide">Certifications</h2>
+                <h2 className="text-[13px] font-bold text-gray-900 tracking-wide">Certifications</h2>
                 <div className="space-y-3">
                     {certifications.filter(c => !c.isNew).map((cert, idx) => (
                         <Card key={cert.id} className="p-4 border-card-border shadow-sm bg-white">
