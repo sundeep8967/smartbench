@@ -124,8 +124,8 @@ export default function FinancialsPage() {
     if (loading) {
         return (
             <div className="flex items-center justify-center py-16">
-                <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
-                <span className="ml-3 text-gray-500">Loading financials...</span>
+                <Loader2 className="h-8 w-8 animate-spin text-text-tertiary" />
+                <span className="ml-3 text-text-secondary">Loading financials...</span>
             </div>
         );
     }
@@ -196,11 +196,11 @@ export default function FinancialsPage() {
                     <CardContent className="p-6">
                         <div className="flex items-center justify-between">
                             <div>
-                                <p className="text-sm font-medium text-gray-500">Money In (Lending)</p>
+                                <p className="text-sm font-medium text-text-secondary">Money In (Lending)</p>
                                 <div className="flex items-baseline space-x-3 mt-2">
                                     <span className="text-3xl font-bold text-gray-900">{formatCurrency(moneyIn)}</span>
                                 </div>
-                                <p className="text-xs text-gray-400 mt-1">from confirmed bookings</p>
+                                <p className="text-xs text-text-tertiary mt-1">from confirmed bookings</p>
                             </div>
                             <div className="h-12 w-12 bg-green-50 text-green-600 rounded-full flex items-center justify-center">
                                 <ArrowUpRight size={24} />
@@ -213,13 +213,13 @@ export default function FinancialsPage() {
                     <CardContent className="p-6">
                         <div className="flex items-center justify-between">
                             <div>
-                                <p className="text-sm font-medium text-gray-500">Money Out (Labor Costs)</p>
+                                <p className="text-sm font-medium text-text-secondary">Money Out (Labor Costs)</p>
                                 <div className="flex items-baseline space-x-3 mt-2">
                                     <span className="text-3xl font-bold text-gray-900">{formatCurrency(moneyOut)}</span>
                                 </div>
-                                <p className="text-xs text-gray-400 mt-1">from confirmed bookings</p>
+                                <p className="text-xs text-text-tertiary mt-1">from confirmed bookings</p>
                             </div>
-                            <div className="h-12 w-12 bg-gray-100 text-gray-400 rounded-full flex items-center justify-center">
+                            <div className="h-12 w-12 bg-gray-100 text-text-tertiary rounded-full flex items-center justify-center">
                                 <ArrowRight size={24} />
                             </div>
                         </div>
@@ -252,10 +252,10 @@ export default function FinancialsPage() {
                     <h2 className="text-lg font-bold text-gray-900">Recent Transactions</h2>
                 </div>
 
-                <Card className="shadow-sm border border-gray-200 overflow-hidden rounded-lg">
+                <Card className="shadow-sm border border-card-border overflow-hidden rounded-lg">
                     <div className="overflow-x-auto">
                         <table className="w-full text-sm text-left">
-                            <thead className="bg-gray-50 text-gray-500 uppercase text-xs font-bold border-b border-gray-200">
+                            <thead className="bg-table-header text-text-secondary uppercase text-xs font-bold border-b border-card-border">
                                 <tr>
                                     <th className="px-6 py-4 font-bold tracking-wider">Date</th>
                                     <th className="px-6 py-4 font-bold tracking-wider">Description</th>
@@ -264,27 +264,27 @@ export default function FinancialsPage() {
                                     <th className="px-6 py-4 font-bold tracking-wider text-center">Status</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-gray-300 bg-white">
+                            <tbody className="divide-y divide-table-border bg-white">
                                 {transactions.length === 0 ? (
                                     <tr>
-                                        <td colSpan={5} className="px-6 py-12 text-center text-gray-400">
+                                        <td colSpan={5} className="px-6 py-12 text-center text-text-tertiary">
                                             No transactions yet. Financial data will appear once bookings are confirmed.
                                         </td>
                                     </tr>
                                 ) : (
                                     transactions.map((tx) => (
                                         <tr key={tx.id} className="hover:bg-gray-50 transition-colors">
-                                            <td className="px-6 py-4 text-gray-500 font-medium">
+                                            <td className="px-6 py-4 text-text-secondary font-medium">
                                                 {new Date(tx.date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
                                             </td>
                                             <td className="px-6 py-4">
                                                 <div>
                                                     <p className="font-bold text-gray-900">{tx.description}</p>
-                                                    <p className="text-xs text-gray-500 mt-0.5">{tx.subtext}</p>
+                                                    <p className="text-xs text-text-secondary mt-0.5">{tx.subtext}</p>
                                                 </div>
                                             </td>
                                             <td className="px-6 py-4">
-                                                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold ${tx.type === "Incoming" ? "bg-primary/5 text-primary" : "bg-gray-100 text-gray-600"}`}>
+                                                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold ${tx.type === "Incoming" ? "bg-primary/5 text-primary" : "bg-gray-100 text-text-tertiary"}`}>
                                                     {tx.type}
                                                 </span>
                                             </td>
@@ -297,7 +297,7 @@ export default function FinancialsPage() {
                                                         tx.status === "Active" || tx.status === "Confirmed" ? "bg-primary/50" :
                                                             "bg-yellow-400"
                                                         }`} />
-                                                    <span className="font-medium text-gray-700">{tx.status}</span>
+                                                    <span className="font-medium text-text-secondary">{tx.status}</span>
                                                 </div>
                                             </td>
                                         </tr>
@@ -307,7 +307,7 @@ export default function FinancialsPage() {
                         </table>
                     </div>
                     <div className="bg-white px-6 py-4 border-t border-gray-100 flex items-center justify-between">
-                        <p className="text-xs text-gray-500 font-medium">
+                        <p className="text-xs text-text-secondary font-medium">
                             {transactions.length === 0 ? "No transactions" : `Showing ${transactions.length} transactions`}
                         </p>
                     </div>

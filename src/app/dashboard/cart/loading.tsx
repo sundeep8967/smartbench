@@ -13,7 +13,7 @@ export default function CartLoading() {
             <div className="space-y-6">
                 {[1, 2].map((i) => (
                     <Card key={i} className="overflow-hidden">
-                        <CardHeader className="bg-gray-50/50 border-b border-gray-200 pb-4">
+                        <CardHeader className="bg-gray-50/50 border-b border-card-border pb-4">
                             <div className="flex justify-between items-start">
                                 <div className="flex gap-4">
                                     <Skeleton className="h-12 w-12 rounded-full border border-white shadow-sm" />

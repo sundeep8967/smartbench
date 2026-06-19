@@ -62,7 +62,7 @@ export default function InsuranceLoading() {
                     </Card>
 
                     {/* Status Summary */}
-                    <Card className="border-l-4 border-gray-200">
+                    <Card className="border-l-4 border-card-border">
                         <CardHeader>
                             <Skeleton className="h-6 w-40 mb-2" />
                             <Skeleton className="h-4 w-full" />

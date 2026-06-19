@@ -98,13 +98,13 @@ export function Header() {
   }, []);
 
   return (
-    <header className="min-h-[4rem] py-2 bg-white border-b border-gray-200 flex items-center justify-between px-dynamic sticky top-0 z-40">
+    <header className="min-h-[4rem] py-2 bg-white border-b border-card-border flex items-center justify-between px-dynamic sticky top-0 z-40">
       {/* Left: hamburger + breadcrumbs */}
       <div className="flex items-center gap-3 min-w-0">
         {/* Mobile hamburger */}
         <button
           onClick={toggle}
-          className="lg:hidden p-2 -ml-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-md transition-colors shrink-0"
+          className="lg:hidden p-2 -ml-2 text-text-tertiary hover:text-gray-900 hover:bg-gray-100 rounded-md transition-colors shrink-0"
           aria-label="Open menu"
         >
           <Menu size={22} />
@@ -115,7 +115,7 @@ export function Header() {
           {pathname.includes("/settings") ? (
             <>
               <h1 className="text-base md:text-lg font-bold text-gray-900 leading-none mb-1">Settings</h1>
-              <p className="text-[10px] md:text-xs text-gray-500 leading-none hidden sm:block">Manage company profile, insurance requirements, and billing details.</p>
+              <p className="text-[10px] md:text-xs text-text-secondary leading-none hidden sm:block">Manage company profile, insurance requirements, and billing details.</p>
             </>
           ) : (
             <div className="flex items-center text-sm min-w-0">
@@ -127,20 +127,20 @@ export function Header() {
               </span>
               {pathname.match(/^\/dashboard\/projects\/[a-zA-Z0-9-]+$/) && (
                 <>
-                  <ChevronRight className="h-4 w-4 mx-1 text-gray-400 shrink-0" />
-                  <span className="text-gray-600 font-medium truncate">Details</span>
+                  <ChevronRight className="h-4 w-4 mx-1 text-text-tertiary shrink-0" />
+                  <span className="text-text-tertiary font-medium truncate">Details</span>
                 </>
               )}
               {pathname.match(/^\/dashboard\/employee\/[a-zA-Z0-9-]+$/) && (
                 <>
-                  <ChevronRight className="h-4 w-4 mx-1 text-gray-400 shrink-0" />
-                  <span className="text-gray-600 font-medium truncate">Profile</span>
+                  <ChevronRight className="h-4 w-4 mx-1 text-text-tertiary shrink-0" />
+                  <span className="text-text-tertiary font-medium truncate">Profile</span>
                 </>
               )}
               {pathname.match(/^\/dashboard\/marketplace\/worker\/[a-zA-Z0-9-]+$/) && (
                 <>
-                  <ChevronRight className="h-4 w-4 mx-1 text-gray-400 shrink-0" />
-                  <span className="text-gray-600 font-medium truncate block">{workerName}</span>
+                  <ChevronRight className="h-4 w-4 mx-1 text-text-tertiary shrink-0" />
+                  <span className="text-text-tertiary font-medium truncate block">{workerName}</span>
                 </>
               )}
             </div>
@@ -154,27 +154,27 @@ export function Header() {
         {pathname === "/dashboard" && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className="flex items-center text-gray-700 h-9 px-3 border-gray-200 hover:bg-gray-50 gap-1.5 font-medium text-xs sm:text-sm">
+              <Button variant="outline" size="sm" className="flex items-center text-text-secondary h-9 px-3 border-card-border hover:bg-gray-50 gap-1.5 font-medium text-xs sm:text-sm">
                 <span>Quick Actions</span>
-                <ChevronDown size={14} className="text-gray-500" />
+                <ChevronDown size={14} className="text-text-secondary" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48 bg-white border border-gray-200 rounded-lg shadow-lg py-1">
+            <DropdownMenuContent align="end" className="w-48 bg-white border border-card-border rounded-lg shadow-lg py-1">
               <DropdownMenuItem asChild>
-                <Link href="/dashboard/marketplace" className="flex items-center w-full px-3 py-2 text-xs sm:text-sm text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer">
-                  <Search size={14} className="mr-2 text-gray-500" />
+                <Link href="/dashboard/marketplace" className="flex items-center w-full px-3 py-2 text-xs sm:text-sm text-text-secondary hover:bg-gray-100 transition-colors cursor-pointer">
+                  <Search size={14} className="mr-2 text-text-secondary" />
                   <span>Search Employees</span>
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
-                <Link href="/dashboard/projects" className="flex items-center w-full px-3 py-2 text-xs sm:text-sm text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer">
-                  <Plus size={14} className="mr-2 text-gray-500" />
+                <Link href="/dashboard/projects" className="flex items-center w-full px-3 py-2 text-xs sm:text-sm text-text-secondary hover:bg-gray-100 transition-colors cursor-pointer">
+                  <Plus size={14} className="mr-2 text-text-secondary" />
                   <span>Create Project</span>
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
-                <Link href="/dashboard/employees" className="flex items-center w-full px-3 py-2 text-xs sm:text-sm text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer">
-                  <UserPlus size={14} className="mr-2 text-gray-500" />
+                <Link href="/dashboard/employees" className="flex items-center w-full px-3 py-2 text-xs sm:text-sm text-text-secondary hover:bg-gray-100 transition-colors cursor-pointer">
+                  <UserPlus size={14} className="mr-2 text-text-secondary" />
                   <span>Add Employee</span>
                 </Link>
               </DropdownMenuItem>
@@ -201,7 +201,7 @@ export function Header() {
             <Button
               variant="outline"
               size="sm"
-              className="hidden md:flex items-center text-gray-700 h-9 px-3"
+              className="hidden md:flex items-center text-text-secondary h-9 px-3"
               onClick={() => {
                 if (typeof window !== 'undefined') {
                   window.dispatchEvent(new Event('triggerEmployeeProfileCancel'));
@@ -216,7 +216,7 @@ export function Header() {
               className={`flex items-center shadow-sm h-9 px-4 lg:px-8 transition-all duration-200 ${
                 isEmployeeProfileDirty 
                   ? "bg-primary hover:bg-primary/90 text-primary-foreground" 
-                  : "bg-gray-200 text-gray-400 cursor-not-allowed"
+                  : "bg-gray-200 text-text-tertiary cursor-not-allowed"
               }`}
               onClick={() => {
                 if (typeof window !== 'undefined') {
@@ -239,13 +239,13 @@ export function Header() {
               <EditProjectDialog
                 project={projectData}
                 trigger={
-                  <Button variant="outline" size="sm" className="hidden md:flex items-center text-gray-700 h-9 px-3">
+                  <Button variant="outline" size="sm" className="hidden md:flex items-center text-text-secondary h-9 px-3">
                     <PenSquare size={16} className="mr-2" /> Edit
                   </Button>
                 }
               />
             ) : (
-              <Button variant="outline" size="sm" className="hidden md:flex items-center text-gray-700 h-9 px-3" disabled>
+              <Button variant="outline" size="sm" className="hidden md:flex items-center text-text-secondary h-9 px-3" disabled>
                 <PenSquare size={16} className="mr-2" /> Edit
               </Button>
             )}
@@ -265,7 +265,7 @@ export function Header() {
             <Button
               variant="outline"
               size="sm"
-              className="hidden md:flex items-center text-gray-700 h-9"
+              className="hidden md:flex items-center text-text-secondary h-9"
               onClick={() => {
                 if (typeof window !== 'undefined') {
                   window.dispatchEvent(new Event('triggerBookingsExport'));
@@ -287,7 +287,7 @@ export function Header() {
             <Button 
                 variant="outline" 
                 size="sm" 
-                className="hidden md:flex items-center text-gray-700 h-9 px-3"
+                className="hidden md:flex items-center text-text-secondary h-9 px-3"
                 onClick={() => {
                   if (typeof window !== 'undefined') {
                     window.dispatchEvent(new Event('triggerMarkAllRead'));
@@ -301,7 +301,7 @@ export function Header() {
           <Button
             variant="outline"
             size="sm"
-            className="hidden md:flex items-center text-gray-700 h-9 px-3"
+            className="hidden md:flex items-center text-text-secondary h-9 px-3"
             onClick={() => {
               if (typeof window !== 'undefined') {
                 window.dispatchEvent(new Event('triggerFinancialsExport'));

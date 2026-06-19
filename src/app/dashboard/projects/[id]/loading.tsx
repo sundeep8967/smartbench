@@ -48,7 +48,7 @@ export default function ProjectDetailLoading() {
 
                 <div className="space-y-6">
                     <Card className="overflow-hidden shadow-sm">
-                        <CardHeader className="px-3 pt-4 pb-2 border-b border-gray-200 bg-white">
+                        <CardHeader className="px-3 pt-4 pb-2 border-b border-card-border bg-white">
                             <Skeleton className="h-5 w-1/2" />
                         </CardHeader>
                         <CardContent className="p-0">

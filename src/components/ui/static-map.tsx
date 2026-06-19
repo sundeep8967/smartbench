@@ -20,7 +20,7 @@ export function StaticMap({ lat, lng, zoom = 14 }: { lat: number; lng: number, z
     const center = { lat, lng };
 
     if (loadError) return <div className="p-4 bg-gray-50 flex items-center justify-center h-full text-red-500 rounded-lg">Error loading map</div>;
-    if (!isLoaded) return <div className="p-4 bg-gray-50 flex items-center justify-center h-full text-gray-400 rounded-lg animate-pulse">Loading map...</div>;
+    if (!isLoaded) return <div className="p-4 bg-gray-50 flex items-center justify-center h-full text-text-tertiary rounded-lg animate-pulse">Loading map...</div>;
 
     return (
         <GoogleMap

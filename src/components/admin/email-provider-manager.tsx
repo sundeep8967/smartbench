@@ -111,7 +111,7 @@ export function EmailProviderManager() {
 
   if (loading) {
     return (
-      <div className="flex items-center gap-3 py-10 justify-center text-gray-400">
+      <div className="flex items-center gap-3 py-10 justify-center text-text-tertiary">
         <Loader2 size={18} className="animate-spin" />
         <span className="text-sm">Loading email provider settings...</span>
       </div>
@@ -128,7 +128,7 @@ export function EmailProviderManager() {
             <span className="text-xs font-bold text-primary uppercase tracking-wider">Email Provider</span>
           </div>
           <h2 className="text-xl font-extrabold text-gray-900">Transactional Email</h2>
-          <p className="text-sm text-gray-500 mt-0.5">
+          <p className="text-sm text-text-secondary mt-0.5">
             Only one provider can be active at a time. Switching clears any recorded errors.
           </p>
         </div>
@@ -187,7 +187,7 @@ export function EmailProviderManager() {
               className={`transition-all border-2 shadow-none ${
                 isActive
                   ? "border-primary ring-1 ring-primary/10 shadow-sm"
-                  : "border-gray-100 hover:border-gray-200"
+                  : "border-gray-100 hover:border-card-border"
               }`}
             >
               <CardContent className="p-5">
@@ -211,11 +211,11 @@ export function EmailProviderManager() {
                   {isActive ? (
                     <CheckCircle2 size={18} className="text-green-500 flex-shrink-0" />
                   ) : (
-                    <div className="h-4.5 w-4.5 rounded-full border-2 border-gray-200 flex-shrink-0" />
+                    <div className="h-4.5 w-4.5 rounded-full border-2 border-card-border flex-shrink-0" />
                   )}
                 </div>
 
-                <p className="text-xs text-gray-500 mb-4 leading-relaxed">{p.description}</p>
+                <p className="text-xs text-text-secondary mb-4 leading-relaxed">{p.description}</p>
 
                 <Button
                   size="sm"
@@ -243,10 +243,10 @@ export function EmailProviderManager() {
       </div>
 
       {/* Env variable hint */}
-      <div className="rounded-lg border border-gray-100 bg-gray-50 px-4 py-3 text-xs text-gray-500 space-y-1">
-        <p className="font-semibold text-gray-700">Required Environment Variables</p>
-        <p><code className="bg-white border border-gray-200 rounded px-1">SENDGRID_API_KEY</code> + <code className="bg-white border border-gray-200 rounded px-1">SENDGRID_FROM_EMAIL</code> for SendGrid</p>
-        <p><code className="bg-white border border-gray-200 rounded px-1">RESEND_API_KEY</code> + <code className="bg-white border border-gray-200 rounded px-1">RESEND_FROM_EMAIL</code> (optional, falls back to SendGrid from) for Resend</p>
+      <div className="rounded-lg border border-gray-100 bg-gray-50 px-4 py-3 text-xs text-text-secondary space-y-1">
+        <p className="font-semibold text-text-secondary">Required Environment Variables</p>
+        <p><code className="bg-white border border-card-border rounded px-1">SENDGRID_API_KEY</code> + <code className="bg-white border border-card-border rounded px-1">SENDGRID_FROM_EMAIL</code> for SendGrid</p>
+        <p><code className="bg-white border border-card-border rounded px-1">RESEND_API_KEY</code> + <code className="bg-white border border-card-border rounded px-1">RESEND_FROM_EMAIL</code> (optional, falls back to SendGrid from) for Resend</p>
       </div>
     </div>
   );

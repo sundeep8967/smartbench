@@ -169,8 +169,8 @@ export function WorkerSkillsForm({ initialData }: { initialData?: WorkerProfile 
     return (
         <form onSubmit={handleSubmit} className="space-y-6">
             {/* Photo */}
-            <Card className="shadow-sm border-gray-200">
-                <CardHeader className="border-b border-gray-200 bg-gray-50/50 pb-4">
+            <Card className="shadow-sm border-card-border">
+                <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4">
                     <CardTitle className="text-base font-bold text-gray-900">Profile Photo</CardTitle>
                 </CardHeader>
                 <CardContent className="p-6">
@@ -192,8 +192,8 @@ export function WorkerSkillsForm({ initialData }: { initialData?: WorkerProfile 
                             </button>
                         </div>
                         <div>
-                            <p className="text-sm font-medium text-gray-700">Upload a professional photo</p>
-                            <p className="text-xs text-gray-500 mt-0.5">JPG or PNG, max 5MB. Shown on your public marketplace profile.</p>
+                            <p className="text-sm font-medium text-text-secondary">Upload a professional photo</p>
+                            <p className="text-xs text-text-secondary mt-0.5">JPG or PNG, max 5MB. Shown on your public marketplace profile.</p>
                             <Button type="button" variant="outline" size="sm" className="mt-2 text-primary border-primary/20 hover:bg-primary/5" onClick={() => fileInputRef.current?.click()} disabled={uploading}>
                                 {uploading ? "Uploading..." : "Choose Photo"}
                             </Button>
@@ -204,10 +204,10 @@ export function WorkerSkillsForm({ initialData }: { initialData?: WorkerProfile 
             </Card>
 
             {/* Trade & Skills */}
-            <Card className="shadow-sm border-gray-200">
-                <CardHeader className="border-b border-gray-200 bg-gray-50/50 pb-4">
+            <Card className="shadow-sm border-card-border">
+                <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4">
                     <CardTitle className="text-base font-bold text-gray-900">Trade & Skills</CardTitle>
-                    <p className="text-sm text-gray-500">Select your primary trade and the skills you are proficient in.</p>
+                    <p className="text-sm text-text-secondary">Select your primary trade and the skills you are proficient in.</p>
                 </CardHeader>
                 <CardContent className="p-6 space-y-4">
                     <div className="space-y-2">
@@ -248,13 +248,13 @@ export function WorkerSkillsForm({ initialData }: { initialData?: WorkerProfile 
                                 />
                                 <Button type="button" onClick={addSkill} variant="outline" size="icon"><Plus className="h-4 w-4" /></Button>
                             </div>
-                            <p className="text-xs text-gray-400">Enter the number of years of experience for each skill.</p>
+                            <p className="text-xs text-text-tertiary">Enter the number of years of experience for each skill.</p>
                             {skills.length > 0 && (
                                 <div className="flex flex-wrap gap-2 mt-2">
                                     {skills.map(s => (
                                         <Badge key={s.name} variant="secondary" className="text-sm py-1 pl-3 pr-1.5">
-                                            {s.name} <span className="text-gray-400 mx-1">•</span> {s.yearsExp}yr{s.yearsExp !== 1 ? "s" : ""}
-                                            <button type="button" onClick={() => removeSkill(s.name)} className="ml-1.5 text-gray-400 hover:text-red-500 transition"><X className="h-3 w-3" /></button>
+                                            {s.name} <span className="text-text-tertiary mx-1">•</span> {s.yearsExp}yr{s.yearsExp !== 1 ? "s" : ""}
+                                            <button type="button" onClick={() => removeSkill(s.name)} className="ml-1.5 text-text-tertiary hover:text-red-500 transition"><X className="h-3 w-3" /></button>
                                         </Badge>
                                     ))}
                                 </div>
@@ -265,8 +265,8 @@ export function WorkerSkillsForm({ initialData }: { initialData?: WorkerProfile 
             </Card>
 
             {/* Tools & Equipment */}
-            <Card className="shadow-sm border-gray-200">
-                <CardHeader className="border-b border-gray-200 bg-gray-50/50 pb-4">
+            <Card className="shadow-sm border-card-border">
+                <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4">
                     <CardTitle className="text-base font-bold text-gray-900">Tools & Equipment</CardTitle>
                 </CardHeader>
                 <CardContent className="p-6">
@@ -277,13 +277,13 @@ export function WorkerSkillsForm({ initialData }: { initialData?: WorkerProfile 
                         rows={3}
                         className="resize-none"
                     />
-                    <p className="text-xs text-gray-500 mt-1.5">Describe the tools and equipment you bring to job sites.</p>
+                    <p className="text-xs text-text-secondary mt-1.5">Describe the tools and equipment you bring to job sites.</p>
                 </CardContent>
             </Card>
 
             {/* Languages */}
-            <Card className="shadow-sm border-gray-200">
-                <CardHeader className="border-b border-gray-200 bg-gray-50/50 pb-4">
+            <Card className="shadow-sm border-card-border">
+                <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4">
                     <CardTitle className="text-base font-bold text-gray-900">Languages</CardTitle>
                 </CardHeader>
                 <CardContent className="p-6 space-y-3">
@@ -312,8 +312,8 @@ export function WorkerSkillsForm({ initialData }: { initialData?: WorkerProfile 
                         <div className="flex flex-wrap gap-2">
                             {languages.map(l => (
                                 <Badge key={l.name} variant="outline" className="text-sm py-1 pl-3 pr-1.5">
-                                    {l.name} <span className="text-gray-400 mx-1">·</span> {l.proficiency}
-                                    <button type="button" onClick={() => removeLanguage(l.name)} className="ml-1.5 text-gray-400 hover:text-red-500 transition"><X className="h-3 w-3" /></button>
+                                    {l.name} <span className="text-text-tertiary mx-1">·</span> {l.proficiency}
+                                    <button type="button" onClick={() => removeLanguage(l.name)} className="ml-1.5 text-text-tertiary hover:text-red-500 transition"><X className="h-3 w-3" /></button>
                                 </Badge>
                             ))}
                         </div>
@@ -322,8 +322,8 @@ export function WorkerSkillsForm({ initialData }: { initialData?: WorkerProfile 
             </Card>
 
             {/* Certifications */}
-            <Card className="shadow-sm border-gray-200">
-                <CardHeader className="border-b border-gray-200 bg-gray-50/50 pb-4">
+            <Card className="shadow-sm border-card-border">
+                <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4">
                     <CardTitle className="text-base font-bold text-gray-900">Certifications</CardTitle>
                 </CardHeader>
                 <CardContent className="p-6 space-y-3">

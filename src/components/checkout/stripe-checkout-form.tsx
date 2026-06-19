@@ -99,7 +99,7 @@ export function CheckoutStripeProvider({ onSuccess }: { onSuccess: (paymentMetho
     }, []);
 
     if (!clientSecret) {
-        return <div className="p-4 text-center text-sm text-gray-500">Loading secure payment form...</div>;
+        return <div className="p-4 text-center text-sm text-text-secondary">Loading secure payment form...</div>;
     }
 
     return (

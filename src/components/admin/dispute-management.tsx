@@ -15,14 +15,14 @@ export function DisputeManagement() {
     if (isLoading) {
         return (
             <div className="flex items-center justify-center py-12">
-                <Loader2 className="h-6 w-6 animate-spin text-gray-400" />
+                <Loader2 className="h-6 w-6 animate-spin text-text-tertiary" />
             </div>
         );
     }
 
     return (
         <Card className="shadow-sm border-gray-100">
-            <div className="px-6 py-4 border-b border-gray-200 flex justify-between items-center bg-red-50/50">
+            <div className="px-6 py-4 border-b border-card-border flex justify-between items-center bg-red-50/50">
                 <div className="flex items-center gap-2 text-red-700">
                     <Scale size={20} />
                     <h2 className="font-bold text-lg">Active Disputes</h2>
@@ -33,7 +33,7 @@ export function DisputeManagement() {
             </div>
             <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm whitespace-nowrap">
-                    <thead className="bg-gray-50/50 border-b border-gray-200 text-xs uppercase font-semibold text-gray-500">
+                    <thead className="bg-table-header/50 border-b border-card-border text-xs uppercase font-semibold text-text-secondary">
                         <tr>
                             <th className="px-6 py-3">Dispute ID</th>
                             <th className="px-6 py-3">Date</th>
@@ -50,19 +50,19 @@ export function DisputeManagement() {
                                         <span className="font-mono text-xs font-bold text-gray-900">
                                             {d.timeEntryId.slice(0, 8).toUpperCase()}
                                         </span>
-                                        <span className="text-[10px] text-gray-400">
+                                        <span className="text-[10px] text-text-tertiary">
                                             Booking: {d.bookingId.slice(0, 8).toUpperCase()}
                                         </span>
                                     </div>
                                 </td>
                                 <td className="px-6 py-4">
-                                    <span className="text-xs font-medium text-gray-700">
+                                    <span className="text-xs font-medium text-text-secondary">
                                         {new Date(d.shiftDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
                                     </span>
                                 </td>
                                 <td className="px-6 py-4">
                                     <p className="font-medium text-gray-900">{d.workerName}</p>
-                                    <p className="text-xs text-gray-500">{d.lenderCompanyName}</p>
+                                    <p className="text-xs text-text-secondary">{d.lenderCompanyName}</p>
                                 </td>
                                 <td className="px-6 py-4">
                                     <span className="font-medium text-gray-900">{d.borrowerCompanyName}</span>
@@ -79,7 +79,7 @@ export function DisputeManagement() {
                         ))}
                         {disputes.length === 0 && (
                             <tr>
-                                <td colSpan={5} className="py-12 text-center text-gray-500">
+                                <td colSpan={5} className="py-12 text-center text-text-secondary">
                                     <Scale className="h-10 w-10 text-gray-200 mx-auto mb-3" />
                                     <p>No active disputes to arbitrate.</p>
                                 </td>

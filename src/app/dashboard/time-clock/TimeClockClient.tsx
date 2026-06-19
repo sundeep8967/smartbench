@@ -415,20 +415,20 @@ export default function TimeClockClient({
                         Offline Mode
                     </span>
                 )}
-                <div className="flex items-center text-sm font-medium text-gray-600 bg-white px-3 py-1.5 rounded-md border border-gray-200 shadow-sm">
-                    <Clock size={16} className="mr-2 text-gray-400" />
+                <div className="flex items-center text-sm font-medium text-text-tertiary bg-white px-3 py-1.5 rounded-md border border-card-border shadow-sm">
+                    <Clock size={16} className="mr-2 text-text-tertiary" />
                     {today}
                 </div>
             </div>
 
             <div className="grid gap-dynamic lg:grid-cols-3">
-                <Card noPadding={true} className="lg:col-span-2 shadow-sm border-gray-200">
+                <Card noPadding={true} className="lg:col-span-2 shadow-sm border-card-border">
                     <CardContent className="p-dynamic">
                         {optimisticActiveShift ? (
                             <>
                                 <div className="flex items-center justify-between mb-8">
                                     <div>
-                                        <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Current Project</p>
+                                        <p className="text-xs font-bold text-text-tertiary uppercase tracking-wider mb-1">Current Project</p>
                                         <h2 className="text-xl font-bold text-gray-900">
                                             {(optimisticActiveShift.project as any)?.name || "No Project"}
                                         </h2>
@@ -443,7 +443,7 @@ export default function TimeClockClient({
                                     <div className="text-7xl font-mono font-bold text-gray-900 tracking-wider">
                                         {formatTime(elapsed)}
                                     </div>
-                                    <p className="text-gray-500 mt-4 font-medium">
+                                    <p className="text-text-secondary mt-4 font-medium">
                                         Shift Started: {new Date(optimisticActiveShift.clock_in).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}
                                     </p>
                                 </div>
@@ -452,7 +452,7 @@ export default function TimeClockClient({
                                     {optimisticActiveShift.travel_start ? (
                                         <Button
                                             variant="outline"
-                                            className="h-14 text-base font-medium border-gray-300 hover:bg-gray-50 flex flex-col justify-center items-center py-2 relative"
+                                            className="h-14 text-base font-medium border-table-border hover:bg-gray-50 flex flex-col justify-center items-center py-2 relative"
                                             onClick={() => handleAction("end_travel")}
                                             disabled={!!optimisticActiveShift.break_start}
                                         >
@@ -462,18 +462,18 @@ export default function TimeClockClient({
                                     ) : (
                                         <Button
                                             variant="outline"
-                                            className="h-14 text-base font-medium border-gray-300 hover:bg-gray-50"
+                                            className="h-14 text-base font-medium border-table-border hover:bg-gray-50"
                                             onClick={() => handleAction("start_travel")}
                                             disabled={!!optimisticActiveShift.break_start}
                                         >
-                                            <MapPin className="h-4 w-4 mr-2 text-gray-500" /> Start Travel
+                                            <MapPin className="h-4 w-4 mr-2 text-text-secondary" /> Start Travel
                                         </Button>
                                     )}
 
                                     {optimisticActiveShift.break_start ? (
                                         <Button
                                             variant="outline"
-                                            className="h-14 text-base font-medium border-gray-300 hover:bg-gray-50 flex flex-col justify-center items-center py-2 relative"
+                                            className="h-14 text-base font-medium border-table-border hover:bg-gray-50 flex flex-col justify-center items-center py-2 relative"
                                             onClick={() => handleAction("end_break")}
                                             disabled={!!optimisticActiveShift.travel_start}
                                         >
@@ -483,11 +483,11 @@ export default function TimeClockClient({
                                     ) : (
                                         <Button
                                             variant="outline"
-                                            className="h-14 text-base font-medium border-gray-300 hover:bg-gray-50"
+                                            className="h-14 text-base font-medium border-table-border hover:bg-gray-50"
                                             onClick={() => handleAction("start_break")}
                                             disabled={!!optimisticActiveShift.travel_start}
                                         >
-                                            <Coffee className="h-4 w-4 mr-2 text-gray-500" /> Start Break
+                                            <Coffee className="h-4 w-4 mr-2 text-text-secondary" /> Start Break
                                         </Button>
                                     )}
 
@@ -552,16 +552,16 @@ export default function TimeClockClient({
                             <>
                                 <div className="flex flex-col items-center justify-center py-16">
                                     <div className="h-20 w-20 rounded-full bg-gray-100 flex items-center justify-center mb-6">
-                                        <Clock size={36} className="text-gray-400" />
+                                        <Clock size={36} className="text-text-tertiary" />
                                     </div>
                                     <h2 className="text-xl font-bold text-gray-900 mb-2">Not Clocked In</h2>
-                                    <p className="text-gray-500 mb-8">Select a project and clock in to start tracking time.</p>
+                                    <p className="text-text-secondary mb-8">Select a project and clock in to start tracking time.</p>
 
                                     {projects.length > 0 && (
                                         <select
                                             value={selectedProject}
                                             onChange={(e) => setSelectedProject(e.target.value)}
-                                            className="mb-6 px-4 py-2.5 border border-gray-300 rounded-md bg-white text-sm text-gray-700 w-64 focus:ring-2 focus:ring-primary focus:outline-none"
+                                            className="mb-6 px-4 py-2.5 border border-table-border rounded-md bg-white text-sm text-text-secondary w-64 focus:ring-2 focus:ring-primary focus:outline-none"
                                         >
                                             <option value="">No Project</option>
                                             {projects.map(p => (
@@ -599,7 +599,7 @@ export default function TimeClockClient({
                                     <div className="mt-8 pt-6 border-t border-gray-100 w-full text-center">
                                         <Dialog open={isManualEntryOpen} onOpenChange={setIsManualEntryOpen}>
                                             <DialogTrigger asChild>
-                                                <Button variant="link" className="text-gray-500 hover:text-primary font-medium">
+                                                <Button variant="link" className="text-text-secondary hover:text-primary font-medium">
                                                     <FileEdit size={16} className="mr-2" />
                                                     Forgot to clock in? Submit a manual timesheet
                                                 </Button>
@@ -663,20 +663,20 @@ export default function TimeClockClient({
                     </CardContent>
                 </Card>
 
-                <Card noPadding={true} className="shadow-sm border-gray-200 h-fit">
-                    <CardHeader className="border-b border-gray-200 bg-gray-50/50">
+                <Card noPadding={true} className="shadow-sm border-card-border h-fit">
+                    <CardHeader className="border-b border-card-border bg-gray-50/50">
                         <CardTitle className="text-base font-bold text-gray-900 flex items-center">
-                            <History size={18} className="mr-2 text-gray-400" />
+                            <History size={18} className="mr-2 text-text-tertiary" />
                             This Week&apos;s Shifts
                         </CardTitle>
                     </CardHeader>
                     <CardContent className="p-0">
                         {recentShifts.length === 0 ? (
-                            <div className="p-dynamic text-center text-gray-400 text-sm">
+                            <div className="p-dynamic text-center text-text-tertiary text-sm">
                                 No shifts this week yet.
                             </div>
                         ) : (
-                            <div className="divide-y divide-gray-300">
+                            <div className="divide-y divide-table-border">
                                 {recentShifts.map((shift) => {
                                     const clockIn = new Date(shift.clock_in);
                                     const clockOut = shift.clock_out ? new Date(shift.clock_out) : null;
@@ -693,7 +693,7 @@ export default function TimeClockClient({
                                                     {shift.status}
                                                 </span>
                                             </div>
-                                            <div className="flex justify-between items-center text-xs text-gray-500 mt-2">
+                                            <div className="flex justify-between items-center text-xs text-text-secondary mt-2">
                                                 <span>{timeRange}</span>
                                                 <span className="font-bold text-gray-900">{duration}</span>
                                             </div>
@@ -702,9 +702,9 @@ export default function TimeClockClient({
                                 })}
                             </div>
                         )}
-                        <div className="p-dynamic bg-gray-50 border-t border-gray-200 rounded-b-xl">
+                        <div className="p-dynamic bg-gray-50 border-t border-card-border rounded-b-xl">
                             <div className="flex justify-between items-center">
-                                <span className="text-sm font-medium text-gray-600">Total Hours</span>
+                                <span className="text-sm font-medium text-text-tertiary">Total Hours</span>
                                 <span className="text-lg font-bold text-primary">{weeklyH}h {weeklyM.toString().padStart(2, "0")}m</span>
                             </div>
                         </div>

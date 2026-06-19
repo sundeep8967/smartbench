@@ -412,14 +412,14 @@ export default function WorkerProfilePage() {
     // ---- Loading / Error States ----
     if (isLoading) return (
         <div className="flex items-center justify-center py-24">
-            <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
-            <span className="ml-3 text-gray-500">Loading profile...</span>
+            <Loader2 className="h-8 w-8 animate-spin text-text-tertiary" />
+            <span className="ml-3 text-text-secondary">Loading profile...</span>
         </div>
     );
 
     if (error || !employee) return (
         <div className="flex flex-col items-center justify-center py-24 gap-4">
-            <p className="text-gray-500">Employee not found.</p>
+            <p className="text-text-secondary">Employee not found.</p>
             <Button variant="outline" onClick={() => router.back()}>Go Back</Button>
         </div>
     );
@@ -441,13 +441,13 @@ export default function WorkerProfilePage() {
         >
             {/* Back Button */}
             <button onClick={() => router.back()}
-                className="flex items-center text-sm text-gray-500 hover:text-gray-900 transition-colors">
+                className="flex items-center text-sm text-text-secondary hover:text-gray-900 transition-colors">
                 <ChevronLeft size={16} className="mr-1" />
                 Back to Employees
             </button>
 
             {/* ── SECTION 1: Photo + Basic Info ── */}
-            <Card className="p-6 border-gray-200 shadow-sm bg-white">
+            <Card className="p-6 border-card-border shadow-sm bg-white">
                 <div className="flex flex-col sm:flex-row gap-6">
                     {/* Photo Upload */}
                     <div className="flex flex-col items-center gap-2 shrink-0">
@@ -466,20 +466,20 @@ export default function WorkerProfilePage() {
                             </button>
                             <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoSelection} />
                         </div>
-                        <span className="text-xs text-gray-500">Upload Photo</span>
+                        <span className="text-xs text-text-secondary">Upload Photo</span>
                     </div>
 
                     {/* Name + Fields */}
                     <div className="flex-1 space-y-4">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div className="space-y-1.5">
-                                <Label className="text-xs text-gray-500 uppercase tracking-wide">First Name</Label>
+                                <Label className="text-xs text-text-secondary uppercase tracking-wide">First Name</Label>
                                 <Input value={formData.firstName}
                                     onChange={e => setFormData(p => ({ ...p, firstName: e.target.value }))}
                                     className="bg-white" />
                             </div>
                             <div className="space-y-1.5">
-                                <Label className="text-xs text-gray-500 uppercase tracking-wide">Last Name</Label>
+                                <Label className="text-xs text-text-secondary uppercase tracking-wide">Last Name</Label>
                                 <Input value={formData.lastName}
                                     onChange={e => setFormData(p => ({ ...p, lastName: e.target.value }))}
                                     className="bg-white" />
@@ -487,25 +487,25 @@ export default function WorkerProfilePage() {
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div className="space-y-1.5">
-                                <Label className="text-xs text-gray-500 uppercase tracking-wide">Home Zip Code</Label>
+                                <Label className="text-xs text-text-secondary uppercase tracking-wide">Home Zip Code</Label>
                                 <Input value={formData.home_zip_code}
                                     onChange={e => setFormData(p => ({ ...p, home_zip_code: e.target.value }))}
                                     placeholder="e.g. 55401" className="bg-white" />
                             </div>
                             <div className="space-y-1.5">
-                                <Label className="text-xs text-gray-500 uppercase tracking-wide">Max Travel Distance</Label>
+                                <Label className="text-xs text-text-secondary uppercase tracking-wide">Max Travel Distance</Label>
                                 <div className="flex items-center gap-2">
                                     <Input type="number" min={1} max={250}
                                         value={formData.max_travel_distance_miles}
                                         onChange={e => setFormData(p => ({ ...p, max_travel_distance_miles: parseInt(e.target.value) || 50 }))}
                                         className="bg-white" />
-                                    <span className="text-sm text-gray-500 shrink-0">miles</span>
+                                    <span className="text-sm text-text-secondary shrink-0">miles</span>
                                 </div>
                             </div>
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div className="space-y-1.5">
-                                <Label className="text-xs text-gray-500 uppercase tracking-wide">Earliest Start Time</Label>
+                                <Label className="text-xs text-text-secondary uppercase tracking-wide">Earliest Start Time</Label>
                                 <Select value={formData.earliest_start_time}
                                     onValueChange={v => setFormData(p => ({ ...p, earliest_start_time: v }))}>
                                     <SelectTrigger className="bg-white">
@@ -521,7 +521,7 @@ export default function WorkerProfilePage() {
                                 </Select>
                             </div>
                             <div className="space-y-1.5">
-                                <Label className="text-xs text-gray-500 uppercase tracking-wide">Latest End Time</Label>
+                                <Label className="text-xs text-text-secondary uppercase tracking-wide">Latest End Time</Label>
                                 <Select value={formData.latest_end_time}
                                     onValueChange={v => setFormData(p => ({ ...p, latest_end_time: v }))}>
                                     <SelectTrigger className="bg-white">
@@ -554,7 +554,7 @@ export default function WorkerProfilePage() {
                     </div>
 
                     <div className="space-y-2 max-w-[240px]">
-                        <Label className="text-[11px] text-gray-500 font-semibold uppercase tracking-wider">Hourly Rate</Label>
+                        <Label className="text-[11px] text-text-secondary font-semibold uppercase tracking-wider">Hourly Rate</Label>
                         <div className="relative">
                             <span className="absolute left-3 top-2.5 text-primary text-sm font-bold">$</span>
                             <Input
@@ -583,7 +583,7 @@ export default function WorkerProfilePage() {
                             placeholder="42"
                             className="text-3xl font-black text-primary text-center border-none p-0 h-auto w-full focus-visible:ring-0 shadow-none bg-transparent"
                         />
-                        <span className="text-[9px] font-bold text-gray-500 uppercase tracking-wider mt-2 text-center">Shifts Worked</span>
+                        <span className="text-[9px] font-bold text-text-secondary uppercase tracking-wider mt-2 text-center">Shifts Worked</span>
                     </div>
 
                     <div className="flex flex-col items-center justify-center p-4 bg-white rounded-xl shadow-sm border border-gray-100">
@@ -597,7 +597,7 @@ export default function WorkerProfilePage() {
                             />
                             <span className="text-xl font-black text-[#107c41] absolute right-[10%] top-1">%</span>
                         </div>
-                        <span className="text-[9px] font-bold text-gray-500 uppercase tracking-wider mt-2 text-center">On-Time Rating</span>
+                        <span className="text-[9px] font-bold text-text-secondary uppercase tracking-wider mt-2 text-center">On-Time Rating</span>
                     </div>
 
                     <div className="flex flex-col items-center justify-center p-4 bg-white rounded-xl shadow-sm border border-gray-100">
@@ -611,7 +611,7 @@ export default function WorkerProfilePage() {
                             />
                             <Star className="w-5 h-5 shrink-0 text-primary fill-blue-900 pb-1" />
                         </div>
-                        <span className="text-[9px] font-bold text-gray-500 uppercase tracking-wider mt-2 text-center">User Rating</span>
+                        <span className="text-[9px] font-bold text-text-secondary uppercase tracking-wider mt-2 text-center">User Rating</span>
                     </div>
                 </div>
             </div>
@@ -619,7 +619,7 @@ export default function WorkerProfilePage() {
             {/* ── SECTION 3: Roles ── */}
             <div className="space-y-4">
                 <h2 className="text-[13px] font-bold text-gray-900 uppercase tracking-wide">PRIMARY ROLE</h2>
-                <Card className="p-6 border-gray-200 shadow-sm bg-white relative">
+                <Card className="p-6 border-card-border shadow-sm bg-white relative">
                     <RoleEditor
                         role={primaryRole || { trade_id: "", role_id: "", years_of_experience: 0, specialty_ids: [] }}
                         trades={trades}
@@ -637,7 +637,7 @@ export default function WorkerProfilePage() {
                 <div className="space-y-3">
                     {secondaryRoles.map((role, idx) => {
                         return (
-                            <Card key={role.id || `new-${idx}`} className="p-6 border-gray-200 shadow-sm bg-white">
+                            <Card key={role.id || `new-${idx}`} className="p-6 border-card-border shadow-sm bg-white">
                                 <RoleEditor
                                     role={role}
                                     trades={trades}
@@ -665,7 +665,7 @@ export default function WorkerProfilePage() {
 
                     <button
                         onClick={addSecondaryRole}
-                        className="w-full flex flex-col items-center justify-center p-8 bg-white border-2 border-dashed border-gray-200 rounded-xl hover:border-gray-300 hover:bg-slate-50 transition-colors group"
+                        className="w-full flex flex-col items-center justify-center p-8 bg-white border-2 border-dashed border-card-border rounded-xl hover:border-table-border hover:bg-slate-50 transition-colors group"
                     >
                         <div className="h-10 w-10 min-h-10 rounded-full border-2 border-slate-400 text-slate-500 group-hover:bg-slate-100 flex items-center justify-center mb-3 transition-colors">
                             <Plus size={20} className="stroke-[2.5]" />
@@ -680,7 +680,7 @@ export default function WorkerProfilePage() {
                 <h2 className="text-[13px] font-bold text-gray-900 uppercase tracking-wide">Certifications</h2>
                 <div className="space-y-3">
                     {certifications.filter(c => !c.isNew).map((cert, idx) => (
-                        <Card key={cert.id} className="p-4 border-gray-200 shadow-sm bg-white">
+                        <Card key={cert.id} className="p-4 border-card-border shadow-sm bg-white">
                             <CertificationRow
                                 cert={cert}
                                 systemCerts={systemCerts}
@@ -699,7 +699,7 @@ export default function WorkerProfilePage() {
 
                     {/* New Certs */}
                     {certifications.filter(c => c.isNew).map((cert, idx) => (
-                        <Card key={`new-cert-${idx}`} className="p-4 border-gray-200 shadow-sm bg-white">
+                        <Card key={`new-cert-${idx}`} className="p-4 border-card-border shadow-sm bg-white">
                             <CertificationRow
                                 cert={cert}
                                 systemCerts={systemCerts}
@@ -718,7 +718,7 @@ export default function WorkerProfilePage() {
 
                     <button
                         onClick={addCertification}
-                        className="w-full flex flex-col items-center justify-center p-8 bg-white border-2 border-dashed border-gray-200 rounded-xl hover:border-gray-300 hover:bg-slate-50 transition-colors group"
+                        className="w-full flex flex-col items-center justify-center p-8 bg-white border-2 border-dashed border-card-border rounded-xl hover:border-table-border hover:bg-slate-50 transition-colors group"
                     >
                         <div className="h-10 w-10 min-h-10 rounded-full border-2 border-slate-400 text-slate-500 group-hover:bg-slate-100 flex items-center justify-center mb-3 transition-colors">
                             <Plus size={20} className="stroke-[2.5]" />
@@ -758,7 +758,7 @@ export default function WorkerProfilePage() {
                         )}
                     </div>
                     <div className="flex justify-between items-center px-2 mb-4">
-                        <ZoomOut className="w-4 h-4 text-gray-500" />
+                        <ZoomOut className="w-4 h-4 text-text-secondary" />
                         <input 
                             type="range" 
                             value={zoom} 
@@ -769,7 +769,7 @@ export default function WorkerProfilePage() {
                             onChange={(e) => setZoom(Number(e.target.value))} 
                             className="w-full mx-4" 
                         />
-                        <ZoomIn className="w-4 h-4 text-gray-500" />
+                        <ZoomIn className="w-4 h-4 text-text-secondary" />
                     </div>
                     <div className="flex justify-end space-x-2">
                         <Button variant="outline" onClick={() => setIsCropModalOpen(false)}>Cancel</Button>
@@ -794,7 +794,7 @@ function MetricCard({ value, label, icon, highlight }: {
     return (
         <div className="flex flex-col items-center justify-center bg-gray-50 rounded-xl p-4 border border-gray-100 text-center">
             <span className={`text-2xl font-bold ${highlight ? "text-green-600" : "text-gray-900"}`}>{value}</span>
-            <span className="text-xs text-gray-500 mt-1">{label}</span>
+            <span className="text-xs text-text-secondary mt-1">{label}</span>
         </div>
     );
 }
@@ -816,7 +816,7 @@ function RoleEditor({ role, trades, rolesForTrade, specialtiesForRole, onChange,
         <div className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="space-y-1.5">
-                    <Label className="text-xs text-gray-500">Trade</Label>
+                    <Label className="text-xs text-text-secondary">Trade</Label>
                     <Select value={role.trade_id || ""}
                         onValueChange={v => onChange({ ...role, trade_id: v, role_id: "", specialty_ids: [] })}>
                         <SelectTrigger className="bg-white">
@@ -830,7 +830,7 @@ function RoleEditor({ role, trades, rolesForTrade, specialtiesForRole, onChange,
                     </Select>
                 </div>
                 <div className="space-y-1.5">
-                    <Label className="text-xs text-gray-500">Role</Label>
+                    <Label className="text-xs text-text-secondary">Role</Label>
                     <Select value={role.role_id || ""} disabled={!role.trade_id}
                         onValueChange={v => onChange({ ...role, role_id: v, specialty_ids: [] })}>
                         <SelectTrigger className="bg-white">
@@ -845,7 +845,7 @@ function RoleEditor({ role, trades, rolesForTrade, specialtiesForRole, onChange,
                 </div>
                 {role.role_id && (
                     <div className="space-y-1.5">
-                        <Label className="text-xs text-gray-500">Specialties</Label>
+                        <Label className="text-xs text-text-secondary">Specialties</Label>
                         <div className="flex flex-wrap items-center gap-1.5 border border-input rounded-md p-2 min-h-[40px] bg-white">
                             {/* Selected Specialties pills */}
                             {role.specialty_ids.map(id => {
@@ -872,7 +872,7 @@ function RoleEditor({ role, trades, rolesForTrade, specialtiesForRole, onChange,
                                         onChange({ ...role, specialty_ids: [...role.specialty_ids, v] });
                                     }
                                 }}>
-                                    <SelectTrigger className="w-auto h-7 text-xs border border-dashed border-gray-300 text-gray-500 py-0 px-3 rounded-full hover:border-primary hover:text-primary focus:ring-0 shadow-none transition-colors">
+                                    <SelectTrigger className="w-auto h-7 text-xs border border-dashed border-table-border text-text-secondary py-0 px-3 rounded-full hover:border-primary hover:text-primary focus:ring-0 shadow-none transition-colors">
                                         <div className="flex items-center gap-1">
                                             <Plus size={12} strokeWidth={2.5} />
                                             <span>Add Specialty</span>
@@ -888,7 +888,7 @@ function RoleEditor({ role, trades, rolesForTrade, specialtiesForRole, onChange,
 
                             {/* Empty state when no catalog specialties exist for this role */}
                             {availableSpecialties.length === 0 && role.specialty_ids.length === 0 && (
-                                <span className="text-xs text-gray-400 italic">No specialties for this role</span>
+                                <span className="text-xs text-text-tertiary italic">No specialties for this role</span>
                             )}
                         </div>
                     </div>
@@ -896,7 +896,7 @@ function RoleEditor({ role, trades, rolesForTrade, specialtiesForRole, onChange,
             </div>
             <div className="flex items-end gap-4">
                 <div className="space-y-1.5 w-40">
-                    <Label className="text-xs text-gray-500">Years of Experience</Label>
+                    <Label className="text-xs text-text-secondary">Years of Experience</Label>
                     <Input
                         type="number"
                         min={0}
@@ -927,21 +927,21 @@ function SecondaryRoleRow({ tradeName, roleName, yearsExp, onDelete, onEdit }: {
     onDelete: () => void; onEdit: () => void;
 }) {
     return (
-        <div className="flex items-center justify-between bg-gray-50 border border-gray-200 rounded-lg px-4 py-3">
+        <div className="flex items-center justify-between bg-gray-50 border border-card-border rounded-lg px-4 py-3">
             <div className="flex items-center gap-3">
                 <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center">
                     <Briefcase size={14} className="text-primary" />
                 </div>
                 <div>
                     <p className="text-sm font-medium text-gray-900">{roleName || "(Select role)"}</p>
-                    <p className="text-xs text-gray-500">
+                    <p className="text-xs text-text-secondary">
                         {tradeName ? `${tradeName}` : ""}
                         {yearsExp > 0 ? ` · ${yearsExp} YRS EXP` : ""}
                     </p>
                 </div>
             </div>
             <Button variant="ghost" size="sm" onClick={onDelete}
-                className="text-gray-400 hover:text-red-500 hover:bg-red-50 h-8 w-8 p-0">
+                className="text-text-tertiary hover:text-red-500 hover:bg-red-50 h-8 w-8 p-0">
                 <Trash2 size={14} />
             </Button>
         </div>
@@ -1025,7 +1025,7 @@ function CertificationRow({ cert, systemCerts, workerId, onChange, onDelete, isG
             <div className="space-y-1">
                 {cert.isNew ? (
                     <div>
-                        <Label className="text-xs text-gray-500">Certification Name</Label>
+                        <Label className="text-xs text-text-secondary">Certification Name</Label>
                         <Select
                             value={cert.system_certification_id || "__custom__"}
                             onValueChange={v => {
@@ -1072,7 +1072,7 @@ function CertificationRow({ cert, systemCerts, workerId, onChange, onDelete, isG
 
             {/* Expiration */}
             <div className="space-y-1">
-                <Label className="text-xs text-gray-500">Expiration Date</Label>
+                <Label className="text-xs text-text-secondary">Expiration Date</Label>
                 <Input type="date"
                     value={cert.expiration_date}
                     onChange={e => onChange({ ...cert, expiration_date: e.target.value })}
@@ -1081,7 +1081,7 @@ function CertificationRow({ cert, systemCerts, workerId, onChange, onDelete, isG
 
             {/* Document Upload */}
             <div className="space-y-1">
-                <Label className="text-xs text-gray-500">Certification Document</Label>
+                <Label className="text-xs text-text-secondary">Certification Document</Label>
                 {cert.document_url ? (
                     <div className="flex items-center gap-2 border border-green-200 bg-green-50 rounded-md px-3 py-1.5">
                         <FileText size={14} className="text-green-600 shrink-0" />
@@ -1147,7 +1147,7 @@ function CertificationRow({ cert, systemCerts, workerId, onChange, onDelete, isG
                             type="button"
                             variant="outline"
                             size="sm"
-                            className={`h-9 flex-1 border-dashed transition-colors ${isDragging ? "border-primary text-primary bg-blue-50/50" : "border-gray-300 text-gray-500 hover:border-primary hover:text-primary hover:bg-gray-50"}`}
+                            className={`h-9 flex-1 border-dashed transition-colors ${isDragging ? "border-primary text-primary bg-blue-50/50" : "border-table-border text-text-secondary hover:border-primary hover:text-primary hover:bg-gray-50"}`}
                             onClick={() => fileRef.current?.click()}
                             disabled={uploading}
                         >
@@ -1161,7 +1161,7 @@ function CertificationRow({ cert, systemCerts, workerId, onChange, onDelete, isG
 
             {/* Delete */}
             <Button variant="ghost" size="sm" onClick={onDelete}
-                className="text-gray-400 hover:text-red-500 hover:bg-red-50 h-9 w-9 p-0 shrink-0">
+                className="text-text-tertiary hover:text-red-500 hover:bg-red-50 h-9 w-9 p-0 shrink-0">
                 <Trash2 size={15} />
             </Button>
         </div>

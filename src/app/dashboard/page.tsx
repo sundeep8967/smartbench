@@ -169,7 +169,7 @@ export default async function DashboardPage() {
             case "Completed":
                 return "bg-primary/5 text-primary border border-primary/20";
             default:
-                return "bg-gray-50 text-gray-700 border border-gray-100";
+                return "bg-gray-50 text-text-secondary border border-gray-100";
         }
     };
 
@@ -180,14 +180,14 @@ export default async function DashboardPage() {
             {/* Stats Cards */}
             <div className="grid gap-dynamic grid-cols-1 sm:grid-cols-2 lg:grid-cols-5">
                 {/* Active Bookings */}
-                <Card noPadding={true} className="shadow-sm border-gray-200">
+                <Card noPadding={true} className="shadow-sm border-card-border">
                     <CardContent className="pt-dynamic">
                         <div className="flex flex-col h-full justify-between">
                             <div className="h-10 w-10 bg-primary/5 text-primary rounded-lg flex items-center justify-center mb-4">
                                 <Calendar size={20} />
                             </div>
                             <div>
-                                <p className="text-sm font-medium text-gray-500">Active Bookings</p>
+                                <p className="text-sm font-medium text-text-secondary">Active Bookings</p>
                                 <p className="text-xl font-bold text-gray-900 mt-1">{activeBookings}</p>
                             </div>
                         </div>
@@ -195,14 +195,14 @@ export default async function DashboardPage() {
                 </Card>
 
                 {/* Pending Verifications */}
-                <Card noPadding={true} className="shadow-sm border-gray-200">
+                <Card noPadding={true} className="shadow-sm border-card-border">
                     <CardContent className="pt-dynamic">
                         <div className="flex flex-col h-full justify-between">
                             <div className="h-10 w-10 bg-orange-50 text-orange-600 rounded-lg flex items-center justify-center mb-4">
                                 <ClipboardCheck size={20} />
                             </div>
                             <div>
-                                <p className="text-sm font-medium text-gray-500">Pending Actions</p>
+                                <p className="text-sm font-medium text-text-secondary">Pending Actions</p>
                                 <p className="text-xl font-bold text-gray-900 mt-1">{pendingVerifications}</p>
                             </div>
                         </div>
@@ -210,14 +210,14 @@ export default async function DashboardPage() {
                 </Card>
 
                 {/* Total Hours */}
-                <Card noPadding={true} className="shadow-sm border-gray-200">
+                <Card noPadding={true} className="shadow-sm border-card-border">
                     <CardContent className="pt-dynamic">
                         <div className="flex flex-col h-full justify-between">
                             <div className="h-10 w-10 bg-indigo-50 text-indigo-600 rounded-lg flex items-center justify-center mb-4">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>
                             </div>
                             <div>
-                                <p className="text-sm font-medium text-gray-500">Total Hours (All-Time)</p>
+                                <p className="text-sm font-medium text-text-secondary">Total Hours (All-Time)</p>
                                 <p className="text-xl font-bold text-gray-900 mt-1">{(totalLenderHours + totalBorrowerHours).toFixed(1)}</p>
                             </div>
                         </div>
@@ -225,7 +225,7 @@ export default async function DashboardPage() {
                 </Card>
 
                 {/* Revenue / Spend */}
-                <Card noPadding={true} className="shadow-sm border-gray-200">
+                <Card noPadding={true} className="shadow-sm border-card-border">
                     <CardContent className="pt-dynamic">
                         <div className="flex flex-col h-full justify-between">
                             <div className="h-10 w-10 bg-emerald-50 text-emerald-600 rounded-lg flex items-center justify-center mb-4">
@@ -234,19 +234,19 @@ export default async function DashboardPage() {
                             <div className="space-y-1">
                                 {totalLenderRevenue > 0 && (
                                     <div className="flex justify-between items-center text-sm">
-                                        <span className="text-gray-500">Earned</span>
+                                        <span className="text-text-secondary">Earned</span>
                                         <span className="font-bold text-green-700">{formatCurrency(totalLenderRevenue)}</span>
                                     </div>
                                 )}
                                 {totalBorrowerSpend > 0 && (
                                     <div className="flex justify-between items-center text-sm">
-                                        <span className="text-gray-500">Spent</span>
+                                        <span className="text-text-secondary">Spent</span>
                                         <span className="font-bold text-rose-700">{formatCurrency(totalBorrowerSpend)}</span>
                                     </div>
                                 )}
                                 {totalLenderRevenue === 0 && totalBorrowerSpend === 0 && (
                                     <>
-                                        <p className="text-sm font-medium text-gray-500">Total Value</p>
+                                        <p className="text-sm font-medium text-text-secondary">Total Value</p>
                                         <p className="text-xl font-bold text-gray-900 mt-1">$0.00</p>
                                     </>
                                 )}
@@ -256,14 +256,14 @@ export default async function DashboardPage() {
                 </Card>
 
                 {/* Financial Balance */}
-                <Card noPadding={true} className="shadow-sm border-gray-200 bg-white">
+                <Card noPadding={true} className="shadow-sm border-card-border bg-white">
                     <CardContent className="pt-dynamic">
                         <div className="flex flex-col h-full justify-between">
                             <div className="h-10 w-10 bg-green-50 text-green-600 rounded-lg flex items-center justify-center mb-4">
                                 <Wallet size={20} />
                             </div>
                             <div>
-                                <p className="text-sm font-medium text-gray-500">Balance</p>
+                                <p className="text-sm font-medium text-text-secondary">Balance</p>
                                 <p className="text-xl font-bold text-gray-900 mt-1">{formatCurrency(balance)}</p>
                             </div>
                         </div>
@@ -271,8 +271,8 @@ export default async function DashboardPage() {
                 </Card>
             </div>
 
-            <Card noPadding={true} className="shadow-sm border-gray-200">
-                <div className="p-dynamic border-b border-gray-200 flex items-center justify-between">
+            <Card noPadding={true} className="shadow-sm border-card-border">
+                <div className="p-dynamic border-b border-card-border flex items-center justify-between">
                     <h3 className="font-semibold text-gray-900">Recent Bookings</h3>
                     <Link href="/dashboard/bookings" className="text-sm text-primary hover:text-primary font-medium">
                         View All
@@ -280,7 +280,7 @@ export default async function DashboardPage() {
                 </div>
                 <div className="overflow-x-auto">
                     <table className="w-full text-sm text-left">
-                        <thead className="bg-gray-50 text-gray-500 uppercase text-xs font-semibold">
+                        <thead className="bg-table-header text-text-secondary uppercase text-xs font-semibold">
                             <tr>
                                 <th className="px-dynamic py-3">Booking ID</th>
                                 <th className="px-dynamic py-3">Employee</th>
@@ -289,10 +289,10 @@ export default async function DashboardPage() {
                                 <th className="px-dynamic py-3 text-right">Action</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-gray-300">
+                        <tbody className="divide-y divide-table-border">
                             {recentBookings.length === 0 ? (
                                 <tr>
-                                    <td colSpan={5} className="px-6 py-10 text-center text-gray-400">
+                                    <td colSpan={5} className="px-6 py-10 text-center text-text-tertiary">
                                         No bookings yet. Create a project and book employees from the Marketplace.
                                     </td>
                                 </tr>
@@ -302,20 +302,20 @@ export default async function DashboardPage() {
                                         <td className="px-dynamic py-4 font-medium text-gray-900">{booking.id}</td>
                                         <td className="px-dynamic py-4">
                                             <div className="flex items-center space-x-3">
-                                                <div className="h-8 w-8 rounded-full bg-gray-200 flex items-center justify-center text-xs font-bold text-gray-600">
+                                                <div className="h-8 w-8 rounded-full bg-gray-200 flex items-center justify-center text-xs font-bold text-text-tertiary">
                                                     {booking.avatar}
                                                 </div>
                                                 <span className="text-gray-900 font-medium">{booking.worker}</span>
                                             </div>
                                         </td>
-                                        <td className="px-dynamic py-4 text-gray-500">{booking.dates}</td>
+                                        <td className="px-dynamic py-4 text-text-secondary">{booking.dates}</td>
                                         <td className="px-dynamic py-4">
                                             <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${statusColor(booking.status)}`}>
                                                 {booking.status}
                                             </span>
                                         </td>
                                         <td className="px-dynamic py-4 text-right">
-                                            <Link href="/dashboard/bookings" className="text-gray-400 hover:text-gray-600">
+                                            <Link href="/dashboard/bookings" className="text-text-tertiary hover:text-text-tertiary">
                                                 View
                                             </Link>
                                         </td>

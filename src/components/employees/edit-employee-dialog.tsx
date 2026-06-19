@@ -88,7 +88,7 @@ export function EditEmployeeDialog({ employeeId, employeeName, trade, currentRat
                 })
             ) : (
                 <DialogTrigger asChild>
-                    <Button variant="ghost" size="sm" className="text-gray-400 hover:text-primary h-8 w-8 p-0" title="Edit Employee">
+                    <Button variant="ghost" size="sm" className="text-text-tertiary hover:text-primary h-8 w-8 p-0" title="Edit Employee">
                         <PenSquare size={16} />
                     </Button>
                 </DialogTrigger>
@@ -106,12 +106,12 @@ export function EditEmployeeDialog({ employeeId, employeeName, trade, currentRat
                     <div className="py-4 space-y-4">
                         <div className="bg-gray-50 p-3 rounded-lg border border-gray-100 mb-4">
                             <div className="flex justify-between items-center text-sm">
-                                <span className="text-gray-500">Trade:</span>
+                                <span className="text-text-secondary">Trade:</span>
                                 <span className="font-medium text-gray-900">{trade || 'N/A'}</span>
                             </div>
                             <div className="flex justify-between items-center text-sm mt-1">
-                                <span className="text-gray-500">Marketplace Status:</span>
-                                <span className={`font-medium ${isListed ? 'text-primary' : 'text-gray-600'}`}>
+                                <span className="text-text-secondary">Marketplace Status:</span>
+                                <span className={`font-medium ${isListed ? 'text-primary' : 'text-text-tertiary'}`}>
                                     {isListed ? 'Listed' : 'Unlisted'}
                                 </span>
                             </div>
@@ -120,7 +120,7 @@ export function EditEmployeeDialog({ employeeId, employeeName, trade, currentRat
                         <div className="space-y-2">
                             <Label htmlFor="hourly_rate">Lending Rate ($/hr)</Label>
                             <div className="relative">
-                                <span className="absolute left-3 top-2.5 text-gray-500 text-sm">$</span>
+                                <span className="absolute left-3 top-2.5 text-text-secondary text-sm">$</span>
                                 <input
                                     id="hourly_rate"
                                     type="number"
@@ -133,7 +133,7 @@ export function EditEmployeeDialog({ employeeId, employeeName, trade, currentRat
                                     required
                                 />
                             </div>
-                            <p className="text-xs text-gray-500">The hourly amount your company earns when this employee is booked.</p>
+                            <p className="text-xs text-text-secondary">The hourly amount your company earns when this employee is booked.</p>
                         </div>
 
                         <div className="space-y-2">
@@ -152,7 +152,7 @@ export function EditEmployeeDialog({ employeeId, employeeName, trade, currentRat
                                     <SelectItem value="8">8 Hours</SelectItem>
                                 </SelectContent>
                             </Select>
-                            <p className="text-xs text-gray-500">They will only appear in searches for shifts meeting this minimum.</p>
+                            <p className="text-xs text-text-secondary">They will only appear in searches for shifts meeting this minimum.</p>
                         </div>
                     </div>
 

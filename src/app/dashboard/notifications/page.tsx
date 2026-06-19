@@ -186,13 +186,13 @@ export default function NotificationsPage() {
     return (
         <div className="w-full space-y-dynamic animate-in fade-in duration-500">
             {/* Header Block */}
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-gray-200 pb-6 mb-8">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-card-border pb-6 mb-8">
                 <div>
                     <h1 className="text-3xl font-bold text-gray-900 tracking-tight">Notifications</h1>
-                    <p className="text-gray-500 mt-1.5 text-sm">Stay updated on your marketplace activity and alerts.</p>
+                    <p className="text-text-secondary mt-1.5 text-sm">Stay updated on your marketplace activity and alerts.</p>
                 </div>
                 {notifications.some(n => !n.read) && (
-                    <Button onClick={markAllAsRead} variant="outline" className="shrink-0 flex items-center text-gray-700 h-9 px-3 font-medium">
+                    <Button onClick={markAllAsRead} variant="outline" className="shrink-0 flex items-center text-text-secondary h-9 px-3 font-medium">
                         <CheckCircle2 size={16} className="mr-2" />
                         Mark All As Read
                     </Button>
@@ -211,7 +211,7 @@ export default function NotificationsPage() {
                         <BellOff className="h-10 w-10 text-gray-300" />
                     </div>
                     <h3 className="text-xl font-semibold text-gray-900 mb-2">You're all caught up!</h3>
-                    <p className="text-gray-500 max-w-sm">When you get notifications about bookings, messages, or timesheets, they'll show up here.</p>
+                    <p className="text-text-secondary max-w-sm">When you get notifications about bookings, messages, or timesheets, they'll show up here.</p>
                 </div>
             ) : (
                 <div className="space-y-10">
@@ -219,7 +219,7 @@ export default function NotificationsPage() {
                         if (groupNotifications.length === 0) return null;
                         return (
                             <div key={groupName} className="space-y-4">
-                                <h4 className="text-xs font-bold uppercase tracking-wider text-gray-400 ml-2">{groupName}</h4>
+                                <h4 className="text-xs font-bold uppercase tracking-wider text-text-tertiary ml-2">{groupName}</h4>
                                 <div className="space-y-3">
                                     {groupNotifications.map((notification) => (
                                         <Card
@@ -228,7 +228,7 @@ export default function NotificationsPage() {
                                             className={`group relative overflow-hidden transition-all duration-300 rounded-2xl cursor-pointer border
                                                 ${!notification.read 
                                                     ? "bg-white shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)] border-primary/20 hover:shadow-[0_8px_30px_-4px_rgba(0,0,0,0.1)]" 
-                                                    : "bg-gray-50/50 border-gray-100 shadow-sm hover:shadow-md hover:bg-white hover:border-gray-200"}`}
+                                                    : "bg-gray-50/50 border-gray-100 shadow-sm hover:shadow-md hover:bg-white hover:border-card-border"}`}
                                         >
                                             {/* Unread Indicator Line */}
                                             {!notification.read && (
@@ -244,14 +244,14 @@ export default function NotificationsPage() {
                                                 {/* Content */}
                                                 <div className="flex-1 min-w-0">
                                                     <div className="flex justify-between items-start gap-4 mb-1.5">
-                                                        <h3 className={`text-base truncate tracking-tight ${!notification.read ? "font-semibold text-gray-900" : "font-medium text-gray-700"}`}>
+                                                        <h3 className={`text-base truncate tracking-tight ${!notification.read ? "font-semibold text-gray-900" : "font-medium text-text-secondary"}`}>
                                                             {notification.title}
                                                         </h3>
-                                                        <span className="text-[11px] sm:text-xs font-medium text-gray-400 whitespace-nowrap pt-1">
+                                                        <span className="text-[11px] sm:text-xs font-medium text-text-tertiary whitespace-nowrap pt-1">
                                                             {timeAgo(notification.created_at)}
                                                         </span>
                                                     </div>
-                                                    <p className={`text-[13px] sm:text-sm leading-relaxed pr-6 ${!notification.read ? "text-gray-600" : "text-gray-500"}`}>
+                                                    <p className={`text-[13px] sm:text-sm leading-relaxed pr-6 ${!notification.read ? "text-text-tertiary" : "text-text-secondary"}`}>
                                                         {notification.message}
                                                     </p>
 

@@ -17,16 +17,16 @@ export default function GlobalError({
 
     return (
         <div className="min-h-screen flex items-center justify-center bg-gray-50 p-6">
-            <div className="max-w-md w-full bg-white rounded-xl shadow-sm border border-gray-200 p-8 text-center space-y-4">
+            <div className="max-w-md w-full bg-white rounded-xl shadow-sm border border-card-border p-8 text-center space-y-4">
                 <div className="mx-auto h-12 w-12 bg-red-50 text-red-600 rounded-full flex items-center justify-center">
                     <AlertTriangle size={24} />
                 </div>
                 <h2 className="text-xl font-bold text-gray-900">Something went wrong</h2>
-                <p className="text-sm text-gray-500">
+                <p className="text-sm text-text-secondary">
                     An unexpected error occurred. Our team has been notified.
                 </p>
                 {error.digest && (
-                    <p className="text-xs text-gray-400 font-mono">
+                    <p className="text-xs text-text-tertiary font-mono">
                         Error ID: {error.digest}
                     </p>
                 )}

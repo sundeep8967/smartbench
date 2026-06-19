@@ -40,7 +40,7 @@ export function BookingTimeline() {
     return (
         <div className="space-y-6">
             <h2 className="text-xl font-bold text-gray-900">Timeline Visualizer</h2>
-            <p className="text-gray-500 text-sm max-w-2xl">
+            <p className="text-text-secondary text-sm max-w-2xl">
                 Enter a Booking ID to view a complete audit log of its lifecycle, including creation, time entries, verifications, payouts, and reviews.
             </p>
 
@@ -58,9 +58,9 @@ export function BookingTimeline() {
 
             {data && (
                 <div className="mt-8">
-                    <div className="flex items-center justify-between mb-8 pb-4 border-b border-gray-200">
+                    <div className="flex items-center justify-between mb-8 pb-4 border-b border-card-border">
                         <div>
-                            <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Booking Overview</p>
+                            <p className="text-xs font-bold text-text-tertiary uppercase tracking-wider mb-1">Booking Overview</p>
                             <h3 className="text-lg font-bold font-mono text-gray-900">#{data.booking.id.slice(0, 8)}</h3>
                         </div>
                         <div className="text-right">
@@ -87,7 +87,7 @@ export function BookingTimeline() {
                                 emerald: "bg-emerald-100 text-emerald-600",
                                 purple: "bg-purple-100 text-purple-600",
                                 yellow: "bg-yellow-100 text-yellow-600",
-                            }[event.color as string] || "bg-gray-100 text-gray-600";
+                            }[event.color as string] || "bg-gray-100 text-text-tertiary";
 
                             return (
                                 <div key={event.id} className="relative">
@@ -100,9 +100,9 @@ export function BookingTimeline() {
                                             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
                                                 <div>
                                                     <h4 className="text-sm font-bold text-gray-900">{event.title}</h4>
-                                                    <p className="text-sm text-gray-500 mt-1">{event.description}</p>
+                                                    <p className="text-sm text-text-secondary mt-1">{event.description}</p>
                                                 </div>
-                                                <time className="text-xs font-medium text-gray-400 whitespace-nowrap bg-gray-50 px-2 py-1 rounded-md">
+                                                <time className="text-xs font-medium text-text-tertiary whitespace-nowrap bg-gray-50 px-2 py-1 rounded-md">
                                                     {new Date(event.timestamp).toLocaleString("en-US", {
                                                         month: "short", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true
                                                     })}
@@ -115,7 +115,7 @@ export function BookingTimeline() {
                         })}
 
                         {data.timeline.length === 0 && (
-                            <p className="text-sm text-gray-500 italic">No events found for this booking.</p>
+                            <p className="text-sm text-text-secondary italic">No events found for this booking.</p>
                         )}
                     </div>
                 </div>

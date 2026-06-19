@@ -77,13 +77,13 @@ export function DeleteAccountModal() {
                         <AlertTriangle className="mr-2" size={20} />
                         Close Account
                     </DialogTitle>
-                    <DialogDescription className="pt-2 text-gray-700">
+                    <DialogDescription className="pt-2 text-text-secondary">
                         This action will immediately disable your account access. Per our Terms of Service, upon account closure, your data will be retained for 7 years to comply with financial and tax regulations, after which it will be permanently removed.
                     </DialogDescription>
                 </DialogHeader>
 
                 <div className="py-4">
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-sm font-medium text-text-secondary mb-2">
                         Please type <span className="font-bold text-red-600">CLOSE</span> to confirm.
                     </label>
                     <input

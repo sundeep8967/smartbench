@@ -72,7 +72,7 @@ const fmtFull = (n: number) => new Intl.NumberFormat('en-US', { style: 'currency
 const statusColor: Record<string, string> = {
     Active: 'bg-green-100 text-green-700',
     Confirmed: 'bg-primary/10 text-primary',
-    Completed: 'bg-gray-100 text-gray-600',
+    Completed: 'bg-gray-100 text-text-tertiary',
     Cancelled: 'bg-red-100 text-red-700',
     Pending: 'bg-orange-100 text-orange-700',
 };
@@ -104,7 +104,7 @@ function BarChart({ data, metric, color }: { data: ChartPoint[]; metric: ChartMe
                             className={`w-full max-w-[28px] mx-auto rounded-t-sm ${color} group-hover:opacity-80 transition-all duration-500 ease-out`}
                             style={{ height: `${pct}%` }}
                         />
-                        <span className="text-[9px] text-gray-400 mt-1 leading-none">{d.weekLabel.split(' ')[0]}</span>
+                        <span className="text-[9px] text-text-tertiary mt-1 leading-none">{d.weekLabel.split(' ')[0]}</span>
                     </div>
                 );
             })}
@@ -170,7 +170,7 @@ export default function AnalyticsPage() {
                         <button
                             key={w}
                             onClick={() => setWeeks(w)}
-                            className={`px-3 py-1.5 rounded-md text-sm font-medium transition-all ${weeks === w ? 'bg-white shadow text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}
+                            className={`px-3 py-1.5 rounded-md text-sm font-medium transition-all ${weeks === w ? 'bg-white shadow text-gray-900' : 'text-text-secondary hover:text-text-secondary'}`}
                         >
                             {w}W
                         </button>
@@ -212,12 +212,12 @@ export default function AnalyticsPage() {
                     { label: 'Pending Verifications', value: loading ? '—' : String(kpis?.pendingVerifications ?? 0), icon: <CheckCircle size={18} />, iconBg: 'bg-orange-50 text-orange-600', delta: null, urgent: (kpis?.pendingVerifications ?? 0) > 0 },
                     { label: 'Total Bookings', value: loading ? '—' : String(kpis?.totalBookings ?? 0), icon: <Briefcase size={18} />, iconBg: 'bg-purple-50 text-purple-600', delta: null },
                 ].map((kpi, i) => (
-                    <Card key={i} className={`shadow-sm border-gray-200 ${kpi.urgent ? 'border-orange-300 bg-orange-50/30' : ''}`}>
+                    <Card key={i} className={`shadow-sm border-card-border ${kpi.urgent ? 'border-orange-300 bg-orange-50/30' : ''}`}>
                         <CardContent className="pt-5 pb-4 px-5">
                             <div className={`h-9 w-9 ${kpi.iconBg} rounded-lg flex items-center justify-center mb-3`}>
                                 {kpi.icon}
                             </div>
-                            <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">{kpi.label}</p>
+                            <p className="text-xs font-medium text-text-secondary uppercase tracking-wide">{kpi.label}</p>
                             <p className={`text-2xl font-bold mt-0.5 ${loading ? 'text-gray-300 animate-pulse' : 'text-gray-900'}`}>{kpi.value}</p>
                         </CardContent>
                     </Card>
@@ -252,14 +252,14 @@ export default function AnalyticsPage() {
                         </Card>
                     )}
                     {data.kpis.totalServiceFees !== null && data.kpis.totalServiceFees > 0 && (
-                        <Card className="shadow-sm border-gray-200">
+                        <Card className="shadow-sm border-card-border">
                             <CardContent className="pt-5 pb-4 px-5">
-                                <div className="h-9 w-9 bg-gray-100 text-gray-600 rounded-lg flex items-center justify-center mb-3">
+                                <div className="h-9 w-9 bg-gray-100 text-text-tertiary rounded-lg flex items-center justify-center mb-3">
                                     <BarChart3 size={18} />
                                 </div>
-                                <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">Platform Fees Paid</p>
+                                <p className="text-xs font-medium text-text-secondary uppercase tracking-wide">Platform Fees Paid</p>
                                 <p className="text-2xl font-bold text-gray-900 mt-0.5">{fmtFull(data.kpis.totalServiceFees)}</p>
-                                <p className="text-xs text-gray-400 mt-1">Service fees · {weeks}W</p>
+                                <p className="text-xs text-text-tertiary mt-1">Service fees · {weeks}W</p>
                             </CardContent>
                         </Card>
                     )}
@@ -270,8 +270,8 @@ export default function AnalyticsPage() {
                 {/* Chart + Top Workers (left 2/3) */}
                 <div className="lg:col-span-2 space-y-dynamic">
                     {/* Bar Chart */}
-                    <Card className="shadow-sm border-gray-200">
-                        <div className="p-5 border-b border-gray-200">
+                    <Card className="shadow-sm border-card-border">
+                        <div className="p-5 border-b border-card-border">
                             {/* Row 1: Title */}
                             <h3 className="font-semibold text-gray-900 mb-3">Weekly Trends ({weeks} weeks)</h3>
                             {/* Row 2: Metric tabs — scrollable on mobile */}
@@ -280,7 +280,7 @@ export default function AnalyticsPage() {
                                     <button
                                         key={m}
                                         onClick={() => setMetric(m)}
-                                        className={`flex-shrink-0 px-2.5 py-1 rounded-md text-xs font-medium capitalize transition-all ${metric === m ? 'bg-gray-900 text-white' : 'text-gray-500 hover:bg-gray-100'}`}
+                                        className={`flex-shrink-0 px-2.5 py-1 rounded-md text-xs font-medium capitalize transition-all ${metric === m ? 'bg-gray-900 text-white' : 'text-text-secondary hover:bg-gray-100'}`}
                                     >
                                         {m}
                                     </button>
@@ -289,24 +289,24 @@ export default function AnalyticsPage() {
                         </div>
                         <CardContent className="p-5 pt-6">
                             {loading ? (
-                                <div className="h-36 flex items-center justify-center text-gray-400 text-sm">Loading chart data…</div>
+                                <div className="h-36 flex items-center justify-center text-text-tertiary text-sm">Loading chart data…</div>
                             ) : data?.chartData.length ? (
                                 <BarChart data={data.chartData} metric={metric} color={chartColors[metric]} />
                             ) : (
-                                <div className="h-36 flex items-center justify-center text-gray-400 text-sm">No data yet</div>
+                                <div className="h-36 flex items-center justify-center text-text-tertiary text-sm">No data yet</div>
                             )}
                         </CardContent>
                     </Card>
 
                     {/* Recent Bookings */}
-                    <Card className="shadow-sm border-gray-200">
-                        <div className="p-5 border-b border-gray-200 flex items-center justify-between">
+                    <Card className="shadow-sm border-card-border">
+                        <div className="p-5 border-b border-card-border flex items-center justify-between">
                             <h3 className="font-semibold text-gray-900">Recent Bookings</h3>
                             <Link href="/dashboard/bookings" className="text-sm text-primary hover:text-primary font-medium">View All →</Link>
                         </div>
                         <div className="overflow-x-auto">
                             <table className="w-full text-sm text-left">
-                                <thead className="bg-gray-50 text-gray-500 text-xs uppercase font-semibold">
+                                <thead className="bg-table-header text-text-secondary text-xs uppercase font-semibold">
                                     <tr>
                                         <th className="px-5 py-3">Worker</th>
                                         <th className="px-5 py-3">Project</th>
@@ -315,7 +315,7 @@ export default function AnalyticsPage() {
                                         {data?.isAdmin && <th className="px-5 py-3 text-right">Amount</th>}
                                     </tr>
                                 </thead>
-                                <tbody className="divide-y divide-gray-300">
+                                <tbody className="divide-y divide-table-border">
                                     {loading ? (
                                         Array.from({ length: 4 }).map((_, i) => (
                                             <tr key={i}>
@@ -326,7 +326,7 @@ export default function AnalyticsPage() {
                                         ))
                                     ) : (data?.recentBookings || []).length === 0 ? (
                                         <tr>
-                                            <td colSpan={5} className="px-5 py-10 text-center text-gray-400">No bookings yet</td>
+                                            <td colSpan={5} className="px-5 py-10 text-center text-text-tertiary">No bookings yet</td>
                                         </tr>
                                     ) : (
                                         (data?.recentBookings || []).map((b) => (
@@ -339,13 +339,13 @@ export default function AnalyticsPage() {
                                                         <span className="font-medium text-gray-900">{b.workerName}</span>
                                                     </div>
                                                 </td>
-                                                <td className="px-5 py-3.5 text-gray-500">{b.projectName || '—'}</td>
-                                                <td className="px-5 py-3.5 text-gray-500 text-xs">
+                                                <td className="px-5 py-3.5 text-text-secondary">{b.projectName || '—'}</td>
+                                                <td className="px-5 py-3.5 text-text-secondary text-xs">
                                                     {new Date(b.startDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                                                     {b.endDate && ` → ${new Date(b.endDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`}
                                                 </td>
                                                 <td className="px-5 py-3.5">
-                                                    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${statusColor[b.status] || 'bg-gray-100 text-gray-600'}`}>
+                                                    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${statusColor[b.status] || 'bg-gray-100 text-text-tertiary'}`}>
                                                         {b.status}
                                                     </span>
                                                 </td>
@@ -364,8 +364,8 @@ export default function AnalyticsPage() {
                 {/* Right sidebar (1/3) */}
                 <div className="space-y-dynamic">
                     {/* Alerts Panel */}
-                    <Card className="shadow-sm border-gray-200">
-                        <div className="p-5 border-b border-gray-200">
+                    <Card className="shadow-sm border-card-border">
+                        <div className="p-5 border-b border-card-border">
                             <h3 className="font-semibold text-gray-900 flex items-center gap-2">
                                 Alerts
                                 {alerts.length > 0 && (
@@ -375,19 +375,19 @@ export default function AnalyticsPage() {
                         </div>
                         <CardContent className="p-0">
                             {loading ? (
-                                <div className="p-5 text-gray-400 text-sm">Loading…</div>
+                                <div className="p-5 text-text-tertiary text-sm">Loading…</div>
                             ) : alerts.length === 0 ? (
-                                <div className="p-5 flex items-center gap-3 text-gray-500 text-sm">
+                                <div className="p-5 flex items-center gap-3 text-text-secondary text-sm">
                                     <CheckCircle size={18} className="text-green-500" />
                                     All clear — no alerts
                                 </div>
                             ) : (
-                                <div className="divide-y divide-gray-300 max-h-80 overflow-y-auto">
+                                <div className="divide-y divide-table-border max-h-80 overflow-y-auto">
                                     {alerts.map((a, i) => (
                                         <div key={i} className="p-4 flex items-start gap-3 hover:bg-gray-50 transition-colors">
                                             <AlertBadge type={a.type} />
                                             <div className="flex-1 min-w-0">
-                                                <p className="text-sm text-gray-700 leading-snug">{a.message}</p>
+                                                <p className="text-sm text-text-secondary leading-snug">{a.message}</p>
                                                 <Link href={a.action} className="text-xs text-primary hover:underline font-medium mt-0.5 inline-flex items-center gap-1">
                                                     {a.actionLabel} <ChevronRight size={10} />
                                                 </Link>
@@ -400,9 +400,9 @@ export default function AnalyticsPage() {
                     </Card>
 
                     {/* Top Workers */}
-                    <Card className="shadow-sm border-gray-200">
-                        <div className="p-5 border-b border-gray-200 flex items-center gap-2">
-                            <Users size={16} className="text-gray-400" />
+                    <Card className="shadow-sm border-card-border">
+                        <div className="p-5 border-b border-card-border flex items-center gap-2">
+                            <Users size={16} className="text-text-tertiary" />
                             <h3 className="font-semibold text-gray-900">Top Workers by Hours</h3>
                         </div>
                         <CardContent className="p-4 space-y-3">
@@ -411,7 +411,7 @@ export default function AnalyticsPage() {
                                     <div key={i} className="h-8 bg-gray-100 rounded animate-pulse" />
                                 ))
                             ) : (data?.topWorkers || []).length === 0 ? (
-                                <p className="text-sm text-gray-400 text-center py-4">No time entries yet</p>
+                                <p className="text-sm text-text-tertiary text-center py-4">No time entries yet</p>
                             ) : (
                                 (data?.topWorkers || []).map((w, i) => {
                                     const maxH = data!.topWorkers[0]?.hours || 1;
@@ -435,7 +435,7 @@ export default function AnalyticsPage() {
                     </Card>
 
                     {/* Quick Actions */}
-                    <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
+                    <div className="bg-white rounded-xl border border-card-border shadow-sm p-5">
                         <h3 className="font-bold text-gray-900 mb-3 text-sm">Quick Actions</h3>
                         <div className="space-y-2">
                             {[

@@ -58,7 +58,7 @@ export function InviteEmployeeDialog({ onInviteSent }: { onInviteSent?: () => vo
                 description: data.inviteUrl ? (
                     <div className="flex flex-col gap-1 mt-1">
                         <span className="font-medium text-primary">Mock Mode Active: Email simulated.</span>
-                        <span className="text-xs text-gray-500">Copy this link to accept the invite:</span>
+                        <span className="text-xs text-text-secondary">Copy this link to accept the invite:</span>
                         <a href={data.inviteUrl} target="_blank" rel="noreferrer" className="text-xs text-primary underline break-all bg-primary/5 p-2 rounded border border-primary/20 mt-1">
                             {data.inviteUrl}
                         </a>

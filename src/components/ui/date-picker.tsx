@@ -77,7 +77,7 @@ export function DatePicker({
             {value && (
                 <button
                     type="button"
-                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors z-10"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-text-tertiary hover:text-text-tertiary hover:bg-gray-100 transition-colors z-10"
                     onClick={(e) => {
                         e.preventDefault();
                         e.stopPropagation();

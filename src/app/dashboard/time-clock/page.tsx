@@ -20,7 +20,7 @@ export default async function TimeClockPage() {
     if (!member) {
         return (
             <div className="flex items-center justify-center py-16">
-                <p className="text-gray-500">You must be affiliated with an active company to track time.</p>
+                <p className="text-text-secondary">You must be affiliated with an active company to track time.</p>
             </div>
         );
     }

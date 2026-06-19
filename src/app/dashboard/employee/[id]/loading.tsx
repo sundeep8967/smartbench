@@ -6,13 +6,13 @@ export default function WorkerProfileLoading() {
     return (
         <div className="w-full space-y-dynamic animate-in fade-in duration-300">
             {/* Back Button */}
-            <div className="flex items-center text-sm text-gray-400">
+            <div className="flex items-center text-sm text-text-tertiary">
                 <ChevronLeft size={16} className="mr-1" />
                 <Skeleton className="h-4 w-32" />
             </div>
 
             {/* Header Card */}
-            <Card className="p-6 md:p-8 border-gray-200 shadow-sm relative overflow-hidden bg-white">
+            <Card className="p-6 md:p-8 border-card-border shadow-sm relative overflow-hidden bg-white">
                 <div className="flex flex-col md:flex-row items-center md:items-start gap-6">
                     <Skeleton className="h-32 w-32 rounded-full border-4 border-white shadow-lg shrink-0" />
 
@@ -49,13 +49,13 @@ export default function WorkerProfileLoading() {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 {/* Main Content */}
                 <div className="lg:col-span-2 space-y-6">
-                    <div className="flex border-b border-gray-200 bg-white rounded-t-lg px-4 pt-4">
+                    <div className="flex border-b border-card-border bg-white rounded-t-lg px-4 pt-4">
                         <Skeleton className="h-6 w-24 mb-3 mr-4" />
                         <Skeleton className="h-6 w-32 mb-3 mr-4" />
                         <Skeleton className="h-6 w-28 mb-3" />
                     </div>
 
-                    <Card className="p-6 rounded-t-none border-t-0 shadow-sm border-gray-200">
+                    <Card className="p-6 rounded-t-none border-t-0 shadow-sm border-card-border">
                         <div className="space-y-4">
                             <Skeleton className="h-6 w-40 mb-4" />
                             <Skeleton className="h-4 w-full" />
@@ -78,7 +78,7 @@ export default function WorkerProfileLoading() {
 
                 {/* Sidebar Stats */}
                 <div className="space-y-6">
-                    <Card className="p-5 shadow-sm border-gray-200 space-y-4">
+                    <Card className="p-5 shadow-sm border-card-border space-y-4">
                         <Skeleton className="h-6 w-40 mb-4" />
                         {[1, 2, 3].map((i) => (
                             <div key={i} className="space-y-2">
@@ -91,7 +91,7 @@ export default function WorkerProfileLoading() {
                         ))}
                     </Card>
 
-                    <Card className="p-5 shadow-sm border-gray-200 bg-blue-50/50 space-y-3">
+                    <Card className="p-5 shadow-sm border-card-border bg-blue-50/50 space-y-3">
                         <Skeleton className="h-5 w-32 mb-2" />
                         <div className="flex items-center gap-3">
                             <Skeleton className="h-10 w-10 rounded-lg" />

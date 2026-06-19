@@ -55,21 +55,21 @@ export function TablePagination({
 
     return (
         <div className="flex items-center justify-between gap-2 flex-wrap">
-            <p className="text-sm text-gray-500">
+            <p className="text-sm text-text-secondary">
                 Showing {from}–{to} of {totalItems} {itemLabel}
             </p>
             <div className="flex items-center gap-1">
                 <button
                     onClick={() => go(currentPage - 1)}
                     disabled={currentPage === 1}
-                    className="p-1.5 rounded-md border border-gray-200 text-gray-500 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                    className="p-1.5 rounded-md border border-card-border text-text-secondary hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                     aria-label="Previous page"
                 >
                     <ChevronLeft className="h-4 w-4" />
                 </button>
                 {pageRange.map((p, i) =>
                     p === "..." ? (
-                        <span key={`ellipsis-${i}`} className="px-2 text-gray-400 text-sm select-none">…</span>
+                        <span key={`ellipsis-${i}`} className="px-2 text-text-tertiary text-sm select-none">…</span>
                     ) : (
                         <button
                             key={p}
@@ -77,7 +77,7 @@ export function TablePagination({
                             className={`min-w-[32px] h-8 px-2 rounded-md text-sm font-medium transition-colors border ${
                                 currentPage === p
                                     ? "bg-primary text-white border-primary shadow-sm"
-                                    : "border-gray-200 text-gray-600 hover:bg-gray-100"
+                                    : "border-card-border text-text-tertiary hover:bg-gray-100"
                             }`}
                         >
                             {p}
@@ -87,7 +87,7 @@ export function TablePagination({
                 <button
                     onClick={() => go(currentPage + 1)}
                     disabled={currentPage === totalPages}
-                    className="p-1.5 rounded-md border border-gray-200 text-gray-500 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                    className="p-1.5 rounded-md border border-card-border text-text-secondary hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                     aria-label="Next page"
                 >
                     <ChevronRight className="h-4 w-4" />

@@ -228,10 +228,10 @@ export default function InsurancePage() {
                                             <Button
                                                 type="button"
                                                 variant="outline"
-                                                className="border-dashed border-gray-300 hover:border-primary hover:bg-blue-50/50"
+                                                className="border-dashed border-table-border hover:border-primary hover:bg-blue-50/50"
                                                 onClick={() => document.getElementById('policy-file-input')?.click()}
                                             >
-                                                <Upload className="h-4 w-4 mr-2 text-gray-400" />
+                                                <Upload className="h-4 w-4 mr-2 text-text-tertiary" />
                                                 {file ? "Change File" : "Choose PDF"}
                                             </Button>
                                             <Input
@@ -242,7 +242,7 @@ export default function InsurancePage() {
                                                 onChange={(e) => setFile(e.target.files?.[0] || null)}
                                             />
                                             {file && (
-                                                <span className="text-sm text-gray-600 font-medium truncate max-w-[200px]">
+                                                <span className="text-sm text-text-tertiary font-medium truncate max-w-[200px]">
                                                     {file.name}
                                                 </span>
                                             )}

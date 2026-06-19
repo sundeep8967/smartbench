@@ -85,20 +85,20 @@ export function CompanyManagement() {
     if (isLoading) {
         return (
             <div className="flex items-center justify-center py-12">
-                <Loader2 className="h-6 w-6 animate-spin text-gray-400" />
+                <Loader2 className="h-6 w-6 animate-spin text-text-tertiary" />
             </div>
         );
     }
 
     return (
         <Card className="shadow-sm border-gray-100">
-            <div className="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
+            <div className="px-6 py-4 border-b border-card-border flex justify-between items-center">
                 <h2 className="font-bold text-gray-900 text-lg">Companies</h2>
-                <span className="text-xs text-gray-500 font-medium bg-gray-100 px-2 py-1 rounded-md">{companies.length} Total</span>
+                <span className="text-xs text-text-secondary font-medium bg-gray-100 px-2 py-1 rounded-md">{companies.length} Total</span>
             </div>
             <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm whitespace-nowrap">
-                    <thead className="bg-gray-50/50 border-b border-gray-200 text-xs uppercase font-semibold text-gray-500">
+                    <thead className="bg-table-header/50 border-b border-card-border text-xs uppercase font-semibold text-text-secondary">
                         <tr>
                             <th className="px-6 py-3">Company</th>
                             <th className="px-6 py-3">Type</th>
@@ -112,7 +112,7 @@ export function CompanyManagement() {
                             <tr key={c.id} className="hover:bg-gray-50/50 transition-colors">
                                 <td className="px-6 py-4">
                                     <p className="font-medium text-gray-900">{c.name}</p>
-                                    <p className="text-xs text-gray-500">Phone: {c.phone || "—"} | EIN: {c.ein || "—"}</p>
+                                    <p className="text-xs text-text-secondary">Phone: {c.phone || "—"} | EIN: {c.ein || "—"}</p>
                                 </td>
                                 <td className="px-6 py-4">
                                     <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${c.type === "Lender" ? "bg-purple-50 text-purple-700" : "bg-primary/5 text-primary"}`}>
@@ -133,7 +133,7 @@ export function CompanyManagement() {
                                                 Active
                                             </span>
                                             {c.is_shadow_banned && (
-                                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-gray-100 text-gray-500 border border-gray-200">
+                                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-gray-100 text-text-secondary border border-card-border">
                                                     <EyeOff size={10} /> Shadow Banned
                                                 </span>
                                             )}
@@ -164,7 +164,7 @@ export function CompanyManagement() {
                                         <Button
                                             variant="ghost"
                                             size="sm"
-                                            className={c.is_shadow_banned ? "text-gray-600 hover:text-gray-700 hover:bg-gray-100" : "text-gray-400 hover:text-gray-600 hover:bg-gray-50"}
+                                            className={c.is_shadow_banned ? "text-text-tertiary hover:text-text-secondary hover:bg-gray-100" : "text-text-tertiary hover:text-text-tertiary hover:bg-gray-50"}
                                             disabled={updating === c.id}
                                             onClick={() => handleShadowBanToggle(c.id, c.is_shadow_banned)}
                                             title={c.is_shadow_banned ? "Remove Shadow Ban" : "Shadow Ban (Invisible to others)"}
@@ -191,7 +191,7 @@ export function CompanyManagement() {
                         ))}
                         {companies.length === 0 && (
                             <tr>
-                                <td colSpan={5} className="py-8 text-center text-gray-500">No companies found.</td>
+                                <td colSpan={5} className="py-8 text-center text-text-secondary">No companies found.</td>
                             </tr>
                         )}
                     </tbody>

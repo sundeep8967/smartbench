@@ -225,8 +225,8 @@ export default function EmployeesPage() {
     if (loading) {
         return (
             <div className="flex items-center justify-center py-16">
-                <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
-                <span className="ml-3 text-gray-500">Loading employees...</span>
+                <Loader2 className="h-8 w-8 animate-spin text-text-tertiary" />
+                <span className="ml-3 text-text-secondary">Loading employees...</span>
             </div>
         );
     }
@@ -236,10 +236,10 @@ export default function EmployeesPage() {
 
 
             {/* Unified Filter Bar */}
-            <div className="flex flex-wrap items-stretch bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden">
+            <div className="flex flex-wrap items-stretch bg-white rounded-lg border border-card-border shadow-sm overflow-hidden">
                 {/* Search */}
                 <div className="flex items-center flex-1 min-w-[200px] px-3">
-                    <Search className="h-4 w-4 text-gray-400 flex-shrink-0" size={16} />
+                    <Search className="h-4 w-4 text-text-tertiary flex-shrink-0" size={16} />
                     <input
                         type="text"
                         placeholder="Search Employees..."
@@ -257,7 +257,7 @@ export default function EmployeesPage() {
                     <select
                         value={statusFilter}
                         onChange={(e) => setStatusFilter(e.target.value)}
-                        className="h-full px-4 py-2.5 text-sm text-gray-600 bg-transparent border-none focus:outline-none focus:ring-0 cursor-pointer appearance-none"
+                        className="h-full px-4 py-2.5 text-sm text-text-tertiary bg-transparent border-none focus:outline-none focus:ring-0 cursor-pointer appearance-none"
                         style={{ backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e")`, backgroundPosition: 'right 0.5rem center', backgroundRepeat: 'no-repeat', backgroundSize: '1.25em 1.25em', paddingRight: '2rem' }}
                     >
                         <option value="All">All Statuses</option>
@@ -274,7 +274,7 @@ export default function EmployeesPage() {
                 <div className="flex items-center">
                     <button
                         onClick={() => handleViewChange("card")}
-                        className={`p-2.5 transition-colors ${view === "card" ? "text-primary bg-primary/5" : "text-gray-400 hover:text-gray-600"}`}
+                        className={`p-2.5 transition-colors ${view === "card" ? "text-primary bg-primary/5" : "text-text-tertiary hover:text-text-tertiary"}`}
                         title="Card view"
                     >
                         <LayoutGrid className="h-4 w-4" />
@@ -282,7 +282,7 @@ export default function EmployeesPage() {
                     <div className="w-px bg-gray-200 self-stretch" />
                     <button
                         onClick={() => handleViewChange("table")}
-                        className={`p-2.5 transition-colors ${view === "table" ? "text-primary bg-primary/5" : "text-gray-400 hover:text-gray-600"}`}
+                        className={`p-2.5 transition-colors ${view === "table" ? "text-primary bg-primary/5" : "text-text-tertiary hover:text-text-tertiary"}`}
                         title="Table view"
                     >
                         <List className="h-4 w-4" />
@@ -293,7 +293,7 @@ export default function EmployeesPage() {
             {/* Select All (Top) - shown when in selection mode */}
             {filteredEmployees.length > 0 && selectionMode && (
                 <div className="flex items-center justify-between text-sm">
-                    <button onClick={() => handleSelectAll()} className="flex items-center text-gray-500 hover:text-gray-900 focus:outline-none cursor-pointer">
+                    <button onClick={() => handleSelectAll()} className="flex items-center text-text-secondary hover:text-gray-900 focus:outline-none cursor-pointer">
                         <CheckSquare className="h-4 w-4 mr-1.5" />
                         {selectedEmployees.size === filteredEmployees.length ? "Deselect All" : "Select All"}
                     </button>
@@ -306,7 +306,7 @@ export default function EmployeesPage() {
                         <Card
                             key={employee.id}
                             noPadding={true}
-                            className={`p-dynamic border-gray-200 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-300 ease-out cursor-pointer hover:border-primary/50 group relative bg-white rounded-xl flex flex-col h-full ${navigatingTo === employee.user_id ? 'opacity-60 scale-[0.98]' : ''} ${selectedEmployees.has(employee.user_id) ? 'border-primary bg-primary/5 ring-1 ring-primary' : ''}`}
+                            className={`p-dynamic border-card-border shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-300 ease-out cursor-pointer hover:border-primary/50 group relative bg-white rounded-xl flex flex-col h-full ${navigatingTo === employee.user_id ? 'opacity-60 scale-[0.98]' : ''} ${selectedEmployees.has(employee.user_id) ? 'border-primary bg-primary/5 ring-1 ring-primary' : ''}`}
                             onClick={(e) => handleItemClick(employee, e as any)}
                             onMouseDown={(e) => handlePressStart(employee.user_id, e)}
                             onMouseUp={handlePressEnd}
@@ -320,7 +320,7 @@ export default function EmployeesPage() {
                                         type="checkbox"
                                         checked={selectedEmployees.has(employee.user_id)}
                                         onChange={() => { }}
-                                        className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary shadow-sm cursor-pointer pointer-events-none transition-transform duration-200 active:scale-90"
+                                        className="h-4 w-4 rounded border-table-border text-primary focus:ring-primary shadow-sm cursor-pointer pointer-events-none transition-transform duration-200 active:scale-90"
                                     />
                                 </div>
                             )}
@@ -334,7 +334,7 @@ export default function EmployeesPage() {
                             <div className="absolute top-4 right-4 z-30 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
                                 <DropdownMenu>
                                     <DropdownMenuTrigger asChild>
-                                        <button className="p-1.5 rounded-md bg-white/80 backdrop-blur-sm border border-gray-200 shadow-sm hover:bg-white text-gray-500 transition-colors">
+                                        <button className="p-1.5 rounded-md bg-white/80 backdrop-blur-sm border border-card-border shadow-sm hover:bg-white text-text-secondary transition-colors">
                                             <MoreVertical className="h-4 w-4" />
                                         </button>
                                     </DropdownMenuTrigger>
@@ -419,24 +419,24 @@ export default function EmployeesPage() {
                                 <div className="mb-3">
                                     <p className="text-[14px] font-bold text-gray-900 mb-0.5 leading-snug">{(employee.primary_role as any)?.role_name || employee.trade}</p>
                                     {(employee.primary_role as any)?.specialties?.length > 0 && (
-                                        <p className="text-[12px] text-gray-500 mb-0.5 leading-snug truncate">
+                                        <p className="text-[12px] text-text-secondary mb-0.5 leading-snug truncate">
                                             {(employee.primary_role as any).specialties.map((s: any) => s.name).join(", ")}
                                         </p>
                                     )}
                                     {(employee.primary_role as any)?.years_of_experience !== undefined && (
-                                        <p className="text-[11px] font-medium text-gray-500">{(employee.primary_role as any).years_of_experience} Yrs Exp</p>
+                                        <p className="text-[11px] font-medium text-text-secondary">{(employee.primary_role as any).years_of_experience} Yrs Exp</p>
                                     )}
                                 </div>
                             )}
 
                             {/* Secondary Roles */}
                             <div className="border-t border-gray-100 pt-2 mt-2">
-                                <p className="text-[10px] text-gray-500 font-bold mb-1 uppercase tracking-wider">Secondary Roles</p>
+                                <p className="text-[10px] text-text-secondary font-bold mb-1 uppercase tracking-wider">Secondary Roles</p>
                                 <div className="flex flex-wrap gap-1.5 items-center">
                                     {employee.secondary_roles && employee.secondary_roles.length > 0 ? (
                                         <>
                                             {employee.secondary_roles.slice(0, 1).map((roleName, idx) => (
-                                                <span key={idx} className="bg-gray-100 text-gray-700 border border-gray-200 text-[10.5px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap">
+                                                <span key={idx} className="bg-gray-100 text-text-secondary border border-card-border text-[10.5px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap">
                                                     {roleName}
                                                 </span>
                                             ))}
@@ -460,7 +460,7 @@ export default function EmployeesPage() {
                                             )}
                                         </>
                                     ) : (
-                                        <span className="text-gray-400 text-sm">—</span>
+                                        <span className="text-text-tertiary text-sm">—</span>
                                     )}
                                 </div>
                             </div>
@@ -468,18 +468,18 @@ export default function EmployeesPage() {
                             {/* Metrics Row — matches Marketplace */}
                             <div className="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-gray-100 items-start">
                                 <div>
-                                    <p className="text-[9px] uppercase tracking-wider font-bold text-gray-400 mb-1">Shifts</p>
+                                    <p className="text-[9px] uppercase tracking-wider font-bold text-text-tertiary mb-1">Shifts</p>
                                     <p className="font-bold text-gray-900 text-base leading-none">{(employee as any).shifts_worked ?? 0}</p>
                                 </div>
                                 <div>
-                                    <p className="text-[9px] uppercase tracking-wider font-bold text-gray-400 mb-1">On-Time</p>
-                                    <p className="font-semibold text-gray-500 text-base leading-none">
+                                    <p className="text-[9px] uppercase tracking-wider font-bold text-text-tertiary mb-1">On-Time</p>
+                                    <p className="font-semibold text-text-secondary text-base leading-none">
                                         {(employee as any).on_time_rating != null ? `${Math.round((employee as any).on_time_rating)}%` : "New"}
                                     </p>
                                 </div>
                                 <div>
-                                    <p className="text-[9px] uppercase tracking-wider font-bold text-gray-400 mb-1">Rating</p>
-                                    <p className="font-semibold text-gray-500 text-base leading-none">
+                                    <p className="text-[9px] uppercase tracking-wider font-bold text-text-tertiary mb-1">Rating</p>
+                                    <p className="font-semibold text-text-secondary text-base leading-none">
                                         {(employee as any).overall_rating != null ? Number((employee as any).overall_rating).toFixed(1) : "New"}
                                     </p>
                                 </div>
@@ -504,7 +504,7 @@ export default function EmployeesPage() {
                                     {!employee.is_invitation && (
                                         <Button
                                             variant="outline"
-                                            className="flex-1 border-gray-200 hover:bg-gray-50 font-semibold h-9 rounded-lg text-xs"
+                                            className="flex-1 border-card-border hover:bg-gray-50 font-semibold h-9 rounded-lg text-xs"
                                             onClick={() => router.push('/dashboard/employee/' + employee.user_id)}
                                         >
                                             View Profile
@@ -534,7 +534,7 @@ export default function EmployeesPage() {
                                                 employeeId={employee.user_id}
                                                 employeeName={employee.name}
                                                 trigger={
-                                                    <Button variant="outline" size="sm" className="flex-1 border-gray-200 hover:bg-gray-50 font-semibold h-9 rounded-lg text-xs flex items-center justify-center">
+                                                    <Button variant="outline" size="sm" className="flex-1 border-card-border hover:bg-gray-50 font-semibold h-9 rounded-lg text-xs flex items-center justify-center">
                                                         <CalendarDays size={13} className="mr-1.5" /> Availability
                                                     </Button>
                                                 }
@@ -565,7 +565,7 @@ export default function EmployeesPage() {
                 <Card noPadding={true} className="border border-gray-100 shadow-sm overflow-hidden">
                     <div className="overflow-x-auto">
                         <table className="w-full text-left text-sm">
-                            <thead className="bg-gray-50 border-b border-gray-200 text-xs uppercase font-semibold text-gray-500">
+                            <thead className="bg-table-header border-b border-card-border text-xs uppercase font-semibold text-text-secondary">
                                 <tr>
                                     <th className="px-dynamic py-3 w-10 text-center">
                                         {filteredEmployees.length > 0 && (
@@ -573,7 +573,7 @@ export default function EmployeesPage() {
                                                 type="checkbox"
                                                 checked={selectedEmployees.size === filteredEmployees.length && filteredEmployees.length > 0}
                                                 onChange={handleSelectAll}
-                                                className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary shadow-sm cursor-pointer"
+                                                className="h-4 w-4 rounded border-table-border text-primary focus:ring-primary shadow-sm cursor-pointer"
                                             />
                                         )}
                                     </th>
@@ -585,7 +585,7 @@ export default function EmployeesPage() {
                                     <th className="px-dynamic py-3 w-12 text-right"></th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-gray-300 bg-white">
+                            <tbody className="divide-y divide-table-border bg-white">
                                 {filteredEmployees.map((employee) => (
                                     <tr key={employee.id} className={`hover:bg-gray-50 transition-colors ${selectedEmployees.has(employee.user_id) ? 'bg-primary/5' : ''}`}>
                                         <td className="px-dynamic py-3 text-center">
@@ -593,7 +593,7 @@ export default function EmployeesPage() {
                                                 type="checkbox"
                                                 checked={selectedEmployees.has(employee.user_id)}
                                                 onChange={() => toggleEmployeeSelect(employee.user_id)}
-                                                className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary shadow-sm cursor-pointer"
+                                                className="h-4 w-4 rounded border-table-border text-primary focus:ring-primary shadow-sm cursor-pointer"
                                             />
                                         </td>
                                         <td className="px-dynamic py-3">
@@ -613,7 +613,7 @@ export default function EmployeesPage() {
                                                     ) : (
                                                         <p className="font-bold text-gray-900">{employee.name}</p>
                                                     )}
-                                                    <p className="text-xs text-gray-500">{employee.email}</p>
+                                                    <p className="text-xs text-text-secondary">{employee.email}</p>
                                                 </div>
                                             </div>
                                         </td>
@@ -621,10 +621,10 @@ export default function EmployeesPage() {
                                             {employee.primary_role ? (
                                                 <div>
                                                     <p className="font-semibold text-gray-900">{employee.primary_role.role_name}</p>
-                                                    <p className="text-xs text-gray-500">{employee.primary_role.trade_name}</p>
+                                                    <p className="text-xs text-text-secondary">{employee.primary_role.trade_name}</p>
                                                 </div>
                                             ) : (
-                                                <span className="text-gray-400">—</span>
+                                                <span className="text-text-tertiary">—</span>
                                             )}
                                         </td>
                                         <td className="px-dynamic py-3">
@@ -632,7 +632,7 @@ export default function EmployeesPage() {
                                                 <TooltipProvider>
                                                     <div className="flex flex-wrap gap-1.5 items-center max-w-[220px]">
                                                         {employee.secondary_roles.slice(0, 2).map((roleName, idx) => (
-                                                            <span key={idx} className="bg-gray-100 text-gray-700 border border-gray-200 text-[10.5px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap">
+                                                            <span key={idx} className="bg-gray-100 text-text-secondary border border-card-border text-[10.5px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap">
                                                                 {roleName}
                                                             </span>
                                                         ))}
@@ -655,7 +655,7 @@ export default function EmployeesPage() {
                                                     </div>
                                                 </TooltipProvider>
                                             ) : (
-                                                <span className="text-gray-400">—</span>
+                                                <span className="text-text-tertiary">—</span>
                                             )}
                                         </td>
                                         <td className="px-dynamic py-3 text-center">
@@ -703,7 +703,7 @@ export default function EmployeesPage() {
                                                 )}
                                                 <DropdownMenu>
                                                     <DropdownMenuTrigger asChild>
-                                                        <button className="p-1.5 ml-2 rounded-md hover:bg-gray-200 text-gray-500 transition-colors">
+                                                        <button className="p-1.5 ml-2 rounded-md hover:bg-gray-200 text-text-secondary transition-colors">
                                                             <MoreVertical className="h-4 w-4" />
                                                         </button>
                                                     </DropdownMenuTrigger>
@@ -764,7 +764,7 @@ export default function EmployeesPage() {
                                 ))}
                                 {filteredEmployees.length === 0 && (
                                     <tr>
-                                        <td colSpan={6} className="px-dynamic py-12 text-center text-gray-400">
+                                        <td colSpan={6} className="px-dynamic py-12 text-center text-text-tertiary">
                                             {employees.length === 0 ? "No employees added yet. Invite employees to get started." : "No employees match your search."}
                                         </td>
                                     </tr>
@@ -778,8 +778,8 @@ export default function EmployeesPage() {
 
             {/* Floating Bulk Action Bar */}
             {selectedEmployees.size > 0 && (
-                <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-white rounded-full shadow-lg border border-gray-200 px-6 py-3 flex items-center space-x-6 z-50 animate-in slide-in-from-bottom-5 fade-in duration-200">
-                    <span className="text-sm font-medium text-gray-700">
+                <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-white rounded-full shadow-lg border border-card-border px-6 py-3 flex items-center space-x-6 z-50 animate-in slide-in-from-bottom-5 fade-in duration-200">
+                    <span className="text-sm font-medium text-text-secondary">
                         {selectedEmployees.size} selected
                     </span>
                     <div className="h-5 w-px bg-gray-200" />
@@ -790,7 +790,7 @@ export default function EmployeesPage() {
                     />
                     <button
                         onClick={() => setSelectedEmployees(new Set())}
-                        className="text-sm text-gray-500 hover:text-gray-700 transition-colors"
+                        className="text-sm text-text-secondary hover:text-text-secondary transition-colors"
                     >
                         Cancel
                     </button>

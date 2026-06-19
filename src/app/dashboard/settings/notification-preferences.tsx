@@ -64,24 +64,24 @@ export function NotificationPreferencesForm({ initialData }: { initialData?: Par
     return (
         <form onSubmit={handleSave} className="space-y-6">
             {/* Notification Channels */}
-            <Card className="shadow-sm border-gray-200">
-                <CardHeader className="border-b border-gray-200 bg-gray-50/50 pb-4">
+            <Card className="shadow-sm border-card-border">
+                <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4">
                     <CardTitle className="text-base font-bold text-gray-900">Notification Channels</CardTitle>
-                    <p className="text-sm text-gray-500">Choose how you want to be notified about activity on SmartBench.</p>
+                    <p className="text-sm text-text-secondary">Choose how you want to be notified about activity on SmartBench.</p>
                 </CardHeader>
                 <CardContent className="p-6 space-y-4">
                     {channels.map(ch => {
                         const Icon = ch.icon;
                         const enabled = prefs[ch.key];
                         return (
-                            <div key={ch.key} className={`flex items-center justify-between p-4 rounded-lg border transition-colors ${enabled ? "border-primary/20 bg-blue-50/40" : "border-gray-200 bg-gray-50/20"}`}>
+                            <div key={ch.key} className={`flex items-center justify-between p-4 rounded-lg border transition-colors ${enabled ? "border-primary/20 bg-blue-50/40" : "border-card-border bg-gray-50/20"}`}>
                                 <div className="flex items-center gap-3">
                                     <div className={`h-10 w-10 rounded-lg flex items-center justify-center ${enabled ? "bg-primary/10" : "bg-gray-100"}`}>
-                                        <Icon className={`h-5 w-5 ${enabled ? "text-primary" : "text-gray-400"}`} />
+                                        <Icon className={`h-5 w-5 ${enabled ? "text-primary" : "text-text-tertiary"}`} />
                                     </div>
                                     <div>
                                         <p className="text-sm font-semibold text-gray-900">{ch.label}</p>
-                                        <p className="text-xs text-gray-500">{ch.description}</p>
+                                        <p className="text-xs text-text-secondary">{ch.description}</p>
                                     </div>
                                 </div>
                                 <button
@@ -100,13 +100,13 @@ export function NotificationPreferencesForm({ initialData }: { initialData?: Par
             </Card>
 
             {/* Quiet Hours */}
-            <Card className="shadow-sm border-gray-200">
-                <CardHeader className="border-b border-gray-200 bg-gray-50/50 pb-4">
+            <Card className="shadow-sm border-card-border">
+                <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4">
                     <CardTitle className="text-base font-bold text-gray-900 flex items-center gap-2">
-                        <Bell className="h-4 w-4 text-gray-600" />
+                        <Bell className="h-4 w-4 text-text-tertiary" />
                         Quiet Hours
                     </CardTitle>
-                    <p className="text-sm text-gray-500">Non-critical notifications are paused during quiet hours. Critical insurance and booking alerts always go through.</p>
+                    <p className="text-sm text-text-secondary">Non-critical notifications are paused during quiet hours. Critical insurance and booking alerts always go through.</p>
                 </CardHeader>
                 <CardContent className="p-6">
                     <div className="grid grid-cols-2 gap-4 max-w-xs">
@@ -129,7 +129,7 @@ export function NotificationPreferencesForm({ initialData }: { initialData?: Par
                             />
                         </div>
                     </div>
-                    <p className="text-xs text-gray-500 mt-2">Default: 10:00 PM – 7:00 AM</p>
+                    <p className="text-xs text-text-secondary mt-2">Default: 10:00 PM – 7:00 AM</p>
                 </CardContent>
             </Card>
 

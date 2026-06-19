@@ -32,7 +32,7 @@ const ServiceIcon = ({ service }: { service: LogService }) => {
         case 'stripe_webhook': return <CreditCard size={16} className="text-purple-500" />;
         case 'cron_insurance': return <ShieldAlert size={16} className="text-primary" />;
         case 'cron_notifications': return <Bell size={16} className="text-amber-500" />;
-        default: return <Server size={16} className="text-gray-500" />;
+        default: return <Server size={16} className="text-text-secondary" />;
     }
 }
 
@@ -64,7 +64,7 @@ export function SystemMonitoring() {
     // Status cards
     const getServiceStatus = (errors: any[], lastLog: SystemLog | undefined) => {
         if (errors.length > 0) return { status: 'error', label: `${errors.length} Unresolved Errors`, icon: AlertTriangle, color: 'text-red-500 bg-red-50 border-red-200' };
-        if (!lastLog) return { status: 'unknown', label: 'No data', icon: Activity, color: 'text-gray-400 bg-gray-50 border-gray-100' };
+        if (!lastLog) return { status: 'unknown', label: 'No data', icon: Activity, color: 'text-text-tertiary bg-gray-50 border-gray-100' };
         if (new Date(lastLog.created_at).getTime() < Date.now() - 24 * 60 * 60 * 1000) {
             return { status: 'warning', label: 'Stale (No recent runs)', icon: AlertTriangle, color: 'text-yellow-500 bg-yellow-50 border-yellow-200' };
         }
@@ -133,7 +133,7 @@ export function SystemMonitoring() {
                 <CardHeader className="flex flex-row items-center justify-between pb-4">
                     <div>
                         <CardTitle className="text-xl flex items-center gap-2">
-                            <Activity className="h-5 w-5 text-gray-400" />
+                            <Activity className="h-5 w-5 text-text-tertiary" />
                             Activity Stream
                         </CardTitle>
                         <CardDescription>
@@ -147,14 +147,14 @@ export function SystemMonitoring() {
                 </CardHeader>
                 <CardContent>
                     {!logs.length && !isLoading ? (
-                        <div className="text-center py-8 text-gray-500 border border-dashed rounded-lg">
+                        <div className="text-center py-8 text-text-secondary border border-dashed rounded-lg">
                             <Activity className="mx-auto h-8 w-8 text-gray-300 mb-2" />
                             <p>No system logs recorded yet.</p>
                         </div>
                     ) : (
                         <div className="space-y-3">
                             {logs.map((log) => (
-                                <div key={log.id} className={`p-4 border rounded-xl flex flex-col md:flex-row gap-4 md:items-start transition-all ${log.resolved ? 'bg-gray-50/50 opacity-70 border-gray-100' : 'bg-white border-gray-200'}`}>
+                                <div key={log.id} className={`p-4 border rounded-xl flex flex-col md:flex-row gap-4 md:items-start transition-all ${log.resolved ? 'bg-gray-50/50 opacity-70 border-gray-100' : 'bg-white border-card-border'}`}>
 
                                     <div className="flex items-start gap-3 flex-1 min-w-0">
                                         <div className="mt-1 bg-gray-50 p-2 rounded-lg border shadow-sm">
@@ -164,11 +164,11 @@ export function SystemMonitoring() {
                                             <div className="flex items-center gap-2 mb-1 flex-wrap">
                                                 <LevelBadge level={log.level} />
                                                 <span className="text-sm font-semibold text-gray-900 truncate uppercase tracking-wider">{log.service.replace('_', ' ')}</span>
-                                                <span className="text-xs text-gray-500 whitespace-nowrap">
+                                                <span className="text-xs text-text-secondary whitespace-nowrap">
                                                     {formatDistanceToNow(new Date(log.created_at), { addSuffix: true })}
                                                 </span>
                                             </div>
-                                            <p className={`text-sm ${log.resolved ? 'text-gray-500 line-through' : 'text-gray-800'}`}>
+                                            <p className={`text-sm ${log.resolved ? 'text-text-secondary line-through' : 'text-gray-800'}`}>
                                                 {log.message}
                                             </p>
 
@@ -182,7 +182,7 @@ export function SystemMonitoring() {
                                     </div>
 
                                     <div className="shrink-0 pt-1 flex flex-row md:flex-col gap-2 justify-between">
-                                        <div className="text-xs text-gray-400 text-right md:w-full">
+                                        <div className="text-xs text-text-tertiary text-right md:w-full">
                                             {format(new Date(log.created_at), "MMM d, h:mm a")}
                                         </div>
                                         {(log.level === 'error' || log.level === 'critical' || log.level === 'warning') && (

@@ -193,14 +193,14 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
     return (
         <div className="space-y-6">
             {/* Current Policies */}
-            <Card className="shadow-sm border-gray-200">
-                <CardHeader className="border-b border-gray-200 bg-gray-50/50 pb-4">
+            <Card className="shadow-sm border-card-border">
+                <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4">
                     <CardTitle className="text-base font-bold text-gray-900">Active Insurance Policies</CardTitle>
-                    <p className="text-sm text-gray-500">Your company's current insurance coverage status.</p>
+                    <p className="text-sm text-text-secondary">Your company's current insurance coverage status.</p>
                 </CardHeader>
                 <CardContent className="p-6">
                     {loading ? (
-                        <p className="text-sm text-gray-400">Loading policies...</p>
+                        <p className="text-sm text-text-tertiary">Loading policies...</p>
                     ) : (
                         <div className="space-y-6">
                             {policies.length === 0 && (
@@ -229,15 +229,15 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                                     const status = policy ? getPolicyStatus(policy.expiration_date) : null;
                                     const StatusIcon = status?.icon;
                                     return (
-                                        <div key={ptype.value} className="flex items-center justify-between p-4 rounded-lg border border-gray-200 bg-gray-50/30">
+                                        <div key={ptype.value} className="flex items-center justify-between p-4 rounded-lg border border-card-border bg-gray-50/30">
                                             <div className="flex items-center gap-3">
                                                 <div className={`h-10 w-10 rounded-lg flex items-center justify-center ${policy ? "bg-primary/10" : "bg-gray-100"}`}>
-                                                    <Shield className={`h-5 w-5 ${policy ? "text-primary" : "text-gray-400"}`} />
+                                                    <Shield className={`h-5 w-5 ${policy ? "text-primary" : "text-text-tertiary"}`} />
                                                 </div>
                                                 <div>
                                                     <p className="text-sm font-semibold text-gray-900">{ptype.label}</p>
                                                     {policy ? (
-                                                        <p className="text-xs text-gray-500">
+                                                        <p className="text-xs text-text-secondary">
                                                             Expires: {new Date(policy.expiration_date).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}
                                                         </p>
                                                     ) : (
@@ -251,7 +251,7 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                                                     {status.label}
                                                 </Badge>
                                             ) : (
-                                                <Badge className="bg-gray-100 text-gray-500 border border-gray-200">Missing</Badge>
+                                                <Badge className="bg-gray-100 text-text-secondary border border-card-border">Missing</Badge>
                                             )}
                                         </div>
                                     );
@@ -263,10 +263,10 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
             </Card>
 
             {/* Upload New Policy */}
-            <Card className="shadow-sm border-gray-200">
-                <CardHeader className="border-b border-gray-200 bg-gray-50/50 pb-4">
+            <Card className="shadow-sm border-card-border">
+                <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4">
                     <CardTitle className="text-base font-bold text-gray-900">Upload / Renew Policy</CardTitle>
-                    <p className="text-sm text-gray-500">Add a new insurance policy or renew an existing one. The previous active policy will be deactivated.</p>
+                    <p className="text-sm text-text-secondary">Add a new insurance policy or renew an existing one. The previous active policy will be deactivated.</p>
                 </CardHeader>
                 <CardContent className="p-6">
                     <form onSubmit={handleUpload} className="space-y-5">
@@ -276,7 +276,7 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                                 <select
                                     value={selectedType}
                                     onChange={e => setSelectedType(e.target.value)}
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary text-sm bg-white"
+                                    className="w-full px-3 py-2 border border-table-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary text-sm bg-white"
                                 >
                                     {POLICY_TYPES.map(t => (
                                         <option key={t.value} value={t.value}>{t.label}</option>
@@ -324,10 +324,10 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                                     <Button
                                         type="button"
                                         variant="outline"
-                                        className="border-dashed border-gray-300 hover:border-primary hover:bg-blue-50/50"
+                                        className="border-dashed border-table-border hover:border-primary hover:bg-blue-50/50"
                                         onClick={() => document.getElementById('policy-file-input')?.click()}
                                     >
-                                        <Upload className="h-4 w-4 mr-2 text-gray-400" />
+                                        <Upload className="h-4 w-4 mr-2 text-text-tertiary" />
                                         {selectedFile ? "Change File" : "Choose PDF"}
                                     </Button>
                                     <input
@@ -346,7 +346,7 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                                         </div>
                                     )}
                                 </div>
-                                <p className="text-[10px] text-gray-400">Max size 10MB. Only PDF files are supported.</p>
+                                <p className="text-[10px] text-text-tertiary">Max size 10MB. Only PDF files are supported.</p>
                             </div>
                         )}
 

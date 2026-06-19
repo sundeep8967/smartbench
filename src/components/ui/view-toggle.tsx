@@ -17,7 +17,7 @@ export function ViewToggle({ view, onChange }: ViewToggleProps) {
                 onClick={() => onChange("card")}
                 className={`h-8 px-3 rounded-md transition-all ${view === "card"
                         ? "bg-white text-gray-900 shadow-sm"
-                        : "text-gray-500 hover:text-gray-700"
+                        : "text-text-secondary hover:text-text-secondary"
                     }`}
             >
                 <LayoutGrid size={16} />
@@ -28,7 +28,7 @@ export function ViewToggle({ view, onChange }: ViewToggleProps) {
                 onClick={() => onChange("table")}
                 className={`h-8 px-3 rounded-md transition-all ${view === "table"
                         ? "bg-white text-gray-900 shadow-sm"
-                        : "text-gray-500 hover:text-gray-700"
+                        : "text-text-secondary hover:text-text-secondary"
                     }`}
             >
                 <List size={16} />

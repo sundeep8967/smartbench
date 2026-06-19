@@ -55,13 +55,13 @@ function LenderInsuranceReview({
 
     return (
         <div className="space-y-5">
-            <p className="text-sm text-gray-600">
+            <p className="text-sm text-text-tertiary">
                 Before completing your payment, you must review and confirm that you have seen the Lending Company's insurance credentials. This is a Trust & Confirm process.
             </p>
 
             {lenderInsurance.map((lender: any) => (
-                <div key={lender.company_id} className="border border-gray-200 rounded-lg overflow-hidden">
-                    <div className="bg-gray-50 px-4 py-3 border-b border-gray-200 flex items-center gap-2">
+                <div key={lender.company_id} className="border border-card-border rounded-lg overflow-hidden">
+                    <div className="bg-gray-50 px-4 py-3 border-b border-card-border flex items-center gap-2">
                         <ShieldCheck size={16} className="text-primary" />
                         <h4 className="font-semibold text-gray-900 text-sm">{lender.company_name}</h4>
                     </div>
@@ -74,7 +74,7 @@ function LenderInsuranceReview({
                             </div>
                         </div>
                     ) : (
-                        <div className="divide-y divide-gray-300">
+                        <div className="divide-y divide-table-border">
                             {lender.policies.map((policy: any) => {
                                 const isSelfCertified = policy.is_self_certified_by_lender;
                                 const expired = !isSelfCertified && isExpired(policy.expiration_date);
@@ -84,7 +84,7 @@ function LenderInsuranceReview({
                                     <div key={policy.id} className="p-4 space-y-2">
                                         <div className="flex items-start justify-between gap-2">
                                             <div className="flex items-center gap-2">
-                                                <FileText size={14} className="text-gray-400 shrink-0 mt-0.5" />
+                                                <FileText size={14} className="text-text-tertiary shrink-0 mt-0.5" />
                                                 <span className="text-sm font-semibold text-gray-800">
                                                     {policy.insurance_type === 'General_Liability'
                                                         ? 'General Liability'
@@ -106,7 +106,7 @@ function LenderInsuranceReview({
 
                                         {isSelfCertified ? (
                                             <div className="pl-5 space-y-1">
-                                                <p className="text-xs text-gray-500">
+                                                <p className="text-xs text-text-secondary">
                                                     This company has self-attested that they qualify for a {
                                                         policy.insurance_type === 'General_Liability'
                                                             ? 'General Liability'
@@ -115,14 +115,14 @@ function LenderInsuranceReview({
                                                             : policy.insurance_type
                                                     } exemption in their state.
                                                 </p>
-                                                <p className="text-[11px] text-gray-400 font-medium italic">
+                                                <p className="text-[11px] text-text-tertiary font-medium italic">
                                                     ℹ️ Exemption declared — no document upload required.
                                                 </p>
                                             </div>
                                         ) : (
                                             <div className="pl-5 space-y-1">
-                                                <p className="text-xs text-gray-500">
-                                                    Expires: <span className={`font-medium ${expired ? 'text-red-600' : expiringSoon ? 'text-yellow-600' : 'text-gray-700'}`}>
+                                                <p className="text-xs text-text-secondary">
+                                                    Expires: <span className={`font-medium ${expired ? 'text-red-600' : expiringSoon ? 'text-yellow-600' : 'text-text-secondary'}`}>
                                                         {formatDate(policy.expiration_date)}
                                                     </span>
                                                 </p>
@@ -359,7 +359,7 @@ function CheckoutContent() {
                     <CheckCircle2 size={40} />
                 </div>
                 <h1 className="text-3xl font-bold text-gray-900">Booking Submitted!</h1>
-                <p className="text-gray-600 max-w-md mx-auto">
+                <p className="text-text-tertiary max-w-md mx-auto">
                     Your booking is now <strong>Pending</strong> while the Lending Company reviews and approves your credentials. You will be notified once they confirm.
                 </p>
                 <div className="pt-8 flex gap-4 justify-center">
@@ -401,7 +401,7 @@ function CheckoutContent() {
                     else if (step > 1) setStep(step - 1);
                     else router.back();
                 }} 
-                className="flex items-center text-sm text-gray-500 hover:text-gray-900 transition-colors"
+                className="flex items-center text-sm text-text-secondary hover:text-gray-900 transition-colors"
             >
                 <ChevronLeft size={16} className="mr-1" /> {step > 1 ? "Back" : "Cancel & Return"}
             </button>
@@ -412,11 +412,11 @@ function CheckoutContent() {
             <div className="flex items-center gap-0 mb-6">
                 {steps.map((s, i) => (
                     <div key={s.num} className="flex items-center flex-1">
-                        <div className={`flex items-center gap-2 shrink-0 ${step === s.num ? 'text-primary' : step > s.num ? 'text-green-600' : 'text-gray-400'}`}>
+                        <div className={`flex items-center gap-2 shrink-0 ${step === s.num ? 'text-primary' : step > s.num ? 'text-green-600' : 'text-text-tertiary'}`}>
                             <div className={`h-7 w-7 rounded-full flex items-center justify-center text-xs font-bold border-2 transition-all
                                 ${step === s.num ? 'border-primary bg-primary/5 text-primary' :
                                   step > s.num ? 'border-green-500 bg-green-50 text-green-600' :
-                                  'border-gray-300 bg-white text-gray-400'}`}>
+                                  'border-table-border bg-white text-text-tertiary'}`}>
                                 {step > s.num ? '✓' : s.num}
                             </div>
                             <span className="text-xs font-semibold hidden sm:inline whitespace-nowrap">{s.label}</span>
@@ -432,7 +432,7 @@ function CheckoutContent() {
 
                     {/* ── STEP 1: Project Details ── */}
                     {step === 1 && (
-                        <Card className="p-6 border-gray-200 shadow-sm">
+                        <Card className="p-6 border-card-border shadow-sm">
                             <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center">
                                 <span className="h-6 w-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs mr-2">1</span>
                                 Project Details
@@ -459,13 +459,13 @@ function CheckoutContent() {
                                 </div>
                                 <div className="space-y-2">
                                     <Label>Duration</Label>
-                                    <div className="p-3 bg-gray-50 border border-gray-200 rounded-md text-sm font-medium text-gray-900">
+                                    <div className="p-3 bg-gray-50 border border-card-border rounded-md text-sm font-medium text-gray-900">
                                         {cartItems[0]?.start_date ? `${new Date(cartItems[0].start_date).toLocaleDateString()} - ${new Date(cartItems[0].end_date).toLocaleDateString()}` : 'Custom Dates'}
                                     </div>
                                 </div>
                                 <div className="col-span-1 md:col-span-2 space-y-2">
                                     <Label>Site Address</Label>
-                                    <div className="p-3 bg-gray-50 border border-gray-200 rounded-md text-sm text-gray-700">
+                                    <div className="p-3 bg-gray-50 border border-card-border rounded-md text-sm text-text-secondary">
                                         {projects.find(p => p.id === selectedProjectId)?.address || "No address provided for selected project"}
                                     </div>
                                 </div>
@@ -480,13 +480,13 @@ function CheckoutContent() {
 
                     {/* ── STEP 2: Booking Terms ── */}
                     {step === 2 && (
-                        <Card className="p-6 border-gray-200 shadow-sm">
+                        <Card className="p-6 border-card-border shadow-sm">
                             <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center">
                                 <span className="h-6 w-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs mr-2">2</span>
                                 Booking Terms
                             </h2>
                             <div className="space-y-4">
-                                <p className="text-sm text-gray-600">Your booking terms have been automatically determined based on the duration of your selected dates.</p>
+                                <p className="text-sm text-text-tertiary">Your booking terms have been automatically determined based on the duration of your selected dates.</p>
                                 <div className="flex items-center gap-4 p-4 rounded-lg border border-primary/20 bg-blue-50/30">
                                     <div className="h-10 w-10 flex items-center justify-center rounded-full bg-primary/10 text-primary">
                                         {bookingType === 'Long-Term' ? <Briefcase size={20} /> : <Calendar size={20} />}
@@ -512,12 +512,12 @@ function CheckoutContent() {
 
                     {/* ── STEP 3: Lender Insurance Review ── */}
                     {step === 3 && (
-                        <Card className="p-6 border-gray-200 shadow-sm">
+                        <Card className="p-6 border-card-border shadow-sm">
                             <h2 className="text-lg font-bold text-gray-900 mb-1 flex items-center">
                                 <span className="h-6 w-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs mr-2">3</span>
                                 Review Lender's Insurance
                             </h2>
-                            <p className="text-xs text-gray-400 mb-4 ml-8">Required before payment — Trust & Confirm policy</p>
+                            <p className="text-xs text-text-tertiary mb-4 ml-8">Required before payment — Trust & Confirm policy</p>
 
                             {insuranceLoading ? (
                                 <div className="flex items-center justify-center py-12"><Loader2 className="animate-spin h-6 w-6 text-primary" /></div>
@@ -543,12 +543,12 @@ function CheckoutContent() {
 
                     {/* ── STEP 4: Worker Credentials ── */}
                     {step === 4 && (
-                        <Card className="p-6 border-gray-200 shadow-sm">
+                        <Card className="p-6 border-card-border shadow-sm">
                             <h2 className="text-lg font-bold text-gray-900 mb-1 flex items-center">
                                 <span className="h-6 w-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs mr-2">4</span>
                                 Worker Credentials &amp; Company
                             </h2>
-                            <p className="text-xs text-gray-400 mb-5 ml-8">Review certifications and confirm the lending company before payment.</p>
+                            <p className="text-xs text-text-tertiary mb-5 ml-8">Review certifications and confirm the lending company before payment.</p>
 
                             <div className="space-y-5">
                                 {cartItems.map((item: any) => {
@@ -556,15 +556,15 @@ function CheckoutContent() {
                                     const certs = item.employee_profile?.certifications || [];
                                     const companyName = item.lender_company?.name || "Verified Partner";
                                     return (
-                                        <div key={item.id} className="border border-gray-200 rounded-xl overflow-hidden">
-                                            <div className="bg-gray-50 px-4 py-3 border-b border-gray-200 flex items-center justify-between">
+                                        <div key={item.id} className="border border-card-border rounded-xl overflow-hidden">
+                                            <div className="bg-gray-50 px-4 py-3 border-b border-card-border flex items-center justify-between">
                                                 <div className="flex items-center gap-2">
                                                     <div className="h-8 w-8 rounded-full bg-gray-800 text-white flex items-center justify-center text-xs font-bold">
                                                         {name.charAt(0)}
                                                     </div>
                                                     <div>
                                                         <p className="font-bold text-gray-900 text-sm">{name}</p>
-                                                        <p className="text-xs text-gray-500 flex items-center gap-1">
+                                                        <p className="text-xs text-text-secondary flex items-center gap-1">
                                                             <Building2 size={10} /> {companyName}
                                                         </p>
                                                     </div>
@@ -573,10 +573,10 @@ function CheckoutContent() {
                                             </div>
                                             <div className="p-4">
                                                 {certs.length === 0 ? (
-                                                    <p className="text-sm text-gray-400">No certifications on file.</p>
+                                                    <p className="text-sm text-text-tertiary">No certifications on file.</p>
                                                 ) : (
                                                     <div className="space-y-2">
-                                                        <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Certifications</p>
+                                                        <p className="text-xs font-semibold text-text-secondary uppercase tracking-wide">Certifications</p>
                                                         {certs.map((cert: any, idx: number) => (
                                                             <div key={idx} className="flex items-center justify-between py-1.5 border-b border-gray-50 last:border-0">
                                                                 <div className="flex items-center gap-2">
@@ -625,13 +625,13 @@ function CheckoutContent() {
 
                     {/* ── STEP 5: Payment ── */}
                     {step === 5 && (
-                        <Card className="p-6 border-gray-200 shadow-sm">
+                        <Card className="p-6 border-card-border shadow-sm">
                             <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center">
                                 <span className="h-6 w-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs mr-2">5</span>
                                 Payment Method
                             </h2>
 
-                            <p className="text-sm text-gray-600 mb-5">
+                            <p className="text-sm text-text-tertiary mb-5">
                                 Your card will be authorized but <strong>not charged</strong> until the Lending Company approves the booking.
                             </p>
 
@@ -653,22 +653,22 @@ function CheckoutContent() {
                                                     className={`border rounded-lg p-4 cursor-pointer flex items-center gap-3 transition-colors ${
                                                         paymentMethodId === pm.id && !useNewCard 
                                                             ? 'border-primary bg-primary/5 ring-1 ring-primary' 
-                                                            : 'border-gray-200 hover:border-primary/20 bg-white'
+                                                            : 'border-card-border hover:border-primary/20 bg-white'
                                                     }`}
                                                 >
                                                     <div className={`h-4 w-4 rounded-full border flex items-center justify-center ${
-                                                        paymentMethodId === pm.id && !useNewCard ? 'border-primary' : 'border-gray-300'
+                                                        paymentMethodId === pm.id && !useNewCard ? 'border-primary' : 'border-table-border'
                                                     }`}>
                                                         {paymentMethodId === pm.id && !useNewCard && <div className="h-2 w-2 rounded-full bg-primary" />}
                                                     </div>
-                                                    <div className="bg-gray-100 p-2 rounded-md border border-gray-200">
-                                                        <CreditCard size={18} className="text-gray-600" />
+                                                    <div className="bg-gray-100 p-2 rounded-md border border-card-border">
+                                                        <CreditCard size={18} className="text-text-tertiary" />
                                                     </div>
                                                     <div>
                                                         <p className="text-sm font-semibold text-gray-900 capitalize">
                                                             {pm.brand} •••• {pm.last4}
                                                         </p>
-                                                        <p className="text-xs text-gray-500">Exp {pm.exp_month}/{pm.exp_year}</p>
+                                                        <p className="text-xs text-text-secondary">Exp {pm.exp_month}/{pm.exp_year}</p>
                                                     </div>
                                                 </div>
                                             ))}
@@ -678,11 +678,11 @@ function CheckoutContent() {
                                                 className={`border rounded-lg p-4 cursor-pointer flex items-center gap-3 transition-colors ${
                                                     useNewCard 
                                                         ? 'border-primary bg-primary/5 ring-1 ring-primary' 
-                                                        : 'border-gray-200 hover:border-primary/20 bg-white'
+                                                        : 'border-card-border hover:border-primary/20 bg-white'
                                                 }`}
                                             >
                                                 <div className={`h-4 w-4 rounded-full border flex items-center justify-center ${
-                                                    useNewCard ? 'border-primary' : 'border-gray-300'
+                                                    useNewCard ? 'border-primary' : 'border-table-border'
                                                 }`}>
                                                     {useNewCard && <div className="h-2 w-2 rounded-full bg-primary" />}
                                                 </div>
@@ -720,7 +720,7 @@ function CheckoutContent() {
                                         <label htmlFor="terms" className="text-sm font-medium cursor-pointer text-gray-900">
                                             I adhere to the Terms & Conditions
                                         </label>
-                                        <p className="text-xs text-gray-500">
+                                        <p className="text-xs text-text-secondary">
                                             I agree to the <a href="#" className="underline text-primary hover:text-primary">Master Service Agreement</a> and <a href="#" className="underline text-primary hover:text-primary">Privacy Policy</a>
                                         </p>
                                     </div>
@@ -732,9 +732,9 @@ function CheckoutContent() {
 
                 {/* Right Column - Order Summary (always visible) */}
                 <div className="space-y-6">
-                    <Card className="p-6 border-gray-200 shadow-md bg-gray-50 sticky top-6">
+                    <Card className="p-6 border-card-border shadow-md bg-gray-50 sticky top-6">
                         <h3 className="font-bold text-gray-900 mb-4">Order Summary</h3>
-                        <div className="space-y-4 mb-6 pb-6 border-b border-gray-200 max-h-60 overflow-y-auto">
+                        <div className="space-y-4 mb-6 pb-6 border-b border-card-border max-h-60 overflow-y-auto">
                             {cartItems.map(item => {
                                 const fullName = (item as any).employee_user?.full_name || 'Employee';
                                 const parts = fullName.split(' ');
@@ -748,11 +748,11 @@ function CheckoutContent() {
                                         </div>
                                         <div className="flex-grow">
                                             <h4 className="font-bold text-gray-900 text-sm">{displayName}</h4>
-                                            <p className="text-xs text-gray-500">{(item as any).employee_profile?.trade || 'General Labor'}</p>
+                                            <p className="text-xs text-text-secondary">{(item as any).employee_profile?.trade || 'General Labor'}</p>
                                         </div>
                                         <div className="text-right">
                                             <p className="text-sm font-medium text-gray-900">${(item.hourly_rate * 1.30).toFixed(2)}/hr</p>
-                                            <p className="text-[10px] text-gray-400 font-medium">All-inclusive</p>
+                                            <p className="text-[10px] text-text-tertiary font-medium">All-inclusive</p>
                                         </div>
                                     </div>
                                 );
@@ -761,14 +761,14 @@ function CheckoutContent() {
 
                         <div className="space-y-3 text-sm">
                             <div className="flex justify-between">
-                                <span className="text-gray-600">Total Employees</span>
+                                <span className="text-text-tertiary">Total Employees</span>
                                 <span className="font-medium text-gray-900">{cartItems.length}</span>
                             </div>
-                            <div className="flex justify-between text-xs text-gray-500">
+                            <div className="flex justify-between text-xs text-text-secondary">
                                 <span>Includes Service Fee (30%)</span>
                                 <span>${serviceFeeEst.toFixed(2)}</span>
                             </div>
-                            <div className="pt-3 mt-3 border-t border-gray-200 flex justify-between">
+                            <div className="pt-3 mt-3 border-t border-card-border flex justify-between">
                                 <span className="font-bold text-gray-900 text-base">Total Est. Weekly</span>
                                 <span className="font-bold text-primary text-xl">${totalWeeklyEst.toFixed(2)}</span>
                             </div>
@@ -795,13 +795,13 @@ function CheckoutContent() {
                         {step === 5 && (
                             <>
                                 <Button
-                                    className="w-full mt-6 bg-primary hover:bg-primary/90 h-12 text-lg text-primary-foreground disabled:bg-gray-300 disabled:text-gray-500"
+                                    className="w-full mt-6 bg-primary hover:bg-primary/90 h-12 text-lg text-primary-foreground disabled:bg-gray-300 disabled:text-text-secondary"
                                     onClick={handleConfirm}
                                     disabled={processing || !paymentMethodId || !agreedToTerms}
                                 >
                                     {processing ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Processing...</> : "Confirm Booking"}
                                 </Button>
-                                <p className="text-xs text-center text-gray-400 mt-3">Your card is authorized now. Payment is captured only after Lender approval.</p>
+                                <p className="text-xs text-center text-text-tertiary mt-3">Your card is authorized now. Payment is captured only after Lender approval.</p>
                             </>
                         )}
                     </Card>

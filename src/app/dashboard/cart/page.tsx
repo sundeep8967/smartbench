@@ -78,12 +78,12 @@ export default function CartPage() {
             </div>
 
             {cartItems.length === 0 ? (
-                <div className="text-center py-16 border-2 border-dashed border-gray-200 rounded-lg bg-gray-50/50">
+                <div className="text-center py-16 border-2 border-dashed border-card-border rounded-lg bg-gray-50/50">
                     <div className="h-12 w-12 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                        <Trash2 className="h-6 w-6 text-gray-400" />
+                        <Trash2 className="h-6 w-6 text-text-tertiary" />
                     </div>
                     <h3 className="text-lg font-medium text-gray-900">Your cart is empty</h3>
-                    <p className="text-gray-500 mb-6 max-w-sm mx-auto">Looks like you haven't added any employees to your team yet.</p>
+                    <p className="text-text-secondary mb-6 max-w-sm mx-auto">Looks like you haven't added any employees to your team yet.</p>
                     <Button className="bg-primary hover:bg-primary/90 flex items-center" asChild>
                         <Link href="/dashboard/marketplace"><ShoppingCart className="h-4 w-4 mr-2" />Browse Marketplace</Link>
                     </Button>
@@ -98,7 +98,7 @@ export default function CartPage() {
 
                         return (
                             <Card key={item.id} className="overflow-hidden">
-                                <CardHeader className="bg-gray-50/50 border-b border-gray-200 pb-4">
+                                <CardHeader className="bg-gray-50/50 border-b border-card-border pb-4">
                                     <div className="flex justify-between items-start">
                                         <div className="flex gap-4">
                                             <div className="h-12 w-12 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-lg border border-white shadow-sm">
@@ -108,7 +108,7 @@ export default function CartPage() {
                                                 <CardTitle className="text-xl">{maskedName}</CardTitle>
                                                 <div className="flex items-center gap-2 mt-1">
                                                     <BadgeCheck size={16} className="text-green-500 fill-green-50" />
-                                                    <span className="text-sm font-medium text-gray-700 filter blur-[3px] select-none" title="Revealed at checkout" style={{ pointerEvents: 'none' }}>
+                                                    <span className="text-sm font-medium text-text-secondary filter blur-[3px] select-none" title="Revealed at checkout" style={{ pointerEvents: 'none' }}>
                                                         Verified Company
                                                     </span>
                                                     <span className="text-xs text-slate-400">🔒 Revealed at checkout</span>
@@ -124,17 +124,17 @@ export default function CartPage() {
                             <CardContent className="pt-6">
                                 <div className="grid gap-6 text-sm" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
                                     <div className="space-y-1">
-                                        <span className="text-gray-500 text-xs uppercase tracking-wider font-semibold">Role & Rate</span>
+                                        <span className="text-text-secondary text-xs uppercase tracking-wider font-semibold">Role & Rate</span>
                                         <p className="font-medium text-gray-900">{(item as any).employee_profile?.trade || 'General Labor'}</p>
-                                        <p className="text-gray-600">${(item.hourly_rate * 1.30).toFixed(2)}/hr <span className="text-[10px] text-gray-400 font-medium">(All-inclusive)</span></p>
+                                        <p className="text-text-tertiary">${(item.hourly_rate * 1.30).toFixed(2)}/hr <span className="text-[10px] text-text-tertiary font-medium">(All-inclusive)</span></p>
                                     </div>
                                     <div className="space-y-1">
-                                        <span className="text-gray-500 text-xs uppercase tracking-wider font-semibold">Duration</span>
+                                        <span className="text-text-secondary text-xs uppercase tracking-wider font-semibold">Duration</span>
                                         <p className="font-medium text-gray-900">{new Date(item.start_date).toLocaleDateString()} - {new Date(item.end_date).toLocaleDateString()}</p>
-                                        <p className="text-gray-600">Est. 40 hrs/week</p>
+                                        <p className="text-text-tertiary">Est. 40 hrs/week</p>
                                     </div>
                                     <div className="space-y-1">
-                                        <span className="text-gray-500 text-xs uppercase tracking-wider font-semibold">Assignment</span>
+                                        <span className="text-text-secondary text-xs uppercase tracking-wider font-semibold">Assignment</span>
                                         <p className="font-medium text-gray-900">Direct Hire</p>
                                     </div>
                                 </div>

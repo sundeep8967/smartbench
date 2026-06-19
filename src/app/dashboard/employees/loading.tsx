@@ -12,7 +12,7 @@ export default function Loading() {
             </div>
             {/* Table */}
             <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
-                <div className="p-4 border-b border-gray-200 flex gap-4">
+                <div className="p-4 border-b border-card-border flex gap-4">
                     <Skeleton className="h-4 w-32" />
                     <Skeleton className="h-4 w-24" />
                     <Skeleton className="h-4 w-20" />
