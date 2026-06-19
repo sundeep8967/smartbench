@@ -360,7 +360,7 @@ export default function BookingsPage() {
                                 : "border-transparent text-text-secondary hover:text-text-secondary hover:border-table-border"
                         }`}
                     >
-                        My Hires (Borrowing)
+                        Borrowing
                     </button>
                     <button
                         onClick={() => setActiveTab("lending")}
@@ -370,7 +370,7 @@ export default function BookingsPage() {
                                 : "border-transparent text-text-secondary hover:text-text-secondary hover:border-table-border"
                         }`}
                     >
-                        My Lending (Lending)
+                        Lending
                         {pendingLendingCount > 0 && (
                             <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold bg-orange-500 text-white leading-none">
                                 {pendingLendingCount}
@@ -533,7 +533,8 @@ export default function BookingsPage() {
                             <thead className="bg-table-header border-b border-table-border text-xs font-semibold text-text-secondary">
                                 <tr>
                                     <th className="px-dynamic py-3">Booking ID</th>
-                                    <th className="px-dynamic py-3">Worker</th>
+                                    <th className="px-dynamic py-3">{activeTab === "borrowing" ? "Worker" : "Employee"}</th>
+                                    <th className="px-dynamic py-3">{activeTab === "borrowing" ? "Lending Company" : "Borrowing Company"}</th>
                                     <th className="px-dynamic py-3">Project</th>
                                     <th className="px-dynamic py-3 hidden md:table-cell">Schedule</th>
                                     <th className="px-dynamic py-3 hidden lg:table-cell">Total</th>
@@ -543,9 +544,9 @@ export default function BookingsPage() {
                             </thead>
                             <tbody className="divide-y divide-table-border bg-white">
                                 {loading ? (
-                                    <tr><td colSpan={7} className="px-6 py-12 text-center text-text-secondary">Loading...</td></tr>
+                                    <tr><td colSpan={8} className="px-6 py-12 text-center text-text-secondary">Loading...</td></tr>
                                 ) : currentBookings.length === 0 ? (
-                                    <tr><td colSpan={7} className="px-6 py-12 text-center text-text-secondary">{bookings.length === 0 ? "No bookings found." : "No matches."}</td></tr>
+                                    <tr><td colSpan={8} className="px-6 py-12 text-center text-text-secondary">{bookings.length === 0 ? "No bookings found." : "No matches."}</td></tr>
                                 ) : currentBookings.map((booking) => (
                                     <tr key={booking.id} className="hover:bg-gray-50 transition-colors">
                                         <td className="px-dynamic py-3">
@@ -561,6 +562,13 @@ export default function BookingsPage() {
                                                     <p className="text-xs text-text-tertiary">{booking.project?.name || "Direct Hire"}</p>
                                                 </div>
                                             </div>
+                                        </td>
+                                        <td className="px-dynamic py-3">
+                                            <span className="font-medium text-gray-900">
+                                                {activeTab === "borrowing" 
+                                                    ? booking.lender_company?.name || "Independent" 
+                                                    : booking.borrower_company?.name || "Unknown"}
+                                            </span>
                                         </td>
                                         <td className="px-dynamic py-3">
                                             <p className="font-medium text-gray-900">{booking.project?.name || "Untitled"}</p>
