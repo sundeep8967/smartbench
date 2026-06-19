@@ -182,7 +182,7 @@ export default async function DashboardPage() {
                 {/* Active Bookings */}
                 <Card noPadding={true} className="shadow-sm border-card-border">
                     <CardContent className="pt-dynamic">
-                        <div className="flex flex-col h-full justify-between">
+                        <div className="flex flex-col h-full">
                             <div className="h-10 w-10 bg-primary/5 text-primary rounded-lg flex items-center justify-center mb-4">
                                 <Calendar size={20} />
                             </div>
@@ -197,7 +197,7 @@ export default async function DashboardPage() {
                 {/* Pending Verifications */}
                 <Card noPadding={true} className="shadow-sm border-card-border">
                     <CardContent className="pt-dynamic">
-                        <div className="flex flex-col h-full justify-between">
+                        <div className="flex flex-col h-full">
                             <div className="h-10 w-10 bg-orange-50 text-orange-600 rounded-lg flex items-center justify-center mb-4">
                                 <ClipboardCheck size={20} />
                             </div>
@@ -212,7 +212,7 @@ export default async function DashboardPage() {
                 {/* Total Hours */}
                 <Card noPadding={true} className="shadow-sm border-card-border">
                     <CardContent className="pt-dynamic">
-                        <div className="flex flex-col h-full justify-between">
+                        <div className="flex flex-col h-full">
                             <div className="h-10 w-10 bg-indigo-50 text-indigo-600 rounded-lg flex items-center justify-center mb-4">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>
                             </div>
@@ -227,7 +227,7 @@ export default async function DashboardPage() {
                 {/* Revenue / Spend */}
                 <Card noPadding={true} className="shadow-sm border-card-border">
                     <CardContent className="pt-dynamic">
-                        <div className="flex flex-col h-full justify-between">
+                        <div className="flex flex-col h-full">
                             <div className="h-10 w-10 bg-emerald-50 text-emerald-600 rounded-lg flex items-center justify-center mb-4">
                                 <Wallet size={20} />
                             </div>

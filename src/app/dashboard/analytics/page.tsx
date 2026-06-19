@@ -223,59 +223,65 @@ export default function AnalyticsPage() {
                 ].map((kpi, i) => (
                     <Card key={i} noPadding className={`shadow-sm border-card-border ${kpi.urgent ? 'border-orange-300 bg-orange-50/30' : ''}`}>
                         <CardContent className="pt-dynamic">
-                            <div className={`h-10 w-10 ${kpi.iconBg} rounded-lg flex items-center justify-center mb-4`}>
-                                {kpi.icon}
-                            </div>
-                            <div>
-                                <p className="text-sm font-medium text-text-secondary">{kpi.label}</p>
-                                {loading ? (
-                                    <div className="mt-1 h-7 flex items-center"><div className="h-6 w-16 bg-gray-200 rounded animate-pulse" /></div>
-                                ) : (
-                                    <p className="text-xl font-bold text-gray-900 mt-1">{kpi.value}</p>
-                                )}
+                            <div className="flex flex-col h-full">
+                                <div className={`h-10 w-10 ${kpi.iconBg} rounded-lg flex items-center justify-center mb-4`}>
+                                    {kpi.icon}
+                                </div>
+                                <div>
+                                    <p className="text-sm font-medium text-text-secondary">{kpi.label}</p>
+                                    {loading ? (
+                                        <div className="mt-1 h-7 flex items-center"><div className="h-6 w-16 bg-gray-200 rounded animate-pulse" /></div>
+                                    ) : (
+                                        <p className="text-xl font-bold text-gray-900 mt-1">{kpi.value}</p>
+                                    )}
+                                </div>
                             </div>
                         </CardContent>
                     </Card>
                 ))}
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-dynamic items-start">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-dynamic">
                 
                 {/* Top Left: Financial KPIs */}
                 {(loading || data?.isAdmin) && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-dynamic lg:col-span-2">
                         {(!data || data.kpis?.totalRevenue !== null) && (
-                            <Card noPadding className="shadow-sm border-emerald-200 bg-emerald-50/40">
-                                <CardContent className="pt-dynamic">
-                                    <div className="h-10 w-10 bg-emerald-100 text-emerald-700 rounded-lg flex items-center justify-center mb-4">
-                                        <TrendingUp size={20} />
-                                    </div>
-                                    <div>
-                                        <p className="text-sm font-medium text-emerald-700">Revenue Earned</p>
-                                        {loading ? (
-                                            <div className="mt-1 h-7 flex items-center"><div className="h-6 w-24 bg-emerald-200/50 rounded animate-pulse" /></div>
-                                        ) : (
-                                            <p className="text-xl font-bold text-emerald-900 mt-1">{fmtFull(data?.kpis.totalRevenue ?? 0)}</p>
-                                        )}
-                                        <p className="text-xs text-emerald-600 mt-1">as Lender · {weeks}W</p>
+                            <Card noPadding className="shadow-sm border-emerald-200 bg-emerald-50/40 h-full">
+                                <CardContent className="pt-dynamic h-full">
+                                    <div className="flex flex-col h-full">
+                                        <div className="h-10 w-10 bg-emerald-100 text-emerald-700 rounded-lg flex items-center justify-center mb-4">
+                                            <TrendingUp size={20} />
+                                        </div>
+                                        <div>
+                                            <p className="text-sm font-medium text-emerald-700">Revenue Earned</p>
+                                            {loading ? (
+                                                <div className="mt-1 h-7 flex items-center"><div className="h-6 w-24 bg-emerald-200/50 rounded animate-pulse" /></div>
+                                            ) : (
+                                                <p className="text-xl font-bold text-emerald-900 mt-1">{fmtFull(data?.kpis.totalRevenue ?? 0)}</p>
+                                            )}
+                                            <p className="text-xs text-emerald-600 mt-1">as Lender · {weeks}W</p>
+                                        </div>
                                     </div>
                                 </CardContent>
                             </Card>
                         )}
                         {(!data || data.kpis?.totalSpend !== null) && (
-                            <Card noPadding className="shadow-sm border-rose-200 bg-rose-50/40">
-                                <CardContent className="pt-dynamic">
-                                    <div className="h-10 w-10 bg-rose-100 text-rose-700 rounded-lg flex items-center justify-center mb-4">
-                                        <DollarSign size={20} />
-                                    </div>
-                                    <div>
-                                        <p className="text-sm font-medium text-rose-700">Total Spend</p>
-                                        {loading ? (
-                                            <div className="mt-1 h-7 flex items-center"><div className="h-6 w-24 bg-rose-200/50 rounded animate-pulse" /></div>
-                                        ) : (
-                                            <p className="text-xl font-bold text-rose-900 mt-1">{fmtFull(data?.kpis.totalSpend ?? 0)}</p>
-                                        )}
-                                        <p className="text-xs text-rose-600 mt-1">as Borrower · {weeks}W</p>
+                            <Card noPadding className="shadow-sm border-rose-200 bg-rose-50/40 h-full">
+                                <CardContent className="pt-dynamic h-full">
+                                    <div className="flex flex-col h-full justify-between">
+                                        <div className="h-10 w-10 bg-rose-100 text-rose-700 rounded-lg flex items-center justify-center mb-4">
+                                            <DollarSign size={20} />
+                                        </div>
+                                        <div>
+                                            <p className="text-sm font-medium text-rose-700">Total Spend</p>
+                                            {loading ? (
+                                                <div className="mt-1 h-7 flex items-center"><div className="h-6 w-24 bg-rose-200/50 rounded animate-pulse" /></div>
+                                            ) : (
+                                                <p className="text-xl font-bold text-rose-900 mt-1">{fmtFull(data?.kpis.totalSpend ?? 0)}</p>
+                                            )}
+                                            <p className="text-xs text-rose-600 mt-1">as Borrower · {weeks}W</p>
+                                        </div>
                                     </div>
                                 </CardContent>
                             </Card>
@@ -285,7 +291,7 @@ export default function AnalyticsPage() {
 
                 {/* Top Right: Alerts */}
                 <div className="lg:col-span-1">
-                    <Card className="shadow-sm border-card-border">
+                    <Card noPadding className="shadow-sm border-card-border h-full flex flex-col">
                         <div className="p-5 border-b border-card-border">
                             <h3 className="font-semibold text-gray-900 flex items-center gap-2">
                                 Alerts
@@ -324,7 +330,7 @@ export default function AnalyticsPage() {
                 {/* Left: Chart & Bookings */}
                 <div className="lg:col-span-2 space-y-dynamic">
                     {/* Bar Chart */}
-                    <Card className="shadow-sm border-card-border">
+                    <Card noPadding className="shadow-sm border-card-border">
                         <div className="p-5 border-b border-card-border">
                             {/* Row 1: Title */}
                             <h3 className="font-semibold text-gray-900 mb-3">Weekly Trends ({weeks} weeks)</h3>
@@ -353,7 +359,7 @@ export default function AnalyticsPage() {
                     </Card>
 
                     {/* Recent Bookings */}
-                    <Card className="shadow-sm border-card-border">
+                    <Card noPadding className="shadow-sm border-card-border">
                         <div className="p-5 border-b border-card-border flex items-center justify-between">
                             <h3 className="font-semibold text-gray-900">Recent Bookings</h3>
                             <Link href="/dashboard/bookings" className="text-sm text-primary hover:text-primary font-medium">View All →</Link>
@@ -418,7 +424,7 @@ export default function AnalyticsPage() {
                 {/* Right: Top Workers & Quick Actions */}
                 <div className="lg:col-span-1 space-y-dynamic">
                     {/* Top Workers */}
-                    <Card className="shadow-sm border-card-border">
+                    <Card noPadding className="shadow-sm border-card-border">
                         <div className="p-5 border-b border-card-border flex items-center gap-2">
                             <Users size={16} className="text-text-tertiary" />
                             <h3 className="font-semibold text-gray-900">Top Workers by Hours</h3>
