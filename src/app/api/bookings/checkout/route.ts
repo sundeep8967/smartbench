@@ -165,6 +165,9 @@ export async function POST(request: NextRequest) {
                 worker_payout_amount: fees.workerPayout,
                 booking_type: bookingType,
                 ot_terms_snapshot: otTermsSnapshot,
+                // Shift times — copied from cart item if borrower set them during cart review
+                ...((item as any).shift_start_time ? { shift_start_time: (item as any).shift_start_time } : {}),
+                ...((item as any).shift_end_time ? { shift_end_time: (item as any).shift_end_time } : {}),
             };
 
             bookingsToInsert.push(booking);

@@ -15,6 +15,9 @@ export default function CartPage() {
     const { toast } = useToast();
     const { cartItems, loading, refreshCart } = useCart();
     const [checkingOut, setCheckingOut] = useState(false);
+    // Track shift times per cart item id — { [itemId]: { start: string, end: string } }
+    const [shiftTimes, setShiftTimes] = useState<Record<string, { start: string; end: string }>>({});
+    const [savingShiftTime, setSavingShiftTime] = useState<string | null>(null);
     
     // Stripe status gate
     const [stripeStatus, setStripeStatus] = useState<any>(null);
@@ -24,6 +27,24 @@ export default function CartPage() {
         refreshCart();
         fetchStripeStatus();
     }, [refreshCart]);
+
+    // Initialise shiftTimes from cart items (in case user returns to cart)
+    useEffect(() => {
+        if (cartItems.length > 0) {
+            setShiftTimes(prev => {
+                const next = { ...prev };
+                for (const item of cartItems) {
+                    if (!next[item.id]) {
+                        next[item.id] = {
+                            start: (item as any).shift_start_time?.slice(0, 5) ?? '',
+                            end: (item as any).shift_end_time?.slice(0, 5) ?? '',
+                        };
+                    }
+                }
+                return next;
+            });
+        }
+    }, [cartItems]);
 
     const fetchStripeStatus = async () => {
         try {
@@ -48,6 +69,27 @@ export default function CartPage() {
             }
         } catch (error) {
             toast({ title: "Error", description: "Failed to remove item.", variant: "destructive" });
+        }
+    };
+
+    // Save shift times to the cart item via PATCH (called on blur)
+    const handleShiftTimeBlur = async (itemId: string) => {
+        const times = shiftTimes[itemId];
+        if (!times) return;
+        setSavingShiftTime(itemId);
+        try {
+            await fetch(`/api/cart/${itemId}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    shift_start_time: times.start || null,
+                    shift_end_time: times.end || null,
+                }),
+            });
+        } catch {
+            // Non-blocking — shift times are optional
+        } finally {
+            setSavingShiftTime(null);
         }
     };
 
@@ -116,7 +158,7 @@ export default function CartPage() {
                                     </Button>
                                 </div>
                             </CardHeader>
-                            <CardContent className="pt-6">
+                            <CardContent className="pt-6 space-y-5">
                                 <div className="grid gap-6 text-sm" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
                                     <div className="space-y-1">
                                         <span className="text-text-secondary text-xs tracking-wider font-semibold">Role & Rate</span>
@@ -132,6 +174,52 @@ export default function CartPage() {
                                         <span className="text-text-secondary text-xs tracking-wider font-semibold">Assignment</span>
                                         <p className="font-medium text-gray-900">Direct Hire</p>
                                     </div>
+                                </div>
+
+                                {/* ── Shift Times ── */}
+                                <div className="border-t border-card-border pt-4">
+                                    <div className="flex items-center justify-between mb-2">
+                                        <span className="text-xs font-semibold text-text-secondary tracking-wider">DAILY SHIFT HOURS <span className="font-normal text-text-tertiary">(optional)</span></span>
+                                        {(() => {
+                                            const t = shiftTimes[item.id];
+                                            if (t?.start && t?.end) {
+                                                const [sh, sm] = t.start.split(':').map(Number);
+                                                const [eh, em] = t.end.split(':').map(Number);
+                                                const hrs = ((eh * 60 + em) - (sh * 60 + sm)) / 60;
+                                                if (hrs > 0) return (
+                                                    <span className="text-xs font-medium text-primary bg-primary/5 border border-primary/20 px-2 py-0.5 rounded-full">
+                                                        {hrs.toFixed(1)}h shift
+                                                    </span>
+                                                );
+                                            }
+                                            return null;
+                                        })()}
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <div className="space-y-1">
+                                            <label className="text-[11px] text-text-tertiary font-medium">Start Time</label>
+                                            <input
+                                                type="time"
+                                                value={shiftTimes[item.id]?.start ?? ''}
+                                                onChange={e => setShiftTimes(prev => ({ ...prev, [item.id]: { ...prev[item.id], start: e.target.value } }))}
+                                                onBlur={() => handleShiftTimeBlur(item.id)}
+                                                className="w-full border border-card-border rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+                                            />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <label className="text-[11px] text-text-tertiary font-medium">End Time</label>
+                                            <input
+                                                type="time"
+                                                value={shiftTimes[item.id]?.end ?? ''}
+                                                onChange={e => setShiftTimes(prev => ({ ...prev, [item.id]: { ...prev[item.id], end: e.target.value } }))}
+                                                onBlur={() => handleShiftTimeBlur(item.id)}
+                                                className="w-full border border-card-border rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+                                            />
+                                        </div>
+                                    </div>
+                                    <p className="text-[11px] text-text-tertiary mt-1.5">
+                                        {savingShiftTime === item.id ? '✓ Saving...' : 'Sets the worker\'s timesheet access window (1h before start → 4h after end).'}
+                                    </p>
                                 </div>
                             </CardContent>
                             </Card>
