@@ -134,8 +134,8 @@ export default function CartPage() {
                         const initials = fullName.charAt(0) || 'E';
 
                         return (
-                            <Card key={item.id} className="overflow-hidden">
-                                <CardHeader className="bg-gray-50/50 border-b border-card-border pb-4">
+                            <Card key={item.id} className="overflow-hidden" noPadding>
+                                <CardHeader className="bg-gray-50/50 border-b border-card-border p-[25px]">
                                     <div className="flex justify-between items-start">
                                         <div className="flex gap-4">
                                             <div className="h-12 w-12 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-lg border border-white shadow-sm">
@@ -158,7 +158,7 @@ export default function CartPage() {
                                     </Button>
                                 </div>
                             </CardHeader>
-                            <CardContent className="pt-6 space-y-5">
+                            <CardContent className="p-[25px] space-y-5">
                                 <div className="grid gap-6 text-sm" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
                                     <div className="space-y-1">
                                         <span className="text-text-secondary text-xs tracking-wider font-semibold">Role & Rate</span>
@@ -226,7 +226,7 @@ export default function CartPage() {
                         );
                     })}
 
-                    <div className="flex flex-col md:flex-row justify-between items-start md:items-center bg-primary/5 p-6 rounded-lg border border-primary/20 gap-4">
+                    <div className="flex flex-col md:flex-row justify-between items-start md:items-center bg-primary/5 p-[25px] rounded-lg border border-primary/20 gap-4">
                         <div>
                             <p className="text-primary font-medium">Estimated Total (Weekly)</p>
                             <p className="text-3xl font-bold text-primary">${totalEstimated.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>

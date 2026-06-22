@@ -354,8 +354,8 @@ export default function TimesheetPanel({
         const closeTime = new Date(booking.access_window.close).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
         const isTooEarly = now < new Date(booking.access_window.open);
         return (
-            <Card className="border-card-border shadow-sm">
-                <CardHeader className="pb-3 pt-4 px-dynamic">
+            <Card className="border-card-border shadow-sm" noPadding>
+                <CardHeader className="p-[25px] pb-3">
                     <div className="flex items-center justify-between">
                         <CardTitle className="text-[11px] font-bold text-text-secondary uppercase tracking-wider">
                             Today&apos;s Timesheet
@@ -365,7 +365,7 @@ export default function TimesheetPanel({
                         </span>
                     </div>
                 </CardHeader>
-                <CardContent className="px-dynamic pb-6">
+                <CardContent className="p-[25px] pt-0">
                     <div className="flex flex-col items-center py-6 text-center">
                         <div className="h-14 w-14 rounded-full bg-gray-100 flex items-center justify-center mb-3">
                             <Timer size={22} className="text-text-tertiary" />
@@ -438,8 +438,8 @@ export default function TimesheetPanel({
     // ── RENDER: Active Shift Preview (read-only snapshot while clocked in) ──
     if (isActiveShift && timeEntry) {
         return (
-            <Card className="border-card-border shadow-sm">
-                <CardHeader className="pb-3 pt-4 px-dynamic">
+            <Card className="border-card-border shadow-sm" noPadding>
+                <CardHeader className="p-[25px] pb-3">
                     <div className="flex items-center justify-between">
                         <CardTitle className="text-[11px] font-bold text-text-secondary uppercase tracking-wider">
                             Today&apos;s Timesheet
@@ -449,7 +449,7 @@ export default function TimesheetPanel({
                         </span>
                     </div>
                 </CardHeader>
-                <CardContent className="px-dynamic pb-4 space-y-3">
+                <CardContent className="p-[25px] pt-0 space-y-3">
                     <TimeFieldDisplay label="Shift Start Time" isoValue={timeEntry.clock_in} isLocked={true} />
                     {breakSections.map(s => (
                         <div key={s.id} className="grid grid-cols-2 gap-3">
@@ -487,8 +487,8 @@ export default function TimesheetPanel({
                         onSave={handleEditSave}
                     />
                 )}
-                <Card className="border-card-border shadow-sm">
-                    <CardHeader className="pb-3 pt-4 px-dynamic">
+                <Card className="border-card-border shadow-sm" noPadding>
+                    <CardHeader className="p-[25px] pb-3">
                         <div className="flex items-center justify-between">
                             <CardTitle className="text-[11px] font-bold text-text-secondary uppercase tracking-wider">
                                 Today&apos;s Timesheet
@@ -514,7 +514,7 @@ export default function TimesheetPanel({
                         )}
                     </CardHeader>
 
-                    <CardContent className="px-dynamic pb-5 space-y-3">
+                    <CardContent className="p-[25px] pt-0 space-y-3">
                         {/* Shift Start */}
                         <TimeFieldDisplay
                             label="Shift Start Time"
@@ -580,8 +580,8 @@ export default function TimesheetPanel({
 
     // ── RENDER: No time entry — Manual Entry Form ──
     return (
-        <Card className="border-card-border shadow-sm">
-            <CardHeader className="pb-3 pt-4 px-dynamic">
+        <Card className="border-card-border shadow-sm" noPadding>
+            <CardHeader className="p-[25px] pb-3">
                 <div className="flex items-center justify-between">
                     <CardTitle className="text-[11px] font-bold text-text-secondary uppercase tracking-wider">
                         Today&apos;s Timesheet
@@ -592,7 +592,7 @@ export default function TimesheetPanel({
                 </div>
             </CardHeader>
 
-            <CardContent className="px-dynamic pb-5">
+            <CardContent className="p-[25px] pt-0">
                 {!showManualForm ? (
                     /* ── Empty state prompt ── */
                     <div className="flex flex-col items-center py-6 text-center">
