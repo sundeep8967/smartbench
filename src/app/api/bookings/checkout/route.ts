@@ -111,6 +111,7 @@ export async function POST(request: NextRequest) {
             const hasWC = policies.some(p => (p.insurance_type === 'Workers_Compensation' || p.insurance_type === 'Workers Compensation') && (p.is_self_certified_by_lender || new Date(p.expiration_date) > requiredValidUntil));
 
             if (!hasGL || !hasWC) {
+                console.log("Validation Failed:", { companyId, isBorrower: companyId === member.company_id, policies, requiredValidUntil });
                 const isBorrower = companyId === member.company_id;
                 const missingType = !hasGL ? 'General Liability' : 'Workers\' Compensation';
                 const dateStr = requiredValidUntil.toLocaleDateString();

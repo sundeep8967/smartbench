@@ -32,6 +32,7 @@ export default function InsurancePage() {
     const [loading, setLoading] = useState(true);
     const [policies, setPolicies] = useState<Policy[]>([]);
     const [uploading, setUploading] = useState(false);
+    const [uploadSuccess, setUploadSuccess] = useState(false);
 
     // Form State
     const [type, setType] = useState<'General_Liability' | 'Workers_Compensation'>('General_Liability');
@@ -39,6 +40,7 @@ export default function InsurancePage() {
     const [file, setFile] = useState<File | null>(null);
     const [selfCertified, setSelfCertified] = useState(false);
     const [isWcExempt, setIsWcExempt] = useState(false);
+    const [showErrors, setShowErrors] = useState(false);
 
     useEffect(() => {
         loadPolicies();
@@ -79,16 +81,19 @@ export default function InsurancePage() {
 
         if (type === "Workers_Compensation" && isWcExempt) {
             if (!selfCertified) {
+                setShowErrors(true);
                 toast({ title: "Missing Information", description: "Please certify your exemption status.", variant: "destructive" });
                 return;
             }
         } else {
             if (!file || !expirationDate || !selfCertified) {
+                setShowErrors(true);
                 toast({ title: "Missing Information", description: "Please provide file, expiration date, and certify compliance.", variant: "destructive" });
                 return;
             }
         }
 
+        setShowErrors(false);
         setUploading(true);
         try {
             const supabase = createClient();
@@ -134,10 +139,13 @@ export default function InsurancePage() {
             }
 
             toast({ title: "Success", description: "Insurance policy uploaded successfully." });
+            setUploadSuccess(true);
+            setTimeout(() => setUploadSuccess(false), 3000);
             setFile(null);
             setExpirationDate(undefined);
             setSelfCertified(false);
             setIsWcExempt(false);
+            setShowErrors(false);
             loadPolicies(); // Refresh list
         } catch (error: any) {
             console.error(error);
@@ -155,7 +163,7 @@ export default function InsurancePage() {
 
             <div className="grid gap-6" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }}>
                 {/* Upload Form */}
-                <Card>
+                <Card noPadding>
                     <CardHeader>
                         <CardTitle>Upload New Policy</CardTitle>
                         <CardDescription>Select policy type and upload PDF.</CardDescription>
@@ -197,10 +205,10 @@ export default function InsurancePage() {
                             {!isWcExempt && (
                                 <>
                                     <div className="space-y-2">
-                                        <Label>Expiration Date</Label>
+                                        <Label className={cn(showErrors && !expirationDate && "text-red-500")}>Expiration Date</Label>
                                         <Popover>
                                             <PopoverTrigger asChild>
-                                                <Button variant={"outline"} className={cn( "w-full justify-start text-left font-normal", !expirationDate && "text-muted-foreground" )} >
+                                                <Button variant={"outline"} className={cn( "w-full justify-start text-left font-normal", !expirationDate && "text-muted-foreground", showErrors && !expirationDate && "border-red-500 text-red-500 bg-red-50" )} >
                                                     <CalendarIcon className="mr-2 h-4 w-4" />
                                                     {expirationDate ? format(expirationDate, "PPP") : <span>Pick a date</span>}
                                                 </Button>
@@ -217,9 +225,9 @@ export default function InsurancePage() {
                                     </div>
 
                                     <div className="space-y-2">
-                                        <Label>Policy Document (PDF)</Label>
-                                        <div className="flex items-center gap-3">
-                                            <Button type="button" variant="outline" className="border-dashed border-table-border hover:border-primary hover:bg-blue-50/50" onClick={() => document.getElementById('policy-file-input')?.click()}
+                                        <Label className={cn(showErrors && !file && "text-red-500")}>Policy Document (PDF)</Label>
+                                        <div className="flex flex-col items-start gap-3 w-full">
+                                            <Button type="button" variant="outline" className={cn("border-dashed border-table-border hover:border-primary hover:bg-blue-50/50", showErrors && !file && "border-red-500 text-red-500 bg-red-50")} onClick={() => document.getElementById('policy-file-input')?.click()}
                                             >
                                                 <Upload className="h-4 w-4 mr-2 text-text-tertiary" />
                                                 {file ? "Change File" : "Choose PDF"}
@@ -232,9 +240,12 @@ export default function InsurancePage() {
                                                 onChange={(e) => setFile(e.target.files?.[0] || null)}
                                             />
                                             {file && (
-                                                <span className="text-sm text-text-tertiary font-medium truncate max-w-[200px]">
-                                                    {file.name}
-                                                </span>
+                                                <div className="flex items-center gap-1.5 text-sm font-medium text-green-700 bg-green-50 px-2.5 py-1.5 rounded-md w-full max-w-full overflow-hidden">
+                                                    <CheckCircle className="h-4 w-4 shrink-0" />
+                                                    <span className="truncate">
+                                                        Ready to submit: {file.name}
+                                                    </span>
+                                                </div>
                                             )}
                                         </div>
                                     </div>
@@ -248,7 +259,7 @@ export default function InsurancePage() {
                                     onCheckedChange={(c) => setSelfCertified(c as boolean)}
                                 />
                                 <div className="grid gap-1.5 leading-none">
-                                    <Label htmlFor="certify" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
+                                    <Label htmlFor="certify" className={cn("text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70", showErrors && !selfCertified && "text-red-500")}>
                                         {isWcExempt 
                                             ? "I certify that my company meets the legal criteria for exemption from Workers' Compensation in my state."
                                             : "I certify that this policy is current and valid."}
@@ -259,38 +270,42 @@ export default function InsurancePage() {
                                 </div>
                             </div>
 
-                            <Button type="submit" className="w-full" disabled={uploading}>
-                                {uploading ? "Processing..." : (isWcExempt ? "Certify Exemption" : "Upload Policy")}
+                            <Button type="submit" className={cn("w-full", uploadSuccess && "bg-green-600 text-white hover:bg-green-700")} disabled={uploading || uploadSuccess}>
+                                {uploading ? "Processing..." : uploadSuccess ? "Uploaded Successfully! ✅" : (isWcExempt ? "Certify Exemption" : "Upload Policy")}
                             </Button>
                         </form>
                     </CardContent>
                 </Card>
 
                 {/* Current Policies */}
-                <div className="space-y-6">
-                    <Card>
+                <div className="flex flex-col space-y-6 h-full">
+                    <Card noPadding>
                         <CardHeader>
                             <CardTitle>Active Policies</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
                             {['General_Liability', 'Workers_Compensation'].map((reqType) => {
                                 const policy = policies.find(p => p.insurance_type === reqType);
+                                const isExpired = policy && !policy.is_self_certified_by_lender && new Date(policy.expiration_date) < new Date();
+                                const isValid = policy && !isExpired;
                                 return (
                                     <div key={reqType} className="flex items-center justify-between p-4 border rounded-lg">
                                         <div className="space-y-1">
                                             <div className="flex items-center space-x-2">
                                                 <span className="font-semibold">{reqType.replace('_', ' ')}</span>
-                                                {policy ? (
+                                                {isValid ? (
                                                     <CheckCircle className="h-4 w-4 text-green-500" />
+                                                ) : isExpired ? (
+                                                    <AlertTriangle className="h-4 w-4 text-red-500" />
                                                 ) : (
                                                     <AlertTriangle className="h-4 w-4 text-yellow-500" />
                                                 )}
                                             </div>
-                                            <p className="text-sm text-muted-foreground">
+                                            <p className={cn("text-sm", isExpired ? "text-red-600 font-medium" : "text-muted-foreground")}>
                                                 {policy
                                                     ? policy.is_self_certified_by_lender 
                                                         ? "Self-Certified (Exempt)" 
-                                                        : `Expires: ${format(new Date(policy.expiration_date), "PPP")}`
+                                                        : `${isExpired ? 'Expired:' : 'Expires:'} ${format(new Date(policy.expiration_date), "PPP")}`
                                                     : "Missing Policy"}
                                             </p>
                                         </div>
@@ -308,16 +323,21 @@ export default function InsurancePage() {
                     </Card>
 
                     {/* Status Summary */}
-                    <Card className={cn("border-l-4", policies.length >= 2 ? "border-l-green-500" : "border-l-yellow-500")}>
-                        <CardHeader>
-                            <CardTitle>Compliance Status</CardTitle>
-                            <CardDescription>
-                                {policies.length >= 2
-                                    ? "You are fully compliant and ready to book workers."
-                                    : "You must upload both policies to enable bookings."}
-                            </CardDescription>
-                        </CardHeader>
-                    </Card>
+                    {(() => {
+                        const allValid = policies.length >= 2 && policies.every(p => p.is_self_certified_by_lender || new Date(p.expiration_date) >= new Date());
+                        return (
+                            <Card noPadding className={cn("border-l-4 flex-1", allValid ? "border-l-green-500" : "border-l-yellow-500")}>
+                                <CardHeader>
+                                    <CardTitle>Compliance Status</CardTitle>
+                                    <CardDescription>
+                                        {allValid
+                                            ? "You are fully compliant and ready to book workers."
+                                            : "You must upload current policies for both types to enable bookings."}
+                                    </CardDescription>
+                                </CardHeader>
+                            </Card>
+                        );
+                    })()}
                 </div>
             </div>
         </div>

@@ -432,7 +432,7 @@ function CheckoutContent() {
 
                     {/* ── STEP 1: Project Details ── */}
                     {step === 1 && (
-                        <Card className="border-card-border shadow-sm h-full flex flex-col">
+                        <Card className="border-none shadow-sm h-full flex flex-col">
                             <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center">
                                 <span className="h-6 w-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs mr-2">1</span>
                                 Project Details
@@ -480,7 +480,7 @@ function CheckoutContent() {
 
                     {/* ── STEP 2: Booking Terms ── */}
                     {step === 2 && (
-                        <Card className="border-card-border shadow-sm h-full flex flex-col">
+                        <Card className="border-none shadow-sm h-full flex flex-col">
                             <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center">
                                 <span className="h-6 w-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs mr-2">2</span>
                                 Booking Terms
@@ -512,7 +512,7 @@ function CheckoutContent() {
 
                     {/* ── STEP 3: Lender Insurance Review ── */}
                     {step === 3 && (
-                        <Card className="border-card-border shadow-sm h-full flex flex-col">
+                        <Card className="border-none shadow-sm h-full flex flex-col">
                             <h2 className="text-lg font-bold text-gray-900 mb-1 flex items-center">
                                 <span className="h-6 w-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs mr-2">3</span>
                                 Review Lender's Insurance
@@ -539,7 +539,7 @@ function CheckoutContent() {
 
                     {/* ── STEP 4: Worker Credentials ── */}
                     {step === 4 && (
-                        <Card className="border-card-border shadow-sm h-full flex flex-col">
+                        <Card className="border-none shadow-sm h-full flex flex-col">
                             <h2 className="text-lg font-bold text-gray-900 mb-1 flex items-center">
                                 <span className="h-6 w-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs mr-2">4</span>
                                 Worker Credentials &amp; Company
@@ -617,7 +617,7 @@ function CheckoutContent() {
 
                     {/* ── STEP 5: Payment ── */}
                     {step === 5 && (
-                        <Card className="border-card-border shadow-sm h-full flex flex-col">
+                        <Card className="border-none shadow-sm h-full flex flex-col">
                             <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center">
                                 <span className="h-6 w-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs mr-2">5</span>
                                 Payment Method
@@ -724,7 +724,7 @@ function CheckoutContent() {
 
                 {/* Right Column - Order Summary (always visible) */}
                 <div className="h-full">
-                    <Card className="border-card-border shadow-md bg-gray-50 h-full flex flex-col">
+                    <div className="h-full flex flex-col p-dynamic">
                         <h3 className="font-bold text-gray-900 mb-4">Order Summary</h3>
                         <div className="space-y-4 mb-6 pb-6 border-b border-card-border max-h-60 overflow-y-auto">
                             {cartItems.map(item => {
@@ -792,7 +792,7 @@ function CheckoutContent() {
                                 <p className="text-xs text-center text-text-tertiary mt-3">Your card is authorized now. Payment is captured only after Lender approval.</p>
                             </>
                         )}
-                    </Card>
+                    </div>
                 </div>
             </div>
         </div>
