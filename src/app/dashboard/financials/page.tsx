@@ -15,6 +15,7 @@ import {
     AlertCircle,
 } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
+import { TablePagination } from "@/components/ui/table-pagination";
 
 interface Transaction {
     id: string;
@@ -29,6 +30,8 @@ interface Transaction {
 export default function FinancialsPage() {
     const { toast } = useToast();
     const [withdrawing, setWithdrawing] = useState(false);
+    const [currentPage, setCurrentPage] = useState(1);
+    const itemsPerPage = 10;
 
     const { data, isLoading: loading } = useSWR('/api/financials', fetcher, {
         revalidateOnFocus: false,
@@ -46,6 +49,12 @@ export default function FinancialsPage() {
     const moneyIn: number = data?.moneyIn || 0;
     const moneyOut: number = data?.moneyOut || 0;
     const transactions: Transaction[] = data?.transactions || [];
+
+    const totalPages = Math.ceil(transactions.length / itemsPerPage);
+    const paginatedTransactions = transactions.slice(
+        (currentPage - 1) * itemsPerPage,
+        currentPage * itemsPerPage
+    );
 
     // Export to CSV when triggered from the top bar
     useEffect(() => {
@@ -256,7 +265,7 @@ export default function FinancialsPage() {
                                         </td>
                                     </tr>
                                 ) : (
-                                    transactions.map((tx) => (
+                                    paginatedTransactions.map((tx) => (
                                         <tr key={tx.id} className="hover:bg-gray-50 transition-colors">
                                             <td className="px-6 py-4 text-text-secondary font-medium">
                                                 {new Date(tx.date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
@@ -290,11 +299,18 @@ export default function FinancialsPage() {
                             </tbody>
                         </table>
                     </div>
-                    <div className="bg-white px-6 py-4 border-t border-gray-100 flex items-center justify-between">
-                        <p className="text-xs text-text-secondary font-medium">
-                            {transactions.length === 0 ? "No transactions" : `Showing ${transactions.length} transactions`}
-                        </p>
-                    </div>
+                    {totalPages > 1 && (
+                        <div className="border-t border-table-border p-dynamic bg-white rounded-b-xl">
+                            <TablePagination
+                                currentPage={currentPage}
+                                totalPages={totalPages}
+                                totalItems={transactions.length}
+                                itemsPerPage={itemsPerPage}
+                                itemLabel="transactions"
+                                onPageChange={setCurrentPage}
+                            />
+                        </div>
+                    )}
                 </Card>
             </div>
         </div>
