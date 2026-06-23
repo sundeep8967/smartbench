@@ -214,230 +214,234 @@ export default function TimesheetsPage() {
                 )}
             </div>
 
-            {/* Loading */}
-            {loading && (
-                <div className="flex items-center justify-center py-16">
-                    <Loader2 className="h-8 w-8 animate-spin text-text-tertiary" />
-                    <span className="ml-3 text-text-secondary">Loading timesheets...</span>
-                </div>
-            )}
 
-            {/* Empty State */}
-            {!loading && entries.length === 0 && (
-                <div className="text-center py-16 bg-gray-50 rounded-lg border border-dashed">
-                    <CheckCircle2 className="mx-auto h-12 w-12 text-gray-300 mb-4" />
-                    <p className="text-text-secondary mb-2">
-                        {activeTab === "Pending_Verification" ? "No pending timesheets to review." :
-                            activeTab === "Disputed" ? "No disputed timesheets." :
-                                "No verified timesheets yet."}
-                    </p>
-                    <p className="text-text-tertiary text-sm">Timesheets will appear here once workers clock out.</p>
-                </div>
-            )}
 
-            {/* Select All toolbar */}
-            {!loading && entries.length > 0 && activeTab === "Pending_Verification" && (
-                <div className="flex items-center gap-3 pb-1">
-                    <button
-                        onClick={toggleSelectAll}
-                        className="flex items-center gap-2 text-sm text-text-tertiary font-medium hover:text-gray-900 transition-colors"
-                    >
-                        {selectedIds.size === currentEntries.length && currentEntries.length > 0
-                            ? <CheckSquare size={16} className="text-primary" />
-                            : <Square size={16} />}
-                        {selectedIds.size === currentEntries.length ? "Deselect Page" : "Select Page"}
-                    </button>
-                    {selectedIds.size > 0 && (
-                        <span className="text-xs text-text-secondary">{selectedIds.size} selected</span>
-                    )}
-                </div>
-            )}
+            {/* Table */}
+            <Card noPadding className="shadow-sm border-card-border overflow-hidden">
+                <div className="overflow-x-auto">
+                    <table className="w-full text-sm text-left">
+                        <thead className="bg-table-header border-b border-table-border">
+                            <tr>
+                                {activeTab === "Pending_Verification" && entries.length > 0 && (
+                                    <th className="px-dynamic py-3 w-10">
+                                        <button onClick={toggleSelectAll} className="flex items-center">
+                                            {selectedIds.size === currentEntries.length && currentEntries.length > 0
+                                                ? <CheckSquare size={16} className="text-primary" />
+                                                : <Square size={16} className="text-gray-300" />}
+                                        </button>
+                                    </th>
+                                )}
+                                <th className="px-dynamic py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider">Worker</th>
+                                <th className="px-dynamic py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider">Project</th>
+                                <th className="px-dynamic py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider">Date</th>
+                                <th className="px-dynamic py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider">Clock In / Out</th>
+                                <th className="px-dynamic py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider">Hours</th>
+                                <th className="px-dynamic py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider">GPS</th>
+                                <th className="px-dynamic py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-table-border">
+                            {loading ? (
+                                Array.from({ length: 4 }).map((_, i) => (
+                                    <tr key={i}>
+                                        <td colSpan={activeTab === "Pending_Verification" ? 8 : 7} className="px-dynamic py-4">
+                                            <div className="h-4 bg-gray-100 rounded animate-pulse w-3/4" />
+                                        </td>
+                                    </tr>
+                                ))
+                            ) : entries.length === 0 ? (
+                                <tr>
+                                    <td colSpan={7} className="px-dynamic py-16 text-center">
+                                        <CheckCircle2 className="mx-auto h-10 w-10 text-gray-200 mb-3" />
+                                        <p className="text-text-secondary font-medium mb-1">
+                                            {activeTab === "Pending_Verification"
+                                                ? "No timesheets awaiting review"
+                                                : activeTab === "Disputed"
+                                                    ? "No disputed timesheets"
+                                                    : "No verified timesheets yet"}
+                                        </p>
+                                        <p className="text-text-tertiary text-xs">
+                                            {activeTab === "Pending_Verification"
+                                                ? "Timesheets submitted by workers — either in progress or awaiting your approval — will appear here."
+                                                : activeTab === "Disputed"
+                                                    ? "Timesheets that you or a supervisor has marked as disputed will appear here for resolution."
+                                                    : "Once timesheets are approved, they will be archived here for your records."}
+                                        </p>
+                                    </td>
+                                </tr>
+                            ) : (
+                                currentEntries.map((item) => {
+                                    const workerName = (item.worker as any)?.full_name || "Unknown";
+                                    const initials = workerName.split(" ").map((n: string) => n[0]).join("").toUpperCase().slice(0, 2);
+                                    const date = new Date(item.clock_in).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+                                    const timeIn = new Date(item.clock_in).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
+                                    const timeOut = item.clock_out ? new Date(item.clock_out).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }) : "—";
+                                    const hours = formatHours(item.clock_in, item.clock_out, item.total_break_minutes);
+                                    const hasGpsIn = !!item.gps_clock_in;
+                                    const hasGpsOut = !!item.gps_clock_out;
+                                    const isSelected = selectedIds.has(item.id);
 
-            {/* List */}
-            {!loading && entries.length > 0 && (
-                <div className="space-y-3">
-                    {currentEntries.map((item) => {
-                        const workerName = (item.worker as any)?.full_name || "Unknown";
-                        const initials = workerName.split(" ").map((n: string) => n[0]).join("").toUpperCase().slice(0, 2);
-                        const date = new Date(item.clock_in).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-                        const timeIn = new Date(item.clock_in).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
-                        const timeOut = item.clock_out ? new Date(item.clock_out).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }) : "—";
-                        const hours = formatHours(item.clock_in, item.clock_out, item.total_break_minutes);
-                        const hasGpsIn = !!item.gps_clock_in;
-                        const hasGpsOut = !!item.gps_clock_out;
-                        const isSelected = selectedIds.has(item.id);
+                                    const sysIn = item.system_clock_in ? new Date(item.system_clock_in) : null;
+                                    const sysOut = item.system_clock_out ? new Date(item.system_clock_out) : null;
+                                    const subIn = new Date(item.clock_in);
+                                    const subOut = item.clock_out ? new Date(item.clock_out) : null;
+                                    const inDeltaMin = sysIn ? Math.round((subIn.getTime() - sysIn.getTime()) / 60000) : null;
+                                    const outDeltaMin = (sysOut && subOut) ? Math.round((subOut.getTime() - sysOut.getTime()) / 60000) : null;
+                                    const hasDiff = (inDeltaMin !== null && inDeltaMin !== 0) || (outDeltaMin !== null && outDeltaMin !== 0);
+                                    const fmtTime = (d: Date) => d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
+                                    const deltaLabel = (d: number) => d === 0 ? "No change" : d > 0 ? `+${d} min later` : `${d} min earlier`;
+                                    const deltaBadge = (d: number) => d === 0
+                                        ? "bg-green-50 text-green-700 border-green-200"
+                                        : Math.abs(d) <= 5
+                                            ? "bg-amber-50 text-amber-700 border-amber-200"
+                                            : "bg-red-50 text-red-700 border-red-200";
 
-                        // Story 5.8: compute system vs submitted time deltas
-                        const sysIn = item.system_clock_in ? new Date(item.system_clock_in) : null;
-                        const sysOut = item.system_clock_out ? new Date(item.system_clock_out) : null;
-                        const subIn = new Date(item.clock_in);
-                        const subOut = item.clock_out ? new Date(item.clock_out) : null;
-                        const inDeltaMin = sysIn ? Math.round((subIn.getTime() - sysIn.getTime()) / 60000) : null;
-                        const outDeltaMin = (sysOut && subOut) ? Math.round((subOut.getTime() - sysOut.getTime()) / 60000) : null;
-                        const hasDiff = (inDeltaMin !== null && inDeltaMin !== 0) || (outDeltaMin !== null && outDeltaMin !== 0);
-
-                        const fmtTime = (d: Date) => d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
-                        const deltaLabel = (d: number) => d === 0 ? "No change" : d > 0 ? `+${d} min later` : `${d} min earlier`;
-                        const deltaBadge = (d: number) => d === 0
-                            ? "bg-green-50 text-green-700 border-green-200"
-                            : Math.abs(d) <= 5
-                                ? "bg-amber-50 text-amber-700 border-amber-200"
-                                : "bg-red-50 text-red-700 border-red-200";
-
-                        return (
-                            <Card
-                                key={item.id}
-                                className={`p-0 shadow-sm border overflow-hidden hover:shadow-md transition-all ${isSelected ? "border-primary ring-1 ring-blue-400" : hasDiff ? "border-amber-300" : "border-card-border"}`}
-                            >
-                                <div className="p-dynamic flex items-center justify-between gap-4 flex-wrap">
-                                    {/* Checkbox + Worker */}
-                                    <div className="flex items-center gap-4 min-w-[200px]">
-                                        {activeTab === "Pending_Verification" && (
-                                            <button onClick={() => toggleSelect(item.id)} className="flex-shrink-0">
-                                                {isSelected
-                                                    ? <CheckSquare size={18} className="text-primary" />
-                                                    : <Square size={18} className="text-gray-300 hover:text-text-secondary" />
-                                                }
-                                            </button>
-                                        )}
-                                        <div className="h-10 w-10 rounded-full bg-gray-900 text-white flex items-center justify-center font-bold text-sm flex-shrink-0">
-                                            {initials}
-                                        </div>
-                                        <div>
-                                            <h3 className="font-bold text-gray-900 text-sm">{workerName}</h3>
-                                            <p className="text-xs text-text-secondary">{(item.project as any)?.name || "No Project"}</p>
-                                        </div>
-                                    </div>
-
-                                    {/* Date & Time */}
-                                    <div className="text-center min-w-[100px]">
-                                        <p className="text-[10px] font-bold text-text-tertiary tracking-wider">Date</p>
-                                        <p className="text-sm font-semibold text-gray-900">{date}</p>
-                                        <p className="text-xs text-text-tertiary">{timeIn} – {timeOut}</p>
-                                    </div>
-
-                                    {/* Hours */}
-                                    <div className="text-center min-w-[80px]">
-                                        <p className="text-[10px] font-bold text-text-tertiary tracking-wider">Hours</p>
-                                        <p className="text-sm font-semibold text-gray-900">{hours}</p>
-                                    </div>
-
-                                    {/* GPS Badges */}
-                                    <div className="flex flex-col gap-1 min-w-[120px]">
-                                        <span className={`flex items-center px-2.5 py-1 text-xs font-medium rounded-full border w-fit
-                                            ${hasGpsIn ? "bg-green-50 text-green-700 border-green-100" : "bg-yellow-50 text-yellow-700 border-yellow-100"}`}>
-                                            <MapPin size={11} className="mr-1.5" />
-                                            Clock-In: {hasGpsIn ? `±${Math.round(item.gps_clock_in!.accuracy)}m` : "No GPS"}
-                                        </span>
-                                        <span className={`flex items-center px-2.5 py-1 text-xs font-medium rounded-full border w-fit
-                                            ${hasGpsOut ? "bg-green-50 text-green-700 border-green-100" : "bg-yellow-50 text-yellow-700 border-yellow-100"}`}>
-                                            <MapPin size={11} className="mr-1.5" />
-                                            Clock-Out: {hasGpsOut ? `±${Math.round(item.gps_clock_out!.accuracy)}m` : "No GPS"}
-                                        </span>
-                                        {item.payout_released && (
-                                            <span className="flex items-center px-2.5 py-1 text-xs font-medium rounded-full border bg-primary/5 text-primary border-primary/20 w-fit">
-                                                <ShieldCheck size={11} className="mr-1.5" /> Payout Released
-                                            </span>
-                                        )}
-                                    </div>
-
-                                    {/* Auto-approval countdown or actions */}
-                                    <div className="flex flex-col items-end gap-2 min-w-[200px]">
-                                        {activeTab === "Pending_Verification" && item.auto_approval_at && !item.payout_released && (
-                                            <AutoApprovalCountdown autoApprovalAt={item.auto_approval_at} />
-                                        )}
-                                        <div className="flex items-center gap-2">
-                                            {activeTab === "Pending_Verification" && (
-                                                <>
-                                                    <Button variant="outline" size="sm" className=" h-9 font-medium" onClick={() => handleAction(item.id, "dispute")}
-                                                        disabled={actionLoading === item.id}
-                                                    >
-                                                        Dispute
-                                                    </Button>
-                                                    <Button size="sm" className=" shadow-sm h-9 px-6 font-medium" onClick={() => handleAction(item.id, "approve")}
-                                                        disabled={actionLoading === item.id}
-                                                    >
-                                                        {actionLoading === item.id ? <Loader2 className="h-4 w-4 animate-spin" /> : "Approve"}
-                                                    </Button>
-                                                </>
-                                            )}
-                                            {activeTab === "Disputed" && (
-                                                <div className="flex gap-2">
-                                                    <Button variant="outline" size="sm" className=" h-9 font-medium" onClick={() => setChatModalEntryId(item.id)}
-                                                    >
-                                                        <MessageSquare size={16} className="mr-2" /> Chat
-                                                    </Button>
-                                                    <Button size="sm" className=" shadow-sm h-9 px-6 font-medium" onClick={() => handleAction(item.id, "approve")}
-                                                        disabled={actionLoading === item.id}
-                                                    >
-                                                        Resolve & Approve
-                                                    </Button>
-                                                </div>
-                                            )}
-                                            {activeTab === "Verified" && (
-                                                <div className="flex items-center gap-3">
-                                                    <Button variant="outline" size="sm" className=" h-8 font-medium px-3" onClick={() => setChatModalEntryId(item.id)}
-                                                    >
-                                                        <MessageSquare size={14} className="mr-1.5" /> Chat
-                                                    </Button>
-                                                    <span className="flex items-center text-green-600 text-xs font-medium">
-                                                        <ShieldCheck size={14} className="mr-1" /> Verified
-                                                    </span>
-                                                </div>
-                                            )}
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/* Story 5.8: Visual Diff Strip — shown only when draft edits changed the time */}
-                                {hasDiff && sysIn && (
-                                    <div className="border-t border-amber-200 bg-amber-50/60 px-dynamic py-3">
-                                        <div className="flex items-center gap-1.5 mb-2">
-                                            <GitCompare size={13} className="text-amber-600" />
-                                            <span className="text-[11px] font-semibold text-amber-700 tracking-wide">Time Edit Detected</span>
-                                            <span className="text-[10px] text-amber-500 ml-1">Worker adjusted times in Draft Mode</span>
-                                        </div>
-                                        <div className="grid grid-cols-3 gap-2">
-                                            {/* Header */}
-                                            <span className="text-[10px] font-semibold text-text-secondary tracking-wide">Field</span>
-                                            <span className="text-[10px] font-semibold text-text-secondary tracking-wide">System (Device)</span>
-                                            <span className="text-[10px] font-semibold text-text-secondary tracking-wide">Submitted</span>
-
-                                            {/* Clock-In row */}
-                                            <span className="text-xs text-text-tertiary font-medium">Clock-In</span>
-                                            <span className="text-xs font-mono text-text-secondary">{fmtTime(sysIn)}</span>
-                                            <span className={`text-xs font-mono flex items-center gap-1`}>
-                                                {fmtTime(subIn)}
-                                                {inDeltaMin !== null && (
-                                                    <span className={`ml-1 text-[10px] px-1.5 py-0.5 rounded border font-medium ${deltaBadge(inDeltaMin)}`}>
-                                                        {deltaLabel(inDeltaMin)}
-                                                    </span>
+                                    return (
+                                        <>
+                                            <tr
+                                                key={item.id}
+                                                className={`hover:bg-gray-50 transition-colors ${
+                                                    isSelected ? "bg-primary/5" : hasDiff ? "bg-amber-50/40" : ""
+                                                }`}
+                                            >
+                                                {activeTab === "Pending_Verification" && (
+                                                    <td className="px-dynamic py-4">
+                                                        <button onClick={() => toggleSelect(item.id)}>
+                                                            {isSelected
+                                                                ? <CheckSquare size={16} className="text-primary" />
+                                                                : <Square size={16} className="text-gray-300 hover:text-text-secondary" />}
+                                                        </button>
+                                                    </td>
                                                 )}
-                                            </span>
-
-                                            {/* Clock-Out row */}
-                                            {sysOut && subOut && (
-                                                <>
-                                                    <span className="text-xs text-text-tertiary font-medium">Clock-Out</span>
-                                                    <span className="text-xs font-mono text-text-secondary">{fmtTime(sysOut)}</span>
-                                                    <span className="text-xs font-mono flex items-center gap-1">
-                                                        {fmtTime(subOut)}
-                                                        {outDeltaMin !== null && (
-                                                            <span className={`ml-1 text-[10px] px-1.5 py-0.5 rounded border font-medium ${deltaBadge(outDeltaMin)}`}>
-                                                                {deltaLabel(outDeltaMin)}
+                                                <td className="px-dynamic py-4">
+                                                    <div className="flex items-center gap-3">
+                                                        <div className="h-9 w-9 rounded-full bg-gray-900 text-white flex items-center justify-center font-bold text-xs flex-shrink-0">
+                                                            {initials}
+                                                        </div>
+                                                        <div>
+                                                            <p className="font-semibold text-gray-900 text-sm">{workerName}</p>
+                                                            <p className="text-xs text-text-tertiary">{(item.worker as any)?.email || ""}</p>
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td className="px-dynamic py-4 text-sm text-text-secondary">
+                                                    {(item.project as any)?.name || <span className="text-gray-300">—</span>}
+                                                </td>
+                                                <td className="px-dynamic py-4 text-sm font-medium text-gray-900">
+                                                    {date}
+                                                </td>
+                                                <td className="px-dynamic py-4 text-sm font-mono text-text-secondary">
+                                                    {timeIn} – {timeOut}
+                                                </td>
+                                                <td className="px-dynamic py-4">
+                                                    <span className="text-sm font-semibold text-gray-900">{hours}</span>
+                                                    {activeTab === "Pending_Verification" && item.auto_approval_at && !item.payout_released && (
+                                                        <div className="mt-0.5">
+                                                            <AutoApprovalCountdown autoApprovalAt={item.auto_approval_at} />
+                                                        </div>
+                                                    )}
+                                                </td>
+                                                <td className="px-dynamic py-4">
+                                                    <div className="flex flex-col gap-1">
+                                                        <span className={`flex items-center px-2 py-0.5 text-[11px] font-medium rounded-full border w-fit ${
+                                                            hasGpsIn ? "bg-green-50 text-green-700 border-green-100" : "bg-yellow-50 text-yellow-700 border-yellow-100"
+                                                        }`}>
+                                                            <MapPin size={10} className="mr-1" />
+                                                            In: {hasGpsIn ? `±${Math.round(item.gps_clock_in!.accuracy)}m` : "No GPS"}
+                                                        </span>
+                                                        <span className={`flex items-center px-2 py-0.5 text-[11px] font-medium rounded-full border w-fit ${
+                                                            hasGpsOut ? "bg-green-50 text-green-700 border-green-100" : "bg-yellow-50 text-yellow-700 border-yellow-100"
+                                                        }`}>
+                                                            <MapPin size={10} className="mr-1" />
+                                                            Out: {hasGpsOut ? `±${Math.round(item.gps_clock_out!.accuracy)}m` : "No GPS"}
+                                                        </span>
+                                                        {item.payout_released && (
+                                                            <span className="flex items-center px-2 py-0.5 text-[11px] font-medium rounded-full border bg-primary/5 text-primary border-primary/20 w-fit">
+                                                                <ShieldCheck size={10} className="mr-1" /> Payout Released
                                                             </span>
                                                         )}
-                                                    </span>
-                                                </>
+                                                    </div>
+                                                </td>
+                                                <td className="px-dynamic py-4 text-right">
+                                                    <div className="flex items-center justify-end gap-2">
+                                                        {activeTab === "Pending_Verification" && (
+                                                            <>
+                                                                <Button variant="outline" size="sm" className="h-8 font-medium text-xs" onClick={() => handleAction(item.id, "dispute")} disabled={actionLoading === item.id}>
+                                                                    Dispute
+                                                                </Button>
+                                                                <Button size="sm" className="h-8 px-4 font-medium text-xs shadow-sm" onClick={() => handleAction(item.id, "approve")} disabled={actionLoading === item.id}>
+                                                                    {actionLoading === item.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Approve"}
+                                                                </Button>
+                                                            </>
+                                                        )}
+                                                        {activeTab === "Disputed" && (
+                                                            <>
+                                                                <Button variant="outline" size="sm" className="h-8 font-medium text-xs" onClick={() => setChatModalEntryId(item.id)}>
+                                                                    <MessageSquare size={13} className="mr-1.5" /> Chat
+                                                                </Button>
+                                                                <Button size="sm" className="h-8 px-4 font-medium text-xs shadow-sm" onClick={() => handleAction(item.id, "approve")} disabled={actionLoading === item.id}>
+                                                                    Resolve &amp; Approve
+                                                                </Button>
+                                                            </>
+                                                        )}
+                                                        {activeTab === "Verified" && (
+                                                            <div className="flex items-center gap-2">
+                                                                <Button variant="outline" size="sm" className="h-8 font-medium text-xs" onClick={() => setChatModalEntryId(item.id)}>
+                                                                    <MessageSquare size={13} className="mr-1.5" /> Chat
+                                                                </Button>
+                                                                <span className="flex items-center text-green-600 text-xs font-medium">
+                                                                    <ShieldCheck size={13} className="mr-1" /> Verified
+                                                                </span>
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                            {/* Time Edit Diff Strip */}
+                                            {hasDiff && sysIn && (
+                                                <tr className="bg-amber-50/60 border-t border-amber-200">
+                                                    <td colSpan={activeTab === "Pending_Verification" ? 8 : 7} className="px-dynamic py-3">
+                                                        <div className="flex items-center gap-1.5 mb-2">
+                                                            <GitCompare size={12} className="text-amber-600" />
+                                                            <span className="text-[11px] font-semibold text-amber-700 tracking-wide">Time Edit Detected</span>
+                                                            <span className="text-[10px] text-amber-500 ml-1">Worker adjusted times in Draft Mode</span>
+                                                        </div>
+                                                        <div className="grid grid-cols-3 gap-2 max-w-md">
+                                                            <span className="text-[10px] font-semibold text-text-secondary tracking-wide">Field</span>
+                                                            <span className="text-[10px] font-semibold text-text-secondary tracking-wide">System (Device)</span>
+                                                            <span className="text-[10px] font-semibold text-text-secondary tracking-wide">Submitted</span>
+                                                            <span className="text-xs text-text-tertiary font-medium">Clock-In</span>
+                                                            <span className="text-xs font-mono text-text-secondary">{fmtTime(sysIn)}</span>
+                                                            <span className="text-xs font-mono flex items-center gap-1">
+                                                                {fmtTime(subIn)}
+                                                                {inDeltaMin !== null && (
+                                                                    <span className={`ml-1 text-[10px] px-1.5 py-0.5 rounded border font-medium ${deltaBadge(inDeltaMin)}`}>{deltaLabel(inDeltaMin)}</span>
+                                                                )}
+                                                            </span>
+                                                            {sysOut && subOut && (
+                                                                <>
+                                                                    <span className="text-xs text-text-tertiary font-medium">Clock-Out</span>
+                                                                    <span className="text-xs font-mono text-text-secondary">{fmtTime(sysOut)}</span>
+                                                                    <span className="text-xs font-mono flex items-center gap-1">
+                                                                        {fmtTime(subOut)}
+                                                                        {outDeltaMin !== null && (
+                                                                            <span className={`ml-1 text-[10px] px-1.5 py-0.5 rounded border font-medium ${deltaBadge(outDeltaMin)}`}>{deltaLabel(outDeltaMin)}</span>
+                                                                        )}
+                                                                    </span>
+                                                                </>
+                                                            )}
+                                                        </div>
+                                                    </td>
+                                                </tr>
                                             )}
-                                        </div>
-                                    </div>
-                                )}
-                            </Card>
-                        );
-                    })}
+                                        </>
+                                    );
+                                })
+                            )}
+                        </tbody>
+                    </table>
                 </div>
-            )}
+            </Card>
 
             {/* Chat Modal */}
             <DisputeChatModal
