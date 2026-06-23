@@ -356,7 +356,7 @@ export default function TimesheetPanel({
         return (
             <Card className="border-card-border shadow-sm" noPadding>
                 <CardHeader className="pb-3">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-start justify-between">
                         <CardTitle className="text-[11px] font-bold text-text-secondary uppercase tracking-wider">
                             Today&apos;s Timesheet
                         </CardTitle>
@@ -440,7 +440,7 @@ export default function TimesheetPanel({
         return (
             <Card className="border-card-border shadow-sm" noPadding>
                 <CardHeader className="pb-3">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-start justify-between">
                         <CardTitle className="text-[11px] font-bold text-text-secondary uppercase tracking-wider">
                             Today&apos;s Timesheet
                         </CardTitle>
@@ -489,7 +489,7 @@ export default function TimesheetPanel({
                 )}
                 <Card className="border-card-border shadow-sm" noPadding>
                     <CardHeader className="pb-3">
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-start justify-between">
                             <CardTitle className="text-[11px] font-bold text-text-secondary uppercase tracking-wider">
                                 Today&apos;s Timesheet
                             </CardTitle>
@@ -582,7 +582,7 @@ export default function TimesheetPanel({
     return (
         <Card className="border-card-border shadow-sm" noPadding>
             <CardHeader className="pb-3">
-                <div className="flex items-center justify-between">
+                <div className="flex items-start justify-between">
                     <CardTitle className="text-[11px] font-bold text-text-secondary uppercase tracking-wider">
                         Today&apos;s Timesheet
                     </CardTitle>
