@@ -366,7 +366,7 @@ export default function TimesheetPanel({
                     </div>
                 </CardHeader>
                 <CardContent className="">
-                    <div className="flex flex-col items-center py-2 text-center">
+                    <div className="flex flex-col items-center pt-2 pb-0 text-center">
                         <div className="h-12 w-12 rounded-full bg-gray-100 flex items-center justify-center mb-3">
                             <Timer size={20} className="text-text-tertiary" />
                         </div>
@@ -595,7 +595,7 @@ export default function TimesheetPanel({
             <CardContent className="">
                 {!showManualForm ? (
                     /* ── Empty state prompt ── */
-                    <div className="flex flex-col items-center py-2 text-center">
+                    <div className="flex flex-col items-center pt-2 pb-0 text-center">
                         <div className="h-14 w-14 rounded-full bg-gray-100 flex items-center justify-center mb-3">
                             <FileEdit size={22} className="text-text-tertiary" />
                         </div>
