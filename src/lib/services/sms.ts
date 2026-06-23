@@ -63,3 +63,39 @@ export async function sendVerifyTimesheetSMS(params: {
 
     await sendSMS(params.supervisorPhone, body);
 }
+
+export async function sendBulkShiftReminderSMS(bookings: any[], hoursUntilShift: 16 | 1) {
+    if (!bookings || bookings.length === 0) return;
+    await Promise.all(
+        bookings.map((b) => {
+            if (!b.worker?.phone_number && !b.worker?.phone) return Promise.resolve();
+            return sendShiftReminderSMS({
+                workerPhone: b.worker.phone_number || b.worker.phone,
+                workerName: b.worker.full_name || "Worker",
+                projectName: b.project?.name || "Your project",
+                startDate: new Date(b.start_date).toLocaleDateString("en-US", {
+                    weekday: hoursUntilShift === 16 ? "long" : "short",
+                    month: hoursUntilShift === 16 ? "long" : "short",
+                    day: "numeric"
+                }),
+                hoursUntilShift,
+            });
+        })
+    );
+}
+
+export async function sendBulkVerifyTimesheetSMS(entries: any[], hoursAfterShift: 1 | 3) {
+    if (!entries || entries.length === 0) return;
+    await Promise.all(
+        entries.map((entry) => {
+            if (!entry.supervisor?.phone_number && !entry.supervisor?.phone) return Promise.resolve();
+            return sendVerifyTimesheetSMS({
+                supervisorPhone: entry.supervisor.phone_number || entry.supervisor.phone,
+                supervisorName: entry.supervisor.full_name || "Supervisor",
+                workerName: entry.worker?.full_name || "Worker",
+                projectName: entry.project?.name || "Project",
+                hoursAfterShift,
+            });
+        })
+    );
+}

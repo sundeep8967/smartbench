@@ -15,12 +15,13 @@ interface NotificationMatrix {
 }
 
 const defaultMatrix: NotificationMatrix = {
-    "Booking Update": { email: true, sms: true, push: true },
+    "Booking Updates": { email: true, sms: true, push: true },
     "Insurance Warnings": { email: true, sms: true, push: true },
-    "Notification #3": { email: false, sms: true, push: false },
-    "Notification #4": { email: false, sms: true, push: false },
-    "Notification #5": { email: true, sms: false, push: false },
-    "Notification #6": { email: false, sms: true, push: false },
+    "Saved Search Alerts": { email: false, sms: true, push: false },
+    "Timesheet Activity": { email: false, sms: true, push: false },
+    "Shift Reminders": { email: true, sms: false, push: false },
+    "Direct Messages": { email: true, sms: true, push: true },
+    "Team Invitations": { email: false, sms: true, push: false },
 };
 
 export function NotificationPreferencesForm() {
