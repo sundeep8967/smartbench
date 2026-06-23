@@ -167,18 +167,6 @@ export default function TimesheetsPage() {
 
     return (
         <div className="space-y-dynamic">
-            {/* Header */}
-            <div className="flex items-center justify-end">
-                {activeTab === "Pending_Verification" && selectedIds.size > 0 && (
-                    <Button className=" shadow-sm h-9 px-6 font-medium" onClick={handleBatchApprove} disabled={batchLoading} >
-                        {batchLoading
-                            ? <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Approving...</>
-                            : <><CheckSquare size={16} className="mr-2" /> Approve Selected ({selectedIds.size})</>
-                        }
-                    </Button>
-                )}
-            </div>
-
             {/* Tabs & Pagination wrapper */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-dynamic">
                 <div className="flex space-x-1 bg-gray-100 p-1 rounded-full w-fit">
@@ -201,17 +189,29 @@ export default function TimesheetsPage() {
                     ))}
                 </div>
 
-                {/* Pagination Controls */}
-                {!loading && entries.length > 0 && totalPages > 1 && (
-                    <TablePagination
-                        currentPage={currentPage}
-                        totalPages={totalPages}
-                        totalItems={entries.length}
-                        itemsPerPage={itemsPerPage}
-                        itemLabel="timesheets"
-                        onPageChange={setCurrentPage}
-                    />
-                )}
+                <div className="flex items-center gap-3">
+                    {/* Batch approve button */}
+                    {activeTab === "Pending_Verification" && selectedIds.size > 0 && (
+                        <Button className="shadow-sm h-9 px-6 font-medium" onClick={handleBatchApprove} disabled={batchLoading}>
+                            {batchLoading
+                                ? <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Approving...</>
+                                : <><CheckSquare size={16} className="mr-2" /> Approve Selected ({selectedIds.size})</>
+                            }
+                        </Button>
+                    )}
+
+                    {/* Pagination Controls */}
+                    {!loading && entries.length > 0 && totalPages > 1 && (
+                        <TablePagination
+                            currentPage={currentPage}
+                            totalPages={totalPages}
+                            totalItems={entries.length}
+                            itemsPerPage={itemsPerPage}
+                            itemLabel="timesheets"
+                            onPageChange={setCurrentPage}
+                        />
+                    )}
+                </div>
             </div>
 
 
