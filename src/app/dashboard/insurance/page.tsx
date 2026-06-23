@@ -158,10 +158,8 @@ export default function InsurancePage() {
     if (loading) return <div className="p-8">Loading insurance policies...</div>;
 
     return (
-        <div className="w-full p-dynamic space-y-dynamic">
-
-
-            <div className="grid gap-6" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }}>
+        <div className="w-full max-w-5xl mx-auto p-dynamic space-y-dynamic">
+            <div className="grid gap-6 grid-cols-1 md:grid-cols-2">
                 {/* Upload Form */}
                 <Card noPadding>
                     <CardHeader>

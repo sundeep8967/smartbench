@@ -10,9 +10,20 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
             <div
                 ref={ref}
                 className={`rounded-xl border border-card-border bg-white shadow-sm ${className}`}
+                style={{ position: "relative" }}
                 {...props}
             >
-                <div className={`${noPadding ? "" : "p-dynamic"} flex flex-col h-full`}>{children}</div>
+                {/* DEBUG: 25px ruler — top side */}
+                <div style={{ position: "absolute", top: 0, left: "50%", transform: "translateX(-50%)", width: 2, height: 25, background: "rgba(255,0,0,0.3)", pointerEvents: "none", zIndex: 9999 }} />
+                <div style={{ position: "absolute", top: 0, left: "50%", transform: "translateX(-50%)", width: 10, height: 1, background: "red", pointerEvents: "none", zIndex: 9999 }} />
+                <div style={{ position: "absolute", top: 25, left: "50%", transform: "translateX(-50%)", width: 10, height: 1, background: "red", pointerEvents: "none", zIndex: 9999 }} />
+                <div style={{ position: "absolute", top: 6, left: "calc(50% + 7px)", fontSize: 9, fontWeight: "bold", color: "red", pointerEvents: "none", zIndex: 9999, whiteSpace: "nowrap", background: "white", padding: "0 2px" }}>25px</div>
+                {/* DEBUG: 25px ruler — left side */}
+                <div style={{ position: "absolute", left: 0, top: "50%", transform: "translateY(-50%)", height: 2, width: 25, background: "rgba(255,0,0,0.3)", pointerEvents: "none", zIndex: 9999 }} />
+                <div style={{ position: "absolute", left: 0, top: "50%", transform: "translateY(-50%)", height: 10, width: 1, background: "red", pointerEvents: "none", zIndex: 9999 }} />
+                <div style={{ position: "absolute", left: 25, top: "50%", transform: "translateY(-50%)", height: 10, width: 1, background: "red", pointerEvents: "none", zIndex: 9999 }} />
+                <div style={{ position: "absolute", left: 4, top: "calc(50% - 16px)", fontSize: 9, fontWeight: "bold", color: "red", pointerEvents: "none", zIndex: 9999, whiteSpace: "nowrap", background: "white", padding: "0 2px", writingMode: "vertical-lr" }}>25px</div>
+                <div className="flex flex-col">{children}</div>
             </div>
         );
     }

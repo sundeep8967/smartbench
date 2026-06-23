@@ -356,7 +356,7 @@ export default function TimeClockClient({
 
                 {/* ── Booking Header Card ── */}
                 {activeBooking && (
-                    <div className="rounded-xl border border-primary/20 bg-gradient-to-r from-primary/5 via-primary/8 to-primary/5 p-4">
+                    <div className="rounded-xl border border-primary/20 bg-gradient-to-r from-primary/5 via-primary/8 to-primary/5 p-dynamic">
                         <div className="flex items-center justify-between gap-4">
                             <div className="flex items-center gap-3 min-w-0">
                                 <div className="h-10 w-10 rounded-xl bg-white border border-primary/20 flex items-center justify-center flex-shrink-0 shadow-sm">
@@ -382,8 +382,8 @@ export default function TimeClockClient({
                 )}
 
                 {/* ── Main Clock Card ── */}
-                <Card noPadding={true} className="shadow-sm border-card-border">
-                    <CardContent className="p-dynamic">
+                <Card className="shadow-sm border-card-border">
+                    <CardContent className="pt-dynamic">
 
                         {/* ── ACTIVE SHIFT VIEW ── */}
                         {optimisticActiveShift ? (
@@ -504,8 +504,8 @@ export default function TimeClockClient({
                             </>
                         ) : activeBooking ? (
                             /* ── BOOKING EXISTS, NOT CLOCKED IN ── */
-                            <div className="flex flex-col items-center justify-center py-14 text-center">
-                                <div className="h-20 w-20 rounded-full bg-primary/8 border border-primary/15 flex items-center justify-center mb-6">
+                            <div className="flex flex-col items-center justify-center pb-4 text-center">
+                                <div className="h-16 w-16 rounded-full bg-primary/8 border border-primary/15 flex items-center justify-center mb-4">
                                     <Clock size={36} className="text-primary" />
                                 </div>
                                 <h2 className="text-xl font-bold text-gray-900 mb-2">Ready to Start?</h2>
@@ -535,8 +535,8 @@ export default function TimeClockClient({
                             </div>
                         ) : (
                             /* ── NO ACTIVE BOOKING ── */
-                            <div className="flex flex-col items-center justify-center py-14 text-center">
-                                <div className="h-20 w-20 rounded-full bg-gray-100 flex items-center justify-center mb-6">
+                            <div className="flex flex-col items-center justify-center pb-4 text-center">
+                                <div className="h-16 w-16 rounded-full bg-gray-100 flex items-center justify-center mb-4">
                                     <Calendar size={36} className="text-text-tertiary" />
                                 </div>
                                 <h2 className="text-xl font-bold text-gray-900 mb-2">No Active Shift Today</h2>
