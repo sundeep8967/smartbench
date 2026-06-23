@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import useSWR from "swr";
 import { fetcher } from "@/lib/swr-fetcher";
 import { Card, CardContent } from "@/components/ui/card";
@@ -31,7 +31,9 @@ export default function FinancialsPage() {
     const { toast } = useToast();
     const [withdrawing, setWithdrawing] = useState(false);
     const [currentPage, setCurrentPage] = useState(1);
-    const itemsPerPage = 10;
+    const [itemsPerPage, setItemsPerPage] = useState(5);
+    const tableContainerRef = useRef<HTMLDivElement>(null);
+
 
     const { data, isLoading: loading } = useSWR('/api/financials', fetcher, {
         revalidateOnFocus: false,
@@ -45,6 +47,31 @@ export default function FinancialsPage() {
         fetcher,
         { revalidateOnFocus: false, dedupingInterval: 30000 }
     );
+
+    // Calculate dynamic items per page to prevent vertical scrolling
+    useEffect(() => {
+        const calculateItems = () => {
+            if (!tableContainerRef.current) return;
+            const rect = tableContainerRef.current.getBoundingClientRect();
+            // Estimate available height: window height - table top - ~130px for padding/footer/margins
+            const availableHeight = window.innerHeight - rect.top - 130;
+            const rowHeight = 73; // Approx height of a transaction row
+            
+            // Calculate how many rows fit, bounded between 3 and 15
+            const calculated = Math.max(3, Math.min(15, Math.floor(availableHeight / rowHeight)));
+            setItemsPerPage(calculated);
+        };
+
+        calculateItems();
+        window.addEventListener('resize', calculateItems);
+        // Also run after a short delay to account for layout shifts from loaded data
+        const timeout = setTimeout(calculateItems, 150);
+        
+        return () => {
+            window.removeEventListener('resize', calculateItems);
+            clearTimeout(timeout);
+        };
+    }, [loading, balanceLoading]);
 
     const moneyIn: number = data?.moneyIn || 0;
     const moneyOut: number = data?.moneyOut || 0;
@@ -245,7 +272,7 @@ export default function FinancialsPage() {
                     <h2 className="text-lg font-bold text-gray-900">Recent Transactions</h2>
                 </div>
 
-                <Card className="shadow-sm border border-card-border overflow-hidden rounded-lg">
+                <Card ref={tableContainerRef} className="shadow-sm border border-card-border overflow-hidden rounded-lg">
                     <div className="overflow-x-auto">
                         <table className="w-full text-sm text-left">
                             <thead className="bg-table-header text-text-secondary text-xs font-bold border-b border-card-border">
