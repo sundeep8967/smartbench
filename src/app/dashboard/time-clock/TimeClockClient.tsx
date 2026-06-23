@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useOptimistic, useEffect, startTransition, useRef } from "react";
+import { createPortal } from "react-dom";
 import { timeClockAction } from "./actions";
 import { savePendingAction, getPendingActions, removePendingAction } from "@/lib/offline-sync";
 import { createClient } from "@/lib/supabase/client";
@@ -74,6 +75,11 @@ export default function TimeClockClient({
     breakPolicy: BreakPolicy | null;
 }) {
     const { toast } = useToast();
+    const [portalTarget, setPortalTarget] = useState<Element | null>(null);
+
+    useEffect(() => {
+        setPortalTarget(document.getElementById("header-actions-portal"));
+    }, []);
 
     // Project ID comes from the booking (no more manual project selector)
     const effectiveProjectId = activeBooking?.project?.id ?? "";
@@ -324,33 +330,36 @@ export default function TimeClockClient({
     return (
         <div className="space-y-dynamic">
 
-            {/* ── Status Bar (GPS, offline, date) ── */}
-            <div className="flex items-center justify-end gap-3 flex-wrap">
-                {gpsStatus === "capturing" && (
-                    <span className="flex items-center text-xs text-primary font-medium bg-primary/5 px-3 py-1.5 rounded-full border border-primary/20">
-                        <Loader2 size={12} className="mr-1.5 animate-spin" /> Getting location...
-                    </span>
-                )}
-                {gpsStatus === "captured" && (
-                    <span className="flex items-center text-xs text-green-600 font-medium bg-green-50 px-3 py-1.5 rounded-full border border-green-100">
-                        <MapPin size={12} className="mr-1.5" /> GPS Captured
-                    </span>
-                )}
-                {gpsStatus === "denied" && (
-                    <span className="flex items-center text-xs text-yellow-600 font-medium bg-yellow-50 px-3 py-1.5 rounded-full border border-yellow-100">
-                        <MapPinOff size={12} className="mr-1.5" /> No GPS
-                    </span>
-                )}
-                {!isOnline && (
-                    <span className="flex items-center text-xs text-red-600 font-bold bg-red-50 px-3 py-1.5 rounded-full border border-red-200 shadow-sm animate-pulse">
-                        Offline Mode
-                    </span>
-                )}
-                <div className="flex items-center text-sm font-medium text-text-tertiary bg-white px-3 py-1.5 rounded-md border border-card-border shadow-sm">
-                    <Clock size={16} className="mr-2 text-text-tertiary" />
-                    {today}
-                </div>
-            </div>
+            {/* ── Status Bar (GPS, offline, date) Portaled to Header ── */}
+            {portalTarget && createPortal(
+                <div className="flex items-center justify-end gap-2 sm:gap-3 flex-wrap">
+                    {gpsStatus === "capturing" && (
+                        <span className="flex items-center text-xs text-primary font-medium bg-primary/5 px-3 py-1.5 rounded-full border border-primary/20">
+                            <Loader2 size={12} className="mr-1.5 animate-spin" /> Getting location...
+                        </span>
+                    )}
+                    {gpsStatus === "captured" && (
+                        <span className="flex items-center text-xs text-green-600 font-medium bg-green-50 px-3 py-1.5 rounded-full border border-green-100">
+                            <MapPin size={12} className="mr-1.5" /> GPS Captured
+                        </span>
+                    )}
+                    {gpsStatus === "denied" && (
+                        <span className="flex items-center text-xs text-yellow-600 font-medium bg-yellow-50 px-3 py-1.5 rounded-full border border-yellow-100">
+                            <MapPinOff size={12} className="mr-1.5" /> No GPS
+                        </span>
+                    )}
+                    {!isOnline && (
+                        <span className="flex items-center text-xs text-red-600 font-bold bg-red-50 px-3 py-1.5 rounded-full border border-red-200 shadow-sm animate-pulse">
+                            Offline Mode
+                        </span>
+                    )}
+                    <div className="flex items-center text-sm font-medium text-text-tertiary bg-white px-3 py-1.5 rounded-md border border-card-border shadow-sm">
+                        <Clock size={16} className="mr-2 text-text-tertiary" />
+                        {today}
+                    </div>
+                </div>,
+                portalTarget
+            )}
 
             <div className="max-w-2xl mx-auto space-y-4">
 
