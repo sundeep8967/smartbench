@@ -504,7 +504,7 @@ export default function TimeClockClient({
                             </>
                         ) : activeBooking ? (
                             /* ── BOOKING EXISTS, NOT CLOCKED IN ── */
-                            <div className="flex flex-col items-center justify-center pb-4 text-center">
+                            <div className="flex flex-col items-center justify-center pb-0 text-center">
                                 <div className="h-16 w-16 rounded-full bg-primary/8 border border-primary/15 flex items-center justify-center mb-4">
                                     <Clock size={36} className="text-primary" />
                                 </div>
@@ -535,7 +535,7 @@ export default function TimeClockClient({
                             </div>
                         ) : (
                             /* ── NO ACTIVE BOOKING ── */
-                            <div className="flex flex-col items-center justify-center pb-4 text-center">
+                            <div className="flex flex-col items-center justify-center pb-0 text-center">
                                 <div className="h-16 w-16 rounded-full bg-gray-100 flex items-center justify-center mb-4">
                                     <Calendar size={36} className="text-text-tertiary" />
                                 </div>
