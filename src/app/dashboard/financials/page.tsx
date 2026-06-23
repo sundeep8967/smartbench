@@ -6,8 +6,6 @@ import { fetcher } from "@/lib/swr-fetcher";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
-    ArrowUpRight,
-    ArrowRight,
     Wallet,
     Calendar,
     Download,
@@ -131,11 +129,11 @@ export default function FinancialsPage() {
     }
 
     return (
-        <div className="space-y-8">
+        <div className="space-y-dynamic">
             {/* Balance Card */}
             <Card className="!bg-primary !text-primary-foreground shadow-lg border-none overflow-hidden relative">
-                <CardContent className="p-8">
-                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-8 h-full">
+                <CardContent className="p-dynamic">
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-dynamic h-full">
                         <div className="space-y-4">
                             <div>
                                 <p className="text-xs font-bold text-blue-200 tracking-widest mb-1">
@@ -187,44 +185,34 @@ export default function FinancialsPage() {
             </Card>
 
             {/* Metrics Grid */}
-            <div className="grid gap-6" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }}>
+            <div className="grid gap-dynamic" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }}>
                 <Card className="shadow-sm border border-gray-100 hover:shadow-md transition-shadow">
-                    <CardContent className="p-6">
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-sm font-medium text-text-secondary">Money In (Lending)</p>
-                                <div className="flex items-baseline space-x-3 mt-2">
-                                    <span className="text-3xl font-bold text-gray-900">{formatCurrency(moneyIn)}</span>
-                                </div>
-                                <p className="text-xs text-text-tertiary mt-1">from confirmed bookings</p>
+                    <CardContent className="p-dynamic">
+                        <div>
+                            <p className="text-sm font-medium text-text-secondary">Money In (Lending)</p>
+                            <div className="flex items-baseline space-x-3 mt-2">
+                                <span className="text-3xl font-bold text-gray-900">{formatCurrency(moneyIn)}</span>
                             </div>
-                            <div className="h-12 w-12 bg-green-50 text-green-600 rounded-full flex items-center justify-center">
-                                <ArrowUpRight size={24} />
-                            </div>
+                            <p className="text-xs text-text-tertiary mt-1">from confirmed bookings</p>
                         </div>
                     </CardContent>
                 </Card>
 
                 <Card className="shadow-sm border border-gray-100 hover:shadow-md transition-shadow">
-                    <CardContent className="p-6">
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-sm font-medium text-text-secondary">Money Out (Labor Costs)</p>
-                                <div className="flex items-baseline space-x-3 mt-2">
-                                    <span className="text-3xl font-bold text-gray-900">{formatCurrency(Math.abs(moneyOut))}</span>
-                                </div>
-                                <p className="text-xs text-text-tertiary mt-1">from confirmed bookings</p>
+                    <CardContent className="p-dynamic">
+                        <div>
+                            <p className="text-sm font-medium text-text-secondary">Money Out (Labor Costs)</p>
+                            <div className="flex items-baseline space-x-3 mt-2">
+                                <span className="text-3xl font-bold text-gray-900">{formatCurrency(Math.abs(moneyOut))}</span>
                             </div>
-                            <div className="h-12 w-12 bg-gray-100 text-text-tertiary rounded-full flex items-center justify-center">
-                                <ArrowRight size={24} />
-                            </div>
+                            <p className="text-xs text-text-tertiary mt-1">from confirmed bookings</p>
                         </div>
                     </CardContent>
                 </Card>
 
                 {pendingCents > 0 && (
                     <Card className="shadow-sm border border-orange-100 bg-orange-50 hover:shadow-md transition-shadow">
-                        <CardContent className="p-6">
+                        <CardContent className="p-dynamic">
                             <div className="flex items-center justify-between">
                                 <div>
                                     <p className="text-sm font-medium text-orange-700">Pending Payout</p>
