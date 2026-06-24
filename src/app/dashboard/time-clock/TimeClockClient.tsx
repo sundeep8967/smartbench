@@ -12,6 +12,7 @@ import {
     Building2, Calendar, ChevronRight
 } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
+import { useRouter } from "next/navigation";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -75,6 +76,7 @@ export default function TimeClockClient({
     breakPolicy: BreakPolicy | null;
 }) {
     const { toast } = useToast();
+    const router = useRouter();
     const [portalTarget, setPortalTarget] = useState<Element | null>(null);
 
     useEffect(() => {
@@ -176,14 +178,22 @@ export default function TimeClockClient({
         }
     );
 
+    const isOptimistic = optimisticActiveShift?.id === "temp_optimistic_id";
+
+    const clockInTime = optimisticActiveShift?.clock_in;
+
     // Live elapsed timer
     useEffect(() => {
-        if (!optimisticActiveShift) { setElapsed(0); return; }
-        const calc = () => Math.floor((Date.now() - new Date(optimisticActiveShift.clock_in).getTime()) / 1000);
+        if (!clockInTime) { setElapsed(0); return; }
+        const calc = () => Math.floor((Date.now() - new Date(clockInTime).getTime()) / 1000);
+        
+        // If draft mode is open, freeze the timer so it doesn't keep ticking while they review.
+        if (isDraftModeOpen) return;
+
         setElapsed(calc());
         const id = setInterval(() => setElapsed(calc()), 1000);
         return () => clearInterval(id);
-    }, [optimisticActiveShift]);
+    }, [clockInTime, isDraftModeOpen]);
 
     // ─── Action Handler ───────────────────────────────────────────────────────
 
@@ -192,6 +202,11 @@ export default function TimeClockClient({
         photoUrl?: string,
         draftData?: { clock_in?: string; clock_out?: string; total_break_minutes?: number; travel_duration_minutes?: number }
     ) => {
+        if (action !== "clock_in" && isOptimistic) {
+            toast({ title: "Wait", description: "Please wait a moment while your shift is registered.", variant: "default" });
+            return;
+        }
+
         let gps: GpsCoords | null = null;
         if (action === "clock_in" || action === "clock_out") {
             setGpsStatus("capturing");
@@ -199,38 +214,43 @@ export default function TimeClockClient({
             setGpsStatus(gps ? "captured" : "denied");
         }
 
-        startTransition(() => {
+        startTransition(async () => {
             addOptimisticAction({ action, projectId: effectiveProjectId });
+
+            if (!isOnline) {
+                await savePendingAction({ action, projectId: effectiveProjectId, photoUrl: photoUrl || undefined, draftData });
+                toast({ title: "Saved Offline", description: "Will sync when you come back online." });
+                setGpsStatus("idle");
+                return;
+            }
+
+            try {
+                await timeClockAction(action, effectiveProjectId, optimisticActiveShift?.id, gps, photoUrl, draftData);
+                const messages: Record<string, string> = {
+                    clock_in: `Clocked in!${gps ? " 📍 Location captured." : " (no GPS)"}`,
+                    clock_out: `Clocked out!${gps ? " 📍 Location captured." : " (no GPS)"}`,
+                    start_break: "Break started.",
+                    end_break: "Break ended.",
+                    start_travel: "Travel time started.",
+                    end_travel: "Travel time ended.",
+                };
+                toast({ title: "Success", description: messages[action] });
+            } catch (error: any) {
+                toast({ title: "Error", description: error.message, variant: "destructive" });
+            } finally {
+                setGpsStatus("idle");
+                router.refresh();
+            }
         });
-
-        if (!isOnline) {
-            await savePendingAction({ action, projectId: effectiveProjectId, photoUrl: photoUrl || undefined, draftData });
-            toast({ title: "Saved Offline", description: "Will sync when you come back online." });
-            setGpsStatus("idle");
-            return;
-        }
-
-        try {
-            await timeClockAction(action, effectiveProjectId, optimisticActiveShift?.id, gps, photoUrl, draftData);
-            const messages: Record<string, string> = {
-                clock_in: `Clocked in!${gps ? " 📍 Location captured." : " (no GPS)"}`,
-                clock_out: `Clocked out!${gps ? " 📍 Location captured." : " (no GPS)"}`,
-                start_break: "Break started.",
-                end_break: "Break ended.",
-                start_travel: "Travel time started.",
-                end_travel: "Travel time ended.",
-            };
-            toast({ title: "Success", description: messages[action] });
-        } catch (error: any) {
-            toast({ title: "Error", description: error.message, variant: "destructive" });
-        } finally {
-            setGpsStatus("idle");
-        }
     };
 
     // ─── Draft Mode (Clock Out review) ───────────────────────────────────────
 
     const openDraftMode = () => {
+        if (isOptimistic) {
+            toast({ title: "Wait", description: "Please wait a moment while your shift is registered.", variant: "default" });
+            return;
+        }
         if (!optimisticActiveShift) return;
         const now = new Date();
         setDraftClockOut(now.toTimeString().substring(0, 5));
@@ -361,7 +381,10 @@ export default function TimeClockClient({
                 portalTarget
             )}
 
-            <div className="max-w-2xl mx-auto space-y-4">
+            <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                
+                {/* ── LEFT COLUMN: Clock controls ── */}
+                <div className="lg:col-span-7 space-y-4">
 
                 {/* ── Booking Header Card ── */}
                 {activeBooking && (
@@ -429,7 +452,7 @@ export default function TimeClockClient({
                                             variant="outline"
                                             className="h-14 text-base font-medium border-table-border flex flex-col justify-center items-center py-2 relative"
                                             onClick={() => handleAction("end_travel")}
-                                            disabled={!!optimisticActiveShift.break_start}
+                                            disabled={!!optimisticActiveShift.break_start || isOptimistic}
                                         >
                                             <span className="absolute top-1 right-2 w-2 h-2 rounded-full bg-primary/50 animate-pulse" />
                                             <div className="flex items-center"><MapPin className="h-4 w-4 mr-1 text-primary" /> End Travel</div>
@@ -439,7 +462,7 @@ export default function TimeClockClient({
                                             variant="outline"
                                             className="h-14 text-base font-medium border-table-border"
                                             onClick={() => handleAction("start_travel")}
-                                            disabled={!!optimisticActiveShift.break_start}
+                                            disabled={!!optimisticActiveShift.break_start || isOptimistic}
                                         >
                                             <MapPin className="h-4 w-4 mr-2 text-text-secondary" /> Start Travel
                                         </Button>
@@ -451,7 +474,7 @@ export default function TimeClockClient({
                                             variant="outline"
                                             className="h-14 text-base font-medium border-table-border flex flex-col justify-center items-center py-2 relative"
                                             onClick={() => handleAction("end_break")}
-                                            disabled={!!optimisticActiveShift.travel_start}
+                                            disabled={!!optimisticActiveShift.travel_start || isOptimistic}
                                         >
                                             <span className="absolute top-1 right-2 w-2 h-2 rounded-full bg-orange-500 animate-pulse" />
                                             <div className="flex items-center"><Coffee className="h-4 w-4 mr-1 text-orange-500" /> End Break</div>
@@ -461,21 +484,21 @@ export default function TimeClockClient({
                                             variant="outline"
                                             className="h-14 text-base font-medium border-table-border"
                                             onClick={() => handleAction("start_break")}
-                                            disabled={!!optimisticActiveShift.travel_start}
+                                            disabled={!!optimisticActiveShift.travel_start || isOptimistic}
                                         >
                                             <Coffee className="h-4 w-4 mr-2 text-text-secondary" /> Start Break
                                         </Button>
                                     )}
 
                                     {/* Clock Out */}
-                                    <Button variant="destructive" className="h-14 text-base font-medium shadow-sm" onClick={openDraftMode}>
+                                    <Button variant="destructive" className="h-14 text-base font-medium shadow-sm" onClick={openDraftMode} disabled={isOptimistic}>
                                         <LogOut className="h-4 w-4 mr-2" /> Clock Out
                                     </Button>
                                 </div>
 
                                 {/* Draft Mode Dialog */}
                                 <Dialog open={isDraftModeOpen} onOpenChange={setIsDraftModeOpen}>
-                                    <DialogContent className="sm:max-w-[425px]">
+                                    <DialogContent className="sm:max-w-[425px] lg:left-[calc(50%+128px)]">
                                         <DialogHeader>
                                             <DialogTitle>Review Timesheet (Draft Mode)</DialogTitle>
                                         </DialogHeader>
@@ -563,6 +586,11 @@ export default function TimeClockClient({
                     </CardContent>
                 </Card>
 
+                </div>
+
+                {/* ── RIGHT COLUMN: Timesheet & History ── */}
+                <div className="lg:col-span-5 space-y-4">
+
                 {/* ── Timesheet Panel (shown when booking exists) ── */}
                 {activeBooking && (
                     <TimesheetPanel
@@ -624,6 +652,7 @@ export default function TimeClockClient({
                         </div>
                     </Card>
                 )}
+                </div>
             </div>
         </div>
     );

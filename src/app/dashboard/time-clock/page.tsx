@@ -59,6 +59,8 @@ export default async function TimeClockPage() {
             .maybeSingle(),
     ]);
 
+    console.log("=== bookingRes.data ===", JSON.stringify(bookingRes.data, null, 2));
+
     let todayTimeEntry = null;
     let breakPolicy = null;
     let lenderCompanyName: string | null = null;

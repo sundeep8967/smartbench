@@ -211,7 +211,7 @@ function EditTimeDialog({ open, onOpenChange, fieldLabel, currentISO, onSave }: 
 
     return (
         <Dialog open={open} onOpenChange={(v) => { if (!saving) { onOpenChange(v); if (!v) { setErr(""); setReason(""); } } }}>
-            <DialogContent className="sm:max-w-[400px]">
+            <DialogContent className="sm:max-w-[400px] lg:left-[calc(50%+128px)]">
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2 text-base">
                         <Clock size={17} className="text-primary" />
