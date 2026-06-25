@@ -1,0 +1,3 @@
+.nav-links a.active {
+    color: var(--secondary-color);
+}
