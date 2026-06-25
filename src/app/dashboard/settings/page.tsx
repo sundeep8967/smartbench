@@ -521,7 +521,7 @@ export default function SettingsPage() {
 
             {/* ─── Notifications Tab ─── */}
             {activeTab === "Notifications" && (
-                <NotificationPreferencesForm />
+                <NotificationPreferencesForm initialData={userPrefs} />
             )}
         </div>
     );

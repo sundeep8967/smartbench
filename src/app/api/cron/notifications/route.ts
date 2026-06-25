@@ -4,10 +4,6 @@ import {
     sendBulkShiftReminderEmail, 
     sendBulkVerifyTimesheetEmail 
 } from "@/lib/services/mail";
-import { 
-    sendBulkShiftReminderSMS, 
-    sendBulkVerifyTimesheetSMS 
-} from "@/lib/services/sms";
 
 /**
  * GET /api/cron/notifications
@@ -44,6 +40,13 @@ export async function GET(req: NextRequest) {
         return p || {};
     };
 
+    const checkPref = (user: any, event: string, channel: 'email'|'sms') => {
+        const p = getPrefs(user);
+        const granular = p.notification_settings?.[event]?.[channel];
+        if (granular !== undefined) return granular;
+        return p[`${channel}_enabled`] !== false;
+    };
+
     // ─── PRE-SHIFT: T-16h reminders ─────────────────────────────────────────
     const t16hStart = new Date(now.getTime() + 15 * 60 * 60 * 1000);
     const t16hEnd = new Date(now.getTime() + 17 * 60 * 60 * 1000);
@@ -54,7 +57,7 @@ export async function GET(req: NextRequest) {
             id, start_date,
             worker:users!bookings_worker_id_fkey(
                 id, full_name, email, phone_number,
-                user_preferences(email_enabled, sms_enabled, push_enabled)
+                user_preferences(email_enabled, sms_enabled, notification_settings)
             ),
             project:projects(name, address)
         `)
@@ -65,26 +68,10 @@ export async function GET(req: NextRequest) {
 
     const upcoming16hBookings = (upcoming16h || []) as any[];
     
-    const emailBatch16h = upcoming16hBookings.filter(b => getPrefs(b.worker).email_enabled !== false);
-    const smsBatch16h = upcoming16hBookings.filter(b => getPrefs(b.worker).sms_enabled !== false);
-    const pushBatch16h = upcoming16hBookings.filter(b => getPrefs(b.worker).push_enabled !== false);
+    const emailBatch16h = upcoming16hBookings.filter(b => checkPref(b.worker, "Shift Reminders", "email"));
 
     await Promise.all([
-        sendBulkShiftReminderEmail(emailBatch16h, 16),
-        sendBulkShiftReminderSMS(smsBatch16h, 16),
-        Promise.all(pushBatch16h.map((b: any) => {
-            if (!b.worker?.id) return Promise.resolve();
-            const projectName = b.project?.name || "Your project";
-            const startDateString = new Date(b.start_date).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
-            return adminDb.from('notifications').insert({
-                user_id: b.worker.id,
-                title: 'Shift Tomorrow 📅',
-                message: `Your shift at ${projectName} starts tomorrow (${startDateString}).`,
-                type: 'info',
-                read: false,
-                action_url: '/dashboard/time-clock'
-            });
-        }))
+        sendBulkShiftReminderEmail(emailBatch16h, 16)
     ]);
     results.preShift16h = upcoming16hBookings.length;
 
@@ -99,7 +86,7 @@ export async function GET(req: NextRequest) {
             id, start_date,
             worker:users!bookings_worker_id_fkey(
                 id, full_name, email, phone_number,
-                user_preferences(email_enabled, sms_enabled, push_enabled)
+                user_preferences(email_enabled, sms_enabled, notification_settings)
             ),
             project:projects(name, address)
         `)
@@ -110,25 +97,10 @@ export async function GET(req: NextRequest) {
 
     const upcoming1hBookings = (upcoming1h || []) as any[];
 
-    const emailBatch1h = upcoming1hBookings.filter(b => getPrefs(b.worker).email_enabled !== false);
-    const smsBatch1h = upcoming1hBookings.filter(b => getPrefs(b.worker).sms_enabled !== false);
-    const pushBatch1h = upcoming1hBookings.filter(b => getPrefs(b.worker).push_enabled !== false);
+    const emailBatch1h = upcoming1hBookings.filter(b => checkPref(b.worker, "Shift Reminders", "email"));
 
     await Promise.all([
-        sendBulkShiftReminderEmail(emailBatch1h, 1),
-        sendBulkShiftReminderSMS(smsBatch1h, 1),
-        Promise.all(pushBatch1h.map((b: any) => {
-            if (!b.worker?.id) return Promise.resolve();
-            const projectName = b.project?.name || "Your project";
-            return adminDb.from('notifications').insert({
-                user_id: b.worker.id,
-                title: 'Shift in 1 Hour ⏰',
-                message: `Your shift at ${projectName} starts in 1 hour. Remember to clock in!`,
-                type: 'warning',
-                read: false,
-                action_url: '/dashboard/time-clock'
-            });
-        }))
+        sendBulkShiftReminderEmail(emailBatch1h, 1)
     ]);
     results.preShift1h = upcoming1hBookings.length;
 
@@ -155,7 +127,7 @@ export async function GET(req: NextRequest) {
         const companyIds = Array.from(new Set(t1hEntries.map(e => e.company_id)));
         const { data: supervisors1h } = await adminDb
             .from("company_members")
-            .select("company_id, user_id, users(full_name, email, phone_number, user_preferences(email_enabled, sms_enabled, push_enabled))")
+            .select("company_id, user_id, users(full_name, email, phone_number, user_preferences(email_enabled, sms_enabled, notification_settings))")
             .in("company_id", companyIds)
             .eq("status", "Active")
             .contains("roles", ["Supervisor"]);
@@ -167,26 +139,10 @@ export async function GET(req: NextRequest) {
         }
     }
 
-    const emailBatchPost1h = t1hEntries.filter(e => getPrefs(e.supervisor).email_enabled !== false);
-    const smsBatchPost1h = t1hEntries.filter(e => getPrefs(e.supervisor).sms_enabled !== false);
-    const pushBatchPost1h = t1hEntries.filter(e => getPrefs(e.supervisor).push_enabled !== false);
+    const emailBatchPost1h = t1hEntries.filter(e => checkPref(e.supervisor, "Timesheet Activity", "email"));
 
     await Promise.all([
-        sendBulkVerifyTimesheetEmail(emailBatchPost1h, 1),
-        sendBulkVerifyTimesheetSMS(smsBatchPost1h, 1),
-        Promise.all(pushBatchPost1h.map((entry: any) => {
-            if (!entry.supervisor_user_id) return Promise.resolve();
-            const workerName = entry.worker?.full_name || "Worker";
-            const projectName = entry.project?.name || "Project";
-            return adminDb.from('notifications').insert({
-                user_id: entry.supervisor_user_id,
-                title: 'Timesheet Needs Verification',
-                message: `${workerName}'s timesheet for ${projectName} is pending your review.`,
-                type: 'info',
-                read: false,
-                action_url: '/dashboard/timesheets'
-            });
-        }))
+        sendBulkVerifyTimesheetEmail(emailBatchPost1h, 1)
     ]);
     results.postShift1h = t1hEntries.length;
 
@@ -213,7 +169,7 @@ export async function GET(req: NextRequest) {
         const companyIds3h = Array.from(new Set(t3hEntries.map(e => e.company_id)));
         const { data: supervisors3h } = await adminDb
             .from("company_members")
-            .select("company_id, user_id, users(full_name, email, phone_number, user_preferences(email_enabled, sms_enabled, push_enabled))")
+            .select("company_id, user_id, users(full_name, email, phone_number, user_preferences(email_enabled, sms_enabled, notification_settings))")
             .in("company_id", companyIds3h)
             .eq("status", "Active")
             .contains("roles", ["Supervisor"]);
@@ -225,26 +181,10 @@ export async function GET(req: NextRequest) {
         }
     }
 
-    const emailBatchPost3h = t3hEntries.filter(e => getPrefs(e.supervisor).email_enabled !== false);
-    const smsBatchPost3h = t3hEntries.filter(e => getPrefs(e.supervisor).sms_enabled !== false);
-    const pushBatchPost3h = t3hEntries.filter(e => getPrefs(e.supervisor).push_enabled !== false);
+    const emailBatchPost3h = t3hEntries.filter(e => checkPref(e.supervisor, "Timesheet Activity", "email"));
 
     await Promise.all([
-        sendBulkVerifyTimesheetEmail(emailBatchPost3h, 3),
-        sendBulkVerifyTimesheetSMS(smsBatchPost3h, 3),
-        Promise.all(pushBatchPost3h.map((entry: any) => {
-            if (!entry.supervisor_user_id) return Promise.resolve();
-            const workerName = entry.worker?.full_name || "Worker";
-            const projectName = entry.project?.name || "Project";
-            return adminDb.from('notifications').insert({
-                user_id: entry.supervisor_user_id,
-                title: 'URGENT: Timesheet Auto-Approves Soon ⚠️',
-                message: `${workerName}'s timesheet for ${projectName} will auto-approve in 1 hour. Review now!`,
-                type: 'warning',
-                read: false,
-                action_url: '/dashboard/timesheets'
-            });
-        }))
+        sendBulkVerifyTimesheetEmail(emailBatchPost3h, 3)
     ]);
     results.postShift3h = t3hEntries.length;
 

@@ -5,31 +5,31 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/use-toast";
 import { Save, Loader2 } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
 
 interface NotificationMatrix {
     [eventName: string]: {
         email: boolean;
         sms: boolean;
-        push: boolean;
     };
 }
 
 const defaultMatrix: NotificationMatrix = {
-    "Booking Updates": { email: true, sms: true, push: true },
-    "Insurance Warnings": { email: true, sms: true, push: true },
-    "Saved Search Alerts": { email: false, sms: true, push: false },
-    "Timesheet Activity": { email: false, sms: true, push: false },
-    "Shift Reminders": { email: true, sms: false, push: false },
-    "Direct Messages": { email: true, sms: true, push: true },
-    "Team Invitations": { email: false, sms: true, push: false },
+    "Booking Updates": { email: true, sms: true },
+    "Insurance Warnings": { email: true, sms: true },
+    "Saved Search Alerts": { email: false, sms: true },
+    "Timesheet Activity": { email: false, sms: true },
+    "Shift Reminders": { email: true, sms: false },
+    "Direct Messages": { email: true, sms: true },
+    "Team Invitations": { email: false, sms: true },
 };
 
-export function NotificationPreferencesForm() {
+export function NotificationPreferencesForm({ initialData }: { initialData?: any }) {
     const { toast } = useToast();
     const [saving, setSaving] = useState(false);
-    const [prefs, setPrefs] = useState<NotificationMatrix>(defaultMatrix);
+    const [prefs, setPrefs] = useState<NotificationMatrix>(initialData?.notification_settings || defaultMatrix);
 
-    const togglePref = (event: string, channel: 'email' | 'sms' | 'push') => {
+    const togglePref = (event: string, channel: 'email' | 'sms') => {
         setPrefs(prev => ({
             ...prev,
             [event]: {
@@ -43,8 +43,17 @@ export function NotificationPreferencesForm() {
         e.preventDefault();
         setSaving(true);
         try {
-            // Mock save for now since the backend schema needs to be updated to support granular settings
-            await new Promise(resolve => setTimeout(resolve, 600));
+            const supabase = createClient();
+            const { data: { user } } = await supabase.auth.getUser();
+            if (!user) throw new Error("Not authenticated");
+
+            const { error } = await supabase.from('user_preferences').upsert({
+                user_id: user.id,
+                notification_settings: prefs,
+                updated_at: new Date().toISOString()
+            }, { onConflict: 'user_id' });
+
+            if (error) throw error;
             toast({ title: "Preferences Saved ✓", description: "Your notification settings have been updated." });
         } catch (err: any) {
             toast({ title: "Error", description: err.message, variant: "destructive" });
@@ -53,7 +62,16 @@ export function NotificationPreferencesForm() {
         }
     };
 
-    const renderToggle = (event: string, channel: 'email' | 'sms' | 'push') => {
+    const renderToggle = (event: string, channel: 'email' | 'sms') => {
+        if (channel === 'sms') {
+            return (
+                <div title="Upcoming Feature: SMS is currently locked" className="relative inline-flex h-6 w-11 items-center rounded-full bg-gray-200 cursor-not-allowed opacity-60">
+                    <span className="inline-block h-4 w-4 transform rounded-full bg-white shadow translate-x-1 flex items-center justify-center">
+                    </span>
+                </div>
+            );
+        }
+
         const enabled = prefs[event][channel];
         return (
             <button
@@ -78,7 +96,6 @@ export function NotificationPreferencesForm() {
                                 <th className="px-6 py-4 font-semibold text-text-secondary whitespace-nowrap">Notification Type</th>
                                 <th className="px-6 py-4 font-semibold text-center w-32 whitespace-nowrap">Email</th>
                                 <th className="px-6 py-4 font-semibold text-center w-32 whitespace-nowrap">SMS / Text</th>
-                                <th className="px-6 py-4 font-semibold text-center w-32 whitespace-nowrap">Push Notifications</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-card-border">
@@ -95,11 +112,6 @@ export function NotificationPreferencesForm() {
                                     <td className="px-6 py-4 text-center">
                                         <div className="flex justify-center">
                                             {renderToggle(eventName, 'sms')}
-                                        </div>
-                                    </td>
-                                    <td className="px-6 py-4 text-center">
-                                        <div className="flex justify-center">
-                                            {renderToggle(eventName, 'push')}
                                         </div>
                                     </td>
                                 </tr>

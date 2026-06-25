@@ -18,6 +18,7 @@ import { DisputeManagement } from "@/components/admin/dispute-management";
 import { DataRetention } from "@/components/admin/data-retention";
 import { TradesManagement } from "@/components/admin/trades-management";
 import { EmailProviderManager } from "@/components/admin/email-provider-manager";
+import { SmsProviderManager } from "@/components/admin/sms-provider-manager";
 import { Layers } from "lucide-react";
 
 function StatCard({
@@ -102,6 +103,7 @@ export default function SuperAdminPage() {
                     <TabsTrigger value="retention">Data Retention</TabsTrigger>
                     <TabsTrigger value="catalog"><Layers size={13} className="mr-1" />Catalog</TabsTrigger>
                     <TabsTrigger value="email">📧 Email</TabsTrigger>
+                    <TabsTrigger value="sms">📱 SMS</TabsTrigger>
                 </TabsList>
 
                 <TabsContent value="overview" className="space-y-8">
@@ -295,6 +297,10 @@ export default function SuperAdminPage() {
 
                 <TabsContent value="email">
                     <EmailProviderManager />
+                </TabsContent>
+
+                <TabsContent value="sms">
+                    <SmsProviderManager />
                 </TabsContent>
             </Tabs>
         </div>
