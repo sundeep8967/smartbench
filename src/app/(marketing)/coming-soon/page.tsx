@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import "../styles/coming-soon.css";
 import { useEffect } from "react";
 
 export default function Page() {
