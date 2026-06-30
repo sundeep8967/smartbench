@@ -1,0 +1,720 @@
+"use client";
+
+import { useState, useMemo } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import {
+    Pencil, Lock, CheckCircle2, Clock, AlertCircle,
+    Loader2, FileEdit, Plus, Info, Timer
+} from "lucide-react";
+import { editTimeEntryFieldAction, submitManualTimesheetForBookingAction } from "./actions";
+import { useToast } from "@/components/ui/use-toast";
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+interface BreakPolicy {
+    break_required_after_hours: number;
+    break_duration_minutes: number;
+    break_is_paid: boolean;
+    lunch_required_after_hours: number;
+    lunch_duration_minutes: number;
+    lunch_is_paid: boolean;
+}
+
+export interface TodayTimeEntry {
+    id: string;
+    clock_in: string | null;
+    clock_out: string | null;
+    break_start: string | null;
+    break_end: string | null;
+    total_break_minutes: number;
+    status: string;
+    notes: string | null;
+}
+
+export interface ActiveBooking {
+    id: string;
+    start_date: string;
+    lender_company_name: string | null;
+    project: { id: string; name: string; address: string } | null;
+    access_window: { open: string; close: string } | null;
+}
+
+interface TimesheetPanelProps {
+    timeEntry: TodayTimeEntry | null;
+    booking: ActiveBooking;
+    breakPolicy: BreakPolicy | null;
+    isActiveShift: boolean; // user currently has an active (clocked-in) shift
+}
+
+// ─── Constants & Helpers ─────────────────────────────────────────────────────
+
+const DEFAULT_POLICY: BreakPolicy = {
+    break_required_after_hours: 4,
+    break_duration_minutes: 15,
+    break_is_paid: false,
+    lunch_required_after_hours: 6,
+    lunch_duration_minutes: 30,
+    lunch_is_paid: false,
+};
+
+function isoToHHMM(iso: string | null | undefined): string {
+    if (!iso) return "";
+    try {
+        const d = new Date(iso);
+        const h = d.getHours().toString().padStart(2, "0");
+        const m = d.getMinutes().toString().padStart(2, "0");
+        return `${h}:${m}`;
+    } catch { return ""; }
+}
+
+function isoTo12h(iso: string | null | undefined): string {
+    if (!iso) return "--:-- --";
+    try {
+        return new Date(iso).toLocaleTimeString("en-US", {
+            hour: "2-digit", minute: "2-digit", hour12: true
+        });
+    } catch { return "--:-- --"; }
+}
+
+function calcShiftHours(entry: TodayTimeEntry | null, isActive: boolean): number {
+    if (!entry?.clock_in) return 8;
+    const start = new Date(entry.clock_in).getTime();
+    const end = entry.clock_out
+        ? new Date(entry.clock_out).getTime()
+        : isActive ? Date.now() : start + 8 * 3600000;
+    return Math.max(0, (end - start) / 3600000);
+}
+
+function calcManualHours(ci: string, co: string): number {
+    if (!ci || !co) return 0;
+    const d = new Date().toISOString().split("T")[0];
+    const s = new Date(`${d}T${ci}:00`).getTime();
+    let e = new Date(`${d}T${co}:00`).getTime();
+    if (e <= s) e += 86400000;
+    return Math.max(0, (e - s) / 3600000);
+}
+
+interface BreakSection {
+    id: "break1" | "lunch" | "break2";
+    label: string;
+    type: "break" | "lunch";
+    durationMins: number;
+}
+
+function getBreakSections(hours: number, policy: BreakPolicy | null): BreakSection[] {
+    const p = policy || DEFAULT_POLICY;
+    const sections: BreakSection[] = [];
+    if (hours >= p.break_required_after_hours) {
+        sections.push({ id: "break1", label: "Break", type: "break", durationMins: p.break_duration_minutes });
+    }
+    if (hours >= p.lunch_required_after_hours) {
+        sections.push({ id: "lunch", label: "Lunch", type: "lunch", durationMins: p.lunch_duration_minutes });
+    }
+    if (hours >= 8) {
+        sections.push({ id: "break2", label: "Break", type: "break", durationMins: p.break_duration_minutes });
+    }
+    return sections;
+}
+
+// ─── TimeFieldDisplay ─────────────────────────────────────────────────────────
+
+interface TimeFieldDisplayProps {
+    label: string;
+    isoValue: string | null;
+    isLocked: boolean;
+    canEnter?: boolean;
+    onEdit?: () => void;
+    onEnter?: () => void;
+}
+
+function TimeFieldDisplay({ label, isoValue, isLocked, canEnter, onEdit, onEnter }: TimeFieldDisplayProps) {
+    const hasValue = !!isoValue;
+    return (
+        <div className="space-y-1.5">
+            <p className="text-[11px] font-semibold text-text-secondary uppercase tracking-wider">{label}</p>
+            <div className={`flex items-center gap-2 px-4 py-3 rounded-xl border-2 transition-colors ${
+                hasValue
+                    ? isLocked
+                        ? "border-gray-100 bg-gray-50/80"
+                        : "border-primary/20 bg-primary/5"
+                    : "border-dashed border-gray-200 bg-white"
+            }`}>
+                <span className={`font-mono text-sm font-semibold flex-1 tabular-nums ${
+                    hasValue ? "text-gray-900" : "text-gray-300"
+                }`}>
+                    {isoTo12h(isoValue)}
+                </span>
+                {!isLocked && hasValue && onEdit && (
+                    <button
+                        onClick={onEdit}
+                        title={`Edit ${label}`}
+                        className="p-1.5 rounded-lg hover:bg-primary/10 text-gray-400 hover:text-primary transition-all group flex-shrink-0"
+                    >
+                        <Pencil size={12} className="group-hover:scale-110 transition-transform" />
+                    </button>
+                )}
+                {!isLocked && !hasValue && canEnter && onEnter && (
+                    <button
+                        onClick={onEnter}
+                        className="flex items-center gap-1 text-xs text-primary font-semibold hover:underline flex-shrink-0"
+                    >
+                        <Plus size={11} /> Enter
+                    </button>
+                )}
+                {isLocked && hasValue && (
+                    <Lock size={11} className="text-gray-300 flex-shrink-0" />
+                )}
+            </div>
+        </div>
+    );
+}
+
+// ─── EditTimeDialog ───────────────────────────────────────────────────────────
+
+interface EditTimeDialogProps {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    fieldLabel: string;
+    currentISO: string | null;
+    onSave: (newHHMM: string, reason: string) => Promise<void>;
+}
+
+function EditTimeDialog({ open, onOpenChange, fieldLabel, currentISO, onSave }: EditTimeDialogProps) {
+    const [time, setTime] = useState(isoToHHMM(currentISO));
+    const [reason, setReason] = useState("");
+    const [saving, setSaving] = useState(false);
+    const [err, setErr] = useState("");
+    const isEditing = !!currentISO;
+
+    const handleSave = async () => {
+        if (!time) { setErr("Please select a time."); return; }
+        if (!reason.trim() || reason.trim().length < 5) {
+            setErr("Please provide a reason (at least 5 characters).");
+            return;
+        }
+        setSaving(true);
+        setErr("");
+        try {
+            await onSave(time, reason.trim());
+            onOpenChange(false);
+            setReason("");
+        } catch (e: any) {
+            setErr(e.message || "Failed to save. Please try again.");
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    return (
+        <Dialog open={open} onOpenChange={(v) => { if (!saving) { onOpenChange(v); if (!v) { setErr(""); setReason(""); } } }}>
+            <DialogContent className="sm:max-w-[400px] lg:left-[calc(50%+128px)]">
+                <DialogHeader>
+                    <DialogTitle className="flex items-center gap-2 text-base">
+                        <Clock size={17} className="text-primary" />
+                        {isEditing ? "Edit" : "Enter"} {fieldLabel}
+                    </DialogTitle>
+                </DialogHeader>
+                <div className="space-y-4 pt-1">
+                    {isEditing && currentISO && (
+                        <div className="flex items-center gap-2.5 px-3 py-2.5 bg-amber-50 border border-amber-200 rounded-lg">
+                            <AlertCircle size={13} className="text-amber-600 flex-shrink-0" />
+                            <p className="text-sm text-amber-800">
+                                Current value: <span className="font-bold">{isoTo12h(currentISO)}</span>
+                            </p>
+                        </div>
+                    )}
+                    <div className="space-y-1.5">
+                        <Label>New Time</Label>
+                        <Input
+                            type="time"
+                            value={time}
+                            onChange={e => { setTime(e.target.value); setErr(""); }}
+                            className="font-mono text-base"
+                        />
+                    </div>
+                    <div className="space-y-1.5">
+                        <Label>
+                            Reason <span className="text-red-500">*</span>
+                            <span className="text-text-tertiary font-normal ml-1.5 text-xs">visible to supervisor</span>
+                        </Label>
+                        <textarea
+                            value={reason}
+                            onChange={e => { setReason(e.target.value); setErr(""); }}
+                            placeholder="e.g. Forgot to clock out for break, phone died, no signal..."
+                            className="w-full border border-input rounded-lg px-3 py-2.5 text-sm min-h-[90px] resize-none focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+                            maxLength={500}
+                        />
+                        <div className="flex justify-between">
+                            <p className="text-xs text-text-tertiary">This edit is permanently recorded.</p>
+                            <p className="text-xs text-text-tertiary">{reason.length}/500</p>
+                        </div>
+                    </div>
+                    {err && (
+                        <div className="flex items-center gap-2 text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg border border-red-100">
+                            <AlertCircle size={13} className="flex-shrink-0" />
+                            {err}
+                        </div>
+                    )}
+                </div>
+                <DialogFooter className="pt-2">
+                    <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>Cancel</Button>
+                    <Button onClick={handleSave} disabled={saving || !time || !reason.trim()}>
+                        {saving ? <><Loader2 size={13} className="mr-1.5 animate-spin" />Saving...</> : "Save Change"}
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+// ─── Status Badge ─────────────────────────────────────────────────────────────
+
+const STATUS_CONFIG: Record<string, { label: string; className: string }> = {
+    Active: { label: "● Shift In Progress", className: "bg-green-50 text-green-700 border-green-100" },
+    Pending_Verification: { label: "Pending Review", className: "bg-orange-50 text-orange-700 border-orange-100" },
+    Verified: { label: "✓ Verified", className: "bg-green-50 text-green-700 border-green-100" },
+    Disputed: { label: "Disputed", className: "bg-red-50 text-red-700 border-red-100" },
+    Pending_Supervisor_Verification: { label: "Pending Supervisor", className: "bg-blue-50 text-blue-700 border-blue-100" },
+};
+
+// ─── ManualForm ───────────────────────────────────────────────────────────────
+
+type ManualFormState = {
+    clockIn: string; clockOut: string;
+    break1Start: string; break1End: string;
+    lunchStart: string; lunchEnd: string;
+    break2Start: string; break2End: string;
+    reason: string;
+};
+
+const EMPTY_FORM: ManualFormState = {
+    clockIn: "", clockOut: "", break1Start: "", break1End: "",
+    lunchStart: "", lunchEnd: "", break2Start: "", break2End: "", reason: "",
+};
+
+const BREAK_LABEL_MAP: Record<BreakSection["id"], { startKey: keyof ManualFormState; endKey: keyof ManualFormState; displayLabel: string }> = {
+    break1: { startKey: "break1Start", endKey: "break1End", displayLabel: "Break" },
+    lunch: { startKey: "lunchStart", endKey: "lunchEnd", displayLabel: "Lunch" },
+    break2: { startKey: "break2Start", endKey: "break2End", displayLabel: "Break 2" },
+};
+
+// ─── Main Component ───────────────────────────────────────────────────────────
+
+export default function TimesheetPanel({
+    timeEntry,
+    booking,
+    breakPolicy,
+    isActiveShift,
+}: TimesheetPanelProps) {
+    const { toast } = useToast();
+
+    const [showManualForm, setShowManualForm] = useState(false);
+    const [form, setForm] = useState<ManualFormState>(EMPTY_FORM);
+    const [submitting, setSubmitting] = useState(false);
+
+    const [editDialog, setEditDialog] = useState<{
+        open: boolean;
+        field: "clock_in" | "clock_out" | "break_start" | "break_end";
+        label: string;
+        currentISO: string | null;
+    } | null>(null);
+
+    // Compute shift hours for break section logic
+    const shiftHours = useMemo(() => {
+        if (timeEntry) return calcShiftHours(timeEntry, isActiveShift);
+        return calcManualHours(form.clockIn, form.clockOut) || 8; // default 8h in empty form
+    }, [timeEntry, isActiveShift, form.clockIn, form.clockOut]);
+
+    const breakSections = useMemo(
+        () => getBreakSections(shiftHours, breakPolicy),
+        [shiftHours, breakPolicy]
+    );
+
+    const isLocked = timeEntry?.status === "Verified";
+    const isPendingVerification = timeEntry?.status === "Pending_Verification";
+    const baseDate = timeEntry?.clock_in
+        ? new Date(timeEntry.clock_in).toISOString().split("T")[0]
+        : new Date().toISOString().split("T")[0];
+
+    const statusCfg = timeEntry ? (STATUS_CONFIG[timeEntry.status] ?? { label: timeEntry.status, className: "bg-gray-50 text-gray-600 border-gray-100" }) : null;
+
+    // ── Access Window Guard ──────────────────────────────────────────────────────
+    // If the booking has shift times configured and current time is outside the
+    // 1h-before / 4h-after window, show a locked banner instead of the editable panel.
+    const now = new Date();
+    const outsideWindow = !isActiveShift && booking.access_window &&
+        (now < new Date(booking.access_window.open) || now > new Date(booking.access_window.close));
+
+    if (outsideWindow && booking.access_window) {
+        const openTime = new Date(booking.access_window.open).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
+        const closeTime = new Date(booking.access_window.close).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
+        const isTooEarly = now < new Date(booking.access_window.open);
+        return (
+            <Card className="border-card-border shadow-sm" noPadding>
+                <CardHeader className="pb-3">
+                    <div className="flex items-start justify-between">
+                        <CardTitle className="text-[11px] font-bold text-text-secondary uppercase tracking-wider">
+                            Today&apos;s Timesheet
+                        </CardTitle>
+                        <span className="text-xs font-medium px-2.5 py-1 rounded-full border bg-gray-50 text-gray-400 border-gray-100">
+                            {isTooEarly ? "Not Yet Available" : "Window Closed"}
+                        </span>
+                    </div>
+                </CardHeader>
+                <CardContent className="">
+                    <div className="flex flex-col items-center pt-2 pb-0 text-center">
+                        <div className="h-12 w-12 rounded-full bg-gray-100 flex items-center justify-center mb-3">
+                            <Timer size={20} className="text-text-tertiary" />
+                        </div>
+                        <p className="text-sm font-semibold text-gray-700 mb-1">
+                            {isTooEarly ? "Timesheet not yet available" : "Timesheet edit window has closed"}
+                        </p>
+                        <p className="text-xs text-text-tertiary max-w-xs">
+                            {isTooEarly
+                                ? <>Timesheet access opens at <span className="font-semibold text-gray-700">{openTime}</span> (1 hour before your shift).</>
+                                : <>The edit window closed at <span className="font-semibold text-gray-700">{closeTime}</span>. Please contact your supervisor for any corrections.</>}
+                        </p>
+                    </div>
+                </CardContent>
+            </Card>
+        );
+    }
+
+    // Field edit handler
+    const handleEditSave = async (newTime: string, reason: string) => {
+        if (!editDialog || !timeEntry) throw new Error("No edit context");
+        await editTimeEntryFieldAction(timeEntry.id, editDialog.field, newTime, baseDate, reason);
+        toast({ title: "Time Updated", description: `${editDialog.label} updated. Your supervisor will see the change.` });
+    };
+
+    // Open edit dialog helper
+    const openEdit = (field: "clock_in" | "clock_out" | "break_start" | "break_end", label: string, currentISO: string | null) =>
+        setEditDialog({ open: true, field, label, currentISO });
+
+    // Manual form field setter
+    const setField = (key: keyof ManualFormState) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+        setForm(prev => ({ ...prev, [key]: e.target.value }));
+
+    // Manual form submit
+    const handleManualSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!form.clockIn || !form.clockOut) {
+            toast({ title: "Validation", description: "Shift start and end times are required.", variant: "destructive" });
+            return;
+        }
+        if (!form.reason.trim() || form.reason.trim().length < 10) {
+            toast({ title: "Validation", description: "Please provide a reason (min. 10 characters).", variant: "destructive" });
+            return;
+        }
+        setSubmitting(true);
+        try {
+            await submitManualTimesheetForBookingAction({
+                bookingId: booking.id,
+                shiftDate: baseDate,
+                clockIn: form.clockIn,
+                clockOut: form.clockOut,
+                break1Start: form.break1Start || undefined,
+                break1End: form.break1End || undefined,
+                lunchStart: form.lunchStart || undefined,
+                lunchEnd: form.lunchEnd || undefined,
+                break2Start: form.break2Start || undefined,
+                break2End: form.break2End || undefined,
+                reason: form.reason,
+            });
+            toast({ title: "Timesheet Submitted", description: "Submitted for supervisor review. Auto-approved in 4 hours if no response." });
+            setShowManualForm(false);
+            setForm(EMPTY_FORM);
+        } catch (err: any) {
+            toast({ title: "Submission Failed", description: err.message, variant: "destructive" });
+        } finally {
+            setSubmitting(false);
+        }
+    };
+
+    // ── RENDER: Active Shift Preview (read-only snapshot while clocked in) ──
+    if (isActiveShift && timeEntry) {
+        return (
+            <Card className="border-card-border shadow-sm" noPadding>
+                <CardHeader className="pb-3">
+                    <div className="flex items-start justify-between">
+                        <CardTitle className="text-[11px] font-bold text-text-secondary uppercase tracking-wider">
+                            Today&apos;s Timesheet
+                        </CardTitle>
+                        <span className={`text-xs font-medium px-2.5 py-1 rounded-full border ${STATUS_CONFIG.Active.className}`}>
+                            {STATUS_CONFIG.Active.label}
+                        </span>
+                    </div>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                    <TimeFieldDisplay label="Shift Start Time" isoValue={timeEntry.clock_in} isLocked={true} />
+                    {breakSections.map(s => (
+                        <div key={s.id} className="grid grid-cols-2 gap-3">
+                            <TimeFieldDisplay
+                                label={`${BREAK_LABEL_MAP[s.id].displayLabel} Start`}
+                                isoValue={s.id === "break1" ? timeEntry.break_start : null}
+                                isLocked={true}
+                            />
+                            <TimeFieldDisplay
+                                label={`${BREAK_LABEL_MAP[s.id].displayLabel} End`}
+                                isoValue={s.id === "break1" ? timeEntry.break_end : null}
+                                isLocked={true}
+                            />
+                        </div>
+                    ))}
+                    <TimeFieldDisplay label="Shift End Time" isoValue={null} isLocked={true} />
+                    <p className="text-center text-xs text-text-tertiary pt-1">
+                        Edits are available after you clock out
+                    </p>
+                </CardContent>
+            </Card>
+        );
+    }
+
+    // ── RENDER: Populated Timesheet (clocked out — view + edit icons) ──
+    if (timeEntry) {
+        return (
+            <>
+                {editDialog && (
+                    <EditTimeDialog
+                        open={editDialog.open}
+                        onOpenChange={open => !open && setEditDialog(null)}
+                        fieldLabel={editDialog.label}
+                        currentISO={editDialog.currentISO}
+                        onSave={handleEditSave}
+                    />
+                )}
+                <Card className="border-card-border shadow-sm" noPadding>
+                    <CardHeader className="pb-3">
+                        <div className="flex items-start justify-between">
+                            <CardTitle className="text-[11px] font-bold text-text-secondary uppercase tracking-wider">
+                                Today&apos;s Timesheet
+                            </CardTitle>
+                            {statusCfg && (
+                                <span className={`text-xs font-medium px-2.5 py-1 rounded-full border ${statusCfg.className}`}>
+                                    {statusCfg.label}
+                                </span>
+                            )}
+                        </div>
+
+                        {isLocked && (
+                            <div className="flex items-center gap-2 mt-2 text-xs text-green-700 bg-green-50 border border-green-100 rounded-lg px-3 py-2">
+                                <CheckCircle2 size={12} className="flex-shrink-0" />
+                                Verified by supervisor — no further edits allowed.
+                            </div>
+                        )}
+                        {isPendingVerification && !isLocked && (
+                            <div className="flex items-center gap-2 mt-2 text-xs text-orange-700 bg-orange-50 border border-orange-100 rounded-lg px-3 py-2">
+                                <Clock size={12} className="flex-shrink-0" />
+                                Awaiting supervisor review. Tap <Pencil size={10} className="inline mx-0.5" /> to correct any time — edits are visible to them.
+                            </div>
+                        )}
+                    </CardHeader>
+
+                    <CardContent className="space-y-3">
+                        {/* Shift Start */}
+                        <TimeFieldDisplay
+                            label="Shift Start Time"
+                            isoValue={timeEntry.clock_in}
+                            isLocked={isLocked}
+                            onEdit={() => openEdit("clock_in", "Shift Start Time", timeEntry.clock_in)}
+                        />
+
+                        {/* Break Sections */}
+                        {breakSections.map(s => {
+                            const map = BREAK_LABEL_MAP[s.id];
+                            // Only break1 maps to real DB columns; lunch & break2 show as display-only for now
+                            const startISO = s.id === "break1" ? timeEntry.break_start : null;
+                            const endISO = s.id === "break1" ? timeEntry.break_end : null;
+                            const startField = "break_start" as const;
+                            const endField = "break_end" as const;
+
+                            return (
+                                <div key={s.id} className="grid grid-cols-2 gap-3">
+                                    <TimeFieldDisplay
+                                        label={`${map.displayLabel} Start`}
+                                        isoValue={startISO}
+                                        isLocked={isLocked || s.id !== "break1"}
+                                        canEnter={s.id === "break1" && !startISO}
+                                        onEdit={s.id === "break1" ? () => openEdit(startField, `${map.displayLabel} Start`, startISO) : undefined}
+                                        onEnter={s.id === "break1" ? () => openEdit(startField, `${map.displayLabel} Start`, null) : undefined}
+                                    />
+                                    <TimeFieldDisplay
+                                        label={`${map.displayLabel} End`}
+                                        isoValue={endISO}
+                                        isLocked={isLocked || s.id !== "break1"}
+                                        canEnter={s.id === "break1" && !!startISO && !endISO}
+                                        onEdit={s.id === "break1" ? () => openEdit(endField, `${map.displayLabel} End`, endISO) : undefined}
+                                        onEnter={s.id === "break1" ? () => openEdit(endField, `${map.displayLabel} End`, null) : undefined}
+                                    />
+                                </div>
+                            );
+                        })}
+
+                        {/* Shift End */}
+                        <TimeFieldDisplay
+                            label="Shift End Time"
+                            isoValue={timeEntry.clock_out}
+                            isLocked={isLocked}
+                            canEnter={!timeEntry.clock_out}
+                            onEdit={() => openEdit("clock_out", "Shift End Time", timeEntry.clock_out)}
+                            onEnter={() => openEdit("clock_out", "Shift End Time", null)}
+                        />
+
+                        {/* Total break info */}
+                        {timeEntry.total_break_minutes > 0 && (
+                            <div className="flex items-center gap-2 text-xs text-text-tertiary bg-gray-50 border border-card-border rounded-lg px-3 py-2">
+                                <Info size={11} />
+                                Total break time recorded:&nbsp;
+                                <span className="font-semibold text-text-secondary">{timeEntry.total_break_minutes} min</span>
+                            </div>
+                        )}
+                    </CardContent>
+                </Card>
+            </>
+        );
+    }
+
+    // ── RENDER: No time entry — Manual Entry Form ──
+    return (
+        <Card className="border-card-border shadow-sm" noPadding>
+            <CardHeader className="pb-3">
+                <div className="flex items-start justify-between">
+                    <CardTitle className="text-[11px] font-bold text-text-secondary uppercase tracking-wider">
+                        Today&apos;s Timesheet
+                    </CardTitle>
+                    <span className="text-xs font-medium px-2.5 py-1 rounded-full border bg-gray-50 text-gray-400 border-gray-100">
+                        Not Started
+                    </span>
+                </div>
+            </CardHeader>
+
+            <CardContent className="">
+                {!showManualForm ? (
+                    /* ── Empty state prompt ── */
+                    <div className="flex flex-col items-center pt-2 pb-0 text-center">
+                        <div className="h-14 w-14 rounded-full bg-gray-100 flex items-center justify-center mb-3">
+                            <FileEdit size={22} className="text-text-tertiary" />
+                        </div>
+                        <p className="text-sm font-semibold text-gray-700 mb-1">No timesheet for today</p>
+                        <p className="text-xs text-text-tertiary mb-5 max-w-xs">
+                            Clock in normally above, or tap below to enter your hours manually if you forgot.
+                        </p>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setShowManualForm(true)}
+                            className="gap-2 text-xs"
+                        >
+                            <FileEdit size={13} />
+                            Forgot to Clock In? Enter Manually
+                        </Button>
+                    </div>
+                ) : (
+                    /* ── Manual entry form ── */
+                    <form onSubmit={handleManualSubmit} className="space-y-4">
+                        {/* Warning banner */}
+                        <div className="flex items-start gap-2.5 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2.5">
+                            <AlertCircle size={13} className="flex-shrink-0 mt-0.5" />
+                            <span>Manual entries go to <strong>Pending Supervisor Verification</strong> and auto-approve in 4 hours if not actioned.</span>
+                        </div>
+
+                        {/* Shift Start */}
+                        <div className="space-y-1.5">
+                            <Label className="text-[11px] font-bold text-text-secondary uppercase tracking-wider">
+                                Shift Start Time
+                            </Label>
+                            <Input type="time" value={form.clockIn} onChange={setField("clockIn")} required className="font-mono" />
+                        </div>
+
+                        {/* Dynamic break sections based on entered shift hours */}
+                        {breakSections.map(s => {
+                            const map = BREAK_LABEL_MAP[s.id];
+                            return (
+                                <div key={s.id} className="grid grid-cols-2 gap-3">
+                                    <div className="space-y-1.5">
+                                        <Label className="text-[11px] font-bold text-text-secondary uppercase tracking-wider">
+                                            {map.displayLabel} Start
+                                        </Label>
+                                        <Input
+                                            type="time"
+                                            value={(form as any)[map.startKey]}
+                                            onChange={setField(map.startKey)}
+                                            className="font-mono"
+                                        />
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <Label className="text-[11px] font-bold text-text-secondary uppercase tracking-wider">
+                                            {map.displayLabel} End
+                                        </Label>
+                                        <Input
+                                            type="time"
+                                            value={(form as any)[map.endKey]}
+                                            onChange={setField(map.endKey)}
+                                            className="font-mono"
+                                        />
+                                    </div>
+                                </div>
+                            );
+                        })}
+
+                        {/* Shift End */}
+                        <div className="space-y-1.5">
+                            <Label className="text-[11px] font-bold text-text-secondary uppercase tracking-wider">
+                                Shift End Time
+                            </Label>
+                            <Input type="time" value={form.clockOut} onChange={setField("clockOut")} required className="font-mono" />
+                        </div>
+
+                        {/* Duration hint — shows after both times are entered */}
+                        {form.clockIn && form.clockOut && (
+                            <div className="flex items-center gap-2 text-xs text-primary bg-primary/5 border border-primary/20 rounded-lg px-3 py-2">
+                                <Clock size={11} />
+                                ~{calcManualHours(form.clockIn, form.clockOut).toFixed(1)}h shift ·{" "}
+                                {breakSections.length === 0
+                                    ? "No breaks required"
+                                    : `${breakSections.length} break section${breakSections.length > 1 ? "s" : ""} shown`}
+                            </div>
+                        )}
+
+                        {/* Reason */}
+                        <div className="space-y-1.5">
+                            <Label className="text-[11px] font-bold text-text-secondary uppercase tracking-wider">
+                                Reason for Manual Entry <span className="text-red-500">*</span>
+                            </Label>
+                            <textarea
+                                value={form.reason}
+                                onChange={setField("reason")}
+                                placeholder="Explain why you're entering times manually (e.g. forgot to clock in, phone died, no signal on site)..."
+                                className="w-full border border-input rounded-lg px-3 py-2.5 text-sm min-h-[80px] resize-none focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+                                required
+                                minLength={10}
+                                maxLength={500}
+                            />
+                        </div>
+
+                        <div className="flex gap-3 pt-1">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => { setShowManualForm(false); setForm(EMPTY_FORM); }}
+                                className="flex-1"
+                                disabled={submitting}
+                            >
+                                Cancel
+                            </Button>
+                            <Button type="submit" className="flex-1" disabled={submitting}>
+                                {submitting
+                                    ? <><Loader2 size={13} className="mr-1.5 animate-spin" />Submitting...</>
+                                    : "Submit Timesheet"}
+                            </Button>
+                        </div>
+                    </form>
+                )}
+            </CardContent>
+        </Card>
+    );
+}

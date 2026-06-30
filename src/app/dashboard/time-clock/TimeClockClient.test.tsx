@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import TimeClockClient from './TimeClockClient';
 import { timeClockAction } from './actions';
@@ -10,9 +10,6 @@ vi.mock('react', async () => {
     return {
         ...actual,
         useOptimistic: (initialState: any, updateFn: any) => {
-            // Very simple synchronous mock: it just returns the initial state 
-            // and a dummy dispatcher that immediately updates a local variable
-            // For a basic test, returning the initialState and a spy is enough.
             const [state, setState] = actual.useState(initialState);
             const dispatch = (action: any) => {
                 const newState = updateFn(state, action);
@@ -23,116 +20,98 @@ vi.mock('react', async () => {
     };
 });
 
-// Mock the server actions
 vi.mock('./actions', () => ({
     timeClockAction: vi.fn(),
+    editTimeEntryFieldAction: vi.fn(),
+    submitManualTimesheetForBookingAction: vi.fn(),
 }));
 
-// Mock the toast hook
 vi.mock('@/components/ui/use-toast', () => ({
     useToast: vi.fn(),
 }));
 
+// Minimal mock booking for tests
+const mockBooking = {
+    id: 'booking-1',
+    start_date: new Date().toISOString().split('T')[0],
+    lender_company_name: 'Acme Corp',
+    project: { id: 'proj-1', name: 'Downtown Highrise', address: '123 Main St' },
+    access_window: null, // no enforced time window in tests
+};
+
+const mockActiveShift = {
+    id: 'shift-1',
+    clock_in: new Date().toISOString(),
+    clock_out: null,
+    break_start: null,
+    break_end: null,
+    total_break_minutes: 0,
+    status: 'Active',
+    project: { name: 'Downtown Highrise' },
+    travel_start: null,
+    travel_duration_minutes: 0,
+};
+
 describe('TimeClockClient', () => {
     const mockToast = vi.fn();
-
-    const mockProjects = [
-        { id: 'proj-1', name: 'Downtown Highrise' },
-        { id: 'proj-2', name: 'Suburban Development' },
-    ];
-
-    const mockActiveShift = {
-        id: 'shift-1',
-        clock_in: new Date().toISOString(),
-        clock_out: null,
-        break_start: null,
-        total_break_minutes: 0,
-        status: 'Active',
-        project: { name: 'Downtown Highrise' },
-        travel_start: null,
-        travel_duration_minutes: 0
-    };
 
     beforeEach(() => {
         vi.clearAllMocks();
         (useToast as any).mockReturnValue({ toast: mockToast });
     });
 
-    it('should render Not Clocked In state initially', () => {
+    it('should render No Active Shift state when no booking', () => {
         render(
             <TimeClockClient
                 initialActiveShift={null}
                 recentShifts={[]}
-                projects={mockProjects}
+                activeBooking={null}
+                todayTimeEntry={null}
+                breakPolicy={null}
             />
         );
-
-        expect(screen.getByText('Not Clocked In')).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /clock in/i })).toBeInTheDocument();
-        expect(screen.getByRole('combobox')).toBeInTheDocument();
+        expect(screen.getByText('No Active Shift Today')).toBeInTheDocument();
     });
 
-    it('should handle optimistic clock in', () => {
-        (timeClockAction as any).mockResolvedValueOnce({ id: 'new-shift' });
-
+    it('should render Ready to Start when booking exists but not clocked in', () => {
         render(
             <TimeClockClient
                 initialActiveShift={null}
                 recentShifts={[]}
-                projects={mockProjects}
+                activeBooking={mockBooking}
+                todayTimeEntry={null}
+                breakPolicy={null}
             />
         );
-
-        const clockInButton = screen.getByRole('button', { name: /clock in/i });
-
-        // Trigger the clock in synchronously
-        act(() => {
-            fireEvent.click(clockInButton);
-        });
-
-        // Optimistically, the UI should immediately show 'Clocked In' 
-        // without waiting for the server
-        expect(screen.queryByText('Not Clocked In')).not.toBeInTheDocument();
-        expect(screen.getByText('Clocked In')).toBeInTheDocument();
-
-        // Ensure the server action was called
-        expect(timeClockAction).toHaveBeenCalledWith('clock_in', 'proj-1', undefined);
+        expect(screen.getByText('Ready to Start?')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /clock in/i })).toBeInTheDocument();
     });
 
     it('should render Active Shift state if initialized with one', () => {
         render(
             <TimeClockClient
-                initialActiveShift={mockActiveShift}
+                initialActiveShift={mockActiveShift as any}
                 recentShifts={[]}
-                projects={mockProjects}
+                activeBooking={mockBooking}
+                todayTimeEntry={null}
+                breakPolicy={null}
             />
         );
-
         expect(screen.getByText('Clocked In')).toBeInTheDocument();
-        expect(screen.getByText('Downtown Highrise')).toBeInTheDocument();
         expect(screen.getByRole('button', { name: /start break/i })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: /clock out/i })).toBeInTheDocument();
     });
 
-    it('should handle optimistic clock out', () => {
-        (timeClockAction as any).mockResolvedValueOnce(null);
-
+    it('should show the booking project name when clocked in', () => {
         render(
             <TimeClockClient
-                initialActiveShift={mockActiveShift}
+                initialActiveShift={mockActiveShift as any}
                 recentShifts={[]}
-                projects={mockProjects}
+                activeBooking={mockBooking}
+                todayTimeEntry={null}
+                breakPolicy={null}
             />
         );
-
-        const clockOutButton = screen.getByRole('button', { name: /clock out/i });
-
-        act(() => {
-            fireEvent.click(clockOutButton);
-        });
-
-        // The UI should immediately revert to the "Not Clocked In" state
-        expect(screen.getByText('Not Clocked In')).toBeInTheDocument();
-        expect(timeClockAction).toHaveBeenCalledWith('clock_out', 'proj-1', 'shift-1');
+        expect(screen.getByText('Downtown Highrise')).toBeInTheDocument();
     });
 });

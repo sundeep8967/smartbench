@@ -1,13 +1,11 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import useSWR from "swr";
 import { fetcher } from "@/lib/swr-fetcher";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
-    ArrowUpRight,
-    ArrowRight,
     Wallet,
     Calendar,
     Download,
@@ -17,6 +15,7 @@ import {
     AlertCircle,
 } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
+import { TablePagination } from "@/components/ui/table-pagination";
 
 interface Transaction {
     id: string;
@@ -31,6 +30,10 @@ interface Transaction {
 export default function FinancialsPage() {
     const { toast } = useToast();
     const [withdrawing, setWithdrawing] = useState(false);
+    const [currentPage, setCurrentPage] = useState(1);
+    const [itemsPerPage, setItemsPerPage] = useState(5);
+    const tableContainerRef = useRef<HTMLDivElement>(null);
+
 
     const { data, isLoading: loading } = useSWR('/api/financials', fetcher, {
         revalidateOnFocus: false,
@@ -45,9 +48,40 @@ export default function FinancialsPage() {
         { revalidateOnFocus: false, dedupingInterval: 30000 }
     );
 
+    // Calculate dynamic items per page to prevent vertical scrolling
+    useEffect(() => {
+        const calculateItems = () => {
+            if (!tableContainerRef.current) return;
+            const rect = tableContainerRef.current.getBoundingClientRect();
+            // Estimate available height: window height - table top - ~130px for padding/footer/margins
+            const availableHeight = window.innerHeight - rect.top - 130;
+            const rowHeight = 73; // Approx height of a transaction row
+            
+            // Calculate how many rows fit, bounded between 3 and 15
+            const calculated = Math.max(3, Math.min(15, Math.floor(availableHeight / rowHeight)));
+            setItemsPerPage(calculated);
+        };
+
+        calculateItems();
+        window.addEventListener('resize', calculateItems);
+        // Also run after a short delay to account for layout shifts from loaded data
+        const timeout = setTimeout(calculateItems, 150);
+        
+        return () => {
+            window.removeEventListener('resize', calculateItems);
+            clearTimeout(timeout);
+        };
+    }, [loading, balanceLoading]);
+
     const moneyIn: number = data?.moneyIn || 0;
     const moneyOut: number = data?.moneyOut || 0;
     const transactions: Transaction[] = data?.transactions || [];
+
+    const totalPages = Math.ceil(transactions.length / itemsPerPage);
+    const paginatedTransactions = transactions.slice(
+        (currentPage - 1) * itemsPerPage,
+        currentPage * itemsPerPage
+    );
 
     // Export to CSV when triggered from the top bar
     useEffect(() => {
@@ -131,11 +165,11 @@ export default function FinancialsPage() {
     }
 
     return (
-        <div className="space-y-8">
+        <div className="space-y-dynamic">
             {/* Balance Card */}
             <Card className="!bg-primary !text-primary-foreground shadow-lg border-none overflow-hidden relative">
-                <CardContent className="p-8">
-                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-8 h-full">
+                <CardContent className="p-dynamic">
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-dynamic h-full">
                         <div className="space-y-4">
                             <div>
                                 <p className="text-xs font-bold text-blue-200 tracking-widest mb-1">
@@ -187,44 +221,34 @@ export default function FinancialsPage() {
             </Card>
 
             {/* Metrics Grid */}
-            <div className="grid gap-6" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }}>
+            <div className="grid gap-dynamic" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }}>
                 <Card className="shadow-sm border border-gray-100 hover:shadow-md transition-shadow">
-                    <CardContent className="p-6">
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-sm font-medium text-text-secondary">Money In (Lending)</p>
-                                <div className="flex items-baseline space-x-3 mt-2">
-                                    <span className="text-3xl font-bold text-gray-900">{formatCurrency(moneyIn)}</span>
-                                </div>
-                                <p className="text-xs text-text-tertiary mt-1">from confirmed bookings</p>
+                    <CardContent className="p-dynamic">
+                        <div>
+                            <p className="text-sm font-medium text-text-secondary">Money In (Lending)</p>
+                            <div className="flex items-baseline space-x-3 mt-2">
+                                <span className="text-3xl font-bold text-gray-900">{formatCurrency(moneyIn)}</span>
                             </div>
-                            <div className="h-12 w-12 bg-green-50 text-green-600 rounded-full flex items-center justify-center">
-                                <ArrowUpRight size={24} />
-                            </div>
+                            <p className="text-xs text-text-tertiary mt-1">from confirmed bookings</p>
                         </div>
                     </CardContent>
                 </Card>
 
                 <Card className="shadow-sm border border-gray-100 hover:shadow-md transition-shadow">
-                    <CardContent className="p-6">
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-sm font-medium text-text-secondary">Money Out (Labor Costs)</p>
-                                <div className="flex items-baseline space-x-3 mt-2">
-                                    <span className="text-3xl font-bold text-gray-900">{formatCurrency(Math.abs(moneyOut))}</span>
-                                </div>
-                                <p className="text-xs text-text-tertiary mt-1">from confirmed bookings</p>
+                    <CardContent className="p-dynamic">
+                        <div>
+                            <p className="text-sm font-medium text-text-secondary">Money Out (Labor Costs)</p>
+                            <div className="flex items-baseline space-x-3 mt-2">
+                                <span className="text-3xl font-bold text-gray-900">{formatCurrency(Math.abs(moneyOut))}</span>
                             </div>
-                            <div className="h-12 w-12 bg-gray-100 text-text-tertiary rounded-full flex items-center justify-center">
-                                <ArrowRight size={24} />
-                            </div>
+                            <p className="text-xs text-text-tertiary mt-1">from confirmed bookings</p>
                         </div>
                     </CardContent>
                 </Card>
 
                 {pendingCents > 0 && (
                     <Card className="shadow-sm border border-orange-100 bg-orange-50 hover:shadow-md transition-shadow">
-                        <CardContent className="p-6">
+                        <CardContent className="p-dynamic">
                             <div className="flex items-center justify-between">
                                 <div>
                                     <p className="text-sm font-medium text-orange-700">Pending Payout</p>
@@ -248,7 +272,7 @@ export default function FinancialsPage() {
                     <h2 className="text-lg font-bold text-gray-900">Recent Transactions</h2>
                 </div>
 
-                <Card className="shadow-sm border border-card-border overflow-hidden rounded-lg">
+                <Card ref={tableContainerRef} className="shadow-sm border border-card-border overflow-hidden rounded-lg">
                     <div className="overflow-x-auto">
                         <table className="w-full text-sm text-left">
                             <thead className="bg-table-header text-text-secondary text-xs font-bold border-b border-card-border">
@@ -268,7 +292,7 @@ export default function FinancialsPage() {
                                         </td>
                                     </tr>
                                 ) : (
-                                    transactions.map((tx) => (
+                                    paginatedTransactions.map((tx) => (
                                         <tr key={tx.id} className="hover:bg-gray-50 transition-colors">
                                             <td className="px-6 py-4 text-text-secondary font-medium">
                                                 {new Date(tx.date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
@@ -302,11 +326,18 @@ export default function FinancialsPage() {
                             </tbody>
                         </table>
                     </div>
-                    <div className="bg-white px-6 py-4 border-t border-gray-100 flex items-center justify-between">
-                        <p className="text-xs text-text-secondary font-medium">
-                            {transactions.length === 0 ? "No transactions" : `Showing ${transactions.length} transactions`}
-                        </p>
-                    </div>
+                    {totalPages > 1 && (
+                        <div className="border-t border-table-border p-dynamic bg-white rounded-b-xl">
+                            <TablePagination
+                                currentPage={currentPage}
+                                totalPages={totalPages}
+                                totalItems={transactions.length}
+                                itemsPerPage={itemsPerPage}
+                                itemLabel="transactions"
+                                onPageChange={setCurrentPage}
+                            />
+                        </div>
+                    )}
                 </Card>
             </div>
         </div>

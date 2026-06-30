@@ -90,7 +90,7 @@ export async function POST(request: NextRequest) {
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const body = await request.json();
-    const { employee_id, hourly_rate, start_date, end_date } = body;
+    const { employee_id, hourly_rate, start_date, end_date, shift_start_time, shift_end_time } = body;
 
     // Get Company
     const { data: member } = await supabase
@@ -127,7 +127,9 @@ export async function POST(request: NextRequest) {
             worker_id: employee_id,
             hourly_rate,
             start_date,
-            end_date
+            end_date,
+            ...(shift_start_time ? { shift_start_time } : {}),
+            ...(shift_end_time ? { shift_end_time } : {}),
         })
         .select()
         .maybeSingle();

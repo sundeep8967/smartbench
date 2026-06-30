@@ -111,6 +111,7 @@ export async function POST(request: NextRequest) {
             const hasWC = policies.some(p => (p.insurance_type === 'Workers_Compensation' || p.insurance_type === 'Workers Compensation') && (p.is_self_certified_by_lender || new Date(p.expiration_date) > requiredValidUntil));
 
             if (!hasGL || !hasWC) {
+                console.log("Validation Failed:", { companyId, isBorrower: companyId === member.company_id, policies, requiredValidUntil });
                 const isBorrower = companyId === member.company_id;
                 const missingType = !hasGL ? 'General Liability' : 'Workers\' Compensation';
                 const dateStr = requiredValidUntil.toLocaleDateString();
@@ -165,6 +166,9 @@ export async function POST(request: NextRequest) {
                 worker_payout_amount: fees.workerPayout,
                 booking_type: bookingType,
                 ot_terms_snapshot: otTermsSnapshot,
+                // Shift times — copied from cart item if borrower set them during cart review
+                ...((item as any).shift_start_time ? { shift_start_time: (item as any).shift_start_time } : {}),
+                ...((item as any).shift_end_time ? { shift_end_time: (item as any).shift_end_time } : {}),
             };
 
             bookingsToInsert.push(booking);

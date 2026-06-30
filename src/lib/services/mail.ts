@@ -344,3 +344,45 @@ export async function sendBookingApprovalRequestEmail(params: {
     console.error('[Mail] Booking approval email error:', err?.message);
   }
 }
+
+export async function sendBulkShiftReminderEmail(bookings: any[], hoursUntilShift: 16 | 1) {
+  if (!bookings || bookings.length === 0) return;
+  await Promise.all(
+    bookings.map((b) => {
+      if (!b.worker?.email) return Promise.resolve();
+      const workerName = b.worker.full_name || "Worker";
+      const projectName = b.project?.name || "Your project";
+      const startDateString = new Date(b.start_date).toLocaleDateString("en-US", { 
+        weekday: hoursUntilShift === 16 ? "long" : "short", 
+        month: hoursUntilShift === 16 ? "long" : "short", 
+        day: "numeric" 
+      });
+      return sendShiftReminderEmail({
+        workerEmail: b.worker.email,
+        workerName,
+        projectName,
+        startDate: startDateString,
+        address: b.project?.address,
+        hoursUntilShift,
+      });
+    })
+  );
+}
+
+export async function sendBulkVerifyTimesheetEmail(entries: any[], hoursAfterShift: 1 | 3) {
+  if (!entries || entries.length === 0) return;
+  await Promise.all(
+    entries.map((entry) => {
+      if (!entry.supervisor?.email) return Promise.resolve();
+      return sendVerifyTimesheetEmail({
+        supervisorEmail: entry.supervisor.email,
+        supervisorName: entry.supervisor.full_name || "Supervisor",
+        workerName: entry.worker?.full_name || "Worker",
+        projectName: entry.project?.name || "Project",
+        clockIn: new Date(entry.clock_in).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }),
+        clockOut: new Date(entry.clock_out).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }),
+        hoursAfterShift,
+      });
+    })
+  );
+}
