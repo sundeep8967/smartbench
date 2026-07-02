@@ -448,7 +448,7 @@ export default function WorkerProfilePage() {
 
             {/* ── SECTION 1: Photo + Basic Info ── */}
             <Card>
-                <div className="flex flex-col sm:flex-row gap-6">
+                <div className="flex flex-col sm:flex-row gap-6 p-dynamic">
                     {/* Photo Upload */}
                     <div className="flex flex-col items-center gap-2 shrink-0">
                         <div className="relative h-24 w-24">
@@ -813,7 +813,7 @@ function RoleEditor({ role, trades, rolesForTrade, specialtiesForRole, onChange,
     const availableSpecialties = specialtiesForRole(role.trade_id, role.role_id);
 
     return (
-        <div className="space-y-4">
+        <div className="space-y-4 p-dynamic">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="space-y-1.5">
                     <Label className="text-xs text-text-secondary">Trade</Label>
@@ -1007,7 +1007,7 @@ function CertificationRow({ cert, systemCerts, workerId, onChange, onDelete, isG
 
     return (
         <div 
-            className={`grid grid-cols-1 sm:grid-cols-[2fr_1.5fr_2fr_auto] gap-3 items-end p-3 rounded-lg relative transition-all duration-200 ${
+            className={`grid grid-cols-1 sm:grid-cols-[2fr_1.5fr_2fr_auto] gap-3 items-end p-dynamic rounded-lg relative transition-all duration-200 ${
                 isDragging ? "border border-primary ring-2 ring-blue-400 bg-blue-50/50 scale-[1.01]" : 
                 isGlobalHighlight ? "animate-marching-ants bg-blue-50/20" : 
                 "border border-gray-100 bg-gray-50/50"
