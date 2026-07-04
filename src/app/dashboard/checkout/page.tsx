@@ -411,7 +411,7 @@ function CheckoutContent() {
             {/* Step Progress Bar */}
             <div className="flex items-center gap-0 mb-6">
                 {steps.map((s, i) => (
-                    <div key={s.num} className="flex items-center flex-1">
+                    <div key={s.num} className={`flex items-center ${i < steps.length - 1 ? 'flex-1' : ''}`}>
                         <div className={`flex items-center gap-2 shrink-0 ${step === s.num ? 'text-primary' : step > s.num ? 'text-green-600' : 'text-text-tertiary'}`}>
                             <div className={`h-7 w-7 rounded-full flex items-center justify-center text-xs font-bold border-2 transition-all
                                 ${step === s.num ? 'border-primary bg-primary/5 text-primary' :
@@ -421,18 +421,18 @@ function CheckoutContent() {
                             </div>
                             <span className="text-xs font-semibold hidden sm:inline whitespace-nowrap">{s.label}</span>
                         </div>
-                        {i < steps.length - 1 && <div className={`flex-1 h-px mx-2 ${step > s.num ? 'bg-green-400' : 'bg-gray-200'}`} />}
+                        {i < steps.length - 1 && <div className={`flex-1 h-px mx-4 ${step > s.num ? 'bg-green-400' : 'bg-gray-200'}`} />}
                     </div>
                 ))}
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                 {/* Left Column */}
-                <div className="lg:col-span-2 space-y-8">
+                <div className="lg:col-span-2 h-full">
 
                     {/* ── STEP 1: Project Details ── */}
                     {step === 1 && (
-                        <Card className="p-6 border-card-border shadow-sm">
+                        <Card className="border-none shadow-sm h-full flex flex-col">
                             <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center">
                                 <span className="h-6 w-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs mr-2">1</span>
                                 Project Details
@@ -470,7 +470,7 @@ function CheckoutContent() {
                                     </div>
                                 </div>
                             </div>
-                            <div className="mt-6 flex justify-end">
+                            <div className="mt-auto pt-6 flex justify-end">
                                 <Button  onClick={() => setStep(2)} disabled={!selectedProjectId}>
                                     Next: Booking Terms →
                                 </Button>
@@ -480,7 +480,7 @@ function CheckoutContent() {
 
                     {/* ── STEP 2: Booking Terms ── */}
                     {step === 2 && (
-                        <Card className="p-6 border-card-border shadow-sm">
+                        <Card className="border-none shadow-sm h-full flex flex-col">
                             <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center">
                                 <span className="h-6 w-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs mr-2">2</span>
                                 Booking Terms
@@ -502,7 +502,7 @@ function CheckoutContent() {
                                     </div>
                                 </div>
                             </div>
-                            <div className="mt-6 flex justify-end">
+                            <div className="mt-auto pt-6 flex justify-end">
                                 <Button  onClick={proceedToInsuranceReview}>
                                     Next: Review Lender Insurance →
                                 </Button>
@@ -512,7 +512,7 @@ function CheckoutContent() {
 
                     {/* ── STEP 3: Lender Insurance Review ── */}
                     {step === 3 && (
-                        <Card className="p-6 border-card-border shadow-sm">
+                        <Card className="border-none shadow-sm h-full flex flex-col">
                             <h2 className="text-lg font-bold text-gray-900 mb-1 flex items-center">
                                 <span className="h-6 w-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs mr-2">3</span>
                                 Review Lender's Insurance
@@ -529,7 +529,7 @@ function CheckoutContent() {
                                 />
                             )}
 
-                            <div className="mt-6 flex justify-end">
+                            <div className="mt-auto pt-6 flex justify-end">
                                 <Button  onClick={proceedToCredentials} disabled={!insuranceApproved || insuranceLoading} >
                                     Next: Verify Worker Credentials →
                                 </Button>
@@ -539,7 +539,7 @@ function CheckoutContent() {
 
                     {/* ── STEP 4: Worker Credentials ── */}
                     {step === 4 && (
-                        <Card className="p-6 border-card-border shadow-sm">
+                        <Card className="border-none shadow-sm h-full flex flex-col">
                             <h2 className="text-lg font-bold text-gray-900 mb-1 flex items-center">
                                 <span className="h-6 w-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs mr-2">4</span>
                                 Worker Credentials &amp; Company
@@ -607,7 +607,7 @@ function CheckoutContent() {
                                 </div>
                             </div>
 
-                            <div className="mt-6 flex justify-end">
+                            <div className="mt-auto pt-6 flex justify-end">
                                 <Button  onClick={proceedToPayment} disabled={!credsApproved} >
                                     Next: Payment →
                                 </Button>
@@ -617,7 +617,7 @@ function CheckoutContent() {
 
                     {/* ── STEP 5: Payment ── */}
                     {step === 5 && (
-                        <Card className="p-6 border-card-border shadow-sm">
+                        <Card className="border-none shadow-sm h-full flex flex-col">
                             <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center">
                                 <span className="h-6 w-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs mr-2">5</span>
                                 Payment Method
@@ -700,7 +700,7 @@ function CheckoutContent() {
                                 </div>
                             )}
 
-                            <div className="mt-6 space-y-4">
+                            <div className="mt-auto pt-6 space-y-4">
                                 <div className="flex items-start space-x-3">
                                     <Checkbox
                                         id="terms"
@@ -723,8 +723,8 @@ function CheckoutContent() {
                 </div>
 
                 {/* Right Column - Order Summary (always visible) */}
-                <div className="space-y-6">
-                    <Card className="p-6 border-card-border shadow-md bg-gray-50 sticky top-6">
+                <div className="h-full">
+                    <div className="h-full flex flex-col p-dynamic">
                         <h3 className="font-bold text-gray-900 mb-4">Order Summary</h3>
                         <div className="space-y-4 mb-6 pb-6 border-b border-card-border max-h-60 overflow-y-auto">
                             {cartItems.map(item => {
@@ -751,7 +751,7 @@ function CheckoutContent() {
                             })}
                         </div>
 
-                        <div className="space-y-3 text-sm">
+                        <div className="space-y-3 text-sm mt-auto pt-4">
                             <div className="flex justify-between">
                                 <span className="text-text-tertiary">Total Employees</span>
                                 <span className="font-medium text-gray-900">{cartItems.length}</span>
@@ -792,7 +792,7 @@ function CheckoutContent() {
                                 <p className="text-xs text-center text-text-tertiary mt-3">Your card is authorized now. Payment is captured only after Lender approval.</p>
                             </>
                         )}
-                    </Card>
+                    </div>
                 </div>
             </div>
         </div>

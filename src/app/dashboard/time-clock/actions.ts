@@ -285,3 +285,158 @@ export async function manualTimeEntryAction(
 
     revalidatePath("/dashboard/time-clock");
 }
+
+// ─── Booking-Aware Timesheet Edit ────────────────────────────────────────────
+
+/**
+ * Edit a single field on an existing time_entry with a mandatory reason.
+ * Appends an audit record to the `notes` column (temp until edit_audit_log column is added).
+ * Cannot edit entries in 'Verified' status.
+ */
+export async function editTimeEntryFieldAction(
+    timeEntryId: string,
+    field: 'clock_in' | 'clock_out' | 'break_start' | 'break_end',
+    newTime: string, // "HH:mm"
+    baseDate: string, // "YYYY-MM-DD" — the shift date for constructing ISO timestamp
+    reason: string
+) {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) throw new Error("Unauthorized");
+
+    const { data: entryRaw } = await supabase
+        .from('time_entries')
+        .select('status, clock_in, clock_out, break_start, break_end, edit_audit_log')
+        .eq('id', timeEntryId)
+        .eq('user_id', user.id)
+        .single();
+
+    const entry = entryRaw as any; // edit_audit_log not yet in generated types — cast until types are regenerated
+
+    if (!entry) throw new Error("Time entry not found or unauthorized");
+    if (entry.status === 'Verified') {
+        throw new Error("This timesheet has been verified and can no longer be edited.");
+    }
+
+    const newISO = new Date(`${baseDate}T${newTime}:00`).toISOString();
+    const originalValue = (entry as any)[field] ?? null;
+
+    // Structured audit record — appended to edit_audit_log JSONB array
+    const auditRecord = {
+        field,
+        original_value: originalValue,
+        new_value: newISO,
+        reason,
+        edited_by: user.id,
+        edited_at: new Date().toISOString(),
+    };
+
+    const currentLog: any[] = Array.isArray((entry as any).edit_audit_log)
+        ? (entry as any).edit_audit_log
+        : [];
+
+    const { error } = await supabase
+        .from('time_entries')
+        .update({
+            [field]: newISO,
+            edit_audit_log: [...currentLog, auditRecord],
+            updated_at: new Date().toISOString(),
+        })
+        .eq('id', timeEntryId)
+        .eq('user_id', user.id);
+
+    if (error) throw new Error(error.message);
+    revalidatePath("/dashboard/time-clock");
+}
+
+/**
+ * Submit a fully-manual timesheet for a booking the worker is assigned to.
+ * Creates a new time_entry with Pending_Verification status.
+ * Break1 maps to break_start/break_end; Lunch + Break2 are aggregated into total_break_minutes + notes.
+ */
+export async function submitManualTimesheetForBookingAction(params: {
+    bookingId: string;
+    shiftDate: string;       // "YYYY-MM-DD"
+    clockIn: string;         // "HH:mm"
+    clockOut: string;        // "HH:mm"
+    break1Start?: string;
+    break1End?: string;
+    lunchStart?: string;
+    lunchEnd?: string;
+    break2Start?: string;
+    break2End?: string;
+    reason: string;
+}) {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) throw new Error("Unauthorized");
+
+    // Validate booking belongs to this worker
+    const { data: booking } = await supabase
+        .from('bookings')
+        .select('id, project_id')
+        .eq('id', params.bookingId)
+        .eq('worker_id', user.id)
+        .single();
+
+    if (!booking) throw new Error("Booking not found or not authorized");
+
+    const { data: member } = await supabase
+        .from('company_members')
+        .select('company_id')
+        .eq('user_id', user.id)
+        .eq('status', 'Active')
+        .single();
+
+    if (!member) throw new Error("No active company membership");
+
+    const d = params.shiftDate;
+    const toISO = (t: string) => new Date(`${d}T${t}:00`).toISOString();
+
+    const clockInISO = toISO(params.clockIn);
+    let coDate = new Date(`${d}T${params.clockOut}:00`);
+    if (coDate.getTime() < new Date(clockInISO).getTime()) {
+        coDate = new Date(coDate.getTime() + 86400000); // overnight shift
+    }
+    const clockOutISO = coDate.toISOString();
+
+    // Aggregate break minutes
+    const calcMins = (s?: string, e?: string): number => {
+        if (!s || !e) return 0;
+        const diff = new Date(`${d}T${e}:00`).getTime() - new Date(`${d}T${s}:00`).getTime();
+        return Math.max(0, Math.round(diff / 60000));
+    };
+    const totalBreakMins =
+        calcMins(params.break1Start, params.break1End) +
+        calcMins(params.lunchStart, params.lunchEnd) +
+        calcMins(params.break2Start, params.break2End);
+
+    const noteParts = [
+        `[Manual Entry] ${params.reason}`,
+        params.break1Start ? `Break1: ${params.break1Start}–${params.break1End}` : null,
+        params.lunchStart ? `Lunch: ${params.lunchStart}–${params.lunchEnd}` : null,
+        params.break2Start ? `Break2: ${params.break2Start}–${params.break2End}` : null,
+    ].filter(Boolean).join(' | ');
+
+    const { error } = await supabase
+        .from('time_entries')
+        .insert({
+            user_id: user.id,
+            company_id: member.company_id,
+            booking_id: params.bookingId,
+            project_id: (booking as any).project_id,
+            clock_in: clockInISO,
+            system_clock_in: clockInISO,
+            clock_out: clockOutISO,
+            system_clock_out: clockOutISO,
+            status: 'Pending_Verification',
+            notes: noteParts,
+            auto_approval_at: new Date(Date.now() + 4 * 60 * 60 * 1000).toISOString(),
+            total_break_minutes: totalBreakMins,
+            break_start: params.break1Start ? toISO(params.break1Start) : null,
+            break_end: params.break1End ? toISO(params.break1End) : null,
+        });
+
+    if (error) throw new Error(error.message);
+    revalidatePath("/dashboard/time-clock");
+}

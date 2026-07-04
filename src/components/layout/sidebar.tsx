@@ -203,12 +203,12 @@ export function Sidebar() {
                                         </span>
                                     )}
                                     {item.name === "Notifications" && unreadNotifications > 0 && (
-                                        <span className="ml-auto h-5 min-w-[20px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">
+                                        <span className="ml-auto h-5 min-w-[20px] px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center">
                                             {unreadNotifications > 99 ? "99+" : unreadNotifications}
                                         </span>
                                     )}
                                     {item.name === "Bookings" && pendingLendingBookings > 0 && (
-                                        <span className="ml-auto h-5 min-w-[20px] px-1 rounded-full bg-orange-500 text-white text-[10px] font-bold flex items-center justify-center">
+                                        <span className="ml-auto h-5 min-w-[20px] px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center">
                                             {pendingLendingBookings > 99 ? "99+" : pendingLendingBookings}
                                         </span>
                                     )}

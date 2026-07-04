@@ -10,9 +10,10 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
             <div
                 ref={ref}
                 className={`rounded-xl border border-card-border bg-white shadow-sm ${className}`}
+                style={{ position: "relative" }}
                 {...props}
             >
-                <div className={`${noPadding ? "" : "p-dynamic"} flex flex-col h-full`}>{children}</div>
+                <div className="flex flex-col">{children}</div>
             </div>
         );
     }
@@ -39,11 +40,18 @@ CardTitle.displayName = "CardTitle";
 
 
 export const CardContent = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
-    ({ className = "", children, ...props }, ref) => (
-        <div ref={ref} className={`px-dynamic pb-dynamic pt-0 ${className}`} {...props}>
-            {children}
-        </div>
-    )
+    ({ className = "", children, ...props }, ref) => {
+        const hasTopPadding = /\b(p[ty]?-|!?p-dynamic|!?pt-dynamic|!?py-dynamic)/.test(className);
+        return (
+            <div
+                ref={ref}
+                className={`px-dynamic pb-dynamic ${hasTopPadding ? "" : "pt-0"} ${className}`}
+                {...props}
+            >
+                {children}
+            </div>
+        );
+    }
 );
 CardContent.displayName = "CardContent";
 
