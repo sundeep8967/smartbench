@@ -1,5 +1,6 @@
 import { Metadata } from "next";
 import "./styles/styles.css";
+import "./styles/pages.css";
 import "./styles/nav-active.css";
 
 export const metadata: Metadata = {
