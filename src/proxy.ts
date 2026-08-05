@@ -21,6 +21,7 @@ export async function proxy(request: NextRequest) {
     const isApiRoute = pathname.startsWith('/api')
     const isRootPage = pathname === '/'
     const isLegalPage = pathname.startsWith('/terms') || pathname.startsWith('/privacy')
+    const isBetaAccessPage = pathname.startsWith('/beta-access')
 
     // 2.5 God Mode (Impersonation) Read-Only Guard
     const isImpersonating = request.cookies.get('sb-impersonation-mode')?.value === 'true'
@@ -39,6 +40,11 @@ export async function proxy(request: NextRequest) {
     }
 
     // 3. Route guards
+    if (isDashboardPage && request.nextUrl.searchParams.has('error')) {
+        const url = request.nextUrl.clone()
+        url.pathname = '/login'
+        return NextResponse.redirect(url)
+    }
 
     // Unauthenticated → protected routes → redirect to login
     if (!user && (isDashboardPage || isOnboardingPage)) {
@@ -49,6 +55,19 @@ export async function proxy(request: NextRequest) {
 
     // Authenticated route guards
     if (user) {
+        // --- Beta Access Guard ---
+        // If user metadata has been flagged as beta_rejected, kick them out.
+        // This flag is set at auth/callback time when beta is enabled.
+        // For already-logged-in users we redirect to /api/auth/beta-signout 
+        // (Node runtime) which can call supabase.auth.signOut().
+        const isBetaRejected = user.user_metadata?.beta_rejected === true;
+        const isBetaSignoutRoute = pathname === '/api/auth/beta-signout';
+        if (isBetaRejected && !isBetaSignoutRoute && !isAuthRoute && !isLoginPage) {
+            const url = request.nextUrl.clone();
+            url.pathname = '/api/auth/beta-signout';
+            return NextResponse.redirect(url);
+        }
+
         const isDeleted = user.user_metadata?.is_deleted === true;
         const isReactivatePage = pathname.startsWith('/reactivate');
 
@@ -71,7 +90,7 @@ export async function proxy(request: NextRequest) {
                 }
             } else {
             // Onboarded → redirect away from login/onboarding/root to dashboard
-            if (isOnboardingPage || isLoginPage || isRootPage) {
+            if (isOnboardingPage || isLoginPage || isRootPage || isBetaAccessPage) {
                 const url = request.nextUrl.clone()
                 url.pathname = '/dashboard'
                 return NextResponse.redirect(url)

@@ -3,8 +3,6 @@
 import { useEffect } from "react";
 import { motion, Variants } from "framer-motion";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/contexts/AuthContext";
@@ -119,6 +117,8 @@ export default function LoginPage() {
                                 Sign in to access your dashboard
                             </p>
                         </div>
+
+                        {/* Banner removed; handled by toast in useEffect */}
 
                         <div className="space-y-6">
                             <Button
