@@ -3,8 +3,9 @@
 -- Applied to production on 2026-08-05 after schema drift analysis.
 
 -- Fix upsert on worker_availability (the original bug causing the 500 error)
+ALTER TABLE worker_availability DROP CONSTRAINT IF EXISTS unique_worker_availability;
 ALTER TABLE worker_availability 
-ADD CONSTRAINT IF NOT EXISTS unique_worker_company_availability UNIQUE (worker_id, company_id);
+ADD CONSTRAINT IF NOT EXISTS worker_availability_worker_company_key UNIQUE (worker_id, company_id);
 
 -- Fix upsert on cart_items
 ALTER TABLE cart_items 
