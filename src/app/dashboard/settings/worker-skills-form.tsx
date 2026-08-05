@@ -12,31 +12,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { X, Plus, Camera, User, Save, Loader2 } from "lucide-react";
 
-const TRADES = [
-    "Carpentry", "Electrical", "Plumbing", "HVAC", "Masonry", "Painting",
-    "Roofing", "Drywall", "Flooring", "Welding", "Concrete", "Landscaping",
-    "General Labor", "Equipment Operation", "Insulation", "Glazing", "Other"
-];
-
-const SKILLS_BY_TRADE: Record<string, string[]> = {
-    "Carpentry": ["Framing", "Finish Carpentry", "Cabinet Installation", "Door & Window Trim", "Decking", "Formwork"],
-    "Electrical": ["Residential Wiring", "Commercial Wiring", "Panel Installation", "Conduit Bending", "Low Voltage", "Solar"],
-    "Plumbing": ["Rough-In Plumbing", "Finish Plumbing", "Water Heater", "Drain & Sewer", "Gas Lines", "Sprinkler Systems"],
-    "HVAC": ["Duct Installation", "Refrigeration", "Boiler Systems", "Air Handler", "Controls & Thermostats"],
-    "Masonry": ["Brick Laying", "Block Work", "Stone Work", "Tuckpointing", "Stucco"],
-    "Painting": ["Interior Painting", "Exterior Painting", "Spray Painting", "Epoxy Coatings", "Wallpaper"],
-    "Roofing": ["Shingle Installation", "Metal Roofing", "Flat Roofing", "Gutters", "Flashing"],
-    "Drywall": ["Hanging", "Taping", "Finishing", "Texture"],
-    "Flooring": ["Hardwood", "Tile", "Carpet", "LVP/Laminate", "Epoxy"],
-    "Welding": ["MIG", "TIG", "Stick", "Structural", "Pipe"],
-    "Concrete": ["Flatwork", "Forming", "Finishing", "Stamped Concrete", "Shotcrete"],
-    "Landscaping": ["Installation", "Maintenance", "Irrigation", "Hardscaping", "Tree Work"],
-    "General Labor": ["Site Cleanup", "Material Handling", "Demo", "Trenching", "Flagging"],
-    "Equipment Operation": ["Forklift", "Skid Steer", "Excavator", "Crane", "Aerial Lift"],
-    "Insulation": ["Batt Insulation", "Spray Foam", "Blown-In", "Rigid Board"],
-    "Glazing": ["Window Installation", "Storefront", "Curtain Wall", "Mirrors"],
-    "Other": []
-};
+import useSWR from "swr";
+import { fetcher } from "@/lib/swr-fetcher";
 
 const LANGUAGES = ["English", "Spanish", "French", "Portuguese", "Somali", "Hmong", "Arabic", "Vietnamese", "Polish", "Other"];
 const PROFICIENCY = ["Minimal", "Basic Conversation", "Fluent"];
@@ -72,7 +49,14 @@ export function WorkerSkillsForm({ initialData }: { initialData?: WorkerProfile 
     const [certName, setCertName] = useState("");
     const [photoUrl, setPhotoUrl] = useState(initialData?.photo_url || "");
 
-    const availableSkills = SKILLS_BY_TRADE[trade] || [];
+    const { data: catalogData, isLoading: catalogLoading } = useSWR("/api/catalog", fetcher, { revalidateOnFocus: false });
+    const catalogTrades = catalogData?.trades || [];
+    const catalogSpecialties = catalogData?.specialties || [];
+
+    const selectedTradeObj = catalogTrades.find((t: any) => t.name === trade);
+    const availableSkills = selectedTradeObj 
+        ? catalogSpecialties.filter((s: any) => s.trade_id === selectedTradeObj.id).map((s: any) => s.name)
+        : [];
 
     const addSkill = () => {
         if (!selectedSkill) return;
@@ -217,7 +201,8 @@ export function WorkerSkillsForm({ initialData }: { initialData?: WorkerProfile 
                                 <SelectValue placeholder="Select your trade..." />
                             </SelectTrigger>
                             <SelectContent>
-                                {TRADES.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+                                {catalogLoading && <SelectItem value="loading" disabled>Loading trades...</SelectItem>}
+                                {catalogTrades.map((t: any) => <SelectItem key={t.id} value={t.name}>{t.name}</SelectItem>)}
                             </SelectContent>
                         </Select>
                     </div>
@@ -231,7 +216,7 @@ export function WorkerSkillsForm({ initialData }: { initialData?: WorkerProfile 
                                         <SelectValue placeholder="Pick a skill..." />
                                     </SelectTrigger>
                                     <SelectContent>
-                                        {availableSkills.filter(s => !skills.find(sk => sk.name === s)).map(s => (
+                                        {availableSkills.filter((s: string) => !skills.find(sk => sk.name === s)).map((s: string) => (
                                             <SelectItem key={s} value={s}>{s}</SelectItem>
                                         ))}
                                     </SelectContent>
