@@ -38,8 +38,59 @@ export async function GET(request: Request) {
             return NextResponse.redirect(new URL(`/login?error=auth_callback_error&message=${encodeURIComponent(error.message)}`, requestUrl.origin));
         }
 
-        // --- MVP: Check if account is soft-deleted ---
+        // --- Check Beta Access Whitelist ---
         const { data: { user } } = await supabase.auth.getUser();
+        if (user?.email) {
+            const { createClient: createAdminClient } = await import("@supabase/supabase-js");
+            const adminDb = createAdminClient(
+                process.env.NEXT_PUBLIC_SUPABASE_URL!,
+                process.env.SUPABASE_SERVICE_ROLE_KEY!
+            );
+
+            const { data: betaSettings } = await adminDb
+                .from("system_settings")
+                .select("key, value")
+                .in("key", ["beta_access_enabled", "beta_allowed_emails"]);
+
+            let betaEnabled = false;
+            let betaAllowedEmails: string[] = [];
+
+            (betaSettings || []).forEach((row: any) => {
+                if (row.key === "beta_access_enabled") {
+                    betaEnabled = row.value === true || row.value === "true";
+                }
+                if (row.key === "beta_allowed_emails") {
+                    if (Array.isArray(row.value)) {
+                        betaAllowedEmails = row.value.map((e: string) => e.toLowerCase());
+                    } else if (typeof row.value === "string") {
+                        try {
+                            betaAllowedEmails = JSON.parse(row.value).map((e: string) => e.toLowerCase());
+                        } catch {}
+                    }
+                }
+            });
+
+            if (betaEnabled && !betaAllowedEmails.includes(user.email.toLowerCase())) {
+                console.warn(`Auth Callback: Rejected login for ${user.email} (Beta Access Whitelist Active)`);
+                
+                // Mark this user as beta rejected in their metadata so the proxy can detect them
+                await supabase.auth.updateUser({ data: { beta_rejected: true } });
+                await supabase.auth.signOut();
+                
+                const redirectUrl = new URL(`/beta-access`, requestUrl.origin);
+                const response = NextResponse.redirect(redirectUrl);
+                
+                // Explicitly clear all auth cookies from browser
+                cookieStore.getAll().forEach(c => {
+                    if (c.name.includes("auth-token") || c.name.startsWith("sb-")) {
+                        response.cookies.delete(c.name);
+                    }
+                });
+                return response;
+            }
+        }
+
+        // --- MVP: Check if account is soft-deleted ---
         if (user) {
             const { data: userData } = await supabase.from('users').select('is_deleted').eq('id', user.id).single();
             if (userData?.is_deleted) {

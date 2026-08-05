@@ -19,6 +19,7 @@ import { DataRetention } from "@/components/admin/data-retention";
 import { TradesManagement } from "@/components/admin/trades-management";
 import { EmailProviderManager } from "@/components/admin/email-provider-manager";
 import { SmsProviderManager } from "@/components/admin/sms-provider-manager";
+import { BetaAccessManager } from "@/components/admin/beta-access-manager";
 import { Layers } from "lucide-react";
 
 function StatCard({
@@ -93,7 +94,7 @@ export default function SuperAdminPage() {
 
             {/* Dashboard Tabs */}
             <Tabs defaultValue="overview" className="w-full space-y-6">
-                <TabsList>
+                <TabsList className="flex flex-wrap h-auto gap-1 p-1.5 max-w-full">
                     <TabsTrigger value="overview">Overview</TabsTrigger>
                     <TabsTrigger value="users">Users</TabsTrigger>
                     <TabsTrigger value="companies">Companies</TabsTrigger>
@@ -102,6 +103,7 @@ export default function SuperAdminPage() {
                     <TabsTrigger value="wednesday">Wednesday Rule</TabsTrigger>
                     <TabsTrigger value="retention">Data Retention</TabsTrigger>
                     <TabsTrigger value="catalog"><Layers size={13} className="mr-1" />Catalog</TabsTrigger>
+                    <TabsTrigger value="beta">🔒 Beta Access</TabsTrigger>
                     <TabsTrigger value="email">📧 Email</TabsTrigger>
                     <TabsTrigger value="sms">📱 SMS</TabsTrigger>
                 </TabsList>
@@ -293,6 +295,10 @@ export default function SuperAdminPage() {
                         </div>
                         <TradesManagement />
                     </div>
+                </TabsContent>
+
+                <TabsContent value="beta">
+                    <BetaAccessManager />
                 </TabsContent>
 
                 <TabsContent value="email">
