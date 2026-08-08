@@ -54,8 +54,8 @@ export function WorkerSkillsForm({ initialData }: { initialData?: WorkerProfile 
     const catalogSpecialties = catalogData?.specialties || [];
 
     const selectedTradeObj = catalogTrades.find((t: any) => t.name === trade);
-    const availableSkills = selectedTradeObj 
-        ? catalogSpecialties.filter((s: any) => s.trade_id === selectedTradeObj.id).map((s: any) => s.name)
+    const availableSkills: string[] = selectedTradeObj 
+        ? Array.from(new Set(catalogSpecialties.filter((s: any) => s.trade_id === selectedTradeObj.id).map((s: any) => s.name as string)))
         : [];
 
     const addSkill = () => {
@@ -210,30 +210,38 @@ export function WorkerSkillsForm({ initialData }: { initialData?: WorkerProfile 
                     {trade && availableSkills.length > 0 && (
                         <div className="space-y-3">
                             <Label>Skills</Label>
-                            <div className="flex gap-2">
-                                <Select value={selectedSkill} onValueChange={setSelectedSkill}>
-                                    <SelectTrigger className="flex-1">
-                                        <SelectValue placeholder="Pick a skill..." />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {availableSkills.filter((s: string) => !skills.find(sk => sk.name === s)).map((s: string) => (
-                                            <SelectItem key={s} value={s}>{s}</SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                                <Input
-                                    type="number"
-                                    min={1}
-                                    max={50}
-                                    value={skillYears}
-                                    onChange={e => setSkillYears(parseInt(e.target.value) || 1)}
-                                    className="w-20"
-                                    placeholder="Yrs"
-                                    title="Years of experience"
-                                />
-                                <Button type="button" onClick={addSkill} variant="outline" size="icon"><Plus className="h-4 w-4" /></Button>
+                            <div className="flex flex-col sm:flex-row gap-3">
+                                <div className="flex-1">
+                                    <Select value={selectedSkill} onValueChange={setSelectedSkill}>
+                                        <SelectTrigger className="w-full">
+                                            <SelectValue placeholder="Pick a skill..." />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {availableSkills.filter((s: string) => !skills.find(sk => sk.name === s)).map((s: string) => (
+                                                <SelectItem key={s} value={s}>{s}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="flex gap-2 w-full sm:w-auto">
+                                    <div className="relative flex items-center w-full sm:w-32">
+                                        <Input
+                                            type="number"
+                                            min={1}
+                                            max={50}
+                                            value={skillYears}
+                                            onChange={e => setSkillYears(parseInt(e.target.value) || 1)}
+                                            className="w-full pr-12"
+                                            placeholder="Exp"
+                                            title="Years of experience"
+                                        />
+                                        <span className="absolute right-3 text-sm text-text-tertiary pointer-events-none">years</span>
+                                    </div>
+                                    <Button type="button" onClick={addSkill} variant="outline" className="shrink-0">
+                                        <Plus className="h-4 w-4 mr-2" /> Add Skill
+                                    </Button>
+                                </div>
                             </div>
-                            <p className="text-xs text-text-tertiary">Enter the number of years of experience for each skill.</p>
                             {skills.length > 0 && (
                                 <div className="flex flex-wrap gap-2 mt-2">
                                     {skills.map(s => (
