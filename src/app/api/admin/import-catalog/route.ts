@@ -42,13 +42,13 @@ export async function POST(request: NextRequest) {
         adminSupabase.from('trades').select('id, name'),
         adminSupabase.from('roles').select('id, name, trade_id'),
         adminSupabase.from('specialties').select('id, name, role_id, trade_id'),
-        adminSupabase.from('system_certifications').select('id, name')
+        adminSupabase.from('system_certifications').select('id, name, role_id, trade_id')
     ]);
 
     const tradesMap = new Map((existingTrades || []).map((t: any) => [t.name.toLowerCase(), t.id]));
     const rolesMap = new Map((existingRoles || []).map((r: any) => [`${r.trade_id}-${r.name.toLowerCase()}`, r.id]));
     const specsMap = new Map((existingSpecs || []).map((s: any) => [`${s.role_id}-${s.name.toLowerCase()}`, s.id]));
-    const certsMap = new Map((existingCerts || []).map((c: any) => [c.name.toLowerCase(), c.id]));
+    const certsMap = new Map((existingCerts || []).map((c: any) => [`${c.role_id}-${c.name.toLowerCase()}`, c.id]));
 
     for (const row of data) {
         // 1. Trade
@@ -100,10 +100,10 @@ export async function POST(request: NextRequest) {
 
         // 4. Certification
         const certName = mapping.certification ? row[mapping.certification]?.trim() : null;
-        if (certName) {
-            const cKey = certName.toLowerCase();
+        if (certName && tradeId && roleId) {
+            const cKey = `${roleId}-${certName.toLowerCase()}`;
             if (!certsMap.has(cKey)) {
-                const { data: newCert } = await adminSupabase.from('system_certifications').insert({ name: certName }).select().single();
+                const { data: newCert } = await adminSupabase.from('system_certifications').insert({ name: certName, trade_id: tradeId, role_id: roleId }).select().single();
                 if (newCert) {
                     certsMap.set(cKey, newCert.id);
                     insertedCerts++;

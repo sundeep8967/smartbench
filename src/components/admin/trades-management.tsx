@@ -30,6 +30,8 @@ export function TradesManagement() {
     const [newSpecTradeId, setNewSpecTradeId] = useState("");
     const [newSpecRoleId, setNewSpecRoleId] = useState("");
     const [newCertName, setNewCertName] = useState("");
+    const [newCertTradeId, setNewCertTradeId] = useState("");
+    const [newCertRoleId, setNewCertRoleId] = useState("");
 
     // CSV Import State
     const [importFile, setImportFile] = useState<File | null>(null);
@@ -49,6 +51,7 @@ export function TradesManagement() {
     const certs = data?.certifications?.filter((c: any) => c.is_active !== false) || [];
 
     const filteredRoles = newSpecTradeId ? roles.filter((r: any) => r.trade_id === newSpecTradeId) : roles;
+    const certFilteredRoles = newCertTradeId ? roles.filter((r: any) => r.trade_id === newCertTradeId) : roles;
 
     const apiCall = async (action: string, type: string, itemData: any) => {
         setSaving(true);
@@ -356,15 +359,40 @@ export function TradesManagement() {
                     </CardHeader>
                     <CardContent className="p-6 space-y-4">
                         {/* Add new */}
-                        <div className="flex gap-2">
+                        <div className="flex gap-2 flex-wrap">
+                            <Select value={newCertTradeId} onValueChange={v => { setNewCertTradeId(v); setNewCertRoleId(""); }}>
+                                <SelectTrigger className="w-40 shrink-0">
+                                    <SelectValue placeholder="Trade" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {trades.map((t: any) => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}
+                                </SelectContent>
+                            </Select>
+                            <Select value={newCertRoleId} onValueChange={setNewCertRoleId} disabled={certFilteredRoles.length === 0}>
+                                <SelectTrigger className="w-48 shrink-0">
+                                    <SelectValue placeholder="Role (required)" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {certFilteredRoles.map((r: any) => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}
+                                </SelectContent>
+                            </Select>
                             <Input
                                 placeholder="Certification name (e.g. OSHA 10)"
                                 value={newCertName}
                                 onChange={e => setNewCertName(e.target.value)}
-                                onKeyDown={e => { if (e.key === "Enter" && newCertName.trim()) { apiCall("create", "certification", { name: newCertName.trim() }); setNewCertName(""); } }}
+                                className="flex-1 min-w-[160px]"
                             />
-                            <Button onClick={() => { if (newCertName.trim()) { apiCall("create", "certification", { name: newCertName.trim() }); setNewCertName(""); } }}
-                                disabled={saving || !newCertName.trim()}
+                            <Button onClick={() => {
+                                    if (newCertName.trim() && newCertTradeId && newCertRoleId) {
+                                        apiCall("create", "certification", {
+                                            name: newCertName.trim(),
+                                            trade_id: newCertTradeId,
+                                            role_id: newCertRoleId,
+                                        });
+                                        setNewCertName("");
+                                    }
+                                }}
+                                disabled={saving || !newCertName.trim() || !newCertTradeId || !newCertRoleId}
                                 className="bg-primary hover:bg-primary/90 shrink-0"
                             >
                                 {saving ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
@@ -373,19 +401,25 @@ export function TradesManagement() {
                         {/* List */}
                         <div className="divide-y divide-table-border rounded-lg border border-card-border overflow-hidden">
                             {certs.length === 0 && <p className="text-sm text-text-tertiary text-center py-6">No certifications yet.</p>}
-                            {certs.map((c: any) => (
-                                <div key={c.id} className="flex items-center justify-between px-4 py-3 bg-white hover:bg-gray-50">
-                                    <div className="flex items-center gap-2">
-                                        <Award size={14} className="text-primary" />
-                                        <span className="font-medium text-gray-900 text-sm">{c.name}</span>
+                            {certs.map((c: any) => {
+                                const trade = trades.find((t: any) => t.id === c.trade_id);
+                                const role = roles.find((r: any) => r.id === c.role_id);
+                                return (
+                                    <div key={c.id} className="flex items-center justify-between px-4 py-3 bg-white hover:bg-gray-50">
+                                        <div>
+                                            <span className="font-medium text-gray-900 text-sm">{c.name}</span>
+                                            <p className="text-xs text-text-tertiary mt-0.5">
+                                                {trade?.name}{role ? ` › ${role.name}` : ""}
+                                            </p>
+                                        </div>
+                                        <Button variant="ghost" size="sm" className="text-red-500 hover:text-red-700 hover:bg-red-50 h-7 w-7 p-0" onClick={() => apiCall("delete", "certification", { id: c.id })}
+                                            disabled={saving}
+                                        >
+                                            <Trash2 size={13} />
+                                        </Button>
                                     </div>
-                                    <Button variant="ghost" size="sm" className="text-red-500 hover:text-red-700 hover:bg-red-50 h-7 w-7 p-0" onClick={() => apiCall("delete", "certification", { id: c.id })}
-                                        disabled={saving}
-                                    >
-                                        <Trash2 size={13} />
-                                    </Button>
-                                </div>
-                            ))}
+                                );
+                            })}
                         </div>
                     </CardContent>
                 </Card>

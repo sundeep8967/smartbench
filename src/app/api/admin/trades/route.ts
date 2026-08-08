@@ -104,7 +104,11 @@ export async function POST(request: NextRequest) {
         if (type === "certification") {
             const { data: result, error } = await adminSupabase
                 .from('system_certifications')
-                .insert({ name: data.name })
+                .insert({ 
+                    name: data.name,
+                    trade_id: data.trade_id,
+                    role_id: data.role_id 
+                })
                 .select()
                 .single();
             if (error) return NextResponse.json({ error: error.message }, { status: 400 });
