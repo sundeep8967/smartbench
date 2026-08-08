@@ -18,6 +18,7 @@ export default function EmployeeProfilePage() {
     const { toast } = useToast();
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
+    const [availableTrades, setAvailableTrades] = useState<{id: string, name: string}[]>([]);
     const [profile, setProfile] = useState<any>({
         trade: "",
         years_experience: "",
@@ -62,6 +63,18 @@ export default function EmployeeProfilePage() {
                 // I added `tools_equipment`. I'll use that as the bio/description field.
             });
         }
+
+        // Fetch catalog trades
+        try {
+            const catalogRes = await fetch('/api/catalog');
+            if (catalogRes.ok) {
+                const catalogData = await catalogRes.json();
+                setAvailableTrades(catalogData.trades || []);
+            }
+        } catch (e) {
+            console.error("Failed to fetch catalog", e);
+        }
+
         setLoading(false);
     };
 
@@ -157,12 +170,10 @@ export default function EmployeeProfilePage() {
                                     <SelectValue placeholder="Select your trade" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="Carpenter">Carpenter</SelectItem>
-                                    <SelectItem value="Electrician">Electrician</SelectItem>
-                                    <SelectItem value="Plumber">Plumber</SelectItem>
-                                    <SelectItem value="Laborer">General Laborer</SelectItem>
-                                    <SelectItem value="Painter">Painter</SelectItem>
-                                    <SelectItem value="HVAC">HVAC</SelectItem>
+                                    {availableTrades.length === 0 && <SelectItem value="loading" disabled>Loading trades...</SelectItem>}
+                                    {availableTrades.map((t) => (
+                                        <SelectItem key={t.id} value={t.name}>{t.name}</SelectItem>
+                                    ))}
                                 </SelectContent>
                             </Select>
                         </div>
