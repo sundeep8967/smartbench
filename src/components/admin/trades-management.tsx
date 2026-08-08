@@ -22,6 +22,8 @@ export function TradesManagement() {
     const { data, mutate, isLoading } = useSWR("/api/admin/trades", fetcher, { revalidateOnFocus: false });
     const [saving, setSaving] = useState(false);
     const [draggedRoleId, setDraggedRoleId] = useState<string | null>(null);
+    const [draggedSpecId, setDraggedSpecId] = useState<string | null>(null);
+    const [draggedCertId, setDraggedCertId] = useState<string | null>(null);
     const [roleSearchQuery, setRoleSearchQuery] = useState("");
     const [tradeSearchQuery, setTradeSearchQuery] = useState("");
     const [specSearchQuery, setSpecSearchQuery] = useState("");
@@ -321,7 +323,7 @@ export function TradesManagement() {
                                                             newRoles.splice(toIdx, 0, movedRole);
                                                             
                                                             const updated = newRoles.map((role, i) => ({ id: role.id, display_order: i }));
-                                                            apiCall("reorder_roles", "role", { roles: updated });
+                                                            apiCall("reorder", "role", { items: updated });
                                                         }
                                                         setDraggedRoleId(null);
                                                     }}
@@ -340,7 +342,7 @@ export function TradesManagement() {
                                                                 const newRoles = [...tradeRoles];
                                                                 [newRoles[idx-1], newRoles[idx]] = [newRoles[idx], newRoles[idx-1]];
                                                                 const updated = newRoles.map((role, i) => ({ id: role.id, display_order: i }));
-                                                                apiCall("reorder_roles", "role", { roles: updated });
+                                                                apiCall("reorder", "role", { items: updated });
                                                             }}
                                                         >
                                                             <ArrowUp size={14} />
@@ -352,7 +354,7 @@ export function TradesManagement() {
                                                                 const newRoles = [...tradeRoles];
                                                                 [newRoles[idx+1], newRoles[idx]] = [newRoles[idx], newRoles[idx+1]];
                                                                 const updated = newRoles.map((role, i) => ({ id: role.id, display_order: i }));
-                                                                apiCall("reorder_roles", "role", { roles: updated });
+                                                                apiCall("reorder", "role", { items: updated });
                                                             }}
                                                         >
                                                             <ArrowDown size={14} />
@@ -445,21 +447,72 @@ export function TradesManagement() {
                                 
                                 return filteredSpecs.map((s: any) => {
                                     const trade = trades.find((t: any) => t.id === s.trade_id);
-                                const role = roles.find((r: any) => r.id === s.role_id);
-                                return (
-                                    <div key={s.id} className="flex items-center justify-between px-4 py-3 bg-white hover:bg-gray-50">
-                                        <div>
-                                            <span className="font-medium text-gray-900 text-sm">{s.name}</span>
-                                            <p className="text-xs text-text-tertiary mt-0.5">
-                                                {trade?.name}{role ? ` › ${role.name}` : ""}
-                                            </p>
-                                        </div>
-                                        <Button variant="ghost" size="sm" className="text-red-500 hover:text-red-700 hover:bg-red-50 h-7 w-7 p-0" onClick={() => apiCall("delete", "specialty", { id: s.id })}
-                                            disabled={saving}
+                                    const role = roles.find((r: any) => r.id === s.role_id);
+                                    return (
+                                        <div 
+                                            key={s.id} 
+                                            draggable 
+                                            onDragStart={() => setDraggedSpecId(s.id)}
+                                            onDragOver={(e) => e.preventDefault()}
+                                            onDrop={(e) => {
+                                                e.preventDefault();
+                                                if (!draggedSpecId || draggedSpecId === s.id) return;
+                                                const fromIdx = filteredSpecs.findIndex((x: any) => x.id === draggedSpecId);
+                                                const toIdx = filteredSpecs.findIndex((x: any) => x.id === s.id);
+                                                if (fromIdx !== -1 && toIdx !== -1) {
+                                                    const newSpecs = [...filteredSpecs];
+                                                    const [moved] = newSpecs.splice(fromIdx, 1);
+                                                    newSpecs.splice(toIdx, 0, moved);
+                                                    const updated = newSpecs.map((x, i) => ({ id: x.id, display_order: i }));
+                                                    apiCall("reorder", "specialty", { items: updated });
+                                                }
+                                                setDraggedSpecId(null);
+                                            }}
+                                            onDragEnd={() => setDraggedSpecId(null)}
+                                            className={`flex items-center justify-between px-4 py-3 bg-white hover:bg-gray-50 cursor-grab active:cursor-grabbing border-l-2 ${draggedSpecId === s.id ? 'border-primary opacity-50' : 'border-transparent'}`}
                                         >
-                                            <Trash2 size={13} />
-                                        </Button>
-                                    </div>
+                                            <div className="flex items-center gap-2">
+                                                <GripVertical size={14} className="text-gray-400 shrink-0" />
+                                                <div>
+                                                    <span className="font-medium text-gray-900 text-sm">{s.name}</span>
+                                                    <p className="text-xs text-text-tertiary mt-0.5">
+                                                        {trade?.name}{role ? ` › ${role.name}` : ""}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <div className="flex items-center gap-1">
+                                                <Button variant="ghost" size="sm" className="text-gray-400 hover:text-gray-700 h-7 w-7 p-0" 
+                                                    disabled={saving || filteredSpecs.indexOf(s) === 0}
+                                                    onClick={() => {
+                                                        const idx = filteredSpecs.indexOf(s);
+                                                        const newSpecs = [...filteredSpecs];
+                                                        [newSpecs[idx-1], newSpecs[idx]] = [newSpecs[idx], newSpecs[idx-1]];
+                                                        const updated = newSpecs.map((x, i) => ({ id: x.id, display_order: i }));
+                                                        apiCall("reorder", "specialty", { items: updated });
+                                                    }}
+                                                >
+                                                    <ArrowUp size={14} />
+                                                </Button>
+                                                <Button variant="ghost" size="sm" className="text-gray-400 hover:text-gray-700 h-7 w-7 p-0" 
+                                                    disabled={saving || filteredSpecs.indexOf(s) === filteredSpecs.length - 1}
+                                                    onClick={() => {
+                                                        const idx = filteredSpecs.indexOf(s);
+                                                        const newSpecs = [...filteredSpecs];
+                                                        [newSpecs[idx+1], newSpecs[idx]] = [newSpecs[idx], newSpecs[idx+1]];
+                                                        const updated = newSpecs.map((x, i) => ({ id: x.id, display_order: i }));
+                                                        apiCall("reorder", "specialty", { items: updated });
+                                                    }}
+                                                >
+                                                    <ArrowDown size={14} />
+                                                </Button>
+                                                <div className="w-px h-4 bg-gray-200 mx-1"></div>
+                                                <Button variant="ghost" size="sm" className="text-red-500 hover:text-red-700 hover:bg-red-50 h-7 w-7 p-0" onClick={() => apiCall("delete", "specialty", { id: s.id })}
+                                                    disabled={saving}
+                                                >
+                                                    <Trash2 size={13} />
+                                                </Button>
+                                            </div>
+                                        </div>
                                     );
                                 });
                             })()}
@@ -538,21 +591,72 @@ export function TradesManagement() {
                                 
                                 return filteredCerts.map((c: any) => {
                                     const trade = trades.find((t: any) => t.id === c.trade_id);
-                                const role = roles.find((r: any) => r.id === c.role_id);
-                                return (
-                                    <div key={c.id} className="flex items-center justify-between px-4 py-3 bg-white hover:bg-gray-50">
-                                        <div>
-                                            <span className="font-medium text-gray-900 text-sm">{c.name}</span>
-                                            <p className="text-xs text-text-tertiary mt-0.5">
-                                                {trade?.name}{role ? ` › ${role.name}` : ""}
-                                            </p>
-                                        </div>
-                                        <Button variant="ghost" size="sm" className="text-red-500 hover:text-red-700 hover:bg-red-50 h-7 w-7 p-0" onClick={() => apiCall("delete", "certification", { id: c.id })}
-                                            disabled={saving}
+                                    const role = roles.find((r: any) => r.id === c.role_id);
+                                    return (
+                                        <div 
+                                            key={c.id} 
+                                            draggable 
+                                            onDragStart={() => setDraggedCertId(c.id)}
+                                            onDragOver={(e) => e.preventDefault()}
+                                            onDrop={(e) => {
+                                                e.preventDefault();
+                                                if (!draggedCertId || draggedCertId === c.id) return;
+                                                const fromIdx = certs.findIndex((x: any) => x.id === draggedCertId);
+                                                const toIdx = certs.findIndex((x: any) => x.id === c.id);
+                                                if (fromIdx !== -1 && toIdx !== -1) {
+                                                    const newCerts = [...certs];
+                                                    const [moved] = newCerts.splice(fromIdx, 1);
+                                                    newCerts.splice(toIdx, 0, moved);
+                                                    const updated = newCerts.map((x, i) => ({ id: x.id, display_order: i }));
+                                                    apiCall("reorder", "certification", { items: updated });
+                                                }
+                                                setDraggedCertId(null);
+                                            }}
+                                            onDragEnd={() => setDraggedCertId(null)}
+                                            className={`flex items-center justify-between px-4 py-3 bg-white hover:bg-gray-50 cursor-grab active:cursor-grabbing border-l-2 ${draggedCertId === c.id ? 'border-primary opacity-50' : 'border-transparent'}`}
                                         >
-                                            <Trash2 size={13} />
-                                        </Button>
-                                    </div>
+                                            <div className="flex items-center gap-2">
+                                                <GripVertical size={14} className="text-gray-400 shrink-0" />
+                                                <div>
+                                                    <span className="font-medium text-gray-900 text-sm">{c.name}</span>
+                                                    <p className="text-xs text-text-tertiary mt-0.5">
+                                                        {trade?.name}{role ? ` › ${role.name}` : ""}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <div className="flex items-center gap-1">
+                                                <Button variant="ghost" size="sm" className="text-gray-400 hover:text-gray-700 h-7 w-7 p-0" 
+                                                    disabled={saving || certs.indexOf(c) === 0}
+                                                    onClick={() => {
+                                                        const idx = certs.indexOf(c);
+                                                        const newCerts = [...certs];
+                                                        [newCerts[idx-1], newCerts[idx]] = [newCerts[idx], newCerts[idx-1]];
+                                                        const updated = newCerts.map((x, i) => ({ id: x.id, display_order: i }));
+                                                        apiCall("reorder", "certification", { items: updated });
+                                                    }}
+                                                >
+                                                    <ArrowUp size={14} />
+                                                </Button>
+                                                <Button variant="ghost" size="sm" className="text-gray-400 hover:text-gray-700 h-7 w-7 p-0" 
+                                                    disabled={saving || certs.indexOf(c) === certs.length - 1}
+                                                    onClick={() => {
+                                                        const idx = certs.indexOf(c);
+                                                        const newCerts = [...certs];
+                                                        [newCerts[idx+1], newCerts[idx]] = [newCerts[idx], newCerts[idx+1]];
+                                                        const updated = newCerts.map((x, i) => ({ id: x.id, display_order: i }));
+                                                        apiCall("reorder", "certification", { items: updated });
+                                                    }}
+                                                >
+                                                    <ArrowDown size={14} />
+                                                </Button>
+                                                <div className="w-px h-4 bg-gray-200 mx-1"></div>
+                                                <Button variant="ghost" size="sm" className="text-red-500 hover:text-red-700 hover:bg-red-50 h-7 w-7 p-0" onClick={() => apiCall("delete", "certification", { id: c.id })}
+                                                    disabled={saving}
+                                                >
+                                                    <Trash2 size={13} />
+                                                </Button>
+                                            </div>
+                                        </div>
                                     );
                                 });
                             })()}

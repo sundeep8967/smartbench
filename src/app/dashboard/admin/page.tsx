@@ -81,17 +81,6 @@ export default function SuperAdminPage() {
 
     return (
         <div className="space-y-8">
-            {/* Header */}
-            <div className="flex items-center justify-between">
-                <div>
-                    <h1 className="text-3xl font-extrabold text-gray-900 tracking-tight">Platform Overview</h1>
-                    <p className="text-text-secondary mt-1">Global metrics, user management, and system health.</p>
-                </div>
-                <div className="flex items-center gap-2 text-xs text-green-600 font-medium bg-green-50 px-3 py-2 rounded-full border border-green-100">
-                    <Activity size={13} /> Live Data
-                </div>
-            </div>
-
             {/* Dashboard Tabs */}
             <Tabs defaultValue="overview" className="w-full space-y-6">
                 <TabsList className="flex flex-wrap h-auto gap-1 p-1.5 max-w-full">

@@ -45,14 +45,15 @@ export async function GET() {
 
     const { data: specialties, error: specErr } = await adminSupabase
         .from('specialties')
-        .select('*');
+        .select('*')
+        .order('display_order');
 
     if (specErr) return NextResponse.json({ error: specErr.message }, { status: 500 });
 
     const { data: certifications, error: certErr } = await adminSupabase
         .from('system_certifications')
         .select('*')
-        .order('name');
+        .order('display_order');
 
     if (certErr) return NextResponse.json({ error: certErr.message }, { status: 500 });
 
@@ -157,10 +158,13 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ success: true });
     }
 
-    if (action === "reorder_roles" && type === "role") {
-        const rolesToUpdate = data.roles; // array of { id, display_order }
-        const updates = rolesToUpdate.map((r: any) => 
-            adminSupabase.from('roles').update({ display_order: r.display_order }).eq('id', r.id)
+    if (action === "reorder") {
+        const table = type === "role" ? "roles" 
+            : type === "specialty" ? "specialties" 
+            : "system_certifications";
+        const itemsToUpdate = data.items; // array of { id, display_order }
+        const updates = itemsToUpdate.map((item: any) => 
+            adminSupabase.from(table).update({ display_order: item.display_order } as any).eq('id', item.id)
         );
         await Promise.all(updates);
         return NextResponse.json({ success: true });

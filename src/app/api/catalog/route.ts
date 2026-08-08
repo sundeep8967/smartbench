@@ -19,7 +19,8 @@ export async function GET() {
         const { data: specialties, error: specErr } = await adminSupabase
             .from('specialties')
             .select('id, name, trade_id')
-            .eq('is_active', true);
+            .eq('is_active', true)
+            .order('display_order', { ascending: true });
 
         if (specErr) throw specErr;
 
