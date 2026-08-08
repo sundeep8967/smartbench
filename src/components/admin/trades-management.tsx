@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/use-toast";
 import {
-    Plus, Trash2, Loader2, ChevronRight, Award, Briefcase, Tag, ShieldCheck, UploadCloud
+    Plus, Trash2, Loader2, ChevronRight, Award, Briefcase, Tag, ShieldCheck, UploadCloud, Star, ArrowUp, ArrowDown, GripVertical, Search
 } from "lucide-react";
 import Papa from "papaparse";
 import {
@@ -21,6 +21,11 @@ export function TradesManagement() {
     const { toast } = useToast();
     const { data, mutate, isLoading } = useSWR("/api/admin/trades", fetcher, { revalidateOnFocus: false });
     const [saving, setSaving] = useState(false);
+    const [draggedRoleId, setDraggedRoleId] = useState<string | null>(null);
+    const [roleSearchQuery, setRoleSearchQuery] = useState("");
+    const [tradeSearchQuery, setTradeSearchQuery] = useState("");
+    const [specSearchQuery, setSpecSearchQuery] = useState("");
+    const [certSearchQuery, setCertSearchQuery] = useState("");
 
     // New item forms
     const [newTrade, setNewTrade] = useState("");
@@ -168,9 +173,20 @@ export function TradesManagement() {
             {/* ── Trades ── */}
             <TabsContent value="trades">
                 <Card className="shadow-sm border-card-border">
-                    <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4">
-                        <CardTitle className="text-base font-bold text-gray-900">Manage Trades</CardTitle>
-                        <p className="text-sm text-text-secondary">{trades.length} active trades in the system.</p>
+                    <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4 flex flex-row items-center justify-between">
+                        <div>
+                            <CardTitle className="text-base font-bold text-gray-900">Manage Trades</CardTitle>
+                            <p className="text-sm text-text-secondary">{trades.length} active trades in the system.</p>
+                        </div>
+                        <div className="relative w-64">
+                            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                            <Input 
+                                placeholder="Search trades..." 
+                                className="pl-9 h-9"
+                                value={tradeSearchQuery}
+                                onChange={e => setTradeSearchQuery(e.target.value)}
+                            />
+                        </div>
                     </CardHeader>
                     <CardContent className="p-6 space-y-4">
                         {/* Add new */}
@@ -190,11 +206,25 @@ export function TradesManagement() {
                         </div>
                         {/* List */}
                         <div className="divide-y divide-table-border rounded-lg border border-card-border overflow-hidden">
-                            {trades.length === 0 && <p className="text-sm text-text-tertiary text-center py-6">No trades yet.</p>}
-                            {trades.map((t: any) => (
-                                <div key={t.id} className="flex items-center justify-between px-4 py-3 bg-white hover:bg-gray-50">
+                            {(() => {
+                                const filteredTrades = tradeSearchQuery 
+                                    ? trades.filter((t: any) => t.name.toLowerCase().includes(tradeSearchQuery.toLowerCase()))
+                                    : trades;
+                                
+                                if (filteredTrades.length === 0) return <p className="text-sm text-text-tertiary text-center py-6">No trades found.</p>;
+                                
+                                return filteredTrades.map((t: any) => (
+                                    <div key={t.id} className="flex items-center justify-between px-4 py-3 bg-white hover:bg-gray-50">
                                     <div className="flex items-center gap-2">
-                                        <Briefcase size={14} className="text-text-tertiary" />
+                                        <button 
+                                            onClick={() => apiCall("toggle_favorite", "trade", { id: t.id, is_favorite: !t.is_favorite })}
+                                            disabled={saving}
+                                            className={`p-1 rounded-full transition-colors ${t.is_favorite ? 'text-yellow-500 hover:bg-yellow-50' : 'text-gray-300 hover:text-gray-500 hover:bg-gray-100'}`}
+                                            title={t.is_favorite ? "Remove from favorites" : "Mark as favorite (shows at top)"}
+                                        >
+                                            <Star size={16} fill={t.is_favorite ? "currentColor" : "none"} />
+                                        </button>
+                                        <Briefcase size={14} className="text-text-tertiary ml-1" />
                                         <span className="font-medium text-gray-900 text-sm">{t.name}</span>
                                         <Badge variant="outline" className="text-[10px]">
                                             {roles.filter((r: any) => r.trade_id === t.id).length} roles
@@ -206,7 +236,8 @@ export function TradesManagement() {
                                         <Trash2 size={13} />
                                     </Button>
                                 </div>
-                            ))}
+                                ));
+                            })()}
                         </div>
                     </CardContent>
                 </Card>
@@ -215,9 +246,20 @@ export function TradesManagement() {
             {/* ── Roles ── */}
             <TabsContent value="roles">
                 <Card className="shadow-sm border-card-border">
-                    <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4">
-                        <CardTitle className="text-base font-bold text-gray-900">Manage Roles</CardTitle>
-                        <p className="text-sm text-text-secondary">{roles.length} active roles across all trades.</p>
+                    <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4 flex flex-row items-center justify-between">
+                        <div>
+                            <CardTitle className="text-base font-bold text-gray-900">Manage Roles</CardTitle>
+                            <p className="text-sm text-text-secondary">{roles.length} active roles across all trades.</p>
+                        </div>
+                        <div className="relative w-64">
+                            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                            <Input 
+                                placeholder="Search roles..." 
+                                className="pl-9 h-9"
+                                value={roleSearchQuery}
+                                onChange={e => setRoleSearchQuery(e.target.value)}
+                            />
+                        </div>
                     </CardHeader>
                     <CardContent className="p-6 space-y-4">
                         {/* Add new */}
@@ -251,19 +293,77 @@ export function TradesManagement() {
                         <div className="space-y-4">
                             {trades.map((t: any) => {
                                 const tradeRoles = roles.filter((r: any) => r.trade_id === t.id);
-                                if (tradeRoles.length === 0) return null;
+                                const filteredRoles = roleSearchQuery 
+                                    ? tradeRoles.filter((r: any) => r.name.toLowerCase().includes(roleSearchQuery.toLowerCase()))
+                                    : tradeRoles;
+
+                                if (filteredRoles.length === 0) return null;
                                 return (
                                     <div key={t.id}>
                                         <p className="text-xs font-bold text-text-tertiary tracking-wider mb-2">{t.name}</p>
                                         <div className="divide-y divide-table-border rounded-lg border border-card-border overflow-hidden">
-                                            {tradeRoles.map((r: any) => (
-                                                <div key={r.id} className="flex items-center justify-between px-4 py-3 bg-white hover:bg-gray-50">
-                                                    <span className="font-medium text-gray-900 text-sm">{r.name}</span>
-                                                    <Button variant="ghost" size="sm" className="text-red-500 hover:text-red-700 hover:bg-red-50 h-7 w-7 p-0" onClick={() => apiCall("delete", "role", { id: r.id })}
-                                                        disabled={saving}
-                                                    >
-                                                        <Trash2 size={13} />
-                                                    </Button>
+                                            {filteredRoles.map((r: any) => (
+                                                <div 
+                                                    key={r.id} 
+                                                    draggable 
+                                                    onDragStart={() => setDraggedRoleId(r.id)}
+                                                    onDragOver={(e) => e.preventDefault()}
+                                                    onDrop={(e) => {
+                                                        e.preventDefault();
+                                                        if (!draggedRoleId || draggedRoleId === r.id) return;
+                                                        
+                                                        const fromIdx = tradeRoles.findIndex((role: any) => role.id === draggedRoleId);
+                                                        const toIdx = tradeRoles.findIndex((role: any) => role.id === r.id);
+                                                        
+                                                        if (fromIdx !== -1 && toIdx !== -1) {
+                                                            const newRoles = [...tradeRoles];
+                                                            const [movedRole] = newRoles.splice(fromIdx, 1);
+                                                            newRoles.splice(toIdx, 0, movedRole);
+                                                            
+                                                            const updated = newRoles.map((role, i) => ({ id: role.id, display_order: i }));
+                                                            apiCall("reorder_roles", "role", { roles: updated });
+                                                        }
+                                                        setDraggedRoleId(null);
+                                                    }}
+                                                    onDragEnd={() => setDraggedRoleId(null)}
+                                                    className={`flex items-center justify-between px-4 py-3 bg-white hover:bg-gray-50 cursor-grab active:cursor-grabbing border-l-2 ${draggedRoleId === r.id ? 'border-primary opacity-50' : 'border-transparent'}`}
+                                                >
+                                                    <div className="flex items-center gap-2">
+                                                        <GripVertical size={14} className="text-gray-400" />
+                                                        <span className="font-medium text-gray-900 text-sm">{r.name}</span>
+                                                    </div>
+                                                    <div className="flex items-center gap-1">
+                                                        <Button variant="ghost" size="sm" className="text-gray-400 hover:text-gray-700 h-7 w-7 p-0" 
+                                                            disabled={saving || tradeRoles.indexOf(r) === 0}
+                                                            onClick={() => {
+                                                                const idx = tradeRoles.indexOf(r);
+                                                                const newRoles = [...tradeRoles];
+                                                                [newRoles[idx-1], newRoles[idx]] = [newRoles[idx], newRoles[idx-1]];
+                                                                const updated = newRoles.map((role, i) => ({ id: role.id, display_order: i }));
+                                                                apiCall("reorder_roles", "role", { roles: updated });
+                                                            }}
+                                                        >
+                                                            <ArrowUp size={14} />
+                                                        </Button>
+                                                        <Button variant="ghost" size="sm" className="text-gray-400 hover:text-gray-700 h-7 w-7 p-0" 
+                                                            disabled={saving || tradeRoles.indexOf(r) === tradeRoles.length - 1}
+                                                            onClick={() => {
+                                                                const idx = tradeRoles.indexOf(r);
+                                                                const newRoles = [...tradeRoles];
+                                                                [newRoles[idx+1], newRoles[idx]] = [newRoles[idx], newRoles[idx+1]];
+                                                                const updated = newRoles.map((role, i) => ({ id: role.id, display_order: i }));
+                                                                apiCall("reorder_roles", "role", { roles: updated });
+                                                            }}
+                                                        >
+                                                            <ArrowDown size={14} />
+                                                        </Button>
+                                                        <div className="w-px h-4 bg-gray-200 mx-1"></div>
+                                                        <Button variant="ghost" size="sm" className="text-red-500 hover:text-red-700 hover:bg-red-50 h-7 w-7 p-0" onClick={() => apiCall("delete", "role", { id: r.id })}
+                                                            disabled={saving}
+                                                        >
+                                                            <Trash2 size={13} />
+                                                        </Button>
+                                                    </div>
                                                 </div>
                                             ))}
                                         </div>
@@ -278,9 +378,20 @@ export function TradesManagement() {
             {/* ── Specialties ── */}
             <TabsContent value="specialties">
                 <Card className="shadow-sm border-card-border">
-                    <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4">
-                        <CardTitle className="text-base font-bold text-gray-900">Manage Specialties</CardTitle>
-                        <p className="text-sm text-text-secondary">{specialties.length} active specialties in the system.</p>
+                    <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4 flex flex-row items-center justify-between">
+                        <div>
+                            <CardTitle className="text-base font-bold text-gray-900">Manage Specialties</CardTitle>
+                            <p className="text-sm text-text-secondary">{specialties.length} active specialties in the system.</p>
+                        </div>
+                        <div className="relative w-64">
+                            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                            <Input 
+                                placeholder="Search specialties..." 
+                                className="pl-9 h-9"
+                                value={specSearchQuery}
+                                onChange={e => setSpecSearchQuery(e.target.value)}
+                            />
+                        </div>
                     </CardHeader>
                     <CardContent className="p-6 space-y-4">
                         {/* Add new */}
@@ -325,9 +436,15 @@ export function TradesManagement() {
                         </div>
                         {/* List */}
                         <div className="divide-y divide-table-border rounded-lg border border-card-border overflow-hidden">
-                            {specialties.length === 0 && <p className="text-sm text-text-tertiary text-center py-6">No specialties yet.</p>}
-                            {specialties.map((s: any) => {
-                                const trade = trades.find((t: any) => t.id === s.trade_id);
+                            {(() => {
+                                const filteredSpecs = specSearchQuery
+                                    ? specialties.filter((s: any) => s.name.toLowerCase().includes(specSearchQuery.toLowerCase()))
+                                    : specialties;
+                                    
+                                if (filteredSpecs.length === 0) return <p className="text-sm text-text-tertiary text-center py-6">No specialties found.</p>;
+                                
+                                return filteredSpecs.map((s: any) => {
+                                    const trade = trades.find((t: any) => t.id === s.trade_id);
                                 const role = roles.find((r: any) => r.id === s.role_id);
                                 return (
                                     <div key={s.id} className="flex items-center justify-between px-4 py-3 bg-white hover:bg-gray-50">
@@ -343,8 +460,9 @@ export function TradesManagement() {
                                             <Trash2 size={13} />
                                         </Button>
                                     </div>
-                                );
-                            })}
+                                    );
+                                });
+                            })()}
                         </div>
                     </CardContent>
                 </Card>
@@ -353,9 +471,20 @@ export function TradesManagement() {
             {/* ── Certifications ── */}
             <TabsContent value="certs">
                 <Card className="shadow-sm border-card-border">
-                    <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4">
-                        <CardTitle className="text-base font-bold text-gray-900">System Certifications</CardTitle>
-                        <p className="text-sm text-text-secondary">{certs.length} certifications available platform-wide.</p>
+                    <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4 flex flex-row items-center justify-between">
+                        <div>
+                            <CardTitle className="text-base font-bold text-gray-900">System Certifications</CardTitle>
+                            <p className="text-sm text-text-secondary">{certs.length} certifications available platform-wide.</p>
+                        </div>
+                        <div className="relative w-64">
+                            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                            <Input 
+                                placeholder="Search certifications..." 
+                                className="pl-9 h-9"
+                                value={certSearchQuery}
+                                onChange={e => setCertSearchQuery(e.target.value)}
+                            />
+                        </div>
                     </CardHeader>
                     <CardContent className="p-6 space-y-4">
                         {/* Add new */}
@@ -400,9 +529,15 @@ export function TradesManagement() {
                         </div>
                         {/* List */}
                         <div className="divide-y divide-table-border rounded-lg border border-card-border overflow-hidden">
-                            {certs.length === 0 && <p className="text-sm text-text-tertiary text-center py-6">No certifications yet.</p>}
-                            {certs.map((c: any) => {
-                                const trade = trades.find((t: any) => t.id === c.trade_id);
+                            {(() => {
+                                const filteredCerts = certSearchQuery
+                                    ? certs.filter((c: any) => c.name.toLowerCase().includes(certSearchQuery.toLowerCase()))
+                                    : certs;
+                                
+                                if (filteredCerts.length === 0) return <p className="text-sm text-text-tertiary text-center py-6">No certifications found.</p>;
+                                
+                                return filteredCerts.map((c: any) => {
+                                    const trade = trades.find((t: any) => t.id === c.trade_id);
                                 const role = roles.find((r: any) => r.id === c.role_id);
                                 return (
                                     <div key={c.id} className="flex items-center justify-between px-4 py-3 bg-white hover:bg-gray-50">
@@ -418,8 +553,9 @@ export function TradesManagement() {
                                             <Trash2 size={13} />
                                         </Button>
                                     </div>
-                                );
-                            })}
+                                    );
+                                });
+                            })()}
                         </div>
                     </CardContent>
                 </Card>

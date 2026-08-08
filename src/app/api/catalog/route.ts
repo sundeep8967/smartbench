@@ -8,9 +8,10 @@ export async function GET() {
         // Fetch active trades
         const { data: trades, error: tradesErr } = await adminSupabase
             .from('trades')
-            .select('id, name')
+            .select('id, name, is_favorite')
             .eq('is_active', true)
-            .order('display_order');
+            .order('is_favorite', { ascending: false })
+            .order('name', { ascending: true });
 
         if (tradesErr) throw tradesErr;
 

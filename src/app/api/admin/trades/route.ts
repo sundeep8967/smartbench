@@ -31,7 +31,8 @@ export async function GET() {
     const { data: trades, error: tradesErr } = await adminSupabase
         .from('trades')
         .select('*')
-        .order('display_order');
+        .order('is_favorite', { ascending: false })
+        .order('name', { ascending: true });
 
     if (tradesErr) return NextResponse.json({ error: tradesErr.message }, { status: 500 });
 
@@ -143,6 +144,25 @@ export async function POST(request: NextRequest) {
             .eq('id', data.id);
 
         if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+        return NextResponse.json({ success: true });
+    }
+
+    if (action === "toggle_favorite" && type === "trade") {
+        const { error } = await adminSupabase
+            .from('trades')
+            .update({ is_favorite: data.is_favorite } as any)
+            .eq('id', data.id);
+
+        if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+        return NextResponse.json({ success: true });
+    }
+
+    if (action === "reorder_roles" && type === "role") {
+        const rolesToUpdate = data.roles; // array of { id, display_order }
+        const updates = rolesToUpdate.map((r: any) => 
+            adminSupabase.from('roles').update({ display_order: r.display_order }).eq('id', r.id)
+        );
+        await Promise.all(updates);
         return NextResponse.json({ success: true });
     }
 
