@@ -10,8 +10,9 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/use-toast";
 import {
-    Plus, Trash2, Loader2, ChevronRight, Award, Briefcase, Tag, ShieldCheck
+    Plus, Trash2, Loader2, ChevronRight, Award, Briefcase, Tag, ShieldCheck, UploadCloud
 } from "lucide-react";
+import Papa from "papaparse";
 import {
     Select, SelectContent, SelectItem, SelectTrigger, SelectValue
 } from "@/components/ui/select";
@@ -29,6 +30,18 @@ export function TradesManagement() {
     const [newSpecTradeId, setNewSpecTradeId] = useState("");
     const [newSpecRoleId, setNewSpecRoleId] = useState("");
     const [newCertName, setNewCertName] = useState("");
+
+    // CSV Import State
+    const [importFile, setImportFile] = useState<File | null>(null);
+    const [csvHeaders, setCsvHeaders] = useState<string[]>([]);
+    const [csvData, setCsvData] = useState<any[]>([]);
+    const [mapping, setMapping] = useState({
+        trade: "",
+        role: "",
+        specialty: "",
+        certification: ""
+    });
+    const [importing, setImporting] = useState(false);
 
     const trades = data?.trades?.filter((t: any) => t.is_active !== false) || [];
     const roles = data?.roles?.filter((r: any) => r.is_active !== false) || [];
@@ -62,6 +75,83 @@ export function TradesManagement() {
         </div>
     );
 
+    const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        setImportFile(file);
+        
+        Papa.parse(file, {
+            header: true,
+            skipEmptyLines: true,
+            complete: handleParseResult
+        });
+    };
+
+    const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+        const text = e.clipboardData.getData("Text");
+        if (!text.trim()) return;
+        
+        Papa.parse(text, {
+            header: true,
+            skipEmptyLines: true,
+            complete: handleParseResult
+        });
+    };
+
+    const handleParseResult = (results: any) => {
+        const headers = results.meta.fields || [];
+        if (headers.length === 0) {
+            toast({ title: "Invalid Data", description: "Could not parse headers from the pasted data.", variant: "destructive" });
+            return;
+        }
+        setCsvHeaders(headers);
+        setCsvData(results.data);
+        
+        // Auto-map logic
+        const newMapping = { trade: "", role: "", specialty: "", certification: "" };
+        headers.forEach((h: string) => {
+            const lower = h.toLowerCase();
+            if (!newMapping.trade && (lower === "trade" || lower.includes("trade"))) newMapping.trade = h;
+            else if (!newMapping.role && (lower === "role" || lower.includes("role") || lower.includes("title"))) newMapping.role = h;
+            else if (!newMapping.specialty && (lower === "specialty" || lower.includes("special") || lower.includes("skill"))) newMapping.specialty = h;
+            else if (!newMapping.certification && (lower === "certification" || lower.includes("cert") || lower.includes("license"))) newMapping.certification = h;
+        });
+        setMapping(newMapping);
+    };
+
+    const handleImport = async () => {
+        if (!mapping.trade && !mapping.role && !mapping.specialty && !mapping.certification) {
+            toast({ title: "Mapping Required", description: "Please map at least one column to import data.", variant: "destructive" });
+            return;
+        }
+        
+        setImporting(true);
+        try {
+            const res = await fetch("/api/admin/import-catalog", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ data: csvData, mapping }),
+            });
+            const result = await res.json();
+            if (!res.ok) throw new Error(result.error || "Failed to import");
+            
+            await mutate();
+            toast({ 
+                title: "Import Successful", 
+                description: `Imported ${result.insertedTrades || 0} trades, ${result.insertedRoles || 0} roles, ${result.insertedSpecialties || 0} specialties, and ${result.insertedCerts || 0} certifications.`,
+                variant: "success" as any
+            });
+            // Reset state
+            setImportFile(null);
+            setCsvHeaders([]);
+            setCsvData([]);
+        } catch (e: any) {
+            toast({ title: "Import Failed", description: e.message, variant: "destructive" });
+        } finally {
+            setImporting(false);
+        }
+    };
+
     return (
         <Tabs defaultValue="trades" className="space-y-6">
             <TabsList>
@@ -69,6 +159,7 @@ export function TradesManagement() {
                 <TabsTrigger value="roles"><Tag size={14} className="mr-1.5" />Roles</TabsTrigger>
                 <TabsTrigger value="specialties"><ChevronRight size={14} className="mr-1.5" />Specialties</TabsTrigger>
                 <TabsTrigger value="certs"><ShieldCheck size={14} className="mr-1.5" />Certifications</TabsTrigger>
+                <TabsTrigger value="import"><UploadCloud size={14} className="mr-1.5" />Import Data</TabsTrigger>
             </TabsList>
 
             {/* ── Trades ── */}
@@ -296,6 +387,139 @@ export function TradesManagement() {
                                 </div>
                             ))}
                         </div>
+                    </CardContent>
+                </Card>
+            </TabsContent>
+
+            {/* ── Import Data ── */}
+            <TabsContent value="import">
+                <Card className="shadow-sm border-card-border">
+                    <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4">
+                        <CardTitle className="text-base font-bold text-gray-900">Bulk Import Catalog Data</CardTitle>
+                        <p className="text-sm text-text-secondary">Upload a CSV file and map the columns to import Trades, Roles, Specialties, or Certifications.</p>
+                    </CardHeader>
+                    <CardContent className="p-6 space-y-6">
+                        
+                        {!csvHeaders.length ? (
+                            <div className="space-y-4">
+                                <div className="border-2 border-dashed border-gray-300 rounded-lg p-12 text-center hover:bg-gray-50 transition-colors">
+                                    <UploadCloud className="mx-auto h-12 w-12 text-gray-400 mb-4" />
+                                    <h3 className="text-lg font-medium text-gray-900 mb-1">Upload CSV</h3>
+                                    <p className="text-sm text-gray-500 mb-4">Upload a .csv file containing your catalog data.</p>
+                                    <label className="cursor-pointer inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2">
+                                        Select File
+                                        <input type="file" accept=".csv" className="hidden" onChange={handleFileUpload} />
+                                    </label>
+                                </div>
+                                <div className="relative">
+                                    <div className="absolute inset-0 flex items-center"><span className="w-full border-t border-gray-200" /></div>
+                                    <div className="relative flex justify-center text-xs uppercase"><span className="bg-white px-2 text-gray-500">Or Paste Raw Data</span></div>
+                                </div>
+                                <div>
+                                    <textarea 
+                                        className="w-full min-h-[100px] border border-gray-200 rounded-lg p-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                                        placeholder="Paste your CSV or Excel data here (Ctrl+V)..."
+                                        onPaste={handlePaste}
+                                        onChange={(e) => {
+                                            // Optional: handle if they type/paste and then we parse it
+                                            if (e.target.value.trim().length > 20) {
+                                                Papa.parse(e.target.value, { header: true, skipEmptyLines: true, complete: handleParseResult });
+                                                e.target.value = "";
+                                            }
+                                        }}
+                                    />
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="space-y-6">
+                                <div className="flex items-center justify-between">
+                                    <div>
+                                        <h3 className="text-lg font-medium text-gray-900">Map Columns</h3>
+                                        <p className="text-sm text-text-secondary">We've auto-mapped columns where possible. Please verify.</p>
+                                    </div>
+                                    <Button variant="outline" onClick={() => { setCsvHeaders([]); setCsvData([]); setImportFile(null); }}>
+                                        Cancel
+                                    </Button>
+                                </div>
+
+                                <div className="grid sm:grid-cols-2 gap-4 bg-gray-50 p-4 rounded-lg border border-gray-100">
+                                    {[
+                                        { key: "trade", label: "Trade Name" },
+                                        { key: "role", label: "Role Name" },
+                                        { key: "specialty", label: "Specialty Name" },
+                                        { key: "certification", label: "Certification Name" }
+                                    ].map(field => (
+                                        <div key={field.key} className="space-y-1">
+                                            <label className="text-sm font-medium text-gray-700">{field.label}</label>
+                                            <Select 
+                                                value={mapping[field.key as keyof typeof mapping] || "unmapped"} 
+                                                onValueChange={(val) => setMapping(prev => ({ ...prev, [field.key]: val === "unmapped" ? "" : val }))}
+                                            >
+                                                <SelectTrigger>
+                                                    <SelectValue placeholder="-- Not Mapped --" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="unmapped">-- Not Mapped --</SelectItem>
+                                                    {csvHeaders.map(h => (
+                                                        <SelectItem key={h} value={h}>{h}</SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                    ))}
+                                </div>
+
+                                <div className="space-y-3">
+                                    <div className="bg-blue-50 border border-blue-100 rounded-lg p-4 text-sm text-blue-800">
+                                        <strong>Preview:</strong> You are about to import {csvData.length} rows of data. 
+                                        The system will safely merge new items and ignore exact duplicates.
+                                    </div>
+                                    
+                                    {csvData.length > 0 && (
+                                        <div className="border border-gray-200 rounded-lg overflow-hidden">
+                                            <div className="bg-gray-50 px-4 py-2 border-b border-gray-200 text-xs font-medium text-gray-500 uppercase">
+                                                Data Preview (First 5 Rows)
+                                            </div>
+                                            <div className="overflow-x-auto">
+                                                <table className="w-full text-sm text-left text-gray-600">
+                                                    <thead className="bg-gray-50 text-xs uppercase text-gray-700">
+                                                        <tr>
+                                                            {mapping.trade && <th className="px-4 py-3 border-b">Trade</th>}
+                                                            {mapping.role && <th className="px-4 py-3 border-b">Role</th>}
+                                                            {mapping.specialty && <th className="px-4 py-3 border-b">Specialty</th>}
+                                                            {mapping.certification && <th className="px-4 py-3 border-b">Certification</th>}
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        {csvData.slice(0, 5).map((row, idx) => (
+                                                            <tr key={idx} className="border-b last:border-0 hover:bg-gray-50">
+                                                                {mapping.trade && <td className="px-4 py-2">{row[mapping.trade]}</td>}
+                                                                {mapping.role && <td className="px-4 py-2">{row[mapping.role]}</td>}
+                                                                {mapping.specialty && <td className="px-4 py-2">{row[mapping.specialty]}</td>}
+                                                                {mapping.certification && <td className="px-4 py-2">{row[mapping.certification]}</td>}
+                                                            </tr>
+                                                        ))}
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+
+                                <Button 
+                                    onClick={handleImport} 
+                                    disabled={importing || (!mapping.trade && !mapping.role && !mapping.specialty && !mapping.certification)}
+                                    className="w-full"
+                                >
+                                    {importing ? (
+                                        <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Processing Import...</>
+                                    ) : (
+                                        <><UploadCloud className="mr-2 h-4 w-4" /> Import Data</>
+                                    )}
+                                </Button>
+                            </div>
+                        )}
+                        
                     </CardContent>
                 </Card>
             </TabsContent>
