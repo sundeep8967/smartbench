@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { sendWorkerInvite } from '@/lib/services/mail';
+import { getBaseUrl } from '@/lib/utils';
 
 export async function POST(request: Request) {
     try {
@@ -101,7 +102,8 @@ export async function POST(request: Request) {
                 }
 
                 // 4. Send Custom SendGrid Email
-                const inviteUrl = `${process.env.NEXT_PUBLIC_SITE_URL}/login?invite_email=${encodeURIComponent(invite.email)}`;
+                const siteUrl = getBaseUrl(request);
+                const inviteUrl = `${siteUrl}/login?invite_email=${encodeURIComponent(invite.email)}`;
                 await sendWorkerInvite({
                     email: invite.email,
                     inviteUrl,

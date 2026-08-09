@@ -79,7 +79,8 @@ export async function resendInviteAction(inviteId: string) {
         // Also check if they are part of companies array response in member
         const companyData = Array.isArray(member.companies) ? member.companies[0] : member.companies;
         const companyName = (companyData as any)?.name || 'SmartBench';
-        const inviteUrl = `${process.env.NEXT_PUBLIC_SITE_URL}/login?invite_email=${encodeURIComponent(invite.email)}`;
+        const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://smartbench.app';
+        const inviteUrl = `${siteUrl}/login?invite_email=${encodeURIComponent(invite.email)}`;
 
         await sendWorkerInvite({
             email: invite.email,

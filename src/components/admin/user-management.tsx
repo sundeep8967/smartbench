@@ -228,7 +228,11 @@ export function UserManagement() {
                                     )}
                                 </td>
                                 <td className="px-6 py-4">
-                                    {u.is_banned ? (
+                                    {u.is_pending_invite ? (
+                                        <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                                            Invite Sent
+                                        </span>
+                                    ) : u.is_banned ? (
                                         <div className="flex flex-col gap-1 items-start">
                                             <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-red-100 text-red-700 border border-red-200">
                                                 Banned
