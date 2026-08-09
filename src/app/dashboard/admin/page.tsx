@@ -12,7 +12,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { UserManagement } from "@/components/admin/user-management";
 import { CompanyManagement } from "@/components/admin/company-management";
 import { BookingTimeline } from "@/components/admin/booking-timeline";
-import { SystemMonitoring } from "@/components/admin/system-monitoring";
 import { WednesdayControlCenter } from "@/components/admin/wednesday-control-center";
 import { DisputeManagement } from "@/components/admin/dispute-management";
 import { DataRetention } from "@/components/admin/data-retention";
@@ -56,6 +55,11 @@ export default function SuperAdminPage() {
     const { data, isLoading: loading, error } = useSWR("/api/admin/stats", fetcher, {
         revalidateOnFocus: false,
         dedupingInterval: 60000,
+    });
+
+    const { data: healthData } = useSWR("/api/admin/health", fetcher, {
+        refreshInterval: 15000,
+        revalidateOnFocus: true,
     });
 
     if (loading) {
@@ -227,24 +231,57 @@ export default function SuperAdminPage() {
                     </div>
 
                     {/* System Health Indicator */}
-                    <Card className="shadow-sm border-gray-100 bg-gradient-to-r from-blue-900 to-blue-800 text-white overflow-hidden">
-                        <CardContent className="p-6">
-                            <div className="flex items-center justify-between">
-                                <div>
-                                    <p className="text-blue-200 text-xs font-bold tracking-wider mb-1">System Health</p>
-                                    <div className="flex items-center gap-2">
-                                        <div className="h-2 w-2 bg-green-400 rounded-full animate-pulse" />
-                                        <span className="font-bold text-lg">All Systems Operational</span>
+                    {(() => {
+                        const dbStatus = healthData?.database || "OK";
+                        const stripeStatus = healthData?.stripe || "OK";
+                        const authStatus = healthData?.auth || "OK";
+                        const cronStatus = healthData?.cron || "Running";
+
+                        const isAllOperational = dbStatus === "OK" && stripeStatus === "OK" && authStatus === "OK" && cronStatus === "Running";
+                        const isError = dbStatus === "ERROR" || stripeStatus === "ERROR" || authStatus === "ERROR";
+                        
+                        const cardColor = "from-blue-900 to-blue-800";
+                        let dotColor = "bg-green-400";
+                        let statusText = "All Systems Operational";
+                        
+                        if (isError) {
+                            dotColor = "bg-red-400";
+                            statusText = "System Disruption Detected";
+                        } else if (!isAllOperational) {
+                            dotColor = "bg-amber-400";
+                            statusText = "System Performance Degraded";
+                        }
+
+                        return (
+                            <Card className={`shadow-sm border-gray-100 bg-gradient-to-r ${cardColor} text-white overflow-hidden mt-6`}>
+                                <CardContent className="p-6">
+                                    <div className="flex items-center justify-between">
+                                        <div>
+                                            <p className="text-blue-200 text-xs font-bold tracking-wider mb-1">System Health</p>
+                                            <div className="flex items-center gap-2">
+                                                <div className={`h-2 w-2 ${dotColor} rounded-full animate-pulse`} />
+                                                <span className="font-bold text-lg">{statusText}</span>
+                                            </div>
+                                            <p className="text-blue-300 text-xs mt-1">
+                                                Database: {dbStatus} · Stripe: {stripeStatus} · Auth: {authStatus} · Cron: {cronStatus}
+                                            </p>
+                                        </div>
+                                        <div className="text-right text-blue-200 text-xs">
+                                            <p>Auto-approve cron: daily 4am UTC</p>
+                                            <p>Saved search alerts: daily 5am</p>
+                                        </div>
                                     </div>
-                                    <p className="text-blue-300 text-xs mt-1">Database: OK · Stripe: OK · Auth: OK · Cron: Running</p>
-                                </div>
-                                <div className="text-right text-blue-200 text-xs">
-                                    <p>Auto-approve cron: every 5 min</p>
-                                    <p>Saved search alerts: daily 5am</p>
-                                </div>
-                            </div>
-                        </CardContent>
-                    </Card>
+                                    {healthData?.details && healthData.details.length > 0 && (
+                                        <div className="mt-3 pt-3 border-t border-white/10 text-[10px] text-red-200 space-y-1">
+                                            {healthData.details.map((d: string, i: number) => (
+                                                <p key={i}>⚠️ {d}</p>
+                                            ))}
+                                        </div>
+                                    )}
+                                </CardContent>
+                            </Card>
+                        );
+                    })()}
 
                 </TabsContent>
 
@@ -264,9 +301,7 @@ export default function SuperAdminPage() {
                     <DisputeManagement />
                 </TabsContent>
 
-                <TabsContent value="system">
-                    <SystemMonitoring />
-                </TabsContent>
+
 
                 <TabsContent value="wednesday">
                     <WednesdayControlCenter />
