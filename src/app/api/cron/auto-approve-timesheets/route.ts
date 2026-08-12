@@ -5,7 +5,7 @@ import { releasePayoutForTimeEntry } from "@/lib/services/payout";
 export const dynamic = 'force-dynamic';
 
 /**
- * CRON JOB: Runs every 5 minutes.
+ * CRON JOB: Runs daily at 4:00 AM UTC.
  * Auto-approves time entries where auto_approval_at <= NOW() and status is still Pending/Pending_Verification.
  * Per PRD Story 5.9: Funds move exactly 4 hours after clock-out if no dispute filed.
  */
