@@ -183,6 +183,12 @@ export function UserManagement() {
         }
     };
 
+    const [page, setPage] = useState(1);
+    const pageSize = 10;
+    const totalUsers = users.length;
+    const totalPages = Math.ceil(totalUsers / pageSize) || 1;
+    const paginatedUsers = users.slice((page - 1) * pageSize, page * pageSize);
+
     if (isLoading) {
         return (
             <div className="flex items-center justify-center py-12">
@@ -193,25 +199,21 @@ export function UserManagement() {
 
     return (
         <>
-            <Card className="shadow-sm border-gray-100">
-            <div className="px-6 py-4 border-b border-card-border flex justify-between items-center">
-                <h2 className="font-bold text-gray-900 text-lg">Platform Users</h2>
-                <span className="text-xs text-text-secondary font-medium bg-gray-100 px-2 py-1 rounded-md">{users.length} Total</span>
-            </div>
+            <Card className="shadow-sm border-card-border overflow-hidden bg-white">
             <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm whitespace-nowrap">
-                    <thead className="bg-table-header/50 border-b border-card-border text-xs font-semibold text-text-secondary">
+                    <thead className="bg-gray-50/80 border-b border-card-border text-xs font-semibold text-text-secondary">
                         <tr>
-                            <th className="px-6 py-3">User</th>
-                            <th className="px-6 py-3">Company</th>
-                            <th className="px-6 py-3">Status</th>
-                            <th className="px-6 py-3 text-center">Strikes</th>
-                            <th className="px-6 py-3 text-right">Actions</th>
+                            <th className="px-6 py-3.5">User</th>
+                            <th className="px-6 py-3.5">Company</th>
+                            <th className="px-6 py-3.5">Status</th>
+                            <th className="px-6 py-3.5 text-center">Strikes</th>
+                            <th className="px-6 py-3.5 text-right"></th>
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-gray-50 bg-white">
-                        {users.map((u: any) => (
-                            <tr key={u.id} className="hover:bg-gray-50/50 transition-colors">
+                    <tbody className="divide-y divide-gray-100 bg-white">
+                        {paginatedUsers.map((u: any) => (
+                            <tr key={u.id} className="hover:bg-gray-50/60 transition-colors">
                                 <td className="px-6 py-4">
                                     <p className="font-medium text-gray-900">{u.full_name || "—"}</p>
                                     <p className="text-xs text-text-secondary">{u.email}</p>
@@ -226,7 +228,11 @@ export function UserManagement() {
                                     )}
                                 </td>
                                 <td className="px-6 py-4">
-                                    {u.is_banned ? (
+                                    {u.is_pending_invite ? (
+                                        <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                                            Invite Sent
+                                        </span>
+                                    ) : u.is_banned ? (
                                         <div className="flex flex-col gap-1 items-start">
                                             <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-red-100 text-red-700 border border-red-200">
                                                 Banned
@@ -257,12 +263,12 @@ export function UserManagement() {
                                 </td>
                                 <td className="px-6 py-4 text-right">
                                     <div className="flex items-center justify-end gap-2">
-                                        <Button variant="ghost" size="sm" className="text-primary hover:text-primary hover:/5" disabled={updating === u.id} onClick={() => setImpersonateTarget({ id: u.id, name: u.full_name || u.email, email: u.email, avatar_url: u.avatar_url ?? null })}
+                                        <Button variant="ghost" size="sm" className="text-primary hover:text-primary hover:bg-primary/5" disabled={updating === u.id} onClick={() => setImpersonateTarget({ id: u.id, name: u.full_name || u.email, email: u.email, avatar_url: u.avatar_url ?? null })}
                                             title="View platform as this user"
                                         >
                                             {updating === u.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <><UserSquare className="h-4 w-4 mr-1.5" /> View As</>}
                                         </Button>
-                                        <Button variant="ghost" size="sm" className={u.is_shadow_banned ? " hover: hover:bg-gray-100" : " hover: "} disabled={updating === u.id} onClick={() => handleShadowBanToggle(u.id, u.is_shadow_banned)}
+                                        <Button variant="ghost" size="sm" className={u.is_shadow_banned ? "hover:bg-gray-100" : ""} disabled={updating === u.id} onClick={() => handleShadowBanToggle(u.id, u.is_shadow_banned)}
                                             title={u.is_shadow_banned ? "Remove Shadow Ban" : "Shadow Ban (Invisible to others)"}
                                         >
                                             {updating === u.id ? <Loader2 className="h-4 w-4 animate-spin" /> :
@@ -294,6 +300,40 @@ export function UserManagement() {
                         )}
                     </tbody>
                 </table>
+            </div>
+
+            {/* Pagination & Total Count Footer */}
+            <div className="px-6 py-4 border-t border-card-border flex items-center justify-between text-xs text-text-secondary bg-gray-50/50">
+                <div>
+                    Showing <span className="font-semibold text-gray-900">{totalUsers > 0 ? (page - 1) * pageSize + 1 : 0}</span> to{" "}
+                    <span className="font-semibold text-gray-900">{Math.min(page * pageSize, totalUsers)}</span> of{" "}
+                    <span className="font-semibold text-gray-900">{totalUsers}</span> total users
+                </div>
+                {totalPages > 1 && (
+                    <div className="flex items-center gap-2">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-8 px-3 text-xs"
+                            disabled={page === 1}
+                            onClick={() => setPage(p => Math.max(1, p - 1))}
+                        >
+                            Previous
+                        </Button>
+                        <span className="font-medium text-gray-700">
+                            Page {page} of {totalPages}
+                        </span>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-8 px-3 text-xs"
+                            disabled={page >= totalPages}
+                            onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                        >
+                            Next
+                        </Button>
+                    </div>
+                )}
             </div>
         </Card>
 

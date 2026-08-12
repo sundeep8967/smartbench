@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { sendWorkerInvite } from '@/lib/services/mail';
 import { getCurrentUserRole } from '@/lib/auth/rbac';
+import { getBaseUrl } from '@/lib/utils';
 
 export async function POST(request: NextRequest) {
     try {
@@ -92,8 +93,8 @@ export async function POST(request: NextRequest) {
                     if (inviteError) throw inviteError;
                 }
 
-                // 4. Send Email
-                const inviteUrl = `${process.env.NEXT_PUBLIC_SITE_URL}/login?invite_email=${encodeURIComponent(email)}`;
+                const siteUrl = getBaseUrl(request);
+                const inviteUrl = `${siteUrl}/login?invite_email=${encodeURIComponent(email)}`;
 
                 await sendWorkerInvite({
                     email,

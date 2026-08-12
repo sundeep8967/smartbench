@@ -31,7 +31,8 @@ export async function GET() {
     const { data: trades, error: tradesErr } = await adminSupabase
         .from('trades')
         .select('*')
-        .order('display_order');
+        .order('is_favorite', { ascending: false })
+        .order('name', { ascending: true });
 
     if (tradesErr) return NextResponse.json({ error: tradesErr.message }, { status: 500 });
 
@@ -44,14 +45,15 @@ export async function GET() {
 
     const { data: specialties, error: specErr } = await adminSupabase
         .from('specialties')
-        .select('*');
+        .select('*')
+        .order('display_order');
 
     if (specErr) return NextResponse.json({ error: specErr.message }, { status: 500 });
 
     const { data: certifications, error: certErr } = await adminSupabase
         .from('system_certifications')
         .select('*')
-        .order('name');
+        .order('display_order');
 
     if (certErr) return NextResponse.json({ error: certErr.message }, { status: 500 });
 
@@ -104,7 +106,11 @@ export async function POST(request: NextRequest) {
         if (type === "certification") {
             const { data: result, error } = await adminSupabase
                 .from('system_certifications')
-                .insert({ name: data.name })
+                .insert({ 
+                    name: data.name,
+                    trade_id: data.trade_id,
+                    role_id: data.role_id 
+                })
                 .select()
                 .single();
             if (error) return NextResponse.json({ error: error.message }, { status: 400 });
@@ -139,6 +145,28 @@ export async function POST(request: NextRequest) {
             .eq('id', data.id);
 
         if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+        return NextResponse.json({ success: true });
+    }
+
+    if (action === "toggle_favorite" && type === "trade") {
+        const { error } = await adminSupabase
+            .from('trades')
+            .update({ is_favorite: data.is_favorite } as any)
+            .eq('id', data.id);
+
+        if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+        return NextResponse.json({ success: true });
+    }
+
+    if (action === "reorder") {
+        const table = type === "role" ? "roles" 
+            : type === "specialty" ? "specialties" 
+            : "system_certifications";
+        const itemsToUpdate = data.items; // array of { id, display_order }
+        const updates = itemsToUpdate.map((item: any) => 
+            adminSupabase.from(table).update({ display_order: item.display_order } as any).eq('id', item.id)
+        );
+        await Promise.all(updates);
         return NextResponse.json({ success: true });
     }
 

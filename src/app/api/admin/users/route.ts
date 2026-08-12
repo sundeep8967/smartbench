@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    // Fetch users with their profiles and latest bookings via service_role bypassing RLS
+    // 1. Fetch registered users with profiles & companies
     const { data: users, error } = await supabaseServer
         .from("users")
         .select(`
@@ -43,7 +43,41 @@ export async function GET(request: NextRequest) {
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-    return NextResponse.json({ users });
+    // 2. Fetch pending invitations so unaccepted employees appear on the Users tab
+    const registeredEmails = new Set((users || []).map(u => u.email?.toLowerCase()));
+
+    const { data: invitations } = await supabaseServer
+        .from("company_invitations" as any)
+        .select(`
+            id,
+            email,
+            role,
+            status,
+            created_at,
+            company:companies(name)
+        `);
+
+    const pendingUsers = (invitations || [])
+        .filter((inv: any) => inv.email && !registeredEmails.has(inv.email.toLowerCase()))
+        .map((inv: any) => ({
+            id: `invite-${inv.id}`,
+            full_name: inv.email.split('@')[0],
+            email: inv.email,
+            is_pending_invite: true,
+            created_at: inv.created_at,
+            strikes: 0,
+            company_members: [
+                {
+                    company: {
+                        name: inv.company?.name || 'Invited'
+                    }
+                }
+            ]
+        }));
+
+    const allUsers = [...(users || []), ...pendingUsers];
+
+    return NextResponse.json({ users: allUsers });
 }
 
 export async function PATCH(request: NextRequest) {
