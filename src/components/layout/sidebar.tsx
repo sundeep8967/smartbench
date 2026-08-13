@@ -83,12 +83,10 @@ export function Sidebar() {
         setAvatarUrl(user?.user_metadata?.avatar_url || "");
     }, [user?.user_metadata?.avatar_url]);
 
-    // Fetch company role to determine if user can see Company Settings
+    // Only the Company Owner, or user with manager role, should see Company Settings
     useEffect(() => {
-        if (!user) return;
-        const isDevAdmin = user.email?.endsWith("@smartbench.com") || user.email?.startsWith("sundeep8967") || isSuperAdmin;
-        if (isDevAdmin) {
-            setCanSeeCompanySettings(true);
+        if (!user) {
+            setCanSeeCompanySettings(false);
             return;
         }
 
@@ -99,13 +97,16 @@ export function Sidebar() {
             .eq("status", "Active")
             .maybeSingle()
             .then(({ data }) => {
-                if (!data) return;
+                if (!data) {
+                    setCanSeeCompanySettings(false);
+                    return;
+                }
                 const roles: string[] = (data as any).roles || [];
-                const isOwner = (data as any).is_owner === true;
-                const isManager = roles.some(r => ["manager", "Manager", "owner", "Owner", "admin", "Admin", "superadmin", "SuperAdmin"].includes(r));
-                setCanSeeCompanySettings(isOwner || isManager || isDevAdmin || Boolean(data));
+                const isOwner = (data as any).is_owner === true || roles.some(r => r.toLowerCase() === "owner");
+                const isManager = roles.some(r => r.toLowerCase() === "manager");
+                setCanSeeCompanySettings(isOwner || isManager);
             });
-    }, [user?.id, user?.email, isSuperAdmin]);
+    }, [user?.id]);
 
     useEffect(() => {
         const handlePhotoUpdated = (e: any) => {
