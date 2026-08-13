@@ -31,7 +31,7 @@ describe('LoginPage', () => {
 
         render(<LoginPage />);
 
-        expect(mockPush).toHaveBeenCalledWith('/dashboard/marketplace');
+        expect(mockPush).toHaveBeenCalledWith('/app/marketplace');
     });
 
     it('should render login functionality if unauthenticated', () => {

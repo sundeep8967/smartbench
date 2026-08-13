@@ -35,7 +35,7 @@ export default function ReactivateAccountPage() {
             });
             
             // Full refresh to clear proxy cache and route correctly
-            window.location.href = "/dashboard";
+            window.location.href = "/app";
         } catch (error: any) {
             toast({
                 title: "Reactivation Failed",

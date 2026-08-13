@@ -104,7 +104,7 @@ export async function POST(request: NextRequest) {
                     message: `${lenderCompany?.name || 'The lending company'} has declined your booking request.`,
                     type: 'warning',
                     read: false,
-                    action_url: '/dashboard/bookings'
+                    action_url: '/app/bookings'
                 });
             }
         } catch (notifErr) {

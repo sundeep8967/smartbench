@@ -13,7 +13,7 @@ import { DeleteProjectButton } from "@/components/projects/delete-project-button
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { TablePagination } from "@/components/ui/table-pagination";
 import type { Project } from "@/types";
-import { bulkDeleteProjectsAction, bulkImportProjectsAction } from "@/app/dashboard/projects/actions";
+import { bulkDeleteProjectsAction, bulkImportProjectsAction } from "@/app/app/projects/actions";
 import { BulkDeleteProjectsDialog } from "@/components/projects/bulk-delete-projects-dialog";
 import Papa from "papaparse";
 
@@ -180,7 +180,7 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
             // The pressEnd will clear the timer, we can safely navigate if selection mode didn't trigger
             setNavigatingId(id);
             startTransition(() => {
-                router.push(`/dashboard/projects/${id}`);
+                router.push(`/app/projects/${id}`);
             });
         }
     };

@@ -10,7 +10,7 @@ export default function Step3Users() {
     const handleFinish = async () => {
         // Onboarding already marked complete in step-1
         // Full page navigation for clean session pickup
-        window.location.href = "/dashboard";
+        window.location.href = "/app";
     };
 
     return (

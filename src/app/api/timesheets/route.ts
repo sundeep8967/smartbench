@@ -140,7 +140,7 @@ export async function PATCH(request: NextRequest) {
                     message: `Your timesheet for ${projectName || 'your recent shift'} has been approved and payment released.`,
                     type: 'success',
                     read: false,
-                    action_url: '/dashboard/time-clock'
+                    action_url: '/app/time-clock'
                 });
             }
         } catch (notifErr) {
@@ -191,7 +191,7 @@ export async function PATCH(request: NextRequest) {
                     message: `Your supervisor has flagged your timesheet for ${projectName || 'a recent shift'} for review.`,
                     type: 'warning',
                     read: false,
-                    action_url: '/dashboard/time-clock'
+                    action_url: '/app/time-clock'
                 });
             }
         } catch (notifErr) {

@@ -4,7 +4,7 @@ import React, { useState, cloneElement, isValidElement } from "react";
 import { Loader2, Mail } from "lucide-react";
 import { useSWRConfig } from "swr";
 import { useToast } from "@/components/ui/use-toast";
-import { resendInviteAction } from "@/app/dashboard/employees/actions";
+import { resendInviteAction } from "@/app/app/employees/actions";
 
 interface ResendInviteButtonProps {
     inviteId: string;

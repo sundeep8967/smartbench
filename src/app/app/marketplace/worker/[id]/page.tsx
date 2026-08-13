@@ -89,7 +89,7 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
             toast({ 
                 title: "Added to cart", 
                 description: `${worker.display_name} has been added to your cart!`,
-                action: <ToastAction altText="Go to cart" onClick={() => router.push('/dashboard/cart')}>Go to cart</ToastAction>
+                action: <ToastAction altText="Go to cart" onClick={() => router.push('/app/cart')}>Go to cart</ToastAction>
             });
 
         } catch (error: any) {
@@ -110,7 +110,7 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
                 setWorker(data.worker);
             } catch (err: any) {
                 toast({ title: "Error", description: err.message, variant: "destructive" });
-                router.push("/dashboard/marketplace");
+                router.push("/app/marketplace");
             } finally {
                 setIsLoading(false);
             }

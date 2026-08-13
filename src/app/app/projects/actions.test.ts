@@ -105,7 +105,7 @@ describe('Projects Server Actions', () => {
             const result = await createProjectAction(mockProjectForm);
 
             expect(result).toEqual(expectedReturn);
-            expect(revalidatePath).toHaveBeenCalledWith('/dashboard/projects');
+            expect(revalidatePath).toHaveBeenCalledWith('/app/projects');
         });
     });
 });

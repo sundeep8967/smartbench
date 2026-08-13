@@ -28,7 +28,7 @@ export default function ImpersonatePage() {
                     redirected.current = true;
                     subscription.unsubscribe();
                     // Hard navigate so SSR picks up the new session cookies
-                    window.location.replace("/dashboard");
+                    window.location.replace("/app");
                 }
             }
         );
@@ -38,7 +38,7 @@ export default function ImpersonatePage() {
             if (session && !redirected.current) {
                 redirected.current = true;
                 subscription.unsubscribe();
-                window.location.replace("/dashboard");
+                window.location.replace("/app");
             }
         });
 

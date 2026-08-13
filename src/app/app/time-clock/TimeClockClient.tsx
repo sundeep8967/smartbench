@@ -575,7 +575,7 @@ export default function TimeClockClient({
                                 <p className="text-text-secondary mb-6 max-w-xs text-sm">
                                     You don&apos;t have a confirmed booking scheduled for today. Check your upcoming bookings.
                                 </p>
-                                <Link href="/dashboard/bookings">
+                                <Link href="/app/bookings">
                                     <Button variant="outline" className="gap-2">
                                         View My Bookings
                                         <ChevronRight size={15} />

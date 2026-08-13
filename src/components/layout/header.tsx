@@ -17,43 +17,43 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuIte
 import useSWR, { mutate } from "swr";
 
 const routeConfig: Record<string, { section: string; page: string }> = {
-  "/dashboard": { section: "Dashboard", page: "Overview" },
-  "/dashboard/marketplace": { section: "Marketplace", page: "Search" },
-  "/dashboard/bookings": { section: "Bookings", page: "Management" },
-  "/dashboard/employees": { section: "Employees", page: "Team" },
-  "/dashboard/time-clock": { section: "Time Clock", page: "Tracker" },
-  "/dashboard/timesheets": { section: "Time Sheets", page: "All Records" },
-  "/dashboard/financials": { section: "Financials", page: "Overview" },
-  "/dashboard/projects": { section: "Projects", page: "Active" },
-  "/dashboard/cart": { section: "Cart", page: "Review" },
-  "/dashboard/checkout": { section: "Checkout", page: "Confirm" },
-  "/dashboard/saved-searches": { section: "System", page: "Saved Searches" },
-  "/dashboard/notifications": { section: "Notifications", page: "Alerts" },
-  "/dashboard/messages": { section: "Messages", page: "Inbox" },
-  "/dashboard/settings": { section: "System", page: "Settings" },
-  "/dashboard/profile": { section: "My Profile", page: "Details" },
-  "/dashboard/admin": { section: "Super Admin", page: "Platform Overview" },
-  "/dashboard/godmode": { section: "God Mode", page: "System" },
+  "/app": { section: "Dashboard", page: "Overview" },
+  "/app/marketplace": { section: "Marketplace", page: "Search" },
+  "/app/bookings": { section: "Bookings", page: "Management" },
+  "/app/employees": { section: "Employees", page: "Team" },
+  "/app/time-clock": { section: "Time Clock", page: "Tracker" },
+  "/app/timesheets": { section: "Time Sheets", page: "All Records" },
+  "/app/financials": { section: "Financials", page: "Overview" },
+  "/app/projects": { section: "Projects", page: "Active" },
+  "/app/cart": { section: "Cart", page: "Review" },
+  "/app/checkout": { section: "Checkout", page: "Confirm" },
+  "/app/saved-searches": { section: "System", page: "Saved Searches" },
+  "/app/notifications": { section: "Notifications", page: "Alerts" },
+  "/app/messages": { section: "Messages", page: "Inbox" },
+  "/app/settings": { section: "System", page: "Settings" },
+  "/app/profile": { section: "My Profile", page: "Details" },
+  "/app/admin": { section: "Super Admin", page: "Platform Overview" },
+  "/app/godmode": { section: "God Mode", page: "System" },
 };
 
 export function Header() {
   const pathname = usePathname() || "";
   let config = routeConfig[pathname] || { section: "Dashboard", page: "Overview" };
 
-  if (pathname.match(/^\/dashboard\/projects\/[a-zA-Z0-9-]+$/)) {
+  if (pathname.match(/^\/app\/projects\/[a-zA-Z0-9-]+$/)) {
     config = { section: "Projects", page: "View" };
   }
 
-  if (pathname.match(/^\/dashboard\/employee\/[a-zA-Z0-9-]+$/)) {
+  if (pathname.match(/^\/app\/employee\/[a-zA-Z0-9-]+$/)) {
     config = { section: "Employees", page: "Profile" };
   }
 
-  if (pathname.match(/^\/dashboard\/marketplace\/worker\/[a-zA-Z0-9-]+$/)) {
+  if (pathname.match(/^\/app\/marketplace\/worker\/[a-zA-Z0-9-]+$/)) {
     config = { section: "Marketplace", page: "Worker Profile" };
   }
 
   const isMarketplace = pathname.includes("/marketplace");
-  const workerMatch = pathname.match(/^\/dashboard\/marketplace\/worker\/([a-zA-Z0-9-]+)$/);
+  const workerMatch = pathname.match(/^\/app\/marketplace\/worker\/([a-zA-Z0-9-]+)$/);
   const workerId = workerMatch ? workerMatch[1] : null;
   const { data: workerData } = useSWR(
       workerId ? `/api/marketplace/workers/${workerId}` : null,
@@ -61,7 +61,7 @@ export function Header() {
   );
   const workerName = workerData?.worker?.display_name || "Profile";
   
-  const projectMatch = pathname.match(/^\/dashboard\/projects\/([a-zA-Z0-9-]+)$/);
+  const projectMatch = pathname.match(/^\/app\/projects\/([a-zA-Z0-9-]+)$/);
   const projectId = projectMatch ? projectMatch[1] : null;
   const { data: projectData } = useSWR(
     projectId ? `project-${projectId}` : null,
@@ -74,7 +74,7 @@ export function Header() {
   );
 
   const isEmployees = pathname.includes("/employees");
-  const isEmployeeProfile = !!pathname.match(/^\/dashboard\/employee\/[a-zA-Z0-9-]+$/);
+  const isEmployeeProfile = !!pathname.match(/^\/app\/employee\/[a-zA-Z0-9-]+$/);
   
   const { cartCount } = useCart();
   const { toggle } = useSidebar();
@@ -125,19 +125,19 @@ export function Header() {
                     {config.section}
                 </span>
               </span>
-              {pathname.match(/^\/dashboard\/projects\/[a-zA-Z0-9-]+$/) && (
+              {pathname.match(/^\/app\/projects\/[a-zA-Z0-9-]+$/) && (
                 <>
                   <ChevronRight className="h-4 w-4 mx-1 text-text-tertiary shrink-0" />
                   <span className="text-text-tertiary font-medium truncate">Details</span>
                 </>
               )}
-              {pathname.match(/^\/dashboard\/employee\/[a-zA-Z0-9-]+$/) && (
+              {pathname.match(/^\/app\/employee\/[a-zA-Z0-9-]+$/) && (
                 <>
                   <ChevronRight className="h-4 w-4 mx-1 text-text-tertiary shrink-0" />
                   <span className="text-text-tertiary font-medium truncate">Profile</span>
                 </>
               )}
-              {pathname.match(/^\/dashboard\/marketplace\/worker\/[a-zA-Z0-9-]+$/) && (
+              {pathname.match(/^\/app\/marketplace\/worker\/[a-zA-Z0-9-]+$/) && (
                 <>
                   <ChevronRight className="h-4 w-4 mx-1 text-text-tertiary shrink-0" />
                   <span className="text-text-tertiary font-medium truncate block">{workerName}</span>
@@ -151,7 +151,7 @@ export function Header() {
       {/* Actions */}
       <div className="flex items-center space-x-2 sm:space-x-3" id="header-actions-portal">
         {/* Quick Actions Dropdown */}
-        {pathname === "/dashboard" && (
+        {pathname === "/app" && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" size="sm" className="flex items-center h-9 px-3 gap-1.5 font-medium text-xs sm:text-sm">
@@ -161,19 +161,19 @@ export function Header() {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48 bg-white border border-card-border rounded-lg shadow-lg py-1">
               <DropdownMenuItem asChild>
-                <Link href="/dashboard/employees" className="flex items-center w-full px-3 py-2 text-xs sm:text-sm text-text-secondary hover:bg-gray-100 transition-colors cursor-pointer">
+                <Link href="/app/employees" className="flex items-center w-full px-3 py-2 text-xs sm:text-sm text-text-secondary hover:bg-gray-100 transition-colors cursor-pointer">
                   <Search size={14} className="mr-2 text-text-secondary" />
                   <span>Search Employees</span>
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
-                <Link href="/dashboard/projects?action=create" className="flex items-center w-full px-3 py-2 text-xs sm:text-sm text-text-secondary hover:bg-gray-100 transition-colors cursor-pointer">
+                <Link href="/app/projects?action=create" className="flex items-center w-full px-3 py-2 text-xs sm:text-sm text-text-secondary hover:bg-gray-100 transition-colors cursor-pointer">
                   <Plus size={14} className="mr-2 text-text-secondary" />
                   <span>Create Project</span>
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
-                <Link href="/dashboard/employees?action=add" className="flex items-center w-full px-3 py-2 text-xs sm:text-sm text-text-secondary hover:bg-gray-100 transition-colors cursor-pointer">
+                <Link href="/app/employees?action=add" className="flex items-center w-full px-3 py-2 text-xs sm:text-sm text-text-secondary hover:bg-gray-100 transition-colors cursor-pointer">
                   <UserPlus size={14} className="mr-2 text-text-secondary" />
                   <span>Add Employee</span>
                 </Link>
@@ -184,7 +184,7 @@ export function Header() {
 
         {isMarketplace ? (
           <>
-            <Link href="/dashboard/cart">
+            <Link href="/app/cart">
               <Button size="sm" className="flex items-center shadow-sm relative h-9 px-3 sm:px-4">
                 <ShoppingCart size={16} className="sm:mr-2" />
                 <span className="hidden sm:inline">Cart</span>
@@ -246,7 +246,7 @@ export function Header() {
               }
             />
           </>
-        ) : pathname === "/dashboard/projects" ? (
+        ) : pathname === "/app/projects" ? (
           <div className="flex items-center space-x-2">
             <Button variant="outline" size="sm" className="hidden md:flex items-center h-9 px-3" onClick={() => {
                 if (typeof window !== 'undefined') {
@@ -279,7 +279,7 @@ export function Header() {
               <Download size={16} className="mr-2" />
               Export Report
             </Button>
-            <Link href="/dashboard/marketplace">
+            <Link href="/app/marketplace">
               <Button size="sm" className="flex items-center shadow-sm h-9 px-3 sm:px-4">
                 <Plus size={16} className="sm:mr-2" />
                 <span className="hidden sm:inline">New Booking</span>
@@ -307,8 +307,8 @@ export function Header() {
             <Download size={16} className="mr-2" />
             Export Data
           </Button>
-        ) : pathname === "/dashboard/cart" ? (
-          <Link href="/dashboard/marketplace">
+        ) : pathname === "/app/cart" ? (
+          <Link href="/app/marketplace">
             <Button variant="outline" size="sm" className="flex items-center h-9 px-3">
               <ArrowRight className="rotate-180 h-4 w-4 mr-2" />
               Continue Shopping

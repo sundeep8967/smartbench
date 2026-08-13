@@ -129,7 +129,7 @@ export async function GET(req: NextRequest) {
                                     <tr><td style="padding:10px 16px;color:#64748b;">Weekly Amount</td><td style="padding:10px 16px;font-weight:bold;font-size:16px;color:#1e3a5f;">$${(weeklyAmountCents / 100).toFixed(2)}</td></tr>
                                 </table>
                                 <p style="color:#64748b;font-size:13px;">Payment is automatically processed via your saved payment method on file.</p>
-                                <a href="${process.env.NEXT_PUBLIC_SITE_URL || 'https://smartbench.app'}/dashboard/financials" style="background:#1e3a5f;color:white;padding:12px 28px;text-decoration:none;border-radius:6px;font-weight:bold;display:inline-block;margin-top:12px;">View Financials</a>
+                                <a href="${process.env.NEXT_PUBLIC_SITE_URL || 'https://smartbench.app'}/app/financials" style="background:#1e3a5f;color:white;padding:12px 28px;text-decoration:none;border-radius:6px;font-weight:bold;display:inline-block;margin-top:12px;">View Financials</a>
                             </div>
                         </div>
                     `,

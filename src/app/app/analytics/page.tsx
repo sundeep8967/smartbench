@@ -362,7 +362,7 @@ export default function AnalyticsPage() {
                     <Card noPadding className="shadow-sm border-card-border">
                         <div className="p-5 border-b border-card-border flex items-center justify-between">
                             <h3 className="font-semibold text-gray-900">Recent Bookings</h3>
-                            <Link href="/dashboard/bookings" className="text-sm text-primary hover:text-primary font-medium">View All →</Link>
+                            <Link href="/app/bookings" className="text-sm text-primary hover:text-primary font-medium">View All →</Link>
                         </div>
                         <div className="overflow-x-auto">
                             <table className="w-full text-sm text-left">
@@ -463,9 +463,9 @@ export default function AnalyticsPage() {
                         <h3 className="font-bold text-gray-900 mb-3 text-sm">Quick Actions</h3>
                         <div className="space-y-2">
                             {[
-                                { href: '/dashboard/marketplace', label: 'Search Workers', color: 'bg-primary hover:bg-primary/90 text-primary-foreground' },
-                                { href: '/dashboard/timesheets', label: 'Review Timesheets', color: 'bg-orange-600 hover:bg-orange-700 text-white' },
-                                { href: '/dashboard/financials', label: 'View Financials', color: 'bg-gray-100 hover:bg-gray-200 text-gray-800' },
+                                { href: '/app/marketplace', label: 'Search Workers', color: 'bg-primary hover:bg-primary/90 text-primary-foreground' },
+                                { href: '/app/timesheets', label: 'Review Timesheets', color: 'bg-orange-600 hover:bg-orange-700 text-white' },
+                                { href: '/app/financials', label: 'View Financials', color: 'bg-gray-100 hover:bg-gray-200 text-gray-800' },
                             ].map(a => (
                                 <Link key={a.href} href={a.href}>
                                     <Button className={`w-full justify-start h-9 text-sm font-medium ${a.color} mb-1`}>

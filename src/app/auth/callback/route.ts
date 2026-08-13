@@ -6,7 +6,7 @@ export async function GET(request: Request) {
     const requestUrl = new URL(request.url);
     const code = requestUrl.searchParams.get("code");
     // The proxy handles routing (onboarding vs dashboard) based on is_onboarded
-    const next = requestUrl.searchParams.get("next") ?? "/dashboard";
+    const next = requestUrl.searchParams.get("next") ?? "/app";
 
     if (code) {
         const cookieStore = await cookies();

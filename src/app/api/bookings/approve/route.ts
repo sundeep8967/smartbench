@@ -104,7 +104,7 @@ export async function POST(request: NextRequest) {
                     message: `${lenderCompany?.name || 'The lending company'} has approved your booking request.`,
                     type: 'success',
                     read: false,
-                    action_url: '/dashboard/bookings'
+                    action_url: '/app/bookings'
                 });
             }
         } catch (notifErr) {

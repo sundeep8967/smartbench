@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { CalendarDays } from "lucide-react";
-import WorkerAvailabilityCalendar from "@/app/dashboard/settings/worker-availability-calendar";
+import WorkerAvailabilityCalendar from "@/app/app/settings/worker-availability-calendar";
 
 interface ManageAvailabilityDialogProps {
     employeeId: string;

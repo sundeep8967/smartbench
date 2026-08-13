@@ -363,8 +363,8 @@ function CheckoutContent() {
                     Your booking is now <strong>Pending</strong> while the Lending Company reviews and approves your credentials. You will be notified once they confirm.
                 </p>
                 <div className="pt-8 flex gap-4 justify-center">
-                    <Button variant="outline" onClick={() => router.push('/dashboard/marketplace')}>Browse More Employees</Button>
-                    <Button  onClick={() => router.push('/dashboard/bookings')}>View My Bookings</Button>
+                    <Button variant="outline" onClick={() => router.push('/app/marketplace')}>Browse More Employees</Button>
+                    <Button  onClick={() => router.push('/app/bookings')}>View My Bookings</Button>
                 </div>
             </div>
         );
@@ -377,7 +377,7 @@ function CheckoutContent() {
             <div className="w-full text-center pt-12 space-y-dynamic">
                 <AlertCircle className="h-12 w-12 text-yellow-500 mx-auto" />
                 <h2 className="text-xl font-bold">Your cart is empty</h2>
-                <Button variant="outline" onClick={() => router.push('/dashboard/marketplace')}>Return to Marketplace</Button>
+                <Button variant="outline" onClick={() => router.push('/app/marketplace')}>Return to Marketplace</Button>
             </div>
         );
     }
@@ -444,7 +444,7 @@ function CheckoutContent() {
                                         <div className="p-3 bg-yellow-50 border border-yellow-200 rounded-md text-sm text-yellow-800 flex flex-col space-y-2">
                                             <p className="font-medium flex items-center"><AlertCircle className="w-4 h-4 mr-2" />No projects available</p>
                                             <p className="text-xs">You must create a project before you can book employees.</p>
-                                            <Button variant="outline" size="sm" className="w-full mt-2" onClick={() => router.push('/dashboard/projects')}>
+                                            <Button variant="outline" size="sm" className="w-full mt-2" onClick={() => router.push('/app/projects')}>
                                                 Create a Project
                                             </Button>
                                         </div>
