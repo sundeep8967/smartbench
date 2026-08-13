@@ -127,7 +127,7 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
     const blockedCount = blockedDates.size;
 
     return (
-        <Card className="shadow-sm border-card-border">
+        <Card className="shadow-sm border-card-border max-w-3xl">
             <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4">
                 <div className="flex items-center justify-between">
                     <CardTitle className="text-base font-bold text-gray-900 flex items-center">
@@ -136,13 +136,13 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
                     </CardTitle>
                     <div className="flex gap-2">
                         {blockedCount > 0 && (
-                            <Button variant="outline" size="sm" onClick={handleClear} disabled={saving} className="text-xs h-8">
+                            <Button variant="outline" size="sm" onClick={handleClear} disabled={saving} className="text-xs h-8 cursor-pointer">
                                 <X size={13} className="mr-1" /> Clear All
                             </Button>
                         )}
-                        <Button size="sm" className=" h-8 px-4" onClick={handleSave} disabled={saving}>
+                        <Button size="sm" className="h-8 px-4 cursor-pointer" onClick={handleSave} disabled={saving}>
                             {saving ? <Loader2 size={13} className="animate-spin mr-1" /> : <Save size={13} className="mr-1" />}
-                            Save
+                            Save Availability
                         </Button>
                     </div>
                 </div>
@@ -153,40 +153,40 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
                 ) : (
                     <>
                         {/* Date Range */}
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div className="space-y-1.5">
-                                <Label className="text-xs text-text-secondary font-medium">Available From</Label>
+                                <Label className="text-xs text-gray-700 font-semibold">Available From</Label>
                                 <Input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="h-9 text-sm" />
                             </div>
                             <div className="space-y-1.5">
-                                <Label className="text-xs text-text-secondary font-medium">Available Until (optional)</Label>
+                                <Label className="text-xs text-gray-700 font-semibold">Available Until (optional)</Label>
                                 <Input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} min={startDate} className="h-9 text-sm" />
                             </div>
                         </div>
 
-                        {/* Calendar Navigation */}
-                        <div>
-                            <div className="flex items-center justify-between mb-3">
-                                <button onClick={prevMonth} className="p-1.5 rounded-md hover:bg-gray-100 transition-colors">
-                                    <ChevronLeft size={16} className="text-text-tertiary" />
+                        {/* Calendar Navigation & Grid */}
+                        <div className="bg-gray-50/50 p-4 rounded-xl border border-gray-200">
+                            <div className="flex items-center justify-between mb-4">
+                                <button onClick={prevMonth} className="p-2 rounded-lg hover:bg-gray-200/70 transition-colors cursor-pointer" title="Previous Month">
+                                    <ChevronLeft size={18} className="text-gray-700" />
                                 </button>
-                                <h3 className="font-bold text-gray-900 text-sm">{MONTHS[month - 1]} {year}</h3>
-                                <button onClick={nextMonth} className="p-1.5 rounded-md hover:bg-gray-100 transition-colors">
-                                    <ChevronRight size={16} className="text-text-tertiary" />
+                                <h3 className="font-bold text-gray-900 text-base">{MONTHS[month - 1]} {year}</h3>
+                                <button onClick={nextMonth} className="p-2 rounded-lg hover:bg-gray-200/70 transition-colors cursor-pointer" title="Next Month">
+                                    <ChevronRight size={18} className="text-gray-700" />
                                 </button>
                             </div>
 
                             {/* Day-of-week headers */}
-                            <div className="grid grid-cols-7 gap-1 mb-1">
+                            <div className="grid grid-cols-7 gap-1.5 mb-2">
                                 {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(d => (
-                                    <div key={d} className="text-center text-[10px] font-bold text-text-tertiary py-1">{d}</div>
+                                    <div key={d} className="text-center text-xs font-bold text-gray-600 py-1">{d}</div>
                                 ))}
                             </div>
 
                             {/* Calendar Grid */}
-                            <div className="grid grid-cols-7 gap-1">
+                            <div className="grid grid-cols-7 gap-1.5">
                                 {days.map((date, i) => {
-                                    if (!date) return <div key={`empty-${i}`} />;
+                                    if (!date) return <div key={`empty-${i}`} className="h-10 sm:h-12" />;
                                     const status = getDayStatus(date);
                                     const isPast = date < new Date(today.toDateString());
                                     const isToday = date.toDateString() === today.toDateString();
@@ -196,16 +196,17 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
                                             key={date.toISOString()}
                                             onClick={() => !isPast && handleDayClick(date)}
                                             disabled={isPast}
-                                            title={status === "blocked" ? "Blocked — click to unblock" : status === "available" ? "Available — click to block" : ""}
+                                            type="button"
+                                            title={status === "blocked" ? "Blocked — click to unblock" : status === "available" ? "Available — click to block" : "Click to block/unblock"}
                                             className={`
-                                                relative aspect-square flex items-center justify-center rounded-lg text-xs font-semibold transition-all
-                                                ${isPast ? "opacity-30 cursor-not-allowed text-text-tertiary" : "cursor-pointer hover:scale-105"}
-                                                ${isToday ? "ring-2 ring-primary" : ""}
+                                                h-10 sm:h-12 w-full flex items-center justify-center rounded-lg text-sm font-bold transition-all border
+                                                ${isPast ? "bg-gray-100/50 text-gray-400 border-gray-100 cursor-not-allowed" : "cursor-pointer hover:shadow-sm active:scale-95"}
+                                                ${isToday ? "ring-2 ring-primary ring-offset-1" : ""}
                                                 ${status === "blocked"
-                                                    ? "bg-red-100 text-red-700 hover:bg-red-200"
+                                                    ? "bg-red-100 text-red-800 border-red-300 hover:bg-red-200 font-extrabold line-through decoration-red-500"
                                                     : status === "available"
-                                                        ? "bg-green-50 text-green-700 hover:bg-green-100"
-                                                        : "bg-gray-50 text-text-secondary hover:bg-gray-100"
+                                                        ? "bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100 font-extrabold"
+                                                        : "bg-white text-gray-800 border-gray-200 hover:bg-gray-100"
                                                 }
                                             `}
                                         >
@@ -217,20 +218,22 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
                         </div>
 
                         {/* Legend + Stats */}
-                        <div className="flex items-center justify-between pt-2 border-t border-gray-100">
-                            <div className="flex items-center gap-4 text-xs text-text-secondary">
-                                <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-green-50 border border-green-200" /> Available</span>
-                                <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-red-100 border border-red-200" /> Blocked</span>
-                                <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-gray-50 border border-card-border" /> Outside range</span>
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-100">
+                            <div className="flex items-center gap-4 text-xs font-medium text-gray-700">
+                                <span className="flex items-center gap-1.5"><span className="w-3.5 h-3.5 rounded bg-emerald-50 border border-emerald-300" /> Available</span>
+                                <span className="flex items-center gap-1.5"><span className="w-3.5 h-3.5 rounded bg-red-100 border border-red-300" /> Blocked</span>
+                                <span className="flex items-center gap-1.5"><span className="w-3.5 h-3.5 rounded bg-white border border-gray-200" /> Outside range</span>
                             </div>
                             {blockedCount > 0 && (
-                                <span className="text-xs font-medium text-orange-600">{blockedCount} day{blockedCount > 1 ? "s" : ""} blocked</span>
+                                <span className="text-xs font-bold text-red-600 bg-red-50 px-2 py-0.5 rounded-full border border-red-200">
+                                    {blockedCount} day{blockedCount > 1 ? "s" : ""} blocked
+                                </span>
                             )}
                         </div>
 
                         {/* Recall Notice */}
-                        <div className="space-y-1.5">
-                            <Label className="text-xs text-text-secondary font-medium">Recall Notice (days needed to withdraw)</Label>
+                        <div className="space-y-1.5 pt-2">
+                            <Label className="text-xs text-gray-700 font-semibold">Recall Notice (days needed to withdraw)</Label>
                             <Input
                                 type="number"
                                 min={1}
@@ -239,7 +242,7 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
                                 onChange={e => setRecallDays(Number(e.target.value))}
                                 className="h-9 text-sm w-32"
                             />
-                            <p className="text-xs text-text-tertiary">Worker requires {recallDays} day{recallDays > 1 ? "s" : ""} notice to cancel availability.</p>
+                            <p className="text-xs text-gray-500">Worker requires {recallDays} day{recallDays > 1 ? "s" : ""} notice to cancel availability.</p>
                         </div>
                     </>
                 )}
