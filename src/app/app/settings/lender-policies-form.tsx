@@ -86,48 +86,49 @@ export function LenderPoliciesForm({ initialData, companyId }: LenderPoliciesFor
 
     return (
         <form onSubmit={handleSave} className="space-y-6">
-            {/* Minimum Shift Length Policy */}
+            {/* Shift & Recall Policies */}
             <Card className="shadow-sm border-card-border">
-                <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4">
-                    <CardTitle className="text-base font-bold text-gray-900">Minimum Shift Length</CardTitle>
-                    <CardDescription>The minimum number of hours required for each booked shift.</CardDescription>
+                <CardHeader className="border-b border-card-border bg-gray-50/50 pb-3">
+                    <CardTitle className="text-base font-bold text-gray-900">Shift & Recall Policies</CardTitle>
+                    <CardDescription>Configure minimum shift durations and long-term worker recall notice rules.</CardDescription>
                 </CardHeader>
-                <CardContent className="p-6">
-                    <div className="space-y-2 max-w-xs">
-                        <Label>Minimum Shift Length (Hours)</Label>
-                        <Select
-                            value={formData.minimum_shift_length_hours?.toString() || "8"}
-                            onValueChange={v => handleChange('minimum_shift_length_hours', parseInt(v) || 8)}
-                        >
-                            <SelectTrigger className="bg-white"><SelectValue /></SelectTrigger>
-                            <SelectContent>
-                                {[2, 3, 4, 5, 6, 7, 8].map(h => (
-                                    <SelectItem key={h} value={h.toString()}>{h} Hours</SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                    </div>
-                </CardContent>
-            </Card>
+                <CardContent className="p-5">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="space-y-2">
+                            <Label className="text-sm font-semibold text-gray-900">Minimum Shift Length</Label>
+                            <p className="text-xs text-text-secondary">The minimum hours required for each booked shift.</p>
+                            <Select
+                                value={formData.minimum_shift_length_hours?.toString() || "8"}
+                                onValueChange={v => handleChange('minimum_shift_length_hours', parseInt(v) || 8)}
+                            >
+                                <SelectTrigger className="bg-white h-9 text-sm w-full"><SelectValue /></SelectTrigger>
+                                <SelectContent>
+                                    {[2, 3, 4, 5, 6, 7, 8].map(h => (
+                                        <SelectItem key={h} value={h.toString()}>{h} Hours</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
 
-            {/* Long-Term Recall Notice */}
-            <Card className="shadow-sm border-primary/20 bg-blue-50/30">
-                <CardHeader className="border-b border-primary/20 bg-blue-50/50 pb-4">
-                    <CardTitle className="text-base font-bold text-primary">Long-Term Recall Policy</CardTitle>
-                    <CardDescription>How many days notice you must give a borrower before recalling a long-term worker.</CardDescription>
-                </CardHeader>
-                <CardContent className="p-6">
-                    <div className="flex items-center gap-4 max-w-xs">
-                        <Label className="shrink-0">Recall Notice (days)</Label>
-                        <Input
-                            type="number"
-                            min={1}
-                            max={30}
-                            value={formData.long_term_recall_notice_days}
-                            onChange={e => handleChange('long_term_recall_notice_days', parseInt(e.target.value) || 3)}
-                            className="w-24"
-                        />
-                        <p className="text-xs text-text-secondary">Default: 3 days</p>
+                        <div className="space-y-2">
+                            <div className="flex items-center justify-between">
+                                <Label className="text-sm font-semibold text-gray-900">Long-Term Recall Notice</Label>
+                                <span className="text-xs text-text-secondary">Default: 3 days</span>
+                            </div>
+                            <p className="text-xs text-text-secondary">Days of notice needed before recalling a long-term worker.</p>
+                            <div className="relative flex items-center">
+                                <Input
+                                    type="number"
+                                    min={1}
+                                    max={30}
+                                    value={formData.long_term_recall_notice_days}
+                                    onChange={e => handleChange('long_term_recall_notice_days', parseInt(e.target.value) || 3)}
+                                    className="h-9 text-sm w-full pr-14 bg-white"
+                                    placeholder="3"
+                                />
+                                <span className="absolute right-3 text-xs text-text-tertiary pointer-events-none">days</span>
+                            </div>
+                        </div>
                     </div>
                 </CardContent>
             </Card>
