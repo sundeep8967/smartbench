@@ -108,7 +108,7 @@ export default function EmployeeProfilePage() {
                 description: "Profile saved successfully!",
                 variant: "success"
             });
-            router.push("/dashboard");
+            router.push("/app");
         } catch (error) {
             console.error(error);
             toast({

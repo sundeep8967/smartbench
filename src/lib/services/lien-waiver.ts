@@ -195,7 +195,7 @@ async function sendLienWaiverEmail(
     </div>
     <p style="font-size: 12px; color: #64748b;">The lien waiver is attached to this email as an HTML file. Please retain it for your financial and legal records.</p>
     <div style="text-align: center; margin: 24px 0;">
-      <a href="${siteUrl}/dashboard/financials" style="background: #1e3a5f; color: white; padding: 12px 28px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 14px; display: inline-block;">View Financials →</a>
+      <a href="${siteUrl}/app/financials" style="background: #1e3a5f; color: white; padding: 12px 28px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 14px; display: inline-block;">View Financials →</a>
     </div>
     <hr style="border: 1px solid #e2e8f0; margin: 24px 0;" />
     <p style="color: #94a3b8; font-size: 11px; text-align: center; margin: 0;">

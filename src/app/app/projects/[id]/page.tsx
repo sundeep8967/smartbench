@@ -54,7 +54,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
         return (
             <div className="w-full space-y-dynamic">
                 <Button variant="ghost" size="sm" asChild className="-ml-2 mb-4">
-                    <Link href="/dashboard/projects"><ArrowLeft className="mr-2 h-4 w-4" /> Back to Projects</Link>
+                    <Link href="/app/projects"><ArrowLeft className="mr-2 h-4 w-4" /> Back to Projects</Link>
                 </Button>
                 <div className="p-8 text-center bg-gray-50 rounded-lg border border-dashed">
                     Project not found or you do not have permission to view it.
@@ -69,7 +69,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
             <div className="flex items-center gap-4">
                 <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">{project.name}</h1>
                 <Button variant="ghost" size="sm" asChild className="group transition-all duration-300 h-8 px-2 hover:text-gray-900">
-                    <Link href="/dashboard/projects">
+                    <Link href="/app/projects">
                         <ArrowLeft className="mr-1.5 h-4 w-4 transition-transform duration-300 group-hover:-translate-x-1" />
                         Back
                     </Link>

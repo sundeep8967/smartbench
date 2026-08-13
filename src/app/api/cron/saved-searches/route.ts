@@ -112,7 +112,7 @@ export async function GET(request: NextRequest) {
                                 message: `${matchedWorkers.length} new worker(s) match your saved search "${search.name}".`,
                                 type: 'info',
                                 read: false,
-                                action_url: '/dashboard/marketplace'
+                                action_url: '/app/marketplace'
                             });
                         }
                     }

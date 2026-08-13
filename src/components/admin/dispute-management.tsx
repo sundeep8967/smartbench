@@ -68,7 +68,7 @@ export function DisputeManagement() {
                                     <span className="font-medium text-gray-900">{d.borrowerCompanyName}</span>
                                 </td>
                                 <td className="px-6 py-4 text-right">
-                                    <Link href={`/dashboard/admin/disputes/${d.timeEntryId}`}>
+                                    <Link href={`/app/admin/disputes/${d.timeEntryId}`}>
                                         <Button variant="outline" size="sm" className="bg-white hover:bg-red-50 hover:text-red-700 hover:border-red-200 transition-colors text-xs font-semibold h-8">
                                             <Scale className="h-3.5 w-3.5 mr-1.5" />
                                             Evidence View

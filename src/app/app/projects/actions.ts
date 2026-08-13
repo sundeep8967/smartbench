@@ -60,7 +60,7 @@ export async function createProjectAction(formData: any) {
 
     if (error) throw new Error(error.message);
 
-    revalidatePath("/dashboard/projects");
+    revalidatePath("/app/projects");
     return data;
 }
 
@@ -94,7 +94,7 @@ export async function deleteProjectAction(projectId: string) {
 
     if (error) throw new Error(error.message);
 
-    revalidatePath("/dashboard/projects");
+    revalidatePath("/app/projects");
     return { success: true };
 }
 
@@ -155,8 +155,8 @@ export async function updateProjectAction(projectId: string, formData: any) {
 
     if (error) throw new Error(error.message);
 
-    revalidatePath(`/dashboard/projects/${projectId}`);
-    revalidatePath("/dashboard/projects");
+    revalidatePath(`/app/projects/${projectId}`);
+    revalidatePath("/app/projects");
     return data;
 }
 
@@ -189,7 +189,7 @@ export async function bulkDeleteProjectsAction(projectIds: string[]) {
 
     if (error) throw new Error(error.message);
 
-    revalidatePath("/dashboard/projects");
+    revalidatePath("/app/projects");
     return { success: true };
 }
 
@@ -227,6 +227,6 @@ export async function bulkImportProjectsAction(projectsData: any[]) {
 
     if (error) throw new Error(error.message);
 
-    revalidatePath("/dashboard/projects");
+    revalidatePath("/app/projects");
     return data;
 }

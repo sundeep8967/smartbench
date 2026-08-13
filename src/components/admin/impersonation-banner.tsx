@@ -44,7 +44,7 @@ export function ImpersonationBanner() {
 
             // 3. Redirect back to login (or admin dashboard if they were to re-auth)
             // Forced reload to clear all states
-            window.location.href = "/login?redirect=/dashboard/admin";
+            window.location.href = "/login?redirect=/app/admin";
         } catch (e) {
             console.error(e);
             setIsExiting(false);

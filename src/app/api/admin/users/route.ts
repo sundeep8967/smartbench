@@ -36,6 +36,7 @@ export async function GET(request: NextRequest) {
         .select(`
             *,
             company_members (
+                roles,
                 company:companies(name)
             )
         `)

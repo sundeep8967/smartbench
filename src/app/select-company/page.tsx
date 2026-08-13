@@ -48,7 +48,7 @@ export default function SelectCompanyPage() {
                     // If only 1 company, auto-redirect (failsafe)
                     if (formattedCompanies.length === 1) {
                         // In a real app we might set a cookie here
-                        router.push('/dashboard');
+                        router.push('/app');
                     }
                 }
             } catch (err) {
@@ -68,7 +68,7 @@ export default function SelectCompanyPage() {
         // In the future, we might call an API to set the active session company.
 
         // For MVP: effectively just "enter"
-        router.push('/dashboard');
+        router.push('/app');
     };
 
     if (loading) {

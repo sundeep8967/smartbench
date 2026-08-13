@@ -50,7 +50,7 @@ export async function updateWorkerProfileAction(formData: {
         if (userError) throw new Error(userError.message);
     }
 
-    revalidatePath("/dashboard/settings");
+    revalidatePath("/app/settings");
     return { success: true };
 }
 
@@ -87,6 +87,6 @@ export async function updateCompanyProfileAction(companyId: string, data: {
 
     if (error) throw new Error(error.message);
 
-    revalidatePath("/dashboard/settings");
+    revalidatePath("/app/settings");
     return { success: true };
 }

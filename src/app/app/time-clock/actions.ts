@@ -224,7 +224,7 @@ export async function timeClockAction(
     }
 
     // This is the magic: Tell Next.js to instantly re-render the server component for this route
-    revalidatePath("/dashboard/time-clock");
+    revalidatePath("/app/time-clock");
 
     return result;
 }
@@ -283,7 +283,7 @@ export async function manualTimeEntryAction(
 
     if (error) throw new Error(error.message);
 
-    revalidatePath("/dashboard/time-clock");
+    revalidatePath("/app/time-clock");
 }
 
 // ─── Booking-Aware Timesheet Edit ────────────────────────────────────────────
@@ -346,7 +346,7 @@ export async function editTimeEntryFieldAction(
         .eq('user_id', user.id);
 
     if (error) throw new Error(error.message);
-    revalidatePath("/dashboard/time-clock");
+    revalidatePath("/app/time-clock");
 }
 
 /**
@@ -438,5 +438,5 @@ export async function submitManualTimesheetForBookingAction(params: {
         });
 
     if (error) throw new Error(error.message);
-    revalidatePath("/dashboard/time-clock");
+    revalidatePath("/app/time-clock");
 }

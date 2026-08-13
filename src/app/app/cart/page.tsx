@@ -96,7 +96,7 @@ export default function CartPage() {
     const handleCheckout = () => {
         // Navigate to the checkout page where the user can confirm details and pay
         // We do not call the API here directly anymore, we let the CheckoutPage handle the final booking
-        router.push("/dashboard/checkout");
+        router.push("/app/checkout");
     };
 
     if (loading || statusLoading) return <div className="p-8 flex justify-center"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div>;
@@ -122,7 +122,7 @@ export default function CartPage() {
                     <h3 className="text-lg font-medium text-gray-900">Your cart is empty</h3>
                     <p className="text-text-secondary mb-6 max-w-sm mx-auto">Looks like you haven't added any employees to your team yet.</p>
                     <Button className="mx-auto flex items-center w-fit" asChild>
-                        <Link href="/dashboard/marketplace"><ShoppingCart className="h-4 w-4 mr-2" />Browse Marketplace</Link>
+                        <Link href="/app/marketplace"><ShoppingCart className="h-4 w-4 mr-2" />Browse Marketplace</Link>
                     </Button>
                 </div>
             ) : (

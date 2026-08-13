@@ -15,7 +15,7 @@ export default function LoginPage() {
     // Redirect authenticated users to dashboard
     useEffect(() => {
         if (user && !loading) {
-            router.push("/dashboard/marketplace");
+            router.push("/app/marketplace");
         }
     }, [user, loading, router]);
 

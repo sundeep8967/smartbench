@@ -36,26 +36,26 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 const mainNav = [
-    { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-    { name: "Projects", href: "/dashboard/projects", icon: Briefcase },
-    { name: "Marketplace", href: "/dashboard/marketplace", icon: Store },
-    { name: "Employees", href: "/dashboard/employees", icon: Users },
-    { name: "Bookings", href: "/dashboard/bookings", icon: Calendar },
-    { name: "Time Clock", href: "/dashboard/time-clock", icon: Clock },
-    { name: "Time Sheets", href: "/dashboard/timesheets", icon: ShieldCheck },
-    { name: "Financials", href: "/dashboard/financials", icon: DollarSign },
-    { name: "Analytics", href: "/dashboard/analytics", icon: BarChart3 },
-    { name: "Messages", href: "/dashboard/messages", icon: MessageSquare },
-    { name: "Notifications", href: "/dashboard/notifications", icon: Bell },
-    { name: "Super Admin", href: "/dashboard/admin", icon: ShieldAlert },
-    { name: "God Mode", href: "/dashboard/godmode", icon: ShieldAlert },
+    { name: "Dashboard", href: "/app", icon: LayoutDashboard },
+    { name: "Projects", href: "/app/projects", icon: Briefcase },
+    { name: "Marketplace", href: "/app/marketplace", icon: Store },
+    { name: "Employees", href: "/app/employees", icon: Users },
+    { name: "Bookings", href: "/app/bookings", icon: Calendar },
+    { name: "Time Clock", href: "/app/time-clock", icon: Clock },
+    { name: "Time Sheets", href: "/app/timesheets", icon: ShieldCheck },
+    { name: "Financials", href: "/app/financials", icon: DollarSign },
+    { name: "Analytics", href: "/app/analytics", icon: BarChart3 },
+    { name: "Messages", href: "/app/messages", icon: MessageSquare },
+    { name: "Notifications", href: "/app/notifications", icon: Bell },
+    { name: "Super Admin", href: "/app/admin", icon: ShieldAlert },
+    { name: "God Mode", href: "/app/godmode", icon: ShieldAlert },
 ];
 
 const dropdownNav = [
-    { name: "My Profile", href: "/dashboard/profile", icon: Users },
-    { name: "Insurance", href: "/dashboard/insurance", icon: Shield },
-    { name: "Policies", href: "/dashboard/settings/policies", icon: BookOpen },
-    { name: "Settings", href: "/dashboard/settings", icon: Settings },
+    { name: "My Profile", href: "/app/profile", icon: Users },
+    { name: "Insurance", href: "/app/insurance", icon: Shield },
+    { name: "Policies", href: "/app/settings/policies", icon: BookOpen },
+    { name: "Settings", href: "/app/settings", icon: Settings },
 ];
 
 export function Sidebar() {
@@ -177,10 +177,10 @@ export function Sidebar() {
                             if (item.name === "God Mode" && !user?.email?.startsWith("sundeep8967")) {
                                 return null;
                             }
-                            const isActive = item.href === "/dashboard"
-                                ? pathname === "/dashboard"
+                            const isActive = item.href === "/app"
+                                ? pathname === "/app"
                                 : pathname.startsWith(item.href) ||
-                                  (item.name === "Employees" && pathname.startsWith("/dashboard/employee"));
+                                  (item.name === "Employees" && pathname.startsWith("/app/employee"));
                             return (
                                 <Link
                                     key={item.name}
