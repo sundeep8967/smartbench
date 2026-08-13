@@ -4,8 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 async function verifySuperAdmin(req: NextRequest) {
   const supabase = await createClient();
   const token = req.headers.get("Authorization")?.replace("Bearer ", "");
-  if (!token) return null;
-  const { data: { user } } = await supabase.auth.getUser(token);
+  const { data: { user } } = token ? await supabase.auth.getUser(token) : await supabase.auth.getUser();
   if (!user) return null;
 
   // Accept @smartbench.com domain OR SuperAdmin role
