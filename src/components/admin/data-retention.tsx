@@ -5,8 +5,9 @@ import useSWR from "swr";
 import { fetcher } from "@/lib/swr-fetcher";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Shield, Clock, AlertTriangle, Loader2, Database, Download, History, CheckCircle2 } from "lucide-react";
+import { Shield, Clock, AlertTriangle, Loader2, Database, Download, History, CheckCircle2, Info } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 export function DataRetention() {
     const { data, isLoading, error, mutate } = useSWR("/api/admin/retention/stats", fetcher);
@@ -165,8 +166,8 @@ export function DataRetention() {
                     <div className="flex-1">
                         <h3 className="text-lg font-semibold text-red-900 mb-1">Manual Archival Trigger</h3>
                         <p className="text-sm text-red-800/80 mb-4 max-w-2xl">
-                            The system automatically cleans up expired data every night at 2:00 AM UTC.
-                            If you need to force an immediate compliance sweep, you can run the archival job manually. This action is carefully logged.
+                            Data retention rules ensure compliance by identifying and archiving records exceeding statutory retention periods.
+                            If you need to perform an immediate compliance sweep, you can run the archival job manually below. All actions are audited.
                         </p>
 
                         {jobResult && (
@@ -185,13 +186,37 @@ export function DataRetention() {
                             </div>
                         )}
 
-                        <Button variant="destructive" disabled={isRunning} onClick={handleRunJob} className="bg-red-600 hover:bg-red-700 font-bold tracking-wide" >
-                            {isRunning ? (
-                                <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Processing Sweep...</>
-                            ) : (
-                                "Run Archival & Anonymization Job Now"
-                            )}
-                        </Button>
+                        <TooltipProvider delayDuration={150}>
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <span className="inline-block cursor-pointer">
+                                        <Button
+                                            variant="destructive"
+                                            disabled={isRunning}
+                                            onClick={handleRunJob}
+                                            className="bg-red-600 hover:bg-red-700 font-bold tracking-wide cursor-pointer"
+                                        >
+                                            {isRunning ? (
+                                                <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Processing Sweep...</>
+                                            ) : (
+                                                "Run Archival & Anonymization Job Now"
+                                            )}
+                                        </Button>
+                                    </span>
+                                </TooltipTrigger>
+                                <TooltipContent side="top" align="start" className="max-w-sm p-3 text-xs z-[9999] shadow-lg border border-slate-700 bg-slate-900 text-slate-100">
+                                    <p className="font-semibold text-white mb-1.5 flex items-center gap-1.5">
+                                        <Shield className="h-3.5 w-3.5 text-red-400" /> What this job does:
+                                    </p>
+                                    <ul className="space-y-1 text-slate-300 list-disc pl-4">
+                                        <li><strong>Audit Logs (7+ Years):</strong> Permanently deletes system audit log entries older than 7 years to meet privacy requirements.</li>
+                                        <li><strong>Bookings (7+ Years):</strong> Anonymizes personal identifiable info (PII) on bookings older than 7 years while preserving financial summaries.</li>
+                                        <li><strong>Safe Date Guards:</strong> Scans only records older than statutory retention limits; active records (&lt; 7 years) are never touched.</li>
+                                        <li><strong>Audit Trail:</strong> Records a permanent log entry of this manual run with total records processed.</li>
+                                    </ul>
+                                </TooltipContent>
+                            </Tooltip>
+                        </TooltipProvider>
                     </div>
                 </CardContent>
             </Card>
