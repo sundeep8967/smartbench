@@ -184,10 +184,13 @@ export default function SettingsPage() {
     }
 
     const ROLE_COLORS: Record<string, string> = {
-        Admin: "bg-red-100 text-red-700 border-red-200",
-        Manager: "bg-orange-100 text-orange-700 border-orange-200",
-        Supervisor: "bg-primary/10 text-primary border-primary/20",
-        "Field Worker": "bg-gray-100 text-text-secondary border-card-border",
+        Owner: "bg-purple-50 text-purple-700 border-purple-200 hover:bg-purple-100",
+        Admin: "bg-red-50 text-red-700 border-red-200 hover:bg-red-100",
+        Manager: "bg-orange-50 text-orange-700 border-orange-200 hover:bg-orange-100",
+        Supervisor: "bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100",
+        Employee: "bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100",
+        "Field Worker": "bg-gray-100 text-gray-700 border-gray-200 hover:bg-gray-200",
+        Member: "bg-gray-100 text-gray-700 border-gray-200 hover:bg-gray-200",
     };
 
     return (
@@ -472,11 +475,17 @@ export default function SettingsPage() {
                                             </div>
                                             <div className="flex items-center gap-2">
                                                 {roles.map(role => (
-                                                    <Badge key={role} className={`text-xs border ${ROLE_COLORS[role] || "bg-gray-100 text-text-tertiary"}`}>
+                                                    <Badge
+                                                        key={role}
+                                                        variant="outline"
+                                                        className={`text-xs font-medium px-2.5 py-0.5 border transition-colors ${
+                                                            ROLE_COLORS[role] || "bg-gray-100 text-gray-700 border-gray-200 hover:bg-gray-200"
+                                                        }`}
+                                                    >
                                                         {role}
                                                     </Badge>
                                                 ))}
-                                                <Badge variant="outline" className={`text-xs ml-1 ${member.status === 'Active' ? "text-green-700 border-green-200 bg-green-50" : "text-text-secondary"}`}>
+                                                <Badge variant="outline" className={`text-xs ml-1 font-medium ${member.status === 'Active' ? "text-green-700 border-green-200 bg-green-50" : "text-gray-600 bg-gray-50 border-gray-200"}`}>
                                                     {member.status}
                                                 </Badge>
                                             </div>
