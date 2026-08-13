@@ -30,6 +30,7 @@ import { useSidebar } from "@/lib/contexts/SidebarContext";
 import {
     DropdownMenu,
     DropdownMenuContent,
+    DropdownMenuItem,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
@@ -60,6 +61,7 @@ export function Sidebar() {
     const [avatarUrl, setAvatarUrl] = useState("");
     const [canSeeCompanySettings, setCanSeeCompanySettings] = useState(false);
     const [isDark, setIsDark] = useState(false);
+    const [menuOpen, setMenuOpen] = useState(false);
     const supabase = createClient();
 
     // Dark mode — persist in localStorage, toggle class on <html>
@@ -253,7 +255,7 @@ export function Sidebar() {
 
                 {/* User Profile */}
                 <div className="p-4 border-t border-gray-100">
-                    <DropdownMenu>
+                    <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
                         <DropdownMenuTrigger asChild>
                             <div className="flex items-center justify-between p-2 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer group">
                                 <div className="flex items-center min-w-0">
@@ -284,19 +286,35 @@ export function Sidebar() {
 
                             {/* Nav items */}
                             <div className="py-1">
-                                <Link href="/app/profile" onClick={close}>
-                                    <div className="flex items-center gap-3 px-4 py-2.5 hover:bg-gray-50 transition-colors cursor-pointer">
+                                <DropdownMenuItem asChild>
+                                    <Link
+                                        href="/app/profile"
+                                        prefetch={true}
+                                        onClick={() => {
+                                            setMenuOpen(false);
+                                            close();
+                                        }}
+                                        className="flex items-center gap-3 px-4 py-2.5 hover:bg-gray-50 transition-colors cursor-pointer w-full"
+                                    >
                                         <UserCircle2 size={18} className="text-gray-500 shrink-0" />
                                         <span className="text-sm font-medium text-gray-800">My Profile</span>
-                                    </div>
-                                </Link>
+                                    </Link>
+                                </DropdownMenuItem>
                                 {canSeeCompanySettings && (
-                                    <Link href="/app/settings" onClick={close}>
-                                        <div className="flex items-center gap-3 px-4 py-2.5 hover:bg-gray-50 transition-colors cursor-pointer">
+                                    <DropdownMenuItem asChild>
+                                        <Link
+                                            href="/app/settings"
+                                            prefetch={true}
+                                            onClick={() => {
+                                                setMenuOpen(false);
+                                                close();
+                                            }}
+                                            className="flex items-center gap-3 px-4 py-2.5 hover:bg-gray-50 transition-colors cursor-pointer w-full"
+                                        >
                                             <Settings size={18} className="text-gray-500 shrink-0" />
                                             <span className="text-sm font-medium text-gray-800">Company Settings</span>
-                                        </div>
-                                    </Link>
+                                        </Link>
+                                    </DropdownMenuItem>
                                 )}
                             </div>
 
@@ -323,13 +341,18 @@ export function Sidebar() {
                                 </div>
 
                                 {/* Sign out */}
-                                <button
-                                    onClick={logout}
-                                    className="flex items-center gap-3 w-full px-4 py-2.5 hover:bg-red-50 transition-colors cursor-pointer group"
-                                >
-                                    <LogOut size={18} className="text-red-500 shrink-0" />
-                                    <span className="text-sm font-semibold text-red-500">Sign Out</span>
-                                </button>
+                                <DropdownMenuItem asChild>
+                                    <button
+                                        onClick={() => {
+                                            setMenuOpen(false);
+                                            logout();
+                                        }}
+                                        className="flex items-center gap-3 w-full px-4 py-2.5 hover:bg-red-50 transition-colors cursor-pointer group"
+                                    >
+                                        <LogOut size={18} className="text-red-500 shrink-0" />
+                                        <span className="text-sm font-semibold text-red-500">Sign Out</span>
+                                    </button>
+                                </DropdownMenuItem>
                             </div>
                         </DropdownMenuContent>
                     </DropdownMenu>
