@@ -325,22 +325,6 @@ export function Sidebar() {
                                     <span className="text-sm font-semibold text-red-500">Sign Out</span>
                                 </button>
                             </div>
-
-                            {/* User info footer */}
-                            <div className="border-t border-gray-100 px-4 py-3 flex items-center justify-between bg-gray-50/60">
-                                <div className="flex items-center gap-2.5 min-w-0">
-                                    <img
-                                        src={avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(user?.user_metadata?.full_name || user?.email || 'User')}&background=6c47ff&color=fff`}
-                                        alt={user?.user_metadata?.full_name || "User"}
-                                        className="h-9 w-9 rounded-full ring-2 ring-white shadow-sm flex-shrink-0"
-                                    />
-                                    <div className="overflow-hidden">
-                                        <p className="text-sm font-semibold text-gray-900 truncate">{user?.user_metadata?.full_name || 'User'}</p>
-                                        <p className="text-xs text-text-secondary truncate">{user?.email}</p>
-                                    </div>
-                                </div>
-                                <MoreVertical size={15} className="text-gray-400 shrink-0" />
-                            </div>
                         </DropdownMenuContent>
                     </DropdownMenu>
                 </div>
