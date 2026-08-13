@@ -1,15 +1,27 @@
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 
-const SUPER_ADMIN_EMAIL_PREFIX = "sundeep8967";
-
 async function verifySuperAdmin(req: NextRequest) {
   const supabase = await createClient();
   const token = req.headers.get("Authorization")?.replace("Bearer ", "");
   if (!token) return null;
   const { data: { user } } = await supabase.auth.getUser(token);
-  if (!user?.email?.startsWith(SUPER_ADMIN_EMAIL_PREFIX)) return null;
-  return user;
+  if (!user) return null;
+
+  // Accept @smartbench.com domain OR SuperAdmin role
+  const isDevAdmin = user.email?.endsWith("@smartbench.com") || user.email?.startsWith("sundeep8967");
+  if (isDevAdmin) return user;
+
+  const { data: memberData } = await supabase
+    .from("company_members")
+    .select("roles")
+    .eq("user_id", user.id)
+    .eq("status", "Active");
+
+  const allRoles = (memberData || []).flatMap((m: any) => m.roles || []);
+  const isSuperAdmin = allRoles.map((r: string) => r.toLowerCase()).some((r: string) => ["superadmin", "super_admin"].includes(r));
+
+  return isSuperAdmin ? user : null;
 }
 
 // GET /api/admin/email-provider
