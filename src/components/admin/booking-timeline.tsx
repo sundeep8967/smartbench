@@ -19,16 +19,17 @@ export function BookingTimeline() {
 
     const handleSearch = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!bookingId.trim()) return;
+        const cleanId = bookingId.trim().replace(/^#/, "");
+        if (!cleanId) return;
 
         setLoading(true);
         setData(null);
 
         try {
-            const res = await fetch(`/api/admin/bookings/${bookingId}/timeline`);
-            const json = await res.json();
+            const res = await fetch(`/api/admin/bookings/${encodeURIComponent(cleanId)}/timeline`);
+            const json = await res.json().catch(() => null);
 
-            if (!res.ok) throw new Error(json.error || "Failed to fetch timeline");
+            if (!res.ok) throw new Error(json?.error || `Failed to fetch timeline (Status ${res.status})`);
             setData(json);
         } catch (error: any) {
             toast({ title: "Error", description: error.message, variant: "destructive" });

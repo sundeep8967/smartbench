@@ -30,6 +30,15 @@ function fmtDate(iso: string | null | undefined) {
     };
 }
 
+function fmtRate(b: any) {
+    if (!b || !b.total_amount || !b.shifts) return "—";
+    const totalDollars = Number(b.total_amount) / 100;
+    const estHours = b.shifts * 8;
+    if (estHours <= 0) return "—";
+    const hourly = totalDollars / estHours;
+    return `$${Math.round(hourly)}/hr`;
+}
+
 function DateCell({ iso }: { iso: string | null | undefined }) {
     const f = fmtDate(iso);
     if (!f) return <span className="text-text-tertiary text-xs">—</span>;
@@ -76,6 +85,7 @@ function BookingDetailModal({ booking, onClose }: { booking: any; onClose: () =>
         { label: "End Date", value: booking.end_date || "—" },
         { label: "Shifts (days)", value: booking.shifts },
         { label: "Hours Worked", value: booking.hours?.totalHours ? `${booking.hours.totalHours.toFixed(1)} hrs (${booking.hours.regularHours.toFixed(1)} reg + ${booking.hours.overtimeHours.toFixed(1)} OT)` : "—" },
+        { label: "Rate", value: fmtRate(booking) },
         { label: "Gross Total", value: fmtMoney(booking.total_amount) },
         { label: "Service Fee", value: fmtMoney(booking.service_fee_amount) },
         { label: "Worker Payout", value: fmtMoney(booking.worker_payout_amount) },
@@ -121,14 +131,18 @@ function BookingDetailModal({ booking, onClose }: { booking: any; onClose: () =>
                     <div className="col-span-1 border-t pt-3">
                         <span className="text-[10px] text-text-tertiary uppercase font-semibold tracking-wide block mb-1.5">Lending Company</span>
                         <p className="text-sm font-medium text-gray-900">{booking.lender_company?.name || "—"}</p>
-                        {booking.lender_company?.phone && <p className="text-xs text-text-secondary">{booking.lender_company.phone}</p>}
+                        {(booking.lender_company?.contact_phone || booking.lender_company?.phone) && (
+                            <p className="text-xs text-text-secondary">{booking.lender_company.contact_phone || booking.lender_company.phone}</p>
+                        )}
                     </div>
 
                     {/* Borrower */}
                     <div className="col-span-1 border-t pt-3">
                         <span className="text-[10px] text-text-tertiary uppercase font-semibold tracking-wide block mb-1.5">Borrowing Company</span>
                         <p className="text-sm font-medium text-gray-900">{booking.borrower_company?.name || "—"}</p>
-                        {booking.borrower_company?.phone && <p className="text-xs text-text-secondary">{booking.borrower_company.phone}</p>}
+                        {(booking.borrower_company?.contact_phone || booking.borrower_company?.phone) && (
+                            <p className="text-xs text-text-secondary">{booking.borrower_company.contact_phone || booking.borrower_company.phone}</p>
+                        )}
                     </div>
                 </div>
 
@@ -146,7 +160,7 @@ function WorkerModal({ worker, onClose }: { worker: any; onClose: () => void }) 
     if (!worker) return null;
     return (
         <Dialog open={true} onOpenChange={open => !open && onClose()}>
-            <DialogContent className="max-w-sm">
+            <DialogContent className="max-w-md">
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-3">
                         <div className="h-10 w-10 rounded-full bg-violet-100 flex items-center justify-center text-violet-700 font-bold">
@@ -157,9 +171,18 @@ function WorkerModal({ worker, onClose }: { worker: any; onClose: () => void }) 
                             <p className="text-xs text-text-secondary font-normal">{worker.email}</p>
                         </div>
                     </DialogTitle>
+                    <DialogDescription>Full Worker Details</DialogDescription>
                 </DialogHeader>
-                <div className="text-sm space-y-2">
-                    <div>
+                <div className="grid grid-cols-2 gap-3 text-sm pt-2">
+                    <div className="flex flex-col gap-0.5">
+                        <span className="text-[10px] text-text-tertiary uppercase font-semibold tracking-wide">Worker Name</span>
+                        <p className="font-medium text-xs text-gray-900">{worker.full_name || "—"}</p>
+                    </div>
+                    <div className="flex flex-col gap-0.5">
+                        <span className="text-[10px] text-text-tertiary uppercase font-semibold tracking-wide">Email</span>
+                        <p className="font-medium text-xs text-gray-900">{worker.email || "—"}</p>
+                    </div>
+                    <div className="flex flex-col gap-0.5 col-span-2">
                         <span className="text-[10px] text-text-tertiary uppercase font-semibold tracking-wide">User ID</span>
                         <p className="font-mono text-xs text-primary">{worker.id}</p>
                     </div>
@@ -176,22 +199,24 @@ function CompanyModal({ company, onClose }: { company: any; onClose: () => void 
     if (!company) return null;
     return (
         <Dialog open={true} onOpenChange={open => !open && onClose()}>
-            <DialogContent className="max-w-sm">
+            <DialogContent className="max-w-md">
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2">
                         <Building2 size={18} className="text-primary" /> {company.name}
                     </DialogTitle>
+                    <DialogDescription>Full Company Details</DialogDescription>
                 </DialogHeader>
-                <div className="grid grid-cols-2 gap-3 text-sm">
+                <div className="grid grid-cols-2 gap-3 text-sm pt-2">
                     {[
-                        { label: "Type", value: company.type || "—" },
+                        { label: "Company Name", value: company.name || "—" },
+                        { label: "Role / Type", value: company.type || "—" },
                         { label: "Phone", value: company.contact_phone || company.phone || "—" },
                         { label: "EIN", value: company.ein || "—" },
-                        { label: "Company ID", value: <span className="font-mono text-xs text-primary">{company.id?.slice(0, 8)}…</span> },
+                        { label: "Company ID", value: <span className="font-mono text-xs text-primary">{company.id}</span> },
                     ].map(({ label, value }) => (
                         <div key={label} className="flex flex-col gap-0.5">
                             <span className="text-[10px] text-text-tertiary uppercase font-semibold tracking-wide">{label}</span>
-                            <span className="font-medium text-gray-900">{value}</span>
+                            <span className="font-medium text-gray-900 text-xs">{value}</span>
                         </div>
                     ))}
                 </div>
@@ -219,26 +244,31 @@ export function BookingsManagement() {
     const [workerModal, setWorkerModal] = useState<any>(null);
     const [companyModal, setCompanyModal] = useState<any>(null);
 
-    function toggleSort(f: SortField) {
-        if (sortField === f) setSortDir(d => d === "asc" ? "desc" : "asc");
-        else { setSortField(f); setSortDir("asc"); }
+    function toggleSort(field: SortField) {
+        if (sortField === field) {
+            setSortDir(d => d === "asc" ? "desc" : "asc");
+        } else {
+            setSortField(field);
+            setSortDir("asc");
+        }
     }
 
     function SortIcon({ field }: { field: SortField }) {
         if (sortField !== field) return <ChevronsUpDown size={11} className="ml-1 text-text-tertiary inline" />;
-        return sortDir === "asc" ? <ChevronUp size={11} className="ml-1 text-primary inline" /> : <ChevronDown size={11} className="ml-1 text-primary inline" />;
+        return sortDir === "asc"
+            ? <ChevronUp size={11} className="ml-1 text-primary inline" />
+            : <ChevronDown size={11} className="ml-1 text-primary inline" />;
     }
 
     const processed = useMemo(() => {
         let out = bookings.filter(b => {
             const q = search.toLowerCase();
             if (q) {
-                const hit = b.id.toLowerCase().includes(q)
-                    || b.worker?.full_name?.toLowerCase().includes(q)
-                    || b.worker?.email?.toLowerCase().includes(q)
-                    || b.lender_company?.name?.toLowerCase().includes(q)
-                    || b.borrower_company?.name?.toLowerCase().includes(q);
-                if (!hit) return false;
+                const matchId = b.id?.toLowerCase().includes(q);
+                const matchWorker = b.worker?.full_name?.toLowerCase().includes(q) || b.worker?.email?.toLowerCase().includes(q);
+                const matchLender = b.lender_company?.name?.toLowerCase().includes(q);
+                const matchBorrower = b.borrower_company?.name?.toLowerCase().includes(q);
+                if (!matchId && !matchWorker && !matchLender && !matchBorrower) return false;
             }
             if (filterStatus !== "all" && b.status !== filterStatus) return false;
             return true;
@@ -250,7 +280,8 @@ export function BookingsManagement() {
                 return sortDir === "asc" ? av - bv : bv - av;
             }
             if (sortField === "shifts") {
-                return sortDir === "asc" ? a.shifts - b.shifts : b.shifts - a.shifts;
+                const av = Number(a.shifts) || 0, bv = Number(b.shifts) || 0;
+                return sortDir === "asc" ? av - bv : bv - av;
             }
             const da = a[sortField] ? new Date(a[sortField]).getTime() : 0;
             const db = b[sortField] ? new Date(b[sortField]).getTime() : 0;
@@ -264,22 +295,20 @@ export function BookingsManagement() {
     const totalPages = Math.ceil(total / pageSize) || 1;
     const paged = processed.slice((page - 1) * pageSize, page * pageSize);
 
-    // Unique statuses for filter
-    const statuses = [...new Set(bookings.map(b => b.status))].sort();
-
     if (isLoading) {
         return (
             <div className="flex items-center justify-center py-16">
                 <Loader2 className="h-6 w-6 animate-spin text-text-tertiary" />
+                <span className="ml-2 text-text-secondary text-sm">Loading bookings…</span>
             </div>
         );
     }
 
     return (
-        <>
-            {/* ── Filter bar ── */}
-            <div className="flex flex-wrap items-center gap-2 mb-3">
-                <div className="relative flex-1 min-w-[220px] max-w-sm">
+        <div className="space-y-4">
+            {/* ── Search and Filter Bar ── */}
+            <div className="flex flex-wrap items-center gap-2">
+                <div className="relative flex-1 min-w-[200px] max-w-xs">
                     <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-tertiary" />
                     <Input
                         placeholder="Search by ID, worker, or company…"
@@ -288,28 +317,47 @@ export function BookingsManagement() {
                         onChange={e => { setSearch(e.target.value); setPage(1); }}
                     />
                     {search && (
-                        <button className="absolute right-2 top-1/2 -translate-y-1/2 text-text-tertiary hover:text-gray-700" onClick={() => setSearch("")}>
+                        <button className="absolute right-2 top-1/2 -translate-y-1/2 text-text-tertiary" onClick={() => setSearch("")}>
                             <X size={13} />
                         </button>
                     )}
                 </div>
 
                 <Select value={filterStatus} onValueChange={v => { setFilterStatus(v); setPage(1); }}>
-                    <SelectTrigger className="h-8 text-xs w-44"><SelectValue placeholder="All Statuses" /></SelectTrigger>
+                    <SelectTrigger className="h-8 text-xs w-40">
+                        <SelectValue placeholder="All Statuses" />
+                    </SelectTrigger>
                     <SelectContent>
                         <SelectItem value="all">All Statuses</SelectItem>
-                        {statuses.map(s => (
+                        {Object.keys(STATUS_STYLES).map(s => (
                             <SelectItem key={s} value={s}>{s.replace(/_/g, " ")}</SelectItem>
                         ))}
                     </SelectContent>
                 </Select>
 
-                {(search || filterStatus !== "all") && (
-                    <Button variant="ghost" size="sm" className="h-8 text-xs text-text-tertiary"
-                        onClick={() => { setSearch(""); setFilterStatus("all"); setPage(1); }}>
+                <Select
+                    value={`${sortField}:${sortDir}`}
+                    onValueChange={(val) => {
+                        const [field, dir] = val.split(":") as [SortField, SortDir];
+                        setSortField(field);
+                        setSortDir(dir);
+                    }}
+                >
+                    <SelectTrigger className="h-8 text-xs w-44"><SelectValue placeholder="Sort by" /></SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="created_at:desc">Created (Newest)</SelectItem>
+                        <SelectItem value="created_at:asc">Created (Oldest)</SelectItem>
+                        <SelectItem value="total_amount:desc">Total (High–Low)</SelectItem>
+                        <SelectItem value="shifts:desc">Shifts (High–Low)</SelectItem>
+                    </SelectContent>
+                </Select>
+
+                {(search || filterStatus !== "all" || sortField !== "created_at" || sortDir !== "desc") && (
+                    <Button variant="ghost" size="sm" className="h-8 text-xs text-text-tertiary" onClick={() => { setSearch(""); setFilterStatus("all"); setSortField("created_at"); setSortDir("desc"); }}>
                         <X size={12} className="mr-1" /> Clear
                     </Button>
                 )}
+
                 <span className="ml-auto text-xs text-text-tertiary">{total} bookings</span>
             </div>
 
@@ -319,23 +367,23 @@ export function BookingsManagement() {
                     <table className="w-full text-left text-sm whitespace-nowrap">
                         <thead className="bg-gray-50/80 border-b border-card-border text-[10px] font-bold text-text-secondary uppercase tracking-wider">
                             <tr>
-                                <th className="px-5 py-3">Booking ID</th>
-                                <th className="px-5 py-3">Status</th>
-                                <th className="px-5 py-3">Worker</th>
-                                <th className="px-5 py-3">Lending Co.</th>
-                                <th className="px-5 py-3">Borrowing Co.</th>
+                                <th className="px-5 py-3 cursor-pointer select-none" onClick={() => toggleSort("created_at")}>
+                                    BOOKING ID <SortIcon field="created_at" />
+                                </th>
+                                <th className="px-5 py-3">STATUS</th>
+                                <th className="px-5 py-3">WORKER</th>
+                                <th className="px-5 py-3">LENDING COMPANY</th>
+                                <th className="px-5 py-3">BORROWING COMPANY</th>
                                 <th className="px-5 py-3 cursor-pointer select-none text-center" onClick={() => toggleSort("shifts")}>
-                                    Shifts <SortIcon field="shifts" />
+                                    SHIFTS <SortIcon field="shifts" />
                                 </th>
-                                <th className="px-5 py-3 text-center">Hours</th>
+                                <th className="px-5 py-3 text-center">HOURS</th>
+                                <th className="px-5 py-3 text-right">RATE</th>
                                 <th className="px-5 py-3 cursor-pointer select-none text-right" onClick={() => toggleSort("total_amount")}>
-                                    Total <SortIcon field="total_amount" />
+                                    TOTAL <SortIcon field="total_amount" />
                                 </th>
-                                <th className="px-5 py-3 text-right">Fee's</th>
-                                <th className="px-5 py-3 text-right">Payouts</th>
-                                <th className="px-5 py-3 cursor-pointer select-none" onClick={() => toggleSort("start_date")}>
-                                    Dates <SortIcon field="start_date" />
-                                </th>
+                                <th className="px-5 py-3 text-right">FEE'S</th>
+                                <th className="px-5 py-3 text-right">PAYOUTS</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100 bg-white">
@@ -344,7 +392,7 @@ export function BookingsManagement() {
                                     {/* BOOKING ID */}
                                     <td className="px-5 py-3.5">
                                         <button
-                                            className="font-mono text-xs font-bold text-primary hover:underline"
+                                            className="font-mono text-xs font-bold text-primary hover:underline cursor-pointer transition-colors"
                                             onClick={() => setBookingDetail(b)}
                                         >
                                             #{b.id.slice(0, 8)}
@@ -362,8 +410,8 @@ export function BookingsManagement() {
                                     {/* WORKER */}
                                     <td className="px-5 py-3.5">
                                         {b.worker ? (
-                                            <button className="text-left group" onClick={() => setWorkerModal(b.worker)}>
-                                                <p className="text-xs font-semibold text-gray-900 group-hover:text-primary transition-colors">
+                                            <button className="text-left group cursor-pointer" onClick={() => setWorkerModal(b.worker)}>
+                                                <p className="text-xs font-semibold text-gray-900 group-hover:text-primary group-hover:underline transition-colors">
                                                     {b.worker.full_name || "—"}
                                                 </p>
                                                 <p className="text-[10px] text-text-secondary">{b.worker.email}</p>
@@ -375,7 +423,7 @@ export function BookingsManagement() {
                                     <td className="px-5 py-3.5">
                                         {b.lender_company ? (
                                             <button
-                                                className="inline-flex px-2 py-0.5 rounded text-xs font-medium bg-violet-50 text-violet-700 hover:bg-violet-100 transition-colors"
+                                                className="inline-flex px-2 py-0.5 rounded text-xs font-medium bg-violet-50 text-violet-700 hover:bg-violet-100 hover:underline cursor-pointer transition-colors"
                                                 onClick={() => setCompanyModal(b.lender_company)}
                                             >
                                                 {b.lender_company.name}
@@ -387,7 +435,7 @@ export function BookingsManagement() {
                                     <td className="px-5 py-3.5">
                                         {b.borrower_company ? (
                                             <button
-                                                className="inline-flex px-2 py-0.5 rounded text-xs font-medium bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors"
+                                                className="inline-flex px-2 py-0.5 rounded text-xs font-medium bg-blue-50 text-blue-700 hover:bg-blue-100 hover:underline cursor-pointer transition-colors"
                                                 onClick={() => setCompanyModal(b.borrower_company)}
                                             >
                                                 {b.borrower_company.name}
@@ -411,6 +459,11 @@ export function BookingsManagement() {
                                         ) : <span className="text-text-tertiary text-xs">—</span>}
                                     </td>
 
+                                    {/* RATE */}
+                                    <td className="px-5 py-3.5 text-right">
+                                        <span className="text-xs font-medium text-gray-700">{fmtRate(b)}</span>
+                                    </td>
+
                                     {/* TOTAL */}
                                     <td className="px-5 py-3.5 text-right">
                                         <span className="text-xs font-semibold text-gray-900">{fmtMoney(b.total_amount)}</span>
@@ -424,15 +477,6 @@ export function BookingsManagement() {
                                     {/* PAYOUTS */}
                                     <td className="px-5 py-3.5 text-right">
                                         <span className="text-xs font-semibold text-blue-700">{fmtMoney(b.worker_payout_amount)}</span>
-                                    </td>
-
-                                    {/* DATES */}
-                                    <td className="px-5 py-3.5">
-                                        <div className="flex flex-col gap-0.5">
-                                            <span className="text-[10px] text-text-tertiary">
-                                                {b.start_date} → {b.end_date}
-                                            </span>
-                                        </div>
                                     </td>
                                 </tr>
                             ))}
@@ -466,6 +510,6 @@ export function BookingsManagement() {
             {bookingDetail && <BookingDetailModal booking={bookingDetail} onClose={() => setBookingDetail(null)} />}
             {workerModal && <WorkerModal worker={workerModal} onClose={() => setWorkerModal(null)} />}
             {companyModal && <CompanyModal company={companyModal} onClose={() => setCompanyModal(null)} />}
-        </>
+        </div>
     );
 }

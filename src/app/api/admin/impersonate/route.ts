@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { createClient as createLocalClient } from "@/lib/supabase/server";
 
 const SUPER_ADMIN_EMAIL_PREFIX = "sundeep8967";
 
@@ -11,22 +12,17 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: "targetUserId is required" }, { status: 400 });
         }
 
+        const supabase = await createLocalClient();
+        const token = req.headers.get("Authorization")?.replace("Bearer ", "");
+        const { data: { user } } = token ? await supabase.auth.getUser(token) : await supabase.auth.getUser();
+        if (!user) {
+            return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        }
+
         const supabaseAdmin = createClient(
             process.env.NEXT_PUBLIC_SUPABASE_URL!,
             process.env.SUPABASE_SERVICE_ROLE_KEY!
         );
-
-        // 1. Verify caller is the platform super admin (via JWT token)
-        const authHeader = req.headers.get("Authorization");
-        if (!authHeader?.startsWith("Bearer ")) {
-            return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-        }
-        const token = authHeader.split(" ")[1];
-
-        const { data: { user }, error: authErr } = await supabaseAdmin.auth.getUser(token);
-        if (authErr || !user) {
-            return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-        }
 
         // Only sundeep8967 can use this endpoint
         if (!user.email?.startsWith(SUPER_ADMIN_EMAIL_PREFIX)) {

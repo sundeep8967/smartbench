@@ -33,7 +33,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
         );
 
         // 2. Resolve booking ID — support both full UUID and 8-char prefix
-        let bookingId = rawId.trim();
+        let bookingId = rawId.trim().replace(/^#/, "");
         let booking: any = null;
 
         const isFullUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(bookingId);
