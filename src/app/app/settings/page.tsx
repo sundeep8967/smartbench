@@ -156,11 +156,19 @@ export default function SettingsPage() {
         setIsSavingCompany(true);
         try {
             const formData = new FormData(e.currentTarget);
+            const name = formData.get("name") as string;
+            const ein = formData.get("ein") as string;
+            const website = formData.get("website") as string;
+            const contact_phone = formData.get("contact_phone") as string;
+
             await updateCompanyProfileAction(company.id, {
-                minimum_shift_length_hours: Number(formData.get("min_shift_length"))
+                name,
+                ein,
+                website,
+                contact_phone,
             });
             toast({ title: "Settings Saved", description: "Company profile updated." });
-            setCompany((prev: any) => ({ ...prev, minimum_shift_length_hours: Number(formData.get("min_shift_length")) }));
+            setCompany((prev: any) => ({ ...prev, name, ein, website, contact_phone }));
         } catch (error: any) {
             toast({ title: "Update Failed", description: error.message, variant: "destructive" });
         } finally { setIsSavingCompany(false); }
@@ -239,12 +247,6 @@ export default function SettingsPage() {
                                         <div>
                                             <label className="block text-sm font-medium text-text-secondary mb-1">Phone Number</label>
                                             <input name="contact_phone" type="text" defaultValue={company?.contact_phone || ""} className="w-full px-3 py-2 border border-table-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary text-sm" />
-                                        </div>
-                                        <div>
-                                            <label className="block text-sm font-medium text-text-secondary mb-1">Minimum Shift Length (Hours)</label>
-                                            <select name="min_shift_length" defaultValue={company?.minimum_shift_length_hours?.toString() || "8"} className="w-full px-3 py-2 border border-table-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary text-sm bg-white">
-                                                {[2, 3, 4, 5, 6, 7, 8].map(h => <option key={h} value={h}>{h} Hours</option>)}
-                                            </select>
                                         </div>
                                     </div>
                                     <div className="pt-2 flex justify-end">
@@ -342,6 +344,8 @@ export default function SettingsPage() {
                         ot_rule_weekend: company?.ot_rule_weekend,
                         trial_policy: company?.trial_policy,
                         no_show_fee_hours: company?.no_show_fee_hours,
+                        long_term_recall_notice_days: company?.long_term_recall_notice_days,
+                        minimum_shift_length_hours: company?.minimum_shift_length_hours,
                     }}
                 />
             )}

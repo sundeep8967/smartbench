@@ -40,7 +40,8 @@ export function WorkerSkillsForm({ initialData }: { initialData?: WorkerProfile 
     const [trade, setTrade] = useState(initialData?.trade || "");
     const [skills, setSkills] = useState<Skill[]>(initialData?.skills || []);
     const [selectedSkill, setSelectedSkill] = useState("");
-    const [skillYears, setSkillYears] = useState(1);
+    const [skillYears, setSkillYears] = useState<string>("");
+    const [skillYearsError, setSkillYearsError] = useState(false);
     const [toolsEquipment, setToolsEquipment] = useState(initialData?.tools_equipment || "");
     const [languages, setLanguages] = useState<Language[]>(initialData?.languages || []);
     const [selectedLang, setSelectedLang] = useState("");
@@ -60,10 +61,21 @@ export function WorkerSkillsForm({ initialData }: { initialData?: WorkerProfile 
 
     const addSkill = () => {
         if (!selectedSkill) return;
+        const yearsNum = parseInt(skillYears, 10);
+        if (!skillYears || isNaN(yearsNum) || yearsNum < 1) {
+            setSkillYearsError(true);
+            toast({
+                title: "Years of experience required",
+                description: "Please enter your years of experience before adding this skill.",
+                variant: "destructive"
+            });
+            return;
+        }
         if (skills.find(s => s.name === selectedSkill)) return;
-        setSkills([...skills, { name: selectedSkill, yearsExp: skillYears }]);
+        setSkills([...skills, { name: selectedSkill, yearsExp: yearsNum }]);
         setSelectedSkill("");
-        setSkillYears(1);
+        setSkillYears("");
+        setSkillYearsError(false);
     };
 
     const removeSkill = (name: string) => setSkills(skills.filter(s => s.name !== name));
@@ -230,18 +242,39 @@ export function WorkerSkillsForm({ initialData }: { initialData?: WorkerProfile 
                                             min={1}
                                             max={50}
                                             value={skillYears}
-                                            onChange={e => setSkillYears(parseInt(e.target.value) || 1)}
-                                            className="w-full pr-12"
-                                            placeholder="Exp"
+                                            onChange={e => {
+                                                setSkillYears(e.target.value);
+                                                if (e.target.value) setSkillYearsError(false);
+                                            }}
+                                            className={`w-full pr-12 transition-all ${
+                                                skillYearsError
+                                                    ? "border-red-500 ring-2 ring-red-200 focus-visible:ring-red-500"
+                                                    : selectedSkill && !skillYears
+                                                    ? "border-amber-400 ring-2 ring-amber-100 focus-visible:ring-primary"
+                                                    : ""
+                                            }`}
+                                            placeholder="Yrs"
                                             title="Years of experience"
                                         />
                                         <span className="absolute right-3 text-sm text-text-tertiary pointer-events-none">years</span>
                                     </div>
-                                    <Button type="button" onClick={addSkill} variant="outline" className="shrink-0">
+                                    <Button
+                                        type="button"
+                                        onClick={addSkill}
+                                        variant="outline"
+                                        className={`shrink-0 cursor-pointer ${
+                                            selectedSkill && !skillYears ? "opacity-75" : ""
+                                        }`}
+                                    >
                                         <Plus className="h-4 w-4 mr-2" /> Add Skill
                                     </Button>
                                 </div>
                             </div>
+                            {skillYearsError && (
+                                <p className="text-xs text-red-600 font-medium animate-in fade-in-50">
+                                    * Please enter your years of experience for this skill.
+                                </p>
+                            )}
                             {skills.length > 0 && (
                                 <div className="flex flex-wrap gap-2 mt-2">
                                     {skills.map(s => (
