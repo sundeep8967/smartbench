@@ -55,7 +55,11 @@ export async function updateWorkerProfileAction(formData: {
 }
 
 export async function updateCompanyProfileAction(companyId: string, data: {
-    minimum_shift_length_hours: number;
+    name?: string;
+    ein?: string;
+    website?: string;
+    contact_phone?: string;
+    minimum_shift_length_hours?: number;
 }) {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
@@ -74,15 +78,20 @@ export async function updateCompanyProfileAction(companyId: string, data: {
     if (!member) throw new Error("Forbidden");
 
     const roles = (member.roles as string[]).map(r => r.toLowerCase());
-    if (!roles.includes('admin') && !roles.includes('manager')) {
+    if (!roles.includes('admin') && !roles.includes('manager') && !roles.includes('owner')) {
         throw new Error("Insufficient permissions");
     }
 
+    const updates: Record<string, any> = { updated_at: new Date().toISOString() };
+    if (data.name !== undefined) updates.name = data.name;
+    if (data.ein !== undefined) updates.ein = data.ein;
+    if (data.website !== undefined) updates.website = data.website;
+    if (data.contact_phone !== undefined) updates.contact_phone = data.contact_phone;
+    if (data.minimum_shift_length_hours !== undefined) updates.minimum_shift_length_hours = data.minimum_shift_length_hours;
+
     const { error } = await supabase
         .from('companies')
-        .update({
-            minimum_shift_length_hours: data.minimum_shift_length_hours
-        })
+        .update(updates)
         .eq('id', companyId);
 
     if (error) throw new Error(error.message);
