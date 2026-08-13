@@ -227,24 +227,24 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                                 
                                 {glPolicy ? (
                                     /* Active GL Policy Details Card */
-                                    <div className="rounded-2xl border border-emerald-100 bg-[#f8fcf9] p-6 flex flex-col justify-between min-h-[260px] shadow-sm">
+                                    <div className="rounded-2xl border border-blue-100 bg-[#f8faff] p-5 flex flex-col justify-between space-y-4 shadow-sm">
                                         <div>
-                                            <div className="flex items-center justify-between mb-4">
-                                                <div className="flex items-center gap-2">
-                                                    <div className="h-9 w-9 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-600">
-                                                        <Shield className="h-5 w-5" />
+                                            <div className="flex items-center justify-between mb-3">
+                                                <div className="flex items-center gap-2.5">
+                                                    <div className="h-8 w-8 rounded-full bg-blue-100/80 flex items-center justify-center text-primary">
+                                                        <Shield className="h-4 w-4" />
                                                     </div>
                                                     <div>
                                                         <p className="text-sm font-bold text-gray-900">General Liability</p>
-                                                        <p className="text-xs text-gray-500">Commercial General Liability</p>
+                                                        <p className="text-[11px] text-gray-500">Commercial General Liability</p>
                                                     </div>
                                                 </div>
-                                                <Badge className={`${glStatus?.badgeColor} border text-xs px-2.5 py-0.5 font-medium`}>
+                                                <Badge className="bg-white text-blue-800 border border-blue-200 text-xs px-2 py-0.5 font-semibold shadow-2xs">
                                                     {glStatus?.label}
                                                 </Badge>
                                             </div>
 
-                                            <div className="space-y-2 bg-white p-3.5 rounded-xl border border-gray-100 mb-4 text-xs">
+                                            <div className="space-y-1.5 bg-white p-3 rounded-xl border border-blue-100/60 text-xs">
                                                 <div className="flex justify-between">
                                                     <span className="text-gray-500">Expiration Date:</span>
                                                     <span className="font-semibold text-gray-900">
@@ -260,14 +260,14 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                                             </div>
                                         </div>
 
-                                        <div className="flex items-center justify-between gap-2 pt-2 border-t border-emerald-100/60">
+                                        <div className="flex items-center justify-between gap-2 pt-2 border-t border-blue-100">
                                             {glPolicy.document_url ? (
                                                 <Button
                                                     type="button"
                                                     variant="ghost"
                                                     size="sm"
                                                     onClick={() => window.open(glPolicy.document_url!, "_blank")}
-                                                    className="text-xs text-primary hover:bg-emerald-100/50 h-8 px-2.5 cursor-pointer font-medium"
+                                                    className="text-xs text-primary hover:bg-blue-100/50 h-8 px-2 cursor-pointer font-medium"
                                                 >
                                                     <ExternalLink size={13} className="mr-1" /> View PDF
                                                 </Button>
@@ -286,12 +286,14 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                                     </div>
                                 ) : (
                                     /* Empty GL Compliance Required Card */
-                                    <div className="rounded-2xl border border-blue-100 bg-[#f8faff] p-8 text-center flex flex-col items-center justify-center min-h-[260px]">
-                                        <Shield className="h-12 w-12 text-blue-400 stroke-[1.5] mb-3" />
-                                        <h4 className="text-sm font-bold text-blue-900 mb-1.5">Compliance Required</h4>
-                                        <p className="text-xs text-gray-600 max-w-[280px] leading-relaxed mb-6">
-                                            All companies must have active General Liability Insurance on file.
-                                        </p>
+                                    <div className="rounded-2xl border border-blue-100 bg-[#f8faff] p-6 text-center flex flex-col items-center justify-center space-y-3">
+                                        <Shield className="h-10 w-10 text-blue-400 stroke-[1.5]" />
+                                        <div>
+                                            <h4 className="text-sm font-bold text-blue-900">Compliance Required</h4>
+                                            <p className="text-xs text-gray-600 max-w-[260px] leading-relaxed mt-1">
+                                                All companies must have active General Liability Insurance on file.
+                                            </p>
+                                        </div>
                                         <Button
                                             variant="outline"
                                             onClick={() => openUploadModal("General_Liability")}
@@ -309,26 +311,26 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                                 
                                 {wcPolicy ? (
                                     /* Active WC Policy Details Card */
-                                    <div className="rounded-2xl border border-emerald-100 bg-[#f8fcf9] p-6 flex flex-col justify-between min-h-[260px] shadow-sm">
+                                    <div className="rounded-2xl border border-blue-100 bg-[#f8faff] p-5 flex flex-col justify-between space-y-4 shadow-sm">
                                         <div>
-                                            <div className="flex items-center justify-between mb-4">
-                                                <div className="flex items-center gap-2">
-                                                    <div className="h-9 w-9 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-600">
-                                                        <Shield className="h-5 w-5" />
+                                            <div className="flex items-center justify-between mb-3">
+                                                <div className="flex items-center gap-2.5">
+                                                    <div className="h-8 w-8 rounded-full bg-blue-100/80 flex items-center justify-center text-primary">
+                                                        <Shield className="h-4 w-4" />
                                                     </div>
                                                     <div>
                                                         <p className="text-sm font-bold text-gray-900">Workers&apos; Compensation</p>
-                                                        <p className="text-xs text-gray-500">
+                                                        <p className="text-[11px] text-gray-500">
                                                             {wcPolicy.is_self_certified_by_lender ? "State Exemption" : "Statutory WC Coverage"}
                                                         </p>
                                                     </div>
                                                 </div>
-                                                <Badge className={`${wcStatus?.badgeColor} border text-xs px-2.5 py-0.5 font-medium`}>
+                                                <Badge className="bg-white text-blue-800 border border-blue-200 text-xs px-2 py-0.5 font-semibold shadow-2xs">
                                                     {wcPolicy.is_self_certified_by_lender ? "Exempt Certified" : wcStatus?.label}
                                                 </Badge>
                                             </div>
 
-                                            <div className="space-y-2 bg-white p-3.5 rounded-xl border border-gray-100 mb-4 text-xs">
+                                            <div className="space-y-1.5 bg-white p-3 rounded-xl border border-blue-100/60 text-xs">
                                                 <div className="flex justify-between">
                                                     <span className="text-gray-500">
                                                         {wcPolicy.is_self_certified_by_lender ? "Exemption Type:" : "Expiration Date:"}
@@ -348,14 +350,14 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                                             </div>
                                         </div>
 
-                                        <div className="flex items-center justify-between gap-2 pt-2 border-t border-emerald-100/60">
+                                        <div className="flex items-center justify-between gap-2 pt-2 border-t border-blue-100">
                                             {wcPolicy.document_url ? (
                                                 <Button
                                                     type="button"
                                                     variant="ghost"
                                                     size="sm"
                                                     onClick={() => window.open(wcPolicy.document_url!, "_blank")}
-                                                    className="text-xs text-primary hover:bg-emerald-100/50 h-8 px-2.5 cursor-pointer font-medium"
+                                                    className="text-xs text-primary hover:bg-blue-100/50 h-8 px-2 cursor-pointer font-medium"
                                                 >
                                                     <ExternalLink size={13} className="mr-1" /> View PDF
                                                 </Button>
@@ -374,12 +376,14 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                                     </div>
                                 ) : (
                                     /* Empty WC Compliance Required Card */
-                                    <div className="rounded-2xl border border-blue-100 bg-[#f8faff] p-8 text-center flex flex-col items-center justify-center min-h-[260px]">
-                                        <Shield className="h-12 w-12 text-blue-400 stroke-[1.5] mb-3" />
-                                        <h4 className="text-sm font-bold text-blue-900 mb-1.5">Compliance Required</h4>
-                                        <p className="text-xs text-gray-600 max-w-[280px] leading-relaxed mb-6">
-                                            All companies must have active Workers Comp Insurance on file.
-                                        </p>
+                                    <div className="rounded-2xl border border-blue-100 bg-[#f8faff] p-6 text-center flex flex-col items-center justify-center space-y-3">
+                                        <Shield className="h-10 w-10 text-blue-400 stroke-[1.5]" />
+                                        <div>
+                                            <h4 className="text-sm font-bold text-blue-900">Compliance Required</h4>
+                                            <p className="text-xs text-gray-600 max-w-[260px] leading-relaxed mt-1">
+                                                All companies must have active Workers Comp Insurance on file.
+                                            </p>
+                                        </div>
                                         <Button
                                             variant="outline"
                                             onClick={() => openUploadModal("Workers_Compensation")}
