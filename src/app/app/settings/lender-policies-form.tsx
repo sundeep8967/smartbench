@@ -26,6 +26,7 @@ interface PolicyData {
     trial_policy: string;
     no_show_fee_hours: number;
     long_term_recall_notice_days: number;
+    minimum_shift_length_hours: number;
 }
 
 interface LenderPoliciesFormProps {
@@ -53,6 +54,7 @@ export function LenderPoliciesForm({ initialData, companyId }: LenderPoliciesFor
         trial_policy: initialData?.trial_policy || '4_Hours',
         no_show_fee_hours: initialData?.no_show_fee_hours ?? 4.0,
         long_term_recall_notice_days: (initialData as any)?.long_term_recall_notice_days ?? 3,
+        minimum_shift_length_hours: (initialData as any)?.minimum_shift_length_hours ?? 8,
     });
 
     const handleChange = (field: keyof PolicyData, value: any) => {
@@ -84,6 +86,30 @@ export function LenderPoliciesForm({ initialData, companyId }: LenderPoliciesFor
 
     return (
         <form onSubmit={handleSave} className="space-y-6">
+            {/* Minimum Shift Length Policy */}
+            <Card className="shadow-sm border-card-border">
+                <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4">
+                    <CardTitle className="text-base font-bold text-gray-900">Minimum Shift Length</CardTitle>
+                    <CardDescription>The minimum number of hours required for each booked shift.</CardDescription>
+                </CardHeader>
+                <CardContent className="p-6">
+                    <div className="space-y-2 max-w-xs">
+                        <Label>Minimum Shift Length (Hours)</Label>
+                        <Select
+                            value={formData.minimum_shift_length_hours?.toString() || "8"}
+                            onValueChange={v => handleChange('minimum_shift_length_hours', parseInt(v) || 8)}
+                        >
+                            <SelectTrigger className="bg-white"><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                                {[2, 3, 4, 5, 6, 7, 8].map(h => (
+                                    <SelectItem key={h} value={h.toString()}>{h} Hours</SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                </CardContent>
+            </Card>
+
             {/* Long-Term Recall Notice */}
             <Card className="shadow-sm border-primary/20 bg-blue-50/30">
                 <CardHeader className="border-b border-primary/20 bg-blue-50/50 pb-4">
