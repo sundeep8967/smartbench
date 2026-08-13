@@ -165,7 +165,7 @@ export function WednesdayControlCenter() {
                 <button
                     onClick={() => isPaused ? handleTogglePause() : setShowConfirmDialog(true)}
                     disabled={isUpdating}
-                    className={`px-4 py-2 rounded-md text-sm font-semibold flex items-center transition-colors ${isPaused
+                    className={`px-4 py-2 rounded-md text-sm font-semibold flex items-center transition-colors cursor-pointer ${isPaused
                         ? 'bg-amber-100 text-amber-800 hover:bg-amber-200'
                         : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                     }`}

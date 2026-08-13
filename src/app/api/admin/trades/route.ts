@@ -32,6 +32,7 @@ export async function GET() {
         .from('trades')
         .select('*')
         .order('is_favorite', { ascending: false })
+        .order('display_order', { ascending: true, nullsFirst: false })
         .order('name', { ascending: true });
 
     if (tradesErr) return NextResponse.json({ error: tradesErr.message }, { status: 500 });
@@ -39,21 +40,21 @@ export async function GET() {
     const { data: roles, error: rolesErr } = await adminSupabase
         .from('roles')
         .select('*')
-        .order('display_order');
+        .order('display_order', { ascending: true, nullsFirst: false });
 
     if (rolesErr) return NextResponse.json({ error: rolesErr.message }, { status: 500 });
 
     const { data: specialties, error: specErr } = await adminSupabase
         .from('specialties')
         .select('*')
-        .order('display_order');
+        .order('display_order', { ascending: true, nullsFirst: false });
 
     if (specErr) return NextResponse.json({ error: specErr.message }, { status: 500 });
 
     const { data: certifications, error: certErr } = await adminSupabase
         .from('system_certifications')
         .select('*')
-        .order('display_order');
+        .order('display_order', { ascending: true, nullsFirst: false });
 
     if (certErr) return NextResponse.json({ error: certErr.message }, { status: 500 });
 
@@ -69,7 +70,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { action, type, data } = body;
 
-    // action: "create" | "update" | "delete"
+    // action: "create" | "update" | "delete" | "reorder" | "toggle_favorite"
     // type: "trade" | "role" | "specialty" | "certification"
 
     if (action === "create") {
@@ -159,7 +160,8 @@ export async function POST(request: NextRequest) {
     }
 
     if (action === "reorder") {
-        const table = type === "role" ? "roles" 
+        const table = type === "trade" ? "trades"
+            : type === "role" ? "roles" 
             : type === "specialty" ? "specialties" 
             : "system_certifications";
         const itemsToUpdate = data.items; // array of { id, display_order }
