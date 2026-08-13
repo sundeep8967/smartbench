@@ -88,14 +88,14 @@ export async function GET(req: Request) {
         // === Alerts ===
         const alerts = [];
         if (kpis.pendingVerifications > 0) {
-            alerts.push({ type: 'warning', message: `${kpis.pendingVerifications} timesheet${kpis.pendingVerifications > 1 ? 's' : ''} pending verification`, action: '/dashboard/timesheets', actionLabel: 'Review' });
+            alerts.push({ type: 'warning', message: `${kpis.pendingVerifications} timesheet${kpis.pendingVerifications > 1 ? 's' : ''} pending verification`, action: '/app/timesheets', actionLabel: 'Review' });
         }
         for (const ins of insuranceRes.data || []) {
             const daysLeft = Math.ceil((new Date(ins.expiration_date).getTime() - Date.now()) / 86400000);
-            alerts.push({ type: daysLeft <= 7 ? 'critical' : 'warning', message: `${ins.insurance_type} insurance expires in ${daysLeft} day${daysLeft !== 1 ? 's' : ''}`, action: '/dashboard/insurance', actionLabel: 'Update' });
+            alerts.push({ type: daysLeft <= 7 ? 'critical' : 'warning', message: `${ins.insurance_type} insurance expires in ${daysLeft} day${daysLeft !== 1 ? 's' : ''}`, action: '/app/insurance', actionLabel: 'Update' });
         }
         for (const shift of upcomingShiftsRes.data || [] as any[]) {
-            alerts.push({ type: 'info', message: `Upcoming shift: ${(shift.worker as any)?.full_name || 'Field Worker'} on ${new Date(shift.start_date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}`, action: '/dashboard/bookings', actionLabel: 'View' });
+            alerts.push({ type: 'info', message: `Upcoming shift: ${(shift.worker as any)?.full_name || 'Field Worker'} on ${new Date(shift.start_date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}`, action: '/app/bookings', actionLabel: 'View' });
         }
 
         return NextResponse.json({

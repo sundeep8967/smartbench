@@ -17,11 +17,19 @@ export async function proxy(request: NextRequest) {
     const isLoginPage = pathname.startsWith('/login')
     const isOnboardingPage = pathname.startsWith('/onboarding')
     const isDashboardPage = pathname.startsWith('/dashboard')
+    const isAppPage = pathname.startsWith('/app')
     const isAuthRoute = pathname.startsWith('/auth')
     const isApiRoute = pathname.startsWith('/api')
     const isRootPage = pathname === '/'
     const isLegalPage = pathname.startsWith('/terms') || pathname.startsWith('/privacy')
     const isBetaAccessPage = pathname.startsWith('/beta-access')
+
+    // Redirect legacy /dashboard paths to /app
+    if (isDashboardPage) {
+        const url = request.nextUrl.clone()
+        url.pathname = pathname.replace(/^\/dashboard/, '/app')
+        return NextResponse.redirect(url)
+    }
 
     // 2.5 God Mode (Impersonation) Read-Only Guard
     const isImpersonating = request.cookies.get('sb-impersonation-mode')?.value === 'true'
@@ -40,14 +48,14 @@ export async function proxy(request: NextRequest) {
     }
 
     // 3. Route guards
-    if (isDashboardPage && request.nextUrl.searchParams.has('error')) {
+    if (isAppPage && request.nextUrl.searchParams.has('error')) {
         const url = request.nextUrl.clone()
         url.pathname = '/login'
         return NextResponse.redirect(url)
     }
 
     // Unauthenticated → protected routes → redirect to login
-    if (!user && (isDashboardPage || isOnboardingPage)) {
+    if (!user && (isAppPage || isOnboardingPage)) {
         const url = request.nextUrl.clone()
         url.pathname = '/login'
         return NextResponse.redirect(url)
@@ -89,10 +97,10 @@ export async function proxy(request: NextRequest) {
                     return NextResponse.redirect(url)
                 }
             } else {
-            // Onboarded → redirect away from login/onboarding/root to dashboard
+            // Onboarded → redirect away from login/onboarding/root to app
             if (isOnboardingPage || isLoginPage || isRootPage || isBetaAccessPage) {
                 const url = request.nextUrl.clone()
-                url.pathname = '/dashboard'
+                url.pathname = '/app'
                 return NextResponse.redirect(url)
             }
         }

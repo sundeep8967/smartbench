@@ -12,7 +12,7 @@ import { useToast } from "@/components/ui/use-toast";
 import { Pencil, X, Save } from "lucide-react";
 import { AddressInput } from "@/components/ui/address-input";
 import { LocationPickerMap } from "@/components/ui/location-picker-map";
-import { updateProjectAction } from "@/app/dashboard/projects/actions";
+import { updateProjectAction } from "@/app/app/projects/actions";
 import type { Project } from "@/types";
 import tzlookup from "tz-lookup";
 

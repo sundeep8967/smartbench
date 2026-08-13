@@ -88,7 +88,7 @@ export default function Step1Info() {
 
             // Full page navigation — the proxy will see the updated JWT
             // with is_onboarded=true and let us through to /dashboard
-            window.location.href = "/dashboard";
+            window.location.href = "/app";
         } catch (error: any) {
             console.error(error);
             alert(error.message || "Error saving company info. Please try again.");

@@ -85,8 +85,8 @@ export async function POST(request: Request) {
                     quantity: 1,
                 },
             ],
-            success_url: `${process.env.NEXT_PUBLIC_SITE_URL}/dashboard/settings?tab=subscription&session_id={CHECKOUT_SESSION_ID}&success=true`,
-            cancel_url: `${process.env.NEXT_PUBLIC_SITE_URL}/dashboard/settings?tab=subscription&canceled=true`,
+            success_url: `${process.env.NEXT_PUBLIC_SITE_URL}/app/settings?tab=subscription&session_id={CHECKOUT_SESSION_ID}&success=true`,
+            cancel_url: `${process.env.NEXT_PUBLIC_SITE_URL}/app/settings?tab=subscription&canceled=true`,
             subscription_data: {
                 metadata: {
                     company_id: companyId,

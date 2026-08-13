@@ -201,7 +201,7 @@ export async function POST(request: NextRequest) {
             confirm: true,
             capture_method: 'manual', // Hold Escrow
             description: `SmartBench Escrow for ${bookingsToInsert.length} booking(s)`,
-            return_url: `${process.env.NEXT_PUBLIC_SITE_URL}/dashboard/bookings`, // Unused since off_session
+            return_url: `${process.env.NEXT_PUBLIC_SITE_URL}/app/bookings`, // Unused since off_session
             off_session: true, // We have the card on file and user is present but elements auth was via SetupIntent earlier or directly. Wait, if we use setupintent, off_session is true. If they just entered it, confirm: true might require redirect unless off_session. We'll use off_session: true to force MIT flow. 
         });
 
@@ -256,7 +256,7 @@ export async function POST(request: NextRequest) {
                             message: `${borrowerName} has requested to book ${lenderBookings.length} of your employee(s).`,
                             type: 'info',
                             read: false,
-                            action_url: '/dashboard/bookings'
+                            action_url: '/app/bookings'
                         });
                     }
 

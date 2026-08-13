@@ -32,7 +32,7 @@ export default function DashboardError({
                         Retry
                     </Button>
                     <Button asChild className="flex-1">
-                        <Link href="/dashboard">Dashboard</Link>
+                        <Link href="/app">Dashboard</Link>
                     </Button>
                 </div>
             </div>

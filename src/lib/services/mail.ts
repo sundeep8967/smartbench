@@ -124,7 +124,7 @@ export async function sendWelcomeEmail(email: string, name: string, companyName:
               </ul>
             </div>
             <div style="text-align: center; margin: 32px 0;">
-              <a href="${siteUrl}/dashboard" style="background-color: #1e3a5f; color: white; padding: 14px 32px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 16px; display: inline-block;">
+              <a href="${siteUrl}/app" style="background-color: #1e3a5f; color: white; padding: 14px 32px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 16px; display: inline-block;">
                 Go to Dashboard →
               </a>
             </div>
@@ -195,7 +195,7 @@ export async function sendVerificationSuccessEmail(email: string, name: string) 
           <p>Great news! Your identity verification has been successfully completed.</p>
           <p>You can now continue setting up your account and accessing platform features.</p>
           <div style="margin: 30px 0;">
-            <a href="${process.env.NEXT_PUBLIC_SITE_URL}/dashboard" style="background-color: #0070f3; color: white; padding: 12px 24px; text-decoration: none; border-radius: 4px; font-weight: bold;">
+            <a href="${process.env.NEXT_PUBLIC_SITE_URL}/app" style="background-color: #0070f3; color: white; padding: 12px 24px; text-decoration: none; border-radius: 4px; font-weight: bold;">
               Go to Dashboard
             </a>
           </div>
@@ -245,14 +245,14 @@ export async function sendSavedSearchAlertEmail(email: string, searchName: strin
           <p>We found <strong>${matchedWorkersCount} new matches</strong> that match your saved search criteria for <strong>"${searchName}"</strong>.</p>
           <p>Log in to view these new matches before they get booked by someone else!</p>
           <div style="margin: 30px 0;">
-            <a href="${process.env.NEXT_PUBLIC_SITE_URL}/dashboard/marketplace" style="background-color: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">
+            <a href="${process.env.NEXT_PUBLIC_SITE_URL}/app/marketplace" style="background-color: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">
               View Matches Now
             </a>
           </div>
           <hr style="border: 1px solid #e2e8f0; margin: 30px 0;" />
           <p style="color: #64748b; font-size: 12px;">
             You are receiving this because you set an alert for this search on SmartBench.<br>
-            <a href="${process.env.NEXT_PUBLIC_SITE_URL}/dashboard/marketplace" style="color: #2563eb;">Manage your Alert Preferences</a>
+            <a href="${process.env.NEXT_PUBLIC_SITE_URL}/app/marketplace" style="color: #2563eb;">Manage your Alert Preferences</a>
           </p>
         </div>
       `,
@@ -283,7 +283,7 @@ export async function sendShiftReminderEmail(params: {
     await sendEmail({
       to: params.workerEmail,
       subject,
-      html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;"><div style="background:#1e3a5f;padding:28px;border-radius:12px 12px 0 0;"><h1 style="color:white;margin:0;">${isNextDay ? 'Shift Tomorrow' : 'Shift in 1 Hour'}</h1></div><div style="padding:28px;border:1px solid #e2e8f0;border-top:0;border-radius:0 0 12px 12px;"><p>Hi <strong>${params.workerName}</strong>,</p><p>Project: <strong>${params.projectName}</strong></p><p>Date: ${params.startDate}${params.startTime ? ' at ' + params.startTime : ''}</p>${params.address ? '<p>Location: ' + params.address + '</p>' : ''}<a href="${siteUrl}/dashboard/time-clock" style="background:#1e3a5f;color:white;padding:12px 28px;text-decoration:none;border-radius:6px;font-weight:bold;display:inline-block;margin-top:16px;">Open Time Clock</a></div></div>`,
+      html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;"><div style="background:#1e3a5f;padding:28px;border-radius:12px 12px 0 0;"><h1 style="color:white;margin:0;">${isNextDay ? 'Shift Tomorrow' : 'Shift in 1 Hour'}</h1></div><div style="padding:28px;border:1px solid #e2e8f0;border-top:0;border-radius:0 0 12px 12px;"><p>Hi <strong>${params.workerName}</strong>,</p><p>Project: <strong>${params.projectName}</strong></p><p>Date: ${params.startDate}${params.startTime ? ' at ' + params.startTime : ''}</p>${params.address ? '<p>Location: ' + params.address + '</p>' : ''}<a href="${siteUrl}/app/time-clock" style="background:#1e3a5f;color:white;padding:12px 28px;text-decoration:none;border-radius:6px;font-weight:bold;display:inline-block;margin-top:16px;">Open Time Clock</a></div></div>`,
     });
   } catch (err: any) {
     console.error('[Mail] Shift reminder error:', err?.message);
@@ -309,7 +309,7 @@ export async function sendVerifyTimesheetEmail(params: {
     await sendEmail({
       to: params.supervisorEmail,
       subject,
-      html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;"><div style="background:${isUrgent ? '#dc2626' : '#1e3a5f'};padding:28px;border-radius:12px 12px 0 0;"><h1 style="color:white;margin:0;">${isUrgent ? 'Urgent: Verify Now' : 'Timesheet Verification'}</h1><p style="color:rgba(255,255,255,0.85);margin:6px 0 0;font-size:14px;">${isUrgent ? 'Auto-approval in 1 hour' : 'Review required'}</p></div><div style="padding:28px;border:1px solid #e2e8f0;border-top:0;border-radius:0 0 12px 12px;"><p>Hi <strong>${params.supervisorName}</strong>,</p><p>${isUrgent ? 'This timesheet will be <strong>automatically approved in 1 hour</strong>.' : 'A timesheet is awaiting your verification.'}</p><p><strong>Employee:</strong> ${params.workerName}<br><strong>Project:</strong> ${params.projectName}<br><strong>In:</strong> ${params.clockIn}<br><strong>Out:</strong> ${params.clockOut}</p><a href="${siteUrl}/dashboard/timesheets" style="background:${isUrgent ? '#dc2626' : '#1e3a5f'};color:white;padding:12px 28px;text-decoration:none;border-radius:6px;font-weight:bold;display:inline-block;margin-top:16px;">${isUrgent ? 'Verify Now' : 'Go to Timesheets'}</a></div></div>`,
+      html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;"><div style="background:${isUrgent ? '#dc2626' : '#1e3a5f'};padding:28px;border-radius:12px 12px 0 0;"><h1 style="color:white;margin:0;">${isUrgent ? 'Urgent: Verify Now' : 'Timesheet Verification'}</h1><p style="color:rgba(255,255,255,0.85);margin:6px 0 0;font-size:14px;">${isUrgent ? 'Auto-approval in 1 hour' : 'Review required'}</p></div><div style="padding:28px;border:1px solid #e2e8f0;border-top:0;border-radius:0 0 12px 12px;"><p>Hi <strong>${params.supervisorName}</strong>,</p><p>${isUrgent ? 'This timesheet will be <strong>automatically approved in 1 hour</strong>.' : 'A timesheet is awaiting your verification.'}</p><p><strong>Employee:</strong> ${params.workerName}<br><strong>Project:</strong> ${params.projectName}<br><strong>In:</strong> ${params.clockIn}<br><strong>Out:</strong> ${params.clockOut}</p><a href="${siteUrl}/app/timesheets" style="background:${isUrgent ? '#dc2626' : '#1e3a5f'};color:white;padding:12px 28px;text-decoration:none;border-radius:6px;font-weight:bold;display:inline-block;margin-top:16px;">${isUrgent ? 'Verify Now' : 'Go to Timesheets'}</a></div></div>`,
     });
   } catch (err: any) {
     console.error('[Mail] Timesheet verify error:', err?.message);
@@ -336,7 +336,7 @@ export async function sendBookingApprovalRequestEmail(params: {
           <p><strong>${params.borrowerCompanyName}</strong> has requested to book ${params.workerCount} of your worker(s).</p>
           <p>The booking is currently <strong>Pending</strong>. You need to review their details (including their insurance policies) and approve or reject the booking.</p>
           <p>Please log in to your dashboard to take action. If approved, the payment will be captured and the booking confirmed.</p>
-          <a href="${siteUrl}/dashboard/bookings" style="background:#1e3a5f;color:white;padding:12px 28px;text-decoration:none;border-radius:6px;font-weight:bold;display:inline-block;margin-top:16px;">View Pending Bookings</a>
+          <a href="${siteUrl}/app/bookings" style="background:#1e3a5f;color:white;padding:12px 28px;text-decoration:none;border-radius:6px;font-weight:bold;display:inline-block;margin-top:16px;">View Pending Bookings</a>
         </div>
       </div>`,
     });

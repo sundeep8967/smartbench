@@ -12,7 +12,7 @@ export default function robots(): MetadataRoute.Robots {
         '/coming-soon'
       ],
       disallow: [
-        '/dashboard/',
+        '/app/',
         '/api/',
         '/login',
         '/onboarding',

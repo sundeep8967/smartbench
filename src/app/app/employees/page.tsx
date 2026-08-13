@@ -39,7 +39,7 @@ import { ResendInviteButton } from "@/components/employees/resend-invite-button"
 import { DeleteInviteButton } from "@/components/employees/delete-invite-button";
 import { useSWRConfig } from "swr";
 import { BulkDeleteEmployeesDialog } from "@/components/employees/bulk-delete-employees-dialog";
-import { deleteEmployeeAction } from "@/app/dashboard/employees/actions";
+import { deleteEmployeeAction } from "@/app/app/employees/actions";
 import { useToast } from "@/components/ui/use-toast";
 
 interface EmployeeMember {
@@ -149,7 +149,7 @@ export default function EmployeesPage() {
         }
         if (!employee.is_invitation && navigatingTo === null) {
             setNavigatingTo(employee.user_id);
-            router.push('/dashboard/employee/' + employee.user_id);
+            router.push('/app/employee/' + employee.user_id);
         }
     };
 
@@ -411,7 +411,7 @@ export default function EmployeesPage() {
                                 </div>
                                 <div className="pt-0.5 space-y-0.5 min-w-0 flex flex-col w-full">
                                     {!employee.is_invitation ? (
-                                        <Link href={`/dashboard/employee/${employee.user_id}`} onClick={(e) => e.stopPropagation()} className="font-bold text-[16px] text-gray-900 group-hover:text-primary transition-colors leading-none truncate w-fit">
+                                        <Link href={`/app/employee/${employee.user_id}`} onClick={(e) => e.stopPropagation()} className="font-bold text-[16px] text-gray-900 group-hover:text-primary transition-colors leading-none truncate w-fit">
                                             {employee.name}
                                         </Link>
                                     ) : (
@@ -511,7 +511,7 @@ export default function EmployeesPage() {
                                 {/* Action Buttons — View Profile (outline) + Primary action (solid blue) */}
                                 <div className="flex gap-2" onClick={(e) => e.stopPropagation()}>
                                     {!employee.is_invitation && (
-                                        <Button variant="outline" className="flex-1 font-semibold h-9 rounded-lg text-xs" onClick={() => router.push('/dashboard/employee/' + employee.user_id)}
+                                        <Button variant="outline" className="flex-1 font-semibold h-9 rounded-lg text-xs" onClick={() => router.push('/app/employee/' + employee.user_id)}
                                         >
                                             View Profile
                                         </Button>
@@ -613,7 +613,7 @@ export default function EmployeesPage() {
                                                 </div>
                                                 <div className="flex flex-col">
                                                     {!employee.is_invitation ? (
-                                                        <Link href={`/dashboard/employee/${employee.user_id}`} className="font-bold text-gray-900 hover:text-primary hover:underline transition-colors w-fit">
+                                                        <Link href={`/app/employee/${employee.user_id}`} className="font-bold text-gray-900 hover:text-primary hover:underline transition-colors w-fit">
                                                             {employee.name}
                                                         </Link>
                                                     ) : (

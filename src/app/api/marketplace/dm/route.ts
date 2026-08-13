@@ -79,7 +79,7 @@ export async function POST(request: NextRequest) {
             message: message.length > 100 ? message.slice(0, 100) + "…" : message,
             type: "info",
             read: false,
-            action_url: "/dashboard/messages",
+            action_url: "/app/messages",
         }));
         await adminSupabase.from('notifications').insert(notificationRows);
 
@@ -109,7 +109,7 @@ export async function POST(request: NextRequest) {
                                     <div style="background: #f3f4f6; border-left: 4px solid #1e3a5f; padding: 16px; border-radius: 4px; margin: 0 0 24px;">
                                         <p style="color: #111827; margin: 0; font-size: 15px; line-height: 1.6;">${message}</p>
                                     </div>
-                                    <a href="${siteUrl}/dashboard/messages" style="display: inline-block; background: #1e3a5f; color: white; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: 600; font-size: 14px;">View Message →</a>
+                                    <a href="${siteUrl}/app/messages" style="display: inline-block; background: #1e3a5f; color: white; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: 600; font-size: 14px;">View Message →</a>
                                     <p style="color: #9ca3af; font-size: 12px; margin: 24px 0 0;">This notification was sent from SmartBench.</p>
                                 </div>
                             </div>

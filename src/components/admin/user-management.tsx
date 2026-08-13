@@ -19,6 +19,7 @@ import {
     DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export function UserManagement() {
     const { data, isLoading } = useSWR("/api/admin/users", fetcher);
@@ -170,7 +171,7 @@ export function UserManagement() {
             if (otpError) throw new Error(otpError.message);
 
             // 4. Hard navigation so Next.js server reads the new cookies
-            window.location.replace("/dashboard");
+            window.location.replace("/app");
 
         } catch (e: any) {
             console.error(e);
@@ -183,11 +184,166 @@ export function UserManagement() {
         }
     };
 
-    const [page, setPage] = useState(1);
-    const pageSize = 10;
-    const totalUsers = users.length;
-    const totalPages = Math.ceil(totalUsers / pageSize) || 1;
-    const paginatedUsers = users.slice((page - 1) * pageSize, page * pageSize);
+    const accountUsers = users.filter((u: any) => {
+        if (u.is_pending_invite) return true;
+        const roles = u.company_members?.[0]?.roles || [];
+        const roleStrs = roles.map((r: string) => r.toLowerCase());
+        return roleStrs.includes('admin') || roleStrs.includes('owner') || roleStrs.includes('superadmin') || roleStrs.includes('super_admin');
+    });
+
+    const employees = users.filter((u: any) => {
+        if (u.is_pending_invite) return false;
+        const roles = u.company_members?.[0]?.roles || [];
+        const roleStrs = roles.map((r: string) => r.toLowerCase());
+        return !roleStrs.includes('admin') && !roleStrs.includes('owner') && !roleStrs.includes('superadmin') && !roleStrs.includes('super_admin');
+    });
+
+    const UsersTable = ({ dataList }: { dataList: any[] }) => {
+        const [page, setPage] = useState(1);
+        const pageSize = 10;
+        const totalUsers = dataList.length;
+        const totalPages = Math.ceil(totalUsers / pageSize) || 1;
+        const paginatedUsers = dataList.slice((page - 1) * pageSize, page * pageSize);
+
+        return (
+            <Card className="shadow-sm border-card-border overflow-hidden bg-white mt-4">
+                <div className="overflow-x-auto">
+                    <table className="w-full text-left text-sm whitespace-nowrap">
+                        <thead className="bg-gray-50/80 border-b border-card-border text-xs font-semibold text-text-secondary">
+                            <tr>
+                                <th className="px-6 py-3.5">User</th>
+                                <th className="px-6 py-3.5">Company</th>
+                                <th className="px-6 py-3.5">Status</th>
+                                <th className="px-6 py-3.5 text-center">Strikes</th>
+                                <th className="px-6 py-3.5 text-right"></th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100 bg-white">
+                            {paginatedUsers.map((u: any) => (
+                                <tr key={u.id} className="hover:bg-gray-50/60 transition-colors">
+                                    <td className="px-6 py-4">
+                                        <p className="font-medium text-gray-900">{u.full_name || "—"}</p>
+                                        <p className="text-xs text-text-secondary">{u.email}</p>
+                                    </td>
+                                    <td className="px-6 py-4">
+                                        {u.company_members?.[0]?.company?.name ? (
+                                            <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-primary/5 text-primary">
+                                                {u.company_members[0].company.name}
+                                            </span>
+                                        ) : (
+                                            <span className="text-text-tertiary">—</span>
+                                        )}
+                                    </td>
+                                    <td className="px-6 py-4">
+                                        {u.is_pending_invite ? (
+                                            <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                                                Invite Sent
+                                            </span>
+                                        ) : u.is_banned ? (
+                                            <div className="flex flex-col gap-1 items-start">
+                                                <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-red-100 text-red-700 border border-red-200">
+                                                    Banned
+                                                </span>
+                                                {u.banned_reason && <span className="text-[10px] text-red-500 max-w-[150px] truncate" title={u.banned_reason}>{u.banned_reason}</span>}
+                                            </div>
+                                        ) : (
+                                            <div className="flex flex-col gap-1 items-start">
+                                                <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-green-50 text-green-700 border border-green-100">
+                                                    Active
+                                                </span>
+                                                {u.is_shadow_banned && (
+                                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-gray-100 text-text-secondary border border-card-border">
+                                                        <EyeOff size={10} /> Shadow Banned
+                                                    </span>
+                                                )}
+                                            </div>
+                                        )}
+                                    </td>
+                                    <td className="px-6 py-4 text-center">
+                                        <div className="flex items-center justify-center gap-2">
+                                            <Button variant="outline" size="icon" className="h-6 w-6 rounded-full" disabled={updating === u.id || u.strikes === 0} onClick={() => handleStrikeUpdate(u.id, u.strikes, -1)}
+                                            >-</Button>
+                                            <span className={`font-bold w-4 text-center ${u.strikes > 0 ? "text-orange-600" : "text-gray-900"}`}>{u.strikes || 0}</span>
+                                            <Button variant="outline" size="icon" className="h-6 w-6 rounded-full" disabled={updating === u.id} onClick={() => handleStrikeUpdate(u.id, u.strikes, 1)}
+                                            >+</Button>
+                                        </div>
+                                    </td>
+                                    <td className="px-6 py-4 text-right">
+                                        <div className="flex items-center justify-end gap-2">
+                                            <Button variant="ghost" size="sm" className="text-primary hover:text-primary hover:bg-primary/5" disabled={updating === u.id} onClick={() => setImpersonateTarget({ id: u.id, name: u.full_name || u.email, email: u.email, avatar_url: u.avatar_url ?? null })}
+                                                title="View platform as this user"
+                                            >
+                                                {updating === u.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <><UserSquare className="h-4 w-4 mr-1.5" /> View As</>}
+                                            </Button>
+                                            <Button variant="ghost" size="sm" className={u.is_shadow_banned ? "hover:bg-gray-100" : ""} disabled={updating === u.id} onClick={() => handleShadowBanToggle(u.id, u.is_shadow_banned)}
+                                                title={u.is_shadow_banned ? "Remove Shadow Ban" : "Shadow Ban (Invisible to others)"}
+                                            >
+                                                {updating === u.id ? <Loader2 className="h-4 w-4 animate-spin" /> :
+                                                    u.is_shadow_banned ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />
+                                                }
+                                            </Button>
+                                            <Button variant="ghost" size="sm" className={u.is_banned ? "text-green-600 hover:text-green-700 hover:bg-green-50" : "text-red-600 hover:text-red-700 hover:bg-red-50"} disabled={updating === u.id} onClick={() => {
+                                                    setBanTarget({
+                                                        id: u.id,
+                                                        name: u.full_name || u.email,
+                                                        isBanned: u.is_banned
+                                                    });
+                                                    setBanReasonInput("");
+                                                }}
+                                            >
+                                                {updating === u.id ? <Loader2 className="h-4 w-4 animate-spin" /> :
+                                                    u.is_banned ? <><UserCheck className="h-4 w-4 mr-1.5" /> Unban</> :
+                                                        <><UserMinus className="h-4 w-4 mr-1.5" /> Ban</>
+                                                }
+                                            </Button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            ))}
+                            {dataList.length === 0 && (
+                                <tr>
+                                    <td colSpan={5} className="py-8 text-center text-text-secondary">No users found.</td>
+                                </tr>
+                            )}
+                        </tbody>
+                    </table>
+                </div>
+
+                <div className="px-6 py-4 border-t border-card-border flex items-center justify-between text-xs text-text-secondary bg-gray-50/50">
+                    <div>
+                        Showing <span className="font-semibold text-gray-900">{totalUsers > 0 ? (page - 1) * pageSize + 1 : 0}</span> to{" "}
+                        <span className="font-semibold text-gray-900">{Math.min(page * pageSize, totalUsers)}</span> of{" "}
+                        <span className="font-semibold text-gray-900">{totalUsers}</span> total users
+                    </div>
+                    {totalPages > 1 && (
+                        <div className="flex items-center gap-2">
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-8 px-3 text-xs"
+                                disabled={page === 1}
+                                onClick={() => setPage(p => Math.max(1, p - 1))}
+                            >
+                                Previous
+                            </Button>
+                            <span className="font-medium text-gray-700">
+                                Page {page} of {totalPages}
+                            </span>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-8 px-3 text-xs"
+                                disabled={page >= totalPages}
+                                onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                            >
+                                Next
+                            </Button>
+                        </div>
+                    )}
+                </div>
+            </Card>
+        );
+    };
 
     if (isLoading) {
         return (
@@ -199,143 +355,20 @@ export function UserManagement() {
 
     return (
         <>
-            <Card className="shadow-sm border-card-border overflow-hidden bg-white">
-            <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm whitespace-nowrap">
-                    <thead className="bg-gray-50/80 border-b border-card-border text-xs font-semibold text-text-secondary">
-                        <tr>
-                            <th className="px-6 py-3.5">User</th>
-                            <th className="px-6 py-3.5">Company</th>
-                            <th className="px-6 py-3.5">Status</th>
-                            <th className="px-6 py-3.5 text-center">Strikes</th>
-                            <th className="px-6 py-3.5 text-right"></th>
-                        </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-100 bg-white">
-                        {paginatedUsers.map((u: any) => (
-                            <tr key={u.id} className="hover:bg-gray-50/60 transition-colors">
-                                <td className="px-6 py-4">
-                                    <p className="font-medium text-gray-900">{u.full_name || "—"}</p>
-                                    <p className="text-xs text-text-secondary">{u.email}</p>
-                                </td>
-                                <td className="px-6 py-4">
-                                    {u.company_members?.[0]?.company?.name ? (
-                                        <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-primary/5 text-primary">
-                                            {u.company_members[0].company.name}
-                                        </span>
-                                    ) : (
-                                        <span className="text-text-tertiary">—</span>
-                                    )}
-                                </td>
-                                <td className="px-6 py-4">
-                                    {u.is_pending_invite ? (
-                                        <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                                            Invite Sent
-                                        </span>
-                                    ) : u.is_banned ? (
-                                        <div className="flex flex-col gap-1 items-start">
-                                            <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-red-100 text-red-700 border border-red-200">
-                                                Banned
-                                            </span>
-                                            {u.banned_reason && <span className="text-[10px] text-red-500 max-w-[150px] truncate" title={u.banned_reason}>{u.banned_reason}</span>}
-                                        </div>
-                                    ) : (
-                                        <div className="flex flex-col gap-1 items-start">
-                                            <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-green-50 text-green-700 border border-green-100">
-                                                Active
-                                            </span>
-                                            {u.is_shadow_banned && (
-                                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-gray-100 text-text-secondary border border-card-border">
-                                                    <EyeOff size={10} /> Shadow Banned
-                                                </span>
-                                            )}
-                                        </div>
-                                    )}
-                                </td>
-                                <td className="px-6 py-4 text-center">
-                                    <div className="flex items-center justify-center gap-2">
-                                        <Button variant="outline" size="icon" className="h-6 w-6 rounded-full" disabled={updating === u.id || u.strikes === 0} onClick={() => handleStrikeUpdate(u.id, u.strikes, -1)}
-                                        >-</Button>
-                                        <span className={`font-bold w-4 text-center ${u.strikes > 0 ? "text-orange-600" : "text-gray-900"}`}>{u.strikes || 0}</span>
-                                        <Button variant="outline" size="icon" className="h-6 w-6 rounded-full" disabled={updating === u.id} onClick={() => handleStrikeUpdate(u.id, u.strikes, 1)}
-                                        >+</Button>
-                                    </div>
-                                </td>
-                                <td className="px-6 py-4 text-right">
-                                    <div className="flex items-center justify-end gap-2">
-                                        <Button variant="ghost" size="sm" className="text-primary hover:text-primary hover:bg-primary/5" disabled={updating === u.id} onClick={() => setImpersonateTarget({ id: u.id, name: u.full_name || u.email, email: u.email, avatar_url: u.avatar_url ?? null })}
-                                            title="View platform as this user"
-                                        >
-                                            {updating === u.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <><UserSquare className="h-4 w-4 mr-1.5" /> View As</>}
-                                        </Button>
-                                        <Button variant="ghost" size="sm" className={u.is_shadow_banned ? "hover:bg-gray-100" : ""} disabled={updating === u.id} onClick={() => handleShadowBanToggle(u.id, u.is_shadow_banned)}
-                                            title={u.is_shadow_banned ? "Remove Shadow Ban" : "Shadow Ban (Invisible to others)"}
-                                        >
-                                            {updating === u.id ? <Loader2 className="h-4 w-4 animate-spin" /> :
-                                                u.is_shadow_banned ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />
-                                            }
-                                        </Button>
-                                        <Button variant="ghost" size="sm" className={u.is_banned ? "text-green-600 hover:text-green-700 hover:bg-green-50" : "text-red-600 hover:text-red-700 hover:bg-red-50"} disabled={updating === u.id} onClick={() => {
-                                                setBanTarget({
-                                                    id: u.id,
-                                                    name: u.full_name || u.email,
-                                                    isBanned: u.is_banned
-                                                });
-                                                setBanReasonInput("");
-                                            }}
-                                        >
-                                            {updating === u.id ? <Loader2 className="h-4 w-4 animate-spin" /> :
-                                                u.is_banned ? <><UserCheck className="h-4 w-4 mr-1.5" /> Unban</> :
-                                                    <><UserMinus className="h-4 w-4 mr-1.5" /> Ban</>
-                                            }
-                                        </Button>
-                                    </div>
-                                </td>
-                            </tr>
-                        ))}
-                        {users.length === 0 && (
-                            <tr>
-                                <td colSpan={5} className="py-8 text-center text-text-secondary">No users found.</td>
-                            </tr>
-                        )}
-                    </tbody>
-                </table>
-            </div>
-
-            {/* Pagination & Total Count Footer */}
-            <div className="px-6 py-4 border-t border-card-border flex items-center justify-between text-xs text-text-secondary bg-gray-50/50">
-                <div>
-                    Showing <span className="font-semibold text-gray-900">{totalUsers > 0 ? (page - 1) * pageSize + 1 : 0}</span> to{" "}
-                    <span className="font-semibold text-gray-900">{Math.min(page * pageSize, totalUsers)}</span> of{" "}
-                    <span className="font-semibold text-gray-900">{totalUsers}</span> total users
-                </div>
-                {totalPages > 1 && (
-                    <div className="flex items-center gap-2">
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            className="h-8 px-3 text-xs"
-                            disabled={page === 1}
-                            onClick={() => setPage(p => Math.max(1, p - 1))}
-                        >
-                            Previous
-                        </Button>
-                        <span className="font-medium text-gray-700">
-                            Page {page} of {totalPages}
-                        </span>
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            className="h-8 px-3 text-xs"
-                            disabled={page >= totalPages}
-                            onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-                        >
-                            Next
-                        </Button>
-                    </div>
-                )}
-            </div>
-        </Card>
+            <Tabs defaultValue="system_users" className="w-full">
+                <TabsList className="flex flex-wrap h-auto gap-1 p-1.5 max-w-fit">
+                    <TabsTrigger value="system_users">Account Users</TabsTrigger>
+                    <TabsTrigger value="employees">Employees</TabsTrigger>
+                </TabsList>
+                
+                <TabsContent value="system_users">
+                    <UsersTable dataList={accountUsers} />
+                </TabsContent>
+                
+                <TabsContent value="employees">
+                    <UsersTable dataList={employees} />
+                </TabsContent>
+            </Tabs>
 
         {/* Custom Dialog: Impersonation / God Mode confirmation */}
         <Dialog open={impersonateTarget !== null} onOpenChange={(open) => !open && setImpersonateTarget(null)}>

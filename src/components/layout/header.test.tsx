@@ -29,7 +29,7 @@ describe('Header Component', () => {
 
     it('should render default dashboard view', () => {
         // Arrange
-        (usePathname as any).mockReturnValue('/dashboard');
+        (usePathname as any).mockReturnValue('/app');
         (useCart as any).mockReturnValue({ cartCount: 0 });
 
         // Act
@@ -44,7 +44,7 @@ describe('Header Component', () => {
 
     it('should render marketplace view with cart actions', () => {
         // Arrange
-        (usePathname as any).mockReturnValue('/dashboard/marketplace');
+        (usePathname as any).mockReturnValue('/app/marketplace');
         (useCart as any).mockReturnValue({ cartCount: 3 });
 
         // Act
@@ -59,7 +59,7 @@ describe('Header Component', () => {
 
     it('should render employees view with add employee action', () => {
         // Arrange
-        (usePathname as any).mockReturnValue('/dashboard/employees');
+        (usePathname as any).mockReturnValue('/app/employees');
         (useCart as any).mockReturnValue({ cartCount: 0 });
 
         // Act

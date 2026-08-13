@@ -12,7 +12,7 @@ import { useToast } from "@/components/ui/use-toast";
 import { Plus, X, Check } from "lucide-react";
 import { AddressInput } from "@/components/ui/address-input";
 import { LocationPickerMap } from "@/components/ui/location-picker-map";
-import { createProjectAction } from "@/app/dashboard/projects/actions";
+import { createProjectAction } from "@/app/app/projects/actions";
 import tzlookup from "tz-lookup";
 
 export function CreateProjectDialog({ onProjectCreated, trigger }: { onProjectCreated?: () => void, trigger?: React.ReactNode } = {}) {

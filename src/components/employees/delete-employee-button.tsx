@@ -4,7 +4,7 @@ import React, { useState, cloneElement, isValidElement } from "react";
 import { Loader2, Trash2, X } from "lucide-react";
 import { useSWRConfig } from "swr";
 import { useToast } from "@/components/ui/use-toast";
-import { deleteEmployeeAction } from "@/app/dashboard/employees/actions";
+import { deleteEmployeeAction } from "@/app/app/employees/actions";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 

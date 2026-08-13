@@ -357,7 +357,7 @@ export default function MarketplacePage() {
                 title: "Added to cart",
                 description: `${employeeToBook.display_name} has been added to your cart.`,
                 variant: "success",
-                action: <ToastAction altText="Go to cart" onClick={() => router.push('/dashboard/cart')}>Go to cart</ToastAction>
+                action: <ToastAction altText="Go to cart" onClick={() => router.push('/app/cart')}>Go to cart</ToastAction>
             });
             setEmployeeToBook(null);
         } catch (f) {
@@ -1027,11 +1027,11 @@ export default function MarketplacePage() {
                                         isFav={favorites.has(worker.user_id)}
                                         isInCart={isInCart(worker.user_id)}
                                         isAdding={addingToCart === worker.user_id}
-                                        onOpen={() => router.push(`/dashboard/marketplace/worker/${worker.user_id}`)}
+                                        onOpen={() => router.push(`/app/marketplace/worker/${worker.user_id}`)}
                                         onFavorite={e => toggleFavorite(worker.user_id, e)}
                                         onDm={e => { e.stopPropagation(); setDmTarget(worker); }}
                                         onAddToCart={e => { e.stopPropagation(); handleAddToCartClick(worker); }}
-                                        onViewProfile={e => { e.stopPropagation(); router.push(`/dashboard/marketplace/worker/${worker.user_id}`); }}
+                                        onViewProfile={e => { e.stopPropagation(); router.push(`/app/marketplace/worker/${worker.user_id}`); }}
                                     />
                                 ))}
                             </div>
@@ -1060,7 +1060,7 @@ export default function MarketplacePage() {
                                             {paginatedTableWorkers.map(worker => (
                                                 <tr key={worker.user_id}
                                                     className="hover:bg-blue-50/30 cursor-pointer transition-colors"
-                                                    onClick={() => router.push(`/dashboard/marketplace/worker/${worker.user_id}`)}>
+                                                    onClick={() => router.push(`/app/marketplace/worker/${worker.user_id}`)}>
                                                     <td className="px-dynamic py-3">
                                                         <div className="flex items-center gap-3">
                                                             <Avatar photoUrl={worker.photo_url} name={worker.display_name} size="sm" />

@@ -14,7 +14,7 @@ import {
     DialogTrigger,
 } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/use-toast";
-import { deleteProjectAction } from "@/app/dashboard/projects/actions";
+import { deleteProjectAction } from "@/app/app/projects/actions";
 
 export function DeleteProjectButton({ projectId, trigger }: { projectId: string, trigger?: React.ReactNode }) {
     const [loading, setLoading] = useState(false);

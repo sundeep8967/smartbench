@@ -76,7 +76,7 @@ export default function WorkerSearchPage() {
             toast({ 
                 title: "Success", 
                 description: "Worker added to cart.",
-                action: <ToastAction altText="Go to cart" onClick={() => router.push('/dashboard/cart')}>Go to cart</ToastAction>
+                action: <ToastAction altText="Go to cart" onClick={() => router.push('/app/cart')}>Go to cart</ToastAction>
             });
             await refreshCart();
             if (projectId) {
@@ -97,9 +97,9 @@ export default function WorkerSearchPage() {
                 {projectId && (
                     <div className="flex gap-2">
                         <Button variant="outline" asChild>
-                            <Link href="/dashboard/cart">View Cart</Link>
+                            <Link href="/app/cart">View Cart</Link>
                         </Button>
-                        <Button variant="outline" onClick={() => router.push(`/dashboard/projects/${projectId}`)}>
+                        <Button variant="outline" onClick={() => router.push(`/app/projects/${projectId}`)}>
                             Back to Project
                         </Button>
                     </div>

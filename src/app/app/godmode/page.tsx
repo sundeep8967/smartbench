@@ -59,7 +59,7 @@ export default function GodModePage() {
     // Auth guard: only sundeep8967
     useEffect(() => {
         if (!authLoading && (!user || !user.email?.startsWith("sundeep8967"))) {
-            router.replace("/dashboard");
+            router.replace("/app");
         }
     }, [user, authLoading, router]);
 
@@ -135,7 +135,7 @@ export default function GodModePage() {
             if (otpError) throw new Error(otpError.message);
 
             // 4. Hard navigation so the Next.js server reads the new cookies
-            window.location.replace("/dashboard");
+            window.location.replace("/app");
         } catch (err: any) {
             setError(err.message);
             setImpersonating(null);
