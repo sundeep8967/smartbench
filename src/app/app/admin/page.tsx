@@ -11,6 +11,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { UserManagement } from "@/components/admin/user-management";
 import { CompanyManagement } from "@/components/admin/company-management";
+import { BookingsManagement } from "@/components/admin/bookings-management";
 import { HealthDashboard } from "@/components/admin/health-dashboard";
 import { BookingTimeline } from "@/components/admin/booking-timeline";
 import { WednesdayControlCenter } from "@/components/admin/wednesday-control-center";
@@ -92,8 +93,9 @@ export default function SuperAdminPage() {
                     <TabsTrigger value="overview">Overview</TabsTrigger>
                     <TabsTrigger value="users">Users</TabsTrigger>
                     <TabsTrigger value="companies">Companies</TabsTrigger>
+                    <TabsTrigger value="bookings">Bookings</TabsTrigger>
                     <TabsTrigger value="health"><Activity size={13} className="mr-1" />Health</TabsTrigger>
-                    <TabsTrigger value="timeline">Timeline Visualizer</TabsTrigger>
+                    <TabsTrigger value="timeline">Timeline</TabsTrigger>
                     <TabsTrigger value="disputes">Evidence View</TabsTrigger>
                     <TabsTrigger value="wednesday">Wednesday Rule</TabsTrigger>
                     <TabsTrigger value="retention">Data Retention</TabsTrigger>
@@ -103,7 +105,7 @@ export default function SuperAdminPage() {
                     <TabsTrigger value="sms">📱 SMS</TabsTrigger>
                 </TabsList>
 
-                <TabsContent value="overview" className="space-y-8">
+                <TabsContent value="overview" forceMount className="space-y-8 data-[state=inactive]:hidden">
                     {/* Stats Grid */}
                     <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
                         <StatCard
@@ -287,55 +289,51 @@ export default function SuperAdminPage() {
 
                 </TabsContent>
 
-                <TabsContent value="users">
+                <TabsContent value="users" forceMount className="data-[state=inactive]:hidden">
                     <UserManagement />
                 </TabsContent>
 
-                <TabsContent value="companies">
+                <TabsContent value="companies" forceMount className="data-[state=inactive]:hidden">
                     <CompanyManagement />
                 </TabsContent>
 
-                <TabsContent value="health">
+                <TabsContent value="bookings" forceMount className="data-[state=inactive]:hidden">
+                    <BookingsManagement />
+                </TabsContent>
+
+                <TabsContent value="health" forceMount className="data-[state=inactive]:hidden">
                     <HealthDashboard />
                 </TabsContent>
 
-                <TabsContent value="timeline">
+                <TabsContent value="timeline" forceMount className="data-[state=inactive]:hidden">
                     <BookingTimeline />
                 </TabsContent>
 
-                <TabsContent value="disputes">
+                <TabsContent value="disputes" forceMount className="data-[state=inactive]:hidden">
                     <DisputeManagement />
                 </TabsContent>
 
-
-
-                <TabsContent value="wednesday">
+                <TabsContent value="wednesday" forceMount className="data-[state=inactive]:hidden">
                     <WednesdayControlCenter />
                 </TabsContent>
 
-                <TabsContent value="retention">
+                <TabsContent value="retention" forceMount className="data-[state=inactive]:hidden">
                     <DataRetention />
                 </TabsContent>
 
-                <TabsContent value="catalog">
-                    <div className="space-y-4">
-                        <div>
-                            <h2 className="text-lg font-bold text-gray-900">Trade Catalog Management</h2>
-                            <p className="text-sm text-text-secondary mt-1">Manage all trades, roles, specialties, and system certifications available on SmartBench.</p>
-                        </div>
-                        <TradesManagement />
-                    </div>
+                <TabsContent value="catalog" forceMount className="data-[state=inactive]:hidden">
+                    <TradesManagement />
                 </TabsContent>
 
-                <TabsContent value="beta">
+                <TabsContent value="beta" forceMount className="data-[state=inactive]:hidden">
                     <BetaAccessManager />
                 </TabsContent>
 
-                <TabsContent value="email">
+                <TabsContent value="email" forceMount className="data-[state=inactive]:hidden">
                     <EmailProviderManager />
                 </TabsContent>
 
-                <TabsContent value="sms">
+                <TabsContent value="sms" forceMount className="data-[state=inactive]:hidden">
                     <SmsProviderManager />
                 </TabsContent>
             </Tabs>

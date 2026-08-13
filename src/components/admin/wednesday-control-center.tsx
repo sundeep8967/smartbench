@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { AlertTriangle, Clock, Activity, Loader2, PauseCircle, PlayCircle, ShieldAlert } from "lucide-react";
+import { AlertTriangle, Clock, Loader2, PauseCircle, PlayCircle, ShieldAlert } from "lucide-react";
 import useSWR from "swr";
 
 const fetcher = (url: string) => fetch(url).then(res => res.json());
@@ -68,38 +68,7 @@ export function WednesdayControlCenter() {
 
     return (
         <div className="space-y-6">
-            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                <div>
-                    <h2 className="text-xl font-bold text-slate-900 flex items-center">
-                        <Activity className="w-6 h-6 mr-2 text-primary" />
-                        Wednesday Traffic Control Center
-                    </h2>
-                    <p className="text-slate-500 text-sm mt-1">
-                        Monitor weekly progress payments and manage automated worker release hard cutoffs.
-                    </p>
-                </div>
-
-                <div className={`flex items-center gap-3 p-3 rounded-lg border ${isPaused ? 'bg-amber-50 border-amber-200 shadow-sm' : 'bg-white border-slate-200'}`}>
-                    <div className="text-sm">
-                        <div className="font-medium text-slate-900">Hard Cutoff Status</div>
-                        <div className={`text-xs ${isPaused ? 'text-amber-700 font-semibold' : 'text-emerald-600'}`}>
-                            {isPaused ? 'PAUSED (MANUAL OVERRIDE)' : 'ACTIVE (AUTOMATED)'}
-                        </div>
-                    </div>
-                    <button
-                        onClick={() => isPaused ? handleTogglePause() : setShowConfirmDialog(true)}
-                        disabled={isUpdating}
-                        className={`px-4 py-2 rounded-md text-sm font-semibold flex items-center transition-colors ${isPaused
-                                ? 'bg-amber-100 text-amber-800 hover:bg-amber-200'
-                                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                            }`}
-                    >
-                        {isUpdating ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : isPaused ? <PlayCircle className="w-4 h-4 mr-2" /> : <PauseCircle className="w-4 h-4 mr-2" />}
-                        {isPaused ? 'Resume Automation' : 'Pause Cutoff'}
-                    </button>
-                </div>
-            </div>
-
+    
             {isCritical && !isPaused && (
                 <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-start">
                     <ShieldAlert className="w-5 h-5 text-red-600 mt-0.5 mr-3 flex-shrink-0" />
@@ -182,6 +151,28 @@ export function WednesdayControlCenter() {
                         ))
                     )}
                 </div>
+            </div>
+
+
+            {/* Pause Cutoff control — pinned to bottom */}
+            <div className={`flex items-center justify-between p-4 rounded-lg border ${isPaused ? 'bg-amber-50 border-amber-200' : 'bg-white border-slate-200'}`}>
+                <div className="text-sm">
+                    <div className="font-semibold text-slate-900">Hard Cutoff Status</div>
+                    <div className={`text-xs mt-0.5 ${isPaused ? 'text-amber-700 font-semibold' : 'text-emerald-600'}`}>
+                        {isPaused ? 'PAUSED — MANUAL OVERRIDE ACTIVE' : 'ACTIVE — AUTOMATED'}
+                    </div>
+                </div>
+                <button
+                    onClick={() => isPaused ? handleTogglePause() : setShowConfirmDialog(true)}
+                    disabled={isUpdating}
+                    className={`px-4 py-2 rounded-md text-sm font-semibold flex items-center transition-colors ${isPaused
+                        ? 'bg-amber-100 text-amber-800 hover:bg-amber-200'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                    }`}
+                >
+                    {isUpdating ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : isPaused ? <PlayCircle className="w-4 h-4 mr-2" /> : <PauseCircle className="w-4 h-4 mr-2" />}
+                    {isPaused ? 'Resume Automation' : 'Pause Cutoff'}
+                </button>
             </div>
 
             {/* Confirmation Dialog */}

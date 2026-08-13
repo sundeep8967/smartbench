@@ -39,14 +39,13 @@ export function BookingTimeline() {
 
     return (
         <div className="space-y-6">
-            <h2 className="text-xl font-bold text-gray-900">Timeline Visualizer</h2>
             <p className="text-text-secondary text-sm max-w-2xl">
-                Enter a Booking ID to view a complete audit log of its lifecycle, including creation, time entries, verifications, payouts, and reviews.
+                Enter a Booking ID (or the first 8 characters) to view a complete audit log of its lifecycle, including creation, time entries, verifications, payouts, and reviews.
             </p>
 
             <form onSubmit={handleSearch} className="flex gap-3 max-w-md">
                 <Input
-                    placeholder="e.g. 550e8400-e29b-41d4-a716-446655440000"
+                    placeholder="e.g. 6885b523 or full UUID"
                     value={bookingId}
                     onChange={(e) => setBookingId(e.target.value)}
                     className="flex-1"
