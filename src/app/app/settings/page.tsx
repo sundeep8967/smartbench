@@ -15,14 +15,12 @@ import {
     Clock,
     FileText,
     Loader2,
-    CreditCard,
     Coffee,
 } from "lucide-react";
 import { InsuranceVault } from "./insurance-vault";
 import { LenderPoliciesForm } from "./lender-policies-form";
 import { BreakLunchPolicyForm } from "./break-lunch-policy-form";
 import { DeleteAccountModal } from "./delete-account-modal";
-import { SubscriptionManagement } from "@/components/dashboard/settings/subscription-management";
 import { createClient } from "@/lib/supabase/client";
 import { updateCompanyProfileAction } from "./actions";
 import { useSearchParams, useRouter } from "next/navigation";
@@ -62,7 +60,6 @@ export default function SettingsPage() {
         { name: "Policies", icon: FileText },
         { name: "Breaks & Lunch", icon: Coffee },
         { name: "Banking & Payouts", icon: Wallet },
-        { name: "Subscription", icon: CreditCard },
         { name: "Team Members", icon: Users },
     ];
 
@@ -491,12 +488,6 @@ export default function SettingsPage() {
                     </CardContent>
                 </Card>
             )}
-
-            {/* ─── Subscription Tab ─── */}
-            {activeTab === "Subscription" && (
-                <SubscriptionManagement />
-            )}
-
 
         </div>
     );
