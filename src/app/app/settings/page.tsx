@@ -16,9 +16,11 @@ import {
     FileText,
     Loader2,
     CreditCard,
+    Coffee,
 } from "lucide-react";
 import { InsuranceVault } from "./insurance-vault";
 import { LenderPoliciesForm } from "./lender-policies-form";
+import { BreakLunchPolicyForm } from "./break-lunch-policy-form";
 import { DeleteAccountModal } from "./delete-account-modal";
 import { SubscriptionManagement } from "@/components/dashboard/settings/subscription-management";
 import { createClient } from "@/lib/supabase/client";
@@ -58,6 +60,7 @@ export default function SettingsPage() {
         { name: "Company Profile", icon: Building2 },
         { name: "Insurance", icon: Shield },
         { name: "Policies", icon: FileText },
+        { name: "Breaks & Lunch", icon: Coffee },
         { name: "Banking & Payouts", icon: Wallet },
         { name: "Subscription", icon: CreditCard },
         { name: "Team Members", icon: Users },
@@ -347,6 +350,14 @@ export default function SettingsPage() {
                         long_term_recall_notice_days: company?.long_term_recall_notice_days,
                         minimum_shift_length_hours: company?.minimum_shift_length_hours,
                     }}
+                />
+            )}
+
+            {/* ─── Breaks & Lunch Tab ─── */}
+            {activeTab === "Breaks & Lunch" && (
+                <BreakLunchPolicyForm
+                    companyId={company?.id}
+                    initialData={company}
                 />
             )}
 
