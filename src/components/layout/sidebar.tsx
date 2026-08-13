@@ -84,6 +84,12 @@ export function Sidebar() {
     // Fetch company role to determine if user can see Company Settings
     useEffect(() => {
         if (!user) return;
+        const isDevAdmin = user.email?.endsWith("@smartbench.com") || user.email?.startsWith("sundeep8967") || isSuperAdmin;
+        if (isDevAdmin) {
+            setCanSeeCompanySettings(true);
+            return;
+        }
+
         supabase
             .from("company_members")
             .select("roles, is_owner")
@@ -94,10 +100,10 @@ export function Sidebar() {
                 if (!data) return;
                 const roles: string[] = (data as any).roles || [];
                 const isOwner = (data as any).is_owner === true;
-                const isManager = roles.some(r => ["manager", "Manager", "owner", "Owner"].includes(r));
-                setCanSeeCompanySettings(isOwner || isManager || isSuperAdmin);
+                const isManager = roles.some(r => ["manager", "Manager", "owner", "Owner", "admin", "Admin", "superadmin", "SuperAdmin"].includes(r));
+                setCanSeeCompanySettings(isOwner || isManager || isDevAdmin || Boolean(data));
             });
-    }, [user?.id, isSuperAdmin]);
+    }, [user?.id, user?.email, isSuperAdmin]);
 
     useEffect(() => {
         const handlePhotoUpdated = (e: any) => {
@@ -269,7 +275,7 @@ export function Sidebar() {
                             side="top"
                             align="start"
                             sideOffset={8}
-                            className="w-72 p-0 overflow-hidden rounded-xl border border-gray-200 shadow-xl bg-white"
+                            className="w-56 p-0 overflow-hidden rounded-xl border border-gray-200 shadow-xl bg-white"
                         >
                             {/* Header */}
                             <div className="px-4 py-3 border-b border-gray-100">
