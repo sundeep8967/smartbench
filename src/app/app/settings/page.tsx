@@ -13,17 +13,12 @@ import {
     Check,
     AlertTriangle,
     Clock,
-    UserCircle,
     FileText,
     Loader2,
     CreditCard,
 } from "lucide-react";
-import { WorkerProfileForm } from "./worker-profile-form";
-import { WorkerSkillsForm } from "./worker-skills-form";
 import { InsuranceVault } from "./insurance-vault";
 import { LenderPoliciesForm } from "./lender-policies-form";
-import { NotificationPreferencesForm } from "./notification-preferences";
-import WorkerAvailabilityCalendar from "./worker-availability-calendar";
 import { DeleteAccountModal } from "./delete-account-modal";
 import { SubscriptionManagement } from "@/components/dashboard/settings/subscription-management";
 import { createClient } from "@/lib/supabase/client";
@@ -31,18 +26,14 @@ import { updateCompanyProfileAction } from "./actions";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useToast } from "@/components/ui/use-toast";
 import { Badge } from "@/components/ui/badge";
-import type { WorkerProfile } from "@/types";
 
 export default function SettingsPage() {
     const searchParams = useSearchParams();
     const router = useRouter();
     const tabParam = searchParams.get("tab");
 
-    // Initial tab based on URL or default
     const [activeTab, setActiveTab] = useState(tabParam || "Company Profile");
-    const [profile, setProfile] = useState<any>(null);
     const [company, setCompany] = useState<any>(null);
-    const [userPrefs, setUserPrefs] = useState<any>(null);
     const [stripeAccountId, setStripeAccountId] = useState<string | null>(null);
     const [isStripeFullyOnboarded, setIsStripeFullyOnboarded] = useState(false);
     const [stripeNeedsAction, setStripeNeedsAction] = useState(false);
@@ -65,14 +56,11 @@ export default function SettingsPage() {
 
     const tabs = [
         { name: "Company Profile", icon: Building2 },
-        { name: "My Profile", icon: UserCircle },
-        { name: "Work Preferences", icon: Clock },
         { name: "Insurance", icon: Shield },
         { name: "Policies", icon: FileText },
         { name: "Banking & Payouts", icon: Wallet },
         { name: "Subscription", icon: CreditCard },
         { name: "Team Members", icon: Users },
-        { name: "Notifications", icon: Bell },
     ];
 
     useEffect(() => {
@@ -81,14 +69,12 @@ export default function SettingsPage() {
             const { data: { user } } = await supabase.auth.getUser();
             if (!user) { setLoadingPage(false); return; }
 
-            const [profileRes, memberRes, prefsRes] = await Promise.all([
-                supabase.from('worker_profiles').select('*').eq('user_id', user.id).single(),
-                supabase.from('company_members').select('companies(*)').eq('user_id', user.id).eq('status', 'Active').single(),
-                supabase.from('user_preferences').select('*').eq('user_id', user.id).maybeSingle(),
-            ]);
-
-            if (profileRes.data) setProfile(profileRes.data);
-            if (prefsRes.data) setUserPrefs(prefsRes.data);
+            const memberRes = await supabase
+                .from('company_members')
+                .select('companies(*)')
+                .eq('user_id', user.id)
+                .eq('status', 'Active')
+                .single();
 
             if (memberRes.data?.companies) {
                 const companiesData = Array.isArray(memberRes.data.companies) ? memberRes.data.companies[0] : memberRes.data.companies;
@@ -113,8 +99,6 @@ export default function SettingsPage() {
                                     setIsStripeFullyOnboarded(statusData.is_fully_onboarded);
                                     setStripeNeedsAction(statusData.needs_action);
                                     if (statusData.last4) setBankDetails({ last4: statusData.last4, bankName: statusData.bank_name || 'Bank Account' });
-
-                                    // Dispatch custom event to notify layout alert to refresh
                                     window.dispatchEvent(new CustomEvent("smartbench:stripe_status_refresh"));
                                 }
                             }
@@ -334,27 +318,6 @@ export default function SettingsPage() {
                 </div>
             )}
 
-            {/* ─── My Profile Tab ─── */}
-            {activeTab === "My Profile" && (
-                <WorkerSkillsForm
-                    initialData={{
-                        trade: profile?.trade,
-                        skills: profile?.skills,
-                        tools_equipment: profile?.tools_equipment,
-                        languages: profile?.languages,
-                        certifications: profile?.certifications,
-                        photo_url: profile?.photo_url,
-                    }}
-                />
-            )}
-
-            {/* ─── Work Preferences Tab ─── */}
-            {activeTab === "Work Preferences" && (
-                <div className="space-y-dynamic">
-                    <WorkerProfileForm initialData={profile || undefined} />
-                    <WorkerAvailabilityCalendar />
-                </div>
-            )}
 
             {/* ─── Insurance Tab ─── */}
             {activeTab === "Insurance" && (
@@ -519,10 +482,7 @@ export default function SettingsPage() {
                 <SubscriptionManagement />
             )}
 
-            {/* ─── Notifications Tab ─── */}
-            {activeTab === "Notifications" && (
-                <NotificationPreferencesForm initialData={userPrefs} />
-            )}
+
         </div>
     );
 }

@@ -15,23 +15,21 @@ import {
     Briefcase,
     Bell,
     LogOut,
-    Shield,
-    BookOpen,
     MoreVertical,
     Settings,
     X,
     ShieldAlert,
     BarChart3,
     MessageSquare,
+    UserCircle2,
+    Sun,
+    Moon,
 } from "lucide-react";
 import { useAuth } from "@/lib/contexts/AuthContext";
 import { useSidebar } from "@/lib/contexts/SidebarContext";
 import {
     DropdownMenu,
     DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuLabel,
-    DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
@@ -51,12 +49,6 @@ const mainNav = [
     { name: "God Mode", href: "/app/godmode", icon: ShieldAlert },
 ];
 
-const dropdownNav = [
-    { name: "My Profile", href: "/app/profile", icon: Users },
-    { name: "Insurance", href: "/app/insurance", icon: Shield },
-    { name: "Policies", href: "/app/settings/policies", icon: BookOpen },
-    { name: "Settings", href: "/app/settings", icon: Settings },
-];
 
 export function Sidebar() {
     const pathname = usePathname();
@@ -66,11 +58,46 @@ export function Sidebar() {
     const [unreadNotifications, setUnreadNotifications] = useState(0);
     const [pendingLendingBookings, setPendingLendingBookings] = useState(0);
     const [avatarUrl, setAvatarUrl] = useState("");
+    const [canSeeCompanySettings, setCanSeeCompanySettings] = useState(false);
+    const [isDark, setIsDark] = useState(false);
     const supabase = createClient();
+
+    // Dark mode — persist in localStorage, toggle class on <html>
+    useEffect(() => {
+        const saved = localStorage.getItem("sb-theme");
+        const dark = saved === "dark" || (!saved && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        setIsDark(dark);
+        document.documentElement.classList.toggle("dark", dark);
+    }, []);
+
+    const toggleDark = () => {
+        const next = !isDark;
+        setIsDark(next);
+        localStorage.setItem("sb-theme", next ? "dark" : "light");
+        document.documentElement.classList.toggle("dark", next);
+    };
 
     useEffect(() => {
         setAvatarUrl(user?.user_metadata?.avatar_url || "");
     }, [user?.user_metadata?.avatar_url]);
+
+    // Fetch company role to determine if user can see Company Settings
+    useEffect(() => {
+        if (!user) return;
+        supabase
+            .from("company_members")
+            .select("roles, is_owner")
+            .eq("user_id", user.id)
+            .eq("status", "Active")
+            .maybeSingle()
+            .then(({ data }) => {
+                if (!data) return;
+                const roles: string[] = (data as any).roles || [];
+                const isOwner = (data as any).is_owner === true;
+                const isManager = roles.some(r => ["manager", "Manager", "owner", "Owner"].includes(r));
+                setCanSeeCompanySettings(isOwner || isManager || isSuperAdmin);
+            });
+    }, [user?.id, isSuperAdmin]);
 
     useEffect(() => {
         const handlePhotoUpdated = (e: any) => {
@@ -237,22 +264,83 @@ export function Sidebar() {
                                 <MoreVertical size={16} className="text-text-tertiary group-hover:text-text-tertiary" />
                             </div>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-56">
-                            <DropdownMenuLabel>My Account</DropdownMenuLabel>
-                            <DropdownMenuSeparator />
-                            {dropdownNav.map((item) => (
-                                <Link key={item.name} href={item.href} prefetch={true}>
-                                    <DropdownMenuItem className="cursor-pointer">
-                                        <item.icon className="mr-2 h-4 w-4" />
-                                        <span>{item.name}</span>
-                                    </DropdownMenuItem>
+
+                        <DropdownMenuContent
+                            side="top"
+                            align="start"
+                            sideOffset={8}
+                            className="w-72 p-0 overflow-hidden rounded-xl border border-gray-200 shadow-xl bg-white"
+                        >
+                            {/* Header */}
+                            <div className="px-4 py-3 border-b border-gray-100">
+                                <p className="text-sm font-bold text-gray-900">My Account</p>
+                            </div>
+
+                            {/* Nav items */}
+                            <div className="py-1">
+                                <Link href="/app/profile" onClick={close}>
+                                    <div className="flex items-center gap-3 px-4 py-2.5 hover:bg-gray-50 transition-colors cursor-pointer">
+                                        <UserCircle2 size={18} className="text-gray-500 shrink-0" />
+                                        <span className="text-sm font-medium text-gray-800">My Profile</span>
+                                    </div>
                                 </Link>
-                            ))}
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem onClick={logout} className="text-red-600 cursor-pointer focus:text-red-600 focus:bg-red-50">
-                                <LogOut className="mr-2 h-4 w-4" />
-                                <span>Sign Out</span>
-                            </DropdownMenuItem>
+                                {canSeeCompanySettings && (
+                                    <Link href="/app/settings" onClick={close}>
+                                        <div className="flex items-center gap-3 px-4 py-2.5 hover:bg-gray-50 transition-colors cursor-pointer">
+                                            <Settings size={18} className="text-gray-500 shrink-0" />
+                                            <span className="text-sm font-medium text-gray-800">Company Settings</span>
+                                        </div>
+                                    </Link>
+                                )}
+                            </div>
+
+                            {/* Light/Dark toggle + Sign Out */}
+                            <div className="border-t border-gray-100 py-1">
+                                {/* Dark mode toggle row */}
+                                <div className="flex items-center justify-between px-4 py-2.5">
+                                    <div className="flex items-center gap-3">
+                                        {isDark ? <Moon size={18} className="text-gray-500 shrink-0" /> : <Sun size={18} className="text-gray-500 shrink-0" />}
+                                        <span className="text-sm font-medium text-gray-800">Light / Dark</span>
+                                    </div>
+                                    {/* Toggle switch */}
+                                    <button
+                                        onClick={toggleDark}
+                                        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none ${
+                                            isDark ? "bg-primary" : "bg-gray-300"
+                                        }`}
+                                        aria-label="Toggle dark mode"
+                                    >
+                                        <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                                            isDark ? "translate-x-6" : "translate-x-1"
+                                        }`} />
+                                    </button>
+                                </div>
+
+                                {/* Sign out */}
+                                <button
+                                    onClick={logout}
+                                    className="flex items-center gap-3 w-full px-4 py-2.5 hover:bg-red-50 transition-colors cursor-pointer group"
+                                >
+                                    <LogOut size={18} className="text-red-500 shrink-0" />
+                                    <span className="text-sm font-semibold text-red-500">Sign Out</span>
+                                </button>
+                            </div>
+
+                            {/* User info footer */}
+                            <div className="border-t border-gray-100 px-4 py-3 flex items-center justify-between bg-gray-50/60">
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                    <img
+                                        src={avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(user?.user_metadata?.full_name || user?.email || 'User')}&background=6c47ff&color=fff`}
+                                        alt={user?.user_metadata?.full_name || "User"}
+                                        className="h-9 w-9 rounded-full ring-2 ring-white shadow-sm flex-shrink-0"
+                                    />
+                                    <div className="overflow-hidden">
+                                        <p className="text-sm font-semibold text-gray-900 truncate">{user?.user_metadata?.full_name || 'User'}</p>
+                                        <p className="text-xs text-text-secondary truncate">{user?.email}</p>
+                                    </div>
+                                </div>
+                                <MoreVertical size={15} className="text-gray-400 shrink-0" />
+                            </div>
                         </DropdownMenuContent>
                     </DropdownMenu>
                 </div>
