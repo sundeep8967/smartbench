@@ -262,7 +262,7 @@ export default function TimesheetsPage() {
                                         </p>
                                         <p className="text-text-tertiary text-xs">
                                             {activeTab === "Pending_Verification"
-                                                ? "Timesheets submitted by workers — either in progress or awaiting your approval — will appear here."
+                                                ? "Timesheets submitted by workers, either in progress or awaiting your approval, will appear here."
                                                 : activeTab === "Disputed"
                                                     ? "Timesheets that you or a supervisor has marked as disputed will appear here for resolution."
                                                     : "Once timesheets are approved, they will be archived here for your records."}

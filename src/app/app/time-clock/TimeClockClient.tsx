@@ -347,8 +347,10 @@ export default function TimeClockClient({
 
     // ─── Render ───────────────────────────────────────────────────────────────
 
+    const isTotallyEmpty = !optimisticActiveShift && !activeBooking && recentShifts.length === 0;
+
     return (
-        <div className="space-y-dynamic">
+        <div className="w-full space-y-dynamic">
 
             {/* ── Status Bar (GPS, offline, date) Portaled to Header ── */}
             {portalTarget && createPortal(
@@ -381,19 +383,42 @@ export default function TimeClockClient({
                 portalTarget
             )}
 
-            <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                
-                {/* ── LEFT COLUMN: Clock controls ── */}
-                <div className="lg:col-span-7 space-y-4">
-
-                {/* ── Booking Header Card ── */}
-                {activeBooking && (
-                    <div className="rounded-xl border border-primary/20 bg-gradient-to-r from-primary/5 via-primary/8 to-primary/5 p-dynamic">
-                        <div className="flex items-center justify-between gap-4">
-                            <div className="flex items-center gap-3 min-w-0">
-                                <div className="h-10 w-10 rounded-xl bg-white border border-primary/20 flex items-center justify-center flex-shrink-0 shadow-sm">
-                                    <Building2 size={18} className="text-primary" />
+            {isTotallyEmpty ? (
+                <div className="w-full flex items-center justify-center py-12 px-4">
+                    <Card className="w-full max-w-lg shadow-sm border-card-border">
+                        <CardContent className="pt-dynamic py-12">
+                            <div className="flex flex-col items-center justify-center text-center">
+                                <div className="h-16 w-16 rounded-full bg-gray-100 flex items-center justify-center mb-4">
+                                    <Calendar size={36} className="text-text-tertiary" />
                                 </div>
+                                <h2 className="text-xl font-bold text-gray-900 mb-2">No Active Shift Today</h2>
+                                <p className="text-text-secondary mb-6 max-w-xs text-sm">
+                                    You don&apos;t have a confirmed booking scheduled for today. Check your upcoming bookings.
+                                </p>
+                                <Link href="/app/bookings">
+                                    <Button variant="outline" className="gap-2">
+                                        View My Bookings
+                                        <ChevronRight size={15} />
+                                    </Button>
+                                </Link>
+                            </div>
+                        </CardContent>
+                    </Card>
+                </div>
+            ) : (
+                <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                    
+                    {/* ── LEFT COLUMN: Clock controls ── */}
+                    <div className="lg:col-span-7 space-y-4">
+
+                    {/* ── Booking Header Card ── */}
+                    {activeBooking && (
+                        <div className="rounded-xl border border-primary/20 bg-gradient-to-r from-primary/5 via-primary/8 to-primary/5 p-dynamic">
+                            <div className="flex items-center justify-between gap-4">
+                                <div className="flex items-center gap-3 min-w-0">
+                                    <div className="h-10 w-10 rounded-xl bg-white border border-primary/20 flex items-center justify-center flex-shrink-0 shadow-sm">
+                                        <Building2 size={18} className="text-primary" />
+                                    </div>
                                 <div className="min-w-0">
                                     <p className="font-bold text-gray-900 truncate text-sm">
                                         {activeBooking.project?.name ?? "Active Booking"}
@@ -654,6 +679,7 @@ export default function TimeClockClient({
                 )}
                 </div>
             </div>
+            )}
         </div>
     );
 }
