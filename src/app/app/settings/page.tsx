@@ -16,16 +16,32 @@ import {
     FileText,
     Loader2,
     Coffee,
+    UserPlus,
+    Trash2,
+    Info,
 } from "lucide-react";
 import { InsuranceVault } from "./insurance-vault";
 import { LenderPoliciesForm } from "./lender-policies-form";
 import { BreakLunchPolicyForm } from "./break-lunch-policy-form";
 import { DeleteAccountModal } from "./delete-account-modal";
 import { createClient } from "@/lib/supabase/client";
-import { updateCompanyProfileAction } from "./actions";
+import {
+    updateCompanyProfileAction,
+    updateTeamMemberRoleAction,
+    removeTeamMemberAction
+} from "./actions";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useToast } from "@/components/ui/use-toast";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
 
 export default function SettingsPage() {
     const searchParams = useSearchParams();
@@ -42,8 +58,15 @@ export default function SettingsPage() {
     const [isConnectingStripe, setIsConnectingStripe] = useState(false);
     const [isSavingCompany, setIsSavingCompany] = useState(false);
     const [teamMembers, setTeamMembers] = useState<any[]>([]);
+    const [showRoleGuideModal, setShowRoleGuideModal] = useState(false);
+    const [currentUserId, setCurrentUserId] = useState<string | null>(null);
     const [loadingPage, setLoadingPage] = useState(true);
     const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
+    const [updatingMemberId, setUpdatingMemberId] = useState<string | null>(null);
+    const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
+    const [inviteEmail, setInviteEmail] = useState("");
+    const [inviteRole, setInviteRole] = useState("Manager");
+    const [isInviting, setIsInviting] = useState(false);
     const { toast } = useToast();
 
     // Update URL when tab changes
@@ -68,6 +91,7 @@ export default function SettingsPage() {
             const supabase = createClient();
             const { data: { user } } = await supabase.auth.getUser();
             if (!user) { setLoadingPage(false); return; }
+            setCurrentUserId(user.id);
 
             const memberRes = await supabase
                 .from('company_members')
@@ -147,6 +171,52 @@ export default function SettingsPage() {
             toast({ title: "Reset Failed", description: err.message, variant: "destructive" });
         } finally {
             setIsLoadingStripe(false);
+        }
+    };
+
+    const handleRoleChange = async (memberId: string, newRole: string) => {
+        setUpdatingMemberId(memberId);
+        try {
+            await updateTeamMemberRoleAction(memberId, newRole);
+            setTeamMembers(prev => prev.map(m => m.id === memberId ? { ...m, roles: [newRole] } : m));
+            toast({ title: "Role Updated ✓", description: `Member role set to ${newRole}.` });
+        } catch (err: any) {
+            toast({ title: "Update Failed", description: err.message, variant: "destructive" });
+        } finally {
+            setUpdatingMemberId(null);
+        }
+    };
+
+    const handleRemoveMember = async (memberId: string) => {
+        if (!confirm("Are you sure you want to deactivate access for this member?")) return;
+        try {
+            await removeTeamMemberAction(memberId);
+            setTeamMembers(prev => prev.filter(m => m.id !== memberId));
+            toast({ title: "Member Deactivated", description: "Team member access has been removed." });
+        } catch (err: any) {
+            toast({ title: "Failed to Remove", description: err.message, variant: "destructive" });
+        }
+    };
+
+    const handleInviteSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!inviteEmail) return;
+        setIsInviting(true);
+        try {
+            const res = await fetch("/api/employees/invite", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ email: inviteEmail, role: inviteRole })
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || "Failed to send invite");
+            toast({ title: "Invite Sent ✓", description: `Invitation sent to ${inviteEmail} as ${inviteRole}.` });
+            setIsInviteModalOpen(false);
+            setInviteEmail("");
+        } catch (err: any) {
+            toast({ title: "Invite Failed", description: err.message, variant: "destructive" });
+        } finally {
+            setIsInviting(false);
         }
     };
 
@@ -443,51 +513,160 @@ export default function SettingsPage() {
             {activeTab === "Team Members" && (
                 <Card className="shadow-sm border-card-border">
                     <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4">
-                        <div className="flex items-center justify-between">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                             <div>
-                                <CardTitle className="text-base font-bold text-gray-900">Team Members</CardTitle>
-                                <p className="text-sm text-text-secondary">Manage your company's members and their roles.</p>
+                                <CardTitle className="text-base font-bold text-gray-900">User Access &amp; Roles</CardTitle>
+                                <p className="text-xs text-text-secondary mt-0.5">
+                                    Manage dashboard users, administrators, dispatchers, and their permissions.{" "}
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowRoleGuideModal(true)}
+                                        className="text-blue-600 hover:text-blue-800 underline underline-offset-2 font-medium cursor-pointer transition-colors"
+                                    >
+                                        Click here to know roles
+                                    </button>
+                                </p>
                             </div>
-                            <Badge variant="outline" className="text-xs">{teamMembers.length} member{teamMembers.length !== 1 ? "s" : ""}</Badge>
+                            <div className="flex items-center gap-2">
+                                <Badge variant="outline" className="text-xs font-semibold">{teamMembers.length} member{teamMembers.length !== 1 ? "s" : ""}</Badge>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    onClick={() => setIsInviteModalOpen(true)}
+                                    className="h-8 text-xs font-semibold bg-primary hover:bg-primary/90 text-white cursor-pointer"
+                                >
+                                    <UserPlus size={13} className="mr-1.5" /> Invite Member
+                                </Button>
+                            </div>
                         </div>
                     </CardHeader>
+
+                    {/* ─── Role Guide Modal ─── */}
+                    <Dialog open={showRoleGuideModal} onOpenChange={setShowRoleGuideModal}>
+                        <DialogContent className="max-w-2xl">
+                            <DialogHeader>
+                                <DialogTitle className="flex items-center gap-2 text-base">
+                                    <Info size={16} className="text-blue-600" />
+                                    Role Permissions Guide
+                                </DialogTitle>
+                                <DialogDescription className="text-xs text-text-secondary">
+                                    Each role defines what a team member can see and do inside the SmartBench dashboard.
+                                </DialogDescription>
+                            </DialogHeader>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                                {[
+                                    { emoji: "👑", label: "Owner", color: "bg-purple-50 border-purple-200 text-purple-800", badge: "bg-purple-100 text-purple-700", desc: "Full control. Manages billing, all settings, and can add/remove any member including Admins." },
+                                    { emoji: "🛡️", label: "Admin", color: "bg-red-50 border-red-200 text-red-800", badge: "bg-red-100 text-red-700", desc: "Manages team members, policies, bookings, and payouts. Cannot change billing or remove Owners." },
+                                    { emoji: "📋", label: "Manager", color: "bg-orange-50 border-orange-200 text-orange-800", badge: "bg-orange-100 text-orange-700", desc: "Oversees projects and employees. Can approve timesheets, manage bookings, and view financials." },
+                                    { emoji: "👔", label: "Supervisor", color: "bg-blue-50 border-blue-200 text-blue-800", badge: "bg-blue-100 text-blue-700", desc: "Day-to-day team coordination. Can view and manage assigned projects and worker schedules." },
+                                    { emoji: "👷", label: "Employee", color: "bg-gray-50 border-gray-200 text-gray-800", badge: "bg-gray-100 text-gray-700", desc: "Standard dashboard access. Can view their own bookings, time clock, and messages." },
+                                    { emoji: "👤", label: "Member", color: "bg-slate-50 border-slate-200 text-slate-800", badge: "bg-slate-100 text-slate-700", desc: "Read-only access. Can view company data but cannot make changes or manage resources." },
+                                ].map(role => (
+                                    <div key={role.label} className={`rounded-lg border px-4 py-3 ${role.color}`}>
+                                        <div className="flex items-center gap-2 mb-1.5">
+                                            <span className="text-base">{role.emoji}</span>
+                                            <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${role.badge}`}>{role.label}</span>
+                                        </div>
+                                        <p className="text-xs leading-relaxed opacity-80">{role.desc}</p>
+                                    </div>
+                                ))}
+                            </div>
+                        </DialogContent>
+                    </Dialog>
+
                     <CardContent className="p-0">
                         {teamMembers.length === 0 ? (
                             <div className="text-center py-12">
                                 <Users className="h-12 w-12 text-gray-200 mx-auto mb-3" />
-                                <p className="text-sm text-text-secondary">No team members yet. Invite employees from the Employees page.</p>
+                                <p className="text-sm text-text-secondary">No team members found.</p>
                             </div>
                         ) : (
                             <div className="divide-y divide-table-border">
                                 {teamMembers.map((member: any) => {
                                     const user = Array.isArray(member.users) ? member.users[0] : member.users;
-                                    const roles: string[] = Array.isArray(member.roles) ? member.roles : [];
+                                    const rawRoles = Array.isArray(member.roles) ? member.roles : (typeof member.roles === "string" ? [member.roles] : []);
+                                    const firstRole = (rawRoles[0] || "Employee").toString().trim().toLowerCase();
+                                    
+                                    const ROLE_MAP: Record<string, { label: string; value: string; color: string }> = {
+                                        owner: { label: "👑 Owner", value: "Owner", color: "bg-purple-50 text-purple-700 border-purple-200" },
+                                        admin: { label: "🛡️ Admin", value: "Admin", color: "bg-red-50 text-red-700 border-red-200" },
+                                        manager: { label: "📋 Manager", value: "Manager", color: "bg-orange-50 text-orange-700 border-orange-200" },
+                                        supervisor: { label: "👔 Supervisor", value: "Supervisor", color: "bg-blue-50 text-blue-700 border-blue-200" },
+                                        employee: { label: "👷 Employee", value: "Employee", color: "bg-blue-50 text-blue-700 border-blue-200" },
+                                        "field worker": { label: "👷 Employee", value: "Employee", color: "bg-gray-100 text-gray-700 border-gray-200" },
+                                        member: { label: "👤 Member", value: "Member", color: "bg-gray-100 text-gray-700 border-gray-200" },
+                                    };
+
+                                    const roleConfig = ROLE_MAP[firstRole] || { label: rawRoles[0] || "Employee", value: "Employee", color: "bg-gray-100 text-gray-700 border-gray-200" };
+                                    const primaryRole = roleConfig.value;
+                                    const isCurrentUser = member.user_id === currentUserId;
+
                                     return (
-                                        <div key={member.id} className="flex items-center justify-between px-6 py-4 hover:bg-gray-50/50 transition-colors">
+                                        <div key={member.id} className="flex flex-col sm:flex-row sm:items-center justify-between px-6 py-4 hover:bg-gray-50/50 transition-colors gap-3">
                                             <div className="flex items-center gap-3">
-                                                <div className="h-9 w-9 rounded-full bg-primary/10 flex items-center justify-center text-sm font-semibold text-primary">
+                                                <div className="h-9 w-9 rounded-full bg-primary/10 flex items-center justify-center text-sm font-semibold text-primary shrink-0">
                                                     {user?.full_name?.split(" ").map((n: string) => n[0]).join("").toUpperCase().slice(0, 2) || "?"}
                                                 </div>
                                                 <div>
-                                                    <p className="text-sm font-medium text-gray-900">{user?.full_name || "—"}</p>
+                                                    <div className="flex items-center gap-2">
+                                                        <p className="text-sm font-medium text-gray-900">{user?.full_name || "—"}</p>
+                                                        {isCurrentUser && (
+                                                            <Badge className="text-[10px] bg-blue-50 text-blue-700 border-blue-200 py-0 px-1.5 font-semibold">
+                                                                You
+                                                            </Badge>
+                                                        )}
+                                                    </div>
                                                     <p className="text-xs text-text-secondary">{user?.email || user?.mobile_number || "—"}</p>
                                                 </div>
                                             </div>
-                                            <div className="flex items-center gap-2">
-                                                {roles.map(role => (
-                                                    <Badge
-                                                        key={role}
-                                                        variant="outline"
-                                                        className={`text-xs font-medium px-2.5 py-0.5 border transition-colors ${
-                                                            ROLE_COLORS[role] || "bg-gray-100 text-gray-700 border-gray-200 hover:bg-gray-200"
-                                                        }`}
-                                                    >
-                                                        {role}
-                                                    </Badge>
-                                                ))}
-                                                <Badge variant="outline" className={`text-xs ml-1 font-medium ${member.status === 'Active' ? "text-green-700 border-green-200 bg-green-50" : "text-gray-600 bg-gray-50 border-gray-200"}`}>
+
+                                            <div className="flex items-center gap-3 self-end sm:self-auto">
+                                                {/* If current user: render clean role badge; If colleague: render interactive role selector */}
+                                                {isCurrentUser ? (
+                                                    <div className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold border ${roleConfig.color}`}>
+                                                        <span>{roleConfig.label}</span>
+                                                    </div>
+                                                ) : (
+                                                    <div className="flex items-center gap-1.5">
+                                                        <Select
+                                                            value={primaryRole}
+                                                            disabled={updatingMemberId === member.id}
+                                                            onValueChange={(val) => handleRoleChange(member.id, val)}
+                                                        >
+                                                            <SelectTrigger className="h-8 text-xs font-semibold w-36 bg-white border-card-border cursor-pointer">
+                                                                <SelectValue placeholder={roleConfig.label}>
+                                                                    {roleConfig.label}
+                                                                </SelectValue>
+                                                            </SelectTrigger>
+                                                            <SelectContent>
+                                                                <SelectItem value="Owner">👑 Owner</SelectItem>
+                                                                <SelectItem value="Admin">🛡️ Admin</SelectItem>
+                                                                <SelectItem value="Manager">📋 Manager</SelectItem>
+                                                                <SelectItem value="Supervisor">👔 Supervisor</SelectItem>
+                                                                <SelectItem value="Employee">👷 Employee</SelectItem>
+                                                                <SelectItem value="Member">👤 Member</SelectItem>
+                                                            </SelectContent>
+                                                        </Select>
+                                                    </div>
+                                                )}
+
+                                                <Badge variant="outline" className={`text-xs font-medium ${member.status === 'Active' ? "text-green-700 border-green-200 bg-green-50" : "text-gray-600 bg-gray-50 border-gray-200"}`}>
                                                     {member.status}
                                                 </Badge>
+
+                                                {!isCurrentUser ? (
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        onClick={() => handleRemoveMember(member.id)}
+                                                        className="h-8 w-8 p-0 text-gray-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                                                        title="Deactivate Member"
+                                                    >
+                                                        <Trash2 size={14} />
+                                                    </Button>
+                                                ) : (
+                                                    <div className="w-8" />
+                                                )}
                                             </div>
                                         </div>
                                     );
@@ -497,6 +676,68 @@ export default function SettingsPage() {
                     </CardContent>
                 </Card>
             )}
+
+            {/* ─── Invite Member Modal Dialog ─── */}
+            <Dialog open={isInviteModalOpen} onOpenChange={setIsInviteModalOpen}>
+                <DialogContent className="sm:max-w-md bg-white p-6">
+                    <DialogHeader>
+                        <DialogTitle className="text-base font-bold text-gray-900">
+                            Invite Team Member
+                        </DialogTitle>
+                        <DialogDescription className="text-xs text-text-secondary">
+                            Send an email invitation to grant dashboard access and permissions.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <form onSubmit={handleInviteSubmit} className="space-y-4 pt-2">
+                        <div className="space-y-1.5">
+                            <Label className="text-xs font-semibold text-gray-700">Email Address</Label>
+                            <Input
+                                type="email"
+                                value={inviteEmail}
+                                onChange={e => setInviteEmail(e.target.value)}
+                                placeholder="colleague@company.com"
+                                className="h-9 text-sm bg-white"
+                                required
+                            />
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <Label className="text-xs font-semibold text-gray-700">Assign Role</Label>
+                            <Select value={inviteRole} onValueChange={setInviteRole}>
+                                <SelectTrigger className="h-9 text-sm bg-white cursor-pointer"><SelectValue /></SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="Admin">🛡️ Admin (Full settings, bookings &amp; policies)</SelectItem>
+                                    <SelectItem value="Manager">📋 Manager (Dispatch, schedule &amp; timesheets)</SelectItem>
+                                    <SelectItem value="Supervisor">👔 Supervisor (On-site review &amp; time verification)</SelectItem>
+                                    <SelectItem value="Employee">👷 Employee (Worker profile)</SelectItem>
+                                </SelectContent>
+                            </Select>
+                            <p className="text-[11px] text-text-secondary">Defines their access permissions inside the company dashboard.</p>
+                        </div>
+
+                        <div className="flex justify-end gap-2 pt-3 border-t border-gray-100">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setIsInviteModalOpen(false)}
+                                className="cursor-pointer text-xs"
+                            >
+                                Cancel
+                            </Button>
+                            <Button
+                                type="submit"
+                                size="sm"
+                                disabled={isInviting}
+                                className="cursor-pointer text-xs font-semibold"
+                            >
+                                {isInviting ? "Sending..." : "Send Invite"}
+                            </Button>
+                        </div>
+                    </form>
+                </DialogContent>
+            </Dialog>
 
         </div>
     );
