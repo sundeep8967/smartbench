@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, cloneElement, isValidElement } from "react";
+import React, { useState, useRef, cloneElement, isValidElement } from "react";
 import { Loader2, Mail } from "lucide-react";
 import { useSWRConfig } from "swr";
 import { useToast } from "@/components/ui/use-toast";
@@ -14,10 +14,13 @@ interface ResendInviteButtonProps {
 
 export function ResendInviteButton({ inviteId, email, trigger }: ResendInviteButtonProps) {
     const [isSending, setIsSending] = useState(false);
+    const isSendingRef = useRef(false);
     const { mutate } = useSWRConfig();
     const { toast } = useToast();
 
     const handleResend = async () => {
+        if (isSendingRef.current) return;
+        isSendingRef.current = true;
         setIsSending(true);
         try {
             const res = await resendInviteAction(inviteId);
@@ -36,6 +39,9 @@ export function ResendInviteButton({ inviteId, email, trigger }: ResendInviteBut
             });
         } finally {
             setIsSending(false);
+            setTimeout(() => {
+                isSendingRef.current = false;
+            }, 1000);
         }
     };
 
@@ -44,13 +50,13 @@ export function ResendInviteButton({ inviteId, email, trigger }: ResendInviteBut
             disabled: isSending,
             onSelect: (e: any) => {
                 e.preventDefault();
-                if (!isSending) handleResend();
+                handleResend();
                 if ((trigger as React.ReactElement<any>).props.onSelect) {
                     (trigger as React.ReactElement<any>).props.onSelect(e);
                 }
             },
             onClick: (e: any) => {
-                if (!isSending) handleResend();
+                handleResend();
                 if ((trigger as React.ReactElement<any>).props.onClick) {
                     (trigger as React.ReactElement<any>).props.onClick(e);
                 }

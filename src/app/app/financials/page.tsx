@@ -237,7 +237,7 @@ export default function FinancialsPage() {
                 <Card className="shadow-sm border border-gray-100 hover:shadow-md transition-shadow">
                     <CardContent className="p-dynamic">
                         <div>
-                            <p className="text-sm font-medium text-text-secondary">Money Out (Labor Costs)</p>
+                            <p className="text-sm font-medium text-text-secondary">Money Out (Borrowing)</p>
                             <div className="flex items-baseline space-x-3 mt-2">
                                 <span className="text-3xl font-bold text-gray-900">{formatCurrency(Math.abs(moneyOut))}</span>
                             </div>

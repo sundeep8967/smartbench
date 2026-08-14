@@ -99,3 +99,98 @@ export async function updateCompanyProfileAction(companyId: string, data: {
     revalidatePath("/app/settings");
     return { success: true };
 }
+
+export async function updateTeamMemberRoleAction(memberId: string, newRole: string) {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+
+    if (!user) throw new Error("Unauthorized");
+
+    // Fetch the target member to find their company
+    const { data: targetMember, error: targetError } = await supabase
+        .from('company_members')
+        .select('company_id, user_id')
+        .eq('id', memberId)
+        .single();
+
+    if (targetError || !targetMember) throw new Error("Member not found");
+
+    // Verify caller is admin/owner of this company
+    const { data: callerMember } = await supabase
+        .from('company_members')
+        .select('roles')
+        .eq('user_id', user.id)
+        .eq('company_id', targetMember.company_id)
+        .eq('status', 'Active')
+        .single();
+
+    if (!callerMember) throw new Error("Forbidden");
+
+    const callerRoles = (callerMember.roles as string[]).map(r => r.toLowerCase());
+    if (!callerRoles.includes('admin') && !callerRoles.includes('manager') && !callerRoles.includes('owner')) {
+        throw new Error("Insufficient permissions to change member roles");
+    }
+
+    const { error: updateError } = await supabase
+        .from('company_members')
+        .update({
+            roles: [newRole],
+            updated_at: new Date().toISOString()
+        })
+        .eq('id', memberId);
+
+    if (updateError) throw new Error(updateError.message);
+
+    revalidatePath("/app/settings");
+    return { success: true };
+}
+
+export async function removeTeamMemberAction(memberId: string) {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+
+    if (!user) throw new Error("Unauthorized");
+
+    // Fetch the target member
+    const { data: targetMember, error: targetError } = await supabase
+        .from('company_members')
+        .select('company_id, user_id')
+        .eq('id', memberId)
+        .single();
+
+    if (targetError || !targetMember) throw new Error("Member not found");
+
+    if (targetMember.user_id === user.id) {
+        throw new Error("You cannot remove yourself from the company");
+    }
+
+    // Verify caller is admin/owner
+    const { data: callerMember } = await supabase
+        .from('company_members')
+        .select('roles')
+        .eq('user_id', user.id)
+        .eq('company_id', targetMember.company_id)
+        .eq('status', 'Active')
+        .single();
+
+    if (!callerMember) throw new Error("Forbidden");
+
+    const callerRoles = (callerMember.roles as string[]).map(r => r.toLowerCase());
+    if (!callerRoles.includes('admin') && !callerRoles.includes('owner')) {
+        throw new Error("Only an Admin or Owner can remove team members");
+    }
+
+    const { error: updateError } = await supabase
+        .from('company_members')
+        .update({
+            status: 'Inactive',
+            updated_at: new Date().toISOString()
+        })
+        .eq('id', memberId);
+
+    if (updateError) throw new Error(updateError.message);
+
+    revalidatePath("/app/settings");
+    return { success: true };
+}
+

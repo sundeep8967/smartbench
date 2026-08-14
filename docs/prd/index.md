@@ -55,6 +55,7 @@
 - [Notifications & RBAC Matrix](./notifications-rbac-matrix.md) - **[Requirements & Implementation Guide]** Notification triggers, delivery methods, and role-based access control matrix for implementation clarity
 - [Next Steps](./next-steps.md) - **[Implementation Handoff]** Recommended next actions and priorities for continuing development
 - [Data Retention Policy](./data-retention-policy.md) - **[Compliance]** Data retention periods, deletion workflows, and compliance requirements
+- [Breaks & Lunch Policies](./break-and-lunch-policies.md) - **[Policies & Compliance]** Granular rest break, statutory meal period, time-tracking administration, and marketplace disclosure specifications
 - [Document Reference Map](../document-reference-map.md) - **[Navigation]** Visual reference map showing document relationships and navigation guide
 
 ### UX & Front-End Design
