@@ -576,9 +576,21 @@ export default function SettingsPage() {
 
                     <CardContent className="p-0">
                         {teamMembers.length === 0 ? (
-                            <div className="text-center py-12">
-                                <Users className="h-12 w-12 text-gray-200 mx-auto mb-3" />
-                                <p className="text-sm text-text-secondary">No team members found.</p>
+                            <div className="flex flex-col items-center justify-center py-12 text-center">
+                                <div className="h-16 w-16 rounded-full bg-gray-100 flex items-center justify-center mb-4">
+                                    <Users size={32} className="text-text-tertiary" />
+                                </div>
+                                <h3 className="text-base font-bold text-gray-900 mb-1">No Team Members Added</h3>
+                                <p className="text-xs text-text-secondary mb-5 max-w-xs">
+                                    Invite administrators, managers, supervisors, or dispatchers to collaborate.
+                                </p>
+                                <Button
+                                    size="sm"
+                                    onClick={() => setIsInviteModalOpen(true)}
+                                    className="gap-1.5 bg-primary hover:bg-primary/90 text-white text-xs font-semibold"
+                                >
+                                    <UserPlus size={13} /> Invite Member
+                                </Button>
                             </div>
                         ) : (
                             <div className="divide-y divide-table-border">

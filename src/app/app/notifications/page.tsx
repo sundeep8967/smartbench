@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Card } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
     CheckCircle2,
@@ -10,7 +10,8 @@ import {
     MoreHorizontal,
     BellOff,
     ExternalLink,
-    XCircle
+    XCircle,
+    ChevronRight
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import Link from "next/link";
@@ -191,12 +192,26 @@ export default function NotificationsPage() {
                     ))}
                 </div>
             ) : notifications.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-32 px-4 text-center">
-                    <div className="h-24 w-24 bg-gray-50 rounded-full flex items-center justify-center mb-6 shadow-inner border border-gray-100">
-                        <BellOff className="h-10 w-10 text-gray-300" />
-                    </div>
-                    <h3 className="text-xl font-semibold text-gray-900 mb-2">You're all caught up!</h3>
-                    <p className="text-text-secondary max-w-sm">When you get notifications about bookings, messages, or timesheets, they'll show up here.</p>
+                <div className="max-w-lg mx-auto pt-6">
+                    <Card className="shadow-sm border-card-border">
+                        <CardContent className="pt-dynamic py-10">
+                            <div className="flex flex-col items-center justify-center text-center">
+                                <div className="h-16 w-16 rounded-full bg-gray-100 flex items-center justify-center mb-4">
+                                    <BellOff size={32} className="text-text-tertiary" />
+                                </div>
+                                <h2 className="text-xl font-bold text-gray-900 mb-2">You're All Caught Up</h2>
+                                <p className="text-text-secondary mb-6 max-w-sm text-sm">
+                                    When you receive notifications about bookings, messages, shift reminders, or timesheet approvals, they'll show up here.
+                                </p>
+                                <Link href="/app/dashboard">
+                                    <Button variant="outline" className="gap-2">
+                                        Go to Dashboard
+                                        <ChevronRight size={15} />
+                                    </Button>
+                                </Link>
+                            </div>
+                        </CardContent>
+                    </Card>
                 </div>
             ) : (
                 <div className="space-y-10">
