@@ -69,12 +69,20 @@ export async function POST(request: NextRequest) {
         if (overall_rating !== undefined) profileUpdates.overall_rating = overall_rating;
 
         if (Object.keys(profileUpdates).length > 1) {
-            const { error: profileError } = await adminSupabase
+            let { error: profileError } = await adminSupabase
                 .from('worker_profiles')
                 .upsert({ user_id: workerId, ...profileUpdates }, { onConflict: 'user_id' });
 
             if (profileError) {
-                return NextResponse.json({ error: "Failed to update worker profile" }, { status: 500 });
+                const retry = await supabase
+                    .from('worker_profiles')
+                    .upsert({ user_id: workerId, ...profileUpdates }, { onConflict: 'user_id' });
+                profileError = retry.error;
+            }
+
+            if (profileError) {
+                console.error("Profile error:", profileError);
+                return NextResponse.json({ error: profileError.message || "Failed to update worker profile" }, { status: 500 });
             }
         }
 
@@ -89,7 +97,7 @@ export async function POST(request: NextRequest) {
 
             const isActive = currentAvailability ? currentAvailability.is_active : false;
 
-            const { error: availabilityError } = await adminSupabase
+            let { error: availabilityError } = await adminSupabase
                 .from('worker_availability')
                 .upsert({
                     worker_id: workerId,
@@ -100,13 +108,27 @@ export async function POST(request: NextRequest) {
                 }, { onConflict: 'worker_id,company_id' });
 
             if (availabilityError) {
-                return NextResponse.json({ error: "Failed to update availability" }, { status: 500 });
+                const retry = await supabase
+                    .from('worker_availability')
+                    .upsert({
+                        worker_id: workerId,
+                        company_id: companyMember.company_id,
+                        availability_mode: 'active',
+                        is_active: isActive,
+                        minimum_shift_length_hours: minimum_shift_length_hours
+                    }, { onConflict: 'worker_id,company_id' });
+                availabilityError = retry.error;
+            }
+
+            if (availabilityError) {
+                console.error("Availability error:", availabilityError);
+                return NextResponse.json({ error: availabilityError.message || "Failed to update availability" }, { status: 500 });
             }
         }
 
         // Update hourly rate — only if provided
         if (hourly_rate !== undefined && hourly_rate !== null && !isNaN(Number(hourly_rate))) {
-            const { error: rateError } = await adminSupabase
+            let { error: rateError } = await adminSupabase
                 .from('worker_rates')
                 .upsert({
                     worker_id: workerId,
@@ -115,8 +137,19 @@ export async function POST(request: NextRequest) {
                 }, { onConflict: 'worker_id,company_id' });
 
             if (rateError) {
+                const retry = await supabase
+                    .from('worker_rates')
+                    .upsert({
+                        worker_id: workerId,
+                        company_id: companyMember.company_id,
+                        hourly_rate: hourly_rate
+                    }, { onConflict: 'worker_id,company_id' });
+                rateError = retry.error;
+            }
+
+            if (rateError) {
                 console.error("Rate error:", rateError);
-                return NextResponse.json({ error: "Failed to save lending rate" }, { status: 500 });
+                return NextResponse.json({ error: rateError.message || "Failed to save lending rate" }, { status: 500 });
             }
         }
 
