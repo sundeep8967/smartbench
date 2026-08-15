@@ -523,13 +523,16 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
                         <div className="sm:col-span-3">
                             <Button
                                 type="button"
-                                variant="secondary"
                                 onClick={handleAddLanguage}
-                                disabled={!selectedLang}
-                                className="w-full font-bold h-10 border border-gray-300"
+                                disabled={!selectedLang || !selectedProficiency}
+                                className={`w-full font-bold h-10 transition-all duration-200 ${
+                                    selectedLang && selectedProficiency
+                                        ? "bg-primary text-white hover:bg-primary/90 shadow-sm cursor-pointer"
+                                        : "bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed hover:bg-gray-100"
+                                }`}
                             >
-                                <Plus className="h-4 w-4 mr-1.5" />
-                                Add Language
+                                <Plus className="h-4 w-4 mr-1" />
+                                Add
                             </Button>
                         </div>
                     </div>

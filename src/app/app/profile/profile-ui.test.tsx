@@ -94,7 +94,7 @@ describe('Profile UI Tabs Functional Tests', () => {
         const certInput = screen.getByPlaceholderText(/OSHA 10, EPA 608/i);
         fireEvent.change(certInput, { target: { value: 'OSHA 30' } });
 
-        const addCertButton = screen.getByRole('button', { name: /Add Certification/i });
+        const addCertButton = screen.getAllByRole('button', { name: /Add/i })[1];
         fireEvent.click(addCertButton);
 
         expect(screen.getByText('OSHA 30')).toBeDefined();
