@@ -314,6 +314,19 @@ export function Header() {
               Continue Shopping
             </Button>
           </Link>
+        ) : pathname === "/app/profile" ? (
+          <Button
+            size="sm"
+            className="flex items-center shadow-sm h-9 px-4 font-bold"
+            onClick={() => {
+              if (typeof window !== 'undefined') {
+                window.dispatchEvent(new Event('triggerProfileSave'));
+              }
+            }}
+          >
+            <Save size={16} className="mr-2" />
+            Save Changes
+          </Button>
         ) : (
           null
         )}

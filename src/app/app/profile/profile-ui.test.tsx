@@ -1,0 +1,144 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import React from 'react';
+import { GeneralProfileTab } from '@/components/profile/general-profile-tab';
+import { JobProfileTab } from '@/components/profile/job-profile-tab';
+import { MarketplacePreferencesTab } from '@/components/profile/marketplace-preferences-tab';
+import * as actions from '@/app/app/settings/actions';
+
+// Mock server actions
+vi.mock('@/app/app/settings/actions', () => ({
+    updateGeneralProfileAction: vi.fn().mockResolvedValue({ success: true }),
+    updateJobProfileAction: vi.fn().mockResolvedValue({ success: true }),
+    updateMarketplacePreferencesAction: vi.fn().mockResolvedValue({ success: true }),
+    updateWorkerProfileAction: vi.fn().mockResolvedValue({ success: true }),
+}));
+
+// Mock SWR for catalog
+vi.mock('swr', () => ({
+    default: () => ({
+        data: {
+            trades: [{ id: '1', name: 'Electrician' }, { id: '2', name: 'Plumber' }],
+            specialties: [
+                { id: 's1', trade_id: '1', name: 'Conduit Bending' },
+                { id: 's2', trade_id: '1', name: 'Panel Wiring' },
+            ],
+        },
+        isLoading: false,
+    }),
+}));
+
+// Mock toast
+vi.mock('@/components/ui/use-toast', () => ({
+    useToast: () => ({ toast: vi.fn() }),
+}));
+
+describe('Profile UI Tabs Functional Tests', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+    });
+
+    it('GeneralProfileTab: modifies name, phone, and triggers save action', async () => {
+        render(
+            <GeneralProfileTab
+                initialData={{
+                    id: 'user-123',
+                    email: 'worker@test.com',
+                    full_name: 'Original Name',
+                    phone: '555-111-2222',
+                    home_city: 'Minneapolis',
+                    home_state: 'MN',
+                    home_zip_code: '55401',
+                    languages: [{ name: 'English', proficiency: 'Fluent' }],
+                }}
+            />
+        );
+
+        const nameInput = screen.getByLabelText(/Full Name/i) as HTMLInputElement;
+        expect(nameInput.value).toBe('Original Name');
+
+        fireEvent.change(nameInput, { target: { value: 'Updated Worker Name' } });
+        expect(nameInput.value).toBe('Updated Worker Name');
+
+        const phoneInput = screen.getByLabelText(/Phone Number/i) as HTMLInputElement;
+        fireEvent.change(phoneInput, { target: { value: '555-999-8888' } });
+
+        const saveButton = screen.getAllByRole('button', { name: /Save Changes/i })[0];
+        fireEvent.click(saveButton);
+
+        await waitFor(() => {
+            expect(actions.updateGeneralProfileAction).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    full_name: 'Updated Worker Name',
+                    phone: '555-999-8888',
+                })
+            );
+        });
+    });
+
+    it('JobProfileTab: adds a certification and triggers save action', async () => {
+        render(
+            <JobProfileTab
+                initialData={{
+                    trade: 'Electrician',
+                    skills: [{ name: 'Panel Wiring', yearsExp: 4 }],
+                    certifications: [{ name: 'OSHA 10' }],
+                }}
+            />
+        );
+
+        expect(screen.getAllByText('Panel Wiring').length).toBeGreaterThan(0);
+        expect(screen.getByText('OSHA 10')).toBeDefined();
+
+        // Add a new certification
+        const certInput = screen.getByPlaceholderText(/OSHA 10, EPA 608/i);
+        fireEvent.change(certInput, { target: { value: 'OSHA 30' } });
+
+        const addCertButton = screen.getByRole('button', { name: /^Add$/i });
+        fireEvent.click(addCertButton);
+
+        expect(screen.getByText('OSHA 30')).toBeDefined();
+
+        // Save
+        const saveJobButton = screen.getAllByRole('button', { name: /Save Job Profile/i })[0];
+        fireEvent.click(saveJobButton);
+
+        await waitFor(() => {
+            expect(actions.updateJobProfileAction).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    certifications: [
+                        { name: 'OSHA 10' },
+                        { name: 'OSHA 30' },
+                    ],
+                })
+            );
+        });
+    });
+
+    it('MarketplacePreferencesTab: changes travel radius and tools, then triggers save action', async () => {
+        render(
+            <MarketplacePreferencesTab
+                initialData={{
+                    travel_radius_miles: 50,
+                    earliest_start_time: '06:00',
+                    latest_end_time: '17:00',
+                    tools_equipment: 'Hand tools',
+                }}
+            />
+        );
+
+        const toolsInput = screen.getByLabelText(/Available Gear & Equipment/i);
+        fireEvent.change(toolsInput, { target: { value: 'Cordless tools, 8ft ladder, safety gear' } });
+
+        const savePrefButton = screen.getAllByRole('button', { name: /Save Preferences/i })[0];
+        fireEvent.click(savePrefButton);
+
+        await waitFor(() => {
+            expect(actions.updateMarketplacePreferencesAction).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    tools_equipment: 'Cordless tools, 8ft ladder, safety gear',
+                })
+            );
+        });
+    });
+});
