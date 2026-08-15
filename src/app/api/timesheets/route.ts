@@ -83,10 +83,11 @@ export async function PATCH(request: NextRequest) {
 
     if (!member) return NextResponse.json({ error: "No active company" }, { status: 403 });
 
-    // Only Supervisors, Managers, or Admins can verify timesheets
-    const memberRoles: string[] = (member as any).roles || [];
-    const allowedRoles = ['Admin', 'Manager', 'Supervisor'];
-    const hasPermission = memberRoles.some(r => allowedRoles.includes(r));
+    // Only Supervisors, Managers, Admins, or SuperAdmins can verify timesheets
+    const memberRoles: string[] = Array.isArray((member as any).roles) ? (member as any).roles : [];
+    const rolesLower = memberRoles.map(r => r.toLowerCase());
+    const allowedRoles = ['superadmin', 'admin', 'manager', 'supervisor'];
+    const hasPermission = rolesLower.some(r => allowedRoles.includes(r));
     if (!hasPermission) {
         return NextResponse.json({ error: "Insufficient permissions to verify timesheets" }, { status: 403 });
     }
