@@ -531,27 +531,6 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
                     </div>
                 </CardContent>
             </Card>
-
-            {/* Save Button Bar */}
-            <div className="flex justify-end pt-2">
-                <Button
-                    type="submit"
-                    disabled={loading || uploading}
-                    className="min-w-[140px] font-bold shadow-sm"
-                >
-                    {loading ? (
-                        <>
-                            <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                            Saving...
-                        </>
-                    ) : (
-                        <>
-                            <Save className="h-4 w-4 mr-2" />
-                            Save Changes
-                        </>
-                    )}
-                </Button>
-            </div>
         </form>
     );
 }

@@ -120,12 +120,6 @@ export function NotificationPreferencesForm({ initialData }: { initialData?: any
                     </table>
                 </div>
             </Card>
-
-            <div className="flex justify-end">
-                <Button type="submit" disabled={saving}>
-                    {saving ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : <><Save className="mr-2 h-4 w-4" /> Save Preferences</>}
-                </Button>
-            </div>
         </form>
     );
 }

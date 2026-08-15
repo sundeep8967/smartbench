@@ -63,8 +63,8 @@ describe('Profile UI Tabs Functional Tests', () => {
         const phoneInput = screen.getByLabelText(/Phone Number/i) as HTMLInputElement;
         fireEvent.change(phoneInput, { target: { value: '555-999-8888' } });
 
-        const saveButton = screen.getAllByRole('button', { name: /Save Changes/i })[0];
-        fireEvent.click(saveButton);
+        const form = document.getElementById('profile-general-form')!;
+        fireEvent.submit(form);
 
         await waitFor(() => {
             expect(actions.updateGeneralProfileAction).toHaveBeenCalledWith(
@@ -100,8 +100,8 @@ describe('Profile UI Tabs Functional Tests', () => {
         expect(screen.getByText('OSHA 30')).toBeDefined();
 
         // Save
-        const saveJobButton = screen.getAllByRole('button', { name: /Save Job Profile/i })[0];
-        fireEvent.click(saveJobButton);
+        const jobForm = document.getElementById('profile-job-form')!;
+        fireEvent.submit(jobForm);
 
         await waitFor(() => {
             expect(actions.updateJobProfileAction).toHaveBeenCalledWith(
@@ -130,8 +130,8 @@ describe('Profile UI Tabs Functional Tests', () => {
         const toolsInput = screen.getByLabelText(/Available Gear & Equipment/i);
         fireEvent.change(toolsInput, { target: { value: 'Cordless tools, 8ft ladder, safety gear' } });
 
-        const savePrefButton = screen.getAllByRole('button', { name: /Save Preferences/i })[0];
-        fireEvent.click(savePrefButton);
+        const prefForm = document.getElementById('profile-marketplace-form')!;
+        fireEvent.submit(prefForm);
 
         await waitFor(() => {
             expect(actions.updateMarketplacePreferencesAction).toHaveBeenCalledWith(
