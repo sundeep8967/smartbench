@@ -21,7 +21,8 @@ export async function GET(request: NextRequest) {
 
     const allRoles = (memberData || []).flatMap((m: any) => m.roles || []);
     const rolesLower = allRoles.map((r: string) => r.toLowerCase());
-    const isSuperAdmin = rolesLower.some((r: string) => ["superadmin", "super_admin"].includes(r));
+    const isSuperAdmin = rolesLower.some((r: string) => r === "superadmin");
+
     const isDevAdmin = user.email?.endsWith("@smartbench.com") || user.email?.startsWith("sundeep8967") || false;
 
     if (!isSuperAdmin && !isDevAdmin) {
@@ -56,7 +57,8 @@ export async function PATCH(request: NextRequest) {
 
     const allRoles2 = (memberData2 || []).flatMap((m: any) => m.roles || []);
     const rolesLower2 = allRoles2.map((r: string) => r.toLowerCase());
-    const isSuperAdmin2 = rolesLower2.some((r: string) => ["superadmin", "super_admin"].includes(r));
+    const isSuperAdmin2 = rolesLower2.some((r: string) => r === "superadmin");
+
     const isDevAdmin2 = user.email?.endsWith("@smartbench.com") || user.email?.startsWith("sundeep8967") || false;
 
     if (!isSuperAdmin2 && !isDevAdmin2) {

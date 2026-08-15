@@ -19,7 +19,8 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
 
         const allRoles = (memberData || []).flatMap((m: any) => m.roles || []);
         const rolesLower = allRoles.map((r: string) => r.toLowerCase());
-        const isSuperAdmin = rolesLower.some((r: string) => ["superadmin", "super_admin"].includes(r));
+        const isSuperAdmin = rolesLower.some((r: string) => r === "superadmin");
+
         const isDevAdmin = user.email?.endsWith('@smartbench.com') || user.email?.startsWith('sundeep8967') || false;
 
         if (!isSuperAdmin && !isDevAdmin) {

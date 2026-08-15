@@ -68,7 +68,7 @@ export async function POST(request: NextRequest) {
     // Only notify Admin, Manager, SuperAdmin — workers don't access the messages dashboard
     const recipientAdmins = (allMembers || []).filter((m: any) => {
         const roles = (m.roles as string[]) || [];
-        return roles.some(r => ['admin', 'Admin', 'Manager', 'SuperAdmin'].includes(r));
+        return roles.some((r: string) => ['admin', 'manager', 'superadmin'].includes(r.toLowerCase()));
     });
 
     if (recipientAdmins && recipientAdmins.length > 0) {

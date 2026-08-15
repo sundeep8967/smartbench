@@ -98,20 +98,22 @@ export function Sidebar() {
 
         supabase
             .from("company_members")
-            .select("roles, is_owner")
+            .select("roles")
             .eq("user_id", user.id)
             .eq("status", "Active")
             .maybeSingle()
-            .then(({ data }) => {
-                if (!data) {
+            .then(({ data, error }) => {
+                if (error || !data) {
                     setCanSeeCompanySettings(isDevOrSuper);
                     return;
                 }
-                const roles: string[] = (data as any).roles || [];
-                const isOwner = (data as any).is_owner === true || roles.some(r => r.toLowerCase() === "owner");
-                const isManager = roles.some(r => r.toLowerCase() === "manager");
-                setCanSeeCompanySettings(isOwner || isManager || isDevOrSuper);
+                const rolesLower = ((data as any).roles || []).map((r: string) => r.toLowerCase());
+                const qualifies = rolesLower.some((r: string) =>
+                    ["superadmin", "admin", "manager"].includes(r)
+                );
+                setCanSeeCompanySettings(qualifies || isDevOrSuper);
             });
+
     }, [user?.id, user?.email, isSuperAdmin]);
 
     useEffect(() => {
