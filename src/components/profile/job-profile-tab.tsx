@@ -38,7 +38,10 @@ interface WorkerRoleState {
 }
 
 interface Certification {
+    id?: string;
     name: string;
+    system_certification_id?: string | null;
+    custom_name?: string | null;
 }
 
 interface JobProfileTabProps {
@@ -222,7 +225,7 @@ function RoleEditorCard({
     );
 }
 
-export function JobProfileTab({ initialData }: JobProfileTabProps) {
+export function JobProfileTab({ userId, initialData }: JobProfileTabProps) {
     const { toast } = useToast();
     const [loading, setLoading] = useState(false);
 
@@ -238,7 +241,8 @@ export function JobProfileTab({ initialData }: JobProfileTabProps) {
         specialty_ids: [],
     });
     const [secondaryRoles, setSecondaryRoles] = useState<WorkerRoleState[]>([]);
-    const [certifications, setCertifications] = useState<Certification[]>(initialData.certifications || []);
+    const [certifications, setCertifications] = useState<Certification[]>([]);
+    const [systemCerts, setSystemCerts] = useState<Array<{ id: string; name: string }>>([]);
     const [certName, setCertName] = useState("");
     const [initialSnapshot, setInitialSnapshot] = useState("");
     const [isLoaded, setIsLoaded] = useState(false);
@@ -259,11 +263,13 @@ export function JobProfileTab({ initialData }: JobProfileTabProps) {
                 const loadedTrades: TradeItem[] = catRes.trades || [];
                 const loadedRoles: RoleItem[] = catRes.roles || [];
                 const loadedSpecs: SpecialtyItem[] = catRes.specialties || [];
-
+                const loadedSystemCerts: any[] = catRes.certifications || [];
+ 
                 if (mounted) {
                     setTrades(loadedTrades);
                     setAllRoles(loadedRoles);
                     setAllSpecialties(loadedSpecs);
+                    setSystemCerts(loadedSystemCerts);
                 }
 
                 // 2. Load Existing Roles from Database
@@ -301,10 +307,24 @@ export function JobProfileTab({ initialData }: JobProfileTabProps) {
                     years_of_experience: r.years_of_experience || 0,
                     specialty_ids: (r.specialties || []).map((s: any) => s.id || s.specialty_id || s),
                 }));
-
+ 
+                // 3. Load Relational Certifications
+                const userCertsUrl = userId ? `/api/employees/${userId}/certifications` : null;
+                const certsRes = userCertsUrl 
+                    ? await fetch(userCertsUrl).then((r) => r.json()).catch(() => ({ certifications: [] }))
+                    : { certifications: [] };
+ 
+                const loadedUserCerts: Certification[] = (certsRes.certifications || []).map((c: any) => ({
+                    id: c.id,
+                    name: c.name,
+                    system_certification_id: c.system_certification_id,
+                    custom_name: c.is_system ? null : c.name,
+                }));
+ 
                 setPrimaryRole(pr);
                 setSecondaryRoles(secRoles);
-                setInitialSnapshot(JSON.stringify({ primaryRole: pr, secondaryRoles: secRoles, certifications: initialData.certifications || [] }));
+                setCertifications(loadedUserCerts);
+                setInitialSnapshot(JSON.stringify({ primaryRole: pr, secondaryRoles: secRoles, certifications: loadedUserCerts }));
                 setIsLoaded(true);
             } catch (err) {
                 console.error("Failed to initialize job profile tab", err);
@@ -339,7 +359,30 @@ export function JobProfileTab({ initialData }: JobProfileTabProps) {
             toast({ title: "Certification already added", variant: "destructive" });
             return;
         }
-        setCertifications([...certifications, { name: certName.trim() }]);
+        
+        const matchedSystem = systemCerts.find(
+            (sc) => sc.name.toLowerCase() === certName.trim().toLowerCase()
+        );
+ 
+        if (matchedSystem) {
+            setCertifications([
+                ...certifications,
+                {
+                    name: matchedSystem.name,
+                    system_certification_id: matchedSystem.id,
+                    custom_name: null,
+                },
+            ]);
+        } else {
+            setCertifications([
+                ...certifications,
+                {
+                    name: certName.trim(),
+                    system_certification_id: null,
+                    custom_name: certName.trim(),
+                },
+            ]);
+        }
         setCertName("");
     };
 

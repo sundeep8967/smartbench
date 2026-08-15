@@ -174,7 +174,12 @@ export async function saveWorkerRolesAction(data: {
         years_of_experience: number;
         specialty_ids: string[];
     }>;
-    certifications: Array<{ name: string }>;
+    certifications: Array<{
+        id?: string;
+        name: string;
+        system_certification_id?: string | null;
+        custom_name?: string | null;
+    }>;
 }) {
     const supabase = await createClient();
     const adminSupabase = await createAdminClient();
@@ -289,12 +294,37 @@ export async function saveWorkerRolesAction(data: {
         primaryTradeName = tradeObj?.name || "";
     }
 
+    // 3. Sync certifications relationally
+    const { data: currentCerts } = await adminSupabase
+        .from('worker_certifications')
+        .select('id')
+        .eq('worker_id', user.id);
+
+    const incomingCertIds = data.certifications.map(c => c.id).filter(Boolean);
+    const certsToDelete = (currentCerts || []).filter((c: any) => !incomingCertIds.includes(c.id)).map((c: any) => c.id);
+
+    if (certsToDelete.length > 0) {
+        await adminSupabase.from('worker_certifications').delete().in('id', certsToDelete);
+    }
+
+    for (const cert of data.certifications) {
+        if (cert.id) {
+            continue;
+        } else {
+            await adminSupabase.from('worker_certifications').insert({
+                worker_id: user.id,
+                system_certification_id: cert.system_certification_id || null,
+                custom_name: cert.system_certification_id ? null : cert.name,
+            });
+        }
+    }
+
     await adminSupabase
         .from('worker_profiles')
         .upsert({
             user_id: user.id,
             trade: primaryTradeName || null,
-            certifications: data.certifications || [],
+            certifications: data.certifications.map(c => ({ name: c.name })) || [],
             updated_at: new Date().toISOString()
         }, { onConflict: 'user_id' });
 
