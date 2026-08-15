@@ -89,7 +89,8 @@ describe('Profile UI Tabs Functional Tests', () => {
             />
         );
 
-        expect(screen.getByText('Primary Role')).toBeDefined();
+        // Wait for loading to finish and component to mount
+        await screen.findByText('Primary Role');
         expect(screen.getByText('OSHA 10')).toBeDefined();
 
         // Add a new certification

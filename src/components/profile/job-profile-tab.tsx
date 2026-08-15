@@ -389,6 +389,15 @@ export function JobProfileTab({ initialData }: JobProfileTabProps) {
 
     const canAddCert = !!certName.trim();
 
+    if (!isLoaded) {
+        return (
+            <div className="flex items-center justify-center py-12">
+                <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                <span className="ml-2.5 text-xs text-text-secondary font-medium">Loading job profile...</span>
+            </div>
+        );
+    }
+
     return (
         <form id="profile-job-form" onSubmit={handleSubmit} className="space-y-6">
             {/* Primary Role Card */}

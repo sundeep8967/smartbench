@@ -110,13 +110,7 @@ export default function ProfilePage() {
 
     return (
         <div className="w-full space-y-6 pt-2 max-w-4xl pb-16">
-            {/* Page Header */}
-            <div>
-                <h1 className="text-2xl font-bold tracking-tight text-gray-900">Profile & Settings</h1>
-                <p className="text-sm text-text-secondary mt-1">
-                    Manage your personal details, trade qualifications, and marketplace preferences.
-                </p>
-            </div>
+
 
             {/* Tab Navigation */}
             <div className="border-b border-card-border overflow-x-auto">
