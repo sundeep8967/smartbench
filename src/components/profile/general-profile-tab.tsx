@@ -484,9 +484,8 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
                                     <Button
                                         type="button"
                                         size="sm"
-                                        variant="secondary"
                                         onClick={() => setIsPinConfirmed(true)}
-                                        className="h-7 text-xs font-semibold"
+                                        className="h-8 px-3 text-xs font-bold bg-primary text-white hover:bg-primary/90 shadow-sm cursor-pointer transition-all duration-200"
                                     >
                                         Confirm Pin Location
                                     </Button>

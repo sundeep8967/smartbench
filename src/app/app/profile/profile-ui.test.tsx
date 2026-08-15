@@ -10,6 +10,9 @@ import * as actions from '@/app/app/settings/actions';
 vi.mock('@/app/app/settings/actions', () => ({
     updateGeneralProfileAction: vi.fn().mockResolvedValue({ success: true }),
     updateJobProfileAction: vi.fn().mockResolvedValue({ success: true }),
+    getWorkerRolesAction: vi.fn().mockResolvedValue({ primaryRole: null, secondaryRoles: [] }),
+    saveWorkerRolesAction: vi.fn().mockResolvedValue({ success: true }),
+    removeAvatarAction: vi.fn().mockResolvedValue({ success: true }),
     updateMarketplacePreferencesAction: vi.fn().mockResolvedValue({ success: true }),
     updateWorkerProfileAction: vi.fn().mockResolvedValue({ success: true }),
 }));
@@ -81,20 +84,19 @@ describe('Profile UI Tabs Functional Tests', () => {
             <JobProfileTab
                 initialData={{
                     trade: 'Electrician',
-                    skills: [{ name: 'Panel Wiring', yearsExp: 4 }],
                     certifications: [{ name: 'OSHA 10' }],
                 }}
             />
         );
 
-        expect(screen.getAllByText('Panel Wiring').length).toBeGreaterThan(0);
+        expect(screen.getByText('Primary Role')).toBeDefined();
         expect(screen.getByText('OSHA 10')).toBeDefined();
 
         // Add a new certification
         const certInput = screen.getByPlaceholderText(/OSHA 10, EPA 608/i);
         fireEvent.change(certInput, { target: { value: 'OSHA 30' } });
 
-        const addCertButton = screen.getAllByRole('button', { name: /Add/i })[1];
+        const addCertButton = screen.getByRole('button', { name: /^Add$/i });
         fireEvent.click(addCertButton);
 
         expect(screen.getByText('OSHA 30')).toBeDefined();
@@ -104,7 +106,7 @@ describe('Profile UI Tabs Functional Tests', () => {
         fireEvent.submit(jobForm);
 
         await waitFor(() => {
-            expect(actions.updateJobProfileAction).toHaveBeenCalledWith(
+            expect(actions.saveWorkerRolesAction).toHaveBeenCalledWith(
                 expect.objectContaining({
                     certifications: [
                         { name: 'OSHA 10' },

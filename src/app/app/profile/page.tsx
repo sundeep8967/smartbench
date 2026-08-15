@@ -163,6 +163,7 @@ export default function ProfilePage() {
             {/* ─── TAB 2: My Job ─── */}
             {activeTab === "My Job" && (
                 <JobProfileTab
+                    userId={userData?.id || ""}
                     initialData={{
                         trade: workerProfile?.trade || "",
                         skills: workerProfile?.skills || [],
