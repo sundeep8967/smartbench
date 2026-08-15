@@ -2,7 +2,7 @@
 
 import { useEffect, useState, use } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, MessageSquare, Heart, Shield, CheckCircle2, Building2, Loader2, Calendar, BadgeCheck } from "lucide-react";
+import { ChevronLeft, MessageSquare, Heart, Shield, CheckCircle2, Building2, Loader2, Calendar, BadgeCheck, Briefcase } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/use-toast";
 import { ToastAction } from "@/components/ui/toast";
@@ -183,7 +183,10 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
                                             {worker.primary_role.specialties.map((s: any) => s.name || s).join(", ")}
                                         </div>
                                     )}
-                                    <div className="text-[11px] text-slate-400 tracking-[0.4px] mt-[2px]">{worker.primary_role.years_of_experience} Years Experience</div>
+                                    <div className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-800 mt-2.5">
+                                        <Briefcase className="w-4 h-4 text-primary shrink-0" />
+                                        <span>{worker.primary_role.years_of_experience} Years Experience</span>
+                                    </div>
                                 </div>
                                 <div className="text-[12px] text-slate-500 whitespace-nowrap">
                                     Rating: <strong className="text-slate-900 font-semibold">{worker.overall_rating || 'New'}</strong>
@@ -222,7 +225,10 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
                                             {role.specialties.map((s: any) => s.name || s).join(", ")}
                                         </div>
                                     )}
-                                    <div className="text-[11px] text-slate-400 tracking-[0.4px] mt-[2px]">{role.years_of_experience} Years Experience</div>
+                                    <div className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-800 mt-2.5">
+                                        <Briefcase className="w-4 h-4 text-slate-500 shrink-0" />
+                                        <span>{role.years_of_experience} Years Experience</span>
+                                    </div>
                                 </div>
                             </div>
                         </div>
