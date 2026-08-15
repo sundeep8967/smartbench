@@ -27,10 +27,10 @@ export async function GET(request: Request) {
             .from("company_members")
             .select("roles")
             .eq("user_id", userData.user.id)
-            .contains("roles", "[\"SuperAdmin\"]")
             .maybeSingle();
 
-        if (!roleCheck) {
+        const memberRoles: string[] = Array.isArray(roleCheck?.roles) ? roleCheck.roles : [];
+        if (!memberRoles.some((r: string) => r.toLowerCase() === 'superadmin')) {
             return NextResponse.json({ error: "Forbidden" }, { status: 403 });
         }
 

@@ -111,13 +111,14 @@ const admin = await createAdminClient();
 
 ## 5. RBAC & Security Rules
 
-- **Role hierarchy**: SuperAdmin > Admin > Manager > Worker
-- **Company isolation**: Users can only see data from their own `company_id`
+- **Canonical Lowercase Roles ONLY**: `'superadmin'` > `'admin'` > `'manager'` > `'supervisor'` > `'worker'`. NEVER use aliases like `'owner'`, `'company_admin'`, `'super_admin'`, or TitleCase.
+- **Role comparison**: Always normalize roles using `.toLowerCase()` when checking permissions.
+- **ZERO Hardcoded Emails**: NEVER check `user.email?.startsWith(...)` or domain whitelists for authorization. Check database `company_members.roles` only.
+- **Company isolation**: Users can only see data from their own `company_id`.
 - **Lender vs Borrower**: Distinguish carefully. Lenders lend workers. Borrowers book and pay.
-- **SuperAdmin**: Must check `SuperAdmin` role in user metadata or `company_members.roles` — never trust client-sent role claims
-- **Managers cannot invite Admins** — enforced server-side in invite routes
-- **Service role key**: Never expose `SUPABASE_SERVICE_ROLE_KEY` to the client. Admin client only in API routes / server actions
-- **Stripe webhook**: Always verify signature with `stripe.webhooks.constructEvent` before processing
+- **Managers cannot invite Admins**: Enforced server-side in invite routes.
+- **Service role key**: Never expose `SUPABASE_SERVICE_ROLE_KEY` to the client. Admin client only in API routes / server actions / webhooks.
+- **Stripe webhook**: Always verify signature with `stripe.webhooks.constructEvent` before processing and use `createAdminClient()`.
 
 ---
 
@@ -186,6 +187,7 @@ Priority order for remaining work:
 - Stripe `Subscription.current_period_end` requires `(subscription as any).current_period_end` cast depending on SDK version
 - New Supabase columns won't appear in TypeScript types until you regenerate — use `as any` cast as temporary fix, then regenerate types
 - `ScrollArea` from shadcn is not installed — use native `div` with `overflow-y-auto max-h-[Xpx]`
-- All cron jobs in `src/app/api/cron/` need `Authorization: Bearer CRON_SECRET` header check
+- All cron jobs in `src/app/api/cron/` MUST check `Authorization: Bearer process.env.VERCEL_CRON_SECRET` header
+- Webhooks MUST use `createAdminClient()` since they run without an authenticated user session
 - The `status` field on `time_entries` is: `Pending`, `Verified`, `Disputed`, `Auto-Approved`
 - Booking statuses: `Confirmed`, `Active`, `Completed`, `Cancelled`

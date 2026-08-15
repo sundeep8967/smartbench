@@ -7,10 +7,6 @@ async function verifySuperAdmin(req: NextRequest) {
   const { data: { user } } = token ? await supabase.auth.getUser(token) : await supabase.auth.getUser();
   if (!user) return null;
 
-  // Accept @smartbench.com domain OR SuperAdmin role
-  const isDevAdmin = user.email?.endsWith("@smartbench.com") || user.email?.startsWith("sundeep8967");
-  if (isDevAdmin) return user;
-
   const { data: memberData } = await supabase
     .from("company_members")
     .select("roles")
@@ -18,7 +14,7 @@ async function verifySuperAdmin(req: NextRequest) {
     .eq("status", "Active");
 
   const allRoles = (memberData || []).flatMap((m: any) => m.roles || []);
-  const isSuperAdmin = allRoles.map((r: string) => r.toLowerCase()).some((r: string) => ["superadmin", "super_admin"].includes(r));
+  const isSuperAdmin = allRoles.map((r: string) => r.toLowerCase()).some((r: string) => r === "superadmin");
 
   return isSuperAdmin ? user : null;
 }

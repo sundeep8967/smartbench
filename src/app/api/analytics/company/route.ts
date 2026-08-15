@@ -21,7 +21,7 @@ export async function GET(req: Request) {
 
         const companyId = member.company_id;
         const roles = (member.roles as string[]) || [];
-        const isAdmin = roles.some((r: string) => ['Admin', 'SuperAdmin'].includes(r));
+        const isAdmin = roles.some((r: string) => ['admin', 'superadmin'].includes(r.toLowerCase()));
 
         // Date range for charts
         const since = new Date();

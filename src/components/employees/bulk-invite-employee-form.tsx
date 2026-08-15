@@ -39,7 +39,7 @@ export function BulkInviteEmployeeForm({ onSuccess }: BulkInviteEmployeeFormProp
             const res = await fetch("/api/employees/invite", { // Reusing backend component
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ emails, role: "Field Worker" }),
+                body: JSON.stringify({ emails, role: "worker" }),
             });
 
             const data = await res.json();

@@ -45,7 +45,7 @@ function formatRelative(dateStr: string | null | undefined): string {
 }
 
 export default function GodModePage() {
-    const { user, loading: authLoading } = useAuth();
+    const { user, loading: authLoading, isSuperAdmin } = useAuth();
     const router = useRouter();
     const [users, setUsers] = useState<GodModeUser[]>([]);
     const [filtered, setFiltered] = useState<GodModeUser[]>([]);
@@ -56,12 +56,12 @@ export default function GodModePage() {
     const [confirmTarget, setConfirmTarget] = useState<ConfirmTarget | null>(null);
     const supabase = createClient();
 
-    // Auth guard: only sundeep8967
+    // Auth guard: only superadmin
     useEffect(() => {
-        if (!authLoading && (!user || !user.email?.startsWith("sundeep8967"))) {
+        if (!authLoading && !isSuperAdmin) {
             router.replace("/app");
         }
-    }, [user, authLoading, router]);
+    }, [isSuperAdmin, authLoading, router]);
 
     const fetchUsers = useCallback(async () => {
         setLoading(true);
@@ -84,8 +84,8 @@ export default function GodModePage() {
     }, [supabase]);
 
     useEffect(() => {
-        if (user?.email?.startsWith("sundeep8967")) fetchUsers();
-    }, [user, fetchUsers]);
+        if (isSuperAdmin) fetchUsers();
+    }, [isSuperAdmin, fetchUsers]);
 
     // Filter
     useEffect(() => {
@@ -150,7 +150,8 @@ export default function GodModePage() {
         );
     }
 
-    if (!user?.email?.startsWith("sundeep8967")) return null;
+    if (!isSuperAdmin) return null;
+
 
     return (
         <div className="space-y-8">
@@ -253,7 +254,8 @@ export default function GodModePage() {
                             <p>No users found</p>
                         </div>
                     ) : filtered.map(u => {
-                        const isSelf = u.email?.startsWith("sundeep8967");
+                        const isSelf = u.id === user?.id || u.email === user?.email;
+
                         const isConfirming = confirmTarget?.id === u.id;
                         const initials = (u.full_name || u.email || "?")
                             .split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2);

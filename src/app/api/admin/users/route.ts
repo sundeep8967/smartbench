@@ -23,10 +23,8 @@ export async function GET(request: NextRequest) {
 
     const allRoles = (memberData || []).flatMap((m: any) => m.roles || []);
     const rolesLower = allRoles.map((r: string) => r.toLowerCase());
-    const isSuperAdmin = rolesLower.some((r: string) => ["superadmin", "super_admin"].includes(r));
-    const isDevAdmin = user.email?.endsWith("@smartbench.com") || user.email?.startsWith("sundeep8967") || false;
-
-    if (!isSuperAdmin && !isDevAdmin) {
+    const isSuperAdmin = rolesLower.some((r: string) => r === "superadmin");
+    if (!isSuperAdmin) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
@@ -194,10 +192,8 @@ export async function PATCH(request: NextRequest) {
 
     const allRoles = (memberData || []).flatMap((m: any) => m.roles || []);
     const rolesLower = allRoles.map((r: string) => r.toLowerCase());
-    const isSuperAdmin = rolesLower.some((r: string) => ["superadmin", "super_admin"].includes(r));
-    const isDevAdmin = user.email?.endsWith("@smartbench.com") || user.email?.startsWith("sundeep8967") || false;
-
-    if (!isSuperAdmin && !isDevAdmin) {
+    const isSuperAdmin = rolesLower.some((r: string) => r === "superadmin");
+    if (!isSuperAdmin) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 

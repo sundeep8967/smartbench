@@ -11,7 +11,8 @@ async function isSuperAdmin(supabase: any, userId: string): Promise<boolean> {
 
     if (!member) return false;
     const roles = Array.isArray(member.roles) ? member.roles : [];
-    return roles.includes('SuperAdmin');
+    return roles.some((r: any) => String(r).toLowerCase() === 'superadmin');
+
 }
 
 export async function GET(req: NextRequest) {
