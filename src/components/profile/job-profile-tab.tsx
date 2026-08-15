@@ -10,8 +10,6 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/use-toast";
 import { getWorkerRolesAction, saveWorkerRolesAction } from "@/app/app/settings/actions";
 import { Briefcase, Award, Plus, X, Loader2, Trash2 } from "lucide-react";
-import useSWR from "swr";
-import { fetcher } from "@/lib/swr-fetcher";
 
 interface TradeItem {
     id: string;
@@ -228,17 +226,9 @@ export function JobProfileTab({ initialData }: JobProfileTabProps) {
     const { toast } = useToast();
     const [loading, setLoading] = useState(false);
 
-    // Load trades, roles, specialties from catalog API
-    const { data: catalogData } = useSWR("/api/catalog", fetcher, { revalidateOnFocus: false });
-    const trades: TradeItem[] = catalogData?.trades || [];
-    const allRoles: RoleItem[] = catalogData?.roles || [];
-    const allSpecialties: SpecialtyItem[] = catalogData?.specialties || [];
-
-    // Helper functions to filter catalog options
-    const rolesForTrade = (tradeId: string) => allRoles.filter((r) => r.trade_id === tradeId);
-    const specialtiesForRole = (tradeId: string, roleId: string) => {
-        return allSpecialties.filter((s) => s.trade_id === tradeId && (!s.role_id || s.role_id === roleId));
-    };
+    const [trades, setTrades] = useState<TradeItem[]>([]);
+    const [allRoles, setAllRoles] = useState<RoleItem[]>([]);
+    const [allSpecialties, setAllSpecialties] = useState<SpecialtyItem[]>([]);
 
     // Form state
     const [primaryRole, setPrimaryRole] = useState<WorkerRoleState>({
@@ -253,12 +243,31 @@ export function JobProfileTab({ initialData }: JobProfileTabProps) {
     const [initialSnapshot, setInitialSnapshot] = useState("");
     const [isLoaded, setIsLoaded] = useState(false);
 
-    // Fetch existing roles via Server Action
+    // Helper functions to filter catalog options
+    const rolesForTrade = (tradeId: string) => allRoles.filter((r) => r.trade_id === tradeId);
+    const specialtiesForRole = (tradeId: string, roleId: string) => {
+        return allSpecialties.filter((s) => s.trade_id === tradeId && (!s.role_id || s.role_id === roleId));
+    };
+
+    // Single unified fetch on mount
     useEffect(() => {
         let mounted = true;
-        async function fetchRoles() {
+        async function initialize() {
             try {
-                const res = await getWorkerRolesAction();
+                // 1. Load Catalog
+                const catRes = await fetch("/api/catalog").then((r) => r.json()).catch(() => ({}));
+                const loadedTrades: TradeItem[] = catRes.trades || [];
+                const loadedRoles: RoleItem[] = catRes.roles || [];
+                const loadedSpecs: SpecialtyItem[] = catRes.specialties || [];
+
+                if (mounted) {
+                    setTrades(loadedTrades);
+                    setAllRoles(loadedRoles);
+                    setAllSpecialties(loadedSpecs);
+                }
+
+                // 2. Load Existing Roles from Database
+                const rolesRes = await getWorkerRolesAction().catch(() => ({ primaryRole: null, secondaryRoles: [] }));
                 if (!mounted) return;
 
                 let pr: WorkerRoleState = {
@@ -268,22 +277,24 @@ export function JobProfileTab({ initialData }: JobProfileTabProps) {
                     specialty_ids: [],
                 };
 
-                if (res.primaryRole) {
+                if (rolesRes.primaryRole) {
                     pr = {
-                        id: res.primaryRole.id,
-                        trade_id: res.primaryRole.trade_id || "",
-                        role_id: res.primaryRole.role_id || "",
-                        years_of_experience: res.primaryRole.years_of_experience || 0,
-                        specialty_ids: (res.primaryRole.specialties || []).map((s: any) => s.id || s.specialty_id || s),
+                        id: rolesRes.primaryRole.id,
+                        trade_id: rolesRes.primaryRole.trade_id || "",
+                        role_id: rolesRes.primaryRole.role_id || "",
+                        years_of_experience: rolesRes.primaryRole.years_of_experience || 0,
+                        specialty_ids: (rolesRes.primaryRole.specialties || []).map((s: any) => s.id || s.specialty_id || s),
                     };
-                } else if (initialData.trade && trades.length > 0) {
-                    const matchedTrade = trades.find((t) => t.name.toLowerCase() === initialData.trade?.toLowerCase());
+                } else if (initialData.trade && loadedTrades.length > 0) {
+                    const matchedTrade = loadedTrades.find(
+                        (t) => t.name.toLowerCase() === initialData.trade?.toLowerCase()
+                    );
                     if (matchedTrade) {
                         pr.trade_id = matchedTrade.id;
                     }
                 }
 
-                const secRoles: WorkerRoleState[] = (res.secondaryRoles || []).map((r: any) => ({
+                const secRoles: WorkerRoleState[] = (rolesRes.secondaryRoles || []).map((r: any) => ({
                     id: r.id,
                     trade_id: r.trade_id || "",
                     role_id: r.role_id || "",
@@ -293,16 +304,16 @@ export function JobProfileTab({ initialData }: JobProfileTabProps) {
 
                 setPrimaryRole(pr);
                 setSecondaryRoles(secRoles);
-                setInitialSnapshot(JSON.stringify({ primaryRole: pr, secondaryRoles: secRoles, certifications }));
+                setInitialSnapshot(JSON.stringify({ primaryRole: pr, secondaryRoles: secRoles, certifications: initialData.certifications || [] }));
                 setIsLoaded(true);
             } catch (err) {
-                console.error("Failed to load worker roles", err);
+                console.error("Failed to initialize job profile tab", err);
             }
         }
 
-        fetchRoles();
+        initialize();
         return () => { mounted = false; };
-    }, [trades, initialData.trade]);
+    }, []);
 
     // Handle Adding a Secondary Role (max 3)
     const handleAddSecondaryRole = () => {
