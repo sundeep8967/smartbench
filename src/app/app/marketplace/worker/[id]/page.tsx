@@ -20,38 +20,7 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
     const [isAdding, setIsAdding] = useState(false);
     const [isFavorite, setIsFavorite] = useState(false);
 
-    function SecondaryRolesList() {
-        const rolesToDisplay = otherSkills.filter(r => Boolean(r.role_name));
-        
-        if (rolesToDisplay.length === 0) return <p className="text-[13px] text-slate-400 italic">No secondary roles listed.</p>;
 
-        return (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
-                {rolesToDisplay.map((role, idx) => (
-                    <div key={idx} className="bg-slate-50 border border-slate-200 rounded-lg p-3.5 flex justify-between items-start">
-                        <div>
-                            {role.trade_name && (
-                                <div className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-0.5">
-                                    {role.trade_name}
-                                </div>
-                            )}
-                            <div className="text-[14px] font-semibold text-slate-900">{role.role_name}</div>
-                            {role.specialties && role.specialties.length > 0 && (
-                                <div className="text-[12px] text-slate-500 mt-1">
-                                    {role.specialties.map((s: any) => s.name || s).join(", ")}
-                                </div>
-                            )}
-                        </div>
-                        {role.years_of_experience > 0 && (
-                            <span className="bg-white border border-slate-200 text-slate-600 text-[11px] font-medium px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 ml-2">
-                                {role.years_of_experience} yrs exp
-                            </span>
-                        )}
-                    </div>
-                ))}
-            </div>
-        );
-    }
 
     const handleAddToCart = async () => {
         if (!worker) return;
@@ -194,47 +163,75 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
                     </Button>
                 </div>
 
-                {/* ── PRIMARY SKILL ── */}
-                <div className="bg-primary/5 border border-primary/20 rounded-[10px] p-[14px] mb-[20px]">
+                {/* ── ROLES & EXPERIENCE ── */}
+                <div className="mb-[20px] space-y-3">
+                    <div className="text-[11px] font-medium text-slate-400 tracking-[0.8px]">Roles & Experience</div>
+
+                    {/* Primary Role Card */}
                     {worker.primary_role ? (
-                        <div className="flex justify-between items-start gap-[8px]">
-                            <div>
-                                {worker.primary_role.trade_name && (
-                                    <div className="text-[10px] font-semibold text-primary uppercase tracking-wider mb-1">
-                                        {worker.primary_role.trade_name} • Primary Role
+                        <div className="bg-white border border-primary/20 rounded-[10px] p-[16px] shadow-sm relative overflow-hidden">
+                            <div className="flex justify-between items-start gap-[8px]">
+                                <div>
+                                    <div className="flex items-center gap-2 mb-1">
+                                        <span className="bg-primary/10 text-primary text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded">
+                                            {worker.primary_role.trade_name ? `${worker.primary_role.trade_name} • Primary Role` : "Primary Role"}
+                                        </span>
                                     </div>
-                                )}
-                                <div className="text-[16px] font-semibold text-blue-950">{worker.primary_role.role_name}</div>
-                                {worker.primary_role.specialties && worker.primary_role.specialties.length > 0 && (
-                                    <div className="text-[13px] text-slate-500 my-[4px]">{worker.primary_role.specialties.map((s:any) => s.name || s).join(", ")}</div>
-                                )}
-                                <div className="text-[11px] text-slate-400 tracking-[0.4px] mt-[2px]">{worker.primary_role.years_of_experience} Years Experience</div>
-                            </div>
-                            <div className="text-[13px] text-slate-500 whitespace-nowrap">
-                                User Rating: <strong className="text-blue-950 font-semibold">{worker.overall_rating || 'New'}</strong>
+                                    <div className="text-[16px] font-semibold text-slate-900 mt-1">{worker.primary_role.role_name}</div>
+                                    {worker.primary_role.specialties && worker.primary_role.specialties.length > 0 && (
+                                        <div className="text-[13px] text-slate-500 my-[4px]">
+                                            {worker.primary_role.specialties.map((s: any) => s.name || s).join(", ")}
+                                        </div>
+                                    )}
+                                    <div className="text-[11px] text-slate-400 tracking-[0.4px] mt-[2px]">{worker.primary_role.years_of_experience} Years Experience</div>
+                                </div>
+                                <div className="text-[12px] text-slate-500 whitespace-nowrap">
+                                    Rating: <strong className="text-slate-900 font-semibold">{worker.overall_rating || 'New'}</strong>
+                                </div>
                             </div>
                         </div>
                     ) : worker.trade ? (
-                        <div className="flex justify-between items-start gap-[8px]">
-                            <div>
-                                <div className="text-[16px] font-semibold text-blue-950">{worker.trade}</div>
-                                <div className="text-[11px] text-slate-400 tracking-[0.4px] mt-[2px]">Primary Role</div>
-                            </div>
-                            <div className="text-[13px] text-slate-500 whitespace-nowrap">
-                                User Rating: <strong className="text-blue-950 font-semibold">{worker.overall_rating || 'New'}</strong>
+                        <div className="bg-white border border-primary/20 rounded-[10px] p-[16px] shadow-sm">
+                            <div className="flex justify-between items-start gap-[8px]">
+                                <div>
+                                    <span className="bg-primary/10 text-primary text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded">Primary Role</span>
+                                    <div className="text-[16px] font-semibold text-slate-900 mt-1">{worker.trade}</div>
+                                </div>
+                                <div className="text-[12px] text-slate-500 whitespace-nowrap">
+                                    Rating: <strong className="text-slate-900 font-semibold">{worker.overall_rating || 'New'}</strong>
+                                </div>
                             </div>
                         </div>
                     ) : (
                         <div className="text-[13px] text-slate-400 italic">No primary role listed.</div>
                     )}
-                </div>
 
-                {/* ── SECONDARY ROLES ── */}
-                <div className="mb-[20px]">
-                    <div className="text-[11px] font-medium text-slate-400 tracking-[0.8px] mb-[10px]">Secondary Roles</div>
-                    <div className="flex flex-wrap gap-[8px]">
-                        <SecondaryRolesList />
-                    </div>
+                    {/* Secondary Roles Cards */}
+                    {otherSkills.filter(r => Boolean(r.role_name)).map((role, idx) => (
+                        <div key={idx} className="bg-white border border-slate-200 rounded-[10px] p-[16px] shadow-sm">
+                            <div className="flex justify-between items-start gap-[8px]">
+                                <div>
+                                    <div className="flex items-center gap-2 mb-1">
+                                        <span className="bg-slate-100 text-slate-600 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded">
+                                            {role.trade_name ? `${role.trade_name} • Secondary Role` : "Secondary Role"}
+                                        </span>
+                                    </div>
+                                    <div className="text-[16px] font-semibold text-slate-900 mt-1">{role.role_name}</div>
+                                    {role.specialties && role.specialties.length > 0 && (
+                                        <div className="text-[13px] text-slate-500 my-[4px]">
+                                            {role.specialties.map((s: any) => s.name || s).join(", ")}
+                                        </div>
+                                    )}
+                                    <div className="text-[11px] text-slate-400 tracking-[0.4px] mt-[2px]">{role.years_of_experience} Years Experience</div>
+                                </div>
+                                {role.years_of_experience > 0 && (
+                                    <span className="bg-slate-100 text-slate-600 text-[11px] font-medium px-2.5 py-1 rounded-full whitespace-nowrap">
+                                        {role.years_of_experience} yrs exp
+                                    </span>
+                                )}
+                            </div>
+                        </div>
+                    ))}
                 </div>
 
                 {/* ── CERTIFICATIONS ── */}
