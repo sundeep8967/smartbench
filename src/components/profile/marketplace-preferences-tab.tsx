@@ -10,6 +10,8 @@ import { useToast } from "@/components/ui/use-toast";
 import { updateMarketplacePreferencesAction } from "@/app/app/settings/actions";
 import { Navigation, Clock, Wrench, Save, Loader2 } from "lucide-react";
 
+import * as SliderPrimitive from "@radix-ui/react-slider";
+
 interface MarketplacePreferencesTabProps {
     initialData: {
         travel_radius_miles?: number | null;
@@ -17,6 +19,27 @@ interface MarketplacePreferencesTabProps {
         latest_end_time?: string | null;
         tools_equipment?: string | null;
     };
+}
+
+// Time helper functions
+function timeStringToNumber(timeStr: string | null | undefined): number {
+    if (!timeStr) return 0;
+    const parts = timeStr.split(":");
+    const hours = parseInt(parts[0], 10) || 0;
+    const minutes = parseInt(parts[1], 10) || 0;
+    return hours + minutes / 60;
+}
+
+function numberToTimeString(num: number): string {
+    const hours = Math.floor(num);
+    const minutes = Math.round((num - hours) * 60);
+    return `${hours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}`;
+}
+
+function formatTimeDisplay(num: number): string {
+    const hours24 = Math.floor(num);
+    const minutes = Math.round((num - hours24) * 60);
+    return `${hours24.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}`;
 }
 
 export function MarketplacePreferencesTab({ initialData }: MarketplacePreferencesTabProps) {
@@ -27,6 +50,16 @@ export function MarketplacePreferencesTab({ initialData }: MarketplacePreference
     const [earliestStartTime, setEarliestStartTime] = useState<string>(initialData.earliest_start_time || "06:00");
     const [latestEndTime, setLatestEndTime] = useState<string>(initialData.latest_end_time || "17:00");
     const [toolsEquipment, setToolsEquipment] = useState<string>(initialData.tools_equipment || "");
+ 
+    const startVal = timeStringToNumber(earliestStartTime);
+    const endVal = timeStringToNumber(latestEndTime);
+ 
+    const handleSliderChange = (values: number[]) => {
+        if (values.length === 2) {
+            setEarliestStartTime(numberToTimeString(values[0]));
+            setLatestEndTime(numberToTimeString(values[1]));
+        }
+    };
 
     const isDirty = 
         travelRadius !== (initialData.travel_radius_miles || 50) ||
@@ -126,36 +159,48 @@ export function MarketplacePreferencesTab({ initialData }: MarketplacePreference
                         Define your standard availability window for daily shifts and booking requests.
                     </CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-4">
-                    <div className="flex flex-wrap items-start gap-6">
-                        <div className="space-y-1.5">
-                            <Label htmlFor="earliest_start_time" className="text-xs font-bold text-gray-700">
-                                Earliest Start Time
-                            </Label>
-                            <Input
-                                id="earliest_start_time"
-                                type="time"
-                                value={earliestStartTime}
-                                onChange={(e) => setEarliestStartTime(e.target.value)}
-                                onClick={(e) => e.currentTarget.showPicker?.()}
-                                className="font-medium max-w-[150px] cursor-pointer"
-                            />
-                            <p className="text-[11px] text-text-tertiary">E.g., 06:00 AM</p>
+                <CardContent className="space-y-6">
+                    <div className="space-y-6 pt-2">
+                        {/* Time range header badge / values */}
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gray-50/50 p-4 rounded-xl border border-gray-100">
+                            <div>
+                                <Label className="text-xs font-bold text-gray-500 uppercase tracking-wider">Availability Window</Label>
+                                <div className="text-xl font-extrabold text-gray-900 tracking-tight mt-0.5">
+                                    {formatTimeDisplay(startVal)} – {formatTimeDisplay(endVal)}
+                                </div>
+                            </div>
+                            <div>
+                                <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-primary/10 text-primary border border-primary/20">
+                                    {Math.round((endVal - startVal) * 10) / 10} hours total
+                                </span>
+                            </div>
                         </div>
- 
-                        <div className="space-y-1.5">
-                            <Label htmlFor="latest_end_time" className="text-xs font-bold text-gray-700">
-                                Latest End Time
-                            </Label>
-                            <Input
-                                id="latest_end_time"
-                                type="time"
-                                value={latestEndTime}
-                                onChange={(e) => setLatestEndTime(e.target.value)}
-                                onClick={(e) => e.currentTarget.showPicker?.()}
-                                className="font-medium max-w-[150px] cursor-pointer"
-                            />
-                            <p className="text-[11px] text-text-tertiary">E.g., 05:00 PM</p>
+
+                        {/* Interactive Slider */}
+                        <div className="relative px-2 py-4">
+                            <SliderPrimitive.Root
+                                min={0}
+                                max={24}
+                                step={0.5}
+                                value={[startVal, endVal]}
+                                onValueChange={handleSliderChange}
+                                className="relative flex w-full touch-none select-none items-center h-5 cursor-pointer"
+                            >
+                                <SliderPrimitive.Track className="relative h-2.5 w-full grow overflow-hidden rounded-full bg-gray-200">
+                                    <SliderPrimitive.Range className="absolute h-full bg-primary rounded-full transition-all" />
+                                </SliderPrimitive.Track>
+                                <SliderPrimitive.Thumb className="block h-5 w-5 rounded-full border-2 border-primary bg-white shadow-md ring-offset-white transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2" />
+                                <SliderPrimitive.Thumb className="block h-5 w-5 rounded-full border-2 border-primary bg-white shadow-md ring-offset-white transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2" />
+                            </SliderPrimitive.Root>
+
+                            {/* Timeline labels */}
+                            <div className="flex justify-between text-[11px] font-bold text-gray-400 mt-3 px-1">
+                                <span>00:00</span>
+                                <span>06:00</span>
+                                <span>12:00</span>
+                                <span>18:00</span>
+                                <span>24:00</span>
+                            </div>
                         </div>
                     </div>
                 </CardContent>
