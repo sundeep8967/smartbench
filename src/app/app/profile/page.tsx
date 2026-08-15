@@ -47,12 +47,14 @@ export default function ProfilePage() {
             supabase.from("user_preferences").select("*").eq("user_id", user.id).maybeSingle(),
         ]);
 
+        const currentAvatar = profileRes.data?.photo_url || (userRes.data as any)?.avatar_url || user.user_metadata?.avatar_url || "";
+
         const mergedUser = {
             id: user.id,
             email: user.email || (userRes.data as any)?.email || "",
             full_name: (userRes.data as any)?.full_name || user.user_metadata?.full_name || "",
             phone: (userRes.data as any)?.phone || (userRes.data as any)?.mobile_number || user.user_metadata?.phone || "",
-            avatar_url: (userRes.data as any)?.avatar_url || profileRes.data?.photo_url || user.user_metadata?.avatar_url || "",
+            avatar_url: currentAvatar,
         };
 
         setUserData(mergedUser);

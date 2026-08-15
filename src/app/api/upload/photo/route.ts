@@ -45,11 +45,14 @@ export async function POST(req: NextRequest) {
 
         const { data: urlData } = supabase.storage.from(bucket).getPublicUrl(fileName);
         
-        // Optionally update the profile record automatically if requested
+        // Update profile records across both users and worker_profiles tables
         const updateProfile = formData.get("update_profile") === "true";
         if (updateProfile) {
-            const adminSupabase = await createClient(); // Would ideally use service role, but using normal client here
-            await adminSupabase.from('worker_profiles').update({ photo_url: urlData.publicUrl }).eq('user_id', workerId);
+            await (supabase.from('worker_profiles') as any).upsert(
+                { user_id: workerId, photo_url: urlData.publicUrl, updated_at: new Date().toISOString() },
+                { onConflict: 'user_id' }
+            );
+            await (supabase.from('users') as any).update({ avatar_url: urlData.publicUrl }).eq('id', workerId);
             
             if (workerId === user.id) {
                 await supabase.auth.updateUser({

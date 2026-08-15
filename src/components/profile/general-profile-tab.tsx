@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -51,6 +51,12 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
     const [fullName, setFullName] = useState(initialData.full_name || "");
     const [phone, setPhone] = useState(initialData.phone || "");
     const [avatarUrl, setAvatarUrl] = useState(initialData.avatar_url || "");
+
+    useEffect(() => {
+        if (initialData.avatar_url) {
+            setAvatarUrl(initialData.avatar_url);
+        }
+    }, [initialData.avatar_url]);
     
     // Address & Map states
     const [city, setCity] = useState(initialData.home_city || "");
