@@ -38,7 +38,7 @@ export function MarketplacePreferencesTab({ initialData }: MarketplacePreference
                 latest_end_time: latestEndTime,
                 tools_equipment: toolsEquipment.trim(),
             });
-            toast({ title: "Preferences updated", description: "Your marketplace preferences have been saved." });
+            toast({ title: "Preferences updated", description: "Your marketplace preferences have been saved.", variant: "success" });
         } catch (err: any) {
             toast({ title: "Save failed", description: err.message, variant: "destructive" });
         } finally {
@@ -47,7 +47,7 @@ export function MarketplacePreferencesTab({ initialData }: MarketplacePreference
     };
 
     return (
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form id="profile-marketplace-form" onSubmit={handleSubmit} className="space-y-6">
             {/* Travel Radius Card */}
             <Card className="border border-card-border shadow-sm">
                 <CardHeader>

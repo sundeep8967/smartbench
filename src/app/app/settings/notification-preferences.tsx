@@ -54,7 +54,7 @@ export function NotificationPreferencesForm({ initialData }: { initialData?: any
             }, { onConflict: 'user_id' });
 
             if (error) throw error;
-            toast({ title: "Preferences Saved ✓", description: "Your notification settings have been updated." });
+            toast({ title: "Preferences Saved ✓", description: "Your notification settings have been updated.", variant: "success" });
         } catch (err: any) {
             toast({ title: "Error", description: err.message, variant: "destructive" });
         } finally {
@@ -87,7 +87,7 @@ export function NotificationPreferencesForm({ initialData }: { initialData?: any
     };
 
     return (
-        <form onSubmit={handleSave} className="space-y-6 animate-in fade-in duration-300">
+        <form id="profile-notifications-form" onSubmit={handleSave} className="space-y-6 animate-in fade-in duration-300">
             <Card className="shadow-sm border-card-border overflow-hidden">
                 <div className="overflow-x-auto">
                     <table className="w-full text-sm text-left">

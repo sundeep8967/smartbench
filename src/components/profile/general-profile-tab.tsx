@@ -96,7 +96,7 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
             if (!res.ok || data.error) throw new Error(data.error || "Upload failed");
 
             setAvatarUrl(data.url);
-            toast({ title: "Photo updated", description: "Your avatar image was uploaded successfully." });
+            toast({ title: "Photo updated", description: "Your avatar image was uploaded successfully.", variant: "success" });
         } catch (err: any) {
             // Revert back if upload failed
             setAvatarUrl(previousAvatar);
@@ -183,7 +183,7 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
                 lng,
             });
 
-            toast({ title: "Profile updated", description: "Your general information has been saved." });
+            toast({ title: "Profile updated", description: "Your general information has been saved.", variant: "success" });
         } catch (err: any) {
             toast({ title: "Save failed", description: err.message, variant: "destructive" });
         } finally {
@@ -192,7 +192,7 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
     };
 
     return (
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form id="profile-general-form" onSubmit={handleSubmit} className="space-y-6">
             {/* Avatar & Basic Info Card */}
             <Card className="border border-card-border shadow-sm">
                 <CardHeader>

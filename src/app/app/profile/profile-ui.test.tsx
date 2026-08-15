@@ -63,7 +63,7 @@ describe('Profile UI Tabs Functional Tests', () => {
         const phoneInput = screen.getByLabelText(/Phone Number/i) as HTMLInputElement;
         fireEvent.change(phoneInput, { target: { value: '555-999-8888' } });
 
-        const saveButton = screen.getByRole('button', { name: /Save Changes/i });
+        const saveButton = screen.getAllByRole('button', { name: /Save Changes/i })[0];
         fireEvent.click(saveButton);
 
         await waitFor(() => {
@@ -100,7 +100,7 @@ describe('Profile UI Tabs Functional Tests', () => {
         expect(screen.getByText('OSHA 30')).toBeDefined();
 
         // Save
-        const saveJobButton = screen.getByRole('button', { name: /Save Job Profile/i });
+        const saveJobButton = screen.getAllByRole('button', { name: /Save Job Profile/i })[0];
         fireEvent.click(saveJobButton);
 
         await waitFor(() => {
@@ -130,7 +130,7 @@ describe('Profile UI Tabs Functional Tests', () => {
         const toolsInput = screen.getByLabelText(/Available Gear & Equipment/i);
         fireEvent.change(toolsInput, { target: { value: 'Cordless tools, 8ft ladder, safety gear' } });
 
-        const savePrefButton = screen.getByRole('button', { name: /Save Preferences/i });
+        const savePrefButton = screen.getAllByRole('button', { name: /Save Preferences/i })[0];
         fireEvent.click(savePrefButton);
 
         await waitFor(() => {
