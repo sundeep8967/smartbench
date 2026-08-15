@@ -22,13 +22,8 @@ export async function GET(req: NextRequest) {
     const roles: string[] = (memberData as any)?.roles || [];
     const rolesLower = roles.map(r => r.toLowerCase());
     const isSuperAdmin = rolesLower.some(r => r === "superadmin");
-
-    // For dev: also allow if the user's email has the platform domain
-    const { data: { user: authUser } } = await supabase.auth.getUser();
-    const isDevAdmin = authUser?.email?.endsWith("@smartbench.com") || false;
-
-    if (!isSuperAdmin && !isDevAdmin) {
-        return NextResponse.json({ error: "Super Admin access required" }, { status: 403 });
+    if (!isSuperAdmin) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     // Use service role client for full data access

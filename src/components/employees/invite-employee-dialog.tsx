@@ -42,7 +42,7 @@ export function InviteEmployeeDialog({ onInviteSent, trigger }: { onInviteSent?:
     const [formData, setFormData] = useState({
         email: '',
         fullName: '',
-        role: 'Field Worker'
+        role: 'worker'
     });
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -79,7 +79,8 @@ export function InviteEmployeeDialog({ onInviteSent, trigger }: { onInviteSent?:
             });
 
             setOpen(false);
-            setFormData({ email: '', fullName: '', role: 'Field Worker' });
+            setFormData({ email: '', fullName: '', role: 'worker' });
+
             if (onInviteSent) onInviteSent();
         } catch (error: any) {
             toast({
@@ -140,17 +141,17 @@ export function InviteEmployeeDialog({ onInviteSent, trigger }: { onInviteSent?:
                                 Role
                             </Label>
                             <Select
-                                defaultValue="Field Worker"
+                                defaultValue="worker"
                                 onValueChange={(value) => setFormData({ ...formData, role: value })}
                             >
                                 <SelectTrigger className="col-span-3">
                                     <SelectValue placeholder="Select a role" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="Field Worker">Field Worker</SelectItem>
-                                    <SelectItem value="Supervisor">Supervisor</SelectItem>
-                                    <SelectItem value="Manager">Manager</SelectItem>
-                                    <SelectItem value="Admin">Admin</SelectItem>
+                                    <SelectItem value="worker">Worker</SelectItem>
+                                    <SelectItem value="supervisor">Supervisor</SelectItem>
+                                    <SelectItem value="manager">Manager</SelectItem>
+                                    <SelectItem value="admin">Admin</SelectItem>
                                 </SelectContent>
                             </Select>
                         </div>

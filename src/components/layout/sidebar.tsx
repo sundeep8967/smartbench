@@ -90,8 +90,7 @@ export function Sidebar() {
             return;
         }
 
-        const isDevOrSuper = isSuperAdmin || Boolean(user.email?.endsWith("@smartbench.com")) || Boolean(user.email?.startsWith("sundeep8967"));
-        if (isDevOrSuper) {
+        if (isSuperAdmin) {
             setCanSeeCompanySettings(true);
             return;
         }
@@ -104,17 +103,17 @@ export function Sidebar() {
             .maybeSingle()
             .then(({ data, error }) => {
                 if (error || !data) {
-                    setCanSeeCompanySettings(isDevOrSuper);
+                    setCanSeeCompanySettings(isSuperAdmin);
                     return;
                 }
                 const rolesLower = ((data as any).roles || []).map((r: string) => r.toLowerCase());
                 const qualifies = rolesLower.some((r: string) =>
                     ["superadmin", "admin", "manager"].includes(r)
                 );
-                setCanSeeCompanySettings(qualifies || isDevOrSuper);
+                setCanSeeCompanySettings(qualifies || isSuperAdmin);
             });
 
-    }, [user?.id, user?.email, isSuperAdmin]);
+    }, [user?.id, isSuperAdmin]);
 
     useEffect(() => {
         const handlePhotoUpdated = (e: any) => {
@@ -218,7 +217,7 @@ export function Sidebar() {
                             if (item.name === "Super Admin" && !isSuperAdmin) {
                                 return null;
                             }
-                            if (item.name === "God Mode" && !user?.email?.startsWith("sundeep8967")) {
+                            if (item.name === "God Mode" && !isSuperAdmin) {
                                 return null;
                             }
                             const isActive = item.href === "/app"
