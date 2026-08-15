@@ -125,3 +125,31 @@ This repository enforces strict database migration practices to prevent schema d
    `npx supabase db diff --project-ref <target-project-id>`
 4. **Deploy via CLI:** Deploy your committed migration files to the remote database using:
    `npx supabase db push --project-ref <target-project-id>`
+
+---
+
+## 🛡️ Production Integrity & Backend Anti-Pattern Rules (MANDATORY)
+
+To prevent breaking changes, data corruption, and production outages, all AI assistants and developers MUST strictly obey these rules:
+
+### 1. Canonical Lowercase Roles ONLY (No Aliases or Case Variations)
+- **The ONLY valid roles in database and code are:**
+  `'superadmin'`, `'admin'`, `'manager'`, `'supervisor'`, `'worker'`.
+- **FORBIDDEN:** Never use aliases or ghost roles like `'owner'`, `'company_admin'`, `'super_admin'`, `'SuperAdmin'`, or TitleCase.
+- **Comparison Rule:** Always compare roles using `.toLowerCase()` (e.g. `roles.some(r => r.toLowerCase() === 'superadmin')`).
+
+### 2. ZERO Hardcoded Email Whitelists / Dev Backdoors
+- **FORBIDDEN:** NEVER write code checking `user.email?.startsWith(...)`, `user.email === '...'`, or `@smartbench.com` for feature access or permission gates.
+- **Enforcement:** All authorizations MUST check database permissions (`company_members.roles`). Anyone granted the role in the DB must receive access automatically.
+
+### 3. Verify Before Coding (No Schema Guessing & No Speculative Fallbacks)
+- **Check Real DB Schema:** NEVER assume columns exist (e.g. `owner_id`, `is_owner`). Inspect the live schema using Supabase tools before writing queries.
+- **Check Real Env Files:** NEVER guess environment variable names or add speculative `||` fallbacks. Check `.env.production` / `.env.local` directly.
+- **Cron Secret:** All cron jobs in `src/app/api/cron/` MUST strictly check `process.env.VERCEL_CRON_SECRET`.
+
+### 4. Webhooks & Cron Job Security
+- **Webhooks:** Stripe webhooks MUST use `createAdminClient()` (service role). The standard client has no session cookies and will be blocked by RLS.
+- **Multi-Tenant Safety:** Every query for tenant data MUST filter by `company_id` matching the authenticated user's active company membership.
+
+### 5. Verification Gate
+- **Typecheck:** Every task modifying TypeScript or backend code MUST run `npx tsc --noEmit` and pass with 0 errors before completion.

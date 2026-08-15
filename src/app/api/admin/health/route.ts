@@ -18,7 +18,7 @@ async function verifySuperAdmin() {
 
         const roles = companyMember?.roles as string[] | null;
         const rolesLower = roles?.map(r => r.toLowerCase()) || [];
-        return rolesLower.includes('superadmin') || rolesLower.includes('admin') || user.email?.endsWith("@smartbench.com");
+        return rolesLower.includes('superadmin') || rolesLower.includes('admin');
     } catch {
         return false;
     }

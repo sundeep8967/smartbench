@@ -43,13 +43,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             if (data && !error) {
                 setCompanyId(data.company_id);
                 const roles: string[] = (data as any).roles || [];
-                const hasAdminRole = roles.some(r => ["SuperAdmin", "super_admin"].includes(r));
-                const isDevAdmin = userEmail?.endsWith("@smartbench.com") || userEmail?.startsWith("sundeep8967") || false;
-                setIsSuperAdmin(hasAdminRole || isDevAdmin);
+                const hasAdminRole = roles.some((r: string) => r.toLowerCase() === "superadmin");
+                setIsSuperAdmin(hasAdminRole);
             } else {
                 setCompanyId(null);
-                const isDevAdmin = userEmail?.endsWith("@smartbench.com") || userEmail?.startsWith("sundeep8967") || false;
-                setIsSuperAdmin(isDevAdmin);
+                setIsSuperAdmin(false);
             }
         } catch (error) {
             console.error("AuthContext: Error fetching company data", error);

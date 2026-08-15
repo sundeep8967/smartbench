@@ -47,13 +47,14 @@ export async function POST(request: NextRequest) {
         // Ensure user is Admin or Manager
         const userRoles = await getCurrentUserRole(user.id, companyId);
         const normalizedUserRoles = userRoles.map((r: string) => typeof r === 'string' ? r.toLowerCase() : r);
-        const isAdminOrManager = normalizedUserRoles.includes('admin') || normalizedUserRoles.includes('manager') || normalizedUserRoles.includes('company_admin');
+        const isAdminOrManager = normalizedUserRoles.includes('admin') || normalizedUserRoles.includes('manager') || normalizedUserRoles.includes('superadmin');
 
         if (!isAdminOrManager) {
             return NextResponse.json({ error: 'Forbidden: Insufficient permissions' }, { status: 403 });
         }
 
         const results = [];
+        const normalizedRoleToAssign = typeof role === 'string' ? role.toLowerCase() : 'worker';
 
         // 3. Process each email
         for (const email of emails) {
@@ -73,7 +74,7 @@ export async function POST(request: NextRequest) {
                         .upsert({
                             user_id: existingUser.id,
                             company_id: companyId,
-                            roles: [role], // 'Field Worker'
+                            roles: [normalizedRoleToAssign],
                             status: 'Invited'
                         }, { onConflict: 'user_id, company_id' }); // Update if exists
 

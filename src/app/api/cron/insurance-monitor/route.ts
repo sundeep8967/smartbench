@@ -5,7 +5,8 @@ export async function GET(request: Request) {
     const supabaseAdmin = await createAdminClient();
     // 1. Verify cron secret (only Vercel cron should trigger this)
     const authHeader = request.headers.get('authorization');
-    if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+    const cronSecret = process.env.VERCEL_CRON_SECRET;
+    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
         return new NextResponse('Unauthorized', { status: 401 });
     }
 

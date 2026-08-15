@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
-const SUPER_ADMIN_EMAIL_PREFIX = "sundeep8967";
+
 
 // GET /api/admin/godmode/users – list all auth users for impersonation panel
 export async function GET(request: NextRequest) {
@@ -21,8 +21,18 @@ export async function GET(request: NextRequest) {
     if (authErr || !user) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    if (!user.email?.startsWith(SUPER_ADMIN_EMAIL_PREFIX)) {
-        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    // Verify caller is superadmin
+    const { data: memberData } = await supabaseAdmin
+        .from("company_members")
+        .select("roles")
+        .eq("user_id", user.id)
+        .eq("status", "Active");
+
+    const allRoles = (memberData || []).flatMap((m: any) => m.roles || []);
+    const isSuperAdmin = allRoles.some((r: string) => r.toLowerCase() === "superadmin");
+
+    if (!isSuperAdmin) {
+        return NextResponse.json({ error: "Forbidden - God Mode requires Super Admin role" }, { status: 403 });
     }
 
     // Fetch all auth users (paginated, up to 1000)

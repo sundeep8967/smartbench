@@ -15,10 +15,9 @@ async function verifySuperAdmin(supabase: any) {
 
     const roles: string[] = (memberData as any)?.roles || [];
     const rolesLower = roles.map(r => r.toLowerCase());
-    const isSuperAdmin = rolesLower.some(r => ["superadmin", "super_admin"].includes(r));
-    const isDevAdmin = user.email?.endsWith("@smartbench.com") || user.email?.startsWith("sundeep8967") || false;
+    const isSuperAdmin = rolesLower.some(r => r === "superadmin");
 
-    if (!isSuperAdmin && !isDevAdmin) return null;
+    if (!isSuperAdmin) return null;
     return user;
 }
 

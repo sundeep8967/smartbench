@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { createClient as createLocalClient } from "@/lib/supabase/server";
 
-const SUPER_ADMIN_EMAIL_PREFIX = "sundeep8967";
+
 
 export async function POST(req: NextRequest) {
     try {
@@ -24,9 +24,18 @@ export async function POST(req: NextRequest) {
             process.env.SUPABASE_SERVICE_ROLE_KEY!
         );
 
-        // Only sundeep8967 can use this endpoint
-        if (!user.email?.startsWith(SUPER_ADMIN_EMAIL_PREFIX)) {
-            return NextResponse.json({ error: "Forbidden - God Mode requires sundeep8967 account" }, { status: 403 });
+        // Verify caller is superadmin
+        const { data: memberData } = await supabaseAdmin
+            .from("company_members")
+            .select("roles")
+            .eq("user_id", user.id)
+            .eq("status", "Active");
+
+        const allRoles = (memberData || []).flatMap((m: any) => m.roles || []);
+        const isSuperAdmin = allRoles.some((r: string) => r.toLowerCase() === "superadmin");
+
+        if (!isSuperAdmin) {
+            return NextResponse.json({ error: "Forbidden - Impersonation requires Super Admin role" }, { status: 403 });
         }
 
         // 2. Get target user's email

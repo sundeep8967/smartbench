@@ -90,29 +90,30 @@ export function Sidebar() {
             return;
         }
 
-        const isDevOrSuper = isSuperAdmin || Boolean(user.email?.endsWith("@smartbench.com")) || Boolean(user.email?.startsWith("sundeep8967"));
-        if (isDevOrSuper) {
+        if (isSuperAdmin) {
             setCanSeeCompanySettings(true);
             return;
         }
 
         supabase
             .from("company_members")
-            .select("roles, is_owner")
+            .select("roles")
             .eq("user_id", user.id)
             .eq("status", "Active")
             .maybeSingle()
-            .then(({ data }) => {
-                if (!data) {
-                    setCanSeeCompanySettings(isDevOrSuper);
+            .then(({ data, error }) => {
+                if (error || !data) {
+                    setCanSeeCompanySettings(isSuperAdmin);
                     return;
                 }
-                const roles: string[] = (data as any).roles || [];
-                const isOwner = (data as any).is_owner === true || roles.some(r => r.toLowerCase() === "owner");
-                const isManager = roles.some(r => r.toLowerCase() === "manager");
-                setCanSeeCompanySettings(isOwner || isManager || isDevOrSuper);
+                const rolesLower = ((data as any).roles || []).map((r: string) => r.toLowerCase());
+                const qualifies = rolesLower.some((r: string) =>
+                    ["superadmin", "admin", "manager"].includes(r)
+                );
+                setCanSeeCompanySettings(qualifies || isSuperAdmin);
             });
-    }, [user?.id, user?.email, isSuperAdmin]);
+
+    }, [user?.id, isSuperAdmin]);
 
     useEffect(() => {
         const handlePhotoUpdated = (e: any) => {
@@ -216,7 +217,7 @@ export function Sidebar() {
                             if (item.name === "Super Admin" && !isSuperAdmin) {
                                 return null;
                             }
-                            if (item.name === "God Mode" && !user?.email?.startsWith("sundeep8967")) {
+                            if (item.name === "God Mode" && !isSuperAdmin) {
                                 return null;
                             }
                             const isActive = item.href === "/app"
