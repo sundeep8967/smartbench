@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -51,6 +51,12 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
     const [fullName, setFullName] = useState(initialData.full_name || "");
     const [phone, setPhone] = useState(initialData.phone || "");
     const [avatarUrl, setAvatarUrl] = useState(initialData.avatar_url || "");
+
+    useEffect(() => {
+        if (initialData.avatar_url) {
+            setAvatarUrl(initialData.avatar_url);
+        }
+    }, [initialData.avatar_url]);
     
     // Address & Map states
     const [city, setCity] = useState(initialData.home_city || "");
@@ -66,7 +72,7 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
     const [selectedLang, setSelectedLang] = useState("");
     const [selectedProficiency, setSelectedProficiency] = useState("Fluent");
 
-    // Handle photo upload
+    // Handle photo upload with instant local preview
     const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file) return;
@@ -75,6 +81,11 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
             toast({ title: "File too large", description: "Image must be under 5MB.", variant: "destructive" });
             return;
         }
+
+        const previousAvatar = avatarUrl;
+        // Instant visual feedback so user immediately sees their new photo
+        const localPreviewUrl = URL.createObjectURL(file);
+        setAvatarUrl(localPreviewUrl);
 
         setUploading(true);
         try {
@@ -91,11 +102,15 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
             if (!res.ok || data.error) throw new Error(data.error || "Upload failed");
 
             setAvatarUrl(data.url);
-            toast({ title: "Photo updated", description: "Your avatar image was uploaded successfully." });
+            toast({ title: "Photo updated", description: "Your avatar image was uploaded successfully.", variant: "success" });
         } catch (err: any) {
+            // Revert back if upload failed
+            setAvatarUrl(previousAvatar);
             toast({ title: "Upload failed", description: err.message, variant: "destructive" });
         } finally {
             setUploading(false);
+            // Reset input value so user can re-select the same file if needed
+            if (fileInputRef.current) fileInputRef.current.value = "";
         }
     };
 
@@ -174,7 +189,7 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
                 lng,
             });
 
-            toast({ title: "Profile updated", description: "Your general information has been saved." });
+            toast({ title: "Profile updated", description: "Your general information has been saved.", variant: "success" });
         } catch (err: any) {
             toast({ title: "Save failed", description: err.message, variant: "destructive" });
         } finally {
@@ -183,7 +198,7 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
     };
 
     return (
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form id="profile-general-form" onSubmit={handleSubmit} className="space-y-6">
             {/* Avatar & Basic Info Card */}
             <Card className="border border-card-border shadow-sm">
                 <CardHeader>
@@ -239,10 +254,7 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
                                     className="text-xs font-semibold"
                                 >
                                     {uploading ? (
-                                        <>
-                                            <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
-                                            Uploading...
-                                        </>
+                                        "Uploading..."
                                     ) : (
                                         <>
                                             <Camera className="h-3.5 w-3.5 mr-1.5 text-gray-500" />

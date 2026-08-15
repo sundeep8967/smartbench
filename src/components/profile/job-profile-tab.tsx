@@ -105,7 +105,7 @@ export function JobProfileTab({ initialData }: JobProfileTabProps) {
                 skills,
                 certifications,
             });
-            toast({ title: "Job profile updated", description: "Your trade, skills, and certifications have been saved." });
+            toast({ title: "Job profile updated", description: "Your trade, skills, and certifications have been saved.", variant: "success" });
         } catch (err: any) {
             toast({ title: "Save failed", description: err.message, variant: "destructive" });
         } finally {
@@ -114,7 +114,7 @@ export function JobProfileTab({ initialData }: JobProfileTabProps) {
     };
 
     return (
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form id="profile-job-form" onSubmit={handleSubmit} className="space-y-6">
             {/* Primary Trade / Role Card */}
             <Card className="border border-card-border shadow-sm">
                 <CardHeader>

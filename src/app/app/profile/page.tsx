@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Loader2, UserCircle, Briefcase, Navigation, Bell } from "lucide-react";
+import { Loader2, UserCircle, Briefcase, Navigation, Bell, Save } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { GeneralProfileTab } from "@/components/profile/general-profile-tab";
 import { JobProfileTab } from "@/components/profile/job-profile-tab";
 import { MarketplacePreferencesTab } from "@/components/profile/marketplace-preferences-tab";
@@ -46,12 +47,14 @@ export default function ProfilePage() {
             supabase.from("user_preferences").select("*").eq("user_id", user.id).maybeSingle(),
         ]);
 
+        const currentAvatar = profileRes.data?.photo_url || (userRes.data as any)?.avatar_url || user.user_metadata?.avatar_url || "";
+
         const mergedUser = {
             id: user.id,
             email: user.email || (userRes.data as any)?.email || "",
             full_name: (userRes.data as any)?.full_name || user.user_metadata?.full_name || "",
             phone: (userRes.data as any)?.phone || (userRes.data as any)?.mobile_number || user.user_metadata?.phone || "",
-            avatar_url: (userRes.data as any)?.avatar_url || profileRes.data?.photo_url || user.user_metadata?.avatar_url || "",
+            avatar_url: currentAvatar,
         };
 
         setUserData(mergedUser);
@@ -69,6 +72,24 @@ export default function ProfilePage() {
         if (tabParam && tabParam !== activeTab) setActiveTab(tabParam);
     }, [tabParam]);
 
+    const activeFormId = 
+        (activeTab === "General" || activeTab === "My Profile") ? "profile-general-form" :
+        activeTab === "My Job" ? "profile-job-form" :
+        (activeTab === "Marketplace Preferences" || activeTab === "Work Preferences") ? "profile-marketplace-form" :
+        "profile-notifications-form";
+
+    // Listen to global header Save Changes button clicks
+    useEffect(() => {
+        const handleSave = () => {
+            const activeForm = document.getElementById(activeFormId) as HTMLFormElement;
+            if (activeForm) {
+                activeForm.requestSubmit();
+            }
+        };
+        window.addEventListener("triggerProfileSave", handleSave);
+        return () => window.removeEventListener("triggerProfileSave", handleSave);
+    }, [activeFormId]);
+
     if (loadingPage) {
         return (
             <div className="flex items-center justify-center py-24">
@@ -77,6 +98,12 @@ export default function ProfilePage() {
             </div>
         );
     }
+
+    const activeSaveLabel = 
+        (activeTab === "General" || activeTab === "My Profile") ? "Save Changes" :
+        activeTab === "My Job" ? "Save Job Profile" :
+        (activeTab === "Marketplace Preferences" || activeTab === "Work Preferences") ? "Save Preferences" :
+        "Save Notifications";
 
     return (
         <div className="w-full space-y-6 pt-2 max-w-4xl pb-16">
