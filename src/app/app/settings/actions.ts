@@ -25,7 +25,6 @@ export async function updateGeneralProfileAction(data: {
         updated_at: new Date().toISOString(),
     };
     if (data.phone !== undefined) {
-        userUpdates.phone = data.phone;
         userUpdates.mobile_number = data.phone;
     }
     if (data.avatar_url !== undefined) {

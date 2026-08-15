@@ -20,6 +20,24 @@ const AVAILABLE_LANGUAGES = [
 ];
 const PROFICIENCIES = ["Fluent", "Basic Conversation", "Minimal"];
 
+export function formatPhoneNumber(input: string): string {
+    if (!input) return "";
+    let digits = input.replace(/\D/g, "");
+    if (digits.length === 11 && digits.startsWith("1")) {
+        digits = digits.slice(1);
+    }
+    digits = digits.slice(0, 10);
+    
+    if (digits.length > 6) {
+        return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
+    } else if (digits.length > 3) {
+        return `(${digits.slice(0, 3)}) ${digits.slice(3)}`;
+    } else if (digits.length > 0) {
+        return `(${digits}`;
+    }
+    return "";
+}
+
 interface Language {
     name: string;
     proficiency: string;
@@ -49,7 +67,8 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
 
     // Form states
     const [fullName, setFullName] = useState(initialData.full_name || "");
-    const [phone, setPhone] = useState(initialData.phone || "");
+    const [phone, setPhone] = useState(formatPhoneNumber(initialData.phone || ""));
+    const [phoneError, setPhoneError] = useState("");
     const [avatarUrl, setAvatarUrl] = useState(initialData.avatar_url || "");
 
     useEffect(() => {
@@ -57,6 +76,23 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
             setAvatarUrl(initialData.avatar_url);
         }
     }, [initialData.avatar_url]);
+
+    useEffect(() => {
+        if (initialData.phone) {
+            setPhone(formatPhoneNumber(initialData.phone));
+        }
+    }, [initialData.phone]);
+
+    const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const formatted = formatPhoneNumber(e.target.value);
+        setPhone(formatted);
+        const digits = formatted.replace(/\D/g, "");
+        if (digits.length > 0 && digits.length < 10) {
+            setPhoneError("Phone number must have 10 digits (e.g. (555) 123-4567)");
+        } else {
+            setPhoneError("");
+        }
+    };
     
     // Address & Map states
     const [city, setCity] = useState(initialData.home_city || "");
@@ -174,6 +210,14 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
             toast({ title: "Name required", description: "Please enter your full name.", variant: "destructive" });
             return;
         }
+
+        const phoneDigits = phone.replace(/\D/g, "");
+        if (phoneDigits.length > 0 && phoneDigits.length < 10) {
+            setPhoneError("Phone number must have 10 digits (e.g. (555) 123-4567)");
+            toast({ title: "Invalid Phone Number", description: "Please enter a valid 10-digit phone number.", variant: "destructive" });
+            return;
+        }
+        setPhoneError("");
 
         setLoading(true);
         try {
@@ -294,20 +338,26 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
                         </div>
 
                         <div className="space-y-1.5">
-                            <Label htmlFor="phone" className="text-xs font-bold text-gray-700">
-                                Phone Number
-                            </Label>
+                            <div className="flex items-center justify-between">
+                                <Label htmlFor="phone" className="text-xs font-bold text-gray-700">
+                                    Phone Number
+                                </Label>
+                                <span className="text-[11px] text-text-tertiary">10 digits (US)</span>
+                            </div>
                             <div className="relative">
                                 <Input
                                     id="phone"
                                     type="tel"
                                     value={phone}
-                                    onChange={(e) => setPhone(e.target.value)}
+                                    onChange={handlePhoneChange}
                                     placeholder="(555) 123-4567"
-                                    className="pl-9"
+                                    className={`pl-9 font-medium ${phoneError ? "border-red-500 focus-visible:ring-red-500" : ""}`}
                                 />
                                 <Phone className="h-4 w-4 text-gray-400 absolute left-3 top-2.5 pointer-events-none" />
                             </div>
+                            {phoneError && (
+                                <p className="text-[11px] text-red-600 font-medium">{phoneError}</p>
+                            )}
                         </div>
                     </div>
 
@@ -371,8 +421,9 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
                             <Input
                                 id="zipCode"
                                 value={zipCode}
-                                onChange={(e) => setZipCode(e.target.value)}
+                                onChange={(e) => setZipCode(e.target.value.replace(/\D/g, "").slice(0, 5))}
                                 placeholder="55401"
+                                maxLength={5}
                             />
                         </div>
                     </div>

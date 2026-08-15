@@ -70,7 +70,7 @@ describe('Profile UI Tabs Functional Tests', () => {
             expect(actions.updateGeneralProfileAction).toHaveBeenCalledWith(
                 expect.objectContaining({
                     full_name: 'Updated Worker Name',
-                    phone: '555-999-8888',
+                    phone: '(555) 999-8888',
                 })
             );
         });
