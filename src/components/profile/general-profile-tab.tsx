@@ -66,7 +66,7 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
     const [selectedLang, setSelectedLang] = useState("");
     const [selectedProficiency, setSelectedProficiency] = useState("Fluent");
 
-    // Handle photo upload
+    // Handle photo upload with instant local preview
     const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file) return;
@@ -75,6 +75,11 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
             toast({ title: "File too large", description: "Image must be under 5MB.", variant: "destructive" });
             return;
         }
+
+        const previousAvatar = avatarUrl;
+        // Instant visual feedback so user immediately sees their new photo
+        const localPreviewUrl = URL.createObjectURL(file);
+        setAvatarUrl(localPreviewUrl);
 
         setUploading(true);
         try {
@@ -93,9 +98,13 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
             setAvatarUrl(data.url);
             toast({ title: "Photo updated", description: "Your avatar image was uploaded successfully." });
         } catch (err: any) {
+            // Revert back if upload failed
+            setAvatarUrl(previousAvatar);
             toast({ title: "Upload failed", description: err.message, variant: "destructive" });
         } finally {
             setUploading(false);
+            // Reset input value so user can re-select the same file if needed
+            if (fileInputRef.current) fileInputRef.current.value = "";
         }
     };
 
@@ -239,10 +248,7 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
                                     className="text-xs font-semibold"
                                 >
                                     {uploading ? (
-                                        <>
-                                            <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
-                                            Uploading...
-                                        </>
+                                        "Uploading..."
                                     ) : (
                                         <>
                                             <Camera className="h-3.5 w-3.5 mr-1.5 text-gray-500" />
