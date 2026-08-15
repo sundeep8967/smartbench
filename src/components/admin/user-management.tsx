@@ -11,7 +11,7 @@ import {
     Loader2, UserMinus, UserCheck, EyeOff, Eye, UserSquare,
     Search, ChevronUp, ChevronDown, ChevronsUpDown, X, Building2, AlertCircle, Info
 } from "lucide-react";
-import { setImpersonationSession } from "@/components/dashboard/impersonation-banner";
+import { setImpersonationSession, clearImpersonationSession } from "@/components/dashboard/impersonation-banner";
 import { useSWRConfig } from "swr";
 import { useToast } from "@/components/ui/use-toast";
 import {
@@ -195,13 +195,17 @@ function useUserActions(mutate: any, toast: any) {
                 headers: { "Content-Type": "application/json", "Authorization": `Bearer ${session.access_token}` },
                 body: JSON.stringify({ targetUserId: target.id }),
             });
-            if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Failed");
             const d = await res.json();
-            setImpersonationSession({ name: target.name, email: target.email || "", avatar_url: target.avatar_url ?? null });
+            if (!res.ok) throw new Error(d.error || "Failed to generate impersonation session");
             const { error: otpError } = await supabase.auth.verifyOtp({ token_hash: d.hashedToken, type: "magiclink" });
-            if (otpError) throw new Error(otpError.message);
+            if (otpError) {
+                clearImpersonationSession();
+                throw new Error(otpError.message);
+            }
+            setImpersonationSession({ name: target.name, email: target.email || "", avatar_url: target.avatar_url ?? null });
             window.location.replace("/app");
         } catch (e: any) {
+            clearImpersonationSession();
             toast({ title: "Impersonation failed", description: e.message, variant: "destructive" });
             setUpdating(null);
         }
