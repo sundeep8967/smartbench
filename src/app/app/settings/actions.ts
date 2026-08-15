@@ -117,7 +117,7 @@ export async function getWorkerRolesAction() {
     const supabase = await createClient();
     const adminSupabase = await createAdminClient();
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return { primaryRole: null, secondaryRoles: [] };
+    if (!user) return { primaryRole: null, secondaryRoles: [], certifications: [] };
 
     const { data: workerRoles } = await adminSupabase
         .from('worker_roles')
@@ -157,7 +157,29 @@ export async function getWorkerRolesAction() {
     const primaryRole = rolesWithSpecialties.find((r: any) => r.role_type === 'primary') || null;
     const secondaryRoles = rolesWithSpecialties.filter((r: any) => r.role_type === 'secondary');
 
-    return { primaryRole, secondaryRoles };
+    const { data: certs } = await adminSupabase
+        .from('worker_certifications')
+        .select(`
+            id,
+            custom_name,
+            expiration_date,
+            document_url,
+            system_certification_id,
+            system_certifications(id, name)
+        `)
+        .eq('worker_id', user.id)
+        .order('created_at');
+
+    const certifications = (certs || []).map((c: any) => ({
+        id: c.id,
+        name: c.system_certifications?.name || c.custom_name || '',
+        system_certification_id: c.system_certification_id,
+        custom_name: c.custom_name,
+        expiration_date: c.expiration_date,
+        document_url: c.document_url,
+    }));
+
+    return { primaryRole, secondaryRoles, certifications };
 }
 
 export async function saveWorkerRolesAction(data: {

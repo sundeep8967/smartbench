@@ -273,7 +273,7 @@ export function JobProfileTab({ userId, initialData }: JobProfileTabProps) {
                 }
 
                 // 2. Load Existing Roles from Database
-                const rolesRes = await getWorkerRolesAction().catch(() => ({ primaryRole: null, secondaryRoles: [] }));
+                const rolesRes = await getWorkerRolesAction().catch(() => ({ primaryRole: null, secondaryRoles: [], certifications: [] }));
                 if (!mounted) return;
 
                 let pr: WorkerRoleState = {
@@ -308,18 +308,15 @@ export function JobProfileTab({ userId, initialData }: JobProfileTabProps) {
                     specialty_ids: (r.specialties || []).map((s: any) => s.id || s.specialty_id || s),
                 }));
  
-                // 3. Load Relational Certifications
-                const userCertsUrl = userId ? `/api/employees/${userId}/certifications` : null;
-                const certsRes = userCertsUrl 
-                    ? await fetch(userCertsUrl).then((r) => r.json()).catch(() => ({ certifications: [] }))
-                    : { certifications: [] };
- 
-                const loadedUserCerts: Certification[] = (certsRes.certifications || []).map((c: any) => ({
-                    id: c.id,
-                    name: c.name,
-                    system_certification_id: c.system_certification_id,
-                    custom_name: c.is_system ? null : c.name,
-                }));
+                // 3. Load Relational Certifications from server action
+                const loadedUserCerts: Certification[] = (rolesRes.certifications && rolesRes.certifications.length > 0)
+                    ? rolesRes.certifications
+                    : (initialData.certifications || []).map((c: any) => ({
+                        id: c.id,
+                        name: c.name,
+                        system_certification_id: c.system_certification_id,
+                        custom_name: c.custom_name || c.name,
+                    }));
  
                 setPrimaryRole(pr);
                 setSecondaryRoles(secRoles);
