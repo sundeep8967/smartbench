@@ -3,6 +3,129 @@
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 
+export async function updateGeneralProfileAction(data: {
+    full_name: string;
+    phone?: string;
+    avatar_url?: string;
+    languages?: Array<{ name: string; proficiency: string }>;
+    home_city?: string;
+    home_state?: string;
+    home_zip_code?: string;
+    lat?: number;
+    lng?: number;
+}) {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+
+    if (!user) throw new Error("Unauthorized");
+
+    // 1. Update public.users
+    const userUpdates: Record<string, any> = {
+        full_name: data.full_name,
+        updated_at: new Date().toISOString(),
+    };
+    if (data.phone !== undefined) {
+        userUpdates.phone = data.phone;
+        userUpdates.mobile_number = data.phone;
+    }
+    if (data.avatar_url !== undefined) {
+        userUpdates.avatar_url = data.avatar_url;
+    }
+
+    const { error: userError } = await supabase
+        .from('users')
+        .update(userUpdates)
+        .eq('id', user.id);
+
+    if (userError) throw new Error(`Failed to update user profile: ${userError.message}`);
+
+    // 2. Update Supabase Auth user_metadata
+    await supabase.auth.updateUser({
+        data: {
+            full_name: data.full_name,
+            phone: data.phone,
+            avatar_url: data.avatar_url,
+        }
+    });
+
+    // 3. Upsert worker_profiles record with address & languages
+    const workerUpdates: Record<string, any> = {
+        user_id: user.id,
+        updated_at: new Date().toISOString(),
+    };
+    if (data.languages !== undefined) workerUpdates.languages = data.languages;
+    if (data.home_city !== undefined) workerUpdates.home_city = data.home_city || null;
+    if (data.home_state !== undefined) workerUpdates.home_state = data.home_state || null;
+    if (data.home_zip_code !== undefined) workerUpdates.home_zip_code = data.home_zip_code || null;
+    if (data.lat !== undefined) workerUpdates.lat = data.lat || null;
+    if (data.lng !== undefined) workerUpdates.lng = data.lng || null;
+    if (data.avatar_url !== undefined) workerUpdates.photo_url = data.avatar_url;
+
+    const { error: workerError } = await (supabase
+        .from('worker_profiles') as any)
+        .upsert(workerUpdates, { onConflict: 'user_id' });
+
+    if (workerError) throw new Error(`Failed to update worker profile: ${workerError.message}`);
+
+    revalidatePath("/app/profile");
+    revalidatePath("/app/settings");
+    return { success: true };
+}
+
+export async function updateJobProfileAction(data: {
+    trade: string;
+    skills: Array<{ name: string; yearsExp: number }>;
+    certifications: Array<{ name: string }>;
+}) {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+
+    if (!user) throw new Error("Unauthorized");
+
+    const { error } = await supabase
+        .from('worker_profiles')
+        .upsert({
+            user_id: user.id,
+            trade: data.trade,
+            skills: data.skills,
+            certifications: data.certifications,
+            updated_at: new Date().toISOString(),
+        }, { onConflict: 'user_id' });
+
+    if (error) throw new Error(`Failed to update job profile: ${error.message}`);
+
+    revalidatePath("/app/profile");
+    return { success: true };
+}
+
+export async function updateMarketplacePreferencesAction(data: {
+    travel_radius_miles: number;
+    earliest_start_time: string;
+    latest_end_time: string;
+    tools_equipment?: string;
+}) {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+
+    if (!user) throw new Error("Unauthorized");
+
+    const { error } = await supabase
+        .from('worker_profiles')
+        .upsert({
+            user_id: user.id,
+            travel_radius_miles: data.travel_radius_miles,
+            earliest_start_time: data.earliest_start_time,
+            latest_end_time: data.latest_end_time,
+            tools_equipment: data.tools_equipment || null,
+            updated_at: new Date().toISOString(),
+        }, { onConflict: 'user_id' });
+
+    if (error) throw new Error(`Failed to update marketplace preferences: ${error.message}`);
+
+    revalidatePath("/app/profile");
+    return { success: true };
+}
+
 export async function updateWorkerProfileAction(formData: {
     travel_radius_miles: number;
     earliest_start_time: string;
