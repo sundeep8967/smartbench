@@ -117,7 +117,9 @@ export function Sidebar() {
 
     useEffect(() => {
         const handlePhotoUpdated = (e: any) => {
-            if (e.detail?.url) setAvatarUrl(e.detail.url);
+            if (e.detail && 'url' in e.detail) {
+                setAvatarUrl(e.detail.url || "");
+            }
         };
         window.addEventListener('profilePhotoUpdated', handlePhotoUpdated);
         return () => window.removeEventListener('profilePhotoUpdated', handlePhotoUpdated);

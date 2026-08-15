@@ -31,6 +31,9 @@ export default function ProfilePage() {
 
     const handleTabChange = (tabName: string) => {
         setActiveTab(tabName);
+        if (typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty: false } }));
+        }
         const params = new URLSearchParams(searchParams.toString());
         params.set("tab", tabName);
         router.push(`?${params.toString()}`, { scroll: false });
@@ -107,13 +110,7 @@ export default function ProfilePage() {
 
     return (
         <div className="w-full space-y-6 pt-2 max-w-4xl pb-16">
-            {/* Page Header */}
-            <div>
-                <h1 className="text-2xl font-bold tracking-tight text-gray-900">Profile & Settings</h1>
-                <p className="text-sm text-text-secondary mt-1">
-                    Manage your personal details, trade qualifications, and marketplace preferences.
-                </p>
-            </div>
+
 
             {/* Tab Navigation */}
             <div className="border-b border-card-border overflow-x-auto">
@@ -160,6 +157,7 @@ export default function ProfilePage() {
             {/* ─── TAB 2: My Job ─── */}
             {activeTab === "My Job" && (
                 <JobProfileTab
+                    userId={userData?.id || ""}
                     initialData={{
                         trade: workerProfile?.trade || "",
                         skills: workerProfile?.skills || [],

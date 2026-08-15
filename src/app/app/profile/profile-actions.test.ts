@@ -74,7 +74,7 @@ describe('Profile Server Actions', () => {
             expect(mockFrom).toHaveBeenCalledWith('users');
             expect(mockUsersUpdate).toHaveBeenCalledWith(expect.objectContaining({
                 full_name: 'Johnathan Doe',
-                phone: '(555) 987-6543',
+                mobile_number: '(555) 987-6543',
                 avatar_url: 'https://example.com/avatar.jpg',
             }));
 

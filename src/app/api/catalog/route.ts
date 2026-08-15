@@ -15,18 +15,35 @@ export async function GET() {
 
         if (tradesErr) throw tradesErr;
 
+        // Fetch active roles
+        const { data: roles, error: rolesErr } = await adminSupabase
+            .from('roles')
+            .select('id, name, trade_id')
+            .eq('is_active', true)
+            .order('display_order', { ascending: true, nullsFirst: false });
+
+        if (rolesErr) throw rolesErr;
+
         // Fetch active specialties
         const { data: specialties, error: specErr } = await adminSupabase
             .from('specialties')
-            .select('id, name, trade_id')
+            .select('id, name, trade_id, role_id')
             .eq('is_active', true)
-            .order('display_order', { ascending: true });
+            .order('display_order', { ascending: true, nullsFirst: false });
 
         if (specErr) throw specErr;
 
+        // Fetch active system certifications
+        const { data: certifications, error: certErr } = await adminSupabase
+            .from('system_certifications')
+            .select('id, name')
+            .order('display_order', { ascending: true, nullsFirst: false });
+
         return NextResponse.json({ 
-            trades: trades || [], 
-            specialties: specialties || [] 
+            trades: trades || [],
+            roles: roles || [],
+            specialties: specialties || [],
+            certifications: certifications || []
         });
     } catch (error: any) {
         console.error("Error fetching catalog:", error);

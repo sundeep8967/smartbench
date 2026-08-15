@@ -1,6 +1,6 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 
 export async function updateGeneralProfileAction(data: {
@@ -25,11 +25,11 @@ export async function updateGeneralProfileAction(data: {
         updated_at: new Date().toISOString(),
     };
     if (data.phone !== undefined) {
-        userUpdates.phone = data.phone;
         userUpdates.mobile_number = data.phone;
     }
+    const avatarValue = data.avatar_url ? data.avatar_url : null;
     if (data.avatar_url !== undefined) {
-        userUpdates.avatar_url = data.avatar_url;
+        userUpdates.avatar_url = avatarValue;
     }
 
     const { error: userError } = await supabase
@@ -44,7 +44,7 @@ export async function updateGeneralProfileAction(data: {
         data: {
             full_name: data.full_name,
             phone: data.phone,
-            avatar_url: data.avatar_url,
+            avatar_url: avatarValue,
         }
     });
 
@@ -59,7 +59,7 @@ export async function updateGeneralProfileAction(data: {
     if (data.home_zip_code !== undefined) workerUpdates.home_zip_code = data.home_zip_code || null;
     if (data.lat !== undefined) workerUpdates.lat = data.lat || null;
     if (data.lng !== undefined) workerUpdates.lng = data.lng || null;
-    if (data.avatar_url !== undefined) workerUpdates.photo_url = data.avatar_url;
+    if (data.avatar_url !== undefined) workerUpdates.photo_url = avatarValue;
 
     const { error: workerError } = await (supabase
         .from('worker_profiles') as any)
@@ -69,6 +69,21 @@ export async function updateGeneralProfileAction(data: {
 
     revalidatePath("/app/profile");
     revalidatePath("/app/settings");
+    return { success: true };
+}
+
+export async function removeAvatarAction() {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) throw new Error("Unauthorized");
+
+    await (supabase.from('users') as any).update({ avatar_url: null, updated_at: new Date().toISOString() }).eq('id', user.id);
+    await (supabase.from('worker_profiles') as any).update({ photo_url: null, updated_at: new Date().toISOString() }).eq('user_id', user.id);
+    await supabase.auth.updateUser({
+        data: { avatar_url: null }
+    });
+
+    revalidatePath("/app/profile");
     return { success: true };
 }
 
@@ -93,6 +108,247 @@ export async function updateJobProfileAction(data: {
         }, { onConflict: 'user_id' });
 
     if (error) throw new Error(`Failed to update job profile: ${error.message}`);
+
+    revalidatePath("/app/profile");
+    return { success: true };
+}
+
+export async function getWorkerRolesAction() {
+    const supabase = await createClient();
+    const adminSupabase = await createAdminClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return { primaryRole: null, secondaryRoles: [], certifications: [] };
+
+    const { data: workerRoles } = await adminSupabase
+        .from('worker_roles')
+        .select(`
+            id,
+            role_type,
+            years_of_experience,
+            trade_id,
+            role_id,
+            trades(id, name),
+            roles(id, name)
+        `)
+        .eq('worker_id', user.id)
+        .order('role_type');
+
+    const roleIds = (workerRoles || []).map((r: any) => r.id);
+    let roleSpecialties: any[] = [];
+    if (roleIds.length > 0) {
+        const { data: specs } = await adminSupabase
+            .from('worker_role_specialties')
+            .select(`
+                worker_role_id,
+                specialty_id,
+                specialties(id, name)
+            `)
+            .in('worker_role_id', roleIds);
+        roleSpecialties = specs || [];
+    }
+
+    const rolesWithSpecialties = (workerRoles || []).map((role: any) => ({
+        ...role,
+        specialties: (roleSpecialties || [])
+            .filter((s: any) => s.worker_role_id === role.id)
+            .map((s: any) => s.specialties || { id: s.specialty_id, name: "" })
+    }));
+
+    const primaryRole = rolesWithSpecialties.find((r: any) => r.role_type === 'primary') || null;
+    const secondaryRoles = rolesWithSpecialties.filter((r: any) => r.role_type === 'secondary');
+
+    const { data: certs } = await adminSupabase
+        .from('worker_certifications')
+        .select(`
+            id,
+            custom_name,
+            expiration_date,
+            document_url,
+            system_certification_id,
+            system_certifications(id, name)
+        `)
+        .eq('worker_id', user.id)
+        .order('created_at');
+
+    const certifications = (certs || []).map((c: any) => ({
+        id: c.id,
+        name: c.system_certifications?.name || c.custom_name || '',
+        system_certification_id: c.system_certification_id,
+        custom_name: c.custom_name,
+        expiration_date: c.expiration_date,
+        document_url: c.document_url,
+    }));
+
+    return { primaryRole, secondaryRoles, certifications };
+}
+
+export async function saveWorkerRolesAction(data: {
+    primaryRole: {
+        trade_id: string;
+        role_id: string;
+        years_of_experience: number;
+        specialty_ids: string[];
+    };
+    secondaryRoles: Array<{
+        id?: string;
+        trade_id: string;
+        role_id: string;
+        years_of_experience: number;
+        specialty_ids: string[];
+    }>;
+    certifications: Array<{
+        id?: string;
+        name: string;
+        system_certification_id?: string | null;
+        custom_name?: string | null;
+    }>;
+}) {
+    const supabase = await createClient();
+    const adminSupabase = await createAdminClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) throw new Error("Unauthorized");
+
+    // 1. Save Primary Role
+    if (data.primaryRole.trade_id && data.primaryRole.role_id) {
+        const { data: existingPrimary } = await adminSupabase
+            .from('worker_roles')
+            .select('id')
+            .eq('worker_id', user.id)
+            .eq('role_type', 'primary')
+            .maybeSingle();
+
+        let primaryRoleId = existingPrimary?.id;
+        if (primaryRoleId) {
+            await adminSupabase
+                .from('worker_roles')
+                .update({
+                    trade_id: data.primaryRole.trade_id,
+                    role_id: data.primaryRole.role_id,
+                    years_of_experience: data.primaryRole.years_of_experience || 0,
+                    updated_at: new Date().toISOString()
+                })
+                .eq('id', primaryRoleId);
+        } else {
+            const { data: newRole, error } = await adminSupabase
+                .from('worker_roles')
+                .insert({
+                    worker_id: user.id,
+                    trade_id: data.primaryRole.trade_id,
+                    role_id: data.primaryRole.role_id,
+                    role_type: 'primary',
+                    years_of_experience: data.primaryRole.years_of_experience || 0
+                })
+                .select()
+                .single();
+            if (error) throw new Error(`Failed to save primary role: ${error.message}`);
+            primaryRoleId = newRole.id;
+        }
+
+        // Update primary specialties
+        await adminSupabase.from('worker_role_specialties').delete().eq('worker_role_id', primaryRoleId);
+        if (data.primaryRole.specialty_ids && data.primaryRole.specialty_ids.length > 0) {
+            await adminSupabase.from('worker_role_specialties').insert(
+                data.primaryRole.specialty_ids.map(sid => ({ worker_role_id: primaryRoleId, specialty_id: sid }))
+            );
+        }
+    }
+
+    // 2. Save Secondary Roles
+    const incomingSecIds = data.secondaryRoles.map(r => r.id).filter(Boolean);
+    const { data: currentSecRoles } = await adminSupabase
+        .from('worker_roles')
+        .select('id')
+        .eq('worker_id', user.id)
+        .eq('role_type', 'secondary');
+
+    const toDelete = (currentSecRoles || []).filter((r: any) => !incomingSecIds.includes(r.id)).map((r: any) => r.id);
+    if (toDelete.length > 0) {
+        await adminSupabase.from('worker_role_specialties').delete().in('worker_role_id', toDelete);
+        await adminSupabase.from('worker_roles').delete().in('id', toDelete);
+    }
+
+    for (const sr of data.secondaryRoles) {
+        if (!sr.trade_id || !sr.role_id) continue;
+        let secRoleId = sr.id;
+        if (secRoleId) {
+            await adminSupabase
+                .from('worker_roles')
+                .update({
+                    trade_id: sr.trade_id,
+                    role_id: sr.role_id,
+                    years_of_experience: sr.years_of_experience || 0,
+                    updated_at: new Date().toISOString()
+                })
+                .eq('id', secRoleId);
+        } else {
+            const { data: newSec, error } = await adminSupabase
+                .from('worker_roles')
+                .insert({
+                    worker_id: user.id,
+                    trade_id: sr.trade_id,
+                    role_id: sr.role_id,
+                    role_type: 'secondary',
+                    years_of_experience: sr.years_of_experience || 0
+                })
+                .select()
+                .single();
+            if (error) throw new Error(`Failed to save secondary role: ${error.message}`);
+            secRoleId = newSec.id;
+        }
+
+        // Update specialties for secondary role
+        await adminSupabase.from('worker_role_specialties').delete().eq('worker_role_id', secRoleId);
+        if (sr.specialty_ids && sr.specialty_ids.length > 0) {
+            await adminSupabase.from('worker_role_specialties').insert(
+                sr.specialty_ids.map(sid => ({ worker_role_id: secRoleId, specialty_id: sid }))
+            );
+        }
+    }
+
+    // 3. Sync primary trade name to worker_profiles
+    let primaryTradeName = "";
+    if (data.primaryRole.trade_id) {
+        const { data: tradeObj } = await adminSupabase
+            .from('trades')
+            .select('name')
+            .eq('id', data.primaryRole.trade_id)
+            .maybeSingle();
+        primaryTradeName = tradeObj?.name || "";
+    }
+
+    // 3. Sync certifications relationally
+    const { data: currentCerts } = await adminSupabase
+        .from('worker_certifications')
+        .select('id')
+        .eq('worker_id', user.id);
+
+    const incomingCertIds = data.certifications.map(c => c.id).filter(Boolean);
+    const certsToDelete = (currentCerts || []).filter((c: any) => !incomingCertIds.includes(c.id)).map((c: any) => c.id);
+
+    if (certsToDelete.length > 0) {
+        await adminSupabase.from('worker_certifications').delete().in('id', certsToDelete);
+    }
+
+    for (const cert of data.certifications) {
+        if (cert.id) {
+            continue;
+        } else {
+            await adminSupabase.from('worker_certifications').insert({
+                worker_id: user.id,
+                system_certification_id: cert.system_certification_id || null,
+                custom_name: cert.system_certification_id ? null : cert.name,
+            });
+        }
+    }
+
+    await adminSupabase
+        .from('worker_profiles')
+        .upsert({
+            user_id: user.id,
+            trade: primaryTradeName || null,
+            certifications: data.certifications.map(c => ({ name: c.name })) || [],
+            updated_at: new Date().toISOString()
+        }, { onConflict: 'user_id' });
 
     revalidatePath("/app/profile");
     return { success: true };
