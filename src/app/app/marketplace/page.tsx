@@ -244,7 +244,7 @@ export default function MarketplacePage() {
 
     const { data: searchData, isLoading } = useSWR(
         `/api/employees/available?${appliedQueryParams}`, fetcher,
-        { revalidateOnFocus: false, dedupingInterval: 60000 }
+        { revalidateOnFocus: true, dedupingInterval: 2000 }
     );
 
     const { data: catalogData } = useSWR("/api/admin/trades", fetcher);

@@ -69,6 +69,7 @@ export async function updateGeneralProfileAction(data: {
 
     revalidatePath("/app/profile");
     revalidatePath("/app/settings");
+    revalidatePath("/app/marketplace");
     return { success: true };
 }
 
@@ -84,6 +85,7 @@ export async function removeAvatarAction() {
     });
 
     revalidatePath("/app/profile");
+    revalidatePath("/app/marketplace");
     return { success: true };
 }
 
@@ -110,6 +112,7 @@ export async function updateJobProfileAction(data: {
     if (error) throw new Error(`Failed to update job profile: ${error.message}`);
 
     revalidatePath("/app/profile");
+    revalidatePath("/app/marketplace");
     return { success: true };
 }
 
@@ -351,6 +354,7 @@ export async function saveWorkerRolesAction(data: {
         }, { onConflict: 'user_id' });
 
     revalidatePath("/app/profile");
+    revalidatePath("/app/marketplace");
     return { success: true };
 }
 
@@ -379,6 +383,7 @@ export async function updateMarketplacePreferencesAction(data: {
     if (error) throw new Error(`Failed to update marketplace preferences: ${error.message}`);
 
     revalidatePath("/app/profile");
+    revalidatePath("/app/marketplace");
     return { success: true };
 }
 
