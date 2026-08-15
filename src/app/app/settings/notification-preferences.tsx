@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/use-toast";
@@ -27,7 +27,16 @@ const defaultMatrix: NotificationMatrix = {
 export function NotificationPreferencesForm({ initialData }: { initialData?: any }) {
     const { toast } = useToast();
     const [saving, setSaving] = useState(false);
-    const [prefs, setPrefs] = useState<NotificationMatrix>(initialData?.notification_settings || defaultMatrix);
+    const initialPrefs = initialData?.notification_settings || defaultMatrix;
+    const [prefs, setPrefs] = useState<NotificationMatrix>(initialPrefs);
+
+    const isDirty = JSON.stringify(prefs) !== JSON.stringify(initialPrefs);
+
+    useEffect(() => {
+        if (typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty } }));
+        }
+    }, [isDirty]);
 
     const togglePref = (event: string, channel: 'email' | 'sms') => {
         setPrefs(prev => ({
@@ -42,6 +51,9 @@ export function NotificationPreferencesForm({ initialData }: { initialData?: any
     const handleSave = async (e: React.FormEvent) => {
         e.preventDefault();
         setSaving(true);
+        if (typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: true } }));
+        }
         try {
             const supabase = createClient();
             const { data: { user } } = await supabase.auth.getUser();
@@ -55,10 +67,16 @@ export function NotificationPreferencesForm({ initialData }: { initialData?: any
 
             if (error) throw error;
             toast({ title: "Preferences Saved ✓", description: "Your notification settings have been updated.", variant: "success" });
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty: false } }));
+            }
         } catch (err: any) {
             toast({ title: "Error", description: err.message, variant: "destructive" });
         } finally {
             setSaving(false);
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: false } }));
+            }
         }
     };
 
@@ -120,12 +138,6 @@ export function NotificationPreferencesForm({ initialData }: { initialData?: any
                     </table>
                 </div>
             </Card>
-
-            <div className="flex justify-end">
-                <Button type="submit" disabled={saving}>
-                    {saving ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : <><Save className="mr-2 h-4 w-4" /> Save Preferences</>}
-                </Button>
-            </div>
         </form>
     );
 }

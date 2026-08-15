@@ -24,8 +24,8 @@ export async function GET(
             review_count,
             trade_id,
             role_id,
-            trades!inner(id, name),
-            roles!inner(id, name)
+            trades(id, name),
+            roles(id, name)
         `)
         .eq('worker_id', workerId)
         .order('role_type');
@@ -41,7 +41,7 @@ export async function GET(
             .select(`
                 worker_role_id,
                 specialty_id,
-                specialties!inner(id, name)
+                specialties(id, name)
             `)
             .in('worker_role_id', roleIds);
         roleSpecialties = specs || [];
@@ -52,7 +52,7 @@ export async function GET(
         ...role,
         specialties: roleSpecialties
             .filter(s => s.worker_role_id === role.id)
-            .map(s => (s as any).specialties)
+            .map(s => s.specialties || { id: s.specialty_id, name: "" })
     }));
 
     const primaryRole = rolesWithSpecialties.find(r => r.role_type === 'primary') || null;
@@ -73,26 +73,27 @@ export async function POST(
 
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    // Verify the user has admin access to this worker
-    const { data: requesterMember } = await supabase
-        .from('company_members')
-        .select('company_id, roles')
-        .eq('user_id', user.id)
-        .eq('status', 'Active')
-        .maybeSingle();
+    // If editing another worker, verify company membership access
+    if (user.id !== workerId) {
+        const { data: requesterMember } = await supabase
+            .from('company_members')
+            .select('company_id, roles')
+            .eq('user_id', user.id)
+            .eq('status', 'Active')
+            .maybeSingle();
 
-    if (!requesterMember) return NextResponse.json({ error: "No active company" }, { status: 403 });
+        if (!requesterMember) return NextResponse.json({ error: "No active company" }, { status: 403 });
 
-    // Check if the worker belongs to the same company OR the requester is the worker themselves
-    const { data: workerMember } = await adminSupabase
-        .from('company_members')
-        .select('company_id')
-        .eq('user_id', workerId)
-        .eq('company_id', requesterMember.company_id)
-        .maybeSingle();
+        const { data: workerMember } = await adminSupabase
+            .from('company_members')
+            .select('company_id')
+            .eq('user_id', workerId)
+            .eq('company_id', requesterMember.company_id)
+            .maybeSingle();
 
-    if (!workerMember && user.id !== workerId) {
-        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+        if (!workerMember) {
+            return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+        }
     }
 
     const body = await request.json();

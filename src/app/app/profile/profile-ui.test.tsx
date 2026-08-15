@@ -10,6 +10,9 @@ import * as actions from '@/app/app/settings/actions';
 vi.mock('@/app/app/settings/actions', () => ({
     updateGeneralProfileAction: vi.fn().mockResolvedValue({ success: true }),
     updateJobProfileAction: vi.fn().mockResolvedValue({ success: true }),
+    getWorkerRolesAction: vi.fn().mockResolvedValue({ primaryRole: null, secondaryRoles: [] }),
+    saveWorkerRolesAction: vi.fn().mockResolvedValue({ success: true }),
+    removeAvatarAction: vi.fn().mockResolvedValue({ success: true }),
     updateMarketplacePreferencesAction: vi.fn().mockResolvedValue({ success: true }),
     updateWorkerProfileAction: vi.fn().mockResolvedValue({ success: true }),
 }));
@@ -63,14 +66,14 @@ describe('Profile UI Tabs Functional Tests', () => {
         const phoneInput = screen.getByLabelText(/Phone Number/i) as HTMLInputElement;
         fireEvent.change(phoneInput, { target: { value: '555-999-8888' } });
 
-        const saveButton = screen.getAllByRole('button', { name: /Save Changes/i })[0];
-        fireEvent.click(saveButton);
+        const form = document.getElementById('profile-general-form')!;
+        fireEvent.submit(form);
 
         await waitFor(() => {
             expect(actions.updateGeneralProfileAction).toHaveBeenCalledWith(
                 expect.objectContaining({
                     full_name: 'Updated Worker Name',
-                    phone: '555-999-8888',
+                    phone: '(555) 999-8888',
                 })
             );
         });
@@ -81,13 +84,13 @@ describe('Profile UI Tabs Functional Tests', () => {
             <JobProfileTab
                 initialData={{
                     trade: 'Electrician',
-                    skills: [{ name: 'Panel Wiring', yearsExp: 4 }],
                     certifications: [{ name: 'OSHA 10' }],
                 }}
             />
         );
 
-        expect(screen.getAllByText('Panel Wiring').length).toBeGreaterThan(0);
+        // Wait for loading to finish and component to mount
+        await screen.findByText('Primary Role');
         expect(screen.getByText('OSHA 10')).toBeDefined();
 
         // Add a new certification
@@ -100,11 +103,11 @@ describe('Profile UI Tabs Functional Tests', () => {
         expect(screen.getByText('OSHA 30')).toBeDefined();
 
         // Save
-        const saveJobButton = screen.getAllByRole('button', { name: /Save Job Profile/i })[0];
-        fireEvent.click(saveJobButton);
+        const jobForm = document.getElementById('profile-job-form')!;
+        fireEvent.submit(jobForm);
 
         await waitFor(() => {
-            expect(actions.updateJobProfileAction).toHaveBeenCalledWith(
+            expect(actions.saveWorkerRolesAction).toHaveBeenCalledWith(
                 expect.objectContaining({
                     certifications: [
                         { name: 'OSHA 10' },
@@ -130,8 +133,8 @@ describe('Profile UI Tabs Functional Tests', () => {
         const toolsInput = screen.getByLabelText(/Available Gear & Equipment/i);
         fireEvent.change(toolsInput, { target: { value: 'Cordless tools, 8ft ladder, safety gear' } });
 
-        const savePrefButton = screen.getAllByRole('button', { name: /Save Preferences/i })[0];
-        fireEvent.click(savePrefButton);
+        const prefForm = document.getElementById('profile-marketplace-form')!;
+        fireEvent.submit(prefForm);
 
         await waitFor(() => {
             expect(actions.updateMarketplacePreferencesAction).toHaveBeenCalledWith(
