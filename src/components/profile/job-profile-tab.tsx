@@ -179,8 +179,9 @@ export function JobProfileTab({ initialData }: JobProfileTabProps) {
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                    <div className="flex flex-col sm:flex-row gap-2.5">
-                        <div className="flex-1">
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                        <div className="sm:col-span-6 space-y-1.5">
+                            <Label className="text-xs font-bold text-gray-700">Specialty / Skill</Label>
                             {availableSkills.length > 0 ? (
                                 <Select value={selectedSkill} onValueChange={setSelectedSkill}>
                                     <SelectTrigger className="w-full">
@@ -201,54 +202,61 @@ export function JobProfileTab({ initialData }: JobProfileTabProps) {
                             )}
                         </div>
 
-                        <div className="w-full sm:w-36">
+                        <div className="sm:col-span-3 space-y-1.5">
+                            <Label className="text-xs font-bold text-gray-700">Years of Exp.</Label>
                             <Input
                                 type="number"
                                 min="0"
                                 max="50"
                                 value={skillYears}
                                 onChange={(e) => { setSkillYears(e.target.value); setSkillYearsError(false); }}
-                                placeholder="Years Exp."
+                                placeholder="e.g. 5"
                                 className={skillYearsError ? "border-red-500" : ""}
                             />
                         </div>
 
-                        <Button
-                            type="button"
-                            variant="secondary"
-                            onClick={handleAddSkill}
-                            disabled={!selectedSkill}
-                            className="font-semibold shrink-0"
-                        >
-                            <Plus className="h-4 w-4 mr-1" />
-                            Add Skill
-                        </Button>
+                        <div className="sm:col-span-3">
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                onClick={handleAddSkill}
+                                disabled={!selectedSkill}
+                                className="w-full font-bold h-10 border border-gray-300"
+                            >
+                                <Plus className="h-4 w-4 mr-1.5" />
+                                Add Skill
+                            </Button>
+                        </div>
                     </div>
 
                     {/* Skill Badges */}
-                    <div className="flex flex-wrap gap-2 pt-1">
-                        {skills.map((skill) => (
-                            <Badge
-                                key={skill.name}
-                                variant="secondary"
-                                className="px-3 py-1.5 text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center gap-2 rounded-lg"
-                            >
-                                <span>{skill.name}</span>
-                                <span className="bg-emerald-200/60 text-emerald-900 text-[10px] px-1.5 py-0.5 rounded font-bold">
-                                    {skill.yearsExp} {skill.yearsExp === 1 ? 'yr' : 'yrs'}
-                                </span>
-                                <button
-                                    type="button"
-                                    onClick={() => handleRemoveSkill(skill.name)}
-                                    className="text-emerald-600 hover:text-emerald-900 transition-colors ml-0.5"
+                    <div className="pt-2 border-t border-gray-100">
+                        <p className="text-xs font-semibold text-gray-600 mb-2">Selected Skills & Specialties:</p>
+                        <div className="flex flex-wrap gap-2">
+                            {skills.map((skill) => (
+                                <Badge
+                                    key={skill.name}
+                                    variant="secondary"
+                                    className="px-3 py-1.5 text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center gap-2 rounded-lg shadow-sm"
                                 >
-                                    <X size={13} />
-                                </button>
-                            </Badge>
-                        ))}
-                        {skills.length === 0 && (
-                            <p className="text-xs text-text-tertiary italic">No skills added yet.</p>
-                        )}
+                                    <span>{skill.name}</span>
+                                    <span className="bg-emerald-200/60 text-emerald-900 text-[10px] px-1.5 py-0.5 rounded font-bold">
+                                        {skill.yearsExp} {skill.yearsExp === 1 ? 'yr' : 'yrs'}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleRemoveSkill(skill.name)}
+                                        className="text-emerald-500 hover:text-red-600 transition-colors ml-0.5 cursor-pointer"
+                                        aria-label={`Remove ${skill.name}`}
+                                    >
+                                        <X size={13} />
+                                    </button>
+                                </Badge>
+                            ))}
+                            {skills.length === 0 && (
+                                <p className="text-xs text-text-tertiary italic">No skills added yet. Select a specialty above and click "Add Skill".</p>
+                            )}
+                        </div>
                     </div>
                 </CardContent>
             </Card>
@@ -265,47 +273,53 @@ export function JobProfileTab({ initialData }: JobProfileTabProps) {
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                    <div className="flex gap-2.5">
-                        <Input
-                            value={certName}
-                            onChange={(e) => setCertName(e.target.value)}
-                            placeholder="e.g. OSHA 10, EPA 608 Universal, Journeyman License"
-                            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); handleAddCert(); } }}
-                        />
+                    <div className="flex flex-col sm:flex-row gap-2.5 items-end">
+                        <div className="flex-1 space-y-1.5 w-full">
+                            <Label className="text-xs font-bold text-gray-700">Certification Name</Label>
+                            <Input
+                                value={certName}
+                                onChange={(e) => setCertName(e.target.value)}
+                                placeholder="e.g. OSHA 10, EPA 608 Universal, Journeyman License"
+                                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); handleAddCert(); } }}
+                            />
+                        </div>
                         <Button
                             type="button"
                             variant="secondary"
                             onClick={handleAddCert}
                             disabled={!certName.trim()}
-                            className="font-semibold shrink-0"
+                            className="font-bold h-10 border border-gray-300 shrink-0 w-full sm:w-auto px-4"
                         >
-                            <Plus className="h-4 w-4 mr-1" />
-                            Add
+                            <Plus className="h-4 w-4 mr-1.5" />
+                            Add Certification
                         </Button>
                     </div>
 
                     {/* Certification Badges */}
-                    <div className="flex flex-wrap gap-2 pt-1">
-                        {certifications.map((cert) => (
-                            <Badge
-                                key={cert.name}
-                                variant="secondary"
-                                className="px-3 py-1.5 text-xs font-semibold bg-amber-50 text-amber-900 border border-amber-200 flex items-center gap-2 rounded-lg"
-                            >
-                                <Award className="h-3.5 w-3.5 text-amber-600 shrink-0" />
-                                <span>{cert.name}</span>
-                                <button
-                                    type="button"
-                                    onClick={() => handleRemoveCert(cert.name)}
-                                    className="text-amber-600 hover:text-amber-900 transition-colors ml-0.5"
+                    <div className="pt-2 border-t border-gray-100">
+                        <p className="text-xs font-semibold text-gray-600 mb-2">Selected Certifications:</p>
+                        <div className="flex flex-wrap gap-2">
+                            {certifications.map((cert) => (
+                                <Badge
+                                    key={cert.name}
+                                    variant="secondary"
+                                    className="px-3 py-1.5 text-xs font-semibold bg-amber-50 text-amber-900 border border-amber-200 flex items-center gap-2 rounded-lg shadow-sm"
                                 >
-                                    <X size={13} />
-                                </button>
-                            </Badge>
-                        ))}
-                        {certifications.length === 0 && (
-                            <p className="text-xs text-text-tertiary italic">No certifications added yet.</p>
-                        )}
+                                    <span>{cert.name}</span>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleRemoveCert(cert.name)}
+                                        className="text-amber-500 hover:text-red-600 transition-colors ml-0.5 cursor-pointer"
+                                        aria-label={`Remove ${cert.name}`}
+                                    >
+                                        <X size={13} />
+                                    </button>
+                                </Badge>
+                            ))}
+                            {certifications.length === 0 && (
+                                <p className="text-xs text-text-tertiary italic">No certifications added yet. Enter a certification above and click "Add Certification".</p>
+                            )}
+                        </div>
                     </div>
                 </CardContent>
             </Card>

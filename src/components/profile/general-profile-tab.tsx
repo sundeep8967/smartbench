@@ -493,20 +493,22 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                    <div className="flex flex-col sm:flex-row gap-2.5">
-                        <div className="flex-1">
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                        <div className="sm:col-span-6 space-y-1.5">
+                            <Label className="text-xs font-bold text-gray-700">Language</Label>
                             <Select value={selectedLang} onValueChange={setSelectedLang}>
                                 <SelectTrigger className="w-full">
-                                    <SelectValue placeholder="Select language..." />
+                                    <SelectValue placeholder="Select a language..." />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    {AVAILABLE_LANGUAGES.map(lang => (
+                                    {AVAILABLE_LANGUAGES.filter(lang => !languages.some(l => l.name === lang)).map(lang => (
                                         <SelectItem key={lang} value={lang}>{lang}</SelectItem>
                                     ))}
                                 </SelectContent>
                             </Select>
                         </div>
-                        <div className="w-full sm:w-48">
+                        <div className="sm:col-span-3 space-y-1.5">
+                            <Label className="text-xs font-bold text-gray-700">Proficiency</Label>
                             <Select value={selectedProficiency} onValueChange={setSelectedProficiency}>
                                 <SelectTrigger className="w-full">
                                     <SelectValue placeholder="Proficiency" />
@@ -518,40 +520,46 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
                                 </SelectContent>
                             </Select>
                         </div>
-                        <Button
-                            type="button"
-                            variant="secondary"
-                            onClick={handleAddLanguage}
-                            disabled={!selectedLang}
-                            className="font-semibold shrink-0"
-                        >
-                            <Plus className="h-4 w-4 mr-1" />
-                            Add
-                        </Button>
+                        <div className="sm:col-span-3">
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                onClick={handleAddLanguage}
+                                disabled={!selectedLang}
+                                className="w-full font-bold h-10 border border-gray-300"
+                            >
+                                <Plus className="h-4 w-4 mr-1.5" />
+                                Add Language
+                            </Button>
+                        </div>
                     </div>
 
-                    {/* Language Badges */}
-                    <div className="flex flex-wrap gap-2 pt-1">
-                        {languages.map((lang) => (
-                            <Badge
-                                key={lang.name}
-                                variant="secondary"
-                                className="px-3 py-1.5 text-xs font-semibold bg-blue-50 text-blue-800 border border-blue-200 flex items-center gap-2 rounded-lg"
-                            >
-                                <span>{lang.name}</span>
-                                <span className="text-[10px] opacity-75 font-normal">({lang.proficiency})</span>
-                                <button
-                                    type="button"
-                                    onClick={() => handleRemoveLanguage(lang.name)}
-                                    className="text-blue-500 hover:text-blue-900 transition-colors ml-0.5"
+                    {/* Added Languages Badges */}
+                    <div className="pt-2 border-t border-gray-100">
+                        <p className="text-xs font-semibold text-gray-600 mb-2">Selected Languages:</p>
+                        <div className="flex flex-wrap gap-2">
+                            {languages.map((lang) => (
+                                <Badge
+                                    key={lang.name}
+                                    variant="secondary"
+                                    className="px-3 py-1.5 text-xs font-semibold bg-blue-50 text-blue-800 border border-blue-200 flex items-center gap-2 rounded-lg shadow-sm"
                                 >
-                                    <X size={13} />
-                                </button>
-                            </Badge>
-                        ))}
-                        {languages.length === 0 && (
-                            <p className="text-xs text-text-tertiary italic">No languages added yet.</p>
-                        )}
+                                    <span>{lang.name}</span>
+                                    <span className="text-[10px] text-blue-600 font-normal">({lang.proficiency})</span>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleRemoveLanguage(lang.name)}
+                                        className="text-blue-400 hover:text-red-600 transition-colors ml-0.5 cursor-pointer"
+                                        aria-label={`Remove ${lang.name}`}
+                                    >
+                                        <X size={13} />
+                                    </button>
+                                </Badge>
+                            ))}
+                            {languages.length === 0 && (
+                                <p className="text-xs text-text-tertiary italic">No languages added yet. Select a language above and click "Add Language".</p>
+                            )}
+                        </div>
                     </div>
                 </CardContent>
             </Card>
