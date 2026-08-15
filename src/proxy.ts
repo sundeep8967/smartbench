@@ -24,6 +24,13 @@ export async function proxy(request: NextRequest) {
     const isLegalPage = pathname.startsWith('/terms') || pathname.startsWith('/privacy')
     const isBetaAccessPage = pathname.startsWith('/beta-access')
 
+    // Redirect /log-in to /login
+    if (pathname.startsWith('/log-in')) {
+        const url = request.nextUrl.clone()
+        url.pathname = pathname.replace(/^\/log-in/, '/login')
+        return NextResponse.redirect(url)
+    }
+
     // Redirect legacy /dashboard paths to /app
     if (isDashboardPage) {
         const url = request.nextUrl.clone()
