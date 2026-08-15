@@ -1,0 +1,194 @@
+"use client";
+
+import { useState } from "react";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { useToast } from "@/components/ui/use-toast";
+import { updateMarketplacePreferencesAction } from "@/app/app/settings/actions";
+import { Navigation, Clock, Wrench, Save, Loader2 } from "lucide-react";
+
+interface MarketplacePreferencesTabProps {
+    initialData: {
+        travel_radius_miles?: number | null;
+        earliest_start_time?: string | null;
+        latest_end_time?: string | null;
+        tools_equipment?: string | null;
+    };
+}
+
+export function MarketplacePreferencesTab({ initialData }: MarketplacePreferencesTabProps) {
+    const { toast } = useToast();
+    const [loading, setLoading] = useState(false);
+
+    const [travelRadius, setTravelRadius] = useState<number>(initialData.travel_radius_miles || 50);
+    const [earliestStartTime, setEarliestStartTime] = useState<string>(initialData.earliest_start_time || "06:00");
+    const [latestEndTime, setLatestEndTime] = useState<string>(initialData.latest_end_time || "17:00");
+    const [toolsEquipment, setToolsEquipment] = useState<string>(initialData.tools_equipment || "");
+
+    const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setLoading(true);
+        try {
+            await updateMarketplacePreferencesAction({
+                travel_radius_miles: travelRadius,
+                earliest_start_time: earliestStartTime,
+                latest_end_time: latestEndTime,
+                tools_equipment: toolsEquipment.trim(),
+            });
+            toast({ title: "Preferences updated", description: "Your marketplace preferences have been saved." });
+        } catch (err: any) {
+            toast({ title: "Save failed", description: err.message, variant: "destructive" });
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    return (
+        <form onSubmit={handleSubmit} className="space-y-6">
+            {/* Travel Radius Card */}
+            <Card className="border border-card-border shadow-sm">
+                <CardHeader>
+                    <CardTitle className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                        <Navigation className="h-5 w-5 text-primary" />
+                        Travel Radius
+                    </CardTitle>
+                    <CardDescription>
+                        Set the maximum distance you are willing to travel from your home location for job bookings.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                    <div className="flex items-center gap-4">
+                        <div className="flex-1 space-y-2">
+                            <input
+                                type="range"
+                                min="5"
+                                max="150"
+                                step="5"
+                                value={travelRadius}
+                                onChange={(e) => setTravelRadius(Number(e.target.value))}
+                                className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-primary"
+                            />
+                            <div className="flex justify-between text-xs text-text-tertiary">
+                                <span>5 miles</span>
+                                <span>50 miles</span>
+                                <span>100 miles</span>
+                                <span>150 miles</span>
+                            </div>
+                        </div>
+
+                        <div className="w-24 shrink-0 flex items-center gap-1.5">
+                            <Input
+                                type="number"
+                                min="1"
+                                max="250"
+                                value={travelRadius}
+                                onChange={(e) => setTravelRadius(Number(e.target.value))}
+                                className="text-center font-bold text-base"
+                            />
+                            <span className="text-xs text-text-secondary font-medium">mi</span>
+                        </div>
+                    </div>
+                </CardContent>
+            </Card>
+
+            {/* Shift & Work Hours Card */}
+            <Card className="border border-card-border shadow-sm">
+                <CardHeader>
+                    <CardTitle className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                        <Clock className="h-5 w-5 text-primary" />
+                        Start & End Times
+                    </CardTitle>
+                    <CardDescription>
+                        Define your standard availability window for daily shifts and booking requests.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="space-y-1.5">
+                            <Label htmlFor="earliest_start_time" className="text-xs font-bold text-gray-700">
+                                Earliest Start Time
+                            </Label>
+                            <Input
+                                id="earliest_start_time"
+                                type="time"
+                                value={earliestStartTime}
+                                onChange={(e) => setEarliestStartTime(e.target.value)}
+                                className="font-medium"
+                            />
+                            <p className="text-[11px] text-text-tertiary">E.g., 06:00 AM</p>
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <Label htmlFor="latest_end_time" className="text-xs font-bold text-gray-700">
+                                Latest End Time
+                            </Label>
+                            <Input
+                                id="latest_end_time"
+                                type="time"
+                                value={latestEndTime}
+                                onChange={(e) => setLatestEndTime(e.target.value)}
+                                className="font-medium"
+                            />
+                            <p className="text-[11px] text-text-tertiary">E.g., 05:00 PM</p>
+                        </div>
+                    </div>
+                </CardContent>
+            </Card>
+
+            {/* Tools & Equipment Card */}
+            <Card className="border border-card-border shadow-sm">
+                <CardHeader>
+                    <CardTitle className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                        <Wrench className="h-5 w-5 text-primary" />
+                        Tools & Equipment
+                    </CardTitle>
+                    <CardDescription>
+                        List the hand tools, power tools, safety equipment, or work vehicle you bring to job sites.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                    <div className="space-y-1.5">
+                        <Label htmlFor="tools_equipment" className="text-xs font-bold text-gray-700">
+                            Available Gear & Equipment
+                        </Label>
+                        <Textarea
+                            id="tools_equipment"
+                            value={toolsEquipment}
+                            onChange={(e) => setToolsEquipment(e.target.value)}
+                            placeholder="e.g. Standard electrician hand tool pouch, cordless drills (DeWalt 20V), 6ft step ladder, multimeter, PPE hardhat & boots, reliable pickup truck..."
+                            rows={4}
+                            className="font-medium text-sm leading-relaxed"
+                        />
+                        <p className="text-[11px] text-text-tertiary">
+                            Providing an accurate tool list helps contractors match you with jobs that require specific equipment.
+                        </p>
+                    </div>
+                </CardContent>
+            </Card>
+
+            {/* Save Button Bar */}
+            <div className="flex justify-end pt-2">
+                <Button
+                    type="submit"
+                    disabled={loading}
+                    className="min-w-[140px] font-bold shadow-sm"
+                >
+                    {loading ? (
+                        <>
+                            <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                            Saving...
+                        </>
+                    ) : (
+                        <>
+                            <Save className="h-4 w-4 mr-2" />
+                            Save Preferences
+                        </>
+                    )}
+                </Button>
+            </div>
+        </form>
+    );
+}
