@@ -8,6 +8,7 @@ import { useToast } from "@/components/ui/use-toast";
 import { ToastAction } from "@/components/ui/toast";
 import { useCart } from "@/lib/contexts/CartContext";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { PixelatedImage } from "@/components/ui/pixelated-image";
 
 export default function PublicWorkerProfilePage({ params }: { params: Promise<{ id: string }> }) {
     const router = useRouter();
@@ -156,10 +157,12 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
                 {/* ── HEADER BLOCK ── */}
                 {/* Row 1: Avatar + Name/Rate — always horizontal */}
                 <div className="flex gap-[14px] items-start mb-[16px]">
-                    <div className="w-[82px] h-[82px] rounded-full bg-slate-200 shrink-0 flex items-center justify-center text-[26px] font-semibold text-slate-400 overflow-hidden">
+                    <div className="w-[82px] h-[82px] rounded-full bg-slate-200 shrink-0 text-[26px] font-semibold text-slate-400 overflow-hidden relative">
                         {worker.photo_url ? (
-                            <img src={worker.photo_url} alt={worker.display_name} className="w-full h-full object-cover blur-md" />
-                        ) : initials}
+                            <PixelatedImage src={worker.photo_url} alt={worker.display_name} sampleSize={14} className="w-full h-full" />
+                        ) : (
+                            <div className="w-full h-full flex items-center justify-center">{initials}</div>
+                        )}
                     </div>
                     <div className="flex-1 min-w-0">
                         <h2 className="text-[20px] font-semibold text-slate-900 mb-[2px]">{worker.display_name}</h2>
