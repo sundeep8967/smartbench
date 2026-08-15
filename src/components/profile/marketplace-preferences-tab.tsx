@@ -127,7 +127,7 @@ export function MarketplacePreferencesTab({ initialData }: MarketplacePreference
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="flex flex-wrap items-start gap-6">
                         <div className="space-y-1.5">
                             <Label htmlFor="earliest_start_time" className="text-xs font-bold text-gray-700">
                                 Earliest Start Time
@@ -137,11 +137,12 @@ export function MarketplacePreferencesTab({ initialData }: MarketplacePreference
                                 type="time"
                                 value={earliestStartTime}
                                 onChange={(e) => setEarliestStartTime(e.target.value)}
-                                className="font-medium"
+                                onClick={(e) => e.currentTarget.showPicker?.()}
+                                className="font-medium max-w-[150px] cursor-pointer"
                             />
                             <p className="text-[11px] text-text-tertiary">E.g., 06:00 AM</p>
                         </div>
-
+ 
                         <div className="space-y-1.5">
                             <Label htmlFor="latest_end_time" className="text-xs font-bold text-gray-700">
                                 Latest End Time
@@ -151,7 +152,8 @@ export function MarketplacePreferencesTab({ initialData }: MarketplacePreference
                                 type="time"
                                 value={latestEndTime}
                                 onChange={(e) => setLatestEndTime(e.target.value)}
-                                className="font-medium"
+                                onClick={(e) => e.currentTarget.showPicker?.()}
+                                className="font-medium max-w-[150px] cursor-pointer"
                             />
                             <p className="text-[11px] text-text-tertiary">E.g., 05:00 PM</p>
                         </div>
