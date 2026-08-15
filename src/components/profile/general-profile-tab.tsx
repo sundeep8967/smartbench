@@ -203,6 +203,21 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
         setIsPinConfirmed(false);
     };
 
+    const isDirty = 
+        fullName !== (initialData.full_name || "") ||
+        phone !== formatPhoneNumber(initialData.phone || "") ||
+        avatarUrl !== (initialData.avatar_url || "") ||
+        city !== (initialData.home_city || "") ||
+        state !== (initialData.home_state || "") ||
+        zipCode !== (initialData.home_zip_code || "") ||
+        JSON.stringify(languages) !== JSON.stringify(initialData.languages || [{ name: "English", proficiency: "Fluent" }]);
+
+    useEffect(() => {
+        if (typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty } }));
+        }
+    }, [isDirty]);
+
     // Save profile changes
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -220,6 +235,9 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
         setPhoneError("");
 
         setLoading(true);
+        if (typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: true } }));
+        }
         try {
             await updateGeneralProfileAction({
                 full_name: fullName.trim(),
@@ -234,10 +252,16 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
             });
 
             toast({ title: "Profile updated", description: "Your general information has been saved.", variant: "success" });
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty: false } }));
+            }
         } catch (err: any) {
             toast({ title: "Save failed", description: err.message, variant: "destructive" });
         } finally {
             setLoading(false);
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: false } }));
+            }
         }
     };
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,9 +28,24 @@ export function MarketplacePreferencesTab({ initialData }: MarketplacePreference
     const [latestEndTime, setLatestEndTime] = useState<string>(initialData.latest_end_time || "17:00");
     const [toolsEquipment, setToolsEquipment] = useState<string>(initialData.tools_equipment || "");
 
+    const isDirty = 
+        travelRadius !== (initialData.travel_radius_miles || 50) ||
+        earliestStartTime !== (initialData.earliest_start_time || "06:00") ||
+        latestEndTime !== (initialData.latest_end_time || "17:00") ||
+        toolsEquipment !== (initialData.tools_equipment || "");
+
+    useEffect(() => {
+        if (typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty } }));
+        }
+    }, [isDirty]);
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setLoading(true);
+        if (typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: true } }));
+        }
         try {
             await updateMarketplacePreferencesAction({
                 travel_radius_miles: travelRadius,
@@ -39,10 +54,16 @@ export function MarketplacePreferencesTab({ initialData }: MarketplacePreference
                 tools_equipment: toolsEquipment.trim(),
             });
             toast({ title: "Preferences updated", description: "Your marketplace preferences have been saved.", variant: "success" });
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty: false } }));
+            }
         } catch (err: any) {
             toast({ title: "Save failed", description: err.message, variant: "destructive" });
         } finally {
             setLoading(false);
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: false } }));
+            }
         }
     };
 

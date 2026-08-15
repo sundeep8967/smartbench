@@ -31,6 +31,9 @@ export default function ProfilePage() {
 
     const handleTabChange = (tabName: string) => {
         setActiveTab(tabName);
+        if (typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty: false } }));
+        }
         const params = new URLSearchParams(searchParams.toString());
         params.set("tab", tabName);
         router.push(`?${params.toString()}`, { scroll: false });

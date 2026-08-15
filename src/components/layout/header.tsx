@@ -81,6 +81,8 @@ export function Header() {
   
   const [isEmployeeProfileSaving, setIsEmployeeProfileSaving] = useState(false);
   const [isEmployeeProfileDirty, setIsEmployeeProfileDirty] = useState(false);
+  const [isProfileSaving, setIsProfileSaving] = useState(false);
+  const [isProfileDirty, setIsProfileDirty] = useState(false);
 
   useEffect(() => {
     const handleSaveStatus = (e: any) => {
@@ -89,11 +91,23 @@ export function Header() {
     const handleDirtyStatus = (e: any) => {
       setIsEmployeeProfileDirty(e.detail?.isDirty || false);
     };
+    const handleProfileSave = (e: any) => {
+      setIsProfileSaving(e.detail?.isSaving || false);
+    };
+    const handleProfileDirty = (e: any) => {
+      setIsProfileDirty(e.detail?.isDirty || false);
+    };
+
     window.addEventListener("employeeProfileSaveStatus", handleSaveStatus);
     window.addEventListener("employeeProfileDirtyStatus", handleDirtyStatus);
+    window.addEventListener("profileSaveStatus", handleProfileSave);
+    window.addEventListener("profileDirtyStatus", handleProfileDirty);
+
     return () => {
       window.removeEventListener("employeeProfileSaveStatus", handleSaveStatus);
       window.removeEventListener("employeeProfileDirtyStatus", handleDirtyStatus);
+      window.removeEventListener("profileSaveStatus", handleProfileSave);
+      window.removeEventListener("profileDirtyStatus", handleProfileDirty);
     };
   }, []);
 
@@ -317,14 +331,23 @@ export function Header() {
         ) : pathname === "/app/profile" ? (
           <Button
             size="sm"
-            className="flex items-center shadow-sm h-9 px-4 font-bold"
+            disabled={isProfileSaving || !isProfileDirty}
+            className={`flex items-center shadow-sm h-9 px-4 font-bold transition-all duration-200 ${
+              isProfileDirty
+                ? ""
+                : "bg-gray-200 text-gray-500 cursor-not-allowed hover:bg-gray-200 border-gray-200"
+            }`}
             onClick={() => {
               if (typeof window !== 'undefined') {
                 window.dispatchEvent(new Event('triggerProfileSave'));
               }
             }}
           >
-            <Save size={16} className="mr-2" />
+            {isProfileSaving ? (
+              <Loader2 size={16} className="mr-2 animate-spin" />
+            ) : (
+              <Save size={16} className="mr-2" />
+            )}
             Save Changes
           </Button>
         ) : (

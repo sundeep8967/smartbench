@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -95,10 +95,24 @@ export function JobProfileTab({ initialData }: JobProfileTabProps) {
         setCertifications(certifications.filter(c => c.name !== name));
     };
 
+    const isDirty = 
+        trade !== (initialData.trade || "") ||
+        JSON.stringify(skills) !== JSON.stringify(initialData.skills || []) ||
+        JSON.stringify(certifications) !== JSON.stringify(initialData.certifications || []);
+
+    useEffect(() => {
+        if (typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty } }));
+        }
+    }, [isDirty]);
+
     // Save job profile
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setLoading(true);
+        if (typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: true } }));
+        }
         try {
             await updateJobProfileAction({
                 trade,
@@ -106,10 +120,16 @@ export function JobProfileTab({ initialData }: JobProfileTabProps) {
                 certifications,
             });
             toast({ title: "Job profile updated", description: "Your trade, skills, and certifications have been saved.", variant: "success" });
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty: false } }));
+            }
         } catch (err: any) {
             toast({ title: "Save failed", description: err.message, variant: "destructive" });
         } finally {
             setLoading(false);
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: false } }));
+            }
         }
     };
 
