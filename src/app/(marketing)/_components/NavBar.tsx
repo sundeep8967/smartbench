@@ -51,7 +51,7 @@ export function NavBar({ activePage }: NavBarProps) {
           </nav>
 
           <div className="auth-actions">
-            <a href="/coming-soon" className="login-link">Log In</a>
+            <a href="/login" className="login-link">Log In</a>
             <a href="/coming-soon" className="btn btn-secondary">List Workers</a>
             <a href="/coming-soon" className="btn btn-primary">Find Workers</a>
           </div>
