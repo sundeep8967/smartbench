@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/use-toast";
-import { updateGeneralProfileAction } from "@/app/app/settings/actions";
+import { updateGeneralProfileAction, removeAvatarAction } from "@/app/app/settings/actions";
 import { LocationPickerMap } from "@/components/ui/location-picker-map";
 import { AddressInput } from "@/components/ui/address-input";
 import { Camera, User, Phone, MapPin, Globe, Plus, X, Save, Loader2 } from "lucide-react";
@@ -342,10 +342,21 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
                                         type="button"
                                         variant="ghost"
                                         size="sm"
-                                        onClick={() => {
+                                        onClick={async () => {
+                                            const prev = avatarUrl;
                                             setAvatarUrl("");
                                             if (typeof window !== "undefined") {
                                                 window.dispatchEvent(new CustomEvent("profilePhotoUpdated", { detail: { url: "" } }));
+                                            }
+                                            try {
+                                                await removeAvatarAction();
+                                                toast({ title: "Photo removed", description: "Your avatar photo has been removed.", variant: "success" });
+                                            } catch (err: any) {
+                                                setAvatarUrl(prev);
+                                                if (typeof window !== "undefined") {
+                                                    window.dispatchEvent(new CustomEvent("profilePhotoUpdated", { detail: { url: prev } }));
+                                                }
+                                                toast({ title: "Failed to remove photo", description: err.message, variant: "destructive" });
                                             }
                                         }}
                                         className="text-xs text-red-600 hover:text-red-700 hover:bg-red-50 cursor-pointer"

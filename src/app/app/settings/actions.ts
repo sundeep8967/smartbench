@@ -27,8 +27,9 @@ export async function updateGeneralProfileAction(data: {
     if (data.phone !== undefined) {
         userUpdates.mobile_number = data.phone;
     }
+    const avatarValue = data.avatar_url ? data.avatar_url : null;
     if (data.avatar_url !== undefined) {
-        userUpdates.avatar_url = data.avatar_url;
+        userUpdates.avatar_url = avatarValue;
     }
 
     const { error: userError } = await supabase
@@ -43,7 +44,7 @@ export async function updateGeneralProfileAction(data: {
         data: {
             full_name: data.full_name,
             phone: data.phone,
-            avatar_url: data.avatar_url,
+            avatar_url: avatarValue,
         }
     });
 
@@ -58,7 +59,7 @@ export async function updateGeneralProfileAction(data: {
     if (data.home_zip_code !== undefined) workerUpdates.home_zip_code = data.home_zip_code || null;
     if (data.lat !== undefined) workerUpdates.lat = data.lat || null;
     if (data.lng !== undefined) workerUpdates.lng = data.lng || null;
-    if (data.avatar_url !== undefined) workerUpdates.photo_url = data.avatar_url;
+    if (data.avatar_url !== undefined) workerUpdates.photo_url = avatarValue;
 
     const { error: workerError } = await (supabase
         .from('worker_profiles') as any)
@@ -68,6 +69,21 @@ export async function updateGeneralProfileAction(data: {
 
     revalidatePath("/app/profile");
     revalidatePath("/app/settings");
+    return { success: true };
+}
+
+export async function removeAvatarAction() {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) throw new Error("Unauthorized");
+
+    await (supabase.from('users') as any).update({ avatar_url: null, updated_at: new Date().toISOString() }).eq('id', user.id);
+    await (supabase.from('worker_profiles') as any).update({ photo_url: null, updated_at: new Date().toISOString() }).eq('user_id', user.id);
+    await supabase.auth.updateUser({
+        data: { avatar_url: null }
+    });
+
+    revalidatePath("/app/profile");
     return { success: true };
 }
 
