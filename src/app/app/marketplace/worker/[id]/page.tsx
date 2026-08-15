@@ -224,11 +224,6 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
                                     )}
                                     <div className="text-[11px] text-slate-400 tracking-[0.4px] mt-[2px]">{role.years_of_experience} Years Experience</div>
                                 </div>
-                                {role.years_of_experience > 0 && (
-                                    <span className="bg-slate-100 text-slate-600 text-[11px] font-medium px-2.5 py-1 rounded-full whitespace-nowrap">
-                                        {role.years_of_experience} yrs exp
-                                    </span>
-                                )}
                             </div>
                         </div>
                     ))}
