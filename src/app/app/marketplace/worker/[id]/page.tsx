@@ -179,8 +179,15 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
                                     </div>
                                     <div className="text-[16px] font-semibold text-slate-900 mt-1">{worker.primary_role.role_name}</div>
                                     {worker.primary_role.specialties && worker.primary_role.specialties.length > 0 && (
-                                        <div className="text-[13px] text-slate-500 my-[4px]">
-                                            {worker.primary_role.specialties.map((s: any) => s.name || s).join(", ")}
+                                        <div className="flex flex-wrap items-center gap-1.5 my-2">
+                                            {worker.primary_role.specialties.map((s: any, i: number) => (
+                                                <span
+                                                    key={i}
+                                                    className="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200"
+                                                >
+                                                    {s.name || s}
+                                                </span>
+                                            ))}
                                         </div>
                                     )}
                                     <div className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-800 mt-2.5">
@@ -221,8 +228,15 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
                                     </div>
                                     <div className="text-[16px] font-semibold text-slate-900 mt-1">{role.role_name}</div>
                                     {role.specialties && role.specialties.length > 0 && (
-                                        <div className="text-[13px] text-slate-500 my-[4px]">
-                                            {role.specialties.map((s: any) => s.name || s).join(", ")}
+                                        <div className="flex flex-wrap items-center gap-1.5 my-2">
+                                            {role.specialties.map((s: any, i: number) => (
+                                                <span
+                                                    key={i}
+                                                    className="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200"
+                                                >
+                                                    {s.name || s}
+                                                </span>
+                                            ))}
                                         </div>
                                     )}
                                     <div className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-800 mt-2.5">
@@ -237,15 +251,13 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
 
                 {/* ── CERTIFICATIONS ── */}
                 <div className="mb-[20px]">
-                    <div className="text-[11px] font-medium text-slate-400 tracking-[0.8px] mb-[10px]">Certifications</div>
-                    <div className="flex flex-wrap gap-[8px]">
+                    <div className="text-[11px] font-medium text-slate-400 tracking-[0.8px] mb-[10px]">Certifications & Licenses</div>
+                    <div className="flex flex-wrap gap-2">
                         {worker.certifications && worker.certifications.length > 0 ? (
                             worker.certifications.map((cert: any, idx: number) => (
-                                <div key={idx} className="flex items-center gap-[6px] px-[12px] py-[6px] border border-primary/20 rounded-[20px] text-[13px] text-[#1D5FA5] bg-white">
-                                    <svg viewBox="0 0 24 24" className="w-[14px] h-[14px] stroke-[#1D5FA5] fill-none" strokeLinecap="round" strokeLinejoin="round">
-                                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-                                    </svg>
-                                    {cert.name}
+                                <div key={idx} className="flex items-center gap-2 px-3 py-1.5 border border-primary/20 rounded-lg text-xs font-semibold text-primary bg-primary/5 shadow-xs">
+                                    <Shield className="w-3.5 h-3.5 text-primary shrink-0" />
+                                    <span>{cert.name}</span>
                                 </div>
                             ))
                         ) : (
