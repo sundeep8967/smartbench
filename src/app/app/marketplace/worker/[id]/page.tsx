@@ -24,45 +24,32 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
         const rolesToDisplay = otherSkills.filter(r => Boolean(r.role_name));
         
         if (rolesToDisplay.length === 0) return <p className="text-[13px] text-slate-400 italic">No secondary roles listed.</p>;
-        
-        const maxVisible = 100;
-        const visibleRoles = rolesToDisplay.slice(0, maxVisible);
-        const hiddenRoles = rolesToDisplay.slice(maxVisible);
 
         return (
-            <TooltipProvider>
-                <div className="flex flex-wrap gap-2 items-center">
-                    {visibleRoles.map((role, idx) => (
-                        <span key={idx} className="bg-slate-100 text-slate-700 border border-slate-200 text-[12px] px-3 py-1 rounded-full whitespace-nowrap">
-                            <span className="font-medium">{role.role_name}</span>
-                            {role.specialties && role.specialties.length > 0 && (
-                                <span className="text-[10.5px] text-slate-500 ml-1.5 font-normal">({role.specialties.map((s:any)=>s.name).join(", ")})</span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
+                {rolesToDisplay.map((role, idx) => (
+                    <div key={idx} className="bg-slate-50 border border-slate-200 rounded-lg p-3.5 flex justify-between items-start">
+                        <div>
+                            {role.trade_name && (
+                                <div className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-0.5">
+                                    {role.trade_name}
+                                </div>
                             )}
-                        </span>
-                    ))}
-                    {hiddenRoles.length > 0 && (
-                        <Tooltip delayDuration={200}>
-                            <TooltipTrigger asChild>
-                                <span className="bg-primary/5 text-primary border border-primary/20 text-[12px] font-bold px-3 py-1 rounded-full cursor-help whitespace-nowrap">
-                                    +{hiddenRoles.length} More
-                                </span>
-                            </TooltipTrigger>
-                            <TooltipContent className="bg-slate-800 text-white p-2.5 text-xs space-y-1.5 rounded-lg shadow-xl max-w-[250px]" side="bottom">
-                                {hiddenRoles.map((hr, idx) => (
-                                    <div key={idx} className="border-b border-slate-700 pb-1.5 mb-1.5 last:border-0 last:pb-0 font-medium text-slate-200">
-                                        {hr.role_name}
-                                        {hr.specialties && hr.specialties.length > 0 && (
-                                            <div className="text-[10px] text-slate-400 font-normal mt-0.5">
-                                                {hr.specialties.map((s:any)=>s.name).join(", ")}
-                                            </div>
-                                        )}
-                                    </div>
-                                ))}
-                            </TooltipContent>
-                        </Tooltip>
-                    )}
-                </div>
-            </TooltipProvider>
+                            <div className="text-[14px] font-semibold text-slate-900">{role.role_name}</div>
+                            {role.specialties && role.specialties.length > 0 && (
+                                <div className="text-[12px] text-slate-500 mt-1">
+                                    {role.specialties.map((s: any) => s.name || s).join(", ")}
+                                </div>
+                            )}
+                        </div>
+                        {role.years_of_experience > 0 && (
+                            <span className="bg-white border border-slate-200 text-slate-600 text-[11px] font-medium px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 ml-2">
+                                {role.years_of_experience} yrs exp
+                            </span>
+                        )}
+                    </div>
+                ))}
+            </div>
         );
     }
 
@@ -212,9 +199,14 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
                     {worker.primary_role ? (
                         <div className="flex justify-between items-start gap-[8px]">
                             <div>
+                                {worker.primary_role.trade_name && (
+                                    <div className="text-[10px] font-semibold text-primary uppercase tracking-wider mb-1">
+                                        {worker.primary_role.trade_name} • Primary Role
+                                    </div>
+                                )}
                                 <div className="text-[16px] font-semibold text-blue-950">{worker.primary_role.role_name}</div>
                                 {worker.primary_role.specialties && worker.primary_role.specialties.length > 0 && (
-                                    <div className="text-[13px] text-slate-500 my-[4px]">{worker.primary_role.specialties.map((s:any) => s.name).join(", ")}</div>
+                                    <div className="text-[13px] text-slate-500 my-[4px]">{worker.primary_role.specialties.map((s:any) => s.name || s).join(", ")}</div>
                                 )}
                                 <div className="text-[11px] text-slate-400 tracking-[0.4px] mt-[2px]">{worker.primary_role.years_of_experience} Years Experience</div>
                             </div>
