@@ -39,6 +39,19 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
     const [loading, setLoading] = useState(false);
     const [selecting, setSelecting] = useState(false); // drag-select mode
 
+    // Track saved state to determine dirty status
+    const [savedState, setSavedState] = useState<{
+        startDate: string;
+        endDate: string;
+        blockedDates: string[];
+        recallDays: number;
+    }>({
+        startDate: "",
+        endDate: "",
+        blockedDates: [],
+        recallDays: 7,
+    });
+
     useEffect(() => {
         const loadAvailability = async () => {
             setLoading(true);
@@ -50,16 +63,47 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
                 const data = await res.json();
                 if (data.availability && data.availability.length > 0) {
                     const avail = data.availability[0];
+                    const initStart = avail.start_date || startDate;
+                    const initEnd = avail.end_date || "";
+                    const initBlocked = avail.blocked_dates || [];
+                    const initRecall = avail.recall_notice_days ?? 7;
+
                     if (avail.start_date) setStartDate(avail.start_date);
                     if (avail.end_date) setEndDate(avail.end_date || "");
                     if (avail.blocked_dates) setBlockedDates(new Set(avail.blocked_dates));
-                    if (avail.recall_notice_days) setRecallDays(avail.recall_notice_days);
+                    if (avail.recall_notice_days !== undefined) setRecallDays(avail.recall_notice_days);
+
+                    setSavedState({
+                        startDate: initStart,
+                        endDate: initEnd,
+                        blockedDates: initBlocked,
+                        recallDays: initRecall,
+                    });
+                } else {
+                    setSavedState({
+                        startDate,
+                        endDate,
+                        blockedDates: [],
+                        recallDays,
+                    });
                 }
             } catch (_) { /* silent */ }
             setLoading(false);
         };
         loadAvailability();
     }, [workerId]);
+
+    const currentBlockedArray = Array.from(blockedDates).sort();
+    const savedBlockedArray = [...savedState.blockedDates].sort();
+    const isBlockedDirty = currentBlockedArray.length !== savedBlockedArray.length || 
+        currentBlockedArray.some((d, idx) => d !== savedBlockedArray[idx]);
+
+    const isDirty = (
+        startDate !== savedState.startDate ||
+        endDate !== savedState.endDate ||
+        recallDays !== savedState.recallDays ||
+        isBlockedDirty
+    );
 
     const handleDayClick = (date: Date) => {
         const key = date.toISOString().split("T")[0];
@@ -97,7 +141,13 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
                 const err = await res.json();
                 throw new Error(err.error || "Failed to save");
             }
-            toast({ title: "Availability saved!", description: "Borrowers can now see your available dates." });
+            setSavedState({
+                startDate,
+                endDate,
+                blockedDates: Array.from(blockedDates),
+                recallDays,
+            });
+            toast({ title: "Availability saved!", description: "Borrowers can now see your available dates.", variant: "success" });
         } catch (err: any) {
             toast({ title: "Error", description: err.message, variant: "destructive" });
         }
@@ -109,7 +159,8 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
         try {
             await fetch("/api/employees/availability", { method: "DELETE" });
             setBlockedDates(new Set());
-            toast({ title: "Availability cleared" });
+            setSavedState(prev => ({ ...prev, blockedDates: [] }));
+            toast({ title: "Availability cleared", description: "All blocked dates have been removed.", variant: "success" });
         } catch (_) { /* silent */ }
         setSaving(false);
     };
@@ -140,8 +191,17 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
                                 <X size={13} className="mr-1" /> Clear All
                             </Button>
                         )}
-                        <Button size="sm" className="h-8 px-4 cursor-pointer" onClick={handleSave} disabled={saving}>
-                            {saving ? <Loader2 size={13} className="animate-spin mr-1" /> : <Save size={13} className="mr-1" />}
+                        <Button
+                            size="sm"
+                            className={`h-8 px-4 font-semibold transition-all duration-200 ${
+                                isDirty
+                                    ? "bg-primary text-white hover:bg-primary/90 shadow-sm cursor-pointer"
+                                    : "bg-gray-200 text-gray-500 border-gray-200 cursor-not-allowed hover:bg-gray-200"
+                            }`}
+                            onClick={handleSave}
+                            disabled={saving || !isDirty}
+                        >
+                            {saving ? <Loader2 size={13} className="animate-spin mr-1.5" /> : <Save size={13} className="mr-1.5" />}
                             Save Availability
                         </Button>
                     </div>
