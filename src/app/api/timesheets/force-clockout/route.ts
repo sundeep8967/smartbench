@@ -23,9 +23,10 @@ export async function POST(req: NextRequest) {
 
     if (!member) return NextResponse.json({ error: "No active company" }, { status: 403 });
 
-    const memberRoles: string[] = (member as any).roles || [];
-    const allowedRoles = ["Admin", "Manager", "Supervisor"];
-    if (!memberRoles.some(r => allowedRoles.includes(r))) {
+    const memberRoles: string[] = Array.isArray((member as any).roles) ? (member as any).roles : [];
+    const rolesLower = memberRoles.map(r => r.toLowerCase());
+    const allowedRoles = ["superadmin", "admin", "manager", "supervisor"];
+    if (!rolesLower.some(r => allowedRoles.includes(r))) {
         return NextResponse.json({ error: "Insufficient permissions" }, { status: 403 });
     }
 

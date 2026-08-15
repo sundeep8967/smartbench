@@ -76,6 +76,8 @@ export async function POST(request: Request) {
                     .eq('email', invite.email)
                     .maybeSingle();
 
+                const roleToAssign = (invite.role || 'worker').toLowerCase();
+
                 if (existingUser) {
                     // User exists: Add to company_members
                     const { error: memberError } = await supabaseAdmin
@@ -83,7 +85,7 @@ export async function POST(request: Request) {
                         .upsert({
                             user_id: existingUser.id,
                             company_id: companyId,
-                            roles: [invite.role || 'Worker'],
+                            roles: [roleToAssign],
                             status: 'Invited'
                         }, { onConflict: 'user_id, company_id' });
 
@@ -94,8 +96,8 @@ export async function POST(request: Request) {
                         .from('company_invitations')
                         .upsert({
                             company_id: companyId,
-                            email: invite.email,
-                            role: invite.role || 'Worker',
+                            email: invite.email.toLowerCase(),
+                            role: roleToAssign,
                             status: 'pending',
                             invited_by: user.id
                         }, { onConflict: 'company_id, email' });

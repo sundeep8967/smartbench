@@ -181,7 +181,6 @@ export async function GET(request: NextRequest) {
     }
 
     // Get certifications for all listed workers
-    // Check actual column name for certifications table
     const { data: workerCerts, error: certsError } = await (db as any)
         .from('worker_certifications')
         .select(`
@@ -195,19 +194,13 @@ export async function GET(request: NextRequest) {
         `)
         .in('worker_id', listedWorkerIds);
 
-    // Fallback: try user_id column if worker_id failed
-    let certsData = workerCerts;
     if (certsError) {
-        const { data: fallbackCerts } = await (db as any)
-            .from('worker_certifications')
-            .select(`id, user_id, system_certification_id, custom_name, expiration_date, document_url, system_certifications(name)`)
-            .in('user_id', listedWorkerIds);
-        certsData = (fallbackCerts || []).map((c: any) => ({ ...c, worker_id: c.user_id }));
+        console.error('Error fetching worker certifications:', certsError);
     }
 
     const certsByWorker = new Map<string, any[]>();
-    for (const c of (certsData || [])) {
-        const workerId = c.worker_id || c.user_id;
+    for (const c of (workerCerts || [])) {
+        const workerId = c.worker_id;
         const list = certsByWorker.get(workerId) || [];
         list.push({
             id: c.id,

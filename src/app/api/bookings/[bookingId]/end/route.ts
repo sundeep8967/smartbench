@@ -24,9 +24,11 @@ export async function POST(
 
     if (!member) return NextResponse.json({ error: "No active company" }, { status: 403 });
 
-    // Ensure member has permission
-    const roles: string[] = (member as any).roles || [];
-    if (!roles.includes('Admin') && !roles.includes('Supervisor') && !roles.includes('Manager')) {
+    // Ensure member has permission (superadmin, admin, supervisor, manager)
+    const roles: string[] = Array.isArray((member as any).roles) ? (member as any).roles : [];
+    const rolesLower = roles.map(r => r.toLowerCase());
+    const qualifies = rolesLower.some(r => ['superadmin', 'admin', 'supervisor', 'manager'].includes(r));
+    if (!qualifies) {
         return NextResponse.json({ error: "Insufficient permissions" }, { status: 403 });
     }
 

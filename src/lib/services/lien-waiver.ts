@@ -224,13 +224,14 @@ export async function generateAndSendLienWaiver(p: LienWaiverParams): Promise<vo
         // 2. Find borrower admin email
         const { data: borrowerAdmins } = await supabaseAdmin
             .from('company_members')
-            .select('user_id, users!inner(email, full_name)')
+            .select('user_id, roles, users!inner(email, full_name)')
             .eq('company_id', p.borrowerCompanyId)
-            .eq('status', 'Active')
-            .contains('roles', ['Admin'])
-            .limit(1);
+            .eq('status', 'Active');
 
-        const borrowerAdmin = (borrowerAdmins?.[0] as any);
+        const borrowerAdmin = (borrowerAdmins || []).find((m: any) => {
+            const roles: string[] = Array.isArray(m.roles) ? m.roles : [];
+            return roles.some((r: string) => ['admin', 'superadmin'].includes(r.toLowerCase()));
+        }) as any;
         const borrowerEmail: string | null = borrowerAdmin?.users?.email || null;
         const borrowerName: string = borrowerAdmin?.users?.full_name || 'Admin';
 
