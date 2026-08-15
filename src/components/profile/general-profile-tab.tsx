@@ -138,10 +138,16 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
             if (!res.ok || data.error) throw new Error(data.error || "Upload failed");
 
             setAvatarUrl(data.url);
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("profilePhotoUpdated", { detail: { url: data.url } }));
+            }
             toast({ title: "Photo updated", description: "Your avatar image was uploaded successfully.", variant: "success" });
         } catch (err: any) {
             // Revert back if upload failed
             setAvatarUrl(previousAvatar);
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("profilePhotoUpdated", { detail: { url: previousAvatar } }));
+            }
             toast({ title: "Upload failed", description: err.message, variant: "destructive" });
         } finally {
             setUploading(false);
@@ -253,6 +259,7 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
 
             toast({ title: "Profile updated", description: "Your general information has been saved.", variant: "success" });
             if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("profilePhotoUpdated", { detail: { url: avatarUrl } }));
                 window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty: false } }));
             }
         } catch (err: any) {
@@ -335,8 +342,13 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
                                         type="button"
                                         variant="ghost"
                                         size="sm"
-                                        onClick={() => setAvatarUrl("")}
-                                        className="text-xs text-red-600 hover:text-red-700 hover:bg-red-50"
+                                        onClick={() => {
+                                            setAvatarUrl("");
+                                            if (typeof window !== "undefined") {
+                                                window.dispatchEvent(new CustomEvent("profilePhotoUpdated", { detail: { url: "" } }));
+                                            }
+                                        }}
+                                        className="text-xs text-red-600 hover:text-red-700 hover:bg-red-50 cursor-pointer"
                                     >
                                         Remove
                                     </Button>
