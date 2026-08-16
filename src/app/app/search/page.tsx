@@ -147,9 +147,12 @@ export default function WorkerSearchPage() {
                                             {worker.trade}
                                         </div>
                                         <div className="flex flex-wrap gap-1">
-                                            {Array.isArray(worker.skills) ? worker.skills.map(s => (
-                                                <Badge key={s} variant="outline" className="text-xs">{s}</Badge>
-                                            )) : (
+                                            {Array.isArray(worker.skills) && worker.skills.length > 0 ? worker.skills.map((s, i) => {
+                                                const label = typeof s === 'string' ? s : (s as any)?.name ?? '';
+                                                return label ? (
+                                                    <Badge key={`${label}-${i}`} variant="outline" className="text-xs">{label}</Badge>
+                                                ) : null;
+                                            }) : (
                                                 <span className="text-xs text-muted-foreground">No specific skills listed</span>
                                             )}
                                         </div>
