@@ -166,7 +166,7 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                 throw new Error(result.error || "Upload failed");
             }
 
-            toast({ title: "Policy Uploaded ✓", description: `${POLICY_TYPES.find(t => t.value === selectedType)?.label} policy has been saved.` });
+            toast({ title: "Policy Uploaded ✓", description: `${POLICY_TYPES.find(t => t.value === selectedType)?.label} policy has been saved.`, variant: "success" });
             setIsUploadModalOpen(false);
             await loadPolicies();
         } catch (err: any) {

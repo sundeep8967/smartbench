@@ -173,7 +173,7 @@ export default function SettingsPage() {
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || "Reset failed");
             
-            toast({ title: "Stripe Reset Success", description: data.message });
+            toast({ title: "Stripe Reset Success", description: data.message, variant: "success" });
             setStripeAccountId(null);
             setIsStripeFullyOnboarded(false);
             setStripeNeedsAction(false);
@@ -190,7 +190,7 @@ export default function SettingsPage() {
         try {
             await updateTeamMemberRoleAction(memberId, newRole);
             setTeamMembers(prev => prev.map(m => m.id === memberId ? { ...m, roles: [newRole] } : m));
-            toast({ title: "Role Updated ✓", description: `Member role set to ${newRole}.` });
+            toast({ title: "Role Updated ✓", description: `Member role set to ${newRole}.`, variant: "success" });
         } catch (err: any) {
             toast({ title: "Update Failed", description: err.message, variant: "destructive" });
         } finally {
@@ -203,7 +203,7 @@ export default function SettingsPage() {
         try {
             await removeTeamMemberAction(memberId);
             setTeamMembers(prev => prev.filter(m => m.id !== memberId));
-            toast({ title: "Member Deactivated", description: "Team member access has been removed." });
+            toast({ title: "Member Deactivated", description: "Team member access has been removed.", variant: "success" });
         } catch (err: any) {
             toast({ title: "Failed to Remove", description: err.message, variant: "destructive" });
         }
@@ -221,7 +221,7 @@ export default function SettingsPage() {
             });
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || "Failed to send invite");
-            toast({ title: "Invite Sent ✓", description: `Invitation sent to ${inviteEmail} as ${inviteRole}.` });
+            toast({ title: "Invite Sent ✓", description: `Invitation sent to ${inviteEmail} as ${inviteRole}.`, variant: "success" });
             setIsInviteModalOpen(false);
             setInviteEmail("");
         } catch (err: any) {
