@@ -1,6 +1,6 @@
 
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { sendWorkerInvite } from '@/lib/services/mail';
 import { getCurrentUserRole } from '@/lib/auth/rbac';
 import { getBaseUrl } from '@/lib/utils';
@@ -8,8 +8,8 @@ import { getBaseUrl } from '@/lib/utils';
 export async function POST(request: NextRequest) {
     try {
         const supabase = await createClient();
+        const adminSupabase = await createAdminClient();
         const body = await request.json();
-
 
         // Normalize input: accepts { emails: string[] } OR { email: string }
         const emails: string[] = body.emails || (body.email ? [body.email] : []);
@@ -26,9 +26,9 @@ export async function POST(request: NextRequest) {
         }
 
         // 2. Get Admin's Company Context
-        const { data: adminMember } = await supabase
+        const { data: adminMember } = await adminSupabase
             .from('company_members')
-            .select('company_id, companies(name)')
+            .select('company_id, roles, companies(name)')
             .eq('user_id', user.id)
             .eq('status', 'Active')
             .maybeSingle();
@@ -43,10 +43,13 @@ export async function POST(request: NextRequest) {
         const companies = adminMember.companies as any;
         const companyName = companies?.name || 'SmartBench';
 
-
-        // Ensure user is Admin or Manager
-        const userRoles = await getCurrentUserRole(user.id, companyId);
-        const normalizedUserRoles = userRoles.map((r: string) => typeof r === 'string' ? r.toLowerCase() : r);
+        // Ensure user is Admin or Manager or SuperAdmin
+        const rawRoles: string[] = Array.isArray(adminMember.roles)
+            ? (adminMember.roles as any[]).map((r: any) => String(r))
+            : typeof adminMember.roles === 'string'
+            ? [adminMember.roles]
+            : [];
+        const normalizedUserRoles = rawRoles.map((r: string) => r.toLowerCase());
         const isAdminOrManager = normalizedUserRoles.includes('admin') || normalizedUserRoles.includes('manager') || normalizedUserRoles.includes('superadmin');
 
         if (!isAdminOrManager) {
@@ -60,28 +63,27 @@ export async function POST(request: NextRequest) {
         for (const email of emails) {
             try {
                 // Check if user exists
-                const { data: existingUser } = await supabase
+                const { data: existingUser } = await adminSupabase
                     .from('users')
                     .select('id')
                     .eq('email', email)
-                    .single();
+                    .maybeSingle();
 
                 if (existingUser) {
-
                     // User exists: Add to company_members
-                    const { error: memberError } = await supabase
+                    const { error: memberError } = await adminSupabase
                         .from('company_members')
                         .upsert({
                             user_id: existingUser.id,
                             company_id: companyId,
                             roles: [normalizedRoleToAssign],
                             status: 'Invited'
-                        }, { onConflict: 'user_id, company_id' }); // Update if exists
+                        }, { onConflict: 'user_id, company_id' });
 
                     if (memberError) throw memberError;
                 } else {
                     // User does not exist: Add to company_invitations
-                    const { error: inviteError } = await supabase
+                    const { error: inviteError } = await adminSupabase
                         .from('company_invitations')
                         .upsert({
                             company_id: companyId,
@@ -110,6 +112,12 @@ export async function POST(request: NextRequest) {
                 console.error(`Failed to invite ${email}:`, innerError);
                 results.push({ email, status: 'error', error: innerError.message });
             }
+        }
+
+        // Check if any errors occurred
+        const hasErrors = results.some(r => r.status === 'error');
+        if (hasErrors && results.length === 1) {
+            return NextResponse.json({ error: results[0].error || 'Failed to send invitation' }, { status: 400 });
         }
 
         // Return inviteUrls to client if SendGrid is mocked to allow local/dev testing

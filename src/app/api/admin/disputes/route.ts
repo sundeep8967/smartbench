@@ -30,8 +30,7 @@ export async function GET(req: NextRequest) {
         );
 
         // 2. Fetch all Disputed time entries
-        // We'll join booking -> borrower company & lender company
-        // and user -> worker name
+        // Join bookings -> borrower company & lender company, and worker (users)
         const { data: disputes, error } = await supabaseAdmin
             .from("time_entries")
             .select(`
@@ -40,19 +39,18 @@ export async function GET(req: NextRequest) {
                 status,
                 clock_in,
                 clock_out,
-                bookings!inner (
+                bookings (
                     id,
                     borrower_company_id,
-                    companies!bookings_borrower_company_id_fkey (
+                    lender_company_id,
+                    borrower_company:companies!bookings_borrower_company_id_fkey (
                         name
-                    )
-                ),
-                users!inner (
-                    full_name,
-                    company_members!inner (
-                        companies!inner (
-                            name
-                        )
+                    ),
+                    lender_company:companies!bookings_lender_company_id_fkey (
+                        name
+                    ),
+                    worker:users!bookings_worker_id_fkey (
+                        full_name
                     )
                 )
             `)
@@ -61,19 +59,22 @@ export async function GET(req: NextRequest) {
 
         if (error) {
             console.error("[Super Admin Disputes] DB Error:", error);
-            return NextResponse.json({ error: "Database error" }, { status: 500 });
+            return NextResponse.json({ error: error.message }, { status: 500 });
         }
 
         // 3. Format payload
-        const formattedDisputes = (disputes || []).map((d: any) => ({
-            timeEntryId: d.id,
-            bookingId: d.booking_id,
-            workerName: d.users.full_name,
-            lenderCompanyName: d.users.company_members?.[0]?.companies?.name || "Unknown Lender",
-            borrowerCompanyName: d.bookings.companies?.name || "Unknown Borrower",
-            shiftDate: d.clock_in,
-            status: d.status
-        }));
+        const formattedDisputes = (disputes || []).map((d: any) => {
+            const booking = d.bookings || {};
+            return {
+                timeEntryId: d.id,
+                bookingId: d.booking_id,
+                workerName: booking.worker?.full_name || "Unknown Worker",
+                lenderCompanyName: booking.lender_company?.name || "Unknown Lender",
+                borrowerCompanyName: booking.borrower_company?.name || "Unknown Borrower",
+                shiftDate: d.clock_in,
+                status: d.status
+            };
+        });
 
         return NextResponse.json({ disputes: formattedDisputes });
 

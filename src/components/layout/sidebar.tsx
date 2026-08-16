@@ -95,8 +95,27 @@ export function Sidebar() {
     };
 
     useEffect(() => {
-        setAvatarUrl(user?.user_metadata?.avatar_url || "");
-    }, [user?.user_metadata?.avatar_url]);
+        if (!user) {
+            setAvatarUrl("");
+            return;
+        }
+
+        // 1. Initial metadata fallback
+        const metaAvatar = user.user_metadata?.avatar_url || user.user_metadata?.picture || "";
+        if (metaAvatar) setAvatarUrl(metaAvatar);
+
+        // 2. Fetch latest avatar_url from public.users table
+        supabase
+            .from("users")
+            .select("avatar_url")
+            .eq("id", user.id)
+            .maybeSingle()
+            .then(({ data }) => {
+                if (data?.avatar_url) {
+                    setAvatarUrl(data.avatar_url);
+                }
+            });
+    }, [user?.id, user?.user_metadata?.avatar_url, user?.user_metadata?.picture]);
 
     // Company Owner, manager role, or SuperAdmin can see Company Settings
     useEffect(() => {
@@ -229,8 +248,15 @@ export function Sidebar() {
 
                 {/* Scrollable Nav */}
                 <div className="flex-1 overflow-y-auto py-6 px-3 space-y-8 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-                    <nav className="space-y-1">
-                        {(isWorker ? workerNav : (isSupervisor && !isManager && !isAdmin && !isSuperAdmin ? supervisorNav : mainNav)).map((item) => {
+                    {loading ? (
+                        <div className="space-y-2 px-2 animate-pulse">
+                            {[1, 2, 3, 4].map((i) => (
+                                <div key={i} className="h-9 bg-gray-100 rounded-md w-full" />
+                            ))}
+                        </div>
+                    ) : (
+                        <nav className="space-y-1">
+                            {(isWorker ? workerNav : (isSupervisor && !isManager && !isAdmin && !isSuperAdmin ? supervisorNav : mainNav)).map((item) => {
                             if (item.name === "Super Admin" && !isSuperAdmin) {
                                 return null;
                             }
@@ -276,6 +302,7 @@ export function Sidebar() {
                             );
                         })}
                     </nav>
+                    )}
                 </div>
 
                 {/* User Profile */}
@@ -284,11 +311,26 @@ export function Sidebar() {
                         <DropdownMenuTrigger asChild>
                             <div className="flex items-center justify-between p-2 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer group">
                                 <div className="flex items-center min-w-0">
-                                    <img
-                                        src={avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(user?.user_metadata?.full_name || user?.email || 'User')}&background=111827&color=fff`}
-                                        alt={user?.user_metadata?.full_name || "User"}
-                                        className="h-9 w-9 rounded-full ring-2 ring-white shadow-sm flex-shrink-0"
-                                    />
+                                    <div className="h-9 w-9 rounded-full ring-2 ring-gray-200 shadow-sm flex-shrink-0 overflow-hidden bg-primary/10 flex items-center justify-center">
+                                        {avatarUrl ? (
+                                            <img
+                                                src={avatarUrl}
+                                                alt={user?.user_metadata?.full_name || "User"}
+                                                className="h-full w-full object-cover"
+                                                referrerPolicy="no-referrer"
+                                                crossOrigin="anonymous"
+                                                onError={(e) => {
+                                                    // On broken external URL, fallback to generated initials avatar
+                                                    const name = user?.user_metadata?.full_name || user?.email || 'User';
+                                                    (e.target as HTMLImageElement).src = `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=2563eb&color=fff&bold=true`;
+                                                }}
+                                            />
+                                        ) : (
+                                            <span className="text-xs font-bold text-primary">
+                                                {(user?.user_metadata?.full_name || user?.email || 'U').charAt(0).toUpperCase()}
+                                            </span>
+                                        )}
+                                    </div>
                                     <div className="ml-3 overflow-hidden">
                                         <p className="text-sm font-semibold text-gray-900 truncate">{user?.user_metadata?.full_name || 'User'}</p>
                                         <p className="text-xs text-text-secondary truncate">{user?.email}</p>

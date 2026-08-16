@@ -289,11 +289,17 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
                     {/* Avatar Upload Section */}
                     <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5 pb-6 border-b border-gray-100">
                         <div className="relative group">
-                            <div className="h-24 w-24 rounded-full overflow-hidden border-2 border-gray-200 bg-gray-900 flex items-center justify-center shadow-md">
+                            <div className="h-24 w-24 rounded-full overflow-hidden border-2 border-gray-200 bg-gray-100 flex items-center justify-center shadow-md">
                                 <img
-                                    src={avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(fullName || initialData.email || 'User')}&background=111827&color=fff&size=128`}
+                                    src={avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(fullName || initialData.email || 'User')}&background=2563eb&color=fff&size=128&bold=true`}
                                     alt={fullName || "Avatar"}
                                     className="h-full w-full object-cover"
+                                    referrerPolicy="no-referrer"
+                                    crossOrigin="anonymous"
+                                    onError={(e) => {
+                                        const name = fullName || initialData.email || 'User';
+                                        (e.target as HTMLImageElement).src = `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=2563eb&color=fff&size=128&bold=true`;
+                                    }}
                                 />
                             </div>
                             <button
@@ -412,12 +418,16 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
                         <Label htmlFor="email" className="text-xs font-bold text-gray-700">
                             Email Address
                         </Label>
-                        <Input
-                            id="email"
-                            value={initialData.email}
-                            disabled
-                            className="bg-gray-50 text-gray-500 cursor-not-allowed"
-                        />
+                        <div className="relative">
+                            <Input
+                                id="email"
+                                value={initialData.email || ""}
+                                readOnly
+                                tabIndex={-1}
+                                title="Email address cannot be changed"
+                                className="bg-slate-50 border-slate-200 text-slate-800 font-medium cursor-not-allowed focus-visible:ring-0 focus-visible:border-slate-200 select-all"
+                            />
+                        </div>
                         <p className="text-[11px] text-text-tertiary">Email address is tied to your login account.</p>
                     </div>
                 </CardContent>
