@@ -307,7 +307,7 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
         <div className="space-y-dynamic relative">
             {/* Unified Filter Bar & Actions */}
             <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
-                <div className="flex flex-wrap items-stretch bg-white rounded-lg border border-card-border shadow-sm overflow-hidden flex-1">
+                <div className="flex flex-wrap items-stretch bg-white rounded-lg border border-card-border shadow-sm overflow-hidden flex-1 transition-all focus-within:ring-2 focus-within:ring-primary focus-within:border-primary">
                     {/* Search */}
                     <div className="flex items-center flex-1 min-w-[200px] px-3">
                         <Search className="h-4 w-4 text-text-tertiary flex-shrink-0" />
