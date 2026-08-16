@@ -404,6 +404,7 @@ export function EditEmployeeDialog({
                                         <SelectItem value="supervisor">Field Supervisor</SelectItem>
                                         <SelectItem value="manager">Office Manager</SelectItem>
                                         <SelectItem value="admin">Admin</SelectItem>
+                                        <SelectItem value="member">Member</SelectItem>
                                     </SelectContent>
                                 </Select>
                                 <p className="text-[11px] text-text-tertiary">Controls their app permissions &amp; access level.</p>

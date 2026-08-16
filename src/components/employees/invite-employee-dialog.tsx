@@ -152,6 +152,7 @@ export function InviteEmployeeDialog({ onInviteSent, trigger }: { onInviteSent?:
                                     <SelectItem value="supervisor">Field Supervisor</SelectItem>
                                     <SelectItem value="manager">Office Manager</SelectItem>
                                     <SelectItem value="admin">Admin</SelectItem>
+                                    <SelectItem value="member">Member</SelectItem>
                                 </SelectContent>
                             </Select>
                         </div>

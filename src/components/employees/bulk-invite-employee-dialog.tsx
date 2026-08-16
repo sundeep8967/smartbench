@@ -184,6 +184,7 @@ export function BulkInviteEmployeeDialog({ onInvitesSent }: { onInvitesSent?: ()
                                                     <SelectItem value="Field Supervisor">Field Supervisor</SelectItem>
                                                     <SelectItem value="Office Manager">Office Manager</SelectItem>
                                                     <SelectItem value="Admin">Admin</SelectItem>
+                                                    <SelectItem value="Member">Member</SelectItem>
                                                 </SelectContent>
                                             </Select>
                                         </div>
