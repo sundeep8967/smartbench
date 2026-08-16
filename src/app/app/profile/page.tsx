@@ -51,7 +51,7 @@ export default function ProfilePage() {
             supabase.from("company_members").select("roles, status, company_id").eq("user_id", user.id).eq("status", "Active").maybeSingle(),
         ]);
 
-        const currentAvatar = profileRes.data?.photo_url || (userRes.data as any)?.avatar_url || user.user_metadata?.avatar_url || "";
+        const currentAvatar = profileRes.data?.photo_url || (userRes.data as any)?.avatar_url || user.user_metadata?.avatar_url || user.user_metadata?.picture || "";
 
         const memberRoles: string[] = Array.isArray(memberRes.data?.roles)
             ? (memberRes.data.roles as any[]).map((r: any) => String(r).toLowerCase())
