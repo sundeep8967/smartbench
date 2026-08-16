@@ -175,6 +175,7 @@ export async function POST(request: NextRequest) {
                 if (r === 'office manager' || r === 'manager') return 'manager';
                 if (r === 'field supervisor' || r === 'supervisor') return 'supervisor';
                 if (r === 'field worker' || r === 'worker' || r === 'employee') return 'worker';
+                if (r === 'member') return 'member';
                 return r;
             })();
 

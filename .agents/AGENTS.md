@@ -159,5 +159,10 @@ To prevent breaking changes, data corruption, and production outages, all AI ass
   - Mutations must use typed Server Actions (`actions.ts`) or dedicated API endpoints with validation.
   - No ad-hoc scattered client fetches inside child components without error boundaries and toasts.
 
-### 6. Verification Gate
+### 6. Honest Error Handling & Accurate HTTP Status Codes (NO MISLEADING 200s)
+- **Accurate HTTP Statuses:** NEVER return `HTTP 200 OK` with `{ success: true }` when a mutation, insert, or update operation failed. Return `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`, or `500 Server Error` with `{ error: string }`.
+- **UI Error Feedback:** Frontend submit handlers must always check `if (!response.ok)` or inspect returned action errors before showing success toasts. Destructive red toasts with the actual server error message must be shown whenever operations fail.
+- **Admin Elevation for Service Operations:** Routes performing multi-table or cross-tenant operations (invites, member provisioning, webhooks) must use `createAdminClient()` so valid requests are never blocked by client RLS.
+
+### 7. Verification Gate
 - **Typecheck:** Every task modifying TypeScript or backend code MUST run `npx tsc --noEmit` and pass with 0 errors before completion.
