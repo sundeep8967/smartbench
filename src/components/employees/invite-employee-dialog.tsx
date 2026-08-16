@@ -148,9 +148,9 @@ export function InviteEmployeeDialog({ onInviteSent, trigger }: { onInviteSent?:
                                     <SelectValue placeholder="Select a role" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="worker">Worker</SelectItem>
-                                    <SelectItem value="supervisor">Supervisor</SelectItem>
-                                    <SelectItem value="manager">Manager</SelectItem>
+                                    <SelectItem value="worker">Field Worker</SelectItem>
+                                    <SelectItem value="supervisor">Field Supervisor</SelectItem>
+                                    <SelectItem value="manager">Office Manager</SelectItem>
                                     <SelectItem value="admin">Admin</SelectItem>
                                 </SelectContent>
                             </Select>

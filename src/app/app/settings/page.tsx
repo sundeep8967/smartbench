@@ -22,6 +22,7 @@ import {
     Info,
     Mail,
     Phone,
+    ShieldCheck,
 } from "lucide-react";
 import { TablePagination } from "@/components/ui/table-pagination";
 import { InsuranceVault } from "./insurance-vault";
@@ -60,6 +61,7 @@ export default function SettingsPage() {
         if (normalized === "breaks & lunch" || normalized === "breaks") return "Breaks & Lunch";
         if (normalized === "banking & payouts" || normalized === "banking" || normalized === "payouts") return "Banking & Payouts";
         if (normalized === "team members" || normalized === "team") return "Team Members";
+        if (normalized === "roles" || normalized === "roles & permissions") return "Roles";
         return "Company Profile";
     };
 
@@ -106,6 +108,7 @@ export default function SettingsPage() {
         { name: "Breaks & Lunch", icon: Coffee },
         { name: "Banking & Payouts", icon: Wallet },
         { name: "Team Members", icon: Users },
+        { name: "Roles", icon: ShieldCheck },
     ];
 
     useEffect(() => {
@@ -285,13 +288,14 @@ export default function SettingsPage() {
     }
 
     const ROLE_COLORS: Record<string, string> = {
-        Owner: "bg-purple-50 text-purple-700 border-purple-200 hover:bg-purple-100",
         Admin: "bg-red-50 text-red-700 border-red-200 hover:bg-red-100",
+        "Office Manager": "bg-orange-50 text-orange-700 border-orange-200 hover:bg-orange-100",
         Manager: "bg-orange-50 text-orange-700 border-orange-200 hover:bg-orange-100",
+        "Field Supervisor": "bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100",
         Supervisor: "bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100",
-        Employee: "bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100",
         "Field Worker": "bg-gray-100 text-gray-700 border-gray-200 hover:bg-gray-200",
-        Member: "bg-gray-100 text-gray-700 border-gray-200 hover:bg-gray-200",
+        Employee: "bg-gray-100 text-gray-700 border-gray-200 hover:bg-gray-200",
+        Member: "bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200",
     };
 
     return (
@@ -568,12 +572,13 @@ export default function SettingsPage() {
                 const paginatedMembers = filteredMembers.slice((safeTeamPage - 1) * teamItemsPerPage, safeTeamPage * teamItemsPerPage);
 
                 const ROLE_MAP: Record<string, { label: string; value: string; color: string }> = {
-                    superadmin: { label: "⚡ Super Admin", value: "Admin", color: "bg-purple-50 text-purple-700 border-purple-200" },
-                    admin: { label: "🛡️ Admin", value: "Admin", color: "bg-red-50 text-red-700 border-red-200" },
-                    manager: { label: "📋 Manager", value: "Manager", color: "bg-orange-50 text-orange-700 border-orange-200" },
-                    supervisor: { label: "👔 Supervisor", value: "Supervisor", color: "bg-blue-50 text-blue-700 border-blue-200" },
-                    worker: { label: "👷 Employee", value: "Employee", color: "bg-gray-100 text-gray-700 border-gray-200" },
-                    employee: { label: "👷 Employee", value: "Employee", color: "bg-gray-100 text-gray-700 border-gray-200" },
+                    superadmin: { label: "Admin", value: "Admin", color: "bg-red-50 text-red-700 border-red-200" },
+                    admin: { label: "Admin", value: "Admin", color: "bg-red-50 text-red-700 border-red-200" },
+                    manager: { label: "Office Manager", value: "Manager", color: "bg-orange-50 text-orange-700 border-orange-200" },
+                    supervisor: { label: "Field Supervisor", value: "Supervisor", color: "bg-blue-50 text-blue-700 border-blue-200" },
+                    worker: { label: "Field Worker", value: "Employee", color: "bg-gray-100 text-gray-700 border-gray-200" },
+                    employee: { label: "Field Worker", value: "Employee", color: "bg-gray-100 text-gray-700 border-gray-200" },
+                    member: { label: "Member", value: "Member", color: "bg-slate-100 text-slate-600 border-slate-200" },
                 };
 
                 return (
@@ -601,15 +606,16 @@ export default function SettingsPage() {
                                         setTeamCurrentPage(1);
                                     }}
                                 >
-                                    <SelectTrigger className="w-36 h-9 text-xs bg-white cursor-pointer shrink-0">
+                                    <SelectTrigger className="w-40 h-9 text-xs bg-white cursor-pointer shrink-0">
                                         <SelectValue placeholder="All Roles" />
                                     </SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="All">All Roles</SelectItem>
-                                        <SelectItem value="Admin">🛡️ Admin</SelectItem>
-                                        <SelectItem value="Manager">📋 Manager</SelectItem>
-                                        <SelectItem value="Supervisor">👔 Supervisor</SelectItem>
-                                        <SelectItem value="Worker">👷 Employee</SelectItem>
+                                        <SelectItem value="admin">Admin</SelectItem>
+                                        <SelectItem value="manager">Office Manager</SelectItem>
+                                        <SelectItem value="supervisor">Field Supervisor</SelectItem>
+                                        <SelectItem value="worker">Field Worker</SelectItem>
+                                        <SelectItem value="member">Member</SelectItem>
                                     </SelectContent>
                                 </Select>
                                 <Select
@@ -717,10 +723,11 @@ export default function SettingsPage() {
                                                                     </SelectValue>
                                                                 </SelectTrigger>
                                                                 <SelectContent>
-                                                                    <SelectItem value="Admin">🛡️ Admin</SelectItem>
-                                                                    <SelectItem value="Manager">📋 Manager</SelectItem>
-                                                                    <SelectItem value="Supervisor">👔 Supervisor</SelectItem>
-                                                                    <SelectItem value="Employee">👷 Employee</SelectItem>
+                                                                    <SelectItem value="Admin">Admin</SelectItem>
+                                                                    <SelectItem value="Manager">Office Manager</SelectItem>
+                                                                    <SelectItem value="Supervisor">Field Supervisor</SelectItem>
+                                                                    <SelectItem value="Employee">Field Worker</SelectItem>
+                                                                    <SelectItem value="Member">Member</SelectItem>
                                                                 </SelectContent>
                                                             </Select>
                                                         )}
@@ -795,14 +802,14 @@ export default function SettingsPage() {
                                 </DialogHeader>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                                     {[
-                                        { emoji: "🛡️", label: "Admin", color: "bg-red-50 border-red-200 text-red-800", badge: "bg-red-100 text-red-700", desc: "Full company administration: manages team members, insurance policies, company settings, billing, and payouts." },
-                                        { emoji: "📋", label: "Manager", color: "bg-orange-50 border-orange-200 text-orange-800", badge: "bg-orange-100 text-orange-700", desc: "Operations & talent: oversees projects, manages employee listings and availability, creates bookings, and approves timesheets." },
-                                        { emoji: "👔", label: "Supervisor", color: "bg-blue-50 border-blue-200 text-blue-800", badge: "bg-blue-100 text-blue-700", desc: "Field & shift coordination: on-site shift oversight, worker check-ins, and post-shift hours verification." },
-                                        { emoji: "👷", label: "Employee", color: "bg-gray-50 border-gray-200 text-gray-800", badge: "bg-gray-100 text-gray-700", desc: "Field worker dashboard: view personal profile, punch time clock, view assigned shift schedules, and direct messages." },
+                                        { label: "Admin", color: "bg-red-50 border-red-200 text-red-800", badge: "bg-red-100 text-red-700", desc: "Full company administration: manages team members, insurance policies, company settings, billing, and payouts. Note: Stripe/billing access is managed separately." },
+                                        { label: "Office Manager", color: "bg-orange-50 border-orange-200 text-orange-800", badge: "bg-orange-100 text-orange-700", desc: "Operations & talent: creates bookings, manages employee listings and availability, approves timesheets, and views financials." },
+                                        { label: "Field Supervisor", color: "bg-blue-50 border-blue-200 text-blue-800", badge: "bg-blue-100 text-blue-700", desc: "On-site shift coordination: worker check-ins, verifies post-shift hours, and can approve timesheets for borrowed workers." },
+                                        { label: "Field Worker", color: "bg-gray-50 border-gray-200 text-gray-800", badge: "bg-gray-100 text-gray-700", desc: "Personal dashboard: punch time clock, view assigned shift schedules, update personal profile, and direct messages." },
+                                        { label: "Member", color: "bg-slate-50 border-slate-200 text-slate-800", badge: "bg-slate-100 text-slate-700", desc: "Read-only access: can view company data and schedules but cannot make any changes or manage resources." },
                                     ].map(role => (
                                         <div key={role.label} className={`rounded-lg border px-4 py-3.5 ${role.color}`}>
                                             <div className="flex items-center gap-2 mb-1.5">
-                                                <span className="text-base">{role.emoji}</span>
                                                 <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${role.badge}`}>{role.label}</span>
                                             </div>
                                             <p className="text-xs leading-relaxed opacity-85">{role.desc}</p>
@@ -845,10 +852,11 @@ export default function SettingsPage() {
                             <Select value={inviteRole} onValueChange={setInviteRole}>
                                 <SelectTrigger className="h-9 text-sm bg-white cursor-pointer"><SelectValue /></SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="Admin">🛡️ Admin (Full settings, bookings &amp; policies)</SelectItem>
-                                    <SelectItem value="Manager">📋 Manager (Dispatch, schedule &amp; timesheets)</SelectItem>
-                                    <SelectItem value="Supervisor">👔 Supervisor (On-site review &amp; time verification)</SelectItem>
-                                    <SelectItem value="Employee">👷 Employee (Worker profile)</SelectItem>
+                                    <SelectItem value="Admin">Admin</SelectItem>
+                                    <SelectItem value="Manager">Office Manager</SelectItem>
+                                    <SelectItem value="Supervisor">Field Supervisor</SelectItem>
+                                    <SelectItem value="Employee">Field Worker</SelectItem>
+                                    <SelectItem value="Member">Member (Read-only)</SelectItem>
                                 </SelectContent>
                             </Select>
                             <p className="text-[11px] text-text-secondary">Defines their access permissions inside the company dashboard.</p>
@@ -876,6 +884,130 @@ export default function SettingsPage() {
                     </form>
                 </DialogContent>
             </Dialog>
+
+            {/* ─── Roles & Permissions Tab ─── */}
+            {activeTab === "Roles" && (() => {
+                const roles = ["Admin", "Office Manager", "Field Supervisor", "Field Worker", "Member"];
+                const roleColors = [
+                    "text-red-700 bg-red-50 border-red-200",
+                    "text-orange-700 bg-orange-50 border-orange-200",
+                    "text-blue-700 bg-blue-50 border-blue-200",
+                    "text-gray-700 bg-gray-100 border-gray-200",
+                    "text-slate-600 bg-slate-100 border-slate-200",
+                ];
+                const sections = [
+                    {
+                        section: "Company",
+                        rows: [
+                            { feature: "Company Profile & Settings", access: ["Full Access", "No Access", "No Access", "No Access", "View Only"] },
+                            { feature: "Billing & Stripe Payouts", access: ["Full Access", "No Access", "No Access", "No Access", "No Access"] },
+                            { feature: "Team Members (Invite/Manage)", access: ["Full Access", "No Access", "No Access", "No Access", "View Only"] },
+                        ]
+                    },
+                    {
+                        section: "Operations",
+                        rows: [
+                            { feature: "Bookings (Create/Manage)", access: ["Full Access", "Full Access", "View Assigned", "No Access", "View Only"] },
+                            { feature: "Projects", access: ["Full Access", "Full Access", "View Assigned", "No Access", "View Only"] },
+                            { feature: "Schedules", access: ["Full Access", "Full Access", "View Assigned", "View Own", "View Only"] },
+                        ]
+                    },
+                    {
+                        section: "Employees",
+                        rows: [
+                            { feature: "Employee Profiles (Invite/Edit)", access: ["Full Access", "Full Access", "View Only", "View Own", "View Only"] },
+                            { feature: "Availability Management", access: ["Full Access", "Full Access", "View Only", "Manage Own", "View Only"] },
+                            { feature: "Insurance Vault", access: ["Full Access", "Full Access", "No Access", "No Access", "No Access"] },
+                        ]
+                    },
+                    {
+                        section: "Time & Attendance",
+                        rows: [
+                            { feature: "Time Clock (Punch In/Out)", access: ["Full Access", "Full Access", "Full Access", "Own Shifts Only", "No Access"] },
+                            { feature: "Timesheets (View)", access: ["Full Access", "Full Access", "Assigned Workers", "View Own", "View Only"] },
+                            { feature: "Timesheets (Approve)", access: ["Full Access", "Full Access", "Assigned Workers", "No Access", "No Access"] },
+                            { feature: "Break & Lunch Policies", access: ["Full Access", "View Only", "No Access", "No Access", "No Access"] },
+                        ]
+                    },
+                    {
+                        section: "Financials",
+                        rows: [
+                            { feature: "View Financial Reports", access: ["Full Access", "Full Access", "No Access", "No Access", "No Access"] },
+                            { feature: "Lender Policies", access: ["Full Access", "View Only", "No Access", "No Access", "No Access"] },
+                        ]
+                    },
+                ];
+
+                const accessColor = (val: string) => {
+                    if (val === "Full Access") return "text-emerald-700 font-semibold";
+                    if (val === "No Access") return "text-gray-400";
+                    if (val.startsWith("View")) return "text-blue-600";
+                    if (val.includes("Own")) return "text-orange-600";
+                    return "text-gray-600";
+                };
+
+                return (
+                    <div className="space-y-6">
+                        <Card className="shadow-sm border-card-border">
+                            <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4">
+                                <CardTitle className="text-base font-bold text-gray-900 flex items-center gap-2">
+                                    <ShieldCheck size={16} className="text-primary" />
+                                    Roles &amp; Permissions
+                                </CardTitle>
+                                <p className="text-sm text-text-secondary">
+                                    A read-only reference showing what each role can access and do within SmartBench.
+                                </p>
+                            </CardHeader>
+                            <CardContent className="p-0">
+                                {/* Role Headers */}
+                                <div className="overflow-x-auto">
+                                    <table className="w-full text-sm border-collapse">
+                                        <thead>
+                                            <tr className="border-b border-card-border bg-gray-50/80">
+                                                <th className="text-left px-5 py-3 text-xs font-semibold text-text-secondary w-52">Feature</th>
+                                                {roles.map((role, i) => (
+                                                    <th key={role} className="px-4 py-3 text-center min-w-[130px]">
+                                                        <span className={`inline-block text-xs font-bold px-2.5 py-1 rounded-full border ${roleColors[i]}`}>
+                                                            {role}
+                                                        </span>
+                                                    </th>
+                                                ))}
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {sections.map((sec) => (
+                                                <>
+                                                    <tr key={sec.section + "-header"} className="bg-gray-50 border-t border-card-border">
+                                                        <td colSpan={roles.length + 1} className="px-5 py-2 text-[11px] font-bold uppercase tracking-wider text-text-tertiary">
+                                                            {sec.section}
+                                                        </td>
+                                                    </tr>
+                                                    {sec.rows.map((row, ri) => (
+                                                        <tr key={row.feature} className={`border-t border-card-border/60 ${ri % 2 === 0 ? "bg-white" : "bg-gray-50/30"} hover:bg-blue-50/20 transition-colors`}>
+                                                            <td className="px-5 py-3 text-xs font-medium text-gray-700">{row.feature}</td>
+                                                            {row.access.map((val, vi) => (
+                                                                <td key={vi} className={`px-4 py-3 text-center text-xs ${accessColor(val)}`}>
+                                                                    {val}
+                                                                </td>
+                                                            ))}
+                                                        </tr>
+                                                    ))}
+                                                </>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <div className="px-5 py-3 border-t border-card-border bg-gray-50/50 flex flex-wrap gap-4 text-[11px] text-text-secondary">
+                                    <span className="flex items-center gap-1.5"><span className="font-semibold text-emerald-700">Full Access</span> — can view, create, edit & delete</span>
+                                    <span className="flex items-center gap-1.5"><span className="font-semibold text-blue-600">View</span> — read-only access</span>
+                                    <span className="flex items-center gap-1.5"><span className="font-semibold text-orange-600">Own/Assigned</span> — limited to their own or assigned records</span>
+                                    <span className="flex items-center gap-1.5"><span className="font-semibold text-gray-400">No Access</span> — feature is hidden</span>
+                                </div>
+                            </CardContent>
+                        </Card>
+                    </div>
+                );
+            })()}
 
         </div>
     );
