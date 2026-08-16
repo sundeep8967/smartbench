@@ -101,21 +101,6 @@ export default function ProfilePage() {
         return () => window.removeEventListener("triggerProfileSave", handleSave);
     }, [activeFormId]);
 
-    if (loadingPage) {
-        return (
-            <div className="flex items-center justify-center py-24">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                <span className="ml-3 text-text-secondary font-medium">Loading profile...</span>
-            </div>
-        );
-    }
-
-    const activeSaveLabel = 
-        (activeTab === "General" || activeTab === "My Profile") ? "Save Changes" :
-        activeTab === "My Job" ? "Save Job Profile" :
-        (activeTab === "Marketplace Preferences" || activeTab === "Work Preferences") ? "Save Preferences" :
-        "Save Notifications";
-
     const [submittingOnboarding, setSubmittingOnboarding] = useState(false);
     const [submitSuccessMessage, setSubmitSuccessMessage] = useState<string | null>(null);
 
@@ -132,6 +117,21 @@ export default function ProfilePage() {
             setSubmittingOnboarding(false);
         }
     };
+
+    if (loadingPage) {
+        return (
+            <div className="flex items-center justify-center py-24">
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                <span className="ml-3 text-text-secondary font-medium">Loading profile...</span>
+            </div>
+        );
+    }
+
+    const activeSaveLabel = 
+        (activeTab === "General" || activeTab === "My Profile") ? "Save Changes" :
+        activeTab === "My Job" ? "Save Job Profile" :
+        (activeTab === "Marketplace Preferences" || activeTab === "Work Preferences") ? "Save Preferences" :
+        "Save Notifications";
 
     return (
         <div className="w-full space-y-6 pt-2 max-w-4xl pb-16">
