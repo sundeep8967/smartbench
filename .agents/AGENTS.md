@@ -151,5 +151,13 @@ To prevent breaking changes, data corruption, and production outages, all AI ass
 - **Webhooks:** Stripe webhooks MUST use `createAdminClient()` (service role). The standard client has no session cookies and will be blocked by RLS.
 - **Multi-Tenant Safety:** Every query for tenant data MUST filter by `company_id` matching the authenticated user's active company membership.
 
-### 5. Verification Gate
+### 5. Frontend & Component Modular Architecture Rules
+- **No Monolithic Files (>350 lines):** Page files (`page.tsx`) must be clean orchestrators (under 350 lines). Decompose tab views, modals, forms, and tables into focused, single-responsibility subcomponents (e.g. `src/app/app/settings/team-members-tab.tsx`, `roles-matrix-tab.tsx`).
+- **Strict React Hook Rules:** All React hooks (`useState`, `useEffect`, `useMemo`, `useCallback`) MUST be declared at the top level of the component before ANY conditional returns or early `if (loading) return` branches.
+- **Mandatory Unique Keys in Lists:** Every mapped JSX list element (`.map(...)`) MUST have a unique, deterministic `key` prop on the top-level element. If using fragments, use `<React.Fragment key={...}>` (never anonymous `<>` inside loops).
+- **Clean State & Data Flow:** 
+  - Mutations must use typed Server Actions (`actions.ts`) or dedicated API endpoints with validation.
+  - No ad-hoc scattered client fetches inside child components without error boundaries and toasts.
+
+### 6. Verification Gate
 - **Typecheck:** Every task modifying TypeScript or backend code MUST run `npx tsc --noEmit` and pass with 0 errors before completion.
