@@ -59,7 +59,7 @@ export async function GET(request: NextRequest) {
             ),
             company_members (
                 roles,
-                company:companies(id, name, phone, address, city, state, zip_code)
+                company:companies(id, name, contact_phone, address, city, state, zip_code)
             )
         `)
         .order("created_at", { ascending: false });

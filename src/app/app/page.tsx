@@ -28,13 +28,25 @@ export default async function DashboardPage() {
         redirect("/login");
     }
 
-    // Get user's company
+    // Get user's company and role
     const { data: member } = await supabase
         .from('company_members')
-        .select('company_id')
+        .select('company_id, roles')
         .eq('user_id', user.id)
         .eq('status', 'Active')
         .single();
+
+    const rawRoles = (member?.roles as string[]) || [];
+    const lowerRoles = rawRoles.map(r => r.toLowerCase());
+    const isSuperAdmin = lowerRoles.includes('superadmin');
+    const isAdmin = isSuperAdmin || lowerRoles.includes('admin');
+    const isManager = lowerRoles.includes('manager');
+    const isSupervisor = lowerRoles.includes('supervisor');
+
+    // If pure worker/employee or member with no management permissions, redirect to My Profile
+    if (!isAdmin && !isManager && !isSupervisor && !isSuperAdmin) {
+        redirect("/app/profile");
+    }
 
     let activeBookings = 0;
     let pendingVerifications = 0;

@@ -125,12 +125,20 @@ export async function POST(request: Request) {
         const successCount = results.filter(r => r.status === 'success').length;
         const failedCount = results.filter(r => r.status === 'failed').length;
 
+        if (successCount === 0 && failedCount > 0) {
+            return NextResponse.json({
+                error: results[0]?.error || 'Failed to send invitations',
+                results
+            }, { status: 400 });
+        }
+
         return NextResponse.json({
-            message: `Successfully invited ${successCount} worker${successCount !== 1 ? 's' : ''}. ${failedCount > 0 ? `${failedCount} failed.` : ''}`.trim(),
+            message: `Successfully invited ${successCount} worker${successCount !== 1 ? 's' : ''}.${failedCount > 0 ? ` ${failedCount} failed.` : ''}`,
             results,
+            success: true
         });
-    } catch (error) {
+    } catch (error: any) {
         console.error('Bulk invite error:', error);
-        return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+        return NextResponse.json({ error: error.message || 'Internal server error' }, { status: 500 });
     }
 }
