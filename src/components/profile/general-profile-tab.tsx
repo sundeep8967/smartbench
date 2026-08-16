@@ -412,12 +412,16 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
                         <Label htmlFor="email" className="text-xs font-bold text-gray-700">
                             Email Address
                         </Label>
-                        <Input
-                            id="email"
-                            value={initialData.email}
-                            disabled
-                            className="bg-gray-50 text-gray-500 cursor-not-allowed"
-                        />
+                        <div className="relative">
+                            <Input
+                                id="email"
+                                value={initialData.email || ""}
+                                readOnly
+                                tabIndex={-1}
+                                title="Email address cannot be changed"
+                                className="bg-slate-50 border-slate-200 text-slate-800 font-medium cursor-not-allowed focus-visible:ring-0 focus-visible:border-slate-200 select-all"
+                            />
+                        </div>
                         <p className="text-[11px] text-text-tertiary">Email address is tied to your login account.</p>
                     </div>
                 </CardContent>
