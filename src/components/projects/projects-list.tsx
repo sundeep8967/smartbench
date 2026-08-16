@@ -12,6 +12,7 @@ import { EditProjectDialog } from "@/components/projects/edit-project-dialog";
 import { DeleteProjectButton } from "@/components/projects/delete-project-button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { TablePagination } from "@/components/ui/table-pagination";
+import { useToast } from "@/components/ui/use-toast";
 import type { Project } from "@/types";
 import { bulkDeleteProjectsAction, bulkImportProjectsAction } from "@/app/app/projects/actions";
 import { BulkDeleteProjectsDialog } from "@/components/projects/bulk-delete-projects-dialog";
@@ -38,6 +39,7 @@ const CARDS_PER_PAGE = 12;
 const ROWS_PER_PAGE = 15;
 
 export function ProjectsList({ projects }: { projects: Project[] }) {
+    const { toast } = useToast();
     const [viewState, setViewState] = useState<"card" | "table">("card");
 
     useEffect(() => {
@@ -246,27 +248,42 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
             skipEmptyLines: true,
             complete: async (results) => {
                 try {
-                    const formattedData = results.data.map((row: any) => ({
-                        name: row["Project Name"] || row.Name || row.name,
-                        address: row.Address || row.address,
-                        project_description: row.Description || row.project_description || null,
-                        daily_start_time: row.Earliest_Start || row.daily_start_time || null,
-                        meeting_location_type: row.Meeting_Point || row.meeting_location_type || null,
-                        meeting_instructions: row.Instructions || row.meeting_instructions || null,
-                        timezone: row.Timezone || row.timezone || "America/Chicago",
-                        lat: 0,
-                        lng: 0,
-                    })).filter(p => p.name && p.address);
+                    const formattedData = results.data.map((row: any) => {
+                        const rawMeeting = (row["Meeting_Point"] || row.Meeting_Point || row.meeting_location_type || "").trim();
+                        let normalizedMeeting: string | null = null;
+                        let instructions = row.Instructions || row.meeting_instructions || null;
+
+                        if (rawMeeting.toLowerCase() === "front of house" || rawMeeting.toLowerCase() === "front_of_house") {
+                            normalizedMeeting = "Front of House";
+                        } else if (rawMeeting) {
+                            normalizedMeeting = "Other";
+                            if (!instructions && rawMeeting.toLowerCase() !== "other") {
+                                instructions = rawMeeting;
+                            }
+                        }
+
+                        return {
+                            name: row["Project Name"] || row.Name || row.name,
+                            address: row.Address || row.address,
+                            project_description: row.Description || row.project_description || null,
+                            daily_start_time: row.Earliest_Start || row.daily_start_time || null,
+                            meeting_location_type: normalizedMeeting,
+                            meeting_instructions: instructions,
+                            timezone: row.Timezone || row.timezone || "America/Chicago",
+                            lat: 0,
+                            lng: 0,
+                        };
+                    }).filter((p: any) => p.name && p.address);
 
                     if (formattedData.length > 0) {
                         await bulkImportProjectsAction(formattedData);
-                        alert(`Successfully imported ${formattedData.length} projects!`);
+                        toast({ title: "Import successful", description: `Successfully imported ${formattedData.length} projects!`, variant: "success" });
                     } else {
-                        alert("No valid projects found in CSV. Please verify column headings (Project Name, Address).");
+                        toast({ title: "Import failed", description: "No valid projects found in CSV. Please verify column headings (Project Name, Address).", variant: "destructive" });
                     }
-                } catch (error) {
+                } catch (error: any) {
                     console.error("Import failed:", error);
-                    alert("Failed to import projects.");
+                    toast({ title: "Import failed", description: error?.message || "Failed to import projects.", variant: "destructive" });
                 } finally {
                     setIsImporting(false);
                     if (fileInputRef.current) fileInputRef.current.value = "";
