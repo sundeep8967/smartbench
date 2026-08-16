@@ -48,7 +48,18 @@ export default function SettingsPage() {
     const router = useRouter();
     const tabParam = searchParams.get("tab");
 
-    const [activeTab, setActiveTab] = useState(tabParam || "Company Profile");
+    const getInitialTab = (param: string | null) => {
+        if (!param) return "Company Profile";
+        const normalized = param.toLowerCase().replace(/[-_]/g, " ");
+        if (normalized === "insurance" || normalized === "insurance vault") return "Insurance";
+        if (normalized === "policies") return "Policies";
+        if (normalized === "breaks & lunch" || normalized === "breaks") return "Breaks & Lunch";
+        if (normalized === "banking & payouts" || normalized === "banking" || normalized === "payouts") return "Banking & Payouts";
+        if (normalized === "team members" || normalized === "team") return "Team Members";
+        return "Company Profile";
+    };
+
+    const [activeTab, setActiveTab] = useState(getInitialTab(tabParam));
     const [company, setCompany] = useState<any>(null);
     const [stripeAccountId, setStripeAccountId] = useState<string | null>(null);
     const [isStripeFullyOnboarded, setIsStripeFullyOnboarded] = useState(false);
@@ -271,7 +282,7 @@ export default function SettingsPage() {
                     {tabs.map((tab) => (
                         <button
                             key={tab.name}
-                            onClick={() => setActiveTab(tab.name)}
+                            onClick={() => handleTabChange(tab.name)}
                             className={`pb-3 px-2 flex items-center text-sm font-medium border-b-2 transition-all whitespace-nowrap ${activeTab === tab.name
                                 ? "border-primary text-primary"
                                 : "border-transparent text-text-secondary hover:text-text-secondary hover:border-table-border"
