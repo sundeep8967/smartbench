@@ -465,7 +465,9 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
 
                                 {/* Expiration Date Input */}
                                 <div className="space-y-1.5">
-                                    <Label className="text-xs font-semibold text-gray-700">Expiration Date</Label>
+                                    <Label className="text-xs font-semibold text-gray-700">
+                                        Expiration Date <span className="text-red-500 font-bold">*</span>
+                                    </Label>
                                     <Input
                                         type="date"
                                         value={expirationDate}
