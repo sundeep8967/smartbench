@@ -1722,28 +1722,37 @@ export type Database = {
       }
       worker_rates: {
         Row: {
+          base_pay_rate: number | null
           company_id: string
           created_at: string | null
           hourly_rate: number
           id: string
+          labor_burden_rate: number | null
+          markup_rate: number | null
           overtime_rate: number | null
           updated_at: string | null
           worker_id: string
         }
         Insert: {
+          base_pay_rate?: number | null
           company_id: string
           created_at?: string | null
           hourly_rate: number
           id?: string
+          labor_burden_rate?: number | null
+          markup_rate?: number | null
           overtime_rate?: number | null
           updated_at?: string | null
           worker_id: string
         }
         Update: {
+          base_pay_rate?: number | null
           company_id?: string
           created_at?: string | null
           hourly_rate?: number
           id?: string
+          labor_burden_rate?: number | null
+          markup_rate?: number | null
           overtime_rate?: number | null
           updated_at?: string | null
           worker_id?: string

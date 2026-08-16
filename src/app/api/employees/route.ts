@@ -39,7 +39,7 @@ export async function GET(request: NextRequest) {
     const { data: profiles } = userIds.length > 0
         ? await adminSupabase
             .from('worker_profiles')
-            .select('user_id, trade, skills, photo_url, home_zip_code, shifts_worked, on_time_rating, overall_rating')
+            .select('user_id, trade, skills, certifications, photo_url, home_zip_code, max_travel_distance_miles, tools_equipment, shifts_worked, on_time_rating, overall_rating')
             .in('user_id', userIds)
         : { data: [] };
 
@@ -79,10 +79,10 @@ export async function GET(request: NextRequest) {
     // Get employee rates for this company using admin client
     const { data: rates } = await adminSupabase
         .from('worker_rates')
-        .select('worker_id, hourly_rate')
+        .select('worker_id, hourly_rate, base_pay_rate, labor_burden_rate, markup_rate')
         .eq('company_id', member.company_id);
 
-    const ratesMap = new Map((rates || []).map(r => [r.worker_id, r.hourly_rate]));
+    const ratesMap = new Map((rates || []).map(r => [r.worker_id, r]));
 
     // Get active bookings using admin client
     const { data: bookings } = await adminSupabase
@@ -165,8 +165,14 @@ export async function GET(request: NextRequest) {
             deployment_status: deploymentStatus,
             trade: workerProfile?.trade || null,
             skills: workerProfile?.skills || [],
+            certifications: workerProfile?.certifications || [],
+            tools_equipment: workerProfile?.tools_equipment || null,
+            max_travel_distance_miles: workerProfile?.max_travel_distance_miles || null,
             photo_url: workerProfile?.photo_url || null,
-            hourly_rate: ratesMap.get(m.user_id) || null,
+            hourly_rate: ratesMap.get(m.user_id)?.hourly_rate || null,
+            base_pay_rate: ratesMap.get(m.user_id)?.base_pay_rate || null,
+            labor_burden_rate: ratesMap.get(m.user_id)?.labor_burden_rate || null,
+            markup_rate: ratesMap.get(m.user_id)?.markup_rate || null,
             home_zip_code: workerProfile?.home_zip_code || null,
             shifts_worked: (workerProfile as any)?.shifts_worked ?? 0,
             on_time_rating: (workerProfile as any)?.on_time_rating ?? null,

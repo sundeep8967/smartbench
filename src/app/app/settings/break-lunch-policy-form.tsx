@@ -283,7 +283,7 @@ export function BreakLunchPolicyForm({ companyId, initialData }: BreakLunchPolic
                 throw new Error(errData.error || "Failed to save policy");
             }
 
-            toast({ title: "Policies Saved ✓", description: "Breaks & Lunch policy settings have been updated." });
+            toast({ title: "Policies Saved ✓", description: "Breaks & Lunch policy settings have been updated.", variant: "success" });
         } catch (err: any) {
             console.error("Error saving breaks policy:", err);
             toast({ title: "Save Failed", description: err.message, variant: "destructive" });

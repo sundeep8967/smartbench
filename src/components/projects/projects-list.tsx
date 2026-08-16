@@ -199,15 +199,29 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
         }
     };
 
+    const handleDownloadTemplate = (e: React.MouseEvent) => {
+        e.preventDefault();
+        const headers = ["Project Name", "Address", "Description", "Earliest_Start", "Meeting_Point", "Instructions"];
+        const csv = headers.join(",") + "\n";
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement("a");
+        const url = URL.createObjectURL(blob);
+        link.setAttribute("href", url);
+        link.setAttribute("download", "projects_example_template.csv");
+        link.style.visibility = 'hidden';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    };
+
     const handleExportCSV = () => {
         const dataToExport = filteredProjects.map(p => ({
-            Name: p.name,
+            "Project Name": p.name,
             Address: p.address,
             Description: p.project_description || "",
             Earliest_Start: p.daily_start_time || "",
             Meeting_Point: p.meeting_location_type || "",
             Instructions: p.meeting_instructions || "",
-            Timezone: p.timezone || "America/Chicago"
         }));
 
         const csv = Papa.unparse(dataToExport);
@@ -233,7 +247,7 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
             complete: async (results) => {
                 try {
                     const formattedData = results.data.map((row: any) => ({
-                        name: row.Name || row.name,
+                        name: row["Project Name"] || row.Name || row.name,
                         address: row.Address || row.address,
                         project_description: row.Description || row.project_description || null,
                         daily_start_time: row.Earliest_Start || row.daily_start_time || null,
@@ -241,14 +255,14 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                         meeting_instructions: row.Instructions || row.meeting_instructions || null,
                         timezone: row.Timezone || row.timezone || "America/Chicago",
                         lat: 0,
-                        lng: 0, // Should be geocoded ideally
-                    })).filter(p => p.name && p.address); // Basic validation
+                        lng: 0,
+                    })).filter(p => p.name && p.address);
 
                     if (formattedData.length > 0) {
                         await bulkImportProjectsAction(formattedData);
                         alert(`Successfully imported ${formattedData.length} projects!`);
                     } else {
-                        alert("No valid projects found in CSV.");
+                        alert("No valid projects found in CSV. Please verify column headings (Project Name, Address).");
                     }
                 } catch (error) {
                     console.error("Import failed:", error);
@@ -263,13 +277,22 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
 
     if (projects.length === 0 && !isImporting) {
         return (
-            <div className="col-span-full text-center py-12 bg-gray-50 rounded-lg border border-dashed">
-                <p className="text-muted-foreground mb-4">No projects found. Create your first project to get started.</p>
-                <div className="flex items-center justify-center space-x-4">
+            <div className="col-span-full text-center py-12 px-4 bg-gray-50 rounded-lg border border-dashed border-gray-200">
+                <p className="text-muted-foreground mb-4 max-w-lg mx-auto text-sm">
+                    No projects found. Create your first project to get started, or{" "}
+                    <button
+                        onClick={handleDownloadTemplate}
+                        className="text-primary hover:underline font-medium inline-block focus:outline-none"
+                    >
+                        download an example CSV
+                    </button>{" "}
+                    file you can populate and import.
+                </p>
+                <div className="flex items-center justify-center space-x-3">
                     <CreateProjectDialog />
                     <button
                         onClick={() => fileInputRef.current?.click()}
-                        className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground h-9 px-4 py-2"
+                        className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 border border-input bg-background shadow-xs hover:bg-accent hover:text-accent-foreground h-9 px-4 py-2"
                     >
                         <Upload className="h-4 w-4 mr-2" />
                         Import CSV

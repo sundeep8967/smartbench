@@ -14,8 +14,13 @@ export async function POST(request: NextRequest) {
         const body = await request.json();
         const {
             workerId,
+            role,
             minimum_shift_length_hours,
             hourly_rate,
+            base_pay_rate,
+            labor_burden_rate,
+            markup_rate,
+            approve, // boolean flag to approve worker profile and onboarding
             // Profile page fields
             long_term_eligible,
             home_zip_code,
@@ -126,31 +131,79 @@ export async function POST(request: NextRequest) {
             }
         }
 
-        // Update hourly rate — only if provided
+        // Update rates breakdown — if provided
+        const ratePayload: Record<string, any> = {
+            worker_id: workerId,
+            company_id: companyMember.company_id,
+        };
         if (hourly_rate !== undefined && hourly_rate !== null && !isNaN(Number(hourly_rate))) {
+            ratePayload.hourly_rate = Number(hourly_rate);
+        }
+        if (base_pay_rate !== undefined && base_pay_rate !== null && !isNaN(Number(base_pay_rate))) {
+            ratePayload.base_pay_rate = Number(base_pay_rate);
+        }
+        if (labor_burden_rate !== undefined && labor_burden_rate !== null && !isNaN(Number(labor_burden_rate))) {
+            ratePayload.labor_burden_rate = Number(labor_burden_rate);
+        }
+        if (markup_rate !== undefined && markup_rate !== null && !isNaN(Number(markup_rate))) {
+            ratePayload.markup_rate = Number(markup_rate);
+        }
+
+        if (Object.keys(ratePayload).length > 2) {
             let { error: rateError } = await adminSupabase
                 .from('worker_rates')
-                .upsert({
-                    worker_id: workerId,
-                    company_id: companyMember.company_id,
-                    hourly_rate: hourly_rate
-                }, { onConflict: 'worker_id,company_id' });
+                .upsert(ratePayload as any, { onConflict: 'worker_id,company_id' });
 
             if (rateError) {
                 const retry = await supabase
                     .from('worker_rates')
-                    .upsert({
-                        worker_id: workerId,
-                        company_id: companyMember.company_id,
-                        hourly_rate: hourly_rate
-                    }, { onConflict: 'worker_id,company_id' });
+                    .upsert(ratePayload as any, { onConflict: 'worker_id,company_id' });
                 rateError = retry.error;
             }
 
             if (rateError) {
                 console.error("Rate error:", rateError);
-                return NextResponse.json({ error: rateError.message || "Failed to save lending rate" }, { status: 500 });
+                return NextResponse.json({ error: rateError.message || "Failed to save lending rates" }, { status: 500 });
             }
+        }
+
+        // Update company member role if provided
+        if (role) {
+            const canonicalRole = (() => {
+                const r = role.toString().toLowerCase().trim();
+                if (r === 'admin' || r === 'superadmin') return r;
+                if (r === 'office manager' || r === 'manager') return 'manager';
+                if (r === 'field supervisor' || r === 'supervisor') return 'supervisor';
+                if (r === 'field worker' || r === 'worker' || r === 'employee') return 'worker';
+                return r;
+            })();
+
+            await adminSupabase
+                .from('company_members')
+                .update({ roles: [canonicalRole] })
+                .eq('user_id', workerId)
+                .eq('company_id', companyMember.company_id);
+        }
+
+        // If approve flag is true, mark user_state as 'Profile_Complete' so employee can now be listed
+        if (approve) {
+            await (adminSupabase.from('users') as any)
+                .update({
+                    user_state: 'Profile_Complete',
+                    updated_at: new Date().toISOString()
+                })
+                .eq('id', workerId);
+
+            // Send in-app notification to the approved worker
+            await (adminSupabase.from('notifications') as any).insert({
+                user_id: workerId,
+                title: "Profile Approved & Verified",
+                message: "Your company administrator has approved your onboarding profile and configured your marketplace lending rates.",
+                type: "team_member_joined",
+                action_url: "/app/profile",
+                read: false,
+                created_at: new Date().toISOString()
+            });
         }
 
         return NextResponse.json({ success: true });

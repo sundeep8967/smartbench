@@ -35,14 +35,14 @@ export function BulkInviteEmployeeDialog({ onInvitesSent }: { onInvitesSent?: ()
     const [open, setOpen] = useState(false);
     const [loading, setLoading] = useState(false);
     const [invites, setInvites] = useState<InviteRow[]>([
-        { id: '1', email: '', firstName: '', lastName: '', role: 'Employee' }
+        { id: '1', email: '', firstName: '', lastName: '', role: 'Field Worker' }
     ]);
     const { toast } = useToast();
 
     const handleAddRow = () => {
         setInvites([
             ...invites,
-            { id: Math.random().toString(36).substr(2, 9), email: '', firstName: '', lastName: '', role: 'Employee' }
+            { id: Math.random().toString(36).substr(2, 9), email: '', firstName: '', lastName: '', role: 'Field Worker' }
         ]);
     };
 
@@ -180,9 +180,9 @@ export function BulkInviteEmployeeDialog({ onInvitesSent }: { onInvitesSent?: ()
                                                     <SelectValue />
                                                 </SelectTrigger>
                                                 <SelectContent>
-                                                    <SelectItem value="Employee">Employee</SelectItem>
-                                                    <SelectItem value="Supervisor">Supervisor</SelectItem>
-                                                    <SelectItem value="Manager">Manager</SelectItem>
+                                                    <SelectItem value="Field Worker">Field Worker</SelectItem>
+                                                    <SelectItem value="Field Supervisor">Field Supervisor</SelectItem>
+                                                    <SelectItem value="Office Manager">Office Manager</SelectItem>
                                                     <SelectItem value="Admin">Admin</SelectItem>
                                                 </SelectContent>
                                             </Select>

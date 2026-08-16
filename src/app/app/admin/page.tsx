@@ -4,10 +4,18 @@ import { useState } from "react";
 import useSWR from "swr";
 import { fetcher } from "@/lib/swr-fetcher";
 import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import {
     Users, Building2, BarChart3, CreditCard, Clock, TrendingUp,
     ShieldCheck, Loader2, Activity, DollarSign,
 } from "lucide-react";
+import {
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+    DialogFooter,
+} from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { UserManagement } from "@/components/admin/user-management";
 import { CompanyManagement } from "@/components/admin/company-management";
@@ -50,10 +58,13 @@ function StatCard({
     );
 }
 
-const formatCurrency = (cents: number) =>
-    new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
+const formatCurrency = (cents?: number | null) =>
+    new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format((Number(cents) || 0) / 100);
 
 export default function SuperAdminPage() {
+    const [activeTab, setActiveTab] = useState("overview");
+    const [selectedUser, setSelectedUser] = useState<any>(null);
+
     const { data, isLoading: loading, error } = useSWR("/api/admin/stats", fetcher, {
         revalidateOnFocus: false,
         dedupingInterval: 60000,
@@ -88,7 +99,7 @@ export default function SuperAdminPage() {
     return (
         <div className="space-y-8">
             {/* Dashboard Tabs */}
-            <Tabs defaultValue="overview" className="w-full space-y-6">
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-6">
                 <TabsList className="flex flex-wrap h-auto gap-1 p-1.5 max-w-full">
                     <TabsTrigger value="overview">Overview</TabsTrigger>
                     <TabsTrigger value="users">Users</TabsTrigger>
@@ -108,34 +119,42 @@ export default function SuperAdminPage() {
                 <TabsContent value="overview" forceMount className="space-y-8 data-[state=inactive]:hidden">
                     {/* Stats Grid */}
                     <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-                        <StatCard
-                            title="Total Users"
-                            value={summary.totalUsers.toLocaleString()}
-                            sub="Registered accounts"
-                            icon={Users}
-                            color="bg-primary/5 text-primary"
-                        />
-                        <StatCard
-                            title="Total Companies"
-                            value={summary.totalCompanies.toLocaleString()}
-                            sub="Lender + Borrower orgs"
-                            icon={Building2}
-                            color="bg-purple-50 text-purple-700"
-                        />
-                        <StatCard
-                            title="Total Bookings"
-                            value={summary.totalBookings.toLocaleString()}
-                            sub={`${summary.activeBookings} active`}
-                            icon={BarChart3}
-                            color="bg-green-50 text-green-700"
-                        />
-                        <StatCard
-                            title="Time Entries"
-                            value={summary.totalTimeEntries.toLocaleString()}
-                            sub="Clock-in records"
-                            icon={Clock}
-                            color="bg-orange-50 text-orange-700"
-                        />
+                        <div onClick={() => setActiveTab("users")} className="cursor-pointer">
+                            <StatCard
+                                title="Total Users"
+                                value={summary.totalUsers.toLocaleString()}
+                                sub="Registered accounts →"
+                                icon={Users}
+                                color="bg-primary/5 text-primary"
+                            />
+                        </div>
+                        <div onClick={() => setActiveTab("companies")} className="cursor-pointer">
+                            <StatCard
+                                title="Total Companies"
+                                value={summary.totalCompanies.toLocaleString()}
+                                sub="Lender + Borrower orgs →"
+                                icon={Building2}
+                                color="bg-purple-50 text-purple-700"
+                            />
+                        </div>
+                        <div onClick={() => setActiveTab("bookings")} className="cursor-pointer">
+                            <StatCard
+                                title="Total Bookings"
+                                value={summary.totalBookings.toLocaleString()}
+                                sub={`${summary.activeBookings} active →`}
+                                icon={BarChart3}
+                                color="bg-green-50 text-green-700"
+                            />
+                        </div>
+                        <div onClick={() => setActiveTab("timeline")} className="cursor-pointer">
+                            <StatCard
+                                title="Time Entries"
+                                value={summary.totalTimeEntries.toLocaleString()}
+                                sub="Clock-in records →"
+                                icon={Clock}
+                                color="bg-orange-50 text-orange-700"
+                            />
+                        </div>
                     </div>
 
                     {/* Revenue Row */}
@@ -148,49 +167,54 @@ export default function SuperAdminPage() {
                             color="bg-emerald-50 text-emerald-700"
                         />
                         <StatCard
-                            title="Service Fees Earned"
-                            value={formatCurrency(summary.totalServiceFeesCents)}
-                            sub="SmartBench platform share"
+                            title="Net Platform Margin"
+                            value={formatCurrency(summary.totalPlatformFeeCents)}
+                            sub="SmartBench Take"
                             icon={DollarSign}
-                            color="bg-primary/5 text-primary"
+                            color="bg-blue-50 text-blue-700"
                         />
                         <StatCard
-                            title="Payouts Released"
-                            value={formatCurrency(summary.totalPayoutsReleasedCents)}
-                            sub="To lender Stripe accounts"
-                            icon={CreditCard}
-                            color="bg-gray-100 text-text-secondary"
+                            title="Active Disputes"
+                            value={String(summary.openDisputes || 0)}
+                            sub="Requires Resolution"
+                            icon={ShieldCheck}
+                            color="bg-red-50 text-red-700"
                         />
                     </div>
 
-                    {/* Recent Activity */}
+                    {/* 2-Column: Recent Bookings + Recent Users */}
                     <div className="grid gap-6 lg:grid-cols-2">
                         {/* Recent Bookings */}
                         <Card className="shadow-sm border-gray-100">
                             <CardContent className="p-0">
-                                <div className="px-6 py-4 border-b border-card-border">
+                                <div className="px-6 py-4 border-b border-card-border flex items-center justify-between">
                                     <h2 className="font-bold text-gray-900">Recent Bookings</h2>
+                                    <button onClick={() => setActiveTab("bookings")} className="text-xs text-primary font-medium hover:underline">View all →</button>
                                 </div>
                                 <div className="divide-y divide-gray-50">
                                     {(recentBookings || []).length === 0 ? (
                                         <p className="px-6 py-8 text-text-tertiary text-sm text-center">No bookings yet.</p>
                                     ) : (recentBookings || []).map((b: any) => (
-                                        <div key={b.id} className="px-6 py-3.5 flex items-center justify-between">
+                                        <div key={b.id} className="px-6 py-3.5 flex items-center justify-between hover:bg-gray-50/50 transition-colors">
                                             <div>
-                                                <p className="font-mono text-xs text-primary font-bold">#{b.id.slice(0, 8)}</p>
-                                                <p className="text-xs text-text-tertiary mt-0.5">
-                                                    {new Date(b.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                                                <p className="font-semibold text-gray-900 text-sm">{b.trade || "Trade Worker"}</p>
+                                                <p className="text-xs text-text-tertiary">
+                                                    {b.borrower?.name} ← {b.lender?.name}
                                                 </p>
                                             </div>
                                             <div className="text-right">
-                                                <p className="font-bold text-gray-900 text-sm">${(Number(b.total_amount) / 100).toFixed(2)}</p>
-                                                <span className={`inline-block text-xs font-medium px-2 py-0.5 rounded-full mt-0.5 ${b.status === "Confirmed" ? "bg-green-50 text-green-700" :
-                                                    b.status === "Active" ? "bg-primary/5 text-primary" :
-                                                        b.status === "Cancelled" ? "bg-red-50 text-red-600" :
-                                                            "bg-gray-100 text-text-tertiary"
-                                                    }`}>
+                                                <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-semibold ${
+                                                    b.status === "confirmed" || b.status === "active"
+                                                        ? "bg-green-50 text-green-700 border border-green-200"
+                                                        : b.status === "completed"
+                                                        ? "bg-blue-50 text-blue-700 border border-blue-200"
+                                                        : "bg-gray-100 text-gray-600 border border-gray-200"
+                                                }`}>
                                                     {b.status}
                                                 </span>
+                                                <p className="text-xs text-text-tertiary mt-0.5">
+                                                    {new Date(b.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                                                </p>
                                             </div>
                                         </div>
                                     ))}
@@ -201,8 +225,9 @@ export default function SuperAdminPage() {
                         {/* Recent Users */}
                         <Card className="shadow-sm border-gray-100">
                             <CardContent className="p-0">
-                                <div className="px-6 py-4 border-b border-card-border">
+                                <div className="px-6 py-4 border-b border-card-border flex items-center justify-between">
                                     <h2 className="font-bold text-gray-900">Recent Sign-Ups</h2>
+                                    <button onClick={() => setActiveTab("users")} className="text-xs text-primary font-medium hover:underline">View all →</button>
                                 </div>
                                 <div className="divide-y divide-gray-50">
                                     {(recentUsers || []).length === 0 ? (
@@ -215,12 +240,16 @@ export default function SuperAdminPage() {
                                             .toUpperCase()
                                             .slice(0, 2);
                                         return (
-                                            <div key={u.id} className="px-6 py-3.5 flex items-center gap-4">
+                                            <div
+                                                key={u.id}
+                                                onClick={() => setSelectedUser(u)}
+                                                className="px-6 py-3.5 flex items-center gap-4 hover:bg-gray-50/50 cursor-pointer transition-colors"
+                                            >
                                                 <div className="h-8 w-8 rounded-full bg-gray-900 text-white flex items-center justify-center font-bold text-xs flex-shrink-0">
                                                     {initials}
                                                 </div>
                                                 <div className="min-w-0 flex-1">
-                                                    <p className="font-semibold text-gray-900 text-sm truncate">{u.full_name || "—"}</p>
+                                                    <p className="font-semibold text-gray-900 text-sm truncate group-hover:text-primary">{u.full_name || "—"}</p>
                                                     <p className="text-xs text-text-tertiary truncate">{u.email}</p>
                                                 </div>
                                                 <p className="text-xs text-text-tertiary flex-shrink-0">
@@ -233,6 +262,47 @@ export default function SuperAdminPage() {
                             </CardContent>
                         </Card>
                     </div>
+
+                    {/* User Detail Dialog for Recent Sign-Ups */}
+                    <Dialog open={selectedUser !== null} onOpenChange={open => !open && setSelectedUser(null)}>
+                        <DialogContent className="max-w-md">
+                            <DialogHeader>
+                                <DialogTitle className="flex items-center gap-3">
+                                    <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-sm shrink-0">
+                                        {(selectedUser?.full_name?.[0] || selectedUser?.email?.[0] || "?").toUpperCase()}
+                                    </div>
+                                    <div>
+                                        <p className="text-base font-semibold leading-tight">{selectedUser?.full_name || "—"}</p>
+                                        <p className="text-xs text-text-secondary font-normal">{selectedUser?.email}</p>
+                                    </div>
+                                </DialogTitle>
+                            </DialogHeader>
+                            {selectedUser && (
+                                <div className="grid grid-cols-2 gap-3 bg-gray-50 p-3 rounded-lg border border-gray-100 text-xs">
+                                    <div>
+                                        <span className="text-[10px] text-text-tertiary uppercase font-bold tracking-wider block">User ID</span>
+                                        <span className="font-mono text-gray-800 text-[11px] truncate block mt-0.5" title={selectedUser.id}>{selectedUser.id}</span>
+                                    </div>
+                                    <div>
+                                        <span className="text-[10px] text-text-tertiary uppercase font-bold tracking-wider block">Registered</span>
+                                        <span className="font-medium text-gray-900 mt-0.5 block">{new Date(selectedUser.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span>
+                                    </div>
+                                    {selectedUser.last_sign_in_at && (
+                                        <div className="col-span-2">
+                                            <span className="text-[10px] text-text-tertiary uppercase font-bold tracking-wider block">Last Login</span>
+                                            <span className="font-medium text-gray-900 mt-0.5 block">{new Date(selectedUser.last_sign_in_at).toLocaleString("en-US")}</span>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                            <DialogFooter>
+                                <Button variant="outline" onClick={() => setSelectedUser(null)}>Close</Button>
+                                <Button onClick={() => { setSelectedUser(null); setActiveTab("users"); }}>
+                                    View in Users Tab →
+                                </Button>
+                            </DialogFooter>
+                        </DialogContent>
+                    </Dialog>
 
                     {/* System Health Indicator */}
                     {(() => {

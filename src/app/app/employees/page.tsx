@@ -53,11 +53,17 @@ interface EmployeeMember {
     deployment_status: "Hired" | "Available" | "Listed" | "Invite Sent";
     trade: string | null;
     skills: string[];
+    certifications?: any[];
+    tools_equipment?: string | null;
+    max_travel_distance_miles?: number | null;
     photo_url: string | null;
     hourly_rate: number | null;
+    base_pay_rate?: number | null;
+    labor_burden_rate?: number | null;
+    markup_rate?: number | null;
     home_zip_code: string | null;
     is_invitation?: boolean;
-    primary_role?: { role_name: string; trade_name: string; } | null;
+    primary_role?: { role_name: string; trade_name: string; years_of_experience?: number; specialties?: any[] } | null;
     secondary_roles?: string[];
 }
 
@@ -376,7 +382,21 @@ export default function EmployeesPage() {
                                                     employeeName={employee.name}
                                                     trade={employee.trade}
                                                     currentRate={employee.hourly_rate}
+                                                    basePayRate={employee.base_pay_rate}
+                                                    laborBurdenRate={employee.labor_burden_rate}
+                                                    markupRate={employee.markup_rate}
                                                     currentMinShiftLength={companySettings.minimum_shift_length_hours}
+                                                    currentRole={employee.roles && employee.roles.length > 0 ? employee.roles[0] : "worker"}
+                                                    photoUrl={employee.photo_url}
+                                                    email={employee.email}
+                                                    primaryRole={employee.primary_role}
+                                                    secondaryRoles={employee.secondary_roles}
+                                                    skills={employee.skills}
+                                                    certifications={employee.certifications}
+                                                    toolsEquipment={employee.tools_equipment}
+                                                    homeZipCode={employee.home_zip_code}
+                                                    maxTravelDistance={employee.max_travel_distance_miles}
+                                                    userState={employee.user_state}
                                                     isListed={employee.deployment_status === "Listed"}
                                                     onEditSuccess={handleListSuccess}
                                                     trigger={
@@ -555,22 +575,53 @@ export default function EmployeesPage() {
                                             </Button>
 
                                             {employee.deployment_status === "Available" && (
-                                                <ListEmployeeDialog
-                                                    employeeId={employee.user_id}
-                                                    employeeName={employee.name}
-                                                    trade={employee.trade}
-                                                    rate={employee.hourly_rate}
-                                                    homeZipCode={employee.home_zip_code}
-                                                    userState={employee.user_state}
-                                                    defaultMinShiftLength={companySettings.minimum_shift_length_hours}
-                                                    hasInsurance={'has_all_insurance' in companySettings ? (companySettings as any).has_all_insurance : true}
-                                                    onListSuccess={handleListSuccess}
-                                                    trigger={
-                                                        <Button size="sm" className="flex-1 font-semibold h-9 rounded-lg text-xs shadow-sm flex items-center justify-center">
-                                                            <Globe size={13} className="mr-1.5" /> List
-                                                        </Button>
-                                                    }
-                                                />
+                                                (employee.user_state === "Profile_Complete" || employee.user_state === "Listed") ? (
+                                                    <ListEmployeeDialog
+                                                        employeeId={employee.user_id}
+                                                        employeeName={employee.name}
+                                                        trade={employee.trade}
+                                                        rate={employee.hourly_rate}
+                                                        homeZipCode={employee.home_zip_code}
+                                                        userState={employee.user_state}
+                                                        defaultMinShiftLength={companySettings.minimum_shift_length_hours}
+                                                        hasInsurance={'has_all_insurance' in companySettings ? (companySettings as any).has_all_insurance : true}
+                                                        onListSuccess={handleListSuccess}
+                                                        trigger={
+                                                            <Button size="sm" className="flex-1 font-semibold h-9 rounded-lg text-xs shadow-sm flex items-center justify-center bg-primary text-white hover:bg-primary/90">
+                                                                <Globe size={13} className="mr-1.5" /> List
+                                                            </Button>
+                                                        }
+                                                    />
+                                                ) : (
+                                                    <EditEmployeeDialog
+                                                        employeeId={employee.user_id}
+                                                        employeeName={employee.name}
+                                                        trade={employee.trade}
+                                                        currentRate={employee.hourly_rate}
+                                                        basePayRate={employee.base_pay_rate}
+                                                        laborBurdenRate={employee.labor_burden_rate}
+                                                        markupRate={employee.markup_rate}
+                                                        currentMinShiftLength={companySettings.minimum_shift_length_hours}
+                                                        currentRole={employee.roles && employee.roles.length > 0 ? employee.roles[0] : "worker"}
+                                                        photoUrl={employee.photo_url}
+                                                        email={employee.email}
+                                                        primaryRole={employee.primary_role}
+                                                        secondaryRoles={employee.secondary_roles}
+                                                        skills={employee.skills}
+                                                        certifications={employee.certifications}
+                                                        toolsEquipment={employee.tools_equipment}
+                                                        homeZipCode={employee.home_zip_code}
+                                                        maxTravelDistance={employee.max_travel_distance_miles}
+                                                        userState={employee.user_state}
+                                                        isListed={false}
+                                                        onEditSuccess={handleListSuccess}
+                                                        trigger={
+                                                            <Button size="sm" className="flex-1 font-semibold h-9 rounded-lg text-xs shadow-sm flex items-center justify-center bg-amber-600 hover:bg-amber-700 text-white">
+                                                                <BadgeCheck size={13} className="mr-1.5" /> Approve
+                                                            </Button>
+                                                        }
+                                                    />
+                                                )
                                             )}
 
                                             {employee.deployment_status === "Listed" && (
@@ -717,17 +768,48 @@ export default function EmployeesPage() {
                                         <td className="px-dynamic py-3 text-right">
                                             <div className="flex items-center justify-end space-x-2">
                                                 {employee.deployment_status === "Available" && !employee.is_invitation && (
-                                                    <ListEmployeeDialog
-                                                        employeeId={employee.user_id}
-                                                        employeeName={employee.name}
-                                                        trade={employee.trade}
-                                                        rate={employee.hourly_rate}
-                                                        homeZipCode={employee.home_zip_code}
-                                                        userState={employee.user_state}
-                                                        defaultMinShiftLength={companySettings.minimum_shift_length_hours}
-                                                        hasInsurance={'has_all_insurance' in companySettings ? (companySettings as any).has_all_insurance : true}
-                                                        onListSuccess={handleListSuccess}
-                                                    />
+                                                    (employee.user_state === "Profile_Complete" || employee.user_state === "Listed") ? (
+                                                        <ListEmployeeDialog
+                                                            employeeId={employee.user_id}
+                                                            employeeName={employee.name}
+                                                            trade={employee.trade}
+                                                            rate={employee.hourly_rate}
+                                                            homeZipCode={employee.home_zip_code}
+                                                            userState={employee.user_state}
+                                                            defaultMinShiftLength={companySettings.minimum_shift_length_hours}
+                                                            hasInsurance={'has_all_insurance' in companySettings ? (companySettings as any).has_all_insurance : true}
+                                                            onListSuccess={handleListSuccess}
+                                                        />
+                                                    ) : (
+                                                        <EditEmployeeDialog
+                                                            employeeId={employee.user_id}
+                                                            employeeName={employee.name}
+                                                            trade={employee.trade}
+                                                            currentRate={employee.hourly_rate}
+                                                            basePayRate={employee.base_pay_rate}
+                                                            laborBurdenRate={employee.labor_burden_rate}
+                                                            markupRate={employee.markup_rate}
+                                                            currentMinShiftLength={companySettings.minimum_shift_length_hours}
+                                                            currentRole={employee.roles && employee.roles.length > 0 ? employee.roles[0] : "worker"}
+                                                            photoUrl={employee.photo_url}
+                                                            email={employee.email}
+                                                            primaryRole={employee.primary_role}
+                                                            secondaryRoles={employee.secondary_roles}
+                                                            skills={employee.skills}
+                                                            certifications={employee.certifications}
+                                                            toolsEquipment={employee.tools_equipment}
+                                                            homeZipCode={employee.home_zip_code}
+                                                            maxTravelDistance={employee.max_travel_distance_miles}
+                                                            userState={employee.user_state}
+                                                            isListed={false}
+                                                            onEditSuccess={handleListSuccess}
+                                                            trigger={
+                                                                <Button size="sm" className="font-semibold h-8 rounded-lg text-xs shadow-sm flex items-center justify-center bg-amber-600 hover:bg-amber-700 text-white">
+                                                                    <BadgeCheck size={13} className="mr-1" /> Approve
+                                                                </Button>
+                                                            }
+                                                        />
+                                                    )
                                                 )}
                                                 {employee.deployment_status === "Listed" && (
                                                     <>
@@ -777,7 +859,21 @@ export default function EmployeesPage() {
                                                                     employeeName={employee.name}
                                                                     trade={employee.trade}
                                                                     currentRate={employee.hourly_rate}
+                                                                    basePayRate={employee.base_pay_rate}
+                                                                    laborBurdenRate={employee.labor_burden_rate}
+                                                                    markupRate={employee.markup_rate}
                                                                     currentMinShiftLength={companySettings.minimum_shift_length_hours}
+                                                                    currentRole={employee.roles && employee.roles.length > 0 ? employee.roles[0] : "worker"}
+                                                                    photoUrl={employee.photo_url}
+                                                                    email={employee.email}
+                                                                    primaryRole={employee.primary_role}
+                                                                    secondaryRoles={employee.secondary_roles}
+                                                                    skills={employee.skills}
+                                                                    certifications={employee.certifications}
+                                                                    toolsEquipment={employee.tools_equipment}
+                                                                    homeZipCode={employee.home_zip_code}
+                                                                    maxTravelDistance={employee.max_travel_distance_miles}
+                                                                    userState={employee.user_state}
                                                                     isListed={employee.deployment_status === "Listed"}
                                                                     onEditSuccess={handleListSuccess}
                                                                     trigger={

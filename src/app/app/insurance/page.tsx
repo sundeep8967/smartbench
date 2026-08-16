@@ -103,42 +103,26 @@ export default function InsurancePage() {
             const { data: member } = await supabase.from('company_members').select('company_id').eq('user_id', user.id).maybeSingle();
             if (!member) throw new Error("No active company found");
 
-            let uploadPath = null;
-            let finalExpirationStr = expirationDate?.toISOString();
-
-            if (!(type === "Workers_Compensation" && isWcExempt)) {
-                // 1. Upload File
-                const fileExt = file!.name.split('.').pop();
-                const fileName = `${member.company_id}/${type}_${Date.now()}.${fileExt}`;
-                const { error: uploadError, data: uploadData } = await supabase.storage
-                    .from('insurance-docs')
-                    .upload(fileName, file!);
-
-                if (uploadError) throw uploadError;
-                uploadPath = uploadData.path;
-            } else {
-                finalExpirationStr = "2099-12-31T00:00:00.000Z";
+            const formData = new FormData();
+            formData.append("insurance_type", type);
+            formData.append("expiration_date", expirationDate ? expirationDate.toISOString().split("T")[0] : "");
+            formData.append("is_self_certified", ((type === "Workers_Compensation" && isWcExempt) ? selfCertified : false) ? "true" : "false");
+            formData.append("is_wc_exempt", isWcExempt ? "true" : "false");
+            if (file) {
+                formData.append("file", file);
             }
 
-            // 2. Save Metadata via API
-            const res = await fetch("/api/company/insurance", {
+            const res = await fetch("/api/upload/insurance", {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    company_id: member.company_id,
-                    insurance_type: type,
-                    expiration_date: finalExpirationStr,
-                    document_path: uploadPath,
-                    is_self_certified: (type === "Workers_Compensation" && isWcExempt) ? selfCertified : false
-                }),
+                body: formData,
             });
 
             if (!res.ok) {
                 const errorData = await res.json().catch(() => ({}));
-                throw new Error(errorData.error || "Failed to save policy metadata");
+                throw new Error(errorData.error || "Failed to upload insurance policy");
             }
 
-            toast({ title: "Success", description: "Insurance policy uploaded successfully." });
+            toast({ title: "Policy Uploaded ✓", description: "Insurance policy uploaded successfully.", variant: "success" });
             setUploadSuccess(true);
             setTimeout(() => setUploadSuccess(false), 3000);
             setFile(null);
