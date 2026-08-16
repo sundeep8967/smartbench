@@ -83,15 +83,9 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
         );
     }
 
-    if (!worker) return null;
-
     const initials = worker.display_name.split(" ").map((n: string) => n[0]).join("").substring(0, 2).toUpperCase();
     const isInCart = cartItems.some(item => item.employee_id === worker.user_id);
     const otherSkills = [...(worker.secondary_roles || [])];
-    const primitiveSkills = [...(worker.skills || [])];
-    if (worker.other_skills && worker.other_skills.trim() !== "") {
-        primitiveSkills.push(worker.other_skills);
-    }
 
     return (
         <div className="w-full bg-white min-h-screen px-4 pb-16">

@@ -89,32 +89,7 @@ export async function removeAvatarAction() {
     return { success: true };
 }
 
-export async function updateJobProfileAction(data: {
-    trade: string;
-    skills: Array<{ name: string; yearsExp: number }>;
-    certifications: Array<{ name: string }>;
-}) {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
 
-    if (!user) throw new Error("Unauthorized");
-
-    const { error } = await supabase
-        .from('worker_profiles')
-        .upsert({
-            user_id: user.id,
-            trade: data.trade,
-            skills: data.skills,
-            certifications: data.certifications,
-            updated_at: new Date().toISOString(),
-        }, { onConflict: 'user_id' });
-
-    if (error) throw new Error(`Failed to update job profile: ${error.message}`);
-
-    revalidatePath("/app/profile");
-    revalidatePath("/app/marketplace");
-    return { success: true };
-}
 
 export async function getWorkerRolesAction() {
     const supabase = await createClient();
@@ -349,7 +324,6 @@ export async function saveWorkerRolesAction(data: {
         .upsert({
             user_id: user.id,
             trade: primaryTradeName || null,
-            certifications: data.certifications.map(c => ({ name: c.name })) || [],
             updated_at: new Date().toISOString()
         }, { onConflict: 'user_id' });
 

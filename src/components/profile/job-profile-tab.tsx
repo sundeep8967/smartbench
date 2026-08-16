@@ -309,14 +309,7 @@ export function JobProfileTab({ userId, initialData }: JobProfileTabProps) {
                 }));
  
                 // 3. Load Relational Certifications from server action
-                const loadedUserCerts: Certification[] = (rolesRes.certifications && rolesRes.certifications.length > 0)
-                    ? rolesRes.certifications
-                    : (initialData.certifications || []).map((c: any) => ({
-                        id: c.id,
-                        name: c.name,
-                        system_certification_id: c.system_certification_id,
-                        custom_name: c.custom_name || c.name,
-                    }));
+                const loadedUserCerts: Certification[] = rolesRes.certifications || [];
  
                 setPrimaryRole(pr);
                 setSecondaryRoles(secRoles);
