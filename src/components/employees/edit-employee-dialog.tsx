@@ -263,11 +263,14 @@ export function EditEmployeeDialog({
                                                 {typeof s === 'string' ? s : s.name}
                                             </span>
                                         ))}
-                                        {skills.map((skill, i) => (
-                                            <span key={`skill-${i}`} className="px-2 py-0.5 text-[11px] font-medium bg-gray-100 text-gray-700 rounded-md border border-gray-200">
-                                                {skill}
-                                            </span>
-                                        ))}
+                                        {skills.map((skill, i) => {
+                                            const label = typeof skill === 'string' ? skill : (skill as any)?.name ?? '';
+                                            return label ? (
+                                                <span key={`skill-${i}`} className="px-2 py-0.5 text-[11px] font-medium bg-gray-100 text-gray-700 rounded-md border border-gray-200">
+                                                    {label}
+                                                </span>
+                                            ) : null;
+                                        })}
                                     </div>
                                 </div>
                             )}
