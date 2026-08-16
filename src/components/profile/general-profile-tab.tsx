@@ -70,10 +70,12 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
     const [phone, setPhone] = useState(formatPhoneNumber(initialData.phone || ""));
     const [phoneError, setPhoneError] = useState("");
     const [avatarUrl, setAvatarUrl] = useState(initialData.avatar_url || "");
+    const [initialAvatar, setInitialAvatar] = useState(initialData.avatar_url || "");
 
     useEffect(() => {
         if (initialData.avatar_url) {
             setAvatarUrl(initialData.avatar_url);
+            setInitialAvatar(initialData.avatar_url);
         }
     }, [initialData.avatar_url]);
 
@@ -138,6 +140,7 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
             if (!res.ok || data.error) throw new Error(data.error || "Upload failed");
 
             setAvatarUrl(data.url);
+            setInitialAvatar(data.url);
             if (typeof window !== "undefined") {
                 window.dispatchEvent(new CustomEvent("profilePhotoUpdated", { detail: { url: data.url } }));
             }
@@ -212,7 +215,7 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
     const isDirty = 
         fullName !== (initialData.full_name || "") ||
         phone !== formatPhoneNumber(initialData.phone || "") ||
-        avatarUrl !== (initialData.avatar_url || "") ||
+        avatarUrl !== initialAvatar ||
         city !== (initialData.home_city || "") ||
         state !== (initialData.home_state || "") ||
         zipCode !== (initialData.home_zip_code || "") ||
