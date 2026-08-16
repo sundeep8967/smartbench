@@ -2,12 +2,13 @@
 
 import { useEffect, useState, use } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, MessageSquare, Heart, Shield, CheckCircle2, Building2, Loader2, Calendar, BadgeCheck } from "lucide-react";
+import { ChevronLeft, MessageSquare, Heart, Shield, CheckCircle2, Building2, Loader2, Calendar, BadgeCheck, Briefcase } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/use-toast";
 import { ToastAction } from "@/components/ui/toast";
 import { useCart } from "@/lib/contexts/CartContext";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { PixelatedImage } from "@/components/ui/pixelated-image";
 
 export default function PublicWorkerProfilePage({ params }: { params: Promise<{ id: string }> }) {
     const router = useRouter();
@@ -19,51 +20,7 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
     const [isAdding, setIsAdding] = useState(false);
     const [isFavorite, setIsFavorite] = useState(false);
 
-    function SecondaryRolesList() {
-        const rolesToDisplay = otherSkills.filter(r => Boolean(r.role_name));
-        
-        if (rolesToDisplay.length === 0) return <p className="text-[13px] text-slate-400 italic">No secondary roles listed.</p>;
-        
-        const maxVisible = 100;
-        const visibleRoles = rolesToDisplay.slice(0, maxVisible);
-        const hiddenRoles = rolesToDisplay.slice(maxVisible);
 
-        return (
-            <TooltipProvider>
-                <div className="flex flex-wrap gap-2 items-center">
-                    {visibleRoles.map((role, idx) => (
-                        <span key={idx} className="bg-slate-100 text-slate-700 border border-slate-200 text-[12px] px-3 py-1 rounded-full whitespace-nowrap">
-                            <span className="font-medium">{role.role_name}</span>
-                            {role.specialties && role.specialties.length > 0 && (
-                                <span className="text-[10.5px] text-slate-500 ml-1.5 font-normal">({role.specialties.map((s:any)=>s.name).join(", ")})</span>
-                            )}
-                        </span>
-                    ))}
-                    {hiddenRoles.length > 0 && (
-                        <Tooltip delayDuration={200}>
-                            <TooltipTrigger asChild>
-                                <span className="bg-primary/5 text-primary border border-primary/20 text-[12px] font-bold px-3 py-1 rounded-full cursor-help whitespace-nowrap">
-                                    +{hiddenRoles.length} More
-                                </span>
-                            </TooltipTrigger>
-                            <TooltipContent className="bg-slate-800 text-white p-2.5 text-xs space-y-1.5 rounded-lg shadow-xl max-w-[250px]" side="bottom">
-                                {hiddenRoles.map((hr, idx) => (
-                                    <div key={idx} className="border-b border-slate-700 pb-1.5 mb-1.5 last:border-0 last:pb-0 font-medium text-slate-200">
-                                        {hr.role_name}
-                                        {hr.specialties && hr.specialties.length > 0 && (
-                                            <div className="text-[10px] text-slate-400 font-normal mt-0.5">
-                                                {hr.specialties.map((s:any)=>s.name).join(", ")}
-                                            </div>
-                                        )}
-                                    </div>
-                                ))}
-                            </TooltipContent>
-                        </Tooltip>
-                    )}
-                </div>
-            </TooltipProvider>
-        );
-    }
 
     const handleAddToCart = async () => {
         if (!worker) return;
@@ -126,15 +83,9 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
         );
     }
 
-    if (!worker) return null;
-
     const initials = worker.display_name.split(" ").map((n: string) => n[0]).join("").substring(0, 2).toUpperCase();
     const isInCart = cartItems.some(item => item.employee_id === worker.user_id);
     const otherSkills = [...(worker.secondary_roles || [])];
-    const primitiveSkills = [...(worker.skills || [])];
-    if (worker.other_skills && worker.other_skills.trim() !== "") {
-        primitiveSkills.push(worker.other_skills);
-    }
 
     return (
         <div className="w-full bg-white min-h-screen px-4 pb-16">
@@ -156,10 +107,12 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
                 {/* ── HEADER BLOCK ── */}
                 {/* Row 1: Avatar + Name/Rate — always horizontal */}
                 <div className="flex gap-[14px] items-start mb-[16px]">
-                    <div className="w-[82px] h-[82px] rounded-full bg-slate-200 shrink-0 flex items-center justify-center text-[26px] font-semibold text-slate-400 overflow-hidden">
+                    <div className="w-[82px] h-[82px] rounded-full bg-slate-200 shrink-0 text-[26px] font-semibold text-slate-400 overflow-hidden relative">
                         {worker.photo_url ? (
-                            <img src={worker.photo_url} alt={worker.display_name} className="w-full h-full object-cover blur-md" />
-                        ) : initials}
+                            <PixelatedImage src={worker.photo_url} alt={worker.display_name} sampleSize={14} className="w-full h-full" />
+                        ) : (
+                            <div className="w-full h-full flex items-center justify-center">{initials}</div>
+                        )}
                     </div>
                     <div className="flex-1 min-w-0">
                         <h2 className="text-[20px] font-semibold text-slate-900 mb-[2px]">{worker.display_name}</h2>
@@ -204,55 +157,101 @@ export default function PublicWorkerProfilePage({ params }: { params: Promise<{ 
                     </Button>
                 </div>
 
-                {/* ── PRIMARY SKILL ── */}
-                <div className="bg-primary/5 border border-primary/20 rounded-[10px] p-[14px] mb-[20px]">
+                {/* ── ROLES & EXPERIENCE ── */}
+                <div className="mb-[20px] space-y-3">
+                    <div className="text-[11px] font-medium text-slate-400 tracking-[0.8px]">Roles & Experience</div>
+
+                    {/* Primary Role Card */}
                     {worker.primary_role ? (
-                        <div className="flex justify-between items-start gap-[8px]">
-                            <div>
-                                <div className="text-[16px] font-semibold text-blue-950">{worker.primary_role.role_name}</div>
-                                {worker.primary_role.specialties && worker.primary_role.specialties.length > 0 && (
-                                    <div className="text-[13px] text-slate-500 my-[4px]">{worker.primary_role.specialties.map((s:any) => s.name).join(", ")}</div>
-                                )}
-                                <div className="text-[11px] text-slate-400 tracking-[0.4px] mt-[2px]">{worker.primary_role.years_of_experience} Years Experience</div>
-                            </div>
-                            <div className="text-[13px] text-slate-500 whitespace-nowrap">
-                                User Rating: <strong className="text-blue-950 font-semibold">{worker.overall_rating || 'New'}</strong>
+                        <div className="bg-white border border-primary/20 rounded-[10px] p-[16px] shadow-sm relative overflow-hidden">
+                            <div className="flex justify-between items-start gap-[8px]">
+                                <div>
+                                    <div className="flex items-center gap-2 mb-1">
+                                        <span className="bg-primary/10 text-primary text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded">
+                                            {worker.primary_role.trade_name ? `${worker.primary_role.trade_name} • Primary Role` : "Primary Role"}
+                                        </span>
+                                    </div>
+                                    <div className="text-[16px] font-semibold text-slate-900 mt-1">{worker.primary_role.role_name}</div>
+                                    {worker.primary_role.specialties && worker.primary_role.specialties.length > 0 && (
+                                        <div className="flex flex-wrap items-center gap-1.5 my-2">
+                                            {worker.primary_role.specialties.map((s: any, i: number) => (
+                                                <span
+                                                    key={i}
+                                                    className="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200"
+                                                >
+                                                    {s.name || s}
+                                                </span>
+                                            ))}
+                                        </div>
+                                    )}
+                                    <div className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-800 mt-2.5">
+                                        <Briefcase className="w-4 h-4 text-primary shrink-0" />
+                                        <span>{worker.primary_role.years_of_experience} Years Experience</span>
+                                    </div>
+                                </div>
+                                <div className="text-[12px] text-slate-500 whitespace-nowrap">
+                                    Rating: <strong className="text-slate-900 font-semibold">{worker.overall_rating || 'New'}</strong>
+                                </div>
                             </div>
                         </div>
                     ) : worker.trade ? (
-                        <div className="flex justify-between items-start gap-[8px]">
-                            <div>
-                                <div className="text-[16px] font-semibold text-blue-950">{worker.trade}</div>
-                                <div className="text-[11px] text-slate-400 tracking-[0.4px] mt-[2px]">Primary Role</div>
-                            </div>
-                            <div className="text-[13px] text-slate-500 whitespace-nowrap">
-                                User Rating: <strong className="text-blue-950 font-semibold">{worker.overall_rating || 'New'}</strong>
+                        <div className="bg-white border border-primary/20 rounded-[10px] p-[16px] shadow-sm">
+                            <div className="flex justify-between items-start gap-[8px]">
+                                <div>
+                                    <span className="bg-primary/10 text-primary text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded">Primary Role</span>
+                                    <div className="text-[16px] font-semibold text-slate-900 mt-1">{worker.trade}</div>
+                                </div>
+                                <div className="text-[12px] text-slate-500 whitespace-nowrap">
+                                    Rating: <strong className="text-slate-900 font-semibold">{worker.overall_rating || 'New'}</strong>
+                                </div>
                             </div>
                         </div>
                     ) : (
                         <div className="text-[13px] text-slate-400 italic">No primary role listed.</div>
                     )}
-                </div>
 
-                {/* ── SECONDARY ROLES ── */}
-                <div className="mb-[20px]">
-                    <div className="text-[11px] font-medium text-slate-400 tracking-[0.8px] mb-[10px]">Secondary Roles</div>
-                    <div className="flex flex-wrap gap-[8px]">
-                        <SecondaryRolesList />
-                    </div>
+                    {/* Secondary Roles Cards */}
+                    {otherSkills.filter(r => Boolean(r.role_name)).map((role, idx) => (
+                        <div key={idx} className="bg-white border border-slate-200 rounded-[10px] p-[16px] shadow-sm">
+                            <div className="flex justify-between items-start gap-[8px]">
+                                <div>
+                                    <div className="flex items-center gap-2 mb-1">
+                                        <span className="bg-slate-100 text-slate-600 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded">
+                                            {role.trade_name ? `${role.trade_name} • Secondary Role` : "Secondary Role"}
+                                        </span>
+                                    </div>
+                                    <div className="text-[16px] font-semibold text-slate-900 mt-1">{role.role_name}</div>
+                                    {role.specialties && role.specialties.length > 0 && (
+                                        <div className="flex flex-wrap items-center gap-1.5 my-2">
+                                            {role.specialties.map((s: any, i: number) => (
+                                                <span
+                                                    key={i}
+                                                    className="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200"
+                                                >
+                                                    {s.name || s}
+                                                </span>
+                                            ))}
+                                        </div>
+                                    )}
+                                    <div className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-800 mt-2.5">
+                                        <Briefcase className="w-4 h-4 text-slate-500 shrink-0" />
+                                        <span>{role.years_of_experience} Years Experience</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    ))}
                 </div>
 
                 {/* ── CERTIFICATIONS ── */}
                 <div className="mb-[20px]">
-                    <div className="text-[11px] font-medium text-slate-400 tracking-[0.8px] mb-[10px]">Certifications</div>
-                    <div className="flex flex-wrap gap-[8px]">
+                    <div className="text-[11px] font-medium text-slate-400 tracking-[0.8px] mb-[10px]">Certifications & Licenses</div>
+                    <div className="flex flex-wrap gap-2">
                         {worker.certifications && worker.certifications.length > 0 ? (
                             worker.certifications.map((cert: any, idx: number) => (
-                                <div key={idx} className="flex items-center gap-[6px] px-[12px] py-[6px] border border-primary/20 rounded-[20px] text-[13px] text-[#1D5FA5] bg-white">
-                                    <svg viewBox="0 0 24 24" className="w-[14px] h-[14px] stroke-[#1D5FA5] fill-none" strokeLinecap="round" strokeLinejoin="round">
-                                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-                                    </svg>
-                                    {cert.name}
+                                <div key={idx} className="flex items-center gap-2 px-3 py-1.5 border border-primary/20 rounded-lg text-xs font-semibold text-primary bg-primary/5 shadow-xs">
+                                    <Shield className="w-3.5 h-3.5 text-primary shrink-0" />
+                                    <span>{cert.name}</span>
                                 </div>
                             ))
                         ) : (

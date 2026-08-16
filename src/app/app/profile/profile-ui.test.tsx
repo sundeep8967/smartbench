@@ -9,13 +9,22 @@ import * as actions from '@/app/app/settings/actions';
 // Mock server actions
 vi.mock('@/app/app/settings/actions', () => ({
     updateGeneralProfileAction: vi.fn().mockResolvedValue({ success: true }),
-    updateJobProfileAction: vi.fn().mockResolvedValue({ success: true }),
-    getWorkerRolesAction: vi.fn().mockResolvedValue({ primaryRole: null, secondaryRoles: [] }),
+    getWorkerRolesAction: vi.fn().mockResolvedValue({
+        primaryRole: null,
+        secondaryRoles: [],
+        certifications: [{ id: '1', name: 'OSHA 10' }],
+    }),
     saveWorkerRolesAction: vi.fn().mockResolvedValue({ success: true }),
     removeAvatarAction: vi.fn().mockResolvedValue({ success: true }),
     updateMarketplacePreferencesAction: vi.fn().mockResolvedValue({ success: true }),
     updateWorkerProfileAction: vi.fn().mockResolvedValue({ success: true }),
 }));
+
+global.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+};
 
 // Mock SWR for catalog
 vi.mock('swr', () => ({
@@ -109,10 +118,10 @@ describe('Profile UI Tabs Functional Tests', () => {
         await waitFor(() => {
             expect(actions.saveWorkerRolesAction).toHaveBeenCalledWith(
                 expect.objectContaining({
-                    certifications: [
-                        { name: 'OSHA 10' },
-                        { name: 'OSHA 30' },
-                    ],
+                    certifications: expect.arrayContaining([
+                        expect.objectContaining({ name: 'OSHA 10' }),
+                        expect.objectContaining({ name: 'OSHA 30' }),
+                    ]),
                 })
             );
         });

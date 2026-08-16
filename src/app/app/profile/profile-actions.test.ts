@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
     updateGeneralProfileAction,
-    updateJobProfileAction,
     updateMarketplacePreferencesAction,
 } from '@/app/app/settings/actions';
 import { createClient } from '@/lib/supabase/server';
@@ -104,30 +103,7 @@ describe('Profile Server Actions', () => {
         });
     });
 
-    describe('updateJobProfileAction', () => {
-        it('should update trade, skills, and certifications in worker_profiles', async () => {
-            const result = await updateJobProfileAction({
-                trade: 'Electrician',
-                skills: [{ name: 'Conduit Bending', yearsExp: 5 }, { name: 'Panel Wiring', yearsExp: 3 }],
-                certifications: [{ name: 'OSHA 30' }, { name: 'Journeyman License' }],
-            });
 
-            expect(result).toEqual({ success: true });
-            expect(mockFrom).toHaveBeenCalledWith('worker_profiles');
-            expect(mockWorkerUpsert).toHaveBeenCalledWith(expect.objectContaining({
-                user_id: 'test-user-id',
-                trade: 'Electrician',
-                skills: [
-                    { name: 'Conduit Bending', yearsExp: 5 },
-                    { name: 'Panel Wiring', yearsExp: 3 },
-                ],
-                certifications: [
-                    { name: 'OSHA 30' },
-                    { name: 'Journeyman License' },
-                ],
-            }), { onConflict: 'user_id' });
-        });
-    });
 
     describe('updateMarketplacePreferencesAction', () => {
         it('should update travel radius, shift times, and tools in worker_profiles', async () => {

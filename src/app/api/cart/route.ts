@@ -56,14 +56,38 @@ export async function GET(request: NextRequest) {
                     .update({ hourly_rate: currentRate })
                     .eq('id', item.id)
                     .then();
-            }
-        }
+            }}
+        const { data: certsData } = await supabase
+            .from('worker_certifications')
+            .select(`
+                id,
+                worker_id,
+                custom_name,
+                document_url,
+                expiration_date,
+                system_certification_id,
+                system_certifications(id, name)
+            `)
+            .in('worker_id', employeeIds);
+
+        const certsMap = new Map<string, any[]>();
+        (certsData || []).forEach((c: any) => {
+            const arr = certsMap.get(c.worker_id) || [];
+            arr.push({
+                id: c.id,
+                name: c.system_certifications?.name || c.custom_name || 'Unnamed',
+                document_url: c.document_url,
+                expiration_date: c.expiration_date,
+            });
+            certsMap.set(c.worker_id, arr);
+        });
 
         // Map for frontend consistency
         const responseData = cartItems.map(item => ({
             ...item,
             employee_id: item.worker_id,
             employee_profile: item.employee_profile,
+            certifications: certsMap.get(item.worker_id) || [],
             employee_user: {
                 full_name: namesMap.get(item.worker_id) || null,
             }

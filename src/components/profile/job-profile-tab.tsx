@@ -124,9 +124,9 @@ function RoleEditorCard({
                         </Select>
                     </div>
 
-                    {/* Role / Classification Selector */}
+                    {/* Role Selector */}
                     <div className="sm:col-span-4 space-y-1.5">
-                        <Label className="text-xs font-bold text-gray-700">Role / Classification</Label>
+                        <Label className="text-xs font-bold text-gray-700">Role</Label>
                         <Select
                             value={role.role_id || ""}
                             disabled={!role.trade_id}
@@ -309,14 +309,7 @@ export function JobProfileTab({ userId, initialData }: JobProfileTabProps) {
                 }));
  
                 // 3. Load Relational Certifications from server action
-                const loadedUserCerts: Certification[] = (rolesRes.certifications && rolesRes.certifications.length > 0)
-                    ? rolesRes.certifications
-                    : (initialData.certifications || []).map((c: any) => ({
-                        id: c.id,
-                        name: c.name,
-                        system_certification_id: c.system_certification_id,
-                        custom_name: c.custom_name || c.name,
-                    }));
+                const loadedUserCerts: Certification[] = rolesRes.certifications || [];
  
                 setPrimaryRole(pr);
                 setSecondaryRoles(secRoles);
@@ -460,7 +453,7 @@ export function JobProfileTab({ userId, initialData }: JobProfileTabProps) {
                             Secondary Roles
                         </h2>
                         <p className="text-xs text-text-secondary mt-0.5">
-                            Add secondary trade classifications and specialties to qualify for additional marketplace roles.
+                            Add secondary trades, roles, and specialties to qualify for additional marketplace roles.
                         </p>
                     </div>
                     {secondaryRoles.length < 3 && (

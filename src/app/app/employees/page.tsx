@@ -401,7 +401,7 @@ export default function EmployeesPage() {
                             </div>
 
                             {/* Header row: Avatar + Name + Rate */}
-                            <div className={`flex items-start gap-3 mb-2 pr-2 ${selectionMode ? 'pl-8' : ''}`}>
+                            <div className={`flex items-start gap-3 mb-2.5 pr-6 ${selectionMode ? 'pl-8' : ''}`}>
                                 <div className="h-10 w-10 rounded-full bg-gray-900 overflow-hidden flex items-center justify-center flex-shrink-0">
                                     {employee.photo_url ? (
                                         <img src={employee.photo_url} alt={employee.name} className="h-full w-full object-cover" />
@@ -411,35 +411,48 @@ export default function EmployeesPage() {
                                 </div>
                                 <div className="pt-0.5 space-y-0.5 min-w-0 flex flex-col w-full">
                                     {!employee.is_invitation ? (
-                                        <Link href={`/app/employee/${employee.user_id}`} onClick={(e) => e.stopPropagation()} className="font-bold text-[16px] text-gray-900 group-hover:text-primary transition-colors leading-none truncate w-fit">
+                                        <Link href={`/app/employee/${employee.user_id}`} onClick={(e) => e.stopPropagation()} className="font-bold text-[16px] text-gray-900 group-hover:text-primary transition-colors leading-snug truncate w-fit">
                                             {employee.name}
                                         </Link>
                                     ) : (
-                                        <h3 className="font-bold text-[16px] text-gray-900 leading-none truncate">{employee.name}</h3>
+                                        <h3 className="font-bold text-[16px] text-gray-900 leading-snug truncate">{employee.name}</h3>
                                     )}
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        <span className="text-sm font-bold text-primary">{employee.hourly_rate ? `$${Number(employee.hourly_rate).toFixed(2)}/hr` : "—"}</span>
+                                    <div className="flex items-center gap-2">
+                                        {employee.hourly_rate ? (
+                                            <span className="text-sm font-bold text-primary">${Number(employee.hourly_rate).toFixed(2)}/hr</span>
+                                        ) : (
+                                            <span className="text-xs font-medium text-text-tertiary">Rate not set</span>
+                                        )}
                                     </div>
                                 </div>
                             </div>
 
-                            {/* Primary Role */}
-                            {(employee.primary_role || employee.trade) && (
-                                <div className="mb-3">
-                                    <p className="text-[14px] font-bold text-gray-900 mb-0.5 leading-snug">{(employee.primary_role as any)?.role_name || employee.trade}</p>
-                                    {(employee.primary_role as any)?.specialties?.length > 0 && (
-                                        <p className="text-[12px] text-text-secondary mb-0.5 leading-snug truncate">
-                                            {(employee.primary_role as any).specialties.map((s: any) => s.name).join(", ")}
-                                        </p>
-                                    )}
-                                    {(employee.primary_role as any)?.years_of_experience !== undefined && (
-                                        <p className="text-[11px] font-medium text-text-secondary">{(employee.primary_role as any).years_of_experience} Yrs Exp</p>
-                                    )}
-                                </div>
-                            )}
+                            {/* Primary Role (Fixed min-height slot for uniform card alignment) */}
+                            <div className="min-h-[58px] mb-2 flex flex-col justify-start">
+                                {(employee.primary_role || employee.trade) ? (
+                                    <>
+                                        <p className="text-[13.5px] font-bold text-gray-900 mb-0.5 leading-tight truncate">{(employee.primary_role as any)?.role_name || employee.trade}</p>
+                                        {(employee.primary_role as any)?.specialties?.length > 0 ? (
+                                            <p className="text-[11.5px] text-text-secondary mb-0.5 leading-snug truncate">
+                                                {(employee.primary_role as any).specialties.map((s: any) => s.name).join(", ")}
+                                            </p>
+                                        ) : (
+                                            <p className="text-[11.5px] text-text-tertiary italic">General</p>
+                                        )}
+                                        {(employee.primary_role as any)?.years_of_experience !== undefined && (
+                                            <p className="text-[11px] font-medium text-text-secondary">{(employee.primary_role as any).years_of_experience} Yrs Exp</p>
+                                        )}
+                                    </>
+                                ) : (
+                                    <div className="pt-1">
+                                        <p className="text-[13px] font-medium text-text-tertiary italic">No role specified</p>
+                                        <p className="text-[11px] text-text-tertiary">Edit profile to configure trade</p>
+                                    </div>
+                                )}
+                            </div>
 
-                            {/* Secondary Roles */}
-                            <div className="border-t border-gray-100 pt-2 mt-2">
+                            {/* Secondary Roles (Fixed min-height slot) */}
+                            <div className="border-t border-gray-100 pt-2 min-h-[46px]">
                                 <p className="text-[10px] text-text-secondary font-bold mb-1 tracking-wider">Secondary Roles</p>
                                 <div className="flex flex-wrap gap-1.5 items-center">
                                     {employee.secondary_roles && employee.secondary_roles.length > 0 ? (
@@ -469,13 +482,13 @@ export default function EmployeesPage() {
                                             )}
                                         </>
                                     ) : (
-                                        <span className="text-text-tertiary text-sm">—</span>
+                                        <span className="text-text-tertiary text-xs font-normal">None</span>
                                     )}
                                 </div>
                             </div>
 
-                            {/* Metrics Row — matches Marketplace */}
-                            <div className="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-gray-100 items-start">
+                            {/* Metrics Row */}
+                            <div className="grid grid-cols-3 gap-2 mt-2 pt-2.5 border-t border-gray-100 items-start">
                                 <div>
                                     <p className="text-[9px] tracking-wider font-bold text-text-tertiary mb-1">Shifts</p>
                                     <p className="font-bold text-gray-900 text-base leading-none">{(employee as any).shifts_worked ?? 0}</p>
@@ -494,67 +507,89 @@ export default function EmployeesPage() {
                                 </div>
                             </div>
 
-                            {/* Status Badge & CTA Footer — matches Marketplace layout */}
-                            <div className="mt-auto pt-4 border-t border-gray-100 flex flex-col gap-3">
+                            {/* Status Badge & CTA Footer — consistent 2-button layout across all cards */}
+                            <div className="mt-auto pt-3 border-t border-gray-100 flex flex-col gap-2.5">
                                 {/* Status Badge */}
                                 <div className="flex items-center">
-                                    <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold ${employee.deployment_status === "Hired"
-                                        ? "bg-green-50 text-green-700 border border-green-200 shadow-sm"
+                                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold ${employee.deployment_status === "Hired"
+                                        ? "bg-green-50 text-green-700 border border-green-200 shadow-2xs"
                                         : employee.deployment_status === "Listed"
-                                            ? "bg-primary/5 text-primary border border-primary/20 shadow-sm"
+                                            ? "bg-primary/5 text-primary border border-primary/20 shadow-2xs"
                                             : employee.deployment_status === "Invite Sent"
-                                                ? "bg-yellow-50 text-yellow-700 border border-yellow-200 shadow-sm"
-                                                : "bg-orange-50 text-orange-600 border border-orange-200 shadow-sm"
+                                                ? "bg-yellow-50 text-yellow-700 border border-yellow-200 shadow-2xs"
+                                                : "bg-orange-50 text-orange-600 border border-orange-200 shadow-2xs"
                                         }`}>{employee.deployment_status}</span>
                                 </div>
 
-                                {/* Action Buttons — View Profile (outline) + Primary action (solid blue) */}
+                                {/* Action Buttons */}
                                 <div className="flex gap-2" onClick={(e) => e.stopPropagation()}>
-                                    {!employee.is_invitation && (
-                                        <Button variant="outline" className="flex-1 font-semibold h-9 rounded-lg text-xs" onClick={() => router.push('/app/employee/' + employee.user_id)}
-                                        >
-                                            View Profile
-                                        </Button>
-                                    )}
-                                    {employee.deployment_status === "Available" && !employee.is_invitation && (
-                                        <ListEmployeeDialog
-                                            employeeId={employee.user_id}
-                                            employeeName={employee.name}
-                                            trade={employee.trade}
-                                            rate={employee.hourly_rate}
-                                            homeZipCode={employee.home_zip_code}
-                                            userState={employee.user_state}
-                                            defaultMinShiftLength={companySettings.minimum_shift_length_hours}
-                                            hasInsurance={'has_all_insurance' in companySettings ? (companySettings as any).has_all_insurance : true}
-                                            onListSuccess={handleListSuccess}
-                                            trigger={
-                                                <Button size="sm" className="flex-1 font-semibold h-9 rounded-lg text-xs shadow-sm flex items-center justify-center">
-                                                    <Globe size={13} className="mr-1.5" /> List
-                                                </Button>
-                                            }
-                                        />
-                                    )}
-                                    {employee.deployment_status === "Listed" && (
+                                    {employee.is_invitation ? (
                                         <>
-                                            <ManageAvailabilityDialog
-                                                employeeId={employee.user_id}
-                                                employeeName={employee.name}
+                                            <ResendInviteButton
+                                                inviteId={employee.id}
+                                                email={employee.email}
                                                 trigger={
                                                     <Button variant="outline" size="sm" className="flex-1 font-semibold h-9 rounded-lg text-xs flex items-center justify-center">
-                                                        <CalendarDays size={13} className="mr-1.5" /> Availability
+                                                        <Mail size={13} className="mr-1.5" /> Resend
                                                     </Button>
                                                 }
                                             />
-                                            <UnlistEmployeeButton
-                                                employeeId={employee.user_id}
-                                                employeeName={employee.name}
-                                                onUnlistSuccess={handleListSuccess}
+                                            <DeleteInviteButton
+                                                inviteId={employee.id}
+                                                email={employee.email}
                                                 trigger={
-                                                    <Button size="sm" className="flex-1 font-semibold h-9 rounded-lg text-xs shadow-sm flex items-center justify-center">
-                                                        <LogOut size={13} className="mr-1.5" /> Unlist
+                                                    <Button variant="ghost" size="sm" className="flex-1 font-semibold h-9 rounded-lg text-xs text-red-600 hover:text-red-700 hover:bg-red-50 flex items-center justify-center">
+                                                        <Trash2 size={13} className="mr-1.5" /> Cancel
                                                     </Button>
                                                 }
                                             />
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Button
+                                                variant="outline"
+                                                className="flex-1 font-semibold h-9 rounded-lg text-xs"
+                                                onClick={() => router.push('/app/employee/' + employee.user_id)}
+                                            >
+                                                View Profile
+                                            </Button>
+
+                                            {employee.deployment_status === "Available" && (
+                                                <ListEmployeeDialog
+                                                    employeeId={employee.user_id}
+                                                    employeeName={employee.name}
+                                                    trade={employee.trade}
+                                                    rate={employee.hourly_rate}
+                                                    homeZipCode={employee.home_zip_code}
+                                                    userState={employee.user_state}
+                                                    defaultMinShiftLength={companySettings.minimum_shift_length_hours}
+                                                    hasInsurance={'has_all_insurance' in companySettings ? (companySettings as any).has_all_insurance : true}
+                                                    onListSuccess={handleListSuccess}
+                                                    trigger={
+                                                        <Button size="sm" className="flex-1 font-semibold h-9 rounded-lg text-xs shadow-sm flex items-center justify-center">
+                                                            <Globe size={13} className="mr-1.5" /> List
+                                                        </Button>
+                                                    }
+                                                />
+                                            )}
+
+                                            {employee.deployment_status === "Listed" && (
+                                                <ManageAvailabilityDialog
+                                                    employeeId={employee.user_id}
+                                                    employeeName={employee.name}
+                                                    trigger={
+                                                        <Button size="sm" className="flex-1 font-semibold h-9 rounded-lg text-xs shadow-sm flex items-center justify-center">
+                                                            <CalendarDays size={13} className="mr-1.5" /> Availability
+                                                        </Button>
+                                                    }
+                                                />
+                                            )}
+
+                                            {employee.deployment_status === "Hired" && (
+                                                <Button variant="outline" size="sm" disabled className="flex-1 font-semibold h-9 rounded-lg text-xs opacity-60">
+                                                    On Job
+                                                </Button>
+                                            )}
                                         </>
                                     )}
                                 </div>

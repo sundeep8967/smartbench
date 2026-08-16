@@ -549,7 +549,7 @@ function CheckoutContent() {
                             <div className="space-y-5">
                                 {cartItems.map((item: any) => {
                                     const name = item.employee_user?.full_name || "Worker";
-                                    const certs = item.employee_profile?.certifications || [];
+                                    const certs = item.certifications || item.employee_profile?.certifications || [];
                                     const companyName = item.lender_company?.name || "Verified Partner";
                                     return (
                                         <div key={item.id} className="border border-card-border rounded-xl overflow-hidden">
