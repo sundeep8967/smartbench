@@ -15,11 +15,12 @@ export async function updateGeneralProfileAction(data: {
     lng?: number;
 }) {
     const supabase = await createClient();
+    const adminSupabase = await createAdminClient();
     const { data: { user } } = await supabase.auth.getUser();
 
     if (!user) throw new Error("Unauthorized");
 
-    // 1. Update public.users
+    // 1. Update public.users using adminSupabase
     const userUpdates: Record<string, any> = {
         full_name: data.full_name,
         updated_at: new Date().toISOString(),
@@ -32,23 +33,29 @@ export async function updateGeneralProfileAction(data: {
         userUpdates.avatar_url = avatarValue;
     }
 
-    const { error: userError } = await supabase
+    const { error: userError } = await adminSupabase
         .from('users')
         .update(userUpdates)
         .eq('id', user.id);
 
     if (userError) throw new Error(`Failed to update user profile: ${userError.message}`);
 
-    // 2. Update Supabase Auth user_metadata
-    await supabase.auth.updateUser({
-        data: {
-            full_name: data.full_name,
-            phone: data.phone,
-            avatar_url: avatarValue,
-        }
-    });
+    // 2. Update Supabase Auth user_metadata via admin
+    try {
+        await adminSupabase.auth.admin.updateUserById(user.id, {
+            user_metadata: {
+                full_name: data.full_name,
+                name: data.full_name,
+                phone: data.phone,
+                avatar_url: avatarValue,
+                picture: avatarValue,
+            }
+        });
+    } catch (metaErr) {
+        console.warn("Could not update auth user_metadata:", metaErr);
+    }
 
-    // 3. Upsert worker_profiles record with address & languages
+    // 3. Upsert worker_profiles record with address & languages using adminSupabase
     const workerUpdates: Record<string, any> = {
         user_id: user.id,
         updated_at: new Date().toISOString(),
@@ -61,7 +68,7 @@ export async function updateGeneralProfileAction(data: {
     if (data.lng !== undefined) workerUpdates.lng = data.lng || null;
     if (data.avatar_url !== undefined) workerUpdates.photo_url = avatarValue;
 
-    const { error: workerError } = await (supabase
+    const { error: workerError } = await (adminSupabase
         .from('worker_profiles') as any)
         .upsert(workerUpdates, { onConflict: 'user_id' });
 
