@@ -45,7 +45,7 @@ export default function ProfilePage() {
         if (!user) { setLoadingPage(false); return; }
 
         const [userRes, profileRes, prefsRes, memberRes] = await Promise.all([
-            (supabase.from("users") as any).select("id, email, full_name, mobile_number, avatar_url").eq("id", user.id).maybeSingle(),
+            (supabase.from("users") as any).select("id, email, full_name, mobile_number, avatar_url, user_state").eq("id", user.id).maybeSingle(),
             supabase.from("worker_profiles").select("*").eq("user_id", user.id).maybeSingle(),
             supabase.from("user_preferences").select("*").eq("user_id", user.id).maybeSingle(),
             supabase.from("company_members").select("roles, status, company_id").eq("user_id", user.id).eq("status", "Active").maybeSingle(),
@@ -64,6 +64,7 @@ export default function ProfilePage() {
             phone: (userRes.data as any)?.phone || (userRes.data as any)?.mobile_number || user.user_metadata?.phone || "",
             avatar_url: currentAvatar,
             roles: memberRoles,
+            user_state: (userRes.data as any)?.user_state || "Pending_Profile",
             isManagerOrAdmin: memberRoles.some((r: string) => ['superadmin', 'admin', 'manager', 'supervisor'].includes(r)),
         };
 
@@ -115,9 +116,89 @@ export default function ProfilePage() {
         (activeTab === "Marketplace Preferences" || activeTab === "Work Preferences") ? "Save Preferences" :
         "Save Notifications";
 
+    const [submittingOnboarding, setSubmittingOnboarding] = useState(false);
+    const [submitSuccessMessage, setSubmitSuccessMessage] = useState<string | null>(null);
+
+    const handleSubmitOnboarding = async () => {
+        setSubmittingOnboarding(true);
+        try {
+            const { submitWorkerOnboardingAction } = await import("@/app/app/settings/actions");
+            await submitWorkerOnboardingAction();
+            setUserData((prev: any) => ({ ...prev, user_state: "Pending_Review" }));
+            setSubmitSuccessMessage("Your profile has been submitted for company approval! Your manager will review your trade skills and set your lending rates.");
+        } catch (err: any) {
+            console.error(err);
+        } finally {
+            setSubmittingOnboarding(false);
+        }
+    };
+
     return (
         <div className="w-full space-y-6 pt-2 max-w-4xl pb-16">
+            {/* Worker Onboarding Status & Submission Banner */}
+            {!userData?.isManagerOrAdmin && (
+                <div className="rounded-xl border p-4 bg-white shadow-xs">
+                    {userData?.user_state === "Pending_Review" ? (
+                        <div className="flex items-start justify-between gap-4">
+                            <div className="space-y-1">
+                                <div className="flex items-center gap-2">
+                                    <span className="h-2.5 w-2.5 rounded-full bg-amber-500 animate-pulse"></span>
+                                    <h2 className="text-sm font-bold text-gray-900">Onboarding Submitted — Pending Review</h2>
+                                </div>
+                                <p className="text-xs text-text-secondary">
+                                    Your profile details have been submitted. Your company administrator has been notified to verify your profile and approve your lending rates.
+                                </p>
+                            </div>
+                            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 shrink-0">
+                                Pending Approval
+                            </span>
+                        </div>
+                    ) : userData?.user_state === "Profile_Complete" || userData?.user_state === "Listed" ? (
+                        <div className="flex items-center justify-between gap-4">
+                            <div className="space-y-0.5">
+                                <div className="flex items-center gap-2">
+                                    <span className="h-2.5 w-2.5 rounded-full bg-emerald-500"></span>
+                                    <h2 className="text-sm font-bold text-gray-900">Profile Verified &amp; Approved</h2>
+                                </div>
+                                <p className="text-xs text-text-secondary">
+                                    Your onboarding is approved. Your company administrator has verified your skills and lending rates.
+                                </p>
+                            </div>
+                            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 shrink-0">
+                                Approved
+                            </span>
+                        </div>
+                    ) : (
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                            <div className="space-y-1">
+                                <h2 className="text-sm font-bold text-gray-900">Complete Your Worker Onboarding</h2>
+                                <p className="text-xs text-text-secondary">
+                                    Review your general information, trade skills, and work preferences below. When you're ready, submit your profile for manager approval.
+                                </p>
+                            </div>
+                            <Button
+                                size="sm"
+                                onClick={handleSubmitOnboarding}
+                                disabled={submittingOnboarding}
+                                className="font-bold shadow-xs shrink-0 bg-primary text-white hover:bg-primary/90"
+                            >
+                                {submittingOnboarding ? (
+                                    <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
+                                ) : (
+                                    <Save className="h-4 w-4 mr-1.5" />
+                                )}
+                                Submit for Approval
+                            </Button>
+                        </div>
+                    )}
 
+                    {submitSuccessMessage && (
+                        <div className="mt-3 p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-xs font-medium text-emerald-900">
+                            {submitSuccessMessage}
+                        </div>
+                    )}
+                </div>
+            )}
 
             {/* Tab Navigation */}
             <div className="border-b border-card-border overflow-x-auto">

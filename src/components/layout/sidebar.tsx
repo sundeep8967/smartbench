@@ -50,10 +50,25 @@ const mainNav = [
     { name: "God Mode", href: "/app/godmode", icon: ShieldAlert },
 ];
 
+const workerNav = [
+    { name: "My Profile", href: "/app/profile", icon: UserCircle2 },
+    { name: "Time Clock", href: "/app/time-clock", icon: Clock },
+    { name: "Messages", href: "/app/messages", icon: MessageSquare },
+    { name: "Notifications", href: "/app/notifications", icon: Bell },
+];
+
+const supervisorNav = [
+    { name: "Dashboard", href: "/app", icon: LayoutDashboard },
+    { name: "Bookings", href: "/app/bookings", icon: Calendar },
+    { name: "Time Clock", href: "/app/time-clock", icon: Clock },
+    { name: "Time Sheets", href: "/app/timesheets", icon: ShieldCheck },
+    { name: "Messages", href: "/app/messages", icon: MessageSquare },
+    { name: "Notifications", href: "/app/notifications", icon: Bell },
+];
 
 export function Sidebar() {
     const pathname = usePathname();
-    const { user, loading, logout, isSuperAdmin } = useAuth();
+    const { user, loading, logout, isSuperAdmin, isAdmin, isManager, isSupervisor, isWorker } = useAuth();
     const { isOpen, close } = useSidebar();
     const [unreadMessages, setUnreadMessages] = useState(0);
     const [unreadNotifications, setUnreadNotifications] = useState(0);
@@ -215,7 +230,7 @@ export function Sidebar() {
                 {/* Scrollable Nav */}
                 <div className="flex-1 overflow-y-auto py-6 px-3 space-y-8 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
                     <nav className="space-y-1">
-                        {mainNav.map((item) => {
+                        {(isWorker ? workerNav : (isSupervisor && !isManager && !isAdmin && !isSuperAdmin ? supervisorNav : mainNav)).map((item) => {
                             if (item.name === "Super Admin" && !isSuperAdmin) {
                                 return null;
                             }

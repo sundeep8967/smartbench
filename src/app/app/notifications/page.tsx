@@ -192,15 +192,15 @@ export default function NotificationsPage() {
                     ))}
                 </div>
             ) : notifications.length === 0 ? (
-                <div className="max-w-lg mx-auto pt-6">
-                    <Card className="shadow-sm border-card-border">
-                        <CardContent className="pt-dynamic py-10">
+                <div className="w-full flex items-center justify-center py-12 px-4">
+                    <Card className="w-full max-w-lg shadow-sm border-card-border">
+                        <CardContent className="pt-dynamic py-12">
                             <div className="flex flex-col items-center justify-center text-center">
                                 <div className="h-16 w-16 rounded-full bg-gray-100 flex items-center justify-center mb-4">
                                     <BellOff size={32} className="text-text-tertiary" />
                                 </div>
                                 <h2 className="text-xl font-bold text-gray-900 mb-2">You're All Caught Up</h2>
-                                <p className="text-text-secondary mb-6 max-w-sm text-sm">
+                                <p className="text-text-secondary mb-6 max-w-xs text-sm">
                                     When you receive notifications about bookings, messages, shift reminders, or timesheet approvals, they'll show up here.
                                 </p>
                                 <Link href="/app/dashboard">

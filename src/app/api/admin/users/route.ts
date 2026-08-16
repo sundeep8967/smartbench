@@ -28,14 +28,38 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    // 1. Fetch registered users with profiles & companies
+    // 1. Fetch registered users with profiles, roles & companies
     const { data: users, error } = await supabaseServer
         .from("users")
         .select(`
             *,
+            worker_profiles (
+                trade,
+                skills,
+                certifications,
+                home_city,
+                home_state,
+                home_zip_code,
+                travel_radius_miles,
+                tools_equipment,
+                earliest_start_time,
+                latest_end_time
+            ),
+            worker_roles (
+                role_type,
+                years_of_experience,
+                trades(name),
+                roles(name)
+            ),
+            worker_rates (
+                hourly_rate,
+                base_pay_rate,
+                labor_burden_rate,
+                markup_rate
+            ),
             company_members (
                 roles,
-                company:companies(id, name)
+                company:companies(id, name, phone, address, city, state, zip_code)
             )
         `)
         .order("created_at", { ascending: false });

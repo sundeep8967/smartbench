@@ -8,7 +8,12 @@ import { useRouter, usePathname } from "next/navigation";
 interface AuthContextType {
     user: User | null;
     companyId: string | null;
+    roles: string[];
     isSuperAdmin: boolean;
+    isAdmin: boolean;
+    isManager: boolean;
+    isSupervisor: boolean;
+    isWorker: boolean;
     loading: boolean;
     hasCompletedOnboarding: boolean;
     signInWithGoogle: () => Promise<void>;
@@ -17,12 +22,15 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-
-
 export function AuthProvider({ children }: { children: ReactNode }) {
     const [user, setUser] = useState<User | null>(null);
     const [companyId, setCompanyId] = useState<string | null>(null);
+    const [roles, setRoles] = useState<string[]>([]);
     const [isSuperAdmin, setIsSuperAdmin] = useState<boolean>(false);
+    const [isAdmin, setIsAdmin] = useState<boolean>(false);
+    const [isManager, setIsManager] = useState<boolean>(false);
+    const [isSupervisor, setIsSupervisor] = useState<boolean>(false);
+    const [isWorker, setIsWorker] = useState<boolean>(false);
     const [loading, setLoading] = useState(true);
     const hasCompletedOnboarding = user?.user_metadata?.is_onboarded === true;
     const router = useRouter();
@@ -42,17 +50,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
             if (data && !error) {
                 setCompanyId(data.company_id);
-                const roles: string[] = (data as any).roles || [];
-                const hasAdminRole = roles.some((r: string) => r.toLowerCase() === "superadmin");
-                setIsSuperAdmin(hasAdminRole);
+                const rawRoles: string[] = (data as any).roles || [];
+                const lowerRoles = rawRoles.map(r => r.toLowerCase());
+                setRoles(lowerRoles);
+                
+                const superAdmin = lowerRoles.some(r => r === "superadmin");
+                const admin = superAdmin || lowerRoles.some(r => r === "admin");
+                const manager = lowerRoles.some(r => r === "manager");
+                const supervisor = lowerRoles.some(r => r === "supervisor");
+                const worker = lowerRoles.length > 0 && lowerRoles.every(r => r === "worker" || r === "employee");
+
+                setIsSuperAdmin(superAdmin);
+                setIsAdmin(admin);
+                setIsManager(manager);
+                setIsSupervisor(supervisor);
+                setIsWorker(worker);
             } else {
                 setCompanyId(null);
+                setRoles([]);
                 setIsSuperAdmin(false);
+                setIsAdmin(false);
+                setIsManager(false);
+                setIsSupervisor(false);
+                setIsWorker(false);
             }
         } catch (error) {
             console.error("AuthContext: Error fetching company data", error);
             setCompanyId(null);
+            setRoles([]);
             setIsSuperAdmin(false);
+            setIsAdmin(false);
+            setIsManager(false);
+            setIsSupervisor(false);
+            setIsWorker(false);
         }
     };
 
@@ -124,7 +154,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
 
     return (
-        <AuthContext.Provider value={{ user, companyId, isSuperAdmin, loading, hasCompletedOnboarding, signInWithGoogle, logout }}>
+        <AuthContext.Provider value={{ user, companyId, roles, isSuperAdmin, isAdmin, isManager, isSupervisor, isWorker, loading, hasCompletedOnboarding, signInWithGoogle, logout }}>
             {children}
         </AuthContext.Provider>
     );

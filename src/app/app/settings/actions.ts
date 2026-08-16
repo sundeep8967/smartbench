@@ -541,3 +541,75 @@ export async function removeTeamMemberAction(memberId: string) {
     return { success: true };
 }
 
+export async function submitWorkerOnboardingAction() {
+    const supabase = await createClient();
+    const adminSupabase = await createAdminClient();
+    const { data: { user } } = await supabase.auth.getUser();
+
+    if (!user) throw new Error("Unauthorized");
+
+    // 1. Update user_state to 'Pending_Review' (or 'Profile_Complete')
+    const { error: userError } = await (adminSupabase.from('users') as any)
+        .update({
+            user_state: 'Pending_Review',
+            updated_at: new Date().toISOString()
+        })
+        .eq('id', user.id);
+
+    if (userError) {
+        // Fallback to standard client
+        await (supabase.from('users') as any)
+            .update({
+                user_state: 'Pending_Review',
+                updated_at: new Date().toISOString()
+            })
+            .eq('id', user.id);
+    }
+
+    // 2. Fetch company_id and admin users of this worker's company
+    const { data: member } = await supabase
+        .from('company_members')
+        .select('company_id, user:users!inner(full_name, email)')
+        .eq('user_id', user.id)
+        .eq('status', 'Active')
+        .maybeSingle();
+
+    if (member?.company_id) {
+        const workerName = (member.user as any)?.full_name || (member.user as any)?.email || "An employee";
+
+        // Find all admins/managers in this company to notify
+        const { data: adminMembers } = await adminSupabase
+            .from('company_members')
+            .select('user_id, roles')
+            .eq('company_id', member.company_id)
+            .eq('status', 'Active');
+
+        const adminUserIds = (adminMembers || [])
+            .filter((m: any) => {
+                const roles = Array.isArray(m.roles) ? m.roles.map((r: any) => String(r).toLowerCase()) : [];
+                return roles.some((r: string) => ['admin', 'superadmin', 'manager', 'owner'].includes(r));
+            })
+            .map((m: any) => m.user_id);
+
+        // Create in-app notifications for admins
+        if (adminUserIds.length > 0) {
+            const notifications = adminUserIds.map((adminId: string) => ({
+                user_id: adminId,
+                title: "Employee Onboarding Submitted",
+                message: `${workerName} has completed their onboarding profile and is waiting for your review and rate approval.`,
+                type: "team_member_joined",
+                action_url: "/app/employees",
+                read: false,
+                created_at: new Date().toISOString()
+            }));
+
+            await (adminSupabase.from('notifications') as any).insert(notifications);
+        }
+    }
+
+    revalidatePath("/app/profile");
+    revalidatePath("/app/employees");
+    return { success: true };
+}
+
+

@@ -1,23 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import useSWR from "swr";
 import { fetcher } from "@/lib/swr-fetcher";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/use-toast";
 import {
     Plus, Trash2, Loader2, ChevronRight, Award, Briefcase, Tag, ShieldCheck,
-    UploadCloud, Star, GripVertical, Search, Pencil, Check, X
+    UploadCloud, Star, GripVertical, Search, Pencil, Check, X, Settings2,
+    Download, ArrowLeft, ArrowRight, Layers
 } from "lucide-react";
 import Papa from "papaparse";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-// ─── Inline-edit state helpers ────────────────────────────────────────────────
-
+// ─── Inline-edit state helper ────────────────────────────────────────────────
 function useInlineEdit() {
     const [editingId, setEditingId] = useState<string | null>(null);
     const [editValue, setEditValue] = useState("");
@@ -31,50 +31,110 @@ export function TradesManagement() {
     const { data, mutate, isLoading } = useSWR("/api/admin/trades", fetcher, { revalidateOnFocus: false });
     const [saving, setSaving] = useState(false);
 
+    // Selected items in 3-pane navigation
+    const [selectedTradeId, setSelectedTradeId] = useState<string | null>(null);
+    const [selectedRoleId, setSelectedRoleId] = useState<string | null>(null);
+
+    // Search filters for columns
+    const [tradeSearch, setTradeSearch] = useState("");
+    const [roleSearch, setRoleSearch] = useState("");
+    const [specSearch, setSpecSearch] = useState("");
+    const [certSearch, setCertSearch] = useState("");
+
+    // Quick add inputs
+    const [newTradeName, setNewTradeName] = useState("");
+    const [newRoleName, setNewRoleName] = useState("");
+    const [newSpecInput, setNewSpecInput] = useState("");
+    const [newCertInput, setNewCertInput] = useState("");
+
+    // Role Details Edit state in Pane 3
+    const [editingRoleTitle, setEditingRoleTitle] = useState("");
+    const [editingRoleTradeId, setEditingRoleTradeId] = useState("");
+
+    // Global tag manager & CSV import modals
+    const [showGlobalTagsModal, setShowGlobalTagsModal] = useState(false);
+    const [showImportModal, setShowImportModal] = useState(false);
+
     // Drag state
     const [draggedTradeId, setDraggedTradeId] = useState<string | null>(null);
     const [draggedRoleId, setDraggedRoleId] = useState<string | null>(null);
-    const [draggedSpecId, setDraggedSpecId] = useState<string | null>(null);
-    const [draggedCertId, setDraggedCertId] = useState<string | null>(null);
-
-    // Search state
-    const [tradeSearchQuery, setTradeSearchQuery] = useState("");
-    const [roleSearchQuery, setRoleSearchQuery] = useState("");
-    const [specSearchQuery, setSpecSearchQuery] = useState("");
-    const [certSearchQuery, setCertSearchQuery] = useState("");
-
-    // New item forms
-    const [newTrade, setNewTrade] = useState("");
-    const [newRoleName, setNewRoleName] = useState("");
-    const [newRoleTradeId, setNewRoleTradeId] = useState("");
-    const [newSpecName, setNewSpecName] = useState("");
-    const [newSpecTradeId, setNewSpecTradeId] = useState("");
-    const [newSpecRoleId, setNewSpecRoleId] = useState("");
-    const [newCertName, setNewCertName] = useState("");
-    const [newCertTradeId, setNewCertTradeId] = useState("");
-    const [newCertRoleId, setNewCertRoleId] = useState("");
 
     // Inline edit hooks
     const tradeEdit = useInlineEdit();
     const roleEdit = useInlineEdit();
-    const specEdit = useInlineEdit();
-    const certEdit = useInlineEdit();
+    const globalSpecEdit = useInlineEdit();
+    const globalCertEdit = useInlineEdit();
 
-    // CSV Import
+    // CSV Import state
     const [importFile, setImportFile] = useState<File | null>(null);
     const [csvHeaders, setCsvHeaders] = useState<string[]>([]);
     const [csvData, setCsvData] = useState<any[]>([]);
     const [mapping, setMapping] = useState({ trade: "", role: "", specialty: "", certification: "" });
     const [importing, setImporting] = useState(false);
 
-    const trades = data?.trades?.filter((t: any) => t.is_active !== false) || [];
-    const roles = data?.roles?.filter((r: any) => r.is_active !== false) || [];
-    const specialties = data?.specialties?.filter((s: any) => s.is_active !== false) || [];
-    const certs = data?.certifications?.filter((c: any) => c.is_active !== false) || [];
+    const trades = useMemo(() => data?.trades?.filter((t: any) => t.is_active !== false) || [], [data]);
+    const roles = useMemo(() => data?.roles?.filter((r: any) => r.is_active !== false) || [], [data]);
+    const specialties = useMemo(() => data?.specialties?.filter((s: any) => s.is_active !== false) || [], [data]);
+    const certs = useMemo(() => data?.certifications?.filter((c: any) => c.is_active !== false) || [], [data]);
 
-    const filteredRoles = newSpecTradeId ? roles.filter((r: any) => r.trade_id === newSpecTradeId) : roles;
-    const certFilteredRoles = newCertTradeId ? roles.filter((r: any) => r.trade_id === newCertTradeId) : roles;
+    // Auto-select first trade if none selected
+    const activeTrade = useMemo(() => {
+        if (!trades.length) return null;
+        if (selectedTradeId) {
+            const found = trades.find((t: any) => t.id === selectedTradeId);
+            if (found) return found;
+        }
+        return trades[0] || null;
+    }, [trades, selectedTradeId]);
 
+    // Filter roles for current trade
+    const rolesForActiveTrade = useMemo(() => {
+        if (!activeTrade) return [];
+        return roles.filter((r: any) => r.trade_id === activeTrade.id);
+    }, [roles, activeTrade]);
+
+    // Active selected role
+    const activeRole = useMemo(() => {
+        if (!rolesForActiveTrade.length) return null;
+        if (selectedRoleId) {
+            const found = rolesForActiveTrade.find((r: any) => r.id === selectedRoleId);
+            if (found) return found;
+        }
+        return rolesForActiveTrade[0] || null;
+    }, [rolesForActiveTrade, selectedRoleId]);
+
+    // Sync editing fields when active role changes
+    useState(() => {
+        if (activeRole) {
+            setEditingRoleTitle(activeRole.name);
+            setEditingRoleTradeId(activeRole.trade_id);
+        }
+    });
+
+    // Update active role details on selection
+    const handleSelectRole = (r: any) => {
+        setSelectedRoleId(r.id);
+        setEditingRoleTitle(r.name);
+        setEditingRoleTradeId(r.trade_id);
+    };
+
+    const handleSelectTrade = (t: any) => {
+        setSelectedTradeId(t.id);
+        setSelectedRoleId(null); // Will auto-select first role of this trade
+    };
+
+    // Specialties and Certifications linked to active role
+    const roleSpecialties = useMemo(() => {
+        if (!activeRole) return [];
+        return specialties.filter((s: any) => s.role_id === activeRole.id || (s.trade_id === activeRole.trade_id && !s.role_id));
+    }, [specialties, activeRole]);
+
+    const roleCertifications = useMemo(() => {
+        if (!activeRole) return [];
+        return certs.filter((c: any) => c.role_id === activeRole.id || (c.trade_id === activeRole.trade_id && !c.role_id));
+    }, [certs, activeRole]);
+
+    // API helper
     const apiCall = async (action: string, type: string, itemData: any) => {
         setSaving(true);
         try {
@@ -93,30 +153,106 @@ export function TradesManagement() {
         }
     };
 
-    const saveEdit = async (type: string, id: string, name: string, editHook: ReturnType<typeof useInlineEdit>) => {
-        if (!name.trim()) return;
-        await apiCall("update", type, { id, name: name.trim() });
-        editHook.cancelEdit();
+    // Create a new trade
+    const handleAddTrade = async () => {
+        if (!newTradeName.trim()) return;
+        await apiCall("create", "trade", { name: newTradeName.trim() });
+        setNewTradeName("");
     };
 
-    if (isLoading) return (
-        <div className="flex items-center justify-center py-12">
-            <Loader2 className="animate-spin h-6 w-6 text-text-tertiary mr-2" />
-            <span className="text-text-secondary text-sm">Loading catalog...</span>
-        </div>
-    );
+    // Create a new role
+    const handleAddRole = async () => {
+        if (!newRoleName.trim() || !activeTrade) return;
+        await apiCall("create", "role", { name: newRoleName.trim(), trade_id: activeTrade.id });
+        setNewRoleName("");
+    };
 
+    // Add specialty to active role
+    const handleAddSpecialtyToRole = async (specName: string) => {
+        if (!specName.trim() || !activeTrade || !activeRole) return;
+        // Check if already exists in this role
+        const exists = roleSpecialties.some((s: any) => s.name.toLowerCase() === specName.trim().toLowerCase());
+        if (exists) {
+            toast({ title: "Already added", description: "This specialty is already linked to this role.", variant: "default" });
+            return;
+        }
+        await apiCall("create", "specialty", {
+            name: specName.trim(),
+            trade_id: activeTrade.id,
+            role_id: activeRole.id
+        });
+        setNewSpecInput("");
+    };
+
+    // Add certification to active role
+    const handleAddCertToRole = async (certName: string) => {
+        if (!certName.trim() || !activeTrade || !activeRole) return;
+        const exists = roleCertifications.some((c: any) => c.name.toLowerCase() === certName.trim().toLowerCase());
+        if (exists) {
+            toast({ title: "Already added", description: "This certification is already linked to this role.", variant: "default" });
+            return;
+        }
+        await apiCall("create", "certification", {
+            name: certName.trim(),
+            trade_id: activeTrade.id,
+            role_id: activeRole.id
+        });
+        setNewCertInput("");
+    };
+
+    // Save edited role details
+    const handleSaveRoleDetails = async () => {
+        if (!activeRole) return;
+        await apiCall("update", "role", {
+            id: activeRole.id,
+            name: (editingRoleTitle || activeRole.name).trim(),
+            trade_id: editingRoleTradeId || activeRole.trade_id
+        });
+    };
+
+    // Export entire catalog to CSV
+    const handleExportCSV = () => {
+        const rows: any[] = [];
+        trades.forEach((t: any) => {
+            const tradeRoles = roles.filter((r: any) => r.trade_id === t.id);
+            if (!tradeRoles.length) {
+                rows.push({
+                    Trade: t.name,
+                    Role: "",
+                    Specialties: "",
+                    Certifications: ""
+                });
+            } else {
+                tradeRoles.forEach((r: any) => {
+                    const rSpecs = specialties.filter((s: any) => s.role_id === r.id || (s.trade_id === t.id && !s.role_id)).map((s: any) => s.name).join("|");
+                    const rCerts = certs.filter((c: any) => c.role_id === r.id || (c.trade_id === t.id && !c.role_id)).map((c: any) => c.name).join("|");
+                    rows.push({
+                        Trade: t.name,
+                        Role: r.name,
+                        Specialties: rSpecs,
+                        Certifications: rCerts
+                    });
+                });
+            }
+        });
+
+        const csvString = Papa.unparse(rows);
+        const blob = new Blob([csvString], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.setAttribute("href", url);
+        link.setAttribute("download", `SmartBench_Trades_Catalog_${new Date().toISOString().split("T")[0]}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    };
+
+    // CSV Import handlers
     const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file) return;
         setImportFile(file);
         Papa.parse(file, { header: true, skipEmptyLines: true, complete: handleParseResult });
-    };
-
-    const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
-        const text = e.clipboardData.getData("Text");
-        if (!text.trim()) return;
-        Papa.parse(text, { header: true, skipEmptyLines: true, complete: handleParseResult });
     };
 
     const handleParseResult = (results: any) => {
@@ -151,7 +287,7 @@ export function TradesManagement() {
             if (!res.ok) throw new Error(result.error || "Failed to import");
             await mutate();
             toast({ title: "Import Successful", description: `Imported ${result.insertedTrades || 0} trades, ${result.insertedRoles || 0} roles, ${result.insertedSpecialties || 0} specialties, and ${result.insertedCerts || 0} certifications.`, variant: "success" as any });
-            setImportFile(null); setCsvHeaders([]); setCsvData([]);
+            setImportFile(null); setCsvHeaders([]); setCsvData([]); setShowImportModal(false);
         } catch (e: any) {
             toast({ title: "Import Failed", description: e.message, variant: "destructive" });
         } finally {
@@ -159,419 +295,618 @@ export function TradesManagement() {
         }
     };
 
-    // ── Shared: inline name cell ─────────────────────────────────────────────
-    const NameCell = ({ id, name, editHook, type }: { id: string; name: string; editHook: ReturnType<typeof useInlineEdit>; type: string }) => {
-        if (editHook.editingId === id) {
-            return (
-                <div className="flex items-center gap-1.5 flex-1 mr-2">
-                    <Input
-                        autoFocus
-                        value={editHook.editValue}
-                        onChange={e => editHook.setEditValue(e.target.value)}
-                        onKeyDown={e => {
-                            if (e.key === "Enter") saveEdit(type, id, editHook.editValue, editHook);
-                            if (e.key === "Escape") editHook.cancelEdit();
-                        }}
-                        className="h-7 text-sm py-0 px-2"
-                    />
-                    <button
-                        onClick={() => saveEdit(type, id, editHook.editValue, editHook)}
-                        className="p-1 rounded text-green-600 hover:bg-green-50 disabled:opacity-40"
-                        disabled={saving}
-                    ><Check size={13} /></button>
-                    <button
-                        onClick={editHook.cancelEdit}
-                        className="p-1 rounded text-gray-400 hover:bg-gray-100"
-                    ><X size={13} /></button>
-                </div>
-            );
-        }
-        return <span className="font-medium text-gray-900 text-sm">{name}</span>;
-    };
+    if (isLoading) {
+        return (
+            <div className="flex items-center justify-center py-16">
+                <Loader2 className="animate-spin h-6 w-6 text-primary mr-2" />
+                <span className="text-text-secondary text-sm">Loading Catalog 3-Pane Hierarchy...</span>
+            </div>
+        );
+    }
 
-    // ── Shared: action buttons (edit + delete) ────────────────────────────────
-    const ItemActions = ({ id, name, type, editHook, onDelete, extra }: {
-        id: string; name: string; type: string;
-        editHook: ReturnType<typeof useInlineEdit>;
-        onDelete: () => void;
-        extra?: React.ReactNode;
-    }) => (
-        <div className="flex items-center gap-0.5 shrink-0">
-            {extra}
-            {editHook.editingId !== id && (
-                <Button variant="ghost" size="sm" className="text-gray-400 hover:text-blue-600 hover:bg-blue-50 h-7 w-7 p-0"
-                    onClick={() => editHook.startEdit(id, name)} disabled={saving} title="Edit name">
-                    <Pencil size={13} />
-                </Button>
-            )}
-            <Button variant="ghost" size="sm" className="text-red-500 hover:text-red-700 hover:bg-red-50 h-7 w-7 p-0"
-                onClick={onDelete} disabled={saving} title="Delete">
-                <Trash2 size={13} />
-            </Button>
-        </div>
+    const filteredTrades = trades.filter((t: any) =>
+        t.name.toLowerCase().includes(tradeSearch.toLowerCase())
     );
 
-    return (
-        <Tabs defaultValue="trades" className="space-y-6">
-            <TabsList>
-                <TabsTrigger value="trades"><Briefcase size={14} className="mr-1.5" />Trades</TabsTrigger>
-                <TabsTrigger value="roles"><Tag size={14} className="mr-1.5" />Roles</TabsTrigger>
-                <TabsTrigger value="specialties"><ChevronRight size={14} className="mr-1.5" />Specialties</TabsTrigger>
-                <TabsTrigger value="certs"><ShieldCheck size={14} className="mr-1.5" />Certifications</TabsTrigger>
-                <TabsTrigger value="import"><UploadCloud size={14} className="mr-1.5" />Import Data</TabsTrigger>
-            </TabsList>
+    const filteredRolesInPane = rolesForActiveTrade.filter((r: any) =>
+        r.name.toLowerCase().includes(roleSearch.toLowerCase())
+    );
 
-            {/* ── TRADES ── */}
-            <TabsContent value="trades">
-                <Card className="shadow-sm border-card-border">
-                    <CardHeader className="border-b border-card-border bg-gray-50/50 py-3 px-5 flex flex-row items-center justify-end">
-                        <div className="relative w-64">
-                            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                            <Input placeholder="Search trades..." className="pl-9 h-9" value={tradeSearchQuery} onChange={e => setTradeSearchQuery(e.target.value)} />
+    // Global list of unique specialty names for autocomplete
+    const globalSpecialtySuggestions: string[] = (Array.from(new Set(specialties.map((s: any) => s.name))) as string[])
+        .filter((name: string) =>
+            Boolean(name) &&
+            name.toLowerCase().includes(newSpecInput.toLowerCase()) &&
+            !roleSpecialties.some((rs: any) => rs.name.toLowerCase() === name.toLowerCase())
+        );
+
+    // Global list of unique cert names for autocomplete
+    const globalCertSuggestions: string[] = (Array.from(new Set(certs.map((c: any) => c.name))) as string[])
+        .filter((name: string) =>
+            Boolean(name) &&
+            name.toLowerCase().includes(newCertInput.toLowerCase()) &&
+            !roleCertifications.some((rc: any) => rc.name.toLowerCase() === name.toLowerCase())
+        );
+
+    return (
+        <div className="space-y-4">
+            {/* ── Top Header Toolbar ── */}
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-card-border shadow-xs">
+                <div>
+                    <h2 className="text-base font-bold text-gray-900 flex items-center gap-2">
+                        <Layers className="h-4 w-4 text-primary" />
+                        Trades & Roles Management (3-Pane Relational View)
+                    </h2>
+                    <p className="text-xs text-text-secondary mt-0.5">
+                        Trade → Role → Specialty / Certification relational hierarchy per Catalog.md
+                    </p>
+                </div>
+                <div className="flex items-center gap-2 flex-wrap">
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setShowGlobalTagsModal(true)}
+                        className="text-xs gap-1.5 h-8 bg-white"
+                    >
+                        <Settings2 size={13} />
+                        Global Library
+                    </Button>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={handleExportCSV}
+                        className="text-xs gap-1.5 h-8 bg-white"
+                    >
+                        <Download size={13} />
+                        Export CSV
+                    </Button>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setShowImportModal(true)}
+                        className="text-xs gap-1.5 h-8 bg-white"
+                    >
+                        <UploadCloud size={13} />
+                        Import CSV
+                    </Button>
+                </div>
+            </div>
+
+            {/* ── 3-PANE MASTER-DETAIL CONTAINER ── */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch min-h-[620px]">
+                
+                {/* ════ COLUMN 1: TRADES LIST (~25% / 3 cols) ════ */}
+                <div className="md:col-span-3 flex flex-col bg-white rounded-xl border border-card-border shadow-xs overflow-hidden">
+                    <div className="p-3 border-b border-gray-100 bg-gray-50/50 space-y-2">
+                        <div className="flex items-center justify-between">
+                            <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">
+                                1. Trades ({trades.length})
+                            </span>
                         </div>
-                    </CardHeader>
-                    <CardContent className="p-6 space-y-4">
-                        <div className="flex gap-2">
+                        <div className="relative">
+                            <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
                             <Input
-                                placeholder="New trade name (e.g. Electrical)"
-                                value={newTrade}
-                                onChange={e => setNewTrade(e.target.value)}
-                                onKeyDown={e => { if (e.key === "Enter" && newTrade.trim()) { apiCall("create", "trade", { name: newTrade.trim() }); setNewTrade(""); } }}
+                                placeholder="Search trades..."
+                                value={tradeSearch}
+                                onChange={(e) => setTradeSearch(e.target.value)}
+                                className="pl-8 h-8 text-xs bg-white"
                             />
-                            <Button onClick={() => { if (newTrade.trim()) { apiCall("create", "trade", { name: newTrade.trim() }); setNewTrade(""); } }}
-                                disabled={saving || !newTrade.trim()} className="bg-primary hover:bg-primary/90 shrink-0">
-                                {saving ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
-                            </Button>
                         </div>
-                        <div className="divide-y divide-table-border rounded-lg border border-card-border overflow-hidden">
-                            {(() => {
-                                const filtered = tradeSearchQuery
-                                    ? trades.filter((t: any) => t.name.toLowerCase().includes(tradeSearchQuery.toLowerCase()))
-                                    : trades;
-                                if (filtered.length === 0) return <p className="text-sm text-text-tertiary text-center py-6">No trades found.</p>;
-                                return filtered.map((t: any) => (
+                    </div>
+
+                    {/* Quick Add Trade */}
+                    <div className="p-2.5 border-b border-gray-100 flex gap-1.5 bg-white">
+                        <Input
+                            placeholder="+ New trade name..."
+                            value={newTradeName}
+                            onChange={(e) => setNewTradeName(e.target.value)}
+                            onKeyDown={(e) => e.key === "Enter" && handleAddTrade()}
+                            className="h-8 text-xs"
+                        />
+                        <Button
+                            size="sm"
+                            onClick={handleAddTrade}
+                            disabled={saving || !newTradeName.trim()}
+                            className="h-8 px-2.5 bg-primary hover:bg-primary/90 shrink-0"
+                        >
+                            <Plus size={14} />
+                        </Button>
+                    </div>
+
+                    {/* Trades Scroll Area */}
+                    <div className="flex-1 overflow-y-auto divide-y divide-gray-50 max-h-[520px]">
+                        {filteredTrades.length === 0 ? (
+                            <p className="text-xs text-text-tertiary text-center py-8">No trades found.</p>
+                        ) : (
+                            filteredTrades.map((t: any) => {
+                                const isSelected = activeTrade?.id === t.id;
+                                const tradeRolesCount = roles.filter((r: any) => r.trade_id === t.id).length;
+                                return (
                                     <div
                                         key={t.id}
-                                        draggable
-                                        onDragStart={() => setDraggedTradeId(t.id)}
-                                        onDragOver={e => e.preventDefault()}
-                                        onDrop={e => {
-                                            e.preventDefault();
-                                            if (!draggedTradeId || draggedTradeId === t.id) return;
-                                            const fromIdx = filtered.findIndex((x: any) => x.id === draggedTradeId);
-                                            const toIdx = filtered.findIndex((x: any) => x.id === t.id);
-                                            if (fromIdx !== -1 && toIdx !== -1) {
-                                                const reordered = [...filtered];
-                                                const [moved] = reordered.splice(fromIdx, 1);
-                                                reordered.splice(toIdx, 0, moved);
-                                                apiCall("reorder", "trade", { items: reordered.map((x: any, i: number) => ({ id: x.id, display_order: i })) });
-                                            }
-                                            setDraggedTradeId(null);
-                                        }}
-                                        onDragEnd={() => setDraggedTradeId(null)}
-                                        className={`flex items-center justify-between px-4 py-3 bg-white hover:bg-gray-50 cursor-grab active:cursor-grabbing border-l-2 ${draggedTradeId === t.id ? "border-primary opacity-50" : "border-transparent"}`}
+                                        onClick={() => handleSelectTrade(t)}
+                                        className={`flex items-center justify-between px-3 py-2.5 text-xs font-medium cursor-pointer transition-colors ${
+                                            isSelected
+                                                ? "bg-primary/10 text-primary font-bold border-l-3 border-primary"
+                                                : "text-gray-700 hover:bg-gray-50"
+                                        }`}
                                     >
-                                        <div className="flex items-center gap-2 flex-1 min-w-0">
-                                            <GripVertical size={14} className="text-gray-400 shrink-0" />
+                                        <div className="flex items-center gap-2 min-w-0">
                                             <button
-                                                onClick={() => apiCall("toggle_favorite", "trade", { id: t.id, is_favorite: !t.is_favorite })}
-                                                disabled={saving}
-                                                className={`p-1 rounded-full transition-colors shrink-0 ${t.is_favorite ? "text-yellow-500 hover:bg-yellow-50" : "text-gray-300 hover:text-gray-500 hover:bg-gray-100"}`}
-                                                title={t.is_favorite ? "Remove from favorites" : "Mark as favorite"}
+                                                type="button"
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    apiCall("toggle_favorite", "trade", { id: t.id, is_favorite: !t.is_favorite });
+                                                }}
+                                                className={`p-0.5 rounded transition-colors ${
+                                                    t.is_favorite ? "text-amber-500 fill-amber-500" : "text-gray-300 hover:text-amber-400"
+                                                }`}
                                             >
-                                                <Star size={14} fill={t.is_favorite ? "currentColor" : "none"} />
+                                                <Star size={12} className={t.is_favorite ? "fill-amber-400 text-amber-500" : ""} />
                                             </button>
-                                            <Briefcase size={13} className="text-text-tertiary shrink-0" />
-                                            <NameCell id={t.id} name={t.name} editHook={tradeEdit} type="trade" />
-                                            {tradeEdit.editingId !== t.id && (
-                                                <Badge variant="outline" className="text-[10px] shrink-0">
-                                                    {roles.filter((r: any) => r.trade_id === t.id).length} roles
-                                                </Badge>
-                                            )}
+                                            <span className="truncate">{t.name}</span>
                                         </div>
-                                        <ItemActions
-                                            id={t.id} name={t.name} type="trade" editHook={tradeEdit}
-                                            onDelete={() => apiCall("delete", "trade", { id: t.id })}
-                                        />
-                                    </div>
-                                ));
-                            })()}
-                        </div>
-                    </CardContent>
-                </Card>
-            </TabsContent>
-
-            {/* ── ROLES ── */}
-            <TabsContent value="roles">
-                <Card className="shadow-sm border-card-border">
-                    <CardHeader className="border-b border-card-border bg-gray-50/50 py-3 px-5 flex flex-row items-center justify-end">
-                        <div className="relative w-64">
-                            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                            <Input placeholder="Search roles..." className="pl-9 h-9" value={roleSearchQuery} onChange={e => setRoleSearchQuery(e.target.value)} />
-                        </div>
-                    </CardHeader>
-                    <CardContent className="p-6 space-y-4">
-                        <div className="flex gap-2">
-                            <Select value={newRoleTradeId} onValueChange={setNewRoleTradeId}>
-                                <SelectTrigger className="w-48 shrink-0"><SelectValue placeholder="Select Trade" /></SelectTrigger>
-                                <SelectContent>{trades.map((t: any) => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}</SelectContent>
-                            </Select>
-                            <Input placeholder="Role name (e.g. Journeyman Electrician)" value={newRoleName} onChange={e => setNewRoleName(e.target.value)} />
-                            <Button onClick={() => { if (newRoleName.trim() && newRoleTradeId) { apiCall("create", "role", { name: newRoleName.trim(), trade_id: newRoleTradeId }); setNewRoleName(""); } }}
-                                disabled={saving || !newRoleName.trim() || !newRoleTradeId} className="bg-primary hover:bg-primary/90 shrink-0">
-                                {saving ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
-                            </Button>
-                        </div>
-                        <div className="space-y-4">
-                            {trades.map((t: any) => {
-                                const tradeRoles = roles.filter((r: any) => r.trade_id === t.id);
-                                const filtered = roleSearchQuery
-                                    ? tradeRoles.filter((r: any) => r.name.toLowerCase().includes(roleSearchQuery.toLowerCase()))
-                                    : tradeRoles;
-                                if (filtered.length === 0) return null;
-                                return (
-                                    <div key={t.id}>
-                                        <p className="text-xs font-bold text-text-tertiary tracking-wider mb-2">{t.name}</p>
-                                        <div className="divide-y divide-table-border rounded-lg border border-card-border overflow-hidden">
-                                            {filtered.map((r: any) => (
-                                                <div
-                                                    key={r.id}
-                                                    draggable
-                                                    onDragStart={() => setDraggedRoleId(r.id)}
-                                                    onDragOver={e => e.preventDefault()}
-                                                    onDrop={e => {
-                                                        e.preventDefault();
-                                                        if (!draggedRoleId || draggedRoleId === r.id) return;
-                                                        const fromIdx = tradeRoles.findIndex((x: any) => x.id === draggedRoleId);
-                                                        const toIdx = tradeRoles.findIndex((x: any) => x.id === r.id);
-                                                        if (fromIdx !== -1 && toIdx !== -1) {
-                                                            const reordered = [...tradeRoles];
-                                                            const [moved] = reordered.splice(fromIdx, 1);
-                                                            reordered.splice(toIdx, 0, moved);
-                                                            apiCall("reorder", "role", { items: reordered.map((x: any, i: number) => ({ id: x.id, display_order: i })) });
-                                                        }
-                                                        setDraggedRoleId(null);
-                                                    }}
-                                                    onDragEnd={() => setDraggedRoleId(null)}
-                                                    className={`flex items-center justify-between px-4 py-3 bg-white hover:bg-gray-50 cursor-grab active:cursor-grabbing border-l-2 ${draggedRoleId === r.id ? "border-primary opacity-50" : "border-transparent"}`}
-                                                >
-                                                    <div className="flex items-center gap-2 flex-1 min-w-0">
-                                                        <GripVertical size={14} className="text-gray-400 shrink-0" />
-                                                        <NameCell id={r.id} name={r.name} editHook={roleEdit} type="role" />
-                                                    </div>
-                                                    <ItemActions id={r.id} name={r.name} type="role" editHook={roleEdit}
-                                                        onDelete={() => apiCall("delete", "role", { id: r.id })} />
-                                                </div>
-                                            ))}
+                                        <div className="flex items-center gap-1 shrink-0">
+                                            <Badge variant="secondary" className="text-[10px] px-1.5 py-0 bg-gray-100 text-gray-500 font-normal">
+                                                {tradeRolesCount}
+                                            </Badge>
+                                            <ChevronRight size={13} className={isSelected ? "text-primary" : "text-gray-300"} />
                                         </div>
                                     </div>
                                 );
-                            })}
-                        </div>
-                    </CardContent>
-                </Card>
-            </TabsContent>
-
-            {/* ── SPECIALTIES ── */}
-            <TabsContent value="specialties">
-                <Card className="shadow-sm border-card-border">
-                    <CardHeader className="border-b border-card-border bg-gray-50/50 py-3 px-5 flex flex-row items-center justify-end">
-                        <div className="relative w-64">
-                            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                            <Input placeholder="Search specialties..." className="pl-9 h-9" value={specSearchQuery} onChange={e => setSpecSearchQuery(e.target.value)} />
-                        </div>
-                    </CardHeader>
-                    <CardContent className="p-6 space-y-4">
-                        <div className="flex gap-2 flex-wrap">
-                            <Select value={newSpecTradeId} onValueChange={v => { setNewSpecTradeId(v); setNewSpecRoleId(""); }}>
-                                <SelectTrigger className="w-40 shrink-0"><SelectValue placeholder="Trade" /></SelectTrigger>
-                                <SelectContent>{trades.map((t: any) => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}</SelectContent>
-                            </Select>
-                            <Select value={newSpecRoleId} onValueChange={setNewSpecRoleId} disabled={filteredRoles.length === 0}>
-                                <SelectTrigger className="w-48 shrink-0"><SelectValue placeholder="Role (required)" /></SelectTrigger>
-                                <SelectContent>{filteredRoles.map((r: any) => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}</SelectContent>
-                            </Select>
-                            <Input placeholder="Specialty name" value={newSpecName} onChange={e => setNewSpecName(e.target.value)} className="flex-1 min-w-[160px]" />
-                            <Button onClick={() => { if (newSpecName.trim() && newSpecTradeId && newSpecRoleId) { apiCall("create", "specialty", { name: newSpecName.trim(), trade_id: newSpecTradeId, role_id: newSpecRoleId }); setNewSpecName(""); } }}
-                                disabled={saving || !newSpecName.trim() || !newSpecTradeId || !newSpecRoleId} className="bg-primary hover:bg-primary/90 shrink-0">
-                                {saving ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
-                            </Button>
-                        </div>
-                        <div className="divide-y divide-table-border rounded-lg border border-card-border overflow-hidden">
-                            {(() => {
-                                const filtered = specSearchQuery
-                                    ? specialties.filter((s: any) => s.name.toLowerCase().includes(specSearchQuery.toLowerCase()))
-                                    : specialties;
-                                if (filtered.length === 0) return <p className="text-sm text-text-tertiary text-center py-6">No specialties found.</p>;
-                                return filtered.map((s: any) => {
-                                    const trade = trades.find((t: any) => t.id === s.trade_id);
-                                    const role = roles.find((r: any) => r.id === s.role_id);
-                                    return (
-                                        <div
-                                            key={s.id}
-                                            draggable
-                                            onDragStart={() => setDraggedSpecId(s.id)}
-                                            onDragOver={e => e.preventDefault()}
-                                            onDrop={e => {
-                                                e.preventDefault();
-                                                if (!draggedSpecId || draggedSpecId === s.id) return;
-                                                const fromIdx = filtered.findIndex((x: any) => x.id === draggedSpecId);
-                                                const toIdx = filtered.findIndex((x: any) => x.id === s.id);
-                                                if (fromIdx !== -1 && toIdx !== -1) {
-                                                    const reordered = [...filtered];
-                                                    const [moved] = reordered.splice(fromIdx, 1);
-                                                    reordered.splice(toIdx, 0, moved);
-                                                    apiCall("reorder", "specialty", { items: reordered.map((x: any, i: number) => ({ id: x.id, display_order: i })) });
-                                                }
-                                                setDraggedSpecId(null);
-                                            }}
-                                            onDragEnd={() => setDraggedSpecId(null)}
-                                            className={`flex items-center justify-between px-4 py-3 bg-white hover:bg-gray-50 cursor-grab active:cursor-grabbing border-l-2 ${draggedSpecId === s.id ? "border-primary opacity-50" : "border-transparent"}`}
-                                        >
-                                            <div className="flex items-center gap-2 flex-1 min-w-0">
-                                                <GripVertical size={14} className="text-gray-400 shrink-0" />
-                                                <div className="min-w-0">
-                                                    <NameCell id={s.id} name={s.name} editHook={specEdit} type="specialty" />
-                                                    {specEdit.editingId !== s.id && (
-                                                        <p className="text-xs text-text-tertiary mt-0.5">{trade?.name}{role ? ` › ${role.name}` : ""}</p>
-                                                    )}
-                                                </div>
-                                            </div>
-                                            <ItemActions id={s.id} name={s.name} type="specialty" editHook={specEdit}
-                                                onDelete={() => apiCall("delete", "specialty", { id: s.id })} />
-                                        </div>
-                                    );
-                                });
-                            })()}
-                        </div>
-                    </CardContent>
-                </Card>
-            </TabsContent>
-
-            {/* ── CERTIFICATIONS ── */}
-            <TabsContent value="certs">
-                <Card className="shadow-sm border-card-border">
-                    <CardHeader className="border-b border-card-border bg-gray-50/50 py-3 px-5 flex flex-row items-center justify-end">
-                        <div className="relative w-64">
-                            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                            <Input placeholder="Search certifications..." className="pl-9 h-9" value={certSearchQuery} onChange={e => setCertSearchQuery(e.target.value)} />
-                        </div>
-                    </CardHeader>
-                    <CardContent className="p-6 space-y-4">
-                        <div className="flex gap-2 flex-wrap">
-                            <Select value={newCertTradeId} onValueChange={v => { setNewCertTradeId(v); setNewCertRoleId(""); }}>
-                                <SelectTrigger className="w-40 shrink-0"><SelectValue placeholder="Trade" /></SelectTrigger>
-                                <SelectContent>{trades.map((t: any) => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}</SelectContent>
-                            </Select>
-                            <Select value={newCertRoleId} onValueChange={setNewCertRoleId} disabled={certFilteredRoles.length === 0}>
-                                <SelectTrigger className="w-48 shrink-0"><SelectValue placeholder="Role (required)" /></SelectTrigger>
-                                <SelectContent>{certFilteredRoles.map((r: any) => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}</SelectContent>
-                            </Select>
-                            <Input placeholder="Certification name (e.g. OSHA 10)" value={newCertName} onChange={e => setNewCertName(e.target.value)} className="flex-1 min-w-[160px]" />
-                            <Button onClick={() => { if (newCertName.trim() && newCertTradeId && newCertRoleId) { apiCall("create", "certification", { name: newCertName.trim(), trade_id: newCertTradeId, role_id: newCertRoleId }); setNewCertName(""); } }}
-                                disabled={saving || !newCertName.trim() || !newCertTradeId || !newCertRoleId} className="bg-primary hover:bg-primary/90 shrink-0">
-                                {saving ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
-                            </Button>
-                        </div>
-                        <div className="divide-y divide-table-border rounded-lg border border-card-border overflow-hidden">
-                            {(() => {
-                                const filtered = certSearchQuery
-                                    ? certs.filter((c: any) => c.name.toLowerCase().includes(certSearchQuery.toLowerCase()))
-                                    : certs;
-                                if (filtered.length === 0) return <p className="text-sm text-text-tertiary text-center py-6">No certifications found.</p>;
-                                return filtered.map((c: any) => {
-                                    const trade = trades.find((t: any) => t.id === c.trade_id);
-                                    const role = roles.find((r: any) => r.id === c.role_id);
-                                    return (
-                                        <div
-                                            key={c.id}
-                                            draggable
-                                            onDragStart={() => setDraggedCertId(c.id)}
-                                            onDragOver={e => e.preventDefault()}
-                                            onDrop={e => {
-                                                e.preventDefault();
-                                                if (!draggedCertId || draggedCertId === c.id) return;
-                                                const fromIdx = certs.findIndex((x: any) => x.id === draggedCertId);
-                                                const toIdx = certs.findIndex((x: any) => x.id === c.id);
-                                                if (fromIdx !== -1 && toIdx !== -1) {
-                                                    const reordered = [...certs];
-                                                    const [moved] = reordered.splice(fromIdx, 1);
-                                                    reordered.splice(toIdx, 0, moved);
-                                                    apiCall("reorder", "certification", { items: reordered.map((x: any, i: number) => ({ id: x.id, display_order: i })) });
-                                                }
-                                                setDraggedCertId(null);
-                                            }}
-                                            onDragEnd={() => setDraggedCertId(null)}
-                                            className={`flex items-center justify-between px-4 py-3 bg-white hover:bg-gray-50 cursor-grab active:cursor-grabbing border-l-2 ${draggedCertId === c.id ? "border-primary opacity-50" : "border-transparent"}`}
-                                        >
-                                            <div className="flex items-center gap-2 flex-1 min-w-0">
-                                                <GripVertical size={14} className="text-gray-400 shrink-0" />
-                                                <div className="min-w-0">
-                                                    <NameCell id={c.id} name={c.name} editHook={certEdit} type="certification" />
-                                                    {certEdit.editingId !== c.id && (
-                                                        <p className="text-xs text-text-tertiary mt-0.5">{trade?.name}{role ? ` › ${role.name}` : ""}</p>
-                                                    )}
-                                                </div>
-                                            </div>
-                                            <ItemActions id={c.id} name={c.name} type="certification" editHook={certEdit}
-                                                onDelete={() => apiCall("delete", "certification", { id: c.id })} />
-                                        </div>
-                                    );
-                                });
-                            })()}
-                        </div>
-                    </CardContent>
-                </Card>
-            </TabsContent>
-
-            {/* ── IMPORT ── */}
-            <TabsContent value="import">
-                <Card className="shadow-sm border-card-border">
-                    <CardContent className="p-6 space-y-6">
-                        {!csvHeaders.length ? (
-                            <div className="space-y-4">
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-2">Upload CSV File</label>
-                                    <input type="file" accept=".csv" onChange={handleFileUpload} className="block text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-primary/5 file:text-primary hover:file:bg-primary/10" />
-                                </div>
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-2">Or Paste CSV / Tab-separated Data</label>
-                                    <textarea
-                                        className="w-full h-48 border border-card-border rounded-lg p-3 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary/30"
-                                        placeholder={"Trade,Role,Specialty,Certification\nElectrical,Journeyman,Panel Wiring,OSHA 10"}
-                                        onPaste={handlePaste}
-                                        readOnly
-                                    />
-                                </div>
-                            </div>
-                        ) : (
-                            <div className="space-y-4">
-                                <p className="text-sm text-text-secondary">{csvData.length} rows loaded. Map your CSV columns below.</p>
-                                <div className="grid grid-cols-2 gap-4">
-                                    {(["trade", "role", "specialty", "certification"] as const).map(field => (
-                                        <div key={field}>
-                                            <label className="block text-xs font-semibold text-text-secondary uppercase tracking-wide mb-1.5">{field}</label>
-                                            <Select value={mapping[field]} onValueChange={v => setMapping(m => ({ ...m, [field]: v }))}>
-                                                <SelectTrigger><SelectValue placeholder="— skip —" /></SelectTrigger>
-                                                <SelectContent>
-                                                    <SelectItem value="">— skip —</SelectItem>
-                                                    {csvHeaders.map(h => <SelectItem key={h} value={h}>{h}</SelectItem>)}
-                                                </SelectContent>
-                                            </Select>
-                                        </div>
-                                    ))}
-                                </div>
-                                <div className="flex gap-3 pt-2">
-                                    <Button onClick={handleImport} disabled={importing} className="bg-primary hover:bg-primary/90">
-                                        {importing ? <><Loader2 size={14} className="animate-spin mr-2" />Importing...</> : <><UploadCloud size={14} className="mr-2" />Import Data</>}
-                                    </Button>
-                                    <Button variant="outline" onClick={() => { setCsvHeaders([]); setCsvData([]); setImportFile(null); }}>Reset</Button>
-                                </div>
-                            </div>
+                            })
                         )}
-                    </CardContent>
-                </Card>
-            </TabsContent>
-        </Tabs>
+                    </div>
+                </div>
+
+                {/* ════ COLUMN 2: ROLES LIST (~25% / 3 cols) ════ */}
+                <div className="md:col-span-3 flex flex-col bg-white rounded-xl border border-card-border shadow-xs overflow-hidden">
+                    <div className="p-3 border-b border-gray-100 bg-gray-50/50 space-y-2">
+                        <div className="flex items-center justify-between">
+                            <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">
+                                2. Roles ({rolesForActiveTrade.length})
+                            </span>
+                            {activeTrade && (
+                                <Badge className="text-[9px] bg-primary/10 text-primary border-0 py-0 px-1.5 font-semibold">
+                                    {activeTrade.name}
+                                </Badge>
+                            )}
+                        </div>
+                        <div className="relative">
+                            <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                            <Input
+                                placeholder="Search roles..."
+                                value={roleSearch}
+                                onChange={(e) => setRoleSearch(e.target.value)}
+                                className="pl-8 h-8 text-xs bg-white"
+                            />
+                        </div>
+                    </div>
+
+                    {/* Quick Add Role */}
+                    <div className="p-2.5 border-b border-gray-100 flex gap-1.5 bg-white">
+                        <Input
+                            placeholder={`+ New ${activeTrade?.name || ''} role...`}
+                            value={newRoleName}
+                            onChange={(e) => setNewRoleName(e.target.value)}
+                            onKeyDown={(e) => e.key === "Enter" && handleAddRole()}
+                            className="h-8 text-xs"
+                            disabled={!activeTrade}
+                        />
+                        <Button
+                            size="sm"
+                            onClick={handleAddRole}
+                            disabled={saving || !newRoleName.trim() || !activeTrade}
+                            className="h-8 px-2.5 bg-primary hover:bg-primary/90 shrink-0"
+                        >
+                            <Plus size={14} />
+                        </Button>
+                    </div>
+
+                    {/* Roles Scroll Area */}
+                    <div className="flex-1 overflow-y-auto divide-y divide-gray-50 max-h-[520px]">
+                        {!activeTrade ? (
+                            <p className="text-xs text-text-tertiary text-center py-8">Select a trade first.</p>
+                        ) : filteredRolesInPane.length === 0 ? (
+                            <p className="text-xs text-text-tertiary text-center py-8">No roles in this trade.</p>
+                        ) : (
+                            filteredRolesInPane.map((r: any) => {
+                                const isSelected = activeRole?.id === r.id;
+                                const specCount = specialties.filter((s: any) => s.role_id === r.id).length;
+                                return (
+                                    <div
+                                        key={r.id}
+                                        onClick={() => handleSelectRole(r)}
+                                        className={`flex items-center justify-between px-3 py-2.5 text-xs font-medium cursor-pointer transition-colors ${
+                                            isSelected
+                                                ? "bg-primary/10 text-primary font-bold border-l-3 border-primary"
+                                                : "text-gray-700 hover:bg-gray-50"
+                                        }`}
+                                    >
+                                        <div className="flex items-center gap-2 min-w-0">
+                                            <Tag size={12} className={isSelected ? "text-primary" : "text-gray-400"} />
+                                            <span className="truncate">{r.name}</span>
+                                        </div>
+                                        <div className="flex items-center gap-1 shrink-0">
+                                            {specCount > 0 && (
+                                                <Badge variant="outline" className="text-[9px] px-1 py-0 text-emerald-700 border-emerald-200 bg-emerald-50">
+                                                    {specCount} spec
+                                                </Badge>
+                                            )}
+                                            <ChevronRight size={13} className={isSelected ? "text-primary" : "text-gray-300"} />
+                                        </div>
+                                    </div>
+                                );
+                            })
+                        )}
+                    </div>
+                </div>
+
+                {/* ════ COLUMN 3: ROLE DETAILS & TAGS EDITOR (~50% / 6 cols) ════ */}
+                <div className="md:col-span-6 flex flex-col bg-white rounded-xl border border-card-border shadow-xs overflow-hidden">
+                    {activeRole ? (
+                        <>
+                            {/* Header: Role Details */}
+                            <div className="p-4 border-b border-gray-100 bg-gray-50/60">
+                                <div className="flex items-center justify-between gap-2 mb-3">
+                                    <div>
+                                        <span className="text-[10px] font-bold uppercase tracking-wider text-text-tertiary">
+                                            3. Role Details & Relational Mappings
+                                        </span>
+                                        <h3 className="text-sm font-bold text-gray-900 mt-0.5">
+                                            {activeRole.name}
+                                        </h3>
+                                    </div>
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={() => apiCall("delete", "role", { id: activeRole.id })}
+                                        className="text-xs text-red-600 hover:bg-red-50 hover:text-red-700 h-8 gap-1 border-red-200"
+                                    >
+                                        <Trash2 size={12} />
+                                        Delete Role
+                                    </Button>
+                                </div>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                                    <div>
+                                        <label className="text-[11px] font-semibold text-gray-700 block mb-1">Role Title</label>
+                                        <Input
+                                            value={editingRoleTitle || activeRole.name}
+                                            onChange={(e) => setEditingRoleTitle(e.target.value)}
+                                            className="h-8 text-xs bg-white"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="text-[11px] font-semibold text-gray-700 block mb-1">Parent Trade</label>
+                                        <Select
+                                            value={editingRoleTradeId || activeRole.trade_id}
+                                            onValueChange={(val) => setEditingRoleTradeId(val)}
+                                        >
+                                            <SelectTrigger className="h-8 text-xs bg-white">
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {trades.map((t: any) => (
+                                                    <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Body: Specialties & Certifications */}
+                            <div className="flex-1 p-4 space-y-6 overflow-y-auto max-h-[460px]">
+                                
+                                {/* ── SECTION A: SPECIALTIES (TAG INPUT) ── */}
+                                <div className="space-y-2.5">
+                                    <div className="flex items-center justify-between">
+                                        <div className="flex items-center gap-1.5">
+                                            <Tag size={13} className="text-emerald-600" />
+                                            <span className="text-xs font-bold text-gray-900">
+                                                Specialties ({roleSpecialties.length})
+                                            </span>
+                                        </div>
+                                        <span className="text-[10px] text-text-tertiary">Type to search existing or add custom</span>
+                                    </div>
+
+                                    {/* Tag Input for Specialties */}
+                                    <div className="relative">
+                                        <div className="flex gap-1.5">
+                                            <Input
+                                                placeholder="Type to search or add specialty (e.g. Residential, Pipefitter)..."
+                                                value={newSpecInput}
+                                                onChange={(e) => setNewSpecInput(e.target.value)}
+                                                onKeyDown={(e) => {
+                                                    if (e.key === "Enter" && newSpecInput.trim()) {
+                                                        e.preventDefault();
+                                                        handleAddSpecialtyToRole(newSpecInput.trim());
+                                                    }
+                                                }}
+                                                className="h-8 text-xs bg-white"
+                                            />
+                                            <Button
+                                                size="sm"
+                                                onClick={() => handleAddSpecialtyToRole(newSpecInput.trim())}
+                                                disabled={!newSpecInput.trim()}
+                                                className="h-8 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shrink-0"
+                                            >
+                                                <Plus size={12} className="mr-1" />
+                                                Add
+                                            </Button>
+                                        </div>
+
+                                        {/* Autocomplete Dropdown Suggestions */}
+                                        {newSpecInput.trim() && globalSpecialtySuggestions.length > 0 && (
+                                            <div className="absolute top-9 left-0 z-20 w-full bg-white border border-gray-200 rounded-lg shadow-lg max-h-36 overflow-y-auto p-1 space-y-0.5">
+                                                {globalSpecialtySuggestions.slice(0, 5).map((suggestion: string) => (
+                                                    <div
+                                                        key={suggestion}
+                                                        onClick={() => handleAddSpecialtyToRole(suggestion)}
+                                                        className="px-2.5 py-1.5 text-xs text-gray-700 hover:bg-emerald-50 hover:text-emerald-800 rounded cursor-pointer flex items-center justify-between"
+                                                    >
+                                                        <span>{suggestion}</span>
+                                                        <span className="text-[10px] text-emerald-600 font-semibold">+ Link from library</span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    {/* Specialty Chips */}
+                                    <div className="flex flex-wrap gap-1.5 min-h-[32px] p-2.5 bg-gray-50/60 rounded-lg border border-gray-100">
+                                        {roleSpecialties.length === 0 ? (
+                                            <span className="text-xs text-text-tertiary italic">
+                                                No specialties mapped to this role yet.
+                                            </span>
+                                        ) : (
+                                            roleSpecialties.map((s: any) => (
+                                                <Badge
+                                                    key={s.id}
+                                                    variant="secondary"
+                                                    className="text-xs py-1 px-2.5 bg-emerald-50 text-emerald-900 border border-emerald-200 flex items-center gap-1.5 rounded-md font-medium"
+                                                >
+                                                    <span>{s.name}</span>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => apiCall("delete", "specialty", { id: s.id })}
+                                                        className="text-emerald-500 hover:text-red-600 transition-colors p-0.5 rounded-full"
+                                                        title="Remove specialty from this role"
+                                                    >
+                                                        <X size={12} />
+                                                    </button>
+                                                </Badge>
+                                            ))
+                                        )}
+                                    </div>
+                                </div>
+
+                                {/* ── SECTION B: CERTIFICATIONS (TAG INPUT) ── */}
+                                <div className="space-y-2.5">
+                                    <div className="flex items-center justify-between">
+                                        <div className="flex items-center gap-1.5">
+                                            <ShieldCheck size={13} className="text-amber-600" />
+                                            <span className="text-xs font-bold text-gray-900">
+                                                Certifications & Licenses ({roleCertifications.length})
+                                            </span>
+                                        </div>
+                                        <span className="text-[10px] text-text-tertiary">Type to search existing or add custom</span>
+                                    </div>
+
+                                    {/* Tag Input for Certifications */}
+                                    <div className="relative">
+                                        <div className="flex gap-1.5">
+                                            <Input
+                                                placeholder="Type to search or add cert (e.g. OSHA 10, EPA 608, Journeyman License)..."
+                                                value={newCertInput}
+                                                onChange={(e) => setNewCertInput(e.target.value)}
+                                                onKeyDown={(e) => {
+                                                    if (e.key === "Enter" && newCertInput.trim()) {
+                                                        e.preventDefault();
+                                                        handleAddCertToRole(newCertInput.trim());
+                                                    }
+                                                }}
+                                                className="h-8 text-xs bg-white"
+                                            />
+                                            <Button
+                                                size="sm"
+                                                onClick={() => handleAddCertToRole(newCertInput.trim())}
+                                                disabled={!newCertInput.trim()}
+                                                className="h-8 px-3 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shrink-0"
+                                            >
+                                                <Plus size={12} className="mr-1" />
+                                                Add
+                                            </Button>
+                                        </div>
+
+                                        {/* Autocomplete Dropdown Suggestions */}
+                                        {newCertInput.trim() && globalCertSuggestions.length > 0 && (
+                                            <div className="absolute top-9 left-0 z-20 w-full bg-white border border-gray-200 rounded-lg shadow-lg max-h-36 overflow-y-auto p-1 space-y-0.5">
+                                                {globalCertSuggestions.slice(0, 5).map((suggestion: string) => (
+                                                    <div
+                                                        key={suggestion}
+                                                        onClick={() => handleAddCertToRole(suggestion)}
+                                                        className="px-2.5 py-1.5 text-xs text-gray-700 hover:bg-amber-50 hover:text-amber-800 rounded cursor-pointer flex items-center justify-between"
+                                                    >
+                                                        <span>{suggestion}</span>
+                                                        <span className="text-[10px] text-amber-600 font-semibold">+ Link from library</span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    {/* Certification Chips */}
+                                    <div className="flex flex-wrap gap-1.5 min-h-[32px] p-2.5 bg-gray-50/60 rounded-lg border border-gray-100">
+                                        {roleCertifications.length === 0 ? (
+                                            <span className="text-xs text-text-tertiary italic">
+                                                No certifications mapped to this role yet.
+                                            </span>
+                                        ) : (
+                                            roleCertifications.map((c: any) => (
+                                                <Badge
+                                                    key={c.id}
+                                                    variant="secondary"
+                                                    className="text-xs py-1 px-2.5 bg-amber-50 text-amber-900 border border-amber-200 flex items-center gap-1.5 rounded-md font-medium"
+                                                >
+                                                    <span>{c.name}</span>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => apiCall("delete", "certification", { id: c.id })}
+                                                        className="text-amber-500 hover:text-red-600 transition-colors p-0.5 rounded-full"
+                                                        title="Remove certification from this role"
+                                                    >
+                                                        <X size={12} />
+                                                    </button>
+                                                </Badge>
+                                            ))
+                                        )}
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Sticky Footer Save Button */}
+                            <div className="p-3 border-t border-gray-100 bg-gray-50/50 flex justify-end gap-2">
+                                <Button
+                                    size="sm"
+                                    onClick={handleSaveRoleDetails}
+                                    disabled={saving}
+                                    className="bg-primary hover:bg-primary/90 text-white font-semibold text-xs h-8 px-4"
+                                >
+                                    {saving ? <Loader2 size={13} className="animate-spin mr-1.5" /> : <Check size={13} className="mr-1.5" />}
+                                    Save Role Changes
+                                </Button>
+                            </div>
+                        </>
+                    ) : (
+                        <div className="flex-1 flex flex-col items-center justify-center p-8 text-center">
+                            <Tag size={32} className="text-gray-300 mb-2" />
+                            <p className="text-sm font-semibold text-gray-700">No Role Selected</p>
+                            <p className="text-xs text-text-tertiary max-w-xs mt-1">
+                                Select a trade on the left, then select a role in the middle to edit title, specialties, and certifications.
+                            </p>
+                        </div>
+                    )}
+                </div>
+            </div>
+
+            {/* ── GLOBAL LIBRARY MODAL ── */}
+            <Dialog open={showGlobalTagsModal} onOpenChange={setShowGlobalTagsModal}>
+                <DialogContent className="max-w-2xl bg-white">
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2 text-base font-bold text-gray-900">
+                            <Settings2 size={16} className="text-primary" />
+                            Global Tag & Library Management
+                        </DialogTitle>
+                        <DialogDescription className="text-xs text-text-secondary">
+                            Rename or delete global tags across the entire system. Renaming a tag here automatically updates it across all linked roles.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 max-h-[400px] overflow-y-auto">
+                        {/* Specialties Library */}
+                        <div className="space-y-2 border border-gray-100 rounded-lg p-3 bg-gray-50/50">
+                            <h4 className="text-xs font-bold text-gray-900 flex items-center justify-between">
+                                <span>Global Specialties ({specialties.length})</span>
+                            </h4>
+                            <div className="space-y-1 max-h-[300px] overflow-y-auto">
+                                {specialties.map((s: any) => (
+                                    <div key={s.id} className="flex items-center justify-between bg-white px-2.5 py-1.5 rounded border border-gray-200 text-xs">
+                                        <span className="truncate">{s.name}</span>
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            onClick={() => apiCall("delete", "specialty", { id: s.id })}
+                                            className="h-6 w-6 p-0 text-red-500 hover:bg-red-50"
+                                        >
+                                            <Trash2 size={12} />
+                                        </Button>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* Certifications Library */}
+                        <div className="space-y-2 border border-gray-100 rounded-lg p-3 bg-gray-50/50">
+                            <h4 className="text-xs font-bold text-gray-900 flex items-center justify-between">
+                                <span>Global Certifications ({certs.length})</span>
+                            </h4>
+                            <div className="space-y-1 max-h-[300px] overflow-y-auto">
+                                {certs.map((c: any) => (
+                                    <div key={c.id} className="flex items-center justify-between bg-white px-2.5 py-1.5 rounded border border-gray-200 text-xs">
+                                        <span className="truncate">{c.name}</span>
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            onClick={() => apiCall("delete", "certification", { id: c.id })}
+                                            className="h-6 w-6 p-0 text-red-500 hover:bg-red-50"
+                                        >
+                                            <Trash2 size={12} />
+                                        </Button>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+                </DialogContent>
+            </Dialog>
+
+            {/* ── CSV IMPORT MODAL ── */}
+            <Dialog open={showImportModal} onOpenChange={setShowImportModal}>
+                <DialogContent className="max-w-lg bg-white">
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2 text-base font-bold text-gray-900">
+                            <UploadCloud size={16} className="text-primary" />
+                            Import Catalog CSV
+                        </DialogTitle>
+                        <DialogDescription className="text-xs text-text-secondary">
+                            Upload a CSV with columns for Trade, Role, Specialties (pipe-separated |), and Certifications (pipe-separated |).
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    {!csvHeaders.length ? (
+                        <div className="space-y-4 pt-2">
+                            <div>
+                                <label className="block text-xs font-semibold text-gray-700 mb-2">Select CSV File</label>
+                                <input
+                                    type="file"
+                                    accept=".csv"
+                                    onChange={handleFileUpload}
+                                    className="block w-full text-xs text-gray-500 file:mr-3 file:py-2 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20 cursor-pointer"
+                                />
+                            </div>
+                        </div>
+                    ) : (
+                        <div className="space-y-3 pt-2">
+                            <p className="text-xs text-text-secondary font-medium">{csvData.length} rows detected. Confirm column mapping:</p>
+                            <div className="grid grid-cols-2 gap-2.5">
+                                {(["trade", "role", "specialty", "certification"] as const).map(field => (
+                                    <div key={field}>
+                                        <label className="block text-[10px] font-bold text-text-secondary uppercase tracking-wide mb-1">{field}</label>
+                                        <Select value={mapping[field]} onValueChange={v => setMapping(m => ({ ...m, [field]: v }))}>
+                                            <SelectTrigger className="h-8 text-xs bg-white"><SelectValue placeholder="— skip —" /></SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="">— skip —</SelectItem>
+                                                {csvHeaders.map(h => <SelectItem key={h} value={h}>{h}</SelectItem>)}
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                ))}
+                            </div>
+                            <div className="flex justify-end gap-2 pt-3 border-t border-gray-100">
+                                <Button variant="outline" size="sm" onClick={() => { setCsvHeaders([]); setCsvData([]); setImportFile(null); }}>
+                                    Reset
+                                </Button>
+                                <Button size="sm" onClick={handleImport} disabled={importing} className="bg-primary hover:bg-primary/90 text-xs font-semibold">
+                                    {importing ? <Loader2 size={13} className="animate-spin mr-1.5" /> : <UploadCloud size={13} className="mr-1.5" />}
+                                    Run Import
+                                </Button>
+                            </div>
+                        </div>
+                    )}
+                </DialogContent>
+            </Dialog>
+        </div>
     );
 }
