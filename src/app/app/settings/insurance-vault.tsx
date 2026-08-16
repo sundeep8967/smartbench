@@ -147,46 +147,24 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
 
         setSaving(true);
         try {
-            const supabase = createClient();
-            let publicUrl = null;
-            let finalExpirationDate = expirationDate;
-
-            if (!(selectedType === "Workers_Compensation" && isWcExempt)) {
-                const fileExt = "pdf";
-                const fileName = `${companyId}/${selectedType}_${Date.now()}.${fileExt}`;
-                const { error: uploadError } = await supabase.storage
-                    .from('insurance-docs')
-                    .upload(fileName, selectedFile!);
-
-                if (uploadError) throw uploadError;
-
-                const { data: publicUrlData } = supabase.storage
-                    .from('insurance-docs')
-                    .getPublicUrl(fileName);
-                publicUrl = publicUrlData.publicUrl;
-            } else {
-                finalExpirationDate = "2099-12-31";
+            const formData = new FormData();
+            formData.append("insurance_type", selectedType);
+            formData.append("expiration_date", expirationDate);
+            formData.append("is_self_certified", selfCertified ? "true" : "false");
+            formData.append("is_wc_exempt", isWcExempt ? "true" : "false");
+            if (selectedFile) {
+                formData.append("file", selectedFile);
             }
 
-            // Deactivate any existing active policy of the same type
-            await supabase
-                .from('insurance_policies')
-                .update({ is_active: false })
-                .eq('company_id', companyId)
-                .eq('insurance_type', selectedType)
-                .eq('is_active', true);
-
-            // Insert new policy
-            const { error } = await supabase.from('insurance_policies').insert({
-                company_id: companyId,
-                insurance_type: selectedType,
-                expiration_date: finalExpirationDate,
-                document_url: publicUrl,
-                is_active: true,
-                is_self_certified_by_lender: (selectedType === "Workers_Compensation" && isWcExempt) ? selfCertified : false,
+            const res = await fetch("/api/upload/insurance", {
+                method: "POST",
+                body: formData,
             });
 
-            if (error) throw error;
+            const result = await res.json();
+            if (!res.ok || result.error) {
+                throw new Error(result.error || "Upload failed");
+            }
 
             toast({ title: "Policy Uploaded ✓", description: `${POLICY_TYPES.find(t => t.value === selectedType)?.label} policy has been saved.` });
             setIsUploadModalOpen(false);

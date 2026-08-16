@@ -87,6 +87,9 @@ export async function GET(request: Request) {
                     }
                 });
                 return response;
+            } else if (user.user_metadata?.beta_rejected) {
+                // If user was previously rejected but is now whitelisted (or beta disabled), clear the flag
+                await supabase.auth.updateUser({ data: { beta_rejected: false } });
             }
         }
 

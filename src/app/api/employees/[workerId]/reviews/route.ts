@@ -95,16 +95,7 @@ export async function GET(
         const params = await context.params;
         const workerId = params.workerId;
 
-        // 1. Check if the worker allows public testimonials
-        const { data: workerOpts, error: workerErr } = await supabase
-            .from('users')
-            .select('allow_public_testimonials')
-            .eq('id', workerId)
-            .single();
-
-        if (workerErr) throw workerErr;
-
-        // 2. Fetch all reviews for the worker
+        // 1. Fetch all reviews for the worker
         const { data: reviews, error: reviewsErr } = await (supabase as any).from('worker_reviews')
             .select(`
                 id,
@@ -123,10 +114,7 @@ export async function GET(
 
         if (reviewsErr) throw reviewsErr;
 
-        // 3. Optional: Filter out text and reviewer identity if public testimonials are disabled
-        const allowPublic = (workerOpts as any)?.allow_public_testimonials === true;
-
-        const formattedReviews = reviews.map((r: any) => ({
+        const formattedReviews = (reviews || []).map((r: any) => ({
             id: r.id,
             aggregate_rating: r.aggregate_rating,
             punctuality_rating: r.punctuality_rating,
@@ -134,13 +122,12 @@ export async function GET(
             effort_rating: r.effort_rating,
             teamwork_rating: r.teamwork_rating,
             created_at: r.created_at,
-            // Only provide text and context if allowed
-            testimonial_text: allowPublic ? r.testimonial_text : null,
-            reviewer_name: allowPublic ? r.reviewer?.full_name : null,
-            project_title: allowPublic ? r.booking?.project?.title : null
+            testimonial_text: r.testimonial_text || null,
+            reviewer_name: r.reviewer?.full_name || "Borrower",
+            project_title: r.booking?.project?.title || null
         }));
 
-        // 4. Calculate averages
+        // 2. Calculate averages
         const total = formattedReviews.length;
         const averages = total > 0 ? {
             aggregate: (formattedReviews.reduce((sum: number, r: any) => sum + r.aggregate_rating, 0) / total).toFixed(1),
@@ -152,7 +139,7 @@ export async function GET(
 
         return NextResponse.json({
             success: true,
-            allowPublic,
+            privacy_enabled: true,
             totalReviews: total,
             averages,
             reviews: formattedReviews

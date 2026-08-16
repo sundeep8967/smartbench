@@ -44,13 +44,18 @@ export default function ProfilePage() {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) { setLoadingPage(false); return; }
 
-        const [userRes, profileRes, prefsRes] = await Promise.all([
+        const [userRes, profileRes, prefsRes, memberRes] = await Promise.all([
             (supabase.from("users") as any).select("id, email, full_name, mobile_number, avatar_url").eq("id", user.id).maybeSingle(),
             supabase.from("worker_profiles").select("*").eq("user_id", user.id).maybeSingle(),
             supabase.from("user_preferences").select("*").eq("user_id", user.id).maybeSingle(),
+            supabase.from("company_members").select("roles, status, company_id").eq("user_id", user.id).eq("status", "Active").maybeSingle(),
         ]);
 
         const currentAvatar = profileRes.data?.photo_url || (userRes.data as any)?.avatar_url || user.user_metadata?.avatar_url || "";
+
+        const memberRoles: string[] = Array.isArray(memberRes.data?.roles)
+            ? (memberRes.data.roles as any[]).map((r: any) => String(r).toLowerCase())
+            : [];
 
         const mergedUser = {
             id: user.id,
@@ -58,6 +63,8 @@ export default function ProfilePage() {
             full_name: (userRes.data as any)?.full_name || user.user_metadata?.full_name || "",
             phone: (userRes.data as any)?.phone || (userRes.data as any)?.mobile_number || user.user_metadata?.phone || "",
             avatar_url: currentAvatar,
+            roles: memberRoles,
+            isManagerOrAdmin: memberRoles.some((r: string) => ['superadmin', 'admin', 'manager', 'supervisor'].includes(r)),
         };
 
         setUserData(mergedUser);
@@ -177,7 +184,16 @@ export default function ProfilePage() {
                             tools_equipment: workerProfile?.tools_equipment || "",
                         }}
                     />
-                    <WorkerAvailabilityCalendar />
+                    {userData?.isManagerOrAdmin ? (
+                        <WorkerAvailabilityCalendar />
+                    ) : (
+                        <div className="p-5 bg-gray-50 border border-card-border rounded-xl text-xs text-text-secondary leading-relaxed flex items-center justify-between">
+                            <div>
+                                <span className="font-bold text-gray-900 block mb-0.5">Marketplace Availability & Schedule</span>
+                                Availability calendar and marketplace deployment schedules are managed by your company manager/admin during the worker listing process.
+                            </div>
+                        </div>
+                    )}
                 </div>
             )}
 

@@ -108,17 +108,8 @@ export function ViewReviewsDialog({ open, onOpenChange, workerId, workerName }: 
                         <div className="pt-2 px-2">
                             <h4 className="text-sm font-semibold text-gray-900 border-b pb-1 mb-4 flex justify-between items-center">
                                 Written Testimonials
-                                {!reviewsData?.privacy_enabled && reviews.length > 0 && (
-                                    <Badge variant="outline" className="text-[10px] text-text-secondary bg-gray-50">Private</Badge>
-                                )}
                             </h4>
-                            {!reviewsData?.privacy_enabled ? (
-                                <div className="bg-orange-50 border border-orange-100 rounded-lg p-4 text-center">
-                                    <p className="text-sm text-orange-800">
-                                        This worker has chosen to keep their written testimonials private. Only aggregate scores are public.
-                                    </p>
-                                </div>
-                            ) : reviews.filter((r: any) => r.testimonial_text).length === 0 ? (
+                            {reviews.filter((r: any) => r.testimonial_text).length === 0 ? (
                                 <p className="text-sm text-text-secondary italic text-center py-4">
                                     No written testimonials provided yet.
                                 </p>

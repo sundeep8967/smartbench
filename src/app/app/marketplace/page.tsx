@@ -40,6 +40,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { Slider } from "@/components/ui/slider";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { PixelatedImage } from "@/components/ui/pixelated-image";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 interface WorkerRole {
@@ -115,10 +116,10 @@ function Avatar({ photoUrl, name, size = "md" }: { photoUrl: string | null; name
     const dim = size === "lg" ? "h-16 w-16" : size === "sm" ? "h-9 w-9" : "h-14 w-14";
     const text = size === "lg" ? "text-xl" : "text-sm";
     return (
-        <div className={`${dim} rounded-full bg-gray-800 text-white flex items-center justify-center font-bold ${text} border-2 border-white shadow-sm overflow-hidden shrink-0`}>
+        <div className={`${dim} rounded-full bg-gray-800 text-white font-bold ${text} border-2 border-white shadow-sm overflow-hidden shrink-0 relative`}>
             {photoUrl
-                ? <img src={photoUrl} alt={name} className="h-full w-full object-cover blur-md" />
-                : getInitials(name)}
+                ? <PixelatedImage src={photoUrl} alt={name} sampleSize={12} className="w-full h-full" />
+                : <div className="w-full h-full flex items-center justify-center">{getInitials(name)}</div>}
         </div>
     );
 }
@@ -244,7 +245,7 @@ export default function MarketplacePage() {
 
     const { data: searchData, isLoading } = useSWR(
         `/api/employees/available?${appliedQueryParams}`, fetcher,
-        { revalidateOnFocus: false, dedupingInterval: 60000 }
+        { revalidateOnFocus: true, dedupingInterval: 2000 }
     );
 
     const { data: catalogData } = useSWR("/api/admin/trades", fetcher);

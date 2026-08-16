@@ -69,6 +69,7 @@ export async function updateGeneralProfileAction(data: {
 
     revalidatePath("/app/profile");
     revalidatePath("/app/settings");
+    revalidatePath("/app/marketplace");
     return { success: true };
 }
 
@@ -84,34 +85,11 @@ export async function removeAvatarAction() {
     });
 
     revalidatePath("/app/profile");
+    revalidatePath("/app/marketplace");
     return { success: true };
 }
 
-export async function updateJobProfileAction(data: {
-    trade: string;
-    skills: Array<{ name: string; yearsExp: number }>;
-    certifications: Array<{ name: string }>;
-}) {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
 
-    if (!user) throw new Error("Unauthorized");
-
-    const { error } = await supabase
-        .from('worker_profiles')
-        .upsert({
-            user_id: user.id,
-            trade: data.trade,
-            skills: data.skills,
-            certifications: data.certifications,
-            updated_at: new Date().toISOString(),
-        }, { onConflict: 'user_id' });
-
-    if (error) throw new Error(`Failed to update job profile: ${error.message}`);
-
-    revalidatePath("/app/profile");
-    return { success: true };
-}
 
 export async function getWorkerRolesAction() {
     const supabase = await createClient();
@@ -346,11 +324,11 @@ export async function saveWorkerRolesAction(data: {
         .upsert({
             user_id: user.id,
             trade: primaryTradeName || null,
-            certifications: data.certifications.map(c => ({ name: c.name })) || [],
             updated_at: new Date().toISOString()
         }, { onConflict: 'user_id' });
 
     revalidatePath("/app/profile");
+    revalidatePath("/app/marketplace");
     return { success: true };
 }
 
@@ -379,6 +357,7 @@ export async function updateMarketplacePreferencesAction(data: {
     if (error) throw new Error(`Failed to update marketplace preferences: ${error.message}`);
 
     revalidatePath("/app/profile");
+    revalidatePath("/app/marketplace");
     return { success: true };
 }
 
@@ -392,7 +371,6 @@ export async function updateWorkerProfileAction(formData: {
     home_timezone?: string;
     lat?: number;
     lng?: number;
-    allow_public_testimonials?: boolean;
 }) {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
@@ -418,16 +396,6 @@ export async function updateWorkerProfileAction(formData: {
         });
 
     if (error) throw new Error(error.message);
-
-    if (formData.allow_public_testimonials !== undefined) {
-        const { error: userError } = await supabase
-            .from('users')
-            // @ts-ignore - Supabase type regeneration is offline locally
-            .update({ allow_public_testimonials: formData.allow_public_testimonials })
-            .eq('id', user.id);
-
-        if (userError) throw new Error(userError.message);
-    }
 
     revalidatePath("/app/settings");
     return { success: true };

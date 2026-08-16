@@ -39,9 +39,19 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
     const { worker_id, availability_mode, start_date, end_date, blocked_dates, recall_notice_days, minimum_shift_length_hours } = body;
-
-    // Allow specifying a worker ID, otherwise default to the current user
     const targetWorkerId = worker_id || user.id;
+
+    // Only managers, admins, supervisors, and superadmins can list/manage worker availability
+    const userRoles = Array.isArray(member.roles) ? (member.roles as any[]).map((r: any) => String(r).toLowerCase()) : [];
+    const isAuthorizedLender = userRoles.some((r: string) =>
+        ['superadmin', 'admin', 'manager', 'supervisor'].includes(r)
+    );
+
+    if (!isAuthorizedLender) {
+        return NextResponse.json({
+            error: "Forbidden. Field workers cannot manage marketplace availability. Only managers and admins can list workers."
+        }, { status: 403 });
+    }
 
     if (!start_date) {
         return NextResponse.json({ error: "start_date required" }, { status: 400 });
@@ -99,6 +109,17 @@ export async function DELETE(request: NextRequest) {
         .maybeSingle();
 
     if (!member) return NextResponse.json({ error: "No active company" }, { status: 403 });
+
+    const userRoles = Array.isArray(member.roles) ? (member.roles as any[]).map((r: any) => String(r).toLowerCase()) : [];
+    const isAuthorizedLender = userRoles.some((r: string) =>
+        ['superadmin', 'admin', 'manager', 'supervisor'].includes(r)
+    );
+
+    if (!isAuthorizedLender) {
+        return NextResponse.json({
+            error: "Forbidden. Field workers cannot manage marketplace availability. Only managers and admins can list/delist workers."
+        }, { status: 403 });
+    }
 
     const body = await request.json().catch(() => ({}));
     const targetWorkerId = body.worker_id || user.id;
