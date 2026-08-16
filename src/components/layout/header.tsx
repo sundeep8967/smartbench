@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Plus, Download, Upload, ShoppingCart, Bookmark, UserPlus, Menu, ChevronRight, Loader2, ShieldCheck, ChevronDown, Search, Save, X, CheckCheck, PenSquare, Trash2, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -75,6 +75,9 @@ export function Header() {
 
   const isEmployees = pathname.includes("/employees");
   const isEmployeeProfile = !!pathname.match(/^\/app\/employee\/[a-zA-Z0-9-]+$/);
+  const searchParams = useSearchParams();
+  const settingsTab = searchParams?.get("tab")?.toLowerCase().replace(/[-_]/g, " ");
+  const isTeamMembersTab = pathname === "/app/settings" && (settingsTab === "team members" || settingsTab === "team");
   
   const { cartCount } = useCart();
   const { toggle } = useSidebar();
@@ -349,6 +352,19 @@ export function Header() {
               <Save size={16} className="mr-2" />
             )}
             Save Changes
+          </Button>
+        ) : isTeamMembersTab ? (
+          <Button
+            size="sm"
+            className="flex items-center shadow-sm h-9 px-3 sm:px-4 font-semibold"
+            onClick={() => {
+              if (typeof window !== 'undefined') {
+                window.dispatchEvent(new Event('openTeamInviteModal'));
+              }
+            }}
+          >
+            <UserPlus size={16} className="mr-1.5" />
+            Invite Member
           </Button>
         ) : (
           null

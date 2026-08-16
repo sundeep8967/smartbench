@@ -16,10 +16,14 @@ import {
     FileText,
     Loader2,
     Coffee,
+    Search,
     UserPlus,
     Trash2,
     Info,
+    Mail,
+    Phone,
 } from "lucide-react";
+import { TablePagination } from "@/components/ui/table-pagination";
 import { InsuranceVault } from "./insurance-vault";
 import { LenderPoliciesForm } from "./lender-policies-form";
 import { BreakLunchPolicyForm } from "./break-lunch-policy-form";
@@ -78,6 +82,13 @@ export default function SettingsPage() {
     const [inviteEmail, setInviteEmail] = useState("");
     const [inviteRole, setInviteRole] = useState("Manager");
     const [isInviting, setIsInviting] = useState(false);
+
+    // Team Members Table Search, Filter, and Pagination State
+    const [teamSearch, setTeamSearch] = useState("");
+    const [teamRoleFilter, setTeamRoleFilter] = useState("All");
+    const [teamStatusFilter, setTeamStatusFilter] = useState("All");
+    const [teamCurrentPage, setTeamCurrentPage] = useState(1);
+    const teamItemsPerPage = 10;
     const { toast } = useToast();
 
     // Update URL when tab changes
@@ -145,6 +156,15 @@ export default function SettingsPage() {
             setLoadingPage(false);
         };
         fetchAll();
+    }, []);
+
+    // Listen for global header "Invite Member" button click
+    useEffect(() => {
+        const handleOpenInvite = () => {
+            setIsInviteModalOpen(true);
+        };
+        window.addEventListener("openTeamInviteModal", handleOpenInvite);
+        return () => window.removeEventListener("openTeamInviteModal", handleOpenInvite);
     }, []);
 
     // Also handle browser back button/direct URL navigation
@@ -521,184 +541,279 @@ export default function SettingsPage() {
             )}
 
             {/* ─── Team Members Tab ─── */}
-            {activeTab === "Team Members" && (
-                <Card className="shadow-sm border-card-border">
-                    <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4">
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                            <div>
-                                <CardTitle className="text-base font-bold text-gray-900">User Access &amp; Roles</CardTitle>
-                                <p className="text-xs text-text-secondary mt-0.5">
-                                    Manage dashboard users, administrators, dispatchers, and their permissions.{" "}
-                                    <button
-                                        type="button"
-                                        onClick={() => setShowRoleGuideModal(true)}
-                                        className="text-blue-600 hover:text-blue-800 underline underline-offset-2 font-medium cursor-pointer transition-colors"
-                                    >
-                                        Click here to know roles
-                                    </button>
-                                </p>
-                            </div>
-                            <div className="flex items-center gap-2">
-                                <Badge variant="outline" className="text-xs font-semibold">{teamMembers.length} member{teamMembers.length !== 1 ? "s" : ""}</Badge>
-                                <Button
-                                    type="button"
-                                    size="sm"
-                                    onClick={() => setIsInviteModalOpen(true)}
-                                    className="h-8 text-xs font-semibold bg-primary hover:bg-primary/90 text-white cursor-pointer"
+            {activeTab === "Team Members" && (() => {
+                // Filter team members by search, role, and status
+                const filteredMembers = teamMembers.filter((member: any) => {
+                    const user = Array.isArray(member.users) ? member.users[0] : member.users;
+                    const name = user?.full_name || "";
+                    const email = user?.email || "";
+                    const phone = user?.mobile_number || "";
+                    const rawRoles = Array.isArray(member.roles) ? member.roles : (typeof member.roles === "string" ? [member.roles] : []);
+                    const primaryRole = (rawRoles[0] || "Employee").toString().trim().toLowerCase();
+
+                    const matchesSearch = !teamSearch ||
+                        name.toLowerCase().includes(teamSearch.toLowerCase()) ||
+                        email.toLowerCase().includes(teamSearch.toLowerCase()) ||
+                        phone.toLowerCase().includes(teamSearch.toLowerCase()) ||
+                        primaryRole.toLowerCase().includes(teamSearch.toLowerCase());
+
+                    const matchesRole = teamRoleFilter === "All" || primaryRole === teamRoleFilter.toLowerCase();
+                    const matchesStatus = teamStatusFilter === "All" || member.status === teamStatusFilter;
+
+                    return matchesSearch && matchesRole && matchesStatus;
+                });
+
+                const totalTeamPages = Math.ceil(filteredMembers.length / teamItemsPerPage);
+                const safeTeamPage = Math.min(Math.max(1, teamCurrentPage), Math.max(1, totalTeamPages));
+                const paginatedMembers = filteredMembers.slice((safeTeamPage - 1) * teamItemsPerPage, safeTeamPage * teamItemsPerPage);
+
+                const ROLE_MAP: Record<string, { label: string; value: string; color: string }> = {
+                    superadmin: { label: "⚡ Super Admin", value: "Admin", color: "bg-purple-50 text-purple-700 border-purple-200" },
+                    admin: { label: "🛡️ Admin", value: "Admin", color: "bg-red-50 text-red-700 border-red-200" },
+                    manager: { label: "📋 Manager", value: "Manager", color: "bg-orange-50 text-orange-700 border-orange-200" },
+                    supervisor: { label: "👔 Supervisor", value: "Supervisor", color: "bg-blue-50 text-blue-700 border-blue-200" },
+                    worker: { label: "👷 Employee", value: "Employee", color: "bg-gray-100 text-gray-700 border-gray-200" },
+                    employee: { label: "👷 Employee", value: "Employee", color: "bg-gray-100 text-gray-700 border-gray-200" },
+                };
+
+                return (
+                    <div className="space-y-4">
+                        {/* Search & Filter Bar */}
+                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                            <div className="flex flex-1 items-center gap-2 max-w-lg">
+                                <div className="relative flex-1">
+                                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-text-tertiary" />
+                                    <Input
+                                        type="text"
+                                        placeholder="Search by name, email, or role..."
+                                        value={teamSearch}
+                                        onChange={(e) => {
+                                            setTeamSearch(e.target.value);
+                                            setTeamCurrentPage(1);
+                                        }}
+                                        className="pl-9 h-9 text-xs sm:text-sm bg-white"
+                                    />
+                                </div>
+                                <Select
+                                    value={teamRoleFilter}
+                                    onValueChange={(val) => {
+                                        setTeamRoleFilter(val);
+                                        setTeamCurrentPage(1);
+                                    }}
                                 >
-                                    <UserPlus size={13} className="mr-1.5" /> Invite Member
-                                </Button>
+                                    <SelectTrigger className="w-36 h-9 text-xs bg-white cursor-pointer shrink-0">
+                                        <SelectValue placeholder="All Roles" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="All">All Roles</SelectItem>
+                                        <SelectItem value="Admin">🛡️ Admin</SelectItem>
+                                        <SelectItem value="Manager">📋 Manager</SelectItem>
+                                        <SelectItem value="Supervisor">👔 Supervisor</SelectItem>
+                                        <SelectItem value="Worker">👷 Employee</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                                <Select
+                                    value={teamStatusFilter}
+                                    onValueChange={(val) => {
+                                        setTeamStatusFilter(val);
+                                        setTeamCurrentPage(1);
+                                    }}
+                                >
+                                    <SelectTrigger className="w-28 h-9 text-xs bg-white cursor-pointer shrink-0">
+                                        <SelectValue placeholder="All Status" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="All">All Status</SelectItem>
+                                        <SelectItem value="Active">Active</SelectItem>
+                                        <SelectItem value="Pending">Pending</SelectItem>
+                                        <SelectItem value="Inactive">Inactive</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
+
+                            <div className="flex items-center gap-2 self-end sm:self-auto">
+                                <button
+                                    type="button"
+                                    onClick={() => setShowRoleGuideModal(true)}
+                                    className="text-xs text-blue-600 hover:text-blue-800 flex items-center gap-1 font-medium underline underline-offset-2 cursor-pointer transition-colors"
+                                >
+                                    <Info size={13} /> Role Guide
+                                </button>
+                                <Badge variant="outline" className="text-xs font-semibold">
+                                    {filteredMembers.length} member{filteredMembers.length !== 1 ? "s" : ""}
+                                </Badge>
                             </div>
                         </div>
-                    </CardHeader>
 
-                    {/* ─── Role Guide Modal ─── */}
-                    <Dialog open={showRoleGuideModal} onOpenChange={setShowRoleGuideModal}>
-                        <DialogContent className="max-w-2xl">
-                            <DialogHeader>
-                                <DialogTitle className="flex items-center gap-2 text-base">
-                                    <Info size={16} className="text-blue-600" />
-                                    Role Permissions Guide
-                                </DialogTitle>
-                                <DialogDescription className="text-xs text-text-secondary">
-                                    Each role defines what a team member can see and do inside the SmartBench dashboard.
-                                </DialogDescription>
-                            </DialogHeader>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                                {[
-                                    { emoji: "👑", label: "Owner", color: "bg-purple-50 border-purple-200 text-purple-800", badge: "bg-purple-100 text-purple-700", desc: "Full control. Manages billing, all settings, and can add/remove any member including Admins." },
-                                    { emoji: "🛡️", label: "Admin", color: "bg-red-50 border-red-200 text-red-800", badge: "bg-red-100 text-red-700", desc: "Manages team members, policies, bookings, and payouts. Cannot change billing or remove Owners." },
-                                    { emoji: "📋", label: "Manager", color: "bg-orange-50 border-orange-200 text-orange-800", badge: "bg-orange-100 text-orange-700", desc: "Oversees projects and employees. Can approve timesheets, manage bookings, and view financials." },
-                                    { emoji: "👔", label: "Supervisor", color: "bg-blue-50 border-blue-200 text-blue-800", badge: "bg-blue-100 text-blue-700", desc: "Day-to-day team coordination. Can view and manage assigned projects and worker schedules." },
-                                    { emoji: "👷", label: "Employee", color: "bg-gray-50 border-gray-200 text-gray-800", badge: "bg-gray-100 text-gray-700", desc: "Standard dashboard access. Can view their own bookings, time clock, and messages." },
-                                    { emoji: "👤", label: "Member", color: "bg-slate-50 border-slate-200 text-slate-800", badge: "bg-slate-100 text-slate-700", desc: "Read-only access. Can view company data but cannot make changes or manage resources." },
-                                ].map(role => (
-                                    <div key={role.label} className={`rounded-lg border px-4 py-3 ${role.color}`}>
-                                        <div className="flex items-center gap-2 mb-1.5">
-                                            <span className="text-base">{role.emoji}</span>
-                                            <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${role.badge}`}>{role.label}</span>
-                                        </div>
-                                        <p className="text-xs leading-relaxed opacity-80">{role.desc}</p>
-                                    </div>
-                                ))}
-                            </div>
-                        </DialogContent>
-                    </Dialog>
+                        {/* Table Card */}
+                        <Card noPadding={true} className="border border-card-border shadow-sm overflow-hidden bg-white">
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-left text-sm">
+                                    <thead className="bg-gray-50 border-b border-card-border text-xs font-semibold text-text-secondary">
+                                        <tr>
+                                            <th className="px-6 py-3.5 text-left whitespace-nowrap">Team Member</th>
+                                            <th className="px-6 py-3.5 text-left whitespace-nowrap">Contact</th>
+                                            <th className="px-6 py-3.5 text-left whitespace-nowrap">Dashboard Role</th>
+                                            <th className="px-6 py-3.5 text-center whitespace-nowrap">Status</th>
+                                            <th className="px-6 py-3.5 text-right w-16 whitespace-nowrap"></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-table-border bg-white">
+                                        {paginatedMembers.map((member: any) => {
+                                            const user = Array.isArray(member.users) ? member.users[0] : member.users;
+                                            const rawRoles = Array.isArray(member.roles) ? member.roles : (typeof member.roles === "string" ? [member.roles] : []);
+                                            const firstRole = (rawRoles[0] || "Employee").toString().trim().toLowerCase();
+                                            const roleConfig = ROLE_MAP[firstRole] || { label: rawRoles[0] || "Employee", value: "Employee", color: "bg-gray-100 text-gray-700 border-gray-200" };
+                                            const primaryRole = roleConfig.value;
+                                            const isCurrentUser = member.user_id === currentUserId;
 
-                    <CardContent className="p-0">
-                        {teamMembers.length === 0 ? (
-                            <div className="flex flex-col items-center justify-center py-12 text-center">
-                                <div className="h-16 w-16 rounded-full bg-gray-100 flex items-center justify-center mb-4">
-                                    <Users size={32} className="text-text-tertiary" />
-                                </div>
-                                <h3 className="text-base font-bold text-gray-900 mb-1">No Team Members Added</h3>
-                                <p className="text-xs text-text-secondary mb-5 max-w-xs">
-                                    Invite administrators, managers, supervisors, or dispatchers to collaborate.
-                                </p>
-                                <Button
-                                    size="sm"
-                                    onClick={() => setIsInviteModalOpen(true)}
-                                    className="gap-1.5 bg-primary hover:bg-primary/90 text-white text-xs font-semibold"
-                                >
-                                    <UserPlus size={13} /> Invite Member
-                                </Button>
-                            </div>
-                        ) : (
-                            <div className="divide-y divide-table-border">
-                                {teamMembers.map((member: any) => {
-                                    const user = Array.isArray(member.users) ? member.users[0] : member.users;
-                                    const rawRoles = Array.isArray(member.roles) ? member.roles : (typeof member.roles === "string" ? [member.roles] : []);
-                                    const firstRole = (rawRoles[0] || "Employee").toString().trim().toLowerCase();
-                                    
-                                    const ROLE_MAP: Record<string, { label: string; value: string; color: string }> = {
-                                        owner: { label: "👑 Owner", value: "Owner", color: "bg-purple-50 text-purple-700 border-purple-200" },
-                                        admin: { label: "🛡️ Admin", value: "Admin", color: "bg-red-50 text-red-700 border-red-200" },
-                                        manager: { label: "📋 Manager", value: "Manager", color: "bg-orange-50 text-orange-700 border-orange-200" },
-                                        supervisor: { label: "👔 Supervisor", value: "Supervisor", color: "bg-blue-50 text-blue-700 border-blue-200" },
-                                        employee: { label: "👷 Employee", value: "Employee", color: "bg-blue-50 text-blue-700 border-blue-200" },
-                                        "field worker": { label: "👷 Employee", value: "Employee", color: "bg-gray-100 text-gray-700 border-gray-200" },
-                                        member: { label: "👤 Member", value: "Member", color: "bg-gray-100 text-gray-700 border-gray-200" },
-                                    };
+                                            return (
+                                                <tr key={member.id} className="hover:bg-gray-50/70 transition-colors">
+                                                    {/* Member Info */}
+                                                    <td className="px-6 py-3.5">
+                                                        <div className="flex items-center space-x-3">
+                                                            <div className="h-9 w-9 rounded-full bg-primary/10 text-primary border border-primary/20 flex items-center justify-center font-bold text-xs shrink-0">
+                                                                {user?.full_name?.split(" ").map((n: string) => n[0]).join("").toUpperCase().slice(0, 2) || "?"}
+                                                            </div>
+                                                            <div className="flex flex-col">
+                                                                <div className="flex items-center gap-1.5">
+                                                                    <p className="font-bold text-gray-900 leading-tight">{user?.full_name || "—"}</p>
+                                                                    {isCurrentUser && (
+                                                                        <Badge className="text-[9px] bg-blue-50 text-blue-700 border-blue-200 py-0 px-1 font-semibold">
+                                                                            You
+                                                                        </Badge>
+                                                                    )}
+                                                                </div>
+                                                                <p className="text-xs text-text-secondary mt-0.5">{user?.email || "—"}</p>
+                                                            </div>
+                                                        </div>
+                                                    </td>
 
-                                    const roleConfig = ROLE_MAP[firstRole] || { label: rawRoles[0] || "Employee", value: "Employee", color: "bg-gray-100 text-gray-700 border-gray-200" };
-                                    const primaryRole = roleConfig.value;
-                                    const isCurrentUser = member.user_id === currentUserId;
+                                                    {/* Contact */}
+                                                    <td className="px-6 py-3.5">
+                                                        <div className="flex flex-col text-xs text-text-secondary space-y-0.5">
+                                                            <span className="truncate">{user?.email || "—"}</span>
+                                                            {user?.mobile_number && (
+                                                                <span className="text-[11px] text-text-tertiary">{user.mobile_number}</span>
+                                                            )}
+                                                        </div>
+                                                    </td>
 
-                                    return (
-                                        <div key={member.id} className="flex flex-col sm:flex-row sm:items-center justify-between px-6 py-4 hover:bg-gray-50/50 transition-colors gap-3">
-                                            <div className="flex items-center gap-3">
-                                                <div className="h-9 w-9 rounded-full bg-primary/10 flex items-center justify-center text-sm font-semibold text-primary shrink-0">
-                                                    {user?.full_name?.split(" ").map((n: string) => n[0]).join("").toUpperCase().slice(0, 2) || "?"}
-                                                </div>
-                                                <div>
-                                                    <div className="flex items-center gap-2">
-                                                        <p className="text-sm font-medium text-gray-900">{user?.full_name || "—"}</p>
-                                                        {isCurrentUser && (
-                                                            <Badge className="text-[10px] bg-blue-50 text-blue-700 border-blue-200 py-0 px-1.5 font-semibold">
-                                                                You
-                                                            </Badge>
+                                                    {/* Role Assignment */}
+                                                    <td className="px-6 py-3.5">
+                                                        {isCurrentUser ? (
+                                                            <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold border ${roleConfig.color}`}>
+                                                                <span>{roleConfig.label}</span>
+                                                            </div>
+                                                        ) : (
+                                                            <Select
+                                                                value={primaryRole}
+                                                                disabled={updatingMemberId === member.id}
+                                                                onValueChange={(val) => handleRoleChange(member.id, val)}
+                                                            >
+                                                                <SelectTrigger className="h-8 text-xs font-semibold w-36 bg-white border-card-border cursor-pointer">
+                                                                    <SelectValue placeholder={roleConfig.label}>
+                                                                        {roleConfig.label}
+                                                                    </SelectValue>
+                                                                </SelectTrigger>
+                                                                <SelectContent>
+                                                                    <SelectItem value="Admin">🛡️ Admin</SelectItem>
+                                                                    <SelectItem value="Manager">📋 Manager</SelectItem>
+                                                                    <SelectItem value="Supervisor">👔 Supervisor</SelectItem>
+                                                                    <SelectItem value="Employee">👷 Employee</SelectItem>
+                                                                </SelectContent>
+                                                            </Select>
                                                         )}
-                                                    </div>
-                                                    <p className="text-xs text-text-secondary">{user?.email || user?.mobile_number || "—"}</p>
-                                                </div>
-                                            </div>
+                                                    </td>
 
-                                            <div className="flex items-center gap-3 self-end sm:self-auto">
-                                                {/* If current user: render clean role badge; If colleague: render interactive role selector */}
-                                                {isCurrentUser ? (
-                                                    <div className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold border ${roleConfig.color}`}>
-                                                        <span>{roleConfig.label}</span>
-                                                    </div>
-                                                ) : (
-                                                    <div className="flex items-center gap-1.5">
-                                                        <Select
-                                                            value={primaryRole}
-                                                            disabled={updatingMemberId === member.id}
-                                                            onValueChange={(val) => handleRoleChange(member.id, val)}
-                                                        >
-                                                            <SelectTrigger className="h-8 text-xs font-semibold w-36 bg-white border-card-border cursor-pointer">
-                                                                <SelectValue placeholder={roleConfig.label}>
-                                                                    {roleConfig.label}
-                                                                </SelectValue>
-                                                            </SelectTrigger>
-                                                            <SelectContent>
-                                                                <SelectItem value="Owner">👑 Owner</SelectItem>
-                                                                <SelectItem value="Admin">🛡️ Admin</SelectItem>
-                                                                <SelectItem value="Manager">📋 Manager</SelectItem>
-                                                                <SelectItem value="Supervisor">👔 Supervisor</SelectItem>
-                                                                <SelectItem value="Employee">👷 Employee</SelectItem>
-                                                                <SelectItem value="Member">👤 Member</SelectItem>
-                                                            </SelectContent>
-                                                        </Select>
-                                                    </div>
-                                                )}
+                                                    {/* Status Badge */}
+                                                    <td className="px-6 py-3.5 text-center">
+                                                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                                                            member.status === 'Active'
+                                                                ? "bg-green-50 text-green-700 border border-green-200"
+                                                                : member.status === 'Pending'
+                                                                    ? "bg-yellow-50 text-yellow-700 border border-yellow-200"
+                                                                    : "bg-gray-50 text-gray-600 border border-gray-200"
+                                                        }`}>
+                                                            {member.status}
+                                                        </span>
+                                                    </td>
 
-                                                <Badge variant="outline" className={`text-xs font-medium ${member.status === 'Active' ? "text-green-700 border-green-200 bg-green-50" : "text-gray-600 bg-gray-50 border-gray-200"}`}>
-                                                    {member.status}
-                                                </Badge>
+                                                    {/* Actions */}
+                                                    <td className="px-6 py-3.5 text-right">
+                                                        {!isCurrentUser ? (
+                                                            <Button
+                                                                variant="ghost"
+                                                                size="sm"
+                                                                onClick={() => handleRemoveMember(member.id)}
+                                                                className="h-8 w-8 p-0 text-gray-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                                                                title="Deactivate Member"
+                                                            >
+                                                                <Trash2 size={14} />
+                                                            </Button>
+                                                        ) : (
+                                                            <div className="w-8" />
+                                                        )}
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
 
-                                                {!isCurrentUser ? (
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="sm"
-                                                        onClick={() => handleRemoveMember(member.id)}
-                                                        className="h-8 w-8 p-0 text-gray-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
-                                                        title="Deactivate Member"
-                                                    >
-                                                        <Trash2 size={14} />
-                                                    </Button>
-                                                ) : (
-                                                    <div className="w-8" />
-                                                )}
-                                            </div>
-                                        </div>
-                                    );
-                                })}
+                                        {filteredMembers.length === 0 && (
+                                            <tr>
+                                                <td colSpan={5} className="px-6 py-12 text-center text-text-tertiary">
+                                                    {teamMembers.length === 0 ? "No team members found." : "No team members match your filter criteria."}
+                                                </td>
+                                            </tr>
+                                        )}
+                                    </tbody>
+                                </table>
                             </div>
-                        )}
-                    </CardContent>
-                </Card>
-            )}
+                        </Card>
+
+                        {/* Pagination Footer */}
+                        <TablePagination
+                            currentPage={safeTeamPage}
+                            totalPages={totalTeamPages}
+                            totalItems={filteredMembers.length}
+                            itemsPerPage={teamItemsPerPage}
+                            itemLabel="members"
+                            onPageChange={setTeamCurrentPage}
+                        />
+
+                        {/* Role Guide Modal */}
+                        <Dialog open={showRoleGuideModal} onOpenChange={setShowRoleGuideModal}>
+                            <DialogContent className="max-w-2xl">
+                                <DialogHeader>
+                                    <DialogTitle className="flex items-center gap-2 text-base font-bold text-gray-900">
+                                        <Info size={16} className="text-blue-600" />
+                                        Role Permissions Guide
+                                    </DialogTitle>
+                                    <DialogDescription className="text-xs text-text-secondary">
+                                        Each role defines what a team member can see and do inside your company's dashboard.
+                                    </DialogDescription>
+                                </DialogHeader>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                                    {[
+                                        { emoji: "🛡️", label: "Admin", color: "bg-red-50 border-red-200 text-red-800", badge: "bg-red-100 text-red-700", desc: "Full company administration: manages team members, insurance policies, company settings, billing, and payouts." },
+                                        { emoji: "📋", label: "Manager", color: "bg-orange-50 border-orange-200 text-orange-800", badge: "bg-orange-100 text-orange-700", desc: "Operations & talent: oversees projects, manages employee listings and availability, creates bookings, and approves timesheets." },
+                                        { emoji: "👔", label: "Supervisor", color: "bg-blue-50 border-blue-200 text-blue-800", badge: "bg-blue-100 text-blue-700", desc: "Field & shift coordination: on-site shift oversight, worker check-ins, and post-shift hours verification." },
+                                        { emoji: "👷", label: "Employee", color: "bg-gray-50 border-gray-200 text-gray-800", badge: "bg-gray-100 text-gray-700", desc: "Field worker dashboard: view personal profile, punch time clock, view assigned shift schedules, and direct messages." },
+                                    ].map(role => (
+                                        <div key={role.label} className={`rounded-lg border px-4 py-3.5 ${role.color}`}>
+                                            <div className="flex items-center gap-2 mb-1.5">
+                                                <span className="text-base">{role.emoji}</span>
+                                                <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${role.badge}`}>{role.label}</span>
+                                            </div>
+                                            <p className="text-xs leading-relaxed opacity-85">{role.desc}</p>
+                                        </div>
+                                    ))}
+                                </div>
+                            </DialogContent>
+                        </Dialog>
+                    </div>
+                );
+            })()}
 
             {/* ─── Invite Member Modal Dialog ─── */}
             <Dialog open={isInviteModalOpen} onOpenChange={setIsInviteModalOpen}>
