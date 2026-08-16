@@ -1064,9 +1064,9 @@ export default function MarketplacePage() {
                                                     onClick={() => router.push(`/app/marketplace/worker/${worker.user_id}`)}>
                                                     <td className="px-dynamic py-3">
                                                         <div className="flex items-center gap-3">
-                                                            <Avatar photoUrl={worker.photo_url} name={worker.display_name} size="sm" />
+                                                            <Avatar photoUrl={worker.photo_url} name={formatPrivacyName(worker.display_name)} size="sm" />
                                                             <div>
-                                                                <p className="font-bold text-gray-900">{worker.display_name}</p>
+                                                                <p className="font-bold text-gray-900">{formatPrivacyName(worker.display_name)}</p>
                                                                 {worker.long_term_eligible && (
                                                                     <span className="text-xs text-green-700 font-semibold">Long-Term Eligible</span>
                                                                 )}
@@ -1295,7 +1295,7 @@ const WorkerCard = forwardRef<HTMLDivElement, {
             <div className="absolute top-4 right-4 z-30" onClick={e => e.stopPropagation()}>
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                        <button className="p-1.5 rounded-md text-text-secondary hover:bg-gray-100 transition-colors">
+                        <button className="p-1 rounded-md text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors focus:outline-none cursor-pointer">
                             <MoreVertical className="h-4 w-4" />
                         </button>
                     </DropdownMenuTrigger>
@@ -1312,9 +1312,9 @@ const WorkerCard = forwardRef<HTMLDivElement, {
 
             {/* Header row */}
             <div className="flex items-start gap-3 mb-2 pr-8">
-                <Avatar photoUrl={worker.photo_url} name={worker.display_name} size="md" />
+                <Avatar photoUrl={worker.photo_url} name={formatPrivacyName(worker.display_name)} size="md" />
                 <div className="pt-0.5 space-y-0.5">
-                    <h3 className="font-bold text-[16px] text-gray-900 group-hover:text-primary transition-colors leading-none">{worker.display_name}</h3>
+                    <h3 className="font-bold text-[16px] text-gray-900 group-hover:text-primary transition-colors leading-none">{formatPrivacyName(worker.display_name)}</h3>
                     <div className="flex items-center gap-2">
                         <span className="text-sm font-bold text-primary">{formatRate(worker.hourly_rate)}</span>
                         {worker.long_term_eligible && (

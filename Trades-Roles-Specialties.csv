@@ -1,0 +1,114 @@
+TRADE,ROLE,SPECIALTY,CERTIFICATIONS
+General Labor,,,
+,General Laborer,NA,"OSHA 10, OSHA 30, First Aid/CPR"
+Erosion Control,,,
+,Erosion Control Installer,"Silt Fence, Straw Wattles / Fiber Rolls, Hydroseeding, Erosion Control Blankets, Inlet Protection, Slope Stabilization","OSHA 10, CESSWI (Certified Erosion Sediment and Storm Water Inspector), CPESC (Certified Professional in Erosion and Sediment Control)"
+Demolition,,,
+,Demolition Laborer,NA,"OSHA 10, OSHA 30, First Aid/CPR"
+,Demolition Technician,"Skid Steer, Mini-Excavator, Grapple Attachment, Jackhammering, Exterior Cladding, Interior Gut, Flooring Removal, Architectural Salvage","OSHA 10, OSHA 30, NCCCO (Skid Steer), NCCCO (Compact Equipment), HAZWOPER (if hazardous materials present), Silica Awareness Training, First Aid/CPR"
+Hazardous Materials,,,
+,Asbestos Abatement Technician,"Popcorn Ceilings, VCT Floor Tile & Mastic, Transite Siding, Pipe / HVAC Duct Wrap, Roofing Shingles","OSHA 10, EPA AHERA Asbestos Abatement Worker Certification, State Asbestos Abatement License (MN/WI), Respirator Fit Test, First Aid/CPR"
+,Lead Abatement Technician,"Window Replacement Prep, Safe Scraping, Chemical Stripping, Lead Encapsulation","OSHA 10, EPA RRP (Renovation Repair and Painting) Certification, EPA Lead Abatement Worker Certification, State Lead Abatement License (MN/WI), Respirator Fit Test, First Aid/CPR"
+Excavation & Sitework,,,
+,Excavation Laborer,"Residential, Commercial, New Construction, Remodeling","OSHA 10, Trenching & Excavation Safety Training, First Aid/CPR"
+,Excavation Equipment Operator,"Residential, Commercial, New Construction, Remodeling, Mini-Excavator, Excavator, Skid Steer, Bulldozer, Trencher, Grader","OSHA 10, OSHA 30, NCCCO Excavator Operator Certification, NCCCO Compact Equipment Certification, NCCCO Cranes (if applicable), Trenching & Excavation Safety Training, First Aid/CPR"
+Concrete,,,
+,Concrete Laborer,"Residential, Commercial, New Construction, Remodeling, Skid Steer, Power Buggy, Heavy Demolition / Jackhammering, Laser Leveling Assist","OSHA 10, Silica Awareness (OSHA 1926.1153), First Aid/CPR"
+,Concrete Finisher,"Residential, Commercial, New Construction, Remodeling, Laser Screed Operation, Ride-On Power Trowel, Walk-Behind Power Trowel, Decorative / Stamped, Exposed Aggregate, Superflat / High F-Number Floors, Finished Stairs","OSHA 10, ACI Concrete Flatwork Finisher Certification, ACI Concrete Field Testing Technician (Grade I), Silica Awareness (OSHA 1926.1153), First Aid/CPR"
+,Concrete Foreman / Lead,"Residential, Commercial, New Construction, Remodeling",
+,Concrete Polisher & Surface Prep,"Residential, Commercial, Mechanical Polishing, Grind & Seal, Chemical Densifying, Surface Prep, Shot Blasting, Concrete Dyes, Joint Caulking/Filling","OSHA 10, Silica Awareness (OSHA 1926.1153), Respirator Fit Test, First Aid/CPR"
+,Concrete Coating Installer,"Residential, Commercial, Polyurea, Polyaspartic / Urethane, Metallic / Flake Epoxy Systems, Stained Concrete (Dyes/Acid), Polyurethane Clear Coat, Decorative Quartz, Solid Color Epoxy, ESD Coatings, Concrete Overlays, Concrete Sealers","OSHA 10, Silica Awareness (OSHA 1926.1153), Respirator Fit Test, First Aid/CPR"
+,Concrete Repair Specialist,"Residential, Commercial, Mudjacking / Polyurethane Leveling, Epoxy Crack Injection, Structural Grouting, Carbon Fiber Reinforcement","OSHA 10, ACI Concrete Repair Technician Certification, ICRI (International Concrete Repair Institute) Technician Certification, Silica Awareness (OSHA 1926.1153), First Aid/CPR"
+Masonry,,,
+,Mason Tender,"Residential, Commercial, New Construction, Remodeling","OSHA 10, Silica Awareness (OSHA 1926.1153), First Aid/CPR"
+,Mason,"Residential, Commercial, New Construction, Remodeling, Cement, Block, Brick, Stone, Tuckpointing, Restoration, Chimney Repair","OSHA 10, OSHA 30, IMTEF (International Masonry Training and Education Foundation) Certification, Silica Awareness (OSHA 1926.1153), First Aid/CPR"
+,Mason Foreman / Lead ,"Residential, Commercial, New Construction, Remodeling, Cement, Block, Brick, Stone, Tuckpointing, Restoration, Chimney Repair","OSHA 30, IMTEF Lead Mason Certification, Silica Awareness (OSHA 1926.1153), First Aid/CPR"
+Iron Worker,,,
+,Ornamental Iron Installer,"Residential, Commercial, Railings, Gates, Fences, Balusters, Handrails","OSHA 10, OSHA 30, AWS (American Welding Society) Welding Certification (if welding required), First Aid/CPR"
+Carpentry,,,
+,Framing Carpenter Helper,"Residential, Commercial, New Construction, Remodeling","OSHA 10, Fall Protection Training, First Aid/CPR"
+,Framing Carpenter,"Residential, Commercial, New Construction, Remodeling, Wood Stud Framing, Pre-Fab Walls, Metal Stud Framing, Post-Frame / Pole Barn, Structural Insulated Panels (SIPs), Timber Frame, Stair Design","OSHA 10, OSHA 30, ICC Framing Inspector (optional), Fall Protection Training, First Aid/CPR"
+,Framing Carpenter Lead,"Residential, Commercial, New Construction, Remodeling, Wood Stud Framing, Pre-Fab Walls, Metal Stud Framing, Post-Frame / Pole Barn, Structural Insulated Panels (SIPs), Timber Frame, Stair Design","OSHA 30, ICC Framing Inspector, Fall Protection Training, First Aid/CPR"
+,Finish Carpenter Helper,"Residential, Commercial, New Construction, Remodeling","OSHA 10, First Aid/CPR"
+,Finish Carpenter,"Residential, Commercial, New Construction, Remodeling, Pre-Hung Doors, Crown, Wainscoting/Wall Paneling, Coffered Ceilings/Boxed Beams, Stair/Railing, Custom Built-Ins","OSHA 10, AWI (Architectural Woodwork Institute) Certification, First Aid/CPR"
+,Finish Carpenter Lead,"Residential, Commercial, New Construction, Remodeling, Pre-Hung Doors, Crown, Wainscoting/Wall Paneling, Coffered Ceilings/Boxed Beams, Stair/Railing, Custom Built-Ins","OSHA 30, AWI (Architectural Woodwork Institute) Certification, First Aid/CPR"
+,Cabinet Installer,"Custom Cabinets, Boxed Cabinets, Flat-Pack Assembly","OSHA 10, KCMA (Kitchen Cabinet Manufacturers Association) Certification, First Aid/CPR"
+,Closet Systems Installer,"Custom, Wood, Wire","OSHA 10, First Aid/CPR"
+,Deck Builder,"Residential, Commercial, Framing, Decking, Railing","OSHA 10, NADRA (North American Deck and Railing Association) Certification, Fall Protection Training, First Aid/CPR"
+Roofing,,,
+,Roofing Laborer,"Residential, Commercial, New Construction, Remodeling","OSHA 10, Fall Protection Training (OSHA 1926.502), First Aid/CPR"
+,Sloped Roofing Installer,"Residential, Commercial, New Construction, Remodeling, Asphalt, Wood, Tile, Metal, Slate","OSHA 10, OSHA 30, NRCA (National Roofing Contractors Association) ProCertification, Fall Protection Training (OSHA 1926.502), First Aid/CPR"
+,Flat Roofing Installer,"Residential, Commercial, New Construction, Remodeling, EPDM, TPO, Modified Bitumen","OSHA 10, OSHA 30, NRCA ProCertification (Low-Slope), GAF Certified Installer, Carlisle SynTec Certified Installer, Fall Protection Training (OSHA 1926.502), First Aid/CPR"
+Windows & Exterior Doors,,,
+,Window & Door Laborer,"Residential, Commercial, New Construction, Remodeling","OSHA 10, First Aid/CPR"
+,Window & Door Installer,"Residential, Commercial, New Construction, Remodeling","OSHA 10, AAMA (American Architectural Manufacturers Association) Installation Certification, First Aid/CPR"
+"Siding, Soffit, Fascia",,,
+,Siding Laborer,"Residential, Commercial, New Construction, Remodeling","OSHA 10, First Aid/CPR"
+,Siding Installer,"Residential, Commercial, New Construction, Remodeling, Alumiunm, Vinyl, Wood, Fiberglass, Metal","OSHA 10, VSI (Vinyl Siding Institute) Siding Installer Certification, HardiePlank James Hardie Certification, Fall Protection Training, First Aid/CPR"
+Stucco & Plaster,,,
+,Stucco Laborer,"Residential, Commercial, New Construction, Remodeling","OSHA 10, First Aid/CPR"
+,Stucco Installer,"Residential, Commercial, New Construction, Remodeling, Traditional 3-Coat, EIFS / Synthetic","OSHA 10, EIMA (EIFS Industry Members Association) Installer Certification, First Aid/CPR"
+,Plaster Laborer,"Residential, Commercial, New Construction, Remodeling","OSHA 10, First Aid/CPR"
+,Plaster Installer,"Residential, Commercial, New Construction, Remodeling, Veneer Plaster, Three-Coat Plaster, Ornamental","OSHA 10, First Aid/CPR"
+Gutters,,,
+,Gutter Laborer,"Residential, Commercial","OSHA 10, Fall Protection Training, First Aid/CPR"
+,Gutter Installer,"Residential, Commercial, Repair","OSHA 10, Fall Protection Training, First Aid/CPR"
+Garage Door,,,
+,Garage Door Laborer,"Residential, Commercial","OSHA 10, First Aid/CPR"
+,Garage Door Installer,"Residential, Commercial, Repair","OSHA 10, IDEA (International Door Association) Certified Technician, First Aid/CPR"
+HVAC,,,
+,HVAC Helper,"Residential, Commercial, New Construction, Remodeling","OSHA 10, EPA 608 (awareness level), First Aid/CPR"
+,HVAC Apprentice,"Residential, Commercial, New Construction, Remodeling","OSHA 10, EPA 608 (Type I or II in progress), First Aid/CPR"
+,HVAC Journeyman,"Residential, Commercial, New Construction, Remodeling, Installer, Service Technician, Refrigeration, Cooking Equipment, Building Automation","OSHA 10, OSHA 30, EPA 608 Certified (Universal or Type I/II/III), NATE (North American Technician Excellence) Certification, R-410A / R-32 Refrigerant Handling, ASHRAE Certification (optional), ACCA Member Certification (optional), State Mechanical License (MN/WI Journeyman), First Aid/CPR"
+,Master HVAC,"Residential, Commercial, New Construction, Remodeling, Installer, Service Technician, Refrigeration, Cooking Equipment, Building Automation","OSHA 30, EPA 608 Certified (Universal), NATE Master Certification, ASHRAE Certification (optional), ACCA Member Certification (optional), Indoor Air Quality (IAQA or NADCA, optional), Natural Gas / Propane Certification (if applicable), State Master Mechanical License (MN/WI), BACnet / DDC Controls Certification (optional), First Aid/CPR"
+Plumbing,,,
+,Plumber Helper,"Residential, Commercial, New Construction, Remodeling","OSHA 10, First Aid/CPR"
+,Plumber Apprentice,"Residential, Commercial, New Construction, Remodeling","OSHA 10, State Plumbing Apprentice Registration (MN/WI), First Aid/CPR"
+,Journeyman Plumber,"Residential, Commercial, New Construction, Remodeling, Residential Service, Sewer & Water Service, Commercial Service, Pipefitter, Steamfitter, Drain Technician, Medical Gas, Facility Maintenance","OSHA 10, OSHA 30, State Journeyman Plumber License (MN/WI), Backflow Preventer Tester Certification (CBPA), Medical Gas Installer (ASSE 6010), Medical Gas Piping Certification (MGPHO), Pipefitter Certification (UA Local), Green Plumbing Design (GPD, optional), Radiant Heat Installation Certification (optional), Solar Thermal Installation Certification (optional), First Aid/CPR"
+,Master Plumber,"Residential, Commercial, New Construction, Remodeling, Residential Service, Sewer & Water Service, Commercial Service, Pipefitter, Steamfitter, Drain Technician, Medical Gas, Facility Maintenance","OSHA 30, State Master Plumber License (MN/WI), Backflow Preventer Tester Certification (CBPA), Medical Gas Installer (ASSE 6010), Medical Gas Piping Certification (MGPHO), Pipefitter Certification (UA Local), Cross-Connection Control (CCC) Certification, Certified Cross-Connection Control Specialist (CCCS), Certified Plumbing Designer (CPD, optional), Certified Plumbing Design Technician (CPDT, optional), Green Plumbing Design (GPD, optional), Radiant Heat Installation Certification (optional), Solar Thermal Installation Certification (optional), WaterSense Labeled Faucet and Fixture Installer (optional), First Aid/CPR"
+Electrical,,,
+,Electrician Helper,"Residential, Commercial, New Construction, Remodeling","OSHA 10, NFPA 70E Arc Flash Awareness, First Aid/CPR"
+,Electrician Apprentice,"Residential, Commercial, New Construction, Remodeling","OSHA 10, State Electrical Apprentice Registration (MN/WI), NFPA 70E Arc Flash Safety, First Aid/CPR"
+,Journeyman Electrician,"Residential, Commercial, New Construction, Remodeling, Installation, Service, Solar","OSHA 10, OSHA 30, State Journeyman Electrician License (MN/WI), NFPA 70E Arc Flash Safety Certification, NABCEP PV Associate (for Solar), Industrial Electrician Certification (optional), Electrical Maintenance Technician Certification (optional), Automation and Control Systems Technician Certification (optional), First Aid/CPR"
+,Master Electrician,"Residential, Commercial, New Construction, Remodeling, Installation, Service, Solar","OSHA 30, State Master Electrician License (MN/WI), NFPA 70E Arc Flash Safety Certification, NABCEP PV Installation Professional (for Solar), Industrial Electrician Certification (optional), Electrical Maintenance Technician Certification (optional), Automation and Control Systems Technician Certification (optional), First Aid/CPR"
+,Low Voltage Technician,"Residential, Commercial, New Construction, Remodeling, Fire Alarm, Data, Security Systems, Access, Controls, AV / Sound","OSHA 10, BICSI Installer 1 or 2 (Data/Communications), NICET Fire Alarm Systems (Level I–IV), Fire Alarm System Installer/Technician Certification (state-level where required), ESA (Electronic Security Association) Certified Alarm Technician, AVIXA CTS (Certified Technology Specialist, AV), First Aid/CPR"
+Solar,,,
+,Solar Laborer,"Residential, Commercial, New Construction, Remodeling","OSHA 10, Fall Protection Training, First Aid/CPR"
+,Solar Installer,"Residential, Commercial, New Construction, Remodeling, PV, Energy Storage","OSHA 10, OSHA 30, NABCEP PV Associate Certification, NABCEP PV Installation Professional Certification, Fall Protection Training, First Aid/CPR"
+,Solar Service Technician,"Residential, Commercial","OSHA 10, NABCEP PV Associate Certification, NABCEP PV Commissioning & Maintenance Specialist, NFPA 70E Arc Flash Safety, First Aid/CPR"
+Insulation,,,
+,Insulation Installer,"Residential, Commercial, New Construction, Remodeling, Batt / Blanket, Blown-In, Spray Foam","OSHA 10, SPFA (Spray Polyurethane Foam Alliance) Professional Certification, Respiratory Protection Training, First Aid/CPR"
+Drywall,,,
+,Drywall Laborer,"Residential, Commercial, New Construction, Remodeling","OSHA 10, First Aid/CPR"
+,Drywall Hanger,"Residential, Commercial, New Construction, Remodeling","OSHA 10, First Aid/CPR"
+,Drywall Taper,"Residential, Commercial, New Construction, Remodeling, Level 1-3 Tape & Mud, Level 4-5 Skim Coat, Sanding, Texturing","OSHA 10, Silica Awareness (OSHA 1926.1153), First Aid/CPR"
+Painting,,,
+,Painter Laborer,"Residential, Commercial, New Construction, Remodeling, Interior, Exterior","OSHA 10, Lead Awareness Training (EPA RRP), First Aid/CPR"
+,Painter,"Residential, Commercial, New Construction, Remodeling, Interior, Exterior","OSHA 10, OSHA 30, EPA RRP (Renovation Repair and Painting) Certification, PDC (Painting and Decorating Contractors of America) Certification, Fall Protection Training, First Aid/CPR"
+Flooring,,,
+,Flooring Laborer,NA,"OSHA 10, First Aid/CPR"
+,Flooring Installer,"Residential, Commercial, New Construction, Remodeling, Carpet, Vinyl, Hardwood Install, Hardwood Finisher, LVP/Vinyl","OSHA 10, NWFA (National Wood Flooring Association) Installer Certification, CFI (Certified Flooring Installer) Certification, First Aid/CPR"
+Tile,,,
+,Tile Laborer,NA,"OSHA 10, First Aid/CPR"
+,Tile Installer,"Residential, Commercial, New Construction, Remodeling","OSHA 10, CTEF (Ceramic Tile Education Foundation) Certified Tile Installer (CTI), NTCA (National Tile Contractors Association) Five-Star Contractor (company-level), First Aid/CPR"
+Countertops,,,
+,Countertop Laborer,NA,"OSHA 10, Silica Awareness (OSHA 1926.1153), First Aid/CPR"
+,Countertop Installer,"Laminate, Solid Surface, Quartz / Stone","OSHA 10, Silica Awareness (OSHA 1926.1153), Respirator Fit Test (for stone cutting), First Aid/CPR"
+Mirrors & Glass,,,
+,Glazier/Glass Laborer,NA,"OSHA 10, First Aid/CPR"
+,Glazier/Glass Installer,"Residential, Commercial, New Construction, Remodeling, Architectural Glass Systems, Mirror, Shower Door, Repair","OSHA 10, OSHA 30, GANA (Glass Association of North America) Glazier Certification, Fall Protection Training, First Aid/CPR"
+Fireplaces,,,
+,Fireplace Installer,"Residential, Commercial, New Construction, Remodeling, Gas Fireplace, Electric Fireplace","OSHA 10, NFI (National Fireplace Institute) Gas Specialist Certification, NFI Wood Specialist Certification, State Gas License (MN/WI, if applicable), First Aid/CPR"
+Landscaping,,,
+,Landscaping Laborer,NA,"OSHA 10, First Aid/CPR"
+,Landscape Technician,"Skid Steer, Mini Excavator, Loader, Retaining Walls, Hardscapes, Edging, Planting, Mulching, Sodding, Seeding","OSHA 10, NCCCO Compact Equipment Certification (Skid Steer / Mini Excavator), ICPI (Interlocking Concrete Pavement Institute) Installer Certification (Hardscapes), First Aid/CPR"
+,Irrigation Technician,"Installation, Repair, Winterization","OSHA 10, IA (Irrigation Association) Certified Irrigation Technician (CIT), IA Certified Irrigation Contractor (CIC), Backflow Preventer Tester Certification, First Aid/CPR"
+Fencing,,,
+,Fencing Laborer,NA,"OSHA 10, First Aid/CPR"
+,Fence Installer,"Wood, Vinyl, Chain Link, Ornamental Iron, Repair","OSHA 10, AFA (American Fencing Association) Certified Fence Installer, First Aid/CPR"
+Appliance Installation,,,
+,Appliance Installer,"Electric Range, Gas Range, Dishwasher, Hood, Over The Range Microwave, Refridgerator, Washing Machine, Gas Dryer, Electric Dryer","OSHA 10, State Gas Piping License (MN/WI, for gas appliances), EPA 608 (if refrigerant handling required), First Aid/CPR"
+Cleaning,,,
+,Construction Cleaning Technician,"Jobsite, Final Cleaning","OSHA 10, First Aid/CPR"
+,Window Cleaning Technician,"Residential, Commercial","OSHA 10, IWCA (International Window Cleaning Association) Safety Certification, Fall Protection Training, First Aid/CPR"
+,Mitigation/Restoration Technician,"Water, Fire, Mold","OSHA 10, IICRC Water Damage Restoration Technician (WRT), IICRC Applied Microbial Remediation Technician (AMRT - Mold), IICRC Fire and Smoke Restoration Technician (FSRT), Respirator Fit Test, First Aid/CPR"

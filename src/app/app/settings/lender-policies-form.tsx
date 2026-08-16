@@ -75,7 +75,7 @@ export function LenderPoliciesForm({ initialData, companyId }: LenderPoliciesFor
                 body: JSON.stringify({ ...formData, companyId }),
             });
             if (!res.ok) throw new Error("Failed to save policies");
-            toast({ title: "Policies Saved ✓", description: "Your company policies have been updated successfully." });
+            toast({ title: "Policies Saved ✓", description: "Your company policies have been updated successfully.", variant: "success" });
             setSelfAttested(false); // Require re-attestation for next update
         } catch (err: any) {
             toast({ title: "Error", description: err.message, variant: "destructive" });

@@ -378,10 +378,65 @@ function SharedModals({
                         </div>
                         {userDetail?.mobile_number && (
                             <div className="col-span-2 flex flex-col gap-0.5">
-                                <span className="text-[10px] text-text-tertiary uppercase font-semibold tracking-wide">Mobile</span>
+                                <span className="text-[10px] text-text-tertiary uppercase font-semibold tracking-wide">Mobile / Phone</span>
                                 <span className="font-medium text-gray-900">{userDetail.mobile_number}</span>
                             </div>
                         )}
+
+                        {/* Worker Profile Details */}
+                        {userDetail?.worker_profiles && (
+                            <div className="col-span-2 border-t pt-3 mt-1 space-y-2">
+                                <span className="text-[11px] font-bold text-gray-900 uppercase tracking-wider block text-primary">Worker Profile &amp; Trade Details</span>
+                                <div className="grid grid-cols-2 gap-x-6 gap-y-2.5 text-xs">
+                                    {userDetail.worker_profiles.trade && (
+                                        <div className="flex flex-col gap-0.5">
+                                            <span className="text-[10px] text-text-tertiary uppercase font-semibold">Primary Trade</span>
+                                            <span className="font-semibold text-gray-900">{userDetail.worker_profiles.trade}</span>
+                                        </div>
+                                    )}
+                                    {(userDetail.worker_profiles.home_city || userDetail.worker_profiles.home_zip_code) && (
+                                        <div className="flex flex-col gap-0.5">
+                                            <span className="text-[10px] text-text-tertiary uppercase font-semibold">Location</span>
+                                            <span className="font-medium text-gray-900">
+                                                {[userDetail.worker_profiles.home_city, userDetail.worker_profiles.home_state, userDetail.worker_profiles.home_zip_code].filter(Boolean).join(", ")}
+                                            </span>
+                                        </div>
+                                    )}
+                                    {userDetail.worker_profiles.travel_radius_miles && (
+                                        <div className="flex flex-col gap-0.5">
+                                            <span className="text-[10px] text-text-tertiary uppercase font-semibold">Travel Radius</span>
+                                            <span className="font-medium text-gray-900">{userDetail.worker_profiles.travel_radius_miles} miles</span>
+                                        </div>
+                                    )}
+                                    {(userDetail.worker_profiles.earliest_start_time || userDetail.worker_profiles.latest_end_time) && (
+                                        <div className="flex flex-col gap-0.5">
+                                            <span className="text-[10px] text-text-tertiary uppercase font-semibold">Working Hours</span>
+                                            <span className="font-medium text-gray-900">{userDetail.worker_profiles.earliest_start_time || "06:00"} - {userDetail.worker_profiles.latest_end_time || "17:00"}</span>
+                                        </div>
+                                    )}
+                                    {userDetail.worker_rates?.[0]?.hourly_rate && (
+                                        <div className="col-span-2 flex flex-col gap-0.5 p-2 bg-emerald-50 rounded border border-emerald-200">
+                                            <span className="text-[10px] text-emerald-800 uppercase font-bold">Configured Lending Rate</span>
+                                            <span className="font-bold text-emerald-900 text-sm">
+                                                ${Number(userDetail.worker_rates[0].hourly_rate).toFixed(2)}/hr
+                                                {userDetail.worker_rates[0].base_pay_rate != null && (
+                                                    <span className="text-xs font-normal text-emerald-700 ml-2">
+                                                        (Base: ${Number(userDetail.worker_rates[0].base_pay_rate).toFixed(2)} + Burden: ${Number(userDetail.worker_rates[0].labor_burden_rate || 0).toFixed(2)} + Markup: ${Number(userDetail.worker_rates[0].markup_rate || 0).toFixed(2)})
+                                                    </span>
+                                                )}
+                                            </span>
+                                        </div>
+                                    )}
+                                    {userDetail.worker_profiles.tools_equipment && (
+                                        <div className="col-span-2 flex flex-col gap-0.5">
+                                            <span className="text-[10px] text-text-tertiary uppercase font-semibold">Tools &amp; Equipment</span>
+                                            <span className="font-medium text-gray-700">{userDetail.worker_profiles.tools_equipment}</span>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+
                         {userDetail?.stats && (
                             <div className="col-span-2 border-t pt-3 mt-1 grid grid-cols-2 gap-x-6 gap-y-3">
                                 {[

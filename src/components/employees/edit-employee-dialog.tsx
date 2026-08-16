@@ -1,36 +1,132 @@
 "use client";
 
-import { useState, cloneElement, isValidElement } from "react";
+import { useState, useEffect, cloneElement, isValidElement } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, PenSquare, X, Save } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import {
+    Loader2,
+    PenSquare,
+    X,
+    Save,
+    User,
+    Briefcase,
+    Award,
+    Wrench,
+    MapPin,
+    DollarSign,
+    Calculator,
+    ShieldCheck,
+    CheckCircle2
+} from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 
 interface EditEmployeeDialogProps {
     employeeId: string;
     employeeName: string;
-    trade: string | null;
-    currentRate: number | null;
-    currentMinShiftLength: number | null;
+    trade?: string | null;
+    currentRate?: number | null;
+    basePayRate?: number | null;
+    laborBurdenRate?: number | null;
+    markupRate?: number | null;
+    currentMinShiftLength?: number | null;
+    currentRole?: string | null;
+    photoUrl?: string | null;
+    email?: string | null;
+    primaryRole?: { role_name: string; trade_name: string; years_of_experience?: number; specialties?: any[] } | null;
+    secondaryRoles?: string[];
+    skills?: string[];
+    certifications?: any[];
+    toolsEquipment?: string | null;
+    homeZipCode?: string | null;
+    maxTravelDistance?: number | null;
+    userState?: string;
     isListed: boolean;
     onEditSuccess?: () => void;
     trigger?: React.ReactNode;
 }
 
-export function EditEmployeeDialog({ employeeId, employeeName, trade, currentRate, currentMinShiftLength, isListed, onEditSuccess, trigger }: EditEmployeeDialogProps) {
+export function EditEmployeeDialog({
+    employeeId,
+    employeeName,
+    trade,
+    currentRate,
+    basePayRate,
+    laborBurdenRate,
+    markupRate,
+    currentMinShiftLength,
+    currentRole,
+    userState,
+    photoUrl,
+    email,
+    primaryRole,
+    secondaryRoles = [],
+    skills = [],
+    certifications = [],
+    toolsEquipment,
+    homeZipCode,
+    maxTravelDistance,
+    isListed,
+    onEditSuccess,
+    trigger
+}: EditEmployeeDialogProps) {
     const [open, setOpen] = useState(false);
     const [loading, setLoading] = useState(false);
-    const [hourlyRate, setHourlyRate] = useState(currentRate ? String(currentRate) : "");
+    
+    // Rates & Financials State
+    const [basePay, setBasePay] = useState(basePayRate !== undefined && basePayRate !== null ? String(basePayRate) : "");
+    const [laborBurden, setLaborBurden] = useState(laborBurdenRate !== undefined && laborBurdenRate !== null ? String(laborBurdenRate) : "");
+    const [markup, setMarkup] = useState(markupRate !== undefined && markupRate !== null ? String(markupRate) : "");
+    const [lendingRate, setLendingRate] = useState(currentRate !== undefined && currentRate !== null ? String(currentRate) : "");
+    
     const [minShiftLength, setMinShiftLength] = useState(currentMinShiftLength ? String(currentMinShiftLength) : "8");
+    const [selectedRole, setSelectedRole] = useState(currentRole || "worker");
     const { toast } = useToast();
 
-    const handleEdit = async (e: React.FormEvent) => {
+    // Auto-compute Lending Rate when Base + Burden + Markup change
+    const handleBaseChange = (val: string) => {
+        setBasePay(val);
+        const b = parseFloat(val) || 0;
+        const l = parseFloat(laborBurden) || 0;
+        const m = parseFloat(markup) || 0;
+        if (b > 0 || l > 0 || m > 0) {
+            setLendingRate((b + l + m).toFixed(2));
+        }
+    };
+
+    const handleBurdenChange = (val: string) => {
+        setLaborBurden(val);
+        const b = parseFloat(basePay) || 0;
+        const l = parseFloat(val) || 0;
+        const m = parseFloat(markup) || 0;
+        if (b > 0 || l > 0 || m > 0) {
+            setLendingRate((b + l + m).toFixed(2));
+        }
+    };
+
+    const handleMarkupChange = (val: string) => {
+        setMarkup(val);
+        const b = parseFloat(basePay) || 0;
+        const l = parseFloat(laborBurden) || 0;
+        const m = parseFloat(val) || 0;
+        if (b > 0 || l > 0 || m > 0) {
+            setLendingRate((b + l + m).toFixed(2));
+        }
+    };
+
+    const handleLendingRateChange = (val: string) => {
+        setLendingRate(val);
+    };
+
+    const handleSave = async (e: React.FormEvent, shouldApprove: boolean = false) => {
         e.preventDefault();
         setLoading(true);
 
         try {
+            const finalRate = parseFloat(lendingRate);
             const response = await fetch('/api/employees/edit', {
                 method: 'POST',
                 headers: {
@@ -38,19 +134,27 @@ export function EditEmployeeDialog({ employeeId, employeeName, trade, currentRat
                 },
                 body: JSON.stringify({
                     workerId: employeeId,
+                    role: selectedRole,
                     minimum_shift_length_hours: parseInt(minShiftLength),
-                    hourly_rate: parseFloat(hourlyRate)
+                    hourly_rate: isNaN(finalRate) ? undefined : finalRate,
+                    base_pay_rate: basePay ? parseFloat(basePay) : undefined,
+                    labor_burden_rate: laborBurden ? parseFloat(laborBurden) : undefined,
+                    markup_rate: markup ? parseFloat(markup) : undefined,
+                    approve: shouldApprove,
                 }),
             });
 
             if (!response.ok) {
                 const errorData = await response.json();
-                throw new Error(errorData.error || 'Failed to update worker settings');
+                throw new Error(errorData.error || 'Failed to update employee details');
             }
 
             toast({
-                title: "Employee Updated",
-                description: `${employeeName}'s settings have been saved.`,
+                title: shouldApprove ? "Employee Approved & Ready to List ✓" : "Employee Verified & Saved ✓",
+                description: shouldApprove 
+                    ? `${employeeName}'s profile has been approved! You can now list them on the marketplace.`
+                    : `${employeeName}'s profile and lending rates have been updated.`,
+                variant: "success"
             });
 
             setOpen(false);
@@ -93,77 +197,265 @@ export function EditEmployeeDialog({ employeeId, employeeName, trade, currentRat
                     </Button>
                 </DialogTrigger>
             )}
-            <DialogContent className="sm:max-w-[425px]">
-                <form onSubmit={handleEdit}>
+            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+                <form onSubmit={handleSave}>
                     <DialogHeader>
-                        <DialogTitle>Edit Employee Settings</DialogTitle>
-                        <DialogDescription>
-                            Update the lending settings for {employeeName}.
-                            {isListed ? " Changes will instantly appear on the marketplace." : " Changes will be saved for when you decide to list them."}
-                        </DialogDescription>
+                        <div className="flex items-center gap-3">
+                            <div className="h-12 w-12 rounded-full overflow-hidden bg-gray-100 border border-card-border flex items-center justify-center shrink-0">
+                                {photoUrl ? (
+                                    <img src={photoUrl} alt={employeeName} className="h-full w-full object-cover" />
+                                ) : (
+                                    <User className="h-6 w-6 text-text-tertiary" />
+                                )}
+                            </div>
+                            <div>
+                                <DialogTitle className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                                    {employeeName}
+                                    <Badge variant="outline" className={`text-xs ${isListed ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-gray-100 text-gray-600 border-gray-200'}`}>
+                                        {isListed ? 'Listed on Marketplace' : 'Unlisted'}
+                                    </Badge>
+                                </DialogTitle>
+                                <DialogDescription className="text-xs text-text-secondary">
+                                    {email || 'Company Employee'} • Verify self-assessment and configure marketplace lending rates.
+                                </DialogDescription>
+                            </div>
+                        </div>
                     </DialogHeader>
 
-                    <div className="py-4 space-y-4">
-                        <div className="bg-gray-50 p-3 rounded-lg border border-gray-100 mb-4">
-                            <div className="flex justify-between items-center text-sm">
-                                <span className="text-text-secondary">Trade:</span>
-                                <span className="font-medium text-gray-900">{trade || 'N/A'}</span>
-                            </div>
-                            <div className="flex justify-between items-center text-sm mt-1">
-                                <span className="text-text-secondary">Marketplace Status:</span>
-                                <span className={`font-medium ${isListed ? 'text-primary' : 'text-text-tertiary'}`}>
-                                    {isListed ? 'Listed' : 'Unlisted'}
+                    <div className="py-4 space-y-5">
+                        {/* ─── Profile Overview (Self-Assessment) ─── */}
+                        <div className="bg-gray-50/80 rounded-lg p-4 border border-card-border space-y-3">
+                            <div className="flex items-center justify-between pb-2 border-b border-card-border/60">
+                                <span className="text-xs font-bold uppercase tracking-wider text-text-tertiary flex items-center gap-1.5">
+                                    <Briefcase size={14} className="text-primary" />
+                                    Skill &amp; Trade Assessment
                                 </span>
+                                {primaryRole?.years_of_experience !== undefined && (
+                                    <span className="text-xs font-semibold text-gray-700">
+                                        {primaryRole.years_of_experience} yrs experience
+                                    </span>
+                                )}
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                                <div>
+                                    <span className="text-text-secondary block mb-0.5">Primary Trade / Role:</span>
+                                    <span className="font-semibold text-gray-900">
+                                        {primaryRole ? `${primaryRole.trade_name} › ${primaryRole.role_name}` : (trade || "Not specified")}
+                                    </span>
+                                </div>
+                                <div>
+                                    <span className="text-text-secondary block mb-0.5">Location &amp; Radius:</span>
+                                    <span className="font-semibold text-gray-900 flex items-center gap-1">
+                                        <MapPin size={12} className="text-text-tertiary" />
+                                        {homeZipCode || "Zip N/A"} {maxTravelDistance ? `(${maxTravelDistance} mi radius)` : ""}
+                                    </span>
+                                </div>
+                            </div>
+
+                            {/* Specialties & Skills */}
+                            {((primaryRole?.specialties && primaryRole.specialties.length > 0) || skills.length > 0) && (
+                                <div>
+                                    <span className="text-text-secondary text-xs block mb-1.5">Specialties &amp; Skills:</span>
+                                    <div className="flex flex-wrap gap-1.5">
+                                        {(primaryRole?.specialties || []).map((s: any, i: number) => (
+                                            <span key={i} className="px-2 py-0.5 text-[11px] font-medium bg-blue-50 text-blue-700 rounded-md border border-blue-200">
+                                                {typeof s === 'string' ? s : s.name}
+                                            </span>
+                                        ))}
+                                        {skills.map((skill, i) => (
+                                            <span key={`skill-${i}`} className="px-2 py-0.5 text-[11px] font-medium bg-gray-100 text-gray-700 rounded-md border border-gray-200">
+                                                {skill}
+                                            </span>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Certifications */}
+                            {certifications && certifications.length > 0 && (
+                                <div>
+                                    <span className="text-text-secondary text-xs block mb-1.5 flex items-center gap-1">
+                                        <Award size={12} className="text-amber-600" />
+                                        Certifications &amp; Licenses:
+                                    </span>
+                                    <div className="flex flex-wrap gap-1.5">
+                                        {certifications.map((cert: any, i: number) => (
+                                            <span key={i} className="px-2 py-0.5 text-[11px] font-medium bg-amber-50 text-amber-800 rounded-md border border-amber-200">
+                                                {typeof cert === 'string' ? cert : (cert.name || cert.certification_name || 'Certification')}
+                                            </span>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Tools & Equipment */}
+                            {toolsEquipment && (
+                                <div className="text-xs">
+                                    <span className="text-text-secondary block mb-0.5 flex items-center gap-1">
+                                        <Wrench size={12} className="text-text-tertiary" />
+                                        Tools &amp; Equipment Provided:
+                                    </span>
+                                    <p className="text-gray-800 italic">{toolsEquipment}</p>
+                                </div>
+                            )}
+                        </div>
+
+                        {/* ─── Financials & Rate Calculation (Employer Only) ─── */}
+                        <div className="bg-white rounded-lg p-4 border border-card-border shadow-xs space-y-3">
+                            <div className="flex items-center justify-between pb-2 border-b border-card-border/60">
+                                <span className="text-xs font-bold uppercase tracking-wider text-text-tertiary flex items-center gap-1.5">
+                                    <Calculator size={14} className="text-emerald-600" />
+                                    Internal Lending Rate Breakdown
+                                </span>
+                                <span className="text-[11px] text-text-tertiary">Visible to Company Admin only</span>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <div>
+                                    <Label htmlFor="base_pay" className="text-xs text-text-secondary">Base Pay Rate ($/hr)</Label>
+                                    <div className="relative mt-1">
+                                        <span className="absolute left-2.5 top-2 text-text-tertiary text-xs">$</span>
+                                        <Input
+                                            id="base_pay"
+                                            type="number"
+                                            min="0"
+                                            step="0.01"
+                                            placeholder="30.00"
+                                            value={basePay}
+                                            onChange={(e) => handleBaseChange(e.target.value)}
+                                            className="h-8 pl-6 text-xs bg-white"
+                                        />
+                                    </div>
+                                    <p className="text-[10px] text-text-tertiary mt-0.5">Worker wage cost</p>
+                                </div>
+
+                                <div>
+                                    <Label htmlFor="labor_burden" className="text-xs text-text-secondary">Labor Burden ($/hr)</Label>
+                                    <div className="relative mt-1">
+                                        <span className="absolute left-2.5 top-2 text-text-tertiary text-xs">$</span>
+                                        <Input
+                                            id="labor_burden"
+                                            type="number"
+                                            min="0"
+                                            step="0.01"
+                                            placeholder="10.00"
+                                            value={laborBurden}
+                                            onChange={(e) => handleBurdenChange(e.target.value)}
+                                            className="h-8 pl-6 text-xs bg-white"
+                                        />
+                                    </div>
+                                    <p className="text-[10px] text-text-tertiary mt-0.5">Taxes, WC &amp; benefits</p>
+                                </div>
+
+                                <div>
+                                    <Label htmlFor="markup" className="text-xs text-text-secondary">Company Markup ($/hr)</Label>
+                                    <div className="relative mt-1">
+                                        <span className="absolute left-2.5 top-2 text-text-tertiary text-xs">$</span>
+                                        <Input
+                                            id="markup"
+                                            type="number"
+                                            min="0"
+                                            step="0.01"
+                                            placeholder="5.00"
+                                            value={markup}
+                                            onChange={(e) => handleMarkupChange(e.target.value)}
+                                            className="h-8 pl-6 text-xs bg-white"
+                                        />
+                                    </div>
+                                    <p className="text-[10px] text-text-tertiary mt-0.5">Lending profit margin</p>
+                                </div>
+                            </div>
+
+                            {/* Total Lending Rate Result Banner */}
+                            <div className="mt-3 p-3 bg-emerald-50/70 border border-emerald-200 rounded-lg flex items-center justify-between">
+                                <div>
+                                    <span className="text-xs font-semibold text-emerald-900 block">Total Lending Rate ($/hr)</span>
+                                    <span className="text-[11px] text-emerald-700">Calculated Marketplace Lending Rate (Base + Burden + Markup)</span>
+                                </div>
+                                <div className="flex items-center gap-1">
+                                    <span className="text-lg font-bold text-emerald-800">$</span>
+                                    <Input
+                                        id="hourly_rate"
+                                        type="number"
+                                        min="0.01"
+                                        step="0.01"
+                                        value={lendingRate}
+                                        onChange={(e) => handleLendingRateChange(e.target.value)}
+                                        placeholder="45.00"
+                                        className="h-9 w-24 text-right font-bold text-sm bg-white border-emerald-300 text-emerald-900"
+                                        required
+                                    />
+                                    <span className="text-xs text-emerald-700 font-medium">/hr</span>
+                                </div>
                             </div>
                         </div>
 
-                        <div className="space-y-2">
-                            <Label htmlFor="hourly_rate">Lending Rate ($/hr)</Label>
-                            <div className="relative">
-                                <span className="absolute left-3 top-2.5 text-text-secondary text-sm">$</span>
-                                <input
-                                    id="hourly_rate"
-                                    type="number"
-                                    min="0.01"
-                                    step="0.01"
-                                    value={hourlyRate}
-                                    onChange={(e) => setHourlyRate(e.target.value)}
-                                    placeholder="45.00"
-                                    className="w-full flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 pl-7"
-                                    required
-                                />
+                        {/* ─── Role & Shift Settings ─── */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div className="space-y-1.5">
+                                <Label htmlFor="user_role" className="text-xs font-semibold text-gray-700">Company Dashboard Role</Label>
+                                <Select value={selectedRole} onValueChange={setSelectedRole}>
+                                    <SelectTrigger className="h-9 text-xs bg-white">
+                                        <SelectValue placeholder="Select role" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="worker">Field Worker</SelectItem>
+                                        <SelectItem value="supervisor">Field Supervisor</SelectItem>
+                                        <SelectItem value="manager">Office Manager</SelectItem>
+                                        <SelectItem value="admin">Admin</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                                <p className="text-[11px] text-text-tertiary">Controls their app permissions &amp; access level.</p>
                             </div>
-                            <p className="text-xs text-text-secondary">The hourly amount your company earns when this employee is booked.</p>
-                        </div>
 
-                        <div className="space-y-2">
-                            <Label htmlFor="shift_length">Minimum Shift Length (Hours)</Label>
-                            <Select value={minShiftLength} onValueChange={setMinShiftLength}>
-                                <SelectTrigger>
-                                    <SelectValue placeholder="Select hours" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="2">2 Hours</SelectItem>
-                                    <SelectItem value="3">3 Hours</SelectItem>
-                                    <SelectItem value="4">4 Hours</SelectItem>
-                                    <SelectItem value="5">5 Hours</SelectItem>
-                                    <SelectItem value="6">6 Hours</SelectItem>
-                                    <SelectItem value="7">7 Hours</SelectItem>
-                                    <SelectItem value="8">8 Hours</SelectItem>
-                                </SelectContent>
-                            </Select>
-                            <p className="text-xs text-text-secondary">They will only appear in searches for shifts meeting this minimum.</p>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="shift_length" className="text-xs font-semibold text-gray-700">Minimum Shift Length (Hours)</Label>
+                                <Select value={minShiftLength} onValueChange={setMinShiftLength}>
+                                    <SelectTrigger className="h-9 text-xs bg-white">
+                                        <SelectValue placeholder="Select hours" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="2">2 Hours</SelectItem>
+                                        <SelectItem value="3">3 Hours</SelectItem>
+                                        <SelectItem value="4">4 Hours</SelectItem>
+                                        <SelectItem value="5">5 Hours</SelectItem>
+                                        <SelectItem value="6">6 Hours</SelectItem>
+                                        <SelectItem value="7">7 Hours</SelectItem>
+                                        <SelectItem value="8">8 Hours</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                                <p className="text-[11px] text-text-tertiary">Marketplace filters require this minimum hours per booking.</p>
+                            </div>
                         </div>
                     </div>
 
-                    <DialogFooter>
-                        <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-                            <X className="mr-2 h-4 w-4" /> Cancel
+                    <DialogFooter className="border-t border-card-border pt-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+                        <Button type="button" variant="outline" size="sm" onClick={() => setOpen(false)}>
+                            <X className="mr-1.5 h-3.5 w-3.5" /> Cancel
                         </Button>
-                        <Button type="submit" disabled={loading || !hourlyRate}  >
-                            {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-                            Save Changes
-                        </Button>
+                        <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+                            <Button 
+                                type="submit" 
+                                variant="outline" 
+                                size="sm" 
+                                disabled={loading || !lendingRate} 
+                                className="font-semibold shadow-xs"
+                            >
+                                {loading ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Save className="mr-1.5 h-3.5 w-3.5" />}
+                                Save Details
+                            </Button>
+                            <Button 
+                                type="button" 
+                                size="sm" 
+                                disabled={loading || !lendingRate} 
+                                onClick={(e) => handleSave(e, true)}
+                                className="font-semibold shadow-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                            >
+                                {loading ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />}
+                                {userState === "Profile_Complete" || userState === "Listed" ? "Save & Re-Approve" : "Approve & Unlock Listing"}
+                            </Button>
+                        </div>
                     </DialogFooter>
                 </form>
             </DialogContent>
