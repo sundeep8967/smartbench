@@ -88,20 +88,8 @@ export function BulkInviteEmployeeDialog({ onInvitesSent }: { onInvitesSent?: ()
             }
 
             toast({
-                title: 'Invitations Sent',
-                description: data.results && data.results.some((r: any) => r.inviteUrl) ? (
-                    <div className="flex flex-col gap-2 mt-1 max-h-40 overflow-y-auto">
-                        <span className="font-medium text-primary">Mock Mode: Links generated</span>
-                        {data.results.filter((r: any) => r.inviteUrl).map((r: any) => (
-                            <div key={r.email} className="bg-primary/5 p-2 rounded border border-primary/20">
-                                <span className="text-xs text-text-secondary block mb-1">{r.email}</span>
-                                <a href={r.inviteUrl} target="_blank" rel="noreferrer" className="text-xs text-primary underline break-all">
-                                    {r.inviteUrl}
-                                </a>
-                            </div>
-                        ))}
-                    </div>
-                ) : data.message,
+                title: 'Invitations Sent ✓',
+                description: data.message || `Successfully sent invitations.`,
                 variant: 'success'
             });
 
@@ -110,7 +98,7 @@ export function BulkInviteEmployeeDialog({ onInvitesSent }: { onInvitesSent?: ()
             }
 
             setOpen(false);
-            setInvites([{ id: '1', email: '', firstName: '', lastName: '', role: 'Employee' }]);
+            setInvites([{ id: '1', email: '', firstName: '', lastName: '', role: 'Field Worker' }]);
         } catch (error: any) {
             toast({
                 title: 'Error',
