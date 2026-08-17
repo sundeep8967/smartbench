@@ -3,7 +3,7 @@ import {
     updateGeneralProfileAction,
     updateMarketplacePreferencesAction,
 } from '@/app/app/settings/actions';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, createAdminClient } from '@/lib/supabase/server';
 
 vi.mock('next/cache', () => ({
     revalidatePath: vi.fn(),
@@ -11,12 +11,14 @@ vi.mock('next/cache', () => ({
 
 vi.mock('@/lib/supabase/server', () => ({
     createClient: vi.fn(),
+    createAdminClient: vi.fn(),
 }));
 
 describe('Profile Server Actions', () => {
     const mockUser = { id: 'test-user-id', email: 'worker@test.com' };
 
     let mockUpdateUser: any;
+    let mockUpdateUserById: any;
     let mockFrom: any;
     let mockUsersUpdate: any;
     let mockWorkerUpsert: any;
@@ -25,6 +27,7 @@ describe('Profile Server Actions', () => {
         vi.clearAllMocks();
 
         mockUpdateUser = vi.fn().mockResolvedValue({ error: null });
+        mockUpdateUserById = vi.fn().mockResolvedValue({ error: null });
         mockUsersUpdate = vi.fn().mockReturnValue({
             eq: vi.fn().mockResolvedValue({ error: null }),
         });
@@ -44,13 +47,19 @@ describe('Profile Server Actions', () => {
             return {};
         });
 
-        (createClient as any).mockResolvedValue({
+        const mockClient = {
             auth: {
                 getUser: vi.fn().mockResolvedValue({ data: { user: mockUser } }),
                 updateUser: mockUpdateUser,
+                admin: {
+                    updateUserById: mockUpdateUserById,
+                },
             },
             from: mockFrom,
-        });
+        };
+
+        (createClient as any).mockResolvedValue(mockClient);
+        (createAdminClient as any).mockResolvedValue(mockClient);
     });
 
     describe('updateGeneralProfileAction', () => {
@@ -78,11 +87,13 @@ describe('Profile Server Actions', () => {
             }));
 
             // Verify auth metadata update
-            expect(mockUpdateUser).toHaveBeenCalledWith({
-                data: {
+            expect(mockUpdateUserById).toHaveBeenCalledWith('test-user-id', {
+                user_metadata: {
                     full_name: 'Johnathan Doe',
+                    name: 'Johnathan Doe',
                     phone: '(555) 987-6543',
                     avatar_url: 'https://example.com/avatar.jpg',
+                    picture: 'https://example.com/avatar.jpg',
                 },
             });
 

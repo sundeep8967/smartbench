@@ -58,7 +58,7 @@ export default function WorkerProfilePage() {
     const trades: TradeItem[] = catalogData?.trades?.filter((t: any) => t.is_active) || [];
     const allRoles: RoleItem[] = catalogData?.roles?.filter((r: any) => r.is_active) || [];
     const allSpecialties: SpecialtyItem[] = catalogData?.specialties?.filter((s: any) => s.is_active) || [];
-    const systemCerts: { id: string; name: string }[] = catalogData?.certifications?.filter((c: any) => c.is_active) || [];
+    const systemCerts: { id: string; name: string; credential_type: string }[] = catalogData?.certifications?.filter((c: any) => c.is_active) || [];
 
     // ---- UI State ----
     const [isDragging, setIsDragging] = useState(false);

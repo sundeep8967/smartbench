@@ -146,11 +146,16 @@ export async function getWorkerRolesAction() {
         .from('worker_certifications')
         .select(`
             id,
-            custom_name,
+            credential_type,
+            cert_number,
+            issuing_org,
+            issue_date,
             expiration_date,
             document_url,
+            years_experience,
+            appointing_employer,
             system_certification_id,
-            system_certifications(id, name)
+            system_certifications(id, name, credential_type)
         `)
         .eq('worker_id', user.id)
         .order('created_at');
@@ -159,9 +164,14 @@ export async function getWorkerRolesAction() {
         id: c.id,
         name: c.system_certifications?.name || c.custom_name || '',
         system_certification_id: c.system_certification_id,
-        custom_name: c.custom_name,
-        expiration_date: c.expiration_date,
-        document_url: c.document_url,
+        credential_type: c.credential_type || c.system_certifications?.credential_type || 'training_cert',
+        cert_number: c.cert_number || '',
+        issuing_org: c.issuing_org || '',
+        issue_date: c.issue_date || '',
+        expiration_date: c.expiration_date || '',
+        document_url: c.document_url || '',
+        years_experience: c.years_experience || null,
+        appointing_employer: c.appointing_employer || '',
     }));
 
     return { primaryRole, secondaryRoles, certifications };
@@ -186,6 +196,14 @@ export async function saveWorkerRolesAction(data: {
         name: string;
         system_certification_id?: string | null;
         custom_name?: string | null;
+        credential_type?: string;
+        cert_number?: string;
+        issuing_org?: string;
+        issue_date?: string | null;
+        expiration_date?: string | null;
+        document_url?: string;
+        years_experience?: number | null;
+        appointing_employer?: string;
     }>;
 }) {
     const supabase = await createClient();
@@ -301,7 +319,7 @@ export async function saveWorkerRolesAction(data: {
         primaryTradeName = tradeObj?.name || "";
     }
 
-    // 3. Sync certifications relationally
+    // 4. Sync 5-section certifications relationally
     const { data: currentCerts } = await adminSupabase
         .from('worker_certifications')
         .select('id')
@@ -316,12 +334,32 @@ export async function saveWorkerRolesAction(data: {
 
     for (const cert of data.certifications) {
         if (cert.id) {
-            continue;
+            // Update existing record
+            await adminSupabase
+                .from('worker_certifications')
+                .update({
+                    cert_number: cert.cert_number || null,
+                    issuing_org: cert.issuing_org || null,
+                    issue_date: cert.issue_date || null,
+                    expiration_date: cert.expiration_date || null,
+                    document_url: cert.document_url || null,
+                    years_experience: cert.years_experience !== undefined ? cert.years_experience : null,
+                    appointing_employer: cert.appointing_employer || null,
+                })
+                .eq('id', cert.id);
         } else {
+            // Insert new record
             await adminSupabase.from('worker_certifications').insert({
                 worker_id: user.id,
                 system_certification_id: cert.system_certification_id || null,
-                custom_name: cert.system_certification_id ? null : cert.name,
+                credential_type: (cert.credential_type as any) || 'training_cert',
+                cert_number: cert.cert_number || null,
+                issuing_org: cert.issuing_org || null,
+                issue_date: cert.issue_date || null,
+                expiration_date: cert.expiration_date || null,
+                document_url: cert.document_url || null,
+                years_experience: cert.years_experience !== undefined ? cert.years_experience : null,
+                appointing_employer: cert.appointing_employer || null,
             });
         }
     }

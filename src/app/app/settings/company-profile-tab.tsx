@@ -66,11 +66,14 @@ export function CompanyProfileTab({
                                             name="ein" 
                                             type="text" 
                                             defaultValue={company?.ein || ""} 
+                                            placeholder="XX-XXXXXXX"
                                             className="w-full px-3 py-2 border border-table-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary text-sm md:pr-24" 
                                         />
-                                        <span className="hidden md:flex absolute right-2 top-1/2 -translate-y-1/2 items-center text-xs text-green-600 font-medium">
-                                            <Check size={12} className="mr-1" /> Verified
-                                        </span>
+                                        {company?.ein && (
+                                            <span className="hidden md:flex absolute right-2 top-1/2 -translate-y-1/2 items-center text-xs text-green-600 font-medium">
+                                                <Check size={12} className="mr-1" /> Verified
+                                            </span>
+                                        )}
                                     </div>
                                 </div>
                                 <div>

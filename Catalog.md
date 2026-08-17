@@ -1,15 +1,13 @@
-
-
-
 ### Part 1: Feedback on Your Approach (Trade > Role > Specialties/Certs)
 
 #### **Do I agree with your approach?**
+
 **Yes, 100%.** Your reasoning is spot on for a construction marketplace.
 
 * **Why it works:** Filtering an entry-level "HVAC Helper" shouldn't require scrolling through 15 high-level licenses (like *Master Mechanical* or *BACnet DDC Controls*). It reduces friction, prevents user error, and speeds up the search/hiring process.
-* **Important Technical Nuance (The "Global Library" Concept):** 
-  While Specialties and Certifications should be **mapped** at the Role level in the user interface, they should exist as **Global Entities** in your database behind the scenes. 
-  * *Example:* "OSHA 10" or "First Aid/CPR" applies to 90% of your roles. You don't want 50 different variations of "OSHA 10" stored separately in your database. 
+* **Important Technical Nuance (The "Global Library" Concept):**
+  While Specialties and Certifications should be **mapped** at the Role level in the user interface, they should exist as **Global Entities** in your database behind the scenes.
+  * *Example:* "OSHA 10" or "First Aid/CPR" applies to 90% of your roles. You don't want 50 different variations of "OSHA 10" stored separately in your database.
   * You create a master list of Certifications, and then **assign/link** those certifications to specific Roles.
 
 ---
@@ -19,6 +17,7 @@
 Your current CSV uses blank cells to denote grouped items under a single trade (e.g., "General Labor" on line 2, then blank lines below it). While Excel human-reads this fine, database importers often fail or assign data to the wrong parent.
 
 #### **Recommended CSV Format Rules:**
+
 1. **Explicit Rows:** Every single row must clearly explicitly state the Trade and Role.
 2. **List Separators:** Use a pipe symbol (`|`) or semicolon (`;`) to separate list items inside a single cell instead of commas, since certification names frequently contain commas (e.g., *"OSHA 10, OSHA 30"*).
 
@@ -73,16 +72,19 @@ This keeps all context visible on a single screen without confusing modal overla
 ### Detailed Column Breakdown
 
 #### **Column 1: Trades List (Left Column - ~25% width)**
+
 * **Header:** Search bar + `[ + New Trade ]` button.
 * **Content:** List of 35 Trades with item counters (e.g., `Plumbing (4 roles)`).
 * **Interaction:** Clicking a Trade highlights it and loads its roles into Column 2.
 
 #### **Column 2: Roles List (Middle Column - ~25% width)**
+
 * **Header:** Search bar + `[ + New Role ]` button (pre-selects current active Trade).
 * **Content:** List of Roles tied *only* to the selected Trade.
 * **Interaction:** Clicking a Role loads its full configurations into Column 3.
 
 #### **Column 3: Role Details Editor (Right Column - ~50% width)**
+
 * **Top Header:** Role Title field & Trade Selector dropdown (for re-assigning trades easily).
 * **Section A: Specialties (Tag Input / Multi-select):**
   * Displays assigned specialties as removable "chips" or tags `(x)`.
@@ -100,6 +102,3 @@ This keeps all context visible on a single screen without confusing modal overla
 2. **Speed of Editing:** An admin can rapidly audit a trade by clicking down the middle column line-by-line while watching the right panel update instantly.
 3. **No Duplicate Tag Creation:** When adding a specialty or certification to a role in Column 3, autocomplete prompts existing tags (preventing accidental typos like "OSHA10" vs "OSHA 10").
 4. **Secondary "Global Libraries" Modal/Drawer:** Add a small settings gear `⚙️ Manage Global Tags` in the top corner. This allows admins to rename a certification globally (e.g., renaming "OSHA 10" to "OSHA 10-Hour Construction") and automatically update it across all 35 roles at once.
-
-
-
