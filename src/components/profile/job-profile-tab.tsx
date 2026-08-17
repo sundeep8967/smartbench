@@ -249,6 +249,17 @@ export function JobProfileTab({ userId, initialData }: JobProfileTabProps) {
     const [initialSnapshot, setInitialSnapshot] = useState("");
     const [isLoaded, setIsLoaded] = useState(false);
 
+    // Close dropdown on outside click
+    useEffect(() => {
+        const handleClickOutside = (event: MouseEvent) => {
+            if (certInputRef.current && !certInputRef.current.contains(event.target as Node)) {
+                setShowCertDropdown(false);
+            }
+        };
+        document.addEventListener("mousedown", handleClickOutside);
+        return () => document.removeEventListener("mousedown", handleClickOutside);
+    }, []);
+
     // Helper functions to filter catalog options
     const rolesForTrade = (tradeId: string) => allRoles.filter((r) => r.trade_id === tradeId);
     const specialtiesForRole = (tradeId: string, roleId: string) => {
@@ -528,7 +539,7 @@ export function JobProfileTab({ userId, initialData }: JobProfileTabProps) {
                                 value={certSearch}
                                 onChange={(e) => { setCertSearch(e.target.value); setShowCertDropdown(true); }}
                                 onFocus={() => setShowCertDropdown(true)}
-                                onBlur={() => setTimeout(() => setShowCertDropdown(false), 200)}
+                                onClick={() => setShowCertDropdown(true)}
                                 placeholder={systemCerts.length > 0 ? "Search or select from catalog (e.g. OSHA 10, Journeyman License)..." : "Loading catalog..."}
                                 onKeyDown={(e) => {
                                     if (e.key === "Enter") {
@@ -540,7 +551,7 @@ export function JobProfileTab({ userId, initialData }: JobProfileTabProps) {
                                     if (e.key === "Escape") setShowCertDropdown(false);
                                 }}
                                 autoComplete="off"
-                                className="pr-9"
+                                className="pr-9 cursor-pointer"
                             />
                             <button
                                 type="button"
