@@ -248,7 +248,7 @@ export default function ProfilePage() {
                     userId={userData?.id || ""}
                     initialData={{
                         trade: workerProfile?.trade || "",
-                        skills: workerProfile?.skills || [],
+                        // skills is no longer passed — loaded internally via getWorkerRolesAction
                         certifications: workerProfile?.certifications || [],
                     }}
                 />

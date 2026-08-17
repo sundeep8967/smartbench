@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/use-toast";
 import { getWorkerRolesAction, saveWorkerRolesAction } from "@/app/app/settings/actions";
-import { Briefcase, Award, Plus, X, Loader2, Trash2 } from "lucide-react";
+import { Briefcase, Award, Plus, X, Loader2, Trash2, ChevronDown } from "lucide-react";
 
 interface TradeItem {
     id: string;
@@ -48,7 +48,7 @@ interface JobProfileTabProps {
     userId?: string;
     initialData: {
         trade?: string | null;
-        skills?: Array<{ name: string; yearsExp: number }>;
+        // skills is intentionally excluded — loaded from worker_roles via getWorkerRolesAction
         certifications?: Certification[];
     };
 }
@@ -242,8 +242,10 @@ export function JobProfileTab({ userId, initialData }: JobProfileTabProps) {
     });
     const [secondaryRoles, setSecondaryRoles] = useState<WorkerRoleState[]>([]);
     const [certifications, setCertifications] = useState<Certification[]>([]);
-    const [systemCerts, setSystemCerts] = useState<Array<{ id: string; name: string }>>([]);
-    const [certName, setCertName] = useState("");
+    const [systemCerts, setSystemCerts] = useState<Array<{ id: string; name: string; credential_type: string }>>([]);
+    const [certSearch, setCertSearch] = useState("");
+    const [showCertDropdown, setShowCertDropdown] = useState(false);
+    const certInputRef = useRef<HTMLDivElement>(null);
     const [initialSnapshot, setInitialSnapshot] = useState("");
     const [isLoaded, setIsLoaded] = useState(false);
 
@@ -342,39 +344,51 @@ export function JobProfileTab({ userId, initialData }: JobProfileTabProps) {
         setSecondaryRoles((prev) => prev.filter((_, i) => i !== index));
     };
 
-    // Add certification
-    const handleAddCert = () => {
-        if (!certName.trim()) return;
-        if (certifications.some((c) => c.name.toLowerCase() === certName.trim().toLowerCase())) {
-            toast({ title: "Certification already added", variant: "destructive" });
+    // Add certification — from catalog or custom
+    const handleAddCert = (overrideName?: string) => {
+        const nameToAdd = (overrideName ?? certSearch).trim();
+        if (!nameToAdd) return;
+        if (certifications.some((c) => c.name.toLowerCase() === nameToAdd.toLowerCase())) {
+            toast({ title: "Already added", description: `"${nameToAdd}" is already in your list.`, variant: "destructive" });
+            setCertSearch("");
+            setShowCertDropdown(false);
             return;
         }
-        
+
         const matchedSystem = systemCerts.find(
-            (sc) => sc.name.toLowerCase() === certName.trim().toLowerCase()
+            (sc) => sc.name.toLowerCase() === nameToAdd.toLowerCase()
         );
- 
+
         if (matchedSystem) {
             setCertifications([
                 ...certifications,
-                {
-                    name: matchedSystem.name,
-                    system_certification_id: matchedSystem.id,
-                    custom_name: null,
-                },
+                { name: matchedSystem.name, system_certification_id: matchedSystem.id, custom_name: null },
             ]);
         } else {
             setCertifications([
                 ...certifications,
-                {
-                    name: certName.trim(),
-                    system_certification_id: null,
-                    custom_name: certName.trim(),
-                },
+                { name: nameToAdd, system_certification_id: null, custom_name: nameToAdd },
             ]);
         }
-        setCertName("");
+        setCertSearch("");
+        setShowCertDropdown(false);
     };
+
+    // Filtered system certs based on current search input
+    const filteredSystemCerts = certSearch.trim().length > 0
+        ? systemCerts.filter(
+            (sc) =>
+                sc.name.toLowerCase().includes(certSearch.toLowerCase()) &&
+                !certifications.some((c) => c.name.toLowerCase() === sc.name.toLowerCase())
+          )
+        : systemCerts.filter(
+            (sc) => !certifications.some((c) => c.name.toLowerCase() === sc.name.toLowerCase())
+          );
+
+    const showCustomAdd =
+        certSearch.trim().length > 0 &&
+        !systemCerts.some((sc) => sc.name.toLowerCase() === certSearch.trim().toLowerCase()) &&
+        !certifications.some((c) => c.name.toLowerCase() === certSearch.trim().toLowerCase());
 
     // Remove certification
     const handleRemoveCert = (name: string) => {
@@ -420,7 +434,7 @@ export function JobProfileTab({ userId, initialData }: JobProfileTabProps) {
         }
     };
 
-    const canAddCert = !!certName.trim();
+    const canAddCert = !!certSearch.trim();
 
     if (!isLoaded) {
         return (
@@ -507,38 +521,65 @@ export function JobProfileTab({ userId, initialData }: JobProfileTabProps) {
                         Certifications & Licenses
                     </CardTitle>
                     <CardDescription>
-                        List your professional credentials (e.g. OSHA 30, Master Electrician, Forklift Certified).
+                        Search and select verified credentials from the master catalog.
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                    <div className="flex flex-col sm:flex-row gap-2.5 items-end">
-                        <div className="flex-1 space-y-1.5 w-full">
-                            <Label className="text-xs font-bold text-gray-700">Certification Name</Label>
+                    {/* Cert Combobox */}
+                    <div className="space-y-1.5 w-full relative" ref={certInputRef}>
+                        <Label className="text-xs font-bold text-gray-700">Search Certifications & Licenses</Label>
+                        <div className="relative">
                             <Input
-                                value={certName}
-                                onChange={(e) => setCertName(e.target.value)}
-                                placeholder="e.g. OSHA 10, EPA 608 Universal, Journeyman License"
+                                value={certSearch}
+                                onChange={(e) => { setCertSearch(e.target.value); setShowCertDropdown(true); }}
+                                onFocus={() => setShowCertDropdown(true)}
+                                onBlur={() => setTimeout(() => setShowCertDropdown(false), 200)}
+                                placeholder={systemCerts.length > 0 ? "Search or select from catalog (e.g. OSHA 10, Journeyman License)..." : "Loading catalog..."}
                                 onKeyDown={(e) => {
                                     if (e.key === "Enter") {
                                         e.preventDefault();
-                                        handleAddCert();
+                                        if (filteredSystemCerts.length > 0) {
+                                            handleAddCert(filteredSystemCerts[0].name);
+                                        }
                                     }
+                                    if (e.key === "Escape") setShowCertDropdown(false);
                                 }}
+                                autoComplete="off"
+                                className="pr-9"
                             />
+                            <button
+                                type="button"
+                                tabIndex={-1}
+                                onClick={() => setShowCertDropdown((prev) => !prev)}
+                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 p-0.5 rounded cursor-pointer"
+                                aria-label="Toggle certification picklist"
+                            >
+                                <ChevronDown size={16} className={`transition-transform duration-200 ${showCertDropdown ? "rotate-180" : ""}`} />
+                            </button>
                         </div>
-                        <Button
-                            type="button"
-                            onClick={handleAddCert}
-                            disabled={!canAddCert}
-                            className={`font-bold h-10 shrink-0 w-full sm:w-auto px-5 transition-all duration-200 ${
-                                canAddCert
-                                    ? "bg-primary text-white hover:bg-primary/90 shadow-sm cursor-pointer"
-                                    : "bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed hover:bg-gray-100"
-                            }`}
-                        >
-                            <Plus className="h-4 w-4 mr-1" />
-                            Add
-                        </Button>
+                        {/* Dropdown */}
+                        {showCertDropdown && (
+                            <div className="absolute z-50 top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg overflow-hidden">
+                                <div className="max-h-52 overflow-y-auto">
+                                    {filteredSystemCerts.map((sc) => (
+                                        <button
+                                            key={sc.id}
+                                            type="button"
+                                            onMouseDown={(e) => { e.preventDefault(); handleAddCert(sc.name); }}
+                                            className="w-full text-left px-3 py-2 text-sm hover:bg-primary/5 hover:text-primary transition-colors flex items-center gap-2 cursor-pointer"
+                                        >
+                                            <Award size={13} className="text-amber-500 flex-shrink-0" />
+                                            {sc.name}
+                                        </button>
+                                    ))}
+                                    {filteredSystemCerts.length === 0 && (
+                                        <div className="px-3 py-3 text-xs text-text-tertiary text-center italic">
+                                            No matching catalog certifications found.
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        )}
                     </div>
 
                     {/* Certification Badges */}
@@ -564,7 +605,7 @@ export function JobProfileTab({ userId, initialData }: JobProfileTabProps) {
                             ))}
                             {certifications.length === 0 && (
                                 <p className="text-xs text-text-tertiary italic">
-                                    No certifications added yet. Enter a certification above and click "Add".
+                                    No certifications selected yet. Search or select from the master catalog above.
                                 </p>
                             )}
                         </div>

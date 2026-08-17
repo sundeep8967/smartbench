@@ -109,8 +109,9 @@ export async function POST(request: NextRequest) {
                 .from('system_certifications')
                 .insert({ 
                     name: data.name,
-                    trade_id: data.trade_id,
-                    role_id: data.role_id 
+                    trade_id: data.trade_id || null,
+                    role_id: data.role_id || null,
+                    credential_type: data.credential_type || 'training_cert'
                 })
                 .select()
                 .single();
