@@ -134,7 +134,7 @@ export default function ProfilePage() {
         "Save Notifications";
 
     return (
-        <div className="w-full space-y-6 pt-2 max-w-4xl pb-16">
+        <div className="w-full space-y-6 pt-2 max-w-4xl mx-auto pb-16">
             {/* Worker Onboarding Status & Submission Banner */}
             {!userData?.isManagerOrAdmin && (
                 <div className="rounded-xl border p-4 bg-white shadow-xs">
