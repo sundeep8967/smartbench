@@ -246,6 +246,7 @@ export function JobProfileTab({ userId, initialData }: JobProfileTabProps) {
     const [certSearch, setCertSearch] = useState("");
     const [showCertDropdown, setShowCertDropdown] = useState(false);
     const certInputRef = useRef<HTMLDivElement>(null);
+    const inputElementRef = useRef<HTMLInputElement>(null);
     const [initialSnapshot, setInitialSnapshot] = useState("");
     const [isLoaded, setIsLoaded] = useState(false);
 
@@ -536,6 +537,7 @@ export function JobProfileTab({ userId, initialData }: JobProfileTabProps) {
                         <Label className="text-xs font-bold text-gray-700">Search Certifications & Licenses</Label>
                         <div className="relative">
                             <Input
+                                ref={inputElementRef}
                                 value={certSearch}
                                 onChange={(e) => { setCertSearch(e.target.value); setShowCertDropdown(true); }}
                                 onFocus={() => setShowCertDropdown(true)}
@@ -548,7 +550,10 @@ export function JobProfileTab({ userId, initialData }: JobProfileTabProps) {
                                             handleAddCert(filteredSystemCerts[0].name);
                                         }
                                     }
-                                    if (e.key === "Escape") setShowCertDropdown(false);
+                                    if (e.key === "Escape") {
+                                        setShowCertDropdown(false);
+                                        inputElementRef.current?.blur();
+                                    }
                                 }}
                                 autoComplete="off"
                                 className="pr-9 cursor-pointer"
@@ -556,7 +561,18 @@ export function JobProfileTab({ userId, initialData }: JobProfileTabProps) {
                             <button
                                 type="button"
                                 tabIndex={-1}
-                                onClick={() => setShowCertDropdown((prev) => !prev)}
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    setShowCertDropdown((prev) => {
+                                        if (prev) {
+                                            inputElementRef.current?.blur();
+                                            return false;
+                                        } else {
+                                            inputElementRef.current?.focus();
+                                            return true;
+                                        }
+                                    });
+                                }}
                                 className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 p-0.5 rounded cursor-pointer"
                                 aria-label="Toggle certification picklist"
                             >
