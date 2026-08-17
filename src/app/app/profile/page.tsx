@@ -44,11 +44,12 @@ export default function ProfilePage() {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) { setLoadingPage(false); return; }
 
-        const [userRes, profileRes, prefsRes, memberRes] = await Promise.all([
+        const [userRes, profileRes, prefsRes, memberRes, rolesRes] = await Promise.all([
             (supabase.from("users") as any).select("id, email, full_name, mobile_number, avatar_url, user_state").eq("id", user.id).maybeSingle(),
             supabase.from("worker_profiles").select("*").eq("user_id", user.id).maybeSingle(),
             supabase.from("user_preferences").select("*").eq("user_id", user.id).maybeSingle(),
             supabase.from("company_members").select("roles, status, company_id").eq("user_id", user.id).eq("status", "Active").maybeSingle(),
+            supabase.from("worker_roles").select("id, trade_id, role_id, years_of_experience, role_type").eq("worker_id", user.id),
         ]);
 
         const currentAvatar = profileRes.data?.photo_url || (userRes.data as any)?.avatar_url || user.user_metadata?.avatar_url || user.user_metadata?.picture || "";
@@ -66,6 +67,7 @@ export default function ProfilePage() {
             roles: memberRoles,
             user_state: (userRes.data as any)?.user_state || "Pending_Profile",
             isManagerOrAdmin: memberRoles.some((r: string) => ['superadmin', 'admin', 'manager', 'supervisor'].includes(r)),
+            hasPrimaryRole: (rolesRes.data || []).some((r: any) => r.role_type === "primary" && r.trade_id && r.role_id),
         };
 
         setUserData(mergedUser);
@@ -83,10 +85,24 @@ export default function ProfilePage() {
         if (tabParam && tabParam !== activeTab) setActiveTab(tabParam);
     }, [tabParam]);
 
+    // Check completion criteria across all required profile fields
+    const isProfileComplete = Boolean(
+        userData?.full_name?.trim() &&
+        userData?.phone?.trim() &&
+        (workerProfile?.home_zip_code?.trim() || workerProfile?.home_city?.trim()) &&
+        userData?.hasPrimaryRole
+    );
+
+    const missingFields: string[] = [];
+    if (!userData?.full_name?.trim()) missingFields.push("Full Name");
+    if (!userData?.phone?.trim()) missingFields.push("Phone Number");
+    if (!workerProfile?.home_zip_code?.trim() && !workerProfile?.home_city?.trim()) missingFields.push("Home Address / City & State");
+    if (!userData?.hasPrimaryRole) missingFields.push("Primary Trade & Role (My Job)");
+
     const activeFormId = 
         (activeTab === "General" || activeTab === "My Profile") ? "profile-general-form" :
         activeTab === "My Job" ? "profile-job-form" :
-        (activeTab === "Marketplace Preferences" || activeTab === "Work Preferences") ? "profile-marketplace-form" :
+        (activeTab === "Marketplace Preferences" || activeTab === "Work Preferences") ? "profile-preferences-form" :
         "profile-notifications-form";
 
     // Listen to global header Save Changes button clicks
@@ -105,6 +121,7 @@ export default function ProfilePage() {
     const [submitSuccessMessage, setSubmitSuccessMessage] = useState<string | null>(null);
 
     const handleSubmitOnboarding = async () => {
+        if (!isProfileComplete) return;
         setSubmittingOnboarding(true);
         try {
             const { submitWorkerOnboardingAction } = await import("@/app/app/settings/actions");
@@ -127,12 +144,6 @@ export default function ProfilePage() {
         );
     }
 
-    const activeSaveLabel = 
-        (activeTab === "General" || activeTab === "My Profile") ? "Save Changes" :
-        activeTab === "My Job" ? "Save Job Profile" :
-        (activeTab === "Marketplace Preferences" || activeTab === "Work Preferences") ? "Save Preferences" :
-        "Save Notifications";
-
     return (
         <div className="w-full space-y-6 pt-2 max-w-4xl mx-auto pb-16">
             {/* Worker Onboarding Status & Submission Banner */}
@@ -143,10 +154,10 @@ export default function ProfilePage() {
                             <div className="space-y-1">
                                 <div className="flex items-center gap-2">
                                     <span className="h-2.5 w-2.5 rounded-full bg-amber-500 animate-pulse"></span>
-                                    <h2 className="text-sm font-bold text-gray-900">Onboarding Submitted — Pending Review</h2>
+                                    <h2 className="text-sm font-bold text-gray-900">Profile Submitted: Pending Review</h2>
                                 </div>
                                 <p className="text-xs text-text-secondary">
-                                    Your profile details have been submitted. Your company administrator has been notified to verify your profile and approve your lending rates.
+                                    Your company administrator has been notified.
                                 </p>
                             </div>
                             <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 shrink-0">
@@ -175,12 +186,21 @@ export default function ProfilePage() {
                                 <p className="text-xs text-text-secondary">
                                     Review your general information, trade skills, and work preferences below. When you're ready, submit your profile for manager approval.
                                 </p>
+                                {!isProfileComplete && missingFields.length > 0 && (
+                                    <p className="text-[11px] text-amber-700 font-medium">
+                                        ⚠️ Required to submit: <span className="font-semibold">{missingFields.join(", ")}</span>
+                                    </p>
+                                )}
                             </div>
                             <Button
                                 size="sm"
                                 onClick={handleSubmitOnboarding}
-                                disabled={submittingOnboarding}
-                                className="font-bold shadow-xs shrink-0 bg-primary text-white hover:bg-primary/90"
+                                disabled={submittingOnboarding || !isProfileComplete}
+                                className={`font-bold shadow-xs shrink-0 ${
+                                    isProfileComplete 
+                                        ? "bg-primary text-white hover:bg-primary/90 cursor-pointer" 
+                                        : "bg-gray-200 text-gray-400 cursor-not-allowed hover:bg-gray-200"
+                                }`}
                             >
                                 {submittingOnboarding ? (
                                     <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
