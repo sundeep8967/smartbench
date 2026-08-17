@@ -33,11 +33,12 @@ export async function GET() {
 
         if (specErr) throw specErr;
 
-        // Fetch active system certifications
+        // Fetch active system certifications — include credential_type so UI can filter per section
         const { data: certifications, error: certErr } = await adminSupabase
             .from('system_certifications')
-            .select('id, name')
-            .order('display_order', { ascending: true, nullsFirst: false });
+            .select('id, name, credential_type')
+            .eq('is_active', true)
+            .order('name', { ascending: true });
 
         return NextResponse.json({ 
             trades: trades || [],

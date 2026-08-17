@@ -54,11 +54,24 @@ export async function GET() {
     const { data: certifications, error: certErr } = await adminSupabase
         .from('system_certifications')
         .select('*')
-        .order('display_order', { ascending: true, nullsFirst: false });
+        .order('display_order', { ascending: true, nullsFirst: false })
+        .order('name', { ascending: true });
 
     if (certErr) return NextResponse.json({ error: certErr.message }, { status: 500 });
 
-    return NextResponse.json({ trades, roles, specialties, certifications });
+    const { data: roleCertLinks, error: linkErr } = await adminSupabase
+        .from('role_certifications')
+        .select('id, role_id, system_certification_id');
+
+    if (linkErr) console.error("Error fetching role_certifications:", linkErr.message);
+
+    return NextResponse.json({ 
+        trades, 
+        roles, 
+        specialties, 
+        certifications,
+        roleCertLinks: roleCertLinks || []
+    });
 }
 
 // POST /api/admin/trades — create or update trades, roles, specialties, certifications
@@ -105,18 +118,51 @@ export async function POST(request: NextRequest) {
         }
 
         if (type === "certification") {
-            const { data: result, error } = await adminSupabase
+            // 1. Upsert or find global certification
+            const { data: existingCert } = await adminSupabase
                 .from('system_certifications')
-                .insert({ 
-                    name: data.name,
-                    trade_id: data.trade_id,
-                    role_id: data.role_id 
-                })
-                .select()
-                .single();
-            if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-            return NextResponse.json({ certification: result });
+                .select('id')
+                .ilike('name', data.name)
+                .maybeSingle();
+
+            let certId = existingCert?.id;
+
+            if (!certId) {
+                const { data: newCert, error } = await adminSupabase
+                    .from('system_certifications')
+                    .insert({ 
+                        name: data.name,
+                        credential_type: data.credential_type || 'training_cert'
+                    })
+                    .select()
+                    .single();
+                if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+                certId = newCert.id;
+            }
+
+            // 2. If role_id provided, create relational link in role_certifications
+            if (data.role_id && certId) {
+                await adminSupabase
+                    .from('role_certifications')
+                    .upsert({
+                        role_id: data.role_id,
+                        system_certification_id: certId
+                    }, { onConflict: 'role_id,system_certification_id' });
+            }
+
+            return NextResponse.json({ certification: { id: certId, name: data.name } });
         }
+    }
+
+    if (action === "unlink_role_certification") {
+        const { error } = await adminSupabase
+            .from('role_certifications')
+            .delete()
+            .eq('role_id', data.role_id)
+            .eq('system_certification_id', data.system_certification_id);
+
+        if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+        return NextResponse.json({ success: true });
     }
 
     if (action === "update") {

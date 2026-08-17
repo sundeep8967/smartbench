@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,7 +9,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/use-toast";
 import { getWorkerRolesAction, saveWorkerRolesAction } from "@/app/app/settings/actions";
-import { Briefcase, Award, Plus, X, Loader2, Trash2 } from "lucide-react";
+import { Briefcase, Award, Plus, X, Loader2, Trash2, ChevronDown, Landmark, ScrollText, GraduationCap, Tractor, ShieldAlert } from "lucide-react";
+import { CredentialSection } from "./credential-section";
 
 interface TradeItem {
     id: string;
@@ -42,13 +43,21 @@ interface Certification {
     name: string;
     system_certification_id?: string | null;
     custom_name?: string | null;
+    credential_type?: string;
+    cert_number?: string;
+    issuing_org?: string;
+    issue_date?: string | null;
+    expiration_date?: string | null;
+    document_url?: string;
+    years_experience?: number | null;
+    appointing_employer?: string;
 }
 
 interface JobProfileTabProps {
     userId?: string;
     initialData: {
         trade?: string | null;
-        skills?: Array<{ name: string; yearsExp: number }>;
+        // skills is intentionally excluded — loaded from worker_roles via getWorkerRolesAction
         certifications?: Certification[];
     };
 }
@@ -242,8 +251,7 @@ export function JobProfileTab({ userId, initialData }: JobProfileTabProps) {
     });
     const [secondaryRoles, setSecondaryRoles] = useState<WorkerRoleState[]>([]);
     const [certifications, setCertifications] = useState<Certification[]>([]);
-    const [systemCerts, setSystemCerts] = useState<Array<{ id: string; name: string }>>([]);
-    const [certName, setCertName] = useState("");
+    const [systemCerts, setSystemCerts] = useState<Array<{ id: string; name: string; credential_type: string }>>([]);
     const [initialSnapshot, setInitialSnapshot] = useState("");
     const [isLoaded, setIsLoaded] = useState(false);
 
@@ -342,44 +350,49 @@ export function JobProfileTab({ userId, initialData }: JobProfileTabProps) {
         setSecondaryRoles((prev) => prev.filter((_, i) => i !== index));
     };
 
-    // Add certification
-    const handleAddCert = () => {
-        if (!certName.trim()) return;
-        if (certifications.some((c) => c.name.toLowerCase() === certName.trim().toLowerCase())) {
-            toast({ title: "Certification already added", variant: "destructive" });
+    // 5-Section Credential Handlers
+    const handleAddCredential = (item: Certification) => {
+        if (certifications.some((c) => c.name.toLowerCase() === item.name.toLowerCase())) {
+            toast({ title: "Already added", description: `"${item.name}" is already in your list.`, variant: "destructive" });
             return;
         }
-        
-        const matchedSystem = systemCerts.find(
-            (sc) => sc.name.toLowerCase() === certName.trim().toLowerCase()
-        );
- 
-        if (matchedSystem) {
-            setCertifications([
-                ...certifications,
-                {
-                    name: matchedSystem.name,
-                    system_certification_id: matchedSystem.id,
-                    custom_name: null,
-                },
-            ]);
-        } else {
-            setCertifications([
-                ...certifications,
-                {
-                    name: certName.trim(),
-                    system_certification_id: null,
-                    custom_name: certName.trim(),
-                },
-            ]);
-        }
-        setCertName("");
+        setCertifications((prev) => [...prev, item]);
     };
 
-    // Remove certification
-    const handleRemoveCert = (name: string) => {
-        setCertifications(certifications.filter((c) => c.name !== name));
+    const handleUpdateCredential = (type: string, typeIdx: number, updatedItem: Certification) => {
+        setCertifications((prev) => {
+            const matchingIndices: number[] = [];
+            prev.forEach((c, idx) => {
+                const cType = c.credential_type || "training_cert";
+                if (cType === type) matchingIndices.push(idx);
+            });
+            const globalIdx = matchingIndices[typeIdx];
+            if (globalIdx === undefined) return prev;
+            const next = [...prev];
+            next[globalIdx] = updatedItem;
+            return next;
+        });
     };
+
+    const handleRemoveCredential = (type: string, typeIdx: number) => {
+        setCertifications((prev) => {
+            const matchingIndices: number[] = [];
+            prev.forEach((c, idx) => {
+                const cType = c.credential_type || "training_cert";
+                if (cType === type) matchingIndices.push(idx);
+            });
+            const globalIdx = matchingIndices[typeIdx];
+            if (globalIdx === undefined) return prev;
+            return prev.filter((_, idx) => idx !== globalIdx);
+        });
+    };
+
+    // Filter items per category
+    const licenses = certifications.filter((c) => (c.credential_type || "") === "license");
+    const tradeCerts = certifications.filter((c) => (c.credential_type || "") === "trade_cert");
+    const trainingCerts = certifications.filter((c) => (c.credential_type || "") === "training_cert" || !c.credential_type);
+    const equipmentItems = certifications.filter((c) => (c.credential_type || "") === "equipment");
+    const designationItems = certifications.filter((c) => (c.credential_type || "") === "designation");
 
     // Determine dirty state
     const currentSnapshot = JSON.stringify({ primaryRole, secondaryRoles, certifications });
@@ -404,14 +417,18 @@ export function JobProfileTab({ userId, initialData }: JobProfileTabProps) {
                 secondaryRoles,
                 certifications,
             });
-
-            setInitialSnapshot(currentSnapshot);
-            toast({ title: "Job profile updated", description: "Your primary role, secondary roles, and certifications have been saved.", variant: "success" });
-            if (typeof window !== "undefined") {
-                window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty: false } }));
-            }
-        } catch (err: any) {
-            toast({ title: "Save failed", description: err.message, variant: "destructive" });
+            setInitialSnapshot(JSON.stringify({ primaryRole, secondaryRoles, certifications }));
+            toast({
+                title: "Job Profile Updated",
+                description: "Your roles, specialties, and credentials have been saved.",
+                variant: "success" as any,
+            });
+        } catch (error: any) {
+            toast({
+                title: "Error saving profile",
+                description: error.message || "Failed to update profile.",
+                variant: "destructive",
+            });
         } finally {
             setLoading(false);
             if (typeof window !== "undefined") {
@@ -420,13 +437,11 @@ export function JobProfileTab({ userId, initialData }: JobProfileTabProps) {
         }
     };
 
-    const canAddCert = !!certName.trim();
-
     if (!isLoaded) {
         return (
             <div className="flex items-center justify-center py-12">
-                <Loader2 className="h-6 w-6 animate-spin text-primary" />
-                <span className="ml-2.5 text-xs text-text-secondary font-medium">Loading job profile...</span>
+                <Loader2 className="h-6 w-6 animate-spin text-primary mr-2" />
+                <span className="text-sm text-text-tertiary">Loading job profile...</span>
             </div>
         );
     }
@@ -448,11 +463,11 @@ export function JobProfileTab({ userId, initialData }: JobProfileTabProps) {
             <div className="space-y-4">
                 <div className="flex items-center justify-between">
                     <div>
-                        <h2 className="text-base font-bold text-gray-900 flex items-center gap-2">
-                            <Briefcase className="h-5 w-5 text-text-secondary" />
+                        <h4 className="text-base font-bold text-gray-900 flex items-center gap-2">
+                            <Briefcase className="h-5 w-5 text-primary" />
                             Secondary Roles
-                        </h2>
-                        <p className="text-xs text-text-secondary mt-0.5">
+                        </h4>
+                        <p className="text-xs text-text-tertiary">
                             Add secondary trades, roles, and specialties to qualify for additional marketplace roles.
                         </p>
                     </div>
@@ -462,9 +477,9 @@ export function JobProfileTab({ userId, initialData }: JobProfileTabProps) {
                             variant="outline"
                             size="sm"
                             onClick={handleAddSecondaryRole}
-                            className="font-semibold text-xs border-dashed border-gray-300 hover:border-primary hover:text-primary cursor-pointer"
+                            className="font-bold border-gray-200 hover:bg-gray-50 text-gray-700"
                         >
-                            <Plus size={14} className="mr-1" />
+                            <Plus className="h-4 w-4 mr-1 text-primary" />
                             Add Secondary Role
                         </Button>
                     )}
@@ -472,8 +487,9 @@ export function JobProfileTab({ userId, initialData }: JobProfileTabProps) {
 
                 {secondaryRoles.map((role, idx) => (
                     <RoleEditorCard
-                        key={role.id || `sec-role-${idx}`}
+                        key={role.id || idx}
                         title={`Secondary Role ${idx + 1}`}
+                        badgeText="Secondary"
                         role={role}
                         trades={trades}
                         rolesForTrade={rolesForTrade}
@@ -499,78 +515,84 @@ export function JobProfileTab({ userId, initialData }: JobProfileTabProps) {
                 )}
             </div>
 
-            {/* Certifications Card */}
-            <Card className="border border-card-border shadow-sm">
-                <CardHeader>
-                    <CardTitle className="text-lg font-bold text-gray-900 flex items-center gap-2">
+            {/* ════ 5-SECTION CREDENTIAL TAXONOMY ════ */}
+            <div className="space-y-6 pt-2">
+                <div>
+                    <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
                         <Award className="h-5 w-5 text-primary" />
-                        Certifications & Licenses
-                    </CardTitle>
-                    <CardDescription>
-                        List your professional credentials (e.g. OSHA 30, Master Electrician, Forklift Certified).
-                    </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                    <div className="flex flex-col sm:flex-row gap-2.5 items-end">
-                        <div className="flex-1 space-y-1.5 w-full">
-                            <Label className="text-xs font-bold text-gray-700">Certification Name</Label>
-                            <Input
-                                value={certName}
-                                onChange={(e) => setCertName(e.target.value)}
-                                placeholder="e.g. OSHA 10, EPA 608 Universal, Journeyman License"
-                                onKeyDown={(e) => {
-                                    if (e.key === "Enter") {
-                                        e.preventDefault();
-                                        handleAddCert();
-                                    }
-                                }}
-                            />
-                        </div>
-                        <Button
-                            type="button"
-                            onClick={handleAddCert}
-                            disabled={!canAddCert}
-                            className={`font-bold h-10 shrink-0 w-full sm:w-auto px-5 transition-all duration-200 ${
-                                canAddCert
-                                    ? "bg-primary text-white hover:bg-primary/90 shadow-sm cursor-pointer"
-                                    : "bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed hover:bg-gray-100"
-                            }`}
-                        >
-                            <Plus className="h-4 w-4 mr-1" />
-                            Add
-                        </Button>
-                    </div>
+                        Credentials & Experience
+                    </h3>
+                    <p className="text-xs text-text-tertiary mt-0.5">
+                        Manage your state licenses, trade certifications, safety training, machine experience, and employer designations.
+                    </p>
+                </div>
 
-                    {/* Certification Badges */}
-                    <div className="pt-2 border-t border-gray-100">
-                        <p className="text-xs font-semibold text-gray-600 mb-2">Selected Certifications:</p>
-                        <div className="flex flex-wrap gap-2">
-                            {certifications.map((cert) => (
-                                <Badge
-                                    key={cert.name}
-                                    variant="secondary"
-                                    className="px-3 py-1.5 text-xs font-semibold bg-amber-50 text-amber-900 border border-amber-200 flex items-center gap-2 rounded-lg shadow-sm"
-                                >
-                                    <span>{cert.name}</span>
-                                    <button
-                                        type="button"
-                                        onClick={() => handleRemoveCert(cert.name)}
-                                        className="text-amber-500 hover:text-red-600 transition-colors ml-0.5 cursor-pointer"
-                                        aria-label={`Remove ${cert.name}`}
-                                    >
-                                        <X size={13} />
-                                    </button>
-                                </Badge>
-                            ))}
-                            {certifications.length === 0 && (
-                                <p className="text-xs text-text-tertiary italic">
-                                    No certifications added yet. Enter a certification above and click "Add".
-                                </p>
-                            )}
-                        </div>
-                    </div>
-                </CardContent>
-            </Card>
+                {/* Section 1: State & Municipal Licenses */}
+                <CredentialSection
+                    title="State & Municipal Licenses"
+                    description="Formal state, city, or county trade licenses (e.g. Journeyman, Master, Abatement)."
+                    icon={Landmark}
+                    credentialType="license"
+                    systemOptions={systemCerts}
+                    selectedItems={licenses}
+                    onAddItem={handleAddCredential}
+                    onUpdateItem={(idx, item) => handleUpdateCredential("license", idx, item)}
+                    onRemoveItem={(idx) => handleRemoveCredential("license", idx)}
+                />
+
+                {/* Section 2: Trade Certifications */}
+                <CredentialSection
+                    title="Trade Certifications"
+                    description="Industry-recognized certifications awarded by accredited national or trade bodies."
+                    icon={ScrollText}
+                    credentialType="trade_cert"
+                    systemOptions={systemCerts}
+                    selectedItems={tradeCerts}
+                    onAddItem={handleAddCredential}
+                    onUpdateItem={(idx, item) => handleUpdateCredential("trade_cert", idx, item)}
+                    onRemoveItem={(idx) => handleRemoveCredential("trade_cert", idx)}
+                />
+
+                {/* Section 3: Training Certificates */}
+                <CredentialSection
+                    title="Training Certificates"
+                    description="Safety and operational training completion cards (e.g. OSHA 10/30, First Aid, Flagger)."
+                    icon={GraduationCap}
+                    credentialType="training_cert"
+                    systemOptions={systemCerts}
+                    selectedItems={trainingCerts}
+                    onAddItem={handleAddCredential}
+                    onUpdateItem={(idx, item) => handleUpdateCredential("training_cert", idx, item)}
+                    onRemoveItem={(idx) => handleRemoveCredential("training_cert", idx)}
+                />
+
+                {/* Section 4: Equipment Experience */}
+                <CredentialSection
+                    title="Equipment Experience"
+                    description="Operating seat time and experience across heavy machinery and lifts."
+                    icon={Tractor}
+                    credentialType="equipment"
+                    systemOptions={systemCerts}
+                    selectedItems={equipmentItems}
+                    onAddItem={handleAddCredential}
+                    onUpdateItem={(idx, item) => handleUpdateCredential("equipment", idx, item)}
+                    onRemoveItem={(idx) => handleRemoveCredential("equipment", idx)}
+                />
+
+                {/* Section 5: Employer Designations */}
+                <CredentialSection
+                    title="Employer Designations"
+                    description="Specific safety authority designations appointed by an employer on active jobsites."
+                    icon={ShieldAlert}
+                    credentialType="designation"
+                    disclaimer="These designations are experience indicators and not portable credentials. Borrowing contractors must designate independently."
+                    systemOptions={systemCerts}
+                    selectedItems={designationItems}
+                    onAddItem={handleAddCredential}
+                    onUpdateItem={(idx, item) => handleUpdateCredential("designation", idx, item)}
+                    onRemoveItem={(idx) => handleRemoveCredential("designation", idx)}
+                />
+            </div>
         </form>
     );
 }
