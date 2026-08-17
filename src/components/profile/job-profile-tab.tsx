@@ -364,11 +364,6 @@ export function JobProfileTab({ userId, initialData }: JobProfileTabProps) {
                 ...certifications,
                 { name: matchedSystem.name, system_certification_id: matchedSystem.id, custom_name: null },
             ]);
-        } else {
-            setCertifications([
-                ...certifications,
-                { name: nameToAdd, system_certification_id: null, custom_name: nameToAdd },
-            ]);
         }
         setCertSearch("");
         setShowCertDropdown(false);
