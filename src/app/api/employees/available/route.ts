@@ -190,7 +190,7 @@ export async function GET(request: NextRequest) {
             custom_name,
             expiration_date,
             document_url,
-            system_certifications(name)
+            system_certifications(name, credential_type)
         `)
         .in('worker_id', listedWorkerIds);
 
@@ -205,6 +205,7 @@ export async function GET(request: NextRequest) {
         list.push({
             id: c.id,
             name: c.system_certifications?.name || c.custom_name,
+            credential_type: c.system_certifications?.credential_type || 'training_cert',
             expiration_date: c.expiration_date,
             document_url: c.document_url,
             system_certification_id: c.system_certification_id,
@@ -258,12 +259,15 @@ export async function GET(request: NextRequest) {
         });
     }
 
-    // Filter by certification
+    // Filter by certification (supports multiple comma-separated IDs)
     if (certificationId) {
-        filteredWorkers = filteredWorkers.filter((w: any) => {
-            const certs = certsByWorker.get(w.user_id) || [];
-            return certs.some((c: any) => c.system_certification_id === certificationId);
-        });
+        const certIdsArray = certificationId.split(",").filter(Boolean);
+        if (certIdsArray.length > 0) {
+            filteredWorkers = filteredWorkers.filter((w: any) => {
+                const certs = certsByWorker.get(w.user_id) || [];
+                return certIdsArray.some((id: string) => certs.some((c: any) => c.system_certification_id === id));
+            });
+        }
     }
 
     // Filter by min shift length

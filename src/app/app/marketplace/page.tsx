@@ -161,6 +161,75 @@ function SecondaryRolesList({ roles, maxVisible = 3 }: { roles: WorkerRole[], ma
     );
 }
 
+function VerifiedCredentialsRow({ certs, maxVisible = 3 }: { certs: any[], maxVisible?: number }) {
+    if (!certs || certs.length === 0) return null;
+
+    const visibleCerts = certs.slice(0, maxVisible);
+    const hiddenCerts = certs.slice(maxVisible);
+
+    const getIcon = (type?: string) => {
+        switch (type) {
+            case "license": return "🏛️";
+            case "trade_cert": return "📜";
+            case "training_cert": return "🎓";
+            case "equipment": return "🚜";
+            case "designation": return "🔰";
+            default: return "🛡️";
+        }
+    };
+
+    return (
+        <TooltipProvider>
+            <div className="flex flex-wrap gap-1.5 items-center">
+                {visibleCerts.map((c, idx) => {
+                    const isDesignation = c.credential_type === "designation";
+                    return (
+                        <span
+                            key={idx}
+                            className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
+                                isDesignation
+                                    ? "bg-amber-50 text-amber-900 border-amber-200"
+                                    : "bg-blue-50/70 text-blue-900 border-blue-200/70"
+                            }`}
+                        >
+                            <span>{getIcon(c.credential_type)}</span>
+                            <span className="truncate max-w-[130px]">{c.name}</span>
+                            {isDesignation && (
+                                <Tooltip delayDuration={200}>
+                                    <TooltipTrigger asChild>
+                                        <span className="cursor-help text-amber-600 font-bold ml-0.5">⚠️</span>
+                                    </TooltipTrigger>
+                                    <TooltipContent className="bg-slate-900 text-white text-[11px] p-2 rounded-md max-w-[200px] leading-tight">
+                                        Experience indicator only — not a portable certification. Re-designation by employer required.
+                                    </TooltipContent>
+                                </Tooltip>
+                            )}
+                        </span>
+                    );
+                })}
+                {hiddenCerts.length > 0 && (
+                    <Tooltip delayDuration={200}>
+                        <TooltipTrigger asChild>
+                            <span className="bg-primary/5 text-primary border border-primary/20 text-[9.5px] font-bold px-1.5 py-0.5 rounded-full cursor-help whitespace-nowrap">
+                                +{hiddenCerts.length} More
+                            </span>
+                        </TooltipTrigger>
+                        <TooltipContent className="bg-slate-900 text-white p-2.5 text-xs space-y-1.5 rounded-lg shadow-xl max-w-[250px]" side="bottom">
+                            {hiddenCerts.map((hc, idx) => (
+                                <div key={idx} className="flex items-center gap-1.5 border-b border-slate-700 pb-1 last:border-0 last:pb-0 text-slate-200 text-[11px]">
+                                    <span>{getIcon(hc.credential_type)}</span>
+                                    <span>{hc.name}</span>
+                                    {hc.credential_type === "designation" && <span className="text-amber-400 font-bold">⚠️</span>}
+                                </div>
+                            ))}
+                        </TooltipContent>
+                    </Tooltip>
+                )}
+            </div>
+        </TooltipProvider>
+    );
+}
+
 // ─── Main Component ───────────────────────────────────────────────────────────
 export default function MarketplacePage() {
     const { toast } = useToast();
@@ -188,6 +257,7 @@ export default function MarketplacePage() {
     const [selectedRoleIds, setSelectedRoleIds] = useState<string[]>([]);
     const [selectedSpecialtyId, setSelectedSpecialtyId] = useState("All");
     const [selectedCertId, setSelectedCertId] = useState("All");
+    const [selectedCertIds, setSelectedCertIds] = useState<string[]>([]);
     const [longTermOnly, setLongTermOnly] = useState(false);
     const [shiftHours, setShiftHours] = useState(8);
     const [startTimes, setStartTimes] = useState<string[]>(["Any"]);
@@ -225,7 +295,8 @@ export default function MarketplacePage() {
     if (selectedTradeId !== "All") draftParams.set("trade_id", selectedTradeId);
     if (selectedRoleIds.length > 0) draftParams.set("role_id", selectedRoleIds.join(","));
     if (selectedSpecialtyId !== "All") draftParams.set("specialty_id", selectedSpecialtyId);
-    if (selectedCertId !== "All") draftParams.set("certification_id", selectedCertId);
+    if (selectedCertIds.length > 0) draftParams.set("certification_id", selectedCertIds.join(","));
+    else if (selectedCertId !== "All") draftParams.set("certification_id", selectedCertId);
     if (longTermOnly) draftParams.set("long_term_only", "true");
     if (selectedProjectId !== "All") draftParams.set("projectId", selectedProjectId);
     if (shiftHours < 8) draftParams.set("shift_hours", shiftHours.toString());
@@ -779,20 +850,218 @@ export default function MarketplacePage() {
                                 </div>
                             )}
 
-                            {/* Certifications */}
-                            <div className="space-y-1.5 mt-4">
-                                <Label className="text-[11px] font-bold text-text-secondary tracking-wide">Certifications</Label>
-                                <Select value={selectedCertId} onValueChange={setSelectedCertId}>
-                                    <SelectTrigger className="h-10 bg-white border-0 shadow-sm text-text-secondary rounded-lg w-full">
-                                        <SelectValue placeholder="Any" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="All">Any</SelectItem>
-                                        {allCerts.map((c: any) => (
-                                            <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
+                            {/* ════ 5-SECTION CREDENTIAL TAXONOMY FILTERS ════ */}
+                            <div className="space-y-2 mt-4">
+                                <div className="flex items-center justify-between">
+                                    <Label className="text-[11px] font-bold text-text-secondary tracking-wide">Credentials & Certifications</Label>
+                                    {selectedCertIds.length > 0 && (
+                                        <button
+                                            onClick={() => setSelectedCertIds([])}
+                                            className="text-[10px] font-bold text-primary hover:underline"
+                                        >
+                                            Reset ({selectedCertIds.length})
+                                        </button>
+                                    )}
+                                </div>
+                                <Accordion type="multiple" className="w-full space-y-2">
+                                    {/* 1. State & Municipal Licenses */}
+                                    <AccordionItem value="licenses" className="border-0 bg-white shadow-xs rounded-lg overflow-hidden">
+                                        <AccordionTrigger className="hover:no-underline px-3.5 py-2.5">
+                                            <div className="flex items-center justify-between w-full pr-2">
+                                                <span className="text-[11px] font-bold text-gray-800 flex items-center gap-1.5">
+                                                    🏛️ State & Municipal Licenses
+                                                </span>
+                                                {selectedCertIds.filter(id => allCerts.find((c: any) => c.id === id && c.credential_type === "license")).length > 0 && (
+                                                    <span className="bg-primary/10 text-primary text-[10px] font-bold px-2 py-0.5 rounded-full">
+                                                        {selectedCertIds.filter(id => allCerts.find((c: any) => c.id === id && c.credential_type === "license")).length}
+                                                    </span>
+                                                )}
+                                            </div>
+                                        </AccordionTrigger>
+                                        <AccordionContent className="px-3.5 pb-3">
+                                            <div className="space-y-2 pt-1 max-h-[160px] overflow-y-auto">
+                                                {allCerts.filter((c: any) => c.credential_type === "license").length === 0 ? (
+                                                    <p className="text-[11px] text-text-tertiary">No state licenses in catalog</p>
+                                                ) : (
+                                                    allCerts.filter((c: any) => c.credential_type === "license").map((c: any) => (
+                                                        <div key={c.id} className="flex items-center space-x-2.5">
+                                                            <Checkbox
+                                                                id={`cert-${c.id}`}
+                                                                checked={selectedCertIds.includes(c.id)}
+                                                                onCheckedChange={(checked) => {
+                                                                    if (checked) setSelectedCertIds([...selectedCertIds, c.id]);
+                                                                    else setSelectedCertIds(selectedCertIds.filter(id => id !== c.id));
+                                                                }}
+                                                            />
+                                                            <label htmlFor={`cert-${c.id}`} className="text-xs font-medium text-text-secondary cursor-pointer leading-tight">
+                                                                {c.name}
+                                                            </label>
+                                                        </div>
+                                                    ))
+                                                )}
+                                            </div>
+                                        </AccordionContent>
+                                    </AccordionItem>
+
+                                    {/* 2. Trade Certifications */}
+                                    <AccordionItem value="trade_certs" className="border-0 bg-white shadow-xs rounded-lg overflow-hidden">
+                                        <AccordionTrigger className="hover:no-underline px-3.5 py-2.5">
+                                            <div className="flex items-center justify-between w-full pr-2">
+                                                <span className="text-[11px] font-bold text-gray-800 flex items-center gap-1.5">
+                                                    📜 Trade Certifications
+                                                </span>
+                                                {selectedCertIds.filter(id => allCerts.find((c: any) => c.id === id && c.credential_type === "trade_cert")).length > 0 && (
+                                                    <span className="bg-primary/10 text-primary text-[10px] font-bold px-2 py-0.5 rounded-full">
+                                                        {selectedCertIds.filter(id => allCerts.find((c: any) => c.id === id && c.credential_type === "trade_cert")).length}
+                                                    </span>
+                                                )}
+                                            </div>
+                                        </AccordionTrigger>
+                                        <AccordionContent className="px-3.5 pb-3">
+                                            <div className="space-y-2 pt-1 max-h-[160px] overflow-y-auto">
+                                                {allCerts.filter((c: any) => c.credential_type === "trade_cert").length === 0 ? (
+                                                    <p className="text-[11px] text-text-tertiary">No trade certs in catalog</p>
+                                                ) : (
+                                                    allCerts.filter((c: any) => c.credential_type === "trade_cert").map((c: any) => (
+                                                        <div key={c.id} className="flex items-center space-x-2.5">
+                                                            <Checkbox
+                                                                id={`cert-${c.id}`}
+                                                                checked={selectedCertIds.includes(c.id)}
+                                                                onCheckedChange={(checked) => {
+                                                                    if (checked) setSelectedCertIds([...selectedCertIds, c.id]);
+                                                                    else setSelectedCertIds(selectedCertIds.filter(id => id !== c.id));
+                                                                }}
+                                                            />
+                                                            <label htmlFor={`cert-${c.id}`} className="text-xs font-medium text-text-secondary cursor-pointer leading-tight">
+                                                                {c.name}
+                                                            </label>
+                                                        </div>
+                                                    ))
+                                                )}
+                                            </div>
+                                        </AccordionContent>
+                                    </AccordionItem>
+
+                                    {/* 3. Training Certificates */}
+                                    <AccordionItem value="training_certs" className="border-0 bg-white shadow-xs rounded-lg overflow-hidden">
+                                        <AccordionTrigger className="hover:no-underline px-3.5 py-2.5">
+                                            <div className="flex items-center justify-between w-full pr-2">
+                                                <span className="text-[11px] font-bold text-gray-800 flex items-center gap-1.5">
+                                                    🎓 Training Certificates
+                                                </span>
+                                                {selectedCertIds.filter(id => allCerts.find((c: any) => c.id === id && (c.credential_type === "training_cert" || !c.credential_type))).length > 0 && (
+                                                    <span className="bg-primary/10 text-primary text-[10px] font-bold px-2 py-0.5 rounded-full">
+                                                        {selectedCertIds.filter(id => allCerts.find((c: any) => c.id === id && (c.credential_type === "training_cert" || !c.credential_type))).length}
+                                                    </span>
+                                                )}
+                                            </div>
+                                        </AccordionTrigger>
+                                        <AccordionContent className="px-3.5 pb-3">
+                                            <div className="space-y-2 pt-1 max-h-[160px] overflow-y-auto">
+                                                {allCerts.filter((c: any) => c.credential_type === "training_cert" || !c.credential_type).length === 0 ? (
+                                                    <p className="text-[11px] text-text-tertiary">No training certs in catalog</p>
+                                                ) : (
+                                                    allCerts.filter((c: any) => c.credential_type === "training_cert" || !c.credential_type).map((c: any) => (
+                                                        <div key={c.id} className="flex items-center space-x-2.5">
+                                                            <Checkbox
+                                                                id={`cert-${c.id}`}
+                                                                checked={selectedCertIds.includes(c.id)}
+                                                                onCheckedChange={(checked) => {
+                                                                    if (checked) setSelectedCertIds([...selectedCertIds, c.id]);
+                                                                    else setSelectedCertIds(selectedCertIds.filter(id => id !== c.id));
+                                                                }}
+                                                            />
+                                                            <label htmlFor={`cert-${c.id}`} className="text-xs font-medium text-text-secondary cursor-pointer leading-tight">
+                                                                {c.name}
+                                                            </label>
+                                                        </div>
+                                                    ))
+                                                )}
+                                            </div>
+                                        </AccordionContent>
+                                    </AccordionItem>
+
+                                    {/* 4. Equipment Experience */}
+                                    <AccordionItem value="equipment" className="border-0 bg-white shadow-xs rounded-lg overflow-hidden">
+                                        <AccordionTrigger className="hover:no-underline px-3.5 py-2.5">
+                                            <div className="flex items-center justify-between w-full pr-2">
+                                                <span className="text-[11px] font-bold text-gray-800 flex items-center gap-1.5">
+                                                    🚜 Equipment Experience
+                                                </span>
+                                                {selectedCertIds.filter(id => allCerts.find((c: any) => c.id === id && c.credential_type === "equipment")).length > 0 && (
+                                                    <span className="bg-primary/10 text-primary text-[10px] font-bold px-2 py-0.5 rounded-full">
+                                                        {selectedCertIds.filter(id => allCerts.find((c: any) => c.id === id && c.credential_type === "equipment")).length}
+                                                    </span>
+                                                )}
+                                            </div>
+                                        </AccordionTrigger>
+                                        <AccordionContent className="px-3.5 pb-3">
+                                            <div className="space-y-2 pt-1 max-h-[160px] overflow-y-auto">
+                                                {allCerts.filter((c: any) => c.credential_type === "equipment").length === 0 ? (
+                                                    <p className="text-[11px] text-text-tertiary">No equipment in catalog</p>
+                                                ) : (
+                                                    allCerts.filter((c: any) => c.credential_type === "equipment").map((c: any) => (
+                                                        <div key={c.id} className="flex items-center space-x-2.5">
+                                                            <Checkbox
+                                                                id={`cert-${c.id}`}
+                                                                checked={selectedCertIds.includes(c.id)}
+                                                                onCheckedChange={(checked) => {
+                                                                    if (checked) setSelectedCertIds([...selectedCertIds, c.id]);
+                                                                    else setSelectedCertIds(selectedCertIds.filter(id => id !== c.id));
+                                                                }}
+                                                            />
+                                                            <label htmlFor={`cert-${c.id}`} className="text-xs font-medium text-text-secondary cursor-pointer leading-tight">
+                                                                {c.name}
+                                                            </label>
+                                                        </div>
+                                                    ))
+                                                )}
+                                            </div>
+                                        </AccordionContent>
+                                    </AccordionItem>
+
+                                    {/* 5. Employer Designations */}
+                                    <AccordionItem value="designations" className="border-0 bg-white shadow-xs rounded-lg overflow-hidden">
+                                        <AccordionTrigger className="hover:no-underline px-3.5 py-2.5">
+                                            <div className="flex items-center justify-between w-full pr-2">
+                                                <span className="text-[11px] font-bold text-gray-800 flex items-center gap-1.5">
+                                                    🔰 Employer Designations
+                                                </span>
+                                                {selectedCertIds.filter(id => allCerts.find((c: any) => c.id === id && c.credential_type === "designation")).length > 0 && (
+                                                    <span className="bg-primary/10 text-primary text-[10px] font-bold px-2 py-0.5 rounded-full">
+                                                        {selectedCertIds.filter(id => allCerts.find((c: any) => c.id === id && c.credential_type === "designation")).length}
+                                                    </span>
+                                                )}
+                                            </div>
+                                        </AccordionTrigger>
+                                        <AccordionContent className="px-3.5 pb-3">
+                                            <div className="p-2 mb-2 bg-amber-50 border border-amber-200 rounded-md text-[10px] text-amber-800 leading-snug">
+                                                ⚠️ <strong>Note:</strong> Employer designations are experience indicators and must be re-authorized by the borrowing employer.
+                                            </div>
+                                            <div className="space-y-2 pt-1 max-h-[160px] overflow-y-auto">
+                                                {allCerts.filter((c: any) => c.credential_type === "designation").length === 0 ? (
+                                                    <p className="text-[11px] text-text-tertiary">No designations in catalog</p>
+                                                ) : (
+                                                    allCerts.filter((c: any) => c.credential_type === "designation").map((c: any) => (
+                                                        <div key={c.id} className="flex items-center space-x-2.5">
+                                                            <Checkbox
+                                                                id={`cert-${c.id}`}
+                                                                checked={selectedCertIds.includes(c.id)}
+                                                                onCheckedChange={(checked) => {
+                                                                    if (checked) setSelectedCertIds([...selectedCertIds, c.id]);
+                                                                    else setSelectedCertIds(selectedCertIds.filter(id => id !== c.id));
+                                                                }}
+                                                            />
+                                                            <label htmlFor={`cert-${c.id}`} className="text-xs font-medium text-text-secondary cursor-pointer leading-tight">
+                                                                {c.name}
+                                                            </label>
+                                                        </div>
+                                                    ))
+                                                )}
+                                            </div>
+                                        </AccordionContent>
+                                    </AccordionItem>
+                                </Accordion>
                             </div>
 
                             <div className="w-full h-px bg-gray-100 my-4" />
@@ -1346,6 +1615,16 @@ const WorkerCard = forwardRef<HTMLDivElement, {
                 <p className="text-[10px] text-text-secondary font-bold mb-1 tracking-wider">Secondary Roles</p>
                 <SecondaryRolesList roles={worker.secondary_roles} maxVisible={2} />
             </div>
+
+            {/* Verified Credentials (5-Section Taxonomy) */}
+            {worker.certifications && worker.certifications.length > 0 && (
+                <div className="border-t border-gray-100 pt-2 mt-2">
+                    <p className="text-[10px] text-text-secondary font-bold mb-1 tracking-wider flex items-center gap-1">
+                        <span>Verified Credentials</span>
+                    </p>
+                    <VerifiedCredentialsRow certs={worker.certifications} maxVisible={3} />
+                </div>
+            )}
             {/* Metrics row */}
             <div className="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-gray-100 items-start">
                 <div>
@@ -1500,17 +1779,45 @@ function WorkerDrawer({ worker, isFav, isInCart, onClose, onFavorite, onDm, onAd
                         </div>
                     )}
 
-                    {/* Certifications */}
-                    {worker.certifications.length > 0 && (
+                    {/* Verified Credentials (5-Section Taxonomy) */}
+                    {worker.certifications && worker.certifications.length > 0 && (
                         <div className="p-dynamic border-b border-card-border">
-                            <p className="text-xs font-semibold text-text-tertiary tracking-wide mb-3">Certifications</p>
-                            <div className="flex flex-wrap gap-2">
+                            <p className="text-xs font-semibold text-text-tertiary tracking-wide mb-3">Verified Credentials</p>
+                            <div className="space-y-2">
                                 {worker.certifications.map((cert, i) => {
                                     const isExpired = cert.expiration_date && new Date(cert.expiration_date) < new Date();
+                                    const isDesignation = (cert as any).credential_type === "designation";
+                                    const getIcon = (type?: string) => {
+                                        switch (type) {
+                                            case "license": return "🏛️";
+                                            case "trade_cert": return "📜";
+                                            case "training_cert": return "🎓";
+                                            case "equipment": return "🚜";
+                                            case "designation": return "🔰";
+                                            default: return "🛡️";
+                                        }
+                                    };
                                     return (
-                                        <div key={i} className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium ${isExpired ? "border-red-200 bg-red-50 text-red-700" : "border-primary/20 bg-primary/5 text-primary"}`}>
-                                            {isExpired ? <AlertCircle size={11} /> : <Shield size={11} />}
-                                            {cert.name}
+                                        <div key={i} className="flex flex-col gap-1 p-2.5 rounded-lg border border-gray-100 bg-gray-50/60">
+                                            <div className="flex items-center justify-between">
+                                                <div className="flex items-center gap-1.5 text-xs font-bold text-gray-900">
+                                                    <span>{getIcon((cert as any).credential_type)}</span>
+                                                    <span>{cert.name}</span>
+                                                    {isDesignation && <span className="text-amber-500 font-bold">⚠️</span>}
+                                                </div>
+                                                {isExpired ? (
+                                                    <span className="text-[10px] text-red-600 bg-red-50 border border-red-200 px-2 py-0.5 rounded-full font-bold">Expired</span>
+                                                ) : cert.expiration_date ? (
+                                                    <span className="text-[10px] text-text-tertiary">Exp: {new Date(cert.expiration_date).toLocaleDateString()}</span>
+                                                ) : (
+                                                    <span className="text-[10px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full font-bold">Verified</span>
+                                                )}
+                                            </div>
+                                            {isDesignation && (
+                                                <p className="text-[10px] text-amber-700 bg-amber-50/80 p-1.5 rounded border border-amber-200/60 mt-1">
+                                                    ⚠️ <strong>Employer Designation:</strong> Non-portable. Re-authorization by borrowing employer required upon assignment.
+                                                </p>
+                                            )}
                                         </div>
                                     );
                                 })}
