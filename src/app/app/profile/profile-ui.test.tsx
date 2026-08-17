@@ -120,8 +120,8 @@ describe('Profile UI Tabs Functional Tests', () => {
         await screen.findByText('Primary Role');
         expect(screen.getByText('OSHA 10')).toBeDefined();
 
-        // Search for catalog certification
-        const certInput = screen.getByPlaceholderText(/Search or select from catalog/i);
+        // Search for catalog certification under Training Certificates
+        const certInput = screen.getByPlaceholderText(/Search catalog training certificates/i);
         fireEvent.change(certInput, { target: { value: 'OSHA 30' } });
         fireEvent.focus(certInput);
 
