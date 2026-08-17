@@ -76,6 +76,7 @@ export function TradesManagement() {
     const roles = useMemo(() => data?.roles?.filter((r: any) => r.is_active !== false) || [], [data]);
     const specialties = useMemo(() => data?.specialties?.filter((s: any) => s.is_active !== false) || [], [data]);
     const certs = useMemo(() => data?.certifications?.filter((c: any) => c.is_active !== false) || [], [data]);
+    const roleCertLinks = useMemo(() => data?.roleCertLinks || [], [data]);
 
     // Auto-select first trade if none selected
     const activeTrade = useMemo(() => {
@@ -131,8 +132,12 @@ export function TradesManagement() {
 
     const roleCertifications = useMemo(() => {
         if (!activeRole) return [];
-        return certs.filter((c: any) => c.role_id === activeRole.id || (c.trade_id === activeRole.trade_id && !c.role_id));
-    }, [certs, activeRole]);
+        // Match from role_certifications junction table or legacy direct role_id
+        const linkedCertIds = new Set(
+            roleCertLinks.filter((l: any) => l.role_id === activeRole.id).map((l: any) => l.system_certification_id)
+        );
+        return certs.filter((c: any) => linkedCertIds.has(c.id) || c.role_id === activeRole.id);
+    }, [certs, roleCertLinks, activeRole]);
 
     // API helper
     const apiCall = async (action: string, type: string, itemData: any) => {
@@ -753,8 +758,15 @@ export function TradesManagement() {
                                                     <span>{c.name}</span>
                                                     <button
                                                         type="button"
-                                                        onClick={() => apiCall("delete", "certification", { id: c.id })}
-                                                        className="text-amber-500 hover:text-red-600 transition-colors p-0.5 rounded-full"
+                                                        onClick={() => {
+                                                            if (activeRole) {
+                                                                apiCall("unlink_role_certification", "certification", {
+                                                                    role_id: activeRole.id,
+                                                                    system_certification_id: c.id
+                                                                });
+                                                            }
+                                                        }}
+                                                        className="text-amber-500 hover:text-red-600 transition-colors p-0.5 rounded-full cursor-pointer"
                                                         title="Remove certification from this role"
                                                     >
                                                         <X size={12} />

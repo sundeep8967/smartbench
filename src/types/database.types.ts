@@ -1091,6 +1091,42 @@ export type Database = {
           },
         ]
       }
+      role_certifications: {
+        Row: {
+          created_at: string | null
+          id: string
+          role_id: string
+          system_certification_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          role_id: string
+          system_certification_id: string
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          role_id?: string
+          system_certification_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "role_certifications_role_id_fkey"
+            columns: ["role_id"]
+            isOneToOne: false
+            referencedRelation: "roles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "role_certifications_system_certification_id_fkey"
+            columns: ["system_certification_id"]
+            isOneToOne: false
+            referencedRelation: "system_certifications"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       system_certifications: {
         Row: {
           created_at: string | null
