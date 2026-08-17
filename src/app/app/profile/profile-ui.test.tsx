@@ -89,6 +89,24 @@ describe('Profile UI Tabs Functional Tests', () => {
     });
 
     it('JobProfileTab: adds a certification and triggers save action', async () => {
+        // Mock global fetch for /api/catalog
+        global.fetch = vi.fn().mockImplementation((url) => {
+            if (String(url).includes('/api/catalog')) {
+                return Promise.resolve({
+                    json: () => Promise.resolve({
+                        trades: [{ id: '1', name: 'Electrician' }],
+                        roles: [{ id: 'r1', name: 'Journeyman Electrician', trade_id: '1' }],
+                        specialties: [{ id: 's1', trade_id: '1', name: 'Panel Wiring' }],
+                        certifications: [
+                            { id: 'c1', name: 'OSHA 10', credential_type: 'training_cert' },
+                            { id: 'c2', name: 'OSHA 30', credential_type: 'training_cert' },
+                        ],
+                    }),
+                });
+            }
+            return Promise.resolve({ json: () => Promise.resolve({}) });
+        });
+
         render(
             <JobProfileTab
                 initialData={{
@@ -102,12 +120,14 @@ describe('Profile UI Tabs Functional Tests', () => {
         await screen.findByText('Primary Role');
         expect(screen.getByText('OSHA 10')).toBeDefined();
 
-        // Add a new certification
-        const certInput = screen.getByPlaceholderText(/OSHA 10, EPA 608/i);
+        // Search for catalog certification
+        const certInput = screen.getByPlaceholderText(/Search or select from catalog/i);
         fireEvent.change(certInput, { target: { value: 'OSHA 30' } });
+        fireEvent.focus(certInput);
 
-        const addCertButton = screen.getByRole('button', { name: /^Add$/i });
-        fireEvent.click(addCertButton);
+        // Select the certification from dropdown
+        const certOption = await screen.findByRole('button', { name: /OSHA 30/i });
+        fireEvent.mouseDown(certOption);
 
         expect(screen.getByText('OSHA 30')).toBeDefined();
 
@@ -120,7 +140,7 @@ describe('Profile UI Tabs Functional Tests', () => {
                 expect.objectContaining({
                     certifications: expect.arrayContaining([
                         expect.objectContaining({ name: 'OSHA 10' }),
-                        expect.objectContaining({ name: 'OSHA 30' }),
+                        expect.objectContaining({ name: 'OSHA 30', system_certification_id: 'c2' }),
                     ]),
                 })
             );
