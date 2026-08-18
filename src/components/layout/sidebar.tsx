@@ -79,10 +79,10 @@ export function Sidebar() {
     const [menuOpen, setMenuOpen] = useState(false);
     const supabase = createClient();
 
-    // Dark mode — persist in localStorage, toggle class on <html>
+    // Dark mode — persist in localStorage, default is always light
     useEffect(() => {
         const saved = localStorage.getItem("sb-theme");
-        const dark = saved === "dark" || (!saved && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        const dark = saved === "dark"; // only dark if user explicitly chose it
         setIsDark(dark);
         document.documentElement.classList.toggle("dark", dark);
     }, []);
