@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, cloneElement, isValidElement } from "react";
+import { useState, cloneElement, isValidElement } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -32,7 +32,6 @@ interface EditEmployeeDialogProps {
     basePayRate?: number | null;
     laborBurdenRate?: number | null;
     markupRate?: number | null;
-    currentMinShiftLength?: number | null;
     currentRole?: string | null;
     photoUrl?: string | null;
     email?: string | null;
@@ -57,7 +56,6 @@ export function EditEmployeeDialog({
     basePayRate,
     laborBurdenRate,
     markupRate,
-    currentMinShiftLength,
     currentRole,
     userState,
     photoUrl,
@@ -83,7 +81,7 @@ export function EditEmployeeDialog({
     const [markup, setMarkup] = useState(markupRate !== undefined && markupRate !== null ? String(markupRate) : "");
     const [lendingRate, setLendingRate] = useState(currentRate !== undefined && currentRate !== null ? String(currentRate) : "");
     
-    const [minShiftLength, setMinShiftLength] = useState(currentMinShiftLength ? String(currentMinShiftLength) : "8");
+    const [minShiftLength, setMinShiftLength] = useState("8");
     const [selectedRole, setSelectedRole] = useState(currentRole || "worker");
     const { toast } = useToast();
 

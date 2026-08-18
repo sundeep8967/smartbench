@@ -7,15 +7,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import {
-    Select, SelectContent, SelectItem, SelectTrigger, SelectValue
+    Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import {
-    Dialog, DialogContent, DialogTrigger, DialogTitle
+    Dialog, DialogContent, DialogTitle,
 } from "@/components/ui/dialog";
 import {
-    ChevronLeft, Loader2, Camera, Shield, Star, Clock, Briefcase,
-    Trash2, Plus, FileText, X, AlertCircle, CheckCircle2,
-    ZoomIn, ZoomOut, User, CalendarDays
+    ChevronLeft, Loader2, Camera, Shield, Star, Clock,
+    Briefcase, Plus, User, CalendarDays, ZoomIn, ZoomOut,
 } from "lucide-react";
 import WorkerAvailabilityCalendar from "@/app/app/settings/worker-availability-calendar";
 import { useState, useRef, useEffect } from "react";
@@ -25,6 +24,8 @@ import { fetcher } from "@/lib/swr-fetcher";
 import { useToast } from "@/components/ui/use-toast";
 import Cropper from "react-easy-crop";
 import { getCroppedImg } from "@/lib/cropImage";
+import { RoleEditor, type RoleState } from "./role-editor";
+import { CertificationRow, type CertState } from "./certification-row";
 
 // ---- Types ----
 interface TradeItem { id: string; name: string; }
@@ -79,6 +80,8 @@ export default function WorkerProfilePage() {
     const initialSnapshotRef = useRef<string>("");
     const formInitialized = useRef(false);
 
+    const [activeTab, setActiveTab] = useState<"General" | "My Job" | "Marketplace Preferences" | "Availability">("General");
+
     // ---- Form State (synced from employee on load) ----
     const [formData, setFormData] = useState({
         firstName: "", lastName: "",
@@ -93,21 +96,11 @@ export default function WorkerProfilePage() {
     const [overallRating, setOverallRating] = useState("");
 
     // ---- Roles State ----
-    const [primaryRole, setPrimaryRole] = useState<{
-        id?: string; trade_id: string; role_id: string;
-        years_of_experience: number; specialty_ids: string[];
-    } | null>(null);
-    const [secondaryRoles, setSecondaryRoles] = useState<{
-        id?: string; trade_id: string; role_id: string;
-        years_of_experience: number; specialty_ids: string[];
-    }[]>([]);
+    const [primaryRole, setPrimaryRole] = useState<RoleState | null>(null);
+    const [secondaryRoles, setSecondaryRoles] = useState<RoleState[]>([]);
 
     // ---- Certs State ----
-    const [certifications, setCertifications] = useState<{
-        id?: string; system_certification_id: string | null;
-        custom_name: string; expiration_date: string; document_url: string;
-        isNew?: boolean;
-    }[]>([]);
+    const [certifications, setCertifications] = useState<CertState[]>([]);
 
     // Populate form state when employee loads — only on first load
     useEffect(() => {
@@ -425,11 +418,9 @@ export default function WorkerProfilePage() {
         </div>
     );
 
-    const isAdmin = (employee.roles as string[]).some(r =>
-        ["Admin", "Manager", "SuperAdmin"].includes(r)
+    const isAdmin = (employee.roles as string[]).some((r: string) =>
+        ["admin", "manager", "superadmin"].includes(r.toLowerCase())
     );
-
-    const [activeTab, setActiveTab] = useState<"General" | "My Job" | "Marketplace Preferences" | "Availability">("General");
 
     const tabs = [
         { name: "General", icon: User },
@@ -842,10 +833,6 @@ export default function WorkerProfilePage() {
     );
 }
 
-// ──────────────────────────────────────────────
-// Sub-Components
-// ──────────────────────────────────────────────
-
 function MetricCard({ value, label, icon, highlight }: {
     value: string | number; label: string; icon?: React.ReactNode; highlight?: boolean;
 }) {
@@ -853,367 +840,6 @@ function MetricCard({ value, label, icon, highlight }: {
         <div className="flex flex-col items-center justify-center bg-gray-50 rounded-xl p-4 border border-gray-100 text-center">
             <span className={`text-2xl font-bold ${highlight ? "text-green-600" : "text-gray-900"}`}>{value}</span>
             <span className="text-xs text-text-secondary mt-1">{label}</span>
-        </div>
-    );
-}
-
-function RoleEditor({ role, trades, rolesForTrade, specialtiesForRole, onChange, onDelete, showDelete, isPrimaryRole }: {
-    role: { id?: string; trade_id: string; role_id: string; years_of_experience: number; specialty_ids: string[] };
-    trades: TradeItem[];
-    rolesForTrade: (tradeId: string) => RoleItem[];
-    specialtiesForRole: (tradeId: string, roleId: string) => SpecialtyItem[];
-    onChange: (r: any) => void;
-    onDelete?: () => void;
-    showDelete?: boolean;
-    isPrimaryRole?: boolean;
-}) {
-    const availableRoles = rolesForTrade(role.trade_id);
-    const availableSpecialties = specialtiesForRole(role.trade_id, role.role_id);
-
-    return (
-        <div className="space-y-4 p-dynamic">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="space-y-1.5">
-                    <Label className="text-xs text-text-secondary">Trade</Label>
-                    <Select value={role.trade_id || ""}
-                        onValueChange={v => onChange({ ...role, trade_id: v, role_id: "", specialty_ids: [] })}>
-                        <SelectTrigger className="bg-white">
-                            <SelectValue placeholder="Select trade..." />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {trades.map(t => (
-                                <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </div>
-                <div className="space-y-1.5">
-                    <Label className="text-xs text-text-secondary">Role</Label>
-                    <Select value={role.role_id || ""} disabled={!role.trade_id}
-                        onValueChange={v => onChange({ ...role, role_id: v, specialty_ids: [] })}>
-                        <SelectTrigger className="bg-white">
-                            <SelectValue placeholder={role.trade_id ? "Select role..." : "Select trade first"} />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {availableRoles.map(r => (
-                                <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </div>
-                {role.role_id && (
-                    <div className="space-y-1.5">
-                        <Label className="text-xs text-text-secondary">Specialties</Label>
-                        <div className="flex flex-wrap items-center gap-1.5 border border-input rounded-md p-2 min-h-[40px] bg-white">
-                            {/* Selected Specialties pills */}
-                            {role.specialty_ids.map(id => {
-                                const s = availableSpecialties.find(x => x.id === id);
-                                if (!s) return null;
-                                return (
-                                    <span key={s.id} className="inline-flex items-center gap-1 pl-2.5 pr-1.5 py-1 rounded-full text-[11px] font-semibold bg-primary/5 text-primary border border-primary/20">
-                                        {s.name}
-                                        <button 
-                                            type="button" 
-                                            onClick={() => onChange({ ...role, specialty_ids: role.specialty_ids.filter(x => x !== s.id) })} 
-                                            className="hover:bg-primary/20 text-primary hover:text-primary rounded-full h-4 w-4 flex items-center justify-center transition-colors"
-                                        >
-                                            <X size={10} strokeWidth={3} />
-                                        </button>
-                                    </span>
-                                );
-                            })}
-                            
-                            {/* Add Specialty Dropdown — only shown when catalog has options */}
-                            {availableSpecialties.length > 0 && role.specialty_ids.length < availableSpecialties.length && (
-                                <Select value="" onValueChange={v => {
-                                    if (v && !role.specialty_ids.includes(v)) {
-                                        onChange({ ...role, specialty_ids: [...role.specialty_ids, v] });
-                                    }
-                                }}>
-                                    <SelectTrigger className="w-auto h-7 text-xs border border-dashed border-table-border text-text-secondary py-0 px-3 rounded-full hover:border-primary hover:text-primary focus:ring-0 shadow-none transition-colors">
-                                        <div className="flex items-center gap-1">
-                                            <Plus size={12} strokeWidth={2.5} />
-                                            <span>Add Specialty</span>
-                                        </div>
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {availableSpecialties.filter(s => !role.specialty_ids.includes(s.id)).map(s => (
-                                            <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            )}
-
-                            {/* Empty state when no catalog specialties exist for this role */}
-                            {availableSpecialties.length === 0 && role.specialty_ids.length === 0 && (
-                                <span className="text-xs text-text-tertiary italic">No specialties for this role</span>
-                            )}
-                        </div>
-                    </div>
-                )}
-            </div>
-            <div className="flex items-end gap-4">
-                <div className="space-y-1.5 w-40">
-                    <Label className="text-xs text-text-secondary">Years of Experience</Label>
-                    <Input
-                        type="number"
-                        min={0}
-                        max={50}
-                        value={role.years_of_experience === 0 ? "" : role.years_of_experience}
-                        placeholder="0"
-                        onChange={e => {
-                            const raw = e.target.value;
-                            const parsed = raw === "" ? 0 : parseInt(raw, 10);
-                            onChange({ ...role, years_of_experience: isNaN(parsed) ? 0 : parsed });
-                        }}
-                        className="bg-white"
-                    />
-                </div>
-                {showDelete && onDelete && (
-                    <Button variant="ghost" size="sm" onClick={onDelete} className="text-red-400 hover:text-red-600 hover:bg-red-50 mb-0.5 ml-auto">
-                        <Trash2 size={16} className="mr-1" /> Remove
-                    </Button>
-                )}
-            </div>
-        </div>
-    );
-}
-
-function SecondaryRoleRow({ tradeName, roleName, yearsExp, onDelete, onEdit }: {
-    tradeName: string; roleName: string; yearsExp: number;
-    onDelete: () => void; onEdit: () => void;
-}) {
-    return (
-        <div className="flex items-center justify-between bg-gray-50 border border-card-border rounded-lg px-4 py-3">
-            <div className="flex items-center gap-3">
-                <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center">
-                    <Briefcase size={14} className="text-primary" />
-                </div>
-                <div>
-                    <p className="text-sm font-medium text-gray-900">{roleName || "(Select role)"}</p>
-                    <p className="text-xs text-text-secondary">
-                        {tradeName ? `${tradeName}` : ""}
-                        {yearsExp > 0 ? ` · ${yearsExp} YRS EXP` : ""}
-                    </p>
-                </div>
-            </div>
-            <Button variant="ghost" size="sm" onClick={onDelete} className=" hover:text-red-500 hover:bg-red-50 h-8 w-8 p-0">
-                <Trash2 size={14} />
-            </Button>
-        </div>
-    );
-}
-
-function CertificationRow({ cert, systemCerts, workerId, onChange, onDelete, isGlobalDragging }: {
-    cert: { id?: string; system_certification_id: string | null; custom_name: string; expiration_date: string; document_url: string; isNew?: boolean };
-    systemCerts: { id: string; name: string }[];
-    workerId: string;
-    onChange: (c: any) => void;
-    onDelete: () => void;
-    isGlobalDragging?: boolean;
-}) {
-    const isExpired = cert.expiration_date && new Date(cert.expiration_date) < new Date();
-    const [uploading, setUploading] = useState(false);
-    const [isDragging, setIsDragging] = useState(false);
-    const [imageZoom, setImageZoom] = useState(1);
-    const fileRef = useRef<HTMLInputElement>(null);
-
-    const handleDragEnter = (e: React.DragEvent) => { e.preventDefault(); e.stopPropagation(); setIsDragging(true); };
-    const handleDragOver = (e: React.DragEvent) => { e.preventDefault(); e.stopPropagation(); setIsDragging(true); };
-    const handleDragLeave = (e: React.DragEvent) => { e.preventDefault(); e.stopPropagation(); setIsDragging(false); };
-    const handleDrop = (e: React.DragEvent) => {
-        e.preventDefault();
-        e.stopPropagation();
-        setIsDragging(false);
-        const f = e.dataTransfer.files?.[0];
-        if (f) handleFileUpload(f);
-    };
-
-    const handleFileUpload = async (file: File) => {
-        setUploading(true);
-        try {
-            const extension = file.name.split('.').pop() || 'pdf';
-            const baseName = (cert.custom_name || "Certification_Document").replace(/[^a-zA-Z0-9_\- ]/g, "").replace(/\s+/g, "_");
-            const newFileName = `${baseName}.${extension}`;
-
-            const formData = new FormData();
-            formData.append("file", file, newFileName);
-            formData.append("worker_id", workerId);
-            const res = await fetch("/api/upload/certification", {
-                method: "POST",
-                body: formData,
-            });
-            if (!res.ok) throw new Error((await res.json()).error || "Upload failed");
-            const { url } = await res.json();
-            onChange({ ...cert, document_url: url });
-        } catch (e: any) {
-            alert(e.message);
-        } finally {
-            setUploading(false);
-        }
-    };
-    const isExpiringSoon = cert.expiration_date && !isExpired &&
-        new Date(cert.expiration_date) < new Date(Date.now() + 60 * 24 * 60 * 60 * 1000);
-
-    const isGlobalHighlight = isGlobalDragging && !cert.document_url;
-
-    const documentExtension = cert.document_url?.split('.').pop()?.split('?')[0].toLowerCase() || 'pdf';
-    const documentBaseName = cert.custom_name ? cert.custom_name.replace(/[^a-zA-Z0-9_\- ]/g, "").replace(/\s+/g, "_") : "Certification_Document";
-    const documentDisplayName = `${documentBaseName}.${documentExtension}`;
-    
-    const isImage = ["jpg", "jpeg", "png", "gif", "webp"].includes(documentExtension);
-
-    return (
-        <div 
-            className={`grid grid-cols-1 sm:grid-cols-[2fr_1.5fr_2fr_auto] gap-3 items-end p-dynamic rounded-lg relative transition-all duration-200 ${
-                isDragging ? "border border-primary ring-2 ring-blue-400 bg-blue-50/50 scale-[1.01]" : 
-                isGlobalHighlight ? "animate-marching-ants bg-blue-50/20" : 
-                "border border-gray-100 bg-gray-50/50"
-            }`}
-            onDragEnter={cert.document_url ? undefined : handleDragEnter}
-            onDragOver={cert.document_url ? undefined : handleDragOver}
-            onDragLeave={cert.document_url ? undefined : handleDragLeave}
-            onDrop={cert.document_url ? undefined : handleDrop}
-        >
-            {/* Overlay to prevent child pointer events from blocking drop */}
-            {isDragging && <div className="absolute inset-0 z-10 rounded-lg" />}
-            {/* Cert Name */}
-            <div className="space-y-1">
-                {cert.isNew ? (
-                    <div>
-                        <Label className="text-xs text-text-secondary">Certification Name</Label>
-                        <Select
-                            value={cert.system_certification_id || "__custom__"}
-                            onValueChange={v => {
-                                if (v === "__custom__") {
-                                    onChange({ ...cert, system_certification_id: null, custom_name: "" });
-                                } else {
-                                    const sc = systemCerts.find(c => c.id === v);
-                                    onChange({ ...cert, system_certification_id: v, custom_name: sc?.name || "" });
-                                }
-                            }}
-                        >
-                            <SelectTrigger className="bg-white h-9">
-                                <SelectValue placeholder="Select or type..." />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {systemCerts.map(sc => (
-                                    <SelectItem key={sc.id} value={sc.id}>{sc.name}</SelectItem>
-                                ))}
-                                <SelectItem value="__custom__">Custom...</SelectItem>
-                            </SelectContent>
-                        </Select>
-                        {cert.system_certification_id === null && (
-                            <Input
-                                placeholder="Enter certification name"
-                                value={cert.custom_name}
-                                onChange={e => onChange({ ...cert, custom_name: e.target.value })}
-                                className="bg-white mt-1.5 h-9 text-sm"
-                            />
-                        )}
-                    </div>
-                ) : (
-                    <div className="flex items-center gap-2">
-                        {isExpired ? (
-                            <AlertCircle size={14} className="text-red-500 shrink-0" />
-                        ) : isExpiringSoon ? (
-                            <AlertCircle size={14} className="text-amber-500 shrink-0" />
-                        ) : (
-                            <CheckCircle2 size={14} className="text-green-500 shrink-0" />
-                        )}
-                        <span className="text-sm font-medium text-gray-800">{cert.custom_name}</span>
-                    </div>
-                )}
-            </div>
-
-            {/* Expiration */}
-            <div className="space-y-1">
-                <Label className="text-xs text-text-secondary">Expiration Date</Label>
-                <Input type="date"
-                    value={cert.expiration_date}
-                    onChange={e => onChange({ ...cert, expiration_date: e.target.value })}
-                    className={`bg-white h-9 text-sm ${isExpired ? "border-red-300 text-red-600" : ""}`} />
-            </div>
-
-            {/* Document Upload */}
-            <div className="space-y-1">
-                <Label className="text-xs text-text-secondary">Certification Document</Label>
-                {cert.document_url ? (
-                    <div className="flex items-center gap-2 border border-green-200 bg-green-50 rounded-md px-3 py-1.5">
-                        <FileText size={14} className="text-green-600 shrink-0" />
-                        <Dialog>
-                            <DialogTrigger asChild>
-                                <button className="text-xs text-green-700 truncate hover:underline flex-1 text-left">
-                                    {documentDisplayName}
-                                </button>
-                            </DialogTrigger>
-                            <DialogContent className="max-w-6xl h-[90vh] p-0 flex flex-col gap-0 border-none bg-transparent shadow-none" onCloseAutoFocus={() => setImageZoom(1)}>
-                                <DialogTitle className="sr-only">View Document</DialogTitle>
-                                <div className="flex-1 w-full bg-black/90 backdrop-blur-xl rounded-2xl overflow-hidden relative shadow-2xl border border-white/20 flex flex-col">
-                                    {isImage ? (
-                                        <>
-                                            <div className="absolute bottom-6 right-6 z-50 flex items-center gap-1 bg-black/70 border border-white/10 backdrop-blur-md rounded-xl p-1.5 shadow-xl">
-                                                <Button type="button" variant="ghost" size="icon" className="h-10 w-10 hover:bg-white/20 rounded-lg" onClick={() => setImageZoom(z => Math.max(0.5, z - 0.25))}>
-                                                    <ZoomOut size={18} />
-                                                </Button>
-                                                <div className="flex items-center text-sm font-mono text-white/90 px-3 min-w-[70px] justify-center select-none">
-                                                    {Math.round(imageZoom * 100)}%
-                                                </div>
-                                                <Button type="button" variant="ghost" size="icon" className="h-10 w-10 hover:bg-white/20 rounded-lg" onClick={() => setImageZoom(z => Math.min(5, z + 0.25))}>
-                                                    <ZoomIn size={18} />
-                                                </Button>
-                                            </div>
-                                            <div className="flex-1 overflow-auto flex items-center justify-center p-6 relative">
-                                                <div
-                                                    style={{ transform: `scale(${imageZoom})`, transformOrigin: 'center center', transition: 'transform 0.15s cubic-bezier(0.4, 0, 0.2, 1)' }} 
-                                                    className="flex items-center justify-center min-w-full min-h-full"
-                                                >
-                                                    <img 
-                                                        src={cert.document_url} 
-                                                        alt={documentDisplayName}
-                                                        className="max-w-full max-h-full object-contain pointer-events-none drop-shadow-2xl"
-                                                    />
-                                                </div>
-                                            </div>
-                                        </>
-                                    ) : (
-                                        <iframe 
-                                            src={cert.document_url} 
-                                            className="absolute inset-0 w-full h-full border-0 bg-white"
-                                            title={documentDisplayName}
-                                        />
-                                    )}
-                                </div>
-                            </DialogContent>
-                        </Dialog>
-                        <button onClick={() => onChange({ ...cert, document_url: "" })} className="ml-auto shrink-0">
-                            <X size={12} className="text-green-600 hover:text-red-500" />
-                        </button>
-                    </div>
-                ) : (
-                    <div className="flex gap-2 relative">
-                        <input
-                            ref={fileRef}
-                            type="file"
-                            accept="application/pdf,image/*"
-                            className="hidden"
-                            onChange={e => { const f = e.target.files?.[0]; if (f) handleFileUpload(f); }}
-                        />
-                        <Button type="button" variant="outline" size="sm" className={`h-9 flex-1 border-dashed transition-colors ${isDragging ? "border-primary text-primary bg-blue-50/50" : "border-table-border hover:border-primary hover:text-primary "}`} onClick={() => fileRef.current?.click()}
-                            disabled={uploading}
-                        >
-                            {uploading
-                                ? <><Loader2 size={13} className="mr-1.5 animate-spin" />Uploading...</>
-                                : <><FileText size={13} className="mr-1.5" />{isDragging ? "Drop here!" : "Upload PDF (Drag & Drop)"}</>}
-                        </Button>
-                    </div>
-                )}
-            </div>
-
-            {/* Delete */}
-            <Button variant="ghost" size="sm" onClick={onDelete} className=" hover:text-red-500 hover:bg-red-50 h-9 w-9 p-0 shrink-0">
-                <Trash2 size={15} />
-            </Button>
         </div>
     );
 }

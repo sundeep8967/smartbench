@@ -55,7 +55,7 @@ export async function GET(request: NextRequest) {
     for (const c of (rawCerts || [])) {
         const list = certsMap.get(c.worker_id) || [];
         list.push({
-            id: (c.system_certifications as any)?.id || c.worker_id,
+            id: (c.system_certifications as any)?.id ?? c.custom_name ?? 'custom',
             name: (c.system_certifications as any)?.name || c.custom_name || 'Unnamed',
         });
         certsMap.set(c.worker_id, list);

@@ -385,7 +385,6 @@ export default function EmployeesPage() {
                                                     basePayRate={employee.base_pay_rate}
                                                     laborBurdenRate={employee.labor_burden_rate}
                                                     markupRate={employee.markup_rate}
-                                                    currentMinShiftLength={companySettings.minimum_shift_length_hours}
                                                     currentRole={employee.roles && employee.roles.length > 0 ? employee.roles[0] : "worker"}
                                                     photoUrl={employee.photo_url}
                                                     email={employee.email}
@@ -601,7 +600,6 @@ export default function EmployeesPage() {
                                                         basePayRate={employee.base_pay_rate}
                                                         laborBurdenRate={employee.labor_burden_rate}
                                                         markupRate={employee.markup_rate}
-                                                        currentMinShiftLength={companySettings.minimum_shift_length_hours}
                                                         currentRole={employee.roles && employee.roles.length > 0 ? employee.roles[0] : "worker"}
                                                         photoUrl={employee.photo_url}
                                                         email={employee.email}
@@ -792,7 +790,6 @@ export default function EmployeesPage() {
                                                             basePayRate={employee.base_pay_rate}
                                                             laborBurdenRate={employee.labor_burden_rate}
                                                             markupRate={employee.markup_rate}
-                                                            currentMinShiftLength={companySettings.minimum_shift_length_hours}
                                                             currentRole={employee.roles && employee.roles.length > 0 ? employee.roles[0] : "worker"}
                                                             photoUrl={employee.photo_url}
                                                             email={employee.email}
@@ -865,7 +862,6 @@ export default function EmployeesPage() {
                                                                     basePayRate={employee.base_pay_rate}
                                                                     laborBurdenRate={employee.labor_burden_rate}
                                                                     markupRate={employee.markup_rate}
-                                                                    currentMinShiftLength={companySettings.minimum_shift_length_hours}
                                                                     currentRole={employee.roles && employee.roles.length > 0 ? employee.roles[0] : "worker"}
                                                                     photoUrl={employee.photo_url}
                                                                     email={employee.email}
