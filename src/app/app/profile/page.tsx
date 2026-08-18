@@ -82,6 +82,12 @@ export default function ProfilePage() {
 
     useEffect(() => {
         fetchAll();
+
+        const handleVisibility = () => {
+            if (document.visibilityState === "visible") fetchAll();
+        };
+        document.addEventListener("visibilitychange", handleVisibility);
+        return () => document.removeEventListener("visibilitychange", handleVisibility);
     }, []);
 
     // Sync tab from URL on browser navigation
