@@ -9,8 +9,26 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/use-toast";
 import { getWorkerRolesAction, saveWorkerRolesAction } from "@/app/app/settings/actions";
-import { Briefcase, Award, Plus, X, Loader2, Trash2, ChevronDown, Landmark, ScrollText, GraduationCap, Tractor, ShieldAlert } from "lucide-react";
+import { Briefcase, Award, Plus, X, Loader2, Trash2, ChevronDown, Landmark, ScrollText, GraduationCap, Tractor, ShieldAlert, Info } from "lucide-react";
 import { CredentialSection } from "./credential-section";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+
+function InfoTooltip({ text, side = "top" }: { text: string; side?: "top" | "bottom" | "left" | "right" }) {
+    return (
+        <TooltipProvider delayDuration={100}>
+            <Tooltip>
+                <TooltipTrigger asChild>
+                    <span className="inline-flex items-center justify-center h-4 w-4 rounded-full bg-blue-100 text-blue-600 cursor-default shrink-0" aria-label="More info">
+                        <Info size={10} strokeWidth={2.5} />
+                    </span>
+                </TooltipTrigger>
+                <TooltipContent side={side} className="max-w-xs text-xs leading-relaxed bg-gray-900 text-white px-3 py-2 rounded-lg shadow-xl border-0">
+                    {text}
+                </TooltipContent>
+            </Tooltip>
+        </TooltipProvider>
+    );
+}
 
 interface TradeItem {
     id: string;
@@ -64,7 +82,7 @@ interface JobProfileTabProps {
 
 function RoleEditorCard({
     title,
-    badgeText,
+    tooltipText,
     role,
     trades,
     rolesForTrade,
@@ -74,7 +92,7 @@ function RoleEditorCard({
     showDelete,
 }: {
     title: string;
-    badgeText?: string;
+    tooltipText?: string;
     role: WorkerRoleState;
     trades: TradeItem[];
     rolesForTrade: (tradeId: string) => RoleItem[];
@@ -93,11 +111,7 @@ function RoleEditorCard({
                     <div className="flex items-center gap-2">
                         <Briefcase className="h-5 w-5 text-primary" />
                         <CardTitle className="text-base font-bold text-gray-900">{title}</CardTitle>
-                        {badgeText && (
-                            <Badge variant="outline" className="text-[10px] uppercase font-bold tracking-wider bg-primary/10 text-primary border-primary/30">
-                                {badgeText}
-                            </Badge>
-                        )}
+                        {tooltipText && <InfoTooltip text={tooltipText} />}
                     </div>
                     {showDelete && onDelete && (
                         <Button
@@ -451,7 +465,7 @@ export function JobProfileTab({ userId, initialData }: JobProfileTabProps) {
             {/* Primary Role Card */}
             <RoleEditorCard
                 title="Primary Role"
-                badgeText="Primary"
+                tooltipText="Please choose the Role (job title) that best describes your current position. Then, add Specialties to further define your skill set."
                 role={primaryRole}
                 trades={trades}
                 rolesForTrade={rolesForTrade}
@@ -462,14 +476,10 @@ export function JobProfileTab({ userId, initialData }: JobProfileTabProps) {
             {/* Secondary Roles Section */}
             <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                    <div>
-                        <h4 className="text-base font-bold text-gray-900 flex items-center gap-2">
-                            <Briefcase className="h-5 w-5 text-primary" />
-                            Secondary Roles
-                        </h4>
-                        <p className="text-xs text-text-tertiary">
-                            Add secondary trades, roles, and specialties to qualify for additional marketplace roles.
-                        </p>
+                    <div className="flex items-center gap-2">
+                        <Briefcase className="h-5 w-5 text-primary" />
+                        <h4 className="text-base font-bold text-gray-900">Secondary Roles</h4>
+                        <InfoTooltip text="Add Secondary Roles if you have other skills that you would like to be considered for. For example, if your Primary Role is Finish Carpenter, but you would like to be considered for painting work as well, choose a role from the Painting trade and then add Specialties to further define your skill set." />
                     </div>
                     {secondaryRoles.length < 3 && (
                         <Button
@@ -489,7 +499,6 @@ export function JobProfileTab({ userId, initialData }: JobProfileTabProps) {
                     <RoleEditorCard
                         key={role.id || idx}
                         title={`Secondary Role ${idx + 1}`}
-                        badgeText="Secondary"
                         role={role}
                         trades={trades}
                         rolesForTrade={rolesForTrade}
@@ -521,6 +530,7 @@ export function JobProfileTab({ userId, initialData }: JobProfileTabProps) {
                     <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
                         <Award className="h-5 w-5 text-primary" />
                         Credentials & Experience
+                        <InfoTooltip side="right" text="List your professional credentials (e.g. OSHA 30, Master Electrician, Forklift Certified). Each section below uses a master catalog — search for your credential or add a custom one if it's not listed." />
                     </h3>
                     <p className="text-xs text-text-tertiary mt-0.5">
                         Manage your state licenses, trade certifications, safety training, machine experience, and employer designations.
