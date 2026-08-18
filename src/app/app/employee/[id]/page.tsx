@@ -153,9 +153,10 @@ export default function WorkerProfilePage() {
     }, [employee]);
 
     // Capture initial snapshot after first data sync
+    // Use formInitialized.current as guard (more reliable than formData.firstName which can be empty)
     const hasSnapshotted = useRef(false);
     useEffect(() => {
-        if (employee && !hasSnapshotted.current && formData.firstName) {
+        if (employee && !hasSnapshotted.current && formInitialized.current) {
             hasSnapshotted.current = true;
             initialSnapshotRef.current = JSON.stringify({
                 formData, hourlyRate, longTermEligible, shiftsWorked, onTimeRating, overallRating,

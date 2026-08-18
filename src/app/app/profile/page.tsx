@@ -25,6 +25,7 @@ export default function ProfilePage() {
         if (typeof window === "undefined") return false;
         return localStorage.getItem("approval_banner_dismissed") === "true";
     });
+    const [rejectionNote, setRejectionNote] = useState<string | null>(null);
 
     const tabs = [
         { name: "General", icon: UserCircle },
@@ -48,12 +49,13 @@ export default function ProfilePage() {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) { setLoadingPage(false); return; }
 
-        const [userRes, profileRes, prefsRes, memberRes, rolesRes] = await Promise.all([
+        const [userRes, profileRes, prefsRes, memberRes, rolesRes, rejectionRes] = await Promise.all([
             (supabase.from("users") as any).select("id, email, full_name, mobile_number, avatar_url, user_state").eq("id", user.id).maybeSingle(),
             supabase.from("worker_profiles").select("*").eq("user_id", user.id).maybeSingle(),
             supabase.from("user_preferences").select("*").eq("user_id", user.id).maybeSingle(),
             supabase.from("company_members").select("roles, status, company_id").eq("user_id", user.id).eq("status", "Active").maybeSingle(),
             supabase.from("worker_roles").select("id, trade_id, role_id, years_of_experience, role_type").eq("worker_id", user.id),
+            (supabase.from("notifications") as any).select("message, created_at").eq("user_id", user.id).eq("title", "Profile Needs Revision").order("created_at", { ascending: false }).limit(1).maybeSingle(),
         ]);
 
         const currentAvatar = profileRes.data?.photo_url || (userRes.data as any)?.avatar_url || user.user_metadata?.avatar_url || user.user_metadata?.picture || "";
@@ -77,6 +79,7 @@ export default function ProfilePage() {
         setUserData(mergedUser);
         if (profileRes.data) setWorkerProfile(profileRes.data);
         if (prefsRes.data) setUserPrefs(prefsRes.data);
+        if (rejectionRes.data?.message) setRejectionNote(rejectionRes.data.message);
         setLoadingPage(false);
     };
 
@@ -173,6 +176,46 @@ export default function ProfilePage() {
                             <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 shrink-0">
                                 Pending Approval
                             </span>
+                        </div>
+                    ) : userData?.user_state === "Profile_Rejected" ? (
+                        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                            <div className="space-y-1.5 flex-1">
+                                <div className="flex items-center gap-2">
+                                    <span className="h-2.5 w-2.5 rounded-full bg-red-500"></span>
+                                    <h2 className="text-sm font-bold text-gray-900">Profile Returned for Revision</h2>
+                                </div>
+                                <p className="text-xs text-text-secondary">
+                                    Your administrator has reviewed your profile and requested changes. Please update and resubmit.
+                                </p>
+                                {rejectionNote && (
+                                    <div className="mt-2 p-3 bg-red-50 border border-red-100 rounded-lg">
+                                        <p className="text-xs font-semibold text-red-700 mb-0.5">Note from your administrator:</p>
+                                        <p className="text-xs text-red-700 whitespace-pre-wrap">{rejectionNote.replace("Your company administrator has reviewed your profile and requires some changes before approval.\n\nNote from your administrator: ", "")}</p>
+                                    </div>
+                                )}
+                                {!isProfileComplete && missingFields.length > 0 && (
+                                    <p className="text-[11px] text-amber-700 font-medium">
+                                        ⚠️ Required to submit: <span className="font-semibold">{missingFields.join(", ")}</span>
+                                    </p>
+                                )}
+                            </div>
+                            <Button
+                                size="sm"
+                                onClick={handleSubmitOnboarding}
+                                disabled={submittingOnboarding || !isProfileComplete}
+                                className={`font-bold shadow-xs shrink-0 ${
+                                    isProfileComplete
+                                        ? "bg-primary text-white hover:bg-primary/90 cursor-pointer"
+                                        : "bg-gray-200 text-gray-400 cursor-not-allowed hover:bg-gray-200"
+                                }`}
+                            >
+                                {submittingOnboarding ? (
+                                    <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
+                                ) : (
+                                    <Save className="h-4 w-4 mr-1.5" />
+                                )}
+                                Resubmit for Approval
+                            </Button>
                         </div>
                     ) : userData?.user_state === "Profile_Complete" || userData?.user_state === "Listed" ? (
                         !approvalBannerDismissed ? (

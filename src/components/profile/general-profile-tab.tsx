@@ -232,13 +232,17 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
         city !== (initialData.home_city || "") ||
         state !== (initialData.home_state || "") ||
         zipCode !== (initialData.home_zip_code || "") ||
+        lat !== (initialData.lat ?? undefined) ||
+        lng !== (initialData.lng ?? undefined) ||
         JSON.stringify(languages) !== JSON.stringify(initialData.languages || []);
 
+    const lastDispatchedDirty = useRef<boolean | null>(null);
     useEffect(() => {
-        if (typeof window !== "undefined") {
+        if (typeof window !== "undefined" && lastDispatchedDirty.current !== isDirty) {
+            lastDispatchedDirty.current = isDirty;
             window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty } }));
         }
-    }, [isDirty]);
+    });
 
     // Save profile changes
     const handleSubmit = async (e: React.FormEvent) => {

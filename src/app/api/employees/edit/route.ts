@@ -21,6 +21,8 @@ export async function POST(request: NextRequest) {
             labor_burden_rate,
             markup_rate,
             approve, // boolean flag to approve worker profile and onboarding
+            reject, // boolean flag to reject and send worker back to edit their profile
+            rejectNote, // optional note from admin explaining what needs to change
             // Profile page fields
             long_term_eligible,
             home_zip_code,
@@ -200,6 +202,32 @@ export async function POST(request: NextRequest) {
                 user_id: workerId,
                 title: "Profile Approved & Verified",
                 message: "Your company administrator has approved your onboarding profile and configured your marketplace lending rates.",
+                type: "team_member_joined",
+                action_url: "/app/profile",
+                read: false,
+                created_at: new Date().toISOString()
+            });
+        }
+
+        // If reject flag is true, send worker back to Pending_Profile state so they can revise
+        if (reject) {
+            await (adminSupabase.from('users') as any)
+                .update({
+                    user_state: 'Profile_Rejected',
+                    updated_at: new Date().toISOString()
+                })
+                .eq('id', workerId);
+
+            // Notify the worker that their profile needs revision (include admin's note if provided)
+            const baseMessage = "Your company administrator has reviewed your profile and requires some changes before approval.";
+            const fullMessage = rejectNote
+                ? `${baseMessage}\n\nNote from your administrator: ${rejectNote}`
+                : `${baseMessage} Please review your profile and resubmit.`;
+
+            await (adminSupabase.from('notifications') as any).insert({
+                user_id: workerId,
+                title: "Profile Needs Revision",
+                message: fullMessage,
                 type: "team_member_joined",
                 action_url: "/app/profile",
                 read: false,
