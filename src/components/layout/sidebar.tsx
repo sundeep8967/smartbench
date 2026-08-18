@@ -318,9 +318,8 @@ export function Sidebar() {
                                                 alt={user?.user_metadata?.full_name || "User"}
                                                 className="h-full w-full object-cover"
                                                 referrerPolicy="no-referrer"
-                                                crossOrigin="anonymous"
                                                 onError={(e) => {
-                                                    // On broken external URL, fallback to generated initials avatar
+                                                    // On broken external URL, fallback to initials avatar
                                                     const name = user?.user_metadata?.full_name || user?.email || 'User';
                                                     (e.target as HTMLImageElement).src = `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=2563eb&color=fff&bold=true`;
                                                 }}
