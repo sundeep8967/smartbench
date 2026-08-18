@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Loader2, UserCircle, Briefcase, Navigation, Bell, Save } from "lucide-react";
+import { Loader2, UserCircle, Briefcase, Navigation, Bell, X, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GeneralProfileTab } from "@/components/profile/general-profile-tab";
 import { JobProfileTab } from "@/components/profile/job-profile-tab";
@@ -21,6 +21,10 @@ export default function ProfilePage() {
     const [workerProfile, setWorkerProfile] = useState<any>(null);
     const [userPrefs, setUserPrefs] = useState<any>(null);
     const [loadingPage, setLoadingPage] = useState(true);
+    const [approvalBannerDismissed, setApprovalBannerDismissed] = useState(() => {
+        if (typeof window === "undefined") return false;
+        return localStorage.getItem("approval_banner_dismissed") === "true";
+    });
 
     const tabs = [
         { name: "General", icon: UserCircle },
@@ -147,7 +151,7 @@ export default function ProfilePage() {
     return (
         <div className="w-full space-y-6 pt-2 max-w-4xl mx-auto pb-16">
             {/* Worker Onboarding Status & Submission Banner */}
-            {!userData?.isManagerOrAdmin && (
+            {!userData?.isManagerOrAdmin && !(approvalBannerDismissed && (userData?.user_state === "Profile_Complete" || userData?.user_state === "Listed")) && (
                 <div className="rounded-xl border p-4 bg-white shadow-xs">
                     {userData?.user_state === "Pending_Review" ? (
                         <div className="flex items-start justify-between gap-4">
@@ -165,20 +169,24 @@ export default function ProfilePage() {
                             </span>
                         </div>
                     ) : userData?.user_state === "Profile_Complete" || userData?.user_state === "Listed" ? (
-                        <div className="flex items-center justify-between gap-4">
-                            <div className="space-y-0.5">
+                        !approvalBannerDismissed ? (
+                            <div className="flex items-center justify-between gap-4">
                                 <div className="flex items-center gap-2">
                                     <span className="h-2.5 w-2.5 rounded-full bg-emerald-500"></span>
-                                    <h2 className="text-sm font-bold text-gray-900">Profile Verified &amp; Approved</h2>
+                                    <h2 className="text-sm font-bold text-gray-900">Profile Approved</h2>
                                 </div>
-                                <p className="text-xs text-text-secondary">
-                                    Your onboarding is approved. Your company administrator has verified your skills and lending rates.
-                                </p>
+                                <button
+                                    onClick={() => {
+                                        localStorage.setItem("approval_banner_dismissed", "true");
+                                        setApprovalBannerDismissed(true);
+                                    }}
+                                    className="ml-auto text-gray-400 hover:text-gray-600 transition-colors shrink-0"
+                                    aria-label="Dismiss"
+                                >
+                                    <X size={16} />
+                                </button>
                             </div>
-                            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 shrink-0">
-                                Approved
-                            </span>
-                        </div>
+                        ) : null
                     ) : (
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                             <div className="space-y-1">
