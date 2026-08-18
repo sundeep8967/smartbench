@@ -299,16 +299,6 @@ export default function ProfilePage() {
                             tools_equipment: workerProfile?.tools_equipment || "",
                         }}
                     />
-                    {userData?.isManagerOrAdmin ? (
-                        <WorkerAvailabilityCalendar />
-                    ) : (
-                        <div className="p-5 bg-gray-50 border border-card-border rounded-xl text-xs text-text-secondary leading-relaxed flex items-center justify-between">
-                            <div>
-                                <span className="font-bold text-gray-900 block mb-0.5">Marketplace Availability & Schedule</span>
-                                Availability calendar and marketplace deployment schedules are managed by your company manager/admin during the worker listing process.
-                            </div>
-                        </div>
-                    )}
                 </div>
             )}
 
