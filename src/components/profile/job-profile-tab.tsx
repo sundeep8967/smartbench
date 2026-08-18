@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/use-toast";
 import { getWorkerRolesAction, saveWorkerRolesAction } from "@/app/app/settings/actions";
-import { Briefcase, Award, Plus, X, Loader2, Trash2, ChevronDown, Landmark, ScrollText, GraduationCap, Tractor, ShieldAlert, Info } from "lucide-react";
+import { Briefcase, Award, Plus, X, Loader2, Trash2, ChevronDown, Landmark, ScrollText, GraduationCap, Tractor, ShieldAlert, Info, Save } from "lucide-react";
 import { CredentialSection } from "./credential-section";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
