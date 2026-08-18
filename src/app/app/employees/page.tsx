@@ -50,7 +50,7 @@ interface EmployeeMember {
     user_state: string;
     roles: string[];
     status: string;
-    deployment_status: "Hired" | "Available" | "Listed" | "Invite Sent";
+    deployment_status: "Hired" | "Available" | "Listed" | "Invite Sent" | "Pending Approval" | "Profile Incomplete";
     trade: string | null;
     skills: string[];
     certifications?: any[];
@@ -574,7 +574,7 @@ export default function EmployeesPage() {
                                                 View Profile
                                             </Button>
 
-                                            {employee.deployment_status === "Available" && (
+                                            {(employee.deployment_status === "Available" || employee.deployment_status === "Pending Approval") && (
                                                 (employee.user_state === "Profile_Complete" || employee.user_state === "Listed") ? (
                                                     <ListEmployeeDialog
                                                         employeeId={employee.user_id}
@@ -751,13 +751,16 @@ export default function EmployeesPage() {
                                             )}
                                         </td>
                                         <td className="px-dynamic py-3 text-center">
-                                            <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold ${employee.deployment_status === "Hired"
-                                                ? "bg-green-50 text-green-600 border border-green-100"
-                                                : employee.deployment_status === "Listed"
-                                                    ? "bg-primary/5 text-primary border border-primary/20"
-                                                    : employee.deployment_status === "Invite Sent"
-                                                        ? "bg-yellow-50 text-yellow-600 border border-yellow-100"
-                                                        : "bg-orange-50 text-orange-500 border border-orange-100"
+                                            <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold ${
+                                                employee.deployment_status === "Hired"
+                                                    ? "bg-green-50 text-green-700 border border-green-200"
+                                                    : employee.deployment_status === "Listed"
+                                                        ? "bg-primary/5 text-primary border border-primary/20"
+                                                        : employee.deployment_status === "Pending Approval"
+                                                            ? "bg-amber-50 text-amber-800 border border-amber-300"
+                                                            : employee.deployment_status === "Invite Sent"
+                                                                ? "bg-yellow-50 text-yellow-700 border border-yellow-200"
+                                                                : "bg-orange-50 text-orange-600 border border-orange-200"
                                                 }`}>
                                                 {employee.deployment_status}
                                             </span>
@@ -767,7 +770,7 @@ export default function EmployeesPage() {
                                         </td>
                                         <td className="px-dynamic py-3 text-right">
                                             <div className="flex items-center justify-end space-x-2">
-                                                {employee.deployment_status === "Available" && !employee.is_invitation && (
+                                                {(employee.deployment_status === "Available" || employee.deployment_status === "Pending Approval") && !employee.is_invitation && (
                                                     (employee.user_state === "Profile_Complete" || employee.user_state === "Listed") ? (
                                                         <ListEmployeeDialog
                                                             employeeId={employee.user_id}

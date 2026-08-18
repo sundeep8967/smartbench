@@ -39,9 +39,27 @@ export async function GET(request: NextRequest) {
     const { data: profiles } = userIds.length > 0
         ? await adminSupabase
             .from('worker_profiles')
-            .select('user_id, trade, skills, certifications, photo_url, home_zip_code, max_travel_distance_miles, tools_equipment, shifts_worked, on_time_rating, overall_rating')
+            .select('user_id, trade, skills, photo_url, home_zip_code, max_travel_distance_miles, tools_equipment, shifts_worked, on_time_rating, overall_rating')
             .in('user_id', userIds)
         : { data: [] };
+
+    // Fetch certifications from the relational table (not the legacy JSON column)
+    const { data: rawCerts } = userIds.length > 0
+        ? await adminSupabase
+            .from('worker_certifications')
+            .select('worker_id, custom_name, system_certifications(id, name)')
+            .in('worker_id', userIds)
+        : { data: [] };
+
+    const certsMap = new Map<string, { id: string; name: string }[]>();
+    for (const c of (rawCerts || [])) {
+        const list = certsMap.get(c.worker_id) || [];
+        list.push({
+            id: (c.system_certifications as any)?.id || c.worker_id,
+            name: (c.system_certifications as any)?.name || c.custom_name || 'Unnamed',
+        });
+        certsMap.set(c.worker_id, list);
+    }
 
     const profilesMap = new Map((profiles || []).map(p => [p.user_id, p]));
 
@@ -146,6 +164,8 @@ export async function GET(request: NextRequest) {
         let deploymentStatus = 'Available';
         if (isDeployed) deploymentStatus = 'Hired';
         else if (isListed) deploymentStatus = 'Listed';
+        else if ((m.user as any)?.user_state === 'Pending_Review') deploymentStatus = 'Pending Approval';
+        else if ((m.user as any)?.user_state === 'Pending_Profile') deploymentStatus = 'Profile Incomplete';
 
         return {
             id: m.id,
@@ -165,7 +185,7 @@ export async function GET(request: NextRequest) {
             deployment_status: deploymentStatus,
             trade: workerProfile?.trade || null,
             skills: workerProfile?.skills || [],
-            certifications: workerProfile?.certifications || [],
+            certifications: certsMap.get(m.user_id) || [],
             tools_equipment: workerProfile?.tools_equipment || null,
             max_travel_distance_miles: workerProfile?.max_travel_distance_miles || null,
             photo_url: workerProfile?.photo_url || null,

@@ -269,7 +269,7 @@ export default function ProfilePage() {
                     initialData={{
                         trade: workerProfile?.trade || "",
                         // skills is no longer passed — loaded internally via getWorkerRolesAction
-                        certifications: workerProfile?.certifications || [],
+                        // certifications are loaded internally via getWorkerRolesAction (from worker_certifications table)
                     }}
                 />
             )}
