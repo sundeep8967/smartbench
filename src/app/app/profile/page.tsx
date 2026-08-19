@@ -133,7 +133,6 @@ export default function ProfilePage() {
     }, [activeFormId]);
 
     const [submittingOnboarding, setSubmittingOnboarding] = useState(false);
-    const [submitSuccessMessage, setSubmitSuccessMessage] = useState<string | null>(null);
 
     const handleSubmitOnboarding = async () => {
         if (!isProfileComplete) return;
@@ -150,7 +149,6 @@ export default function ProfilePage() {
                 return;
             }
             setUserData((prev: any) => ({ ...prev, user_state: "Pending_Review" }));
-            setSubmitSuccessMessage("Your profile has been submitted for company approval! Your manager will review your trade skills and set your lending rates.");
             toast({
                 title: "Submitted for Approval",
                 description: "Your profile has been sent to your administrator."
@@ -220,11 +218,6 @@ export default function ProfilePage() {
                             Resubmit for Approval
                         </Button>
                     </div>
-                    {submitSuccessMessage && (
-                        <div className="mt-3 p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-xs font-medium text-emerald-900">
-                            {submitSuccessMessage}
-                        </div>
-                    )}
                 </div>
             )}
 
@@ -315,12 +308,6 @@ export default function ProfilePage() {
                                 )}
                                 Submit for Approval
                             </Button>
-                        </div>
-                    )}
-
-                    {submitSuccessMessage && userData?.user_state === "Pending_Review" && (
-                        <div className="mt-3 p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-xs font-medium text-emerald-900">
-                            {submitSuccessMessage}
                         </div>
                     )}
                 </div>
