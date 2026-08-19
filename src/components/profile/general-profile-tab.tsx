@@ -105,14 +105,20 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
     const [isPinMoved, setIsPinMoved] = useState(false);
     const [isPinConfirmed, setIsPinConfirmed] = useState(false);
 
-    // Languages state — no default; English proficiency must be confirmed first
+    // Languages state
     const savedLanguages: Language[] = initialData.languages || [];
     const savedEnglish = savedLanguages.find(l => l.name === "English");
-    const [englishProficiency, setEnglishProficiency] = useState(savedEnglish?.proficiency || "");
-    const [englishConfirmed, setEnglishConfirmed] = useState(!!savedEnglish);
-    const [languages, setLanguages] = useState<Language[]>(savedLanguages);
+    const [englishProficiency, setEnglishProficiency] = useState(savedEnglish?.proficiency || "Fluent");
+    const [additionalLanguages, setAdditionalLanguages] = useState<Language[]>(
+        savedLanguages.filter(l => l.name !== "English")
+    );
     const [selectedLang, setSelectedLang] = useState("");
     const [selectedProficiency, setSelectedProficiency] = useState("Fluent");
+
+    const languages: Language[] = [
+        { name: "English", proficiency: englishProficiency || "Fluent" },
+        ...additionalLanguages
+    ];
 
     // Handle photo upload with instant local preview
     const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -163,30 +169,21 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
         }
     };
 
-    // Add language
+    // Add additional language
     const handleAddLanguage = () => {
         if (!selectedLang) return;
-        if (languages.some(l => l.name === selectedLang)) {
+        if (additionalLanguages.some(l => l.name === selectedLang)) {
             toast({ title: "Language already added", variant: "destructive" });
             return;
         }
-        setLanguages([...languages, { name: selectedLang, proficiency: selectedProficiency }]);
+        setAdditionalLanguages([...additionalLanguages, { name: selectedLang, proficiency: selectedProficiency }]);
         setSelectedLang("");
         setSelectedProficiency("Fluent");
     };
 
-    // Remove language
+    // Remove additional language
     const handleRemoveLanguage = (langName: string) => {
-        if (langName === "English") return; // English cannot be removed
-        setLanguages(languages.filter(l => l.name !== langName));
-    };
-
-    // Confirm English proficiency
-    const handleConfirmEnglish = () => {
-        if (!englishProficiency) return;
-        const withoutEnglish = languages.filter(l => l.name !== "English");
-        setLanguages([{ name: "English", proficiency: englishProficiency }, ...withoutEnglish]);
-        setEnglishConfirmed(true);
+        setAdditionalLanguages(additionalLanguages.filter(l => l.name !== langName));
     };
 
     // Address query state
@@ -517,89 +514,58 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
                         List the languages you speak to match with bilingual job sites and crews.
                     </CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-5">
-                    {/* Step 1: English proficiency (always required first) */}
-                    <div className={`rounded-xl border p-4 space-y-3 ${
-                        englishConfirmed ? "border-green-200 bg-green-50/50" : "border-amber-200 bg-amber-50/50"
-                    }`}>
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-sm font-bold text-gray-900">English Proficiency <span className="text-red-500">*</span></p>
-                                <p className="text-xs text-text-secondary mt-0.5">Required — select your level of English fluency</p>
-                            </div>
-                            {englishConfirmed && (
-                                <span className="text-xs font-semibold text-green-700 bg-green-100 border border-green-200 px-2.5 py-1 rounded-full">
-                                    ✓ Confirmed
-                                </span>
-                            )}
-                        </div>
-                        <div className="flex gap-3 items-end">
-                            <div className="flex-1 space-y-1.5">
-                                <Select
-                                    value={englishProficiency}
-                                    onValueChange={v => { setEnglishProficiency(v); setEnglishConfirmed(false); }}
-                                >
-                                    <SelectTrigger className="bg-white">
-                                        <SelectValue placeholder="Select your English proficiency..." />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {PROFICIENCIES.map(prof => (
-                                            <SelectItem key={prof} value={prof}>{prof}</SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                            {!englishConfirmed && (
-                                <Button
-                                    type="button"
-                                    onClick={handleConfirmEnglish}
-                                    disabled={!englishProficiency}
-                                    className="h-10 px-4 font-bold bg-primary text-white hover:bg-primary/90 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
-                                >
-                                    Confirm
-                                </Button>
-                            )}
-                            {englishConfirmed && (
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    onClick={() => setEnglishConfirmed(false)}
-                                    className="h-10 px-4 text-xs font-semibold shrink-0"
-                                >
-                                    Edit
-                                </Button>
-                            )}
-                        </div>
+                <CardContent className="space-y-6">
+                    {/* Primary English Proficiency */}
+                    <div className="space-y-2">
+                        <Label className="text-sm font-bold text-gray-900">
+                            English Proficiency <span className="text-red-500">*</span>
+                        </Label>
+                        <p className="text-xs text-text-secondary">
+                            Select your level of English fluency for on-site communication.
+                        </p>
+                        <Select
+                            value={englishProficiency}
+                            onValueChange={v => setEnglishProficiency(v)}
+                        >
+                            <SelectTrigger className="bg-white max-w-md">
+                                <SelectValue placeholder="Select English proficiency..." />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {PROFICIENCIES.map(prof => (
+                                    <SelectItem key={prof} value={prof}>{prof}</SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
                     </div>
 
-                    {/* Step 2: Additional languages — only unlocked after English confirmed */}
-                    <div className={`space-y-4 transition-opacity duration-200 ${
-                        englishConfirmed ? "opacity-100" : "opacity-40 pointer-events-none select-none"
-                    }`}>
-                        <p className="text-xs font-semibold text-gray-600">
-                            Additional Languages
-                            {!englishConfirmed && <span className="ml-2 text-amber-600 font-normal">(confirm English proficiency first)</span>}
-                        </p>
-                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                    {/* Additional Languages */}
+                    <div className="pt-4 border-t border-card-border space-y-4">
+                        <div>
+                            <h3 className="text-sm font-bold text-gray-900">Additional Languages (Optional)</h3>
+                            <p className="text-xs text-text-secondary mt-0.5">
+                                Add other languages you speak to match with bilingual crews.
+                            </p>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end max-w-2xl">
                             <div className="sm:col-span-6 space-y-1.5">
-                                <Label className="text-xs font-bold text-gray-700">Language</Label>
+                                <Label className="text-xs font-semibold text-gray-700">Language</Label>
                                 <Select value={selectedLang} onValueChange={setSelectedLang}>
-                                    <SelectTrigger className="w-full">
+                                    <SelectTrigger className="w-full bg-white">
                                         <SelectValue placeholder="Select a language..." />
                                     </SelectTrigger>
                                     <SelectContent>
                                         {AVAILABLE_LANGUAGES
-                                            .filter(lang => lang !== "English" && !languages.some(l => l.name === lang))
+                                            .filter(lang => lang !== "English" && !additionalLanguages.some(l => l.name === lang))
                                             .map(lang => (
                                                 <SelectItem key={lang} value={lang}>{lang}</SelectItem>
                                             ))}
                                     </SelectContent>
                                 </Select>
                             </div>
-                            <div className="sm:col-span-3 space-y-1.5">
-                                <Label className="text-xs font-bold text-gray-700">Proficiency</Label>
+                            <div className="sm:col-span-4 space-y-1.5">
+                                <Label className="text-xs font-semibold text-gray-700">Proficiency</Label>
                                 <Select value={selectedProficiency} onValueChange={setSelectedProficiency}>
-                                    <SelectTrigger className="w-full">
+                                    <SelectTrigger className="w-full bg-white">
                                         <SelectValue placeholder="Proficiency" />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -609,52 +575,44 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
                                     </SelectContent>
                                 </Select>
                             </div>
-                            <div className="sm:col-span-3">
+                            <div className="sm:col-span-2">
                                 <Button
                                     type="button"
                                     onClick={handleAddLanguage}
-                                    disabled={!selectedLang || !selectedProficiency || !englishConfirmed}
-                                    className={`w-full font-bold h-10 transition-all duration-200 ${
-                                        selectedLang && selectedProficiency && englishConfirmed
-                                            ? "bg-primary text-white hover:bg-primary/90 shadow-sm cursor-pointer"
-                                            : "bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed hover:bg-gray-100"
-                                    }`}
+                                    disabled={!selectedLang || !selectedProficiency}
+                                    className="w-full font-bold h-10 bg-primary text-white hover:bg-primary/90 disabled:opacity-40 disabled:cursor-not-allowed shadow-xs"
                                 >
-                                    <Plus className="h-4 w-4 mr-1" />
-                                    Add
+                                    <Plus className="h-4 w-4 mr-1" /> Add
                                 </Button>
                             </div>
                         </div>
 
-                        {/* Confirmed language badges — English shown first, locked */}
-                        <div className="pt-2 border-t border-gray-100">
-                            <p className="text-xs font-semibold text-gray-600 mb-2">Your Languages:</p>
-                            <div className="flex flex-wrap gap-2">
-                                {languages.map((lang) => (
-                                    <Badge
-                                        key={lang.name}
-                                        variant="secondary"
-                                        className="px-3 py-1.5 text-xs font-semibold bg-blue-50 text-blue-800 border border-blue-200 flex items-center gap-2 rounded-lg shadow-sm"
-                                    >
-                                        <span>{lang.name}</span>
-                                        <span className="text-[10px] text-blue-600 font-normal">({lang.proficiency})</span>
-                                        {lang.name !== "English" && (
+                        {/* Badges for added additional languages */}
+                        {additionalLanguages.length > 0 && (
+                            <div className="space-y-2 pt-2">
+                                <p className="text-xs font-semibold text-gray-600">Added Languages:</p>
+                                <div className="flex flex-wrap gap-2">
+                                    {additionalLanguages.map((lang) => (
+                                        <Badge
+                                            key={lang.name}
+                                            variant="secondary"
+                                            className="px-3 py-1.5 text-xs font-semibold bg-primary/5 text-primary border border-primary/20 flex items-center gap-2 rounded-lg"
+                                        >
+                                            <span>{lang.name}</span>
+                                            <span className="text-[10px] text-primary/70 font-normal">({lang.proficiency})</span>
                                             <button
                                                 type="button"
                                                 onClick={() => handleRemoveLanguage(lang.name)}
-                                                className="text-blue-400 hover:text-red-600 transition-colors ml-0.5 cursor-pointer"
+                                                className="text-primary/50 hover:text-red-600 transition-colors ml-0.5 cursor-pointer"
                                                 aria-label={`Remove ${lang.name}`}
                                             >
                                                 <X size={13} />
                                             </button>
-                                        )}
-                                    </Badge>
-                                ))}
-                                {languages.filter(l => l.name !== "English").length === 0 && englishConfirmed && (
-                                    <p className="text-xs text-text-tertiary italic">No additional languages added yet.</p>
-                                )}
+                                        </Badge>
+                                    ))}
+                                </div>
                             </div>
-                        </div>
+                        )}
                     </div>
                 </CardContent>
             </Card>
