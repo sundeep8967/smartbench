@@ -312,22 +312,22 @@ export function Sidebar() {
                         <DropdownMenuTrigger asChild>
                             <div className="flex items-center justify-between p-2 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer group">
                                 <div className="flex items-center min-w-0">
-                                    <div className="h-9 w-9 rounded-full ring-2 ring-gray-200 shadow-sm flex-shrink-0 overflow-hidden bg-primary/10 flex items-center justify-center">
+                                    <div className="h-9 w-9 rounded-full ring-2 ring-gray-200 shadow-sm flex-shrink-0 overflow-hidden bg-primary flex items-center justify-center">
                                         {avatarUrl ? (
                                             <img
                                                 src={avatarUrl}
                                                 alt={user?.user_metadata?.full_name || "User"}
                                                 className="h-full w-full object-cover"
-                                                referrerPolicy="no-referrer"
                                                 onError={(e) => {
-                                                    // On broken external URL, fallback to initials avatar
-                                                    const name = user?.user_metadata?.full_name || user?.email || 'User';
-                                                    (e.target as HTMLImageElement).src = `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=2563eb&color=fff&bold=true`;
+                                                    // Fire once — hide the broken img, the circle bg shows through
+                                                    (e.target as HTMLImageElement).onerror = null;
+                                                    (e.target as HTMLImageElement).style.display = 'none';
                                                 }}
                                             />
                                         ) : (
-                                            <span className="text-xs font-bold text-primary">
-                                                {(user?.user_metadata?.full_name || user?.email || 'U').charAt(0).toUpperCase()}
+                                            <span className="text-xs font-bold text-white">
+                                                {(user?.user_metadata?.full_name || user?.email || 'U')
+                                                    .trim().split(/\s+/).map((w: string) => w[0]?.toUpperCase() || '').slice(0, 2).join('')}
                                             </span>
                                         )}
                                     </div>
