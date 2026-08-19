@@ -39,6 +39,8 @@ interface Language {
 }
 
 interface GeneralProfileTabProps {
+    targetUserId?: string;
+    children?: React.ReactNode;
     initialData: {
         id: string;
         email: string;
@@ -54,7 +56,7 @@ interface GeneralProfileTabProps {
     };
 }
 
-export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
+export function GeneralProfileTab({ initialData, targetUserId, children }: GeneralProfileTabProps) {
     const { toast } = useToast();
     const [loading, setLoading] = useState(false);
     const [uploading, setUploading] = useState(false);
@@ -258,6 +260,7 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
         }
         try {
             await updateGeneralProfileAction({
+                worker_id: targetUserId || initialData.id,
                 full_name: fullName.trim(),
                 phone: phone.trim(),
                 avatar_url: avatarUrl,
@@ -635,6 +638,8 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
                     </div>
                 </CardContent>
             </Card>
+
+            {children}
         </form>
     );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, cloneElement, isValidElement } from "react";
+import Link from "next/link";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -21,9 +22,13 @@ import {
     Calculator,
     ShieldCheck,
     CheckCircle2,
-    AlertTriangle
+    AlertTriangle,
+    CalendarDays,
+    Clock,
+    ExternalLink,
 } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
+import WorkerAvailabilityCalendar from "@/app/app/settings/worker-availability-calendar";
 
 interface EditEmployeeDialogProps {
     employeeId: string;
@@ -74,7 +79,7 @@ export function EditEmployeeDialog({
 }: EditEmployeeDialogProps) {
     const [open, setOpen] = useState(false);
     const [loading, setLoading] = useState(false);
-    const [activeTab, setActiveTab] = useState<"profile" | "hourly-rate">("profile");
+    const [activeTab, setActiveTab] = useState<"general" | "my-job" | "marketplace" | "availability">("general");
 
     // Rates & Financials State
     const [basePay, setBasePay] = useState(basePayRate !== undefined && basePayRate !== null ? String(basePayRate) : "");
@@ -150,7 +155,7 @@ export function EditEmployeeDialog({
             }
 
             toast({
-                title: shouldApprove ? "Employee Approved & Ready to List ✓" : "Employee Verified & Saved ✓",
+                title: shouldApprove ? "Employee Approved & Ready to List ✓" : "Employee Details Saved ✓",
                 description: shouldApprove 
                     ? `${employeeName}'s profile has been approved! You can now list them on the marketplace.`
                     : `${employeeName}'s profile and lending rates have been updated.`,
@@ -192,7 +197,7 @@ export function EditEmployeeDialog({
                 })
             ) : (
                 <DialogTrigger asChild>
-                    <Button variant="ghost" size="sm" className=" hover:text-primary h-8 w-8 p-0" title="Edit Employee">
+                    <Button variant="ghost" size="sm" className="hover:text-primary h-8 w-8 p-0" title="Edit Employee">
                         <PenSquare size={16} />
                     </Button>
                 </DialogTrigger>
@@ -200,58 +205,92 @@ export function EditEmployeeDialog({
             <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
                 <form onSubmit={handleSave}>
                     <DialogHeader>
-                        <div className="flex items-center gap-3">
-                            <div className="h-12 w-12 rounded-full overflow-hidden bg-gray-100 border border-card-border flex items-center justify-center shrink-0">
-                                {photoUrl ? (
-                                    <img src={photoUrl} alt={employeeName} className="h-full w-full object-cover" />
-                                ) : (
-                                    <User className="h-6 w-6 text-text-tertiary" />
-                                )}
+                        <div className="flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-3">
+                                <div className="h-12 w-12 rounded-full overflow-hidden bg-gray-100 border border-card-border flex items-center justify-center shrink-0">
+                                    {photoUrl ? (
+                                        <img src={photoUrl} alt={employeeName} className="h-full w-full object-cover" />
+                                    ) : (
+                                        <User className="h-6 w-6 text-text-tertiary" />
+                                    )}
+                                </div>
+                                <div>
+                                    <DialogTitle className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                                        {employeeName}
+                                        <Badge variant="outline" className={`text-xs ${isListed ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-gray-100 text-gray-600 border-gray-200'}`}>
+                                            {isListed ? 'Listed on Marketplace' : 'Unlisted'}
+                                        </Badge>
+                                    </DialogTitle>
+                                    <DialogDescription className="text-xs text-text-secondary">
+                                        {email || 'Company Employee'} • Manage profile, skills, preferences, and availability.
+                                    </DialogDescription>
+                                </div>
                             </div>
-                            <div>
-                                <DialogTitle className="text-lg font-bold text-gray-900 flex items-center gap-2">
-                                    {employeeName}
-                                    <Badge variant="outline" className={`text-xs ${isListed ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-gray-100 text-gray-600 border-gray-200'}`}>
-                                        {isListed ? 'Listed on Marketplace' : 'Unlisted'}
-                                    </Badge>
-                                </DialogTitle>
-                                <DialogDescription className="text-xs text-text-secondary">
-                                    {email || 'Company Employee'} • Review self-assessment and configure marketplace lending rates.
-                                </DialogDescription>
-                            </div>
+                            <Link
+                                href={`/app/employee/${employeeId}`}
+                                prefetch={true}
+                                onClick={() => setOpen(false)}
+                                className="hidden sm:inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline shrink-0"
+                            >
+                                Open Full Profile <ExternalLink size={12} />
+                            </Link>
                         </div>
 
-                        {/* ── Tab Navigation (Segmented Control) ── */}
-                        <div className="mt-4 flex items-center p-1 bg-gray-100/90 rounded-lg w-fit border border-gray-200/80">
+                        {/* ── Tab Navigation (Apple/Google Style Segmented Control) ── */}
+                        <div className="mt-4 flex items-center p-1 bg-gray-100 rounded-lg w-full sm:w-fit border border-gray-200/80 overflow-x-auto">
                             <button
                                 type="button"
-                                onClick={() => setActiveTab("profile")}
-                                className={`flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md transition-all ${
-                                    activeTab === "profile"
+                                onClick={() => setActiveTab("general")}
+                                className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-all whitespace-nowrap ${
+                                    activeTab === "general"
                                         ? "bg-white text-gray-900 shadow-xs"
                                         : "text-text-secondary hover:text-gray-900"
                                 }`}
                             >
-                                <Briefcase size={13} className={activeTab === "profile" ? "text-primary" : "text-gray-500"} />
-                                Profile Review
+                                <User size={13} className={activeTab === "general" ? "text-primary" : "text-gray-500"} />
+                                General
                             </button>
                             <button
                                 type="button"
-                                onClick={() => setActiveTab("hourly-rate")}
-                                className={`flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md transition-all ${
-                                    activeTab === "hourly-rate"
+                                onClick={() => setActiveTab("my-job")}
+                                className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-all whitespace-nowrap ${
+                                    activeTab === "my-job"
                                         ? "bg-white text-gray-900 shadow-xs"
                                         : "text-text-secondary hover:text-gray-900"
                                 }`}
                             >
-                                <DollarSign size={13} className={activeTab === "hourly-rate" ? "text-primary" : "text-gray-500"} />
-                                Hourly Rate
+                                <Briefcase size={13} className={activeTab === "my-job" ? "text-primary" : "text-gray-500"} />
+                                My Job
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab("marketplace")}
+                                className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-all whitespace-nowrap ${
+                                    activeTab === "marketplace"
+                                        ? "bg-white text-gray-900 shadow-xs"
+                                        : "text-text-secondary hover:text-gray-900"
+                                }`}
+                            >
+                                <Clock size={13} className={activeTab === "marketplace" ? "text-primary" : "text-gray-500"} />
+                                Marketplace Preferences
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab("availability")}
+                                className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-all whitespace-nowrap ${
+                                    activeTab === "availability"
+                                        ? "bg-white text-gray-900 shadow-xs"
+                                        : "text-text-secondary hover:text-gray-900"
+                                }`}
+                            >
+                                <CalendarDays size={13} className={activeTab === "availability" ? "text-primary" : "text-gray-500"} />
+                                Availability
                             </button>
                         </div>
                     </DialogHeader>
 
                     <div className="py-4 space-y-5">
-                        {!primaryRole?.role_name && (
+                        {!primaryRole?.role_name && activeTab !== "availability" && (
                             <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg flex items-start gap-2.5">
                                 <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
                                 <div className="space-y-0.5">
@@ -263,222 +302,239 @@ export function EditEmployeeDialog({
                             </div>
                         )}
 
-                        {/* ─── TAB 1: Profile Review (self-assessment, read-only) ─── */}
-                        {activeTab === "profile" && (
-                            <div className="bg-gray-50/80 rounded-lg p-4 border border-card-border space-y-3">
-                                <div className="flex items-center justify-between pb-2 border-b border-card-border/60">
-                                    <span className="text-xs font-bold uppercase tracking-wider text-text-tertiary flex items-center gap-1.5">
-                                        <Briefcase size={14} className="text-primary" />
-                                        Skill &amp; Trade Assessment
-                                    </span>
-                                    {primaryRole?.years_of_experience !== undefined && (
-                                        <span className="text-xs font-semibold text-gray-700">
-                                            {primaryRole.years_of_experience} yrs experience
+                        {/* ─── TAB 1: General (Company Role & Lending Rates) ─── */}
+                        {activeTab === "general" && (
+                            <div className="space-y-5">
+                                {/* Role Assignment */}
+                                <div className="space-y-1.5">
+                                    <Label className="text-xs font-bold text-gray-700">Company Access Role</Label>
+                                    <Select value={selectedRole} onValueChange={setSelectedRole}>
+                                        <SelectTrigger className="bg-white">
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="worker">Worker (Field Worker)</SelectItem>
+                                            <SelectItem value="supervisor">Supervisor (Field Supervisor)</SelectItem>
+                                            <SelectItem value="manager">Manager (Office Manager)</SelectItem>
+                                            <SelectItem value="admin">Admin (Company Admin)</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                    <p className="text-[11px] text-text-tertiary">Determines permissions within your company portal.</p>
+                                </div>
+
+                                {/* Lending Rates Breakdown Card */}
+                                <div className="bg-gray-50/80 rounded-xl p-4 border border-card-border space-y-4">
+                                    <div className="flex items-center justify-between pb-2 border-b border-card-border/60">
+                                        <span className="text-xs font-bold uppercase tracking-wider text-primary flex items-center gap-1.5">
+                                            <Calculator size={14} className="text-primary" />
+                                            Marketplace Lending Rate
                                         </span>
+                                        <span className="text-[11px] text-text-tertiary">Configure borrow rates</span>
+                                    </div>
+
+                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                        <div className="space-y-1">
+                                            <Label className="text-[11px] font-semibold text-gray-700">Base Pay Rate</Label>
+                                            <div className="relative">
+                                                <span className="absolute left-2.5 top-2 text-xs text-text-tertiary font-bold">$</span>
+                                                <Input
+                                                    type="number"
+                                                    step="0.01"
+                                                    min="0"
+                                                    placeholder="25.00"
+                                                    value={basePay}
+                                                    onChange={e => handleBaseChange(e.target.value)}
+                                                    className="pl-6 h-9 text-xs font-semibold bg-white"
+                                                />
+                                            </div>
+                                            <span className="text-[10px] text-text-tertiary">Worker hourly wage</span>
+                                        </div>
+
+                                        <div className="space-y-1">
+                                            <Label className="text-[11px] font-semibold text-gray-700">Labor Burden</Label>
+                                            <div className="relative">
+                                                <span className="absolute left-2.5 top-2 text-xs text-text-tertiary font-bold">$</span>
+                                                <Input
+                                                    type="number"
+                                                    step="0.01"
+                                                    min="0"
+                                                    placeholder="5.00"
+                                                    value={laborBurden}
+                                                    onChange={e => handleBurdenChange(e.target.value)}
+                                                    className="pl-6 h-9 text-xs font-semibold bg-white"
+                                                />
+                                            </div>
+                                            <span className="text-[10px] text-text-tertiary">Taxes &amp; insurance</span>
+                                        </div>
+
+                                        <div className="space-y-1">
+                                            <Label className="text-[11px] font-semibold text-gray-700">Markup</Label>
+                                            <div className="relative">
+                                                <span className="absolute left-2.5 top-2 text-xs text-text-tertiary font-bold">$</span>
+                                                <Input
+                                                    type="number"
+                                                    step="0.01"
+                                                    min="0"
+                                                    placeholder="10.00"
+                                                    value={markup}
+                                                    onChange={e => handleMarkupChange(e.target.value)}
+                                                    className="pl-6 h-9 text-xs font-semibold bg-white"
+                                                />
+                                            </div>
+                                            <span className="text-[10px] text-text-tertiary">Company margin</span>
+                                        </div>
+                                    </div>
+
+                                    {/* Final Lending Rate */}
+                                    <div className="pt-2 border-t border-card-border/60 flex items-center justify-between">
+                                        <div>
+                                            <Label className="text-xs font-bold text-gray-900">Total Lending Rate / Hr</Label>
+                                            <p className="text-[10px] text-text-tertiary">Amount charged to borrowers on the marketplace</p>
+                                        </div>
+                                        <div className="relative w-32">
+                                            <span className="absolute left-3 top-2 text-sm text-primary font-bold">$</span>
+                                            <Input
+                                                type="number"
+                                                step="0.01"
+                                                min="0.01"
+                                                placeholder="40.00"
+                                                value={lendingRate}
+                                                onChange={e => handleLendingRateChange(e.target.value)}
+                                                className="pl-7 h-9 text-sm font-bold bg-white text-primary border-primary/30"
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* ─── TAB 2: My Job (Skills, Trade & Certifications) ─── */}
+                        {activeTab === "my-job" && (
+                            <div className="space-y-4">
+                                <div className="bg-gray-50/80 rounded-xl p-4 border border-card-border space-y-3">
+                                    <div className="flex items-center justify-between pb-2 border-b border-card-border/60">
+                                        <span className="text-xs font-bold uppercase tracking-wider text-text-tertiary flex items-center gap-1.5">
+                                            <Briefcase size={14} className="text-primary" />
+                                            Skill &amp; Trade Assessment
+                                        </span>
+                                        {primaryRole?.years_of_experience !== undefined && (
+                                            <span className="text-xs font-semibold text-gray-700">
+                                                {primaryRole.years_of_experience} yrs experience
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                                        <div>
+                                            <span className="text-text-secondary block mb-0.5">Primary Trade / Role:</span>
+                                            <span className="font-semibold text-gray-900">
+                                                {primaryRole ? `${primaryRole.trade_name} › ${primaryRole.role_name}` : (trade || "Not specified")}
+                                            </span>
+                                        </div>
+                                        <div>
+                                            <span className="text-text-secondary block mb-0.5">Location &amp; Radius:</span>
+                                            <span className="font-semibold text-gray-900 flex items-center gap-1">
+                                                <MapPin size={12} className="text-text-tertiary" />
+                                                {homeZipCode || "Zip N/A"} {maxTravelDistance ? `(${maxTravelDistance} mi radius)` : ""}
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    {/* Specialties & Skills */}
+                                    {((primaryRole?.specialties && primaryRole.specialties.length > 0) || skills.length > 0) && (
+                                        <div>
+                                            <span className="text-text-secondary text-xs block mb-1.5">Specialties &amp; Skills:</span>
+                                            <div className="flex flex-wrap gap-1.5">
+                                                {(primaryRole?.specialties || []).map((s: any, i: number) => (
+                                                    <span key={i} className="px-2 py-0.5 text-[11px] font-medium bg-blue-50 text-blue-700 rounded-md border border-blue-200">
+                                                        {typeof s === 'string' ? s : s.name}
+                                                    </span>
+                                                ))}
+                                                {skills.map((skill, i) => {
+                                                    const label = typeof skill === 'string' ? skill : (skill as any)?.name ?? '';
+                                                    return label ? (
+                                                        <span key={`skill-${i}`} className="px-2 py-0.5 text-[11px] font-medium bg-gray-100 text-gray-700 rounded-md border border-gray-200">
+                                                            {label}
+                                                        </span>
+                                                    ) : null;
+                                                })}
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {/* Certifications */}
+                                    {certifications && certifications.length > 0 && (
+                                        <div>
+                                            <span className="text-text-secondary text-xs block mb-1.5 flex items-center gap-1">
+                                                <Award size={12} className="text-amber-600" />
+                                                Certifications &amp; Licenses:
+                                            </span>
+                                            <div className="flex flex-wrap gap-1.5">
+                                                {certifications.map((cert: any, i: number) => (
+                                                    <span key={i} className="px-2 py-0.5 text-[11px] font-medium bg-amber-50 text-amber-800 rounded-md border border-amber-200">
+                                                        {typeof cert === 'string' ? cert : (cert.name || cert.certification_name || 'Certification')}
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        </div>
                                     )}
                                 </div>
 
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                                    <div>
-                                        <span className="text-text-secondary block mb-0.5">Primary Trade / Role:</span>
-                                        <span className="font-semibold text-gray-900">
-                                            {primaryRole ? `${primaryRole.trade_name} › ${primaryRole.role_name}` : (trade || "Not specified")}
-                                        </span>
-                                    </div>
-                                    <div>
-                                        <span className="text-text-secondary block mb-0.5">Location &amp; Radius:</span>
-                                        <span className="font-semibold text-gray-900 flex items-center gap-1">
-                                            <MapPin size={12} className="text-text-tertiary" />
-                                            {homeZipCode || "Zip N/A"} {maxTravelDistance ? `(${maxTravelDistance} mi radius)` : ""}
-                                        </span>
-                                    </div>
+                                <div className="p-3 bg-blue-50/50 border border-blue-100 rounded-lg flex items-center justify-between">
+                                    <span className="text-xs text-blue-900 font-medium">Need to add secondary roles or upload certification files?</span>
+                                    <Link
+                                        href={`/app/employee/${employeeId}?tab=My+Job`}
+                                        prefetch={true}
+                                        onClick={() => setOpen(false)}
+                                        className="text-xs font-bold text-primary hover:underline inline-flex items-center gap-1"
+                                    >
+                                        Edit Full Roles <ExternalLink size={12} />
+                                    </Link>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* ─── TAB 3: Marketplace Preferences ─── */}
+                        {activeTab === "marketplace" && (
+                            <div className="space-y-4">
+                                <div className="space-y-1.5">
+                                    <Label className="text-xs font-semibold text-gray-700">Minimum Booking Shift Length</Label>
+                                    <Select value={minShiftLength} onValueChange={setMinShiftLength}>
+                                        <SelectTrigger className="bg-white">
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="2">2 Hours</SelectItem>
+                                            <SelectItem value="3">3 Hours</SelectItem>
+                                            <SelectItem value="4">4 Hours</SelectItem>
+                                            <SelectItem value="5">5 Hours</SelectItem>
+                                            <SelectItem value="6">6 Hours</SelectItem>
+                                            <SelectItem value="7">7 Hours</SelectItem>
+                                            <SelectItem value="8">8 Hours</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                    <p className="text-[11px] text-text-tertiary">Marketplace borrowers must book for at least this duration.</p>
                                 </div>
 
-                                {/* Specialties & Skills */}
-                                {((primaryRole?.specialties && primaryRole.specialties.length > 0) || skills.length > 0) && (
-                                    <div>
-                                        <span className="text-text-secondary text-xs block mb-1.5">Specialties &amp; Skills:</span>
-                                        <div className="flex flex-wrap gap-1.5">
-                                            {(primaryRole?.specialties || []).map((s: any, i: number) => (
-                                                <span key={i} className="px-2 py-0.5 text-[11px] font-medium bg-blue-50 text-blue-700 rounded-md border border-blue-200">
-                                                    {typeof s === 'string' ? s : s.name}
-                                                </span>
-                                            ))}
-                                            {skills.map((skill, i) => {
-                                                const label = typeof skill === 'string' ? skill : (skill as any)?.name ?? '';
-                                                return label ? (
-                                                    <span key={`skill-${i}`} className="px-2 py-0.5 text-[11px] font-medium bg-gray-100 text-gray-700 rounded-md border border-gray-200">
-                                                        {label}
-                                                    </span>
-                                                ) : null;
-                                            })}
-                                        </div>
-                                    </div>
-                                )}
-
-                                {/* Certifications */}
-                                {certifications && certifications.length > 0 && (
-                                    <div>
-                                        <span className="text-text-secondary text-xs block mb-1.5 flex items-center gap-1">
-                                            <Award size={12} className="text-amber-600" />
-                                            Certifications &amp; Licenses:
-                                        </span>
-                                        <div className="flex flex-wrap gap-1.5">
-                                            {certifications.map((cert: any, i: number) => (
-                                                <span key={i} className="px-2 py-0.5 text-[11px] font-medium bg-amber-50 text-amber-800 rounded-md border border-amber-200">
-                                                    {typeof cert === 'string' ? cert : (cert.name || cert.certification_name || 'Certification')}
-                                                </span>
-                                            ))}
-                                        </div>
-                                    </div>
-                                )}
-
-                                {/* Tools & Equipment */}
                                 {toolsEquipment && (
-                                    <div className="text-xs">
-                                        <span className="text-text-secondary block mb-0.5 flex items-center gap-1">
+                                    <div className="p-3 bg-gray-50 rounded-lg border border-card-border text-xs space-y-1">
+                                        <span className="text-text-secondary font-medium flex items-center gap-1">
                                             <Wrench size={12} className="text-text-tertiary" />
-                                            Tools &amp; Equipment Provided:
+                                            Tools &amp; Equipment Provided by Worker:
                                         </span>
-                                        <p className="text-gray-800 italic">{toolsEquipment}</p>
+                                        <p className="text-gray-900 italic">{toolsEquipment}</p>
                                     </div>
                                 )}
                             </div>
                         )}
 
-                        {/* ─── TAB 2: Hourly Rate (Admin-Only — never shown to employee) ─── */}
-                        {activeTab === "hourly-rate" && (
-                            <div className="space-y-5">
-                                {/* Lending Rate Breakdown */}
-                                <div className="bg-white rounded-lg p-4 border border-card-border shadow-xs space-y-3">
-                                    <div className="flex items-center justify-between pb-2 border-b border-card-border/60">
-                                        <span className="text-xs font-bold uppercase tracking-wider text-text-tertiary flex items-center gap-1.5">
-                                            <Calculator size={14} className="text-emerald-600" />
-                                            Internal Lending Rate Breakdown
-                                        </span>
-                                        <span className="text-[11px] bg-amber-50 text-amber-700 border border-amber-200 rounded-full px-2 py-0.5 font-semibold flex items-center gap-1">
-                                            <ShieldCheck size={11} /> Admin Only
-                                        </span>
-                                    </div>
-
-                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                                        <div>
-                                            <Label htmlFor="base_pay" className="text-xs text-text-secondary">Base Pay Rate ($/hr)</Label>
-                                            <div className="relative mt-1">
-                                                <span className="absolute left-2.5 top-2 text-text-tertiary text-xs">$</span>
-                                                <Input
-                                                    id="base_pay"
-                                                    type="number"
-                                                    min="0"
-                                                    step="0.01"
-                                                    placeholder="30.00"
-                                                    value={basePay}
-                                                    onChange={(e) => handleBaseChange(e.target.value)}
-                                                    className="h-8 pl-6 text-xs bg-white"
-                                                />
-                                            </div>
-                                            <p className="text-[10px] text-text-tertiary mt-0.5">Worker wage cost</p>
-                                        </div>
-
-                                        <div>
-                                            <Label htmlFor="labor_burden" className="text-xs text-text-secondary">Labor Burden ($/hr)</Label>
-                                            <div className="relative mt-1">
-                                                <span className="absolute left-2.5 top-2 text-text-tertiary text-xs">$</span>
-                                                <Input
-                                                    id="labor_burden"
-                                                    type="number"
-                                                    min="0"
-                                                    step="0.01"
-                                                    placeholder="10.00"
-                                                    value={laborBurden}
-                                                    onChange={(e) => handleBurdenChange(e.target.value)}
-                                                    className="h-8 pl-6 text-xs bg-white"
-                                                />
-                                            </div>
-                                            <p className="text-[10px] text-text-tertiary mt-0.5">Taxes, WC &amp; benefits</p>
-                                        </div>
-
-                                        <div>
-                                            <Label htmlFor="markup" className="text-xs text-text-secondary">Company Markup ($/hr)</Label>
-                                            <div className="relative mt-1">
-                                                <span className="absolute left-2.5 top-2 text-text-tertiary text-xs">$</span>
-                                                <Input
-                                                    id="markup"
-                                                    type="number"
-                                                    min="0"
-                                                    step="0.01"
-                                                    placeholder="5.00"
-                                                    value={markup}
-                                                    onChange={(e) => handleMarkupChange(e.target.value)}
-                                                    className="h-8 pl-6 text-xs bg-white"
-                                                />
-                                            </div>
-                                            <p className="text-[10px] text-text-tertiary mt-0.5">Lending profit margin</p>
-                                        </div>
-                                    </div>
-
-                                    {/* Total Lending Rate Result Banner */}
-                                    <div className="mt-3 p-3 bg-emerald-50/70 border border-emerald-200 rounded-lg flex items-center justify-between">
-                                        <div>
-                                            <span className="text-xs font-semibold text-emerald-900 block">Total Lending Rate ($/hr)</span>
-                                            <span className="text-[11px] text-emerald-700">Calculated Marketplace Lending Rate (Base + Burden + Markup)</span>
-                                        </div>
-                                        <div className="flex items-center gap-1">
-                                            <span className="text-lg font-bold text-emerald-800">$</span>
-                                            <Input
-                                                id="hourly_rate"
-                                                type="number"
-                                                min="0.01"
-                                                step="0.01"
-                                                value={lendingRate}
-                                                onChange={(e) => handleLendingRateChange(e.target.value)}
-                                                placeholder="45.00"
-                                                className="h-9 w-24 text-right font-bold text-sm bg-white border-emerald-300 text-emerald-900"
-                                                required
-                                            />
-                                            <span className="text-xs text-emerald-700 font-medium">/hr</span>
-                                        </div>
-                                    </div>
+                        {/* ─── TAB 4: Availability (Calendar Editor) ─── */}
+                        {activeTab === "availability" && (
+                            <div className="space-y-3">
+                                <div className="p-2.5 bg-blue-50 border border-blue-200 rounded-lg text-xs text-blue-900 font-medium">
+                                    📅 Set the start/end window and click or drag dates on the calendar to mark days as available or blocked.
                                 </div>
-
-                                {/* ─── Role & Shift Settings ─── */}
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                    <div className="space-y-1.5">
-                                        <Label htmlFor="user_role" className="text-xs font-semibold text-gray-700">Company Dashboard Role</Label>
-                                        <Select value={selectedRole} onValueChange={setSelectedRole}>
-                                            <SelectTrigger className="h-9 text-xs bg-white">
-                                                <SelectValue placeholder="Select role" />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value="worker">Field Worker</SelectItem>
-                                                <SelectItem value="supervisor">Field Supervisor</SelectItem>
-                                                <SelectItem value="manager">Office Manager</SelectItem>
-                                                <SelectItem value="admin">Admin</SelectItem>
-                                                <SelectItem value="member">Member</SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                        <p className="text-[11px] text-text-tertiary">Controls their app permissions &amp; access level.</p>
-                                    </div>
-
-                                    <div className="space-y-1.5">
-                                        <Label htmlFor="shift_length" className="text-xs font-semibold text-gray-700">Minimum Shift Length (Hours)</Label>
-                                        <Select value={minShiftLength} onValueChange={setMinShiftLength}>
-                                            <SelectTrigger className="h-9 text-xs bg-white">
-                                                <SelectValue placeholder="Select hours" />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value="2">2 Hours</SelectItem>
-                                                <SelectItem value="3">3 Hours</SelectItem>
-                                                <SelectItem value="4">4 Hours</SelectItem>
-                                                <SelectItem value="5">5 Hours</SelectItem>
-                                                <SelectItem value="6">6 Hours</SelectItem>
-                                                <SelectItem value="7">7 Hours</SelectItem>
-                                                <SelectItem value="8">8 Hours</SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                        <p className="text-[11px] text-text-tertiary">Marketplace filters require this minimum hours per booking.</p>
-                                    </div>
-                                </div>
+                                <WorkerAvailabilityCalendar workerId={employeeId} />
                             </div>
                         )}
                     </div>

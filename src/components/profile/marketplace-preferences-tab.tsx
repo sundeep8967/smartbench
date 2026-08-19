@@ -14,6 +14,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import * as SliderPrimitive from "@radix-ui/react-slider";
 
 interface MarketplacePreferencesTabProps {
+    targetUserId?: string;
     initialData: {
         travel_radius_miles?: number | null;
         earliest_start_time?: string | null;
@@ -63,7 +64,7 @@ function formatTimeDisplay12h(num: number): string {
     return `${hours12}:${minutes.toString().padStart(2, "0")} ${period}`;
 }
 
-export function MarketplacePreferencesTab({ initialData }: MarketplacePreferencesTabProps) {
+export function MarketplacePreferencesTab({ initialData, targetUserId }: MarketplacePreferencesTabProps) {
     const { toast } = useToast();
     const [loading, setLoading] = useState(false);
 
@@ -102,6 +103,7 @@ export function MarketplacePreferencesTab({ initialData }: MarketplacePreference
         }
         try {
             await updateMarketplacePreferencesAction({
+                worker_id: targetUserId,
                 travel_radius_miles: travelRadius,
                 earliest_start_time: earliestStartTime,
                 latest_end_time: latestEndTime,
