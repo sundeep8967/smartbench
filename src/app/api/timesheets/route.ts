@@ -70,12 +70,7 @@ export async function PATCH(request: NextRequest) {
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     // Verify company membership
-    const { data: member } = await supabase
-        .from('company_members')
-        .select('company_id, roles')
-        .eq('user_id', user.id)
-        .eq('status', 'Active')
-        .single();
+    const member = await getTenantContext(supabase, user.id);
 
     if (!member) return NextResponse.json({ error: "No active company" }, { status: 403 });
 
