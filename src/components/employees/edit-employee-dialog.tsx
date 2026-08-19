@@ -221,7 +221,7 @@ export function EditEmployeeDialog({
                                         </Badge>
                                     </DialogTitle>
                                     <DialogDescription className="text-xs text-text-secondary">
-                                        {email || 'Company Employee'} • Review self-assessment and configure marketplace lending rates.
+                                        {email || 'Company Employee'}
                                     </DialogDescription>
                                 </div>
                             </div>
@@ -384,16 +384,13 @@ export function EditEmployeeDialog({
                                     <div className="flex items-center justify-between pb-2 border-b border-card-border/60">
                                         <span className="text-xs font-bold uppercase tracking-wider text-text-tertiary flex items-center gap-1.5">
                                             <Calculator size={14} className="text-emerald-600" />
-                                            Internal Lending Rate Breakdown
-                                        </span>
-                                        <span className="text-[11px] bg-amber-50 text-amber-700 border border-amber-200 rounded-full px-2 py-0.5 font-semibold flex items-center gap-1">
-                                            <ShieldCheck size={11} /> Admin Only
+                                            Lending Rate Breakdown
                                         </span>
                                     </div>
 
                                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                         <div>
-                                            <Label htmlFor="base_pay" className="text-xs text-text-secondary">Base Pay Rate ($/hr)</Label>
+                                            <Label htmlFor="base_pay" className="text-xs text-text-secondary">Base Hourly Rate</Label>
                                             <div className="relative mt-1">
                                                 <span className="absolute left-2.5 top-2 text-text-tertiary text-xs">$</span>
                                                 <Input
@@ -407,7 +404,6 @@ export function EditEmployeeDialog({
                                                     className="h-8 pl-6 text-xs bg-white"
                                                 />
                                             </div>
-                                            <p className="text-[10px] text-text-tertiary mt-0.5">Worker wage cost</p>
                                         </div>
 
                                         <div>
@@ -425,11 +421,10 @@ export function EditEmployeeDialog({
                                                     className="h-8 pl-6 text-xs bg-white"
                                                 />
                                             </div>
-                                            <p className="text-[10px] text-text-tertiary mt-0.5">Taxes, WC &amp; benefits</p>
                                         </div>
 
                                         <div>
-                                            <Label htmlFor="markup" className="text-xs text-text-secondary">Company Markup ($/hr)</Label>
+                                            <Label htmlFor="markup" className="text-xs text-text-secondary">Markup ($/hr)</Label>
                                             <div className="relative mt-1">
                                                 <span className="absolute left-2.5 top-2 text-text-tertiary text-xs">$</span>
                                                 <Input
@@ -443,7 +438,6 @@ export function EditEmployeeDialog({
                                                     className="h-8 pl-6 text-xs bg-white"
                                                 />
                                             </div>
-                                            <p className="text-[10px] text-text-tertiary mt-0.5">Lending profit margin</p>
                                         </div>
                                     </div>
 
@@ -474,7 +468,7 @@ export function EditEmployeeDialog({
                                 {/* ─── Role & Shift Settings ─── */}
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div className="space-y-1.5">
-                                        <Label htmlFor="user_role" className="text-xs font-semibold text-gray-700">Company Dashboard Role</Label>
+                                        <Label htmlFor="user_role" className="text-xs font-semibold text-gray-700">User Role</Label>
                                         <Select value={selectedRole} onValueChange={setSelectedRole}>
                                             <SelectTrigger className="h-9 text-xs bg-white">
                                                 <SelectValue placeholder="Select role" />
@@ -487,7 +481,6 @@ export function EditEmployeeDialog({
                                                 <SelectItem value="member">Member</SelectItem>
                                             </SelectContent>
                                         </Select>
-                                        <p className="text-[11px] text-text-tertiary">Controls their app permissions &amp; access level.</p>
                                     </div>
 
                                     <div className="space-y-1.5">
@@ -506,7 +499,6 @@ export function EditEmployeeDialog({
                                                 <SelectItem value="8">8 Hours</SelectItem>
                                             </SelectContent>
                                         </Select>
-                                        <p className="text-[11px] text-text-tertiary">Marketplace filters require this minimum hours per booking.</p>
                                     </div>
                                 </div>
                             </div>
@@ -518,33 +510,21 @@ export function EditEmployeeDialog({
                             <X className="mr-1.5 h-3.5 w-3.5" /> Cancel
                         </Button>
                         <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-                            {userState === "Profile_Complete" || userState === "Listed" ? (
-                                <Button 
-                                    type="submit" 
-                                    size="sm" 
-                                    disabled={loading || !lendingRate} 
-                                    className="font-semibold shadow-xs bg-primary text-white hover:bg-primary/90"
-                                >
-                                    {loading ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Save className="mr-1.5 h-3.5 w-3.5" />}
-                                    Save Changes
-                                </Button>
-                            ) : (
-                                <Button 
-                                    type="button" 
-                                    size="sm" 
-                                    disabled={loading || !lendingRate || !primaryRole?.role_name} 
-                                    onClick={(e) => handleSave(e, true)}
-                                    title={!primaryRole?.role_name ? "Worker must select a Primary Role before approval" : undefined}
-                                    className={`font-semibold shadow-xs text-white ${
-                                        !primaryRole?.role_name 
-                                            ? "bg-gray-300 text-gray-500 cursor-not-allowed hover:bg-gray-300" 
-                                            : "bg-emerald-600 hover:bg-emerald-700"
-                                    }`}
-                                >
-                                    {loading ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />}
-                                    Approve
-                                </Button>
-                            )}
+                            <Button 
+                                type="button" 
+                                size="sm" 
+                                disabled={loading || !lendingRate || !primaryRole?.role_name} 
+                                onClick={(e) => handleSave(e, true)}
+                                title={!primaryRole?.role_name ? "Worker must select a Primary Role before approval" : undefined}
+                                className={`font-semibold shadow-xs text-white ${
+                                    !primaryRole?.role_name 
+                                        ? "bg-gray-300 text-gray-500 cursor-not-allowed hover:bg-gray-300" 
+                                        : "bg-emerald-600 hover:bg-emerald-700"
+                                }`}
+                            >
+                                {loading ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />}
+                                Approve
+                            </Button>
                         </div>
                     </DialogFooter>
                 </form>
