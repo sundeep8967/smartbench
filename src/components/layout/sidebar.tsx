@@ -52,6 +52,7 @@ const mainNav = [
 
 const workerNav = [
     { name: "My Profile", href: "/app/profile", icon: UserCircle2 },
+    { name: "My Bookings", href: "/app/bookings", icon: Calendar },
     { name: "Time Clock", href: "/app/time-clock", icon: Clock },
     { name: "Messages", href: "/app/messages", icon: MessageSquare },
     { name: "Notifications", href: "/app/notifications", icon: Bell },
