@@ -516,7 +516,7 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
                             English Proficiency <span className="text-red-500">*</span>
                         </Label>
                         <p className="text-xs text-text-secondary">
-                            Select your level of English fluency for on-site job communication.
+                            {PROFICIENCIES.find(p => p.value === englishProficiency)?.description || "Select your level of English fluency for on-site job communication."}
                         </p>
                         <Select
                             value={englishProficiency}
@@ -528,10 +528,7 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
                             <SelectContent>
                                 {PROFICIENCIES.map(prof => (
                                     <SelectItem key={prof.value} value={prof.value}>
-                                        <div className="flex flex-col text-left py-0.5">
-                                            <span className="font-semibold text-gray-900">{prof.label}</span>
-                                            <span className="text-[11px] text-text-secondary">{prof.description}</span>
-                                        </div>
+                                        {prof.label}
                                     </SelectItem>
                                 ))}
                             </SelectContent>
@@ -587,10 +584,7 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
                                     <SelectContent>
                                         {PROFICIENCIES.filter(p => p.value !== "None").map(prof => (
                                             <SelectItem key={prof.value} value={prof.value}>
-                                                <div className="flex flex-col text-left py-0.5">
-                                                    <span className="font-semibold text-gray-900">{prof.label}</span>
-                                                    <span className="text-[11px] text-text-secondary">{prof.description}</span>
-                                                </div>
+                                                {prof.label}
                                             </SelectItem>
                                         ))}
                                     </SelectContent>
@@ -601,7 +595,11 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
                                     type="button"
                                     onClick={handleAddLanguage}
                                     disabled={!selectedLang || !selectedProficiency}
-                                    className="w-full font-bold h-10 bg-primary text-white hover:bg-primary/90 disabled:opacity-40 disabled:cursor-not-allowed shadow-xs"
+                                    className={`w-full font-bold h-10 transition-all duration-200 ${
+                                        selectedLang && selectedProficiency
+                                            ? "bg-primary text-white hover:bg-primary/90 shadow-sm cursor-pointer"
+                                            : "bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed hover:bg-gray-100"
+                                    }`}
                                 >
                                     <Plus className="h-4 w-4 mr-1" /> Add
                                 </Button>
