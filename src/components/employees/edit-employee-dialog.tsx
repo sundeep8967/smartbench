@@ -47,6 +47,7 @@ interface EditEmployeeDialogProps {
     maxTravelDistance?: number | null;
     userState?: string;
     isListed: boolean;
+    hideHourlyRate?: boolean;
     onEditSuccess?: () => void;
     trigger?: React.ReactNode;
 }
@@ -71,6 +72,7 @@ export function EditEmployeeDialog({
     homeZipCode,
     maxTravelDistance,
     isListed,
+    hideHourlyRate = false,
     onEditSuccess,
     trigger
 }: EditEmployeeDialogProps) {
@@ -247,18 +249,20 @@ export function EditEmployeeDialog({
                                 <Briefcase size={13} className={activeTab === "profile" ? "text-primary" : "text-gray-500"} />
                                 Profile Review
                             </button>
-                            <button
-                                type="button"
-                                onClick={() => setActiveTab("hourly-rate")}
-                                className={`flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md transition-all ${
-                                    activeTab === "hourly-rate"
-                                        ? "bg-white text-gray-900 shadow-xs"
-                                        : "text-text-secondary hover:text-gray-900"
-                                }`}
-                            >
-                                <DollarSign size={13} className={activeTab === "hourly-rate" ? "text-primary" : "text-gray-500"} />
-                                Hourly Rate
-                            </button>
+                            {!hideHourlyRate && (
+                                <button
+                                    type="button"
+                                    onClick={() => setActiveTab("hourly-rate")}
+                                    className={`flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md transition-all ${
+                                        activeTab === "hourly-rate"
+                                            ? "bg-white text-gray-900 shadow-xs"
+                                            : "text-text-secondary hover:text-gray-900"
+                                    }`}
+                                >
+                                    <DollarSign size={13} className={activeTab === "hourly-rate" ? "text-primary" : "text-gray-500"} />
+                                    Hourly Rate
+                                </button>
+                            )}
                         </div>
                     </DialogHeader>
 
@@ -373,7 +377,7 @@ export function EditEmployeeDialog({
                         )}
 
                         {/* ─── TAB 2: Hourly Rate (Admin-Only — never shown to employee) ─── */}
-                        {activeTab === "hourly-rate" && (
+                        {!hideHourlyRate && activeTab === "hourly-rate" && (
                             <div className="space-y-5">
                                 {/* Lending Rate Breakdown */}
                                 <div className="bg-white rounded-lg p-4 border border-card-border shadow-xs space-y-3">
