@@ -131,9 +131,10 @@ This repository enforces strict database migration practices and verification pr
   `<table>_<purpose>_check` (e.g. `bookings_dates_check`, `users_contact_check`, `work_orders_dates_check`).
 - **Defensive Nullability:** All critical domain columns (currency codes, status flags, JSON audit logs/arrays) MUST use `NOT NULL DEFAULT ...` (e.g., `default_currency VARCHAR NOT NULL DEFAULT 'USD'`, `edit_audit_log JSONB NOT NULL DEFAULT '[]'::jsonb`) to prevent frontend/API runtime crashes from unexpected `null` values.
 
-### 3. Migrations as the Single Source of Truth
+### 3. Declarative Schema & Migrations
+- **Master Declarative Blueprint (`supabase/schema.sql`):** The repository maintains a single, comprehensive `supabase/schema.sql` representing the entire 37-table database structure (tables, columns, enums, RLS policies, and RPC functions) in its current state. AI assistants and developers should consult this file as the master structural blueprint.
 - **No Dashboard Schema Changes:** **Never** create or modify tables, columns, constraints, or RLS policies directly via the Supabase web UI dashboard.
-- **Timestamped Migrations:** All database changes must be written as versioned `.sql` files inside `supabase/migrations/` using UTC timestamp prefixes (`YYYYMMDDHHMMSS_description.sql`).
+- **Timestamped Migrations:** All database incremental changes must be written as versioned `.sql` files inside `supabase/migrations/` using UTC timestamp prefixes (`YYYYMMDDHHMMSS_description.sql`).
 - **Diff Before Deploy:** Always verify proposed SQL changes against the target environment using:
   `npx supabase db diff --project-ref <target-project-id>`
 - **Deploy via CLI / Script:** Deploy committed migration files to the remote database using:
