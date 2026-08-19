@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
 
         const booking = rawBooking as any;
 
-        if (booking.status === "Cancelled") {
+        if (booking.status?.toLowerCase() === "cancelled") {
             return NextResponse.json({ error: "Booking already cancelled" }, { status: 400 });
         }
 
@@ -71,7 +71,7 @@ export async function POST(req: NextRequest) {
         let refundReason = "";
         let stripeRefundId: string | null = null;
 
-        if (booking.status === "Pending") {
+        if (booking.status?.toLowerCase() === "pending") {
             // Uncaptured payment intent. Just cancel it fully.
             refundAmountCents = 0; 
             refundReason = "Booking was pending — authorization cancelled without charge";

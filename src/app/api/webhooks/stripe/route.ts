@@ -47,6 +47,7 @@ export async function POST(req: NextRequest) {
                 .select('company_id')
                 .eq('user_id', userId)
                 .eq('status', 'Active')
+                .eq('is_primary_company', true)
                 .maybeSingle();
 
             if (member?.company_id) {

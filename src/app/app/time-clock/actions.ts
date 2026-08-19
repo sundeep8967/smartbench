@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
+import { getTenantContext } from "@/lib/auth/get-tenant-context";
 
 interface GpsCoords {
     lat: number;
@@ -27,12 +28,7 @@ export async function timeClockAction(
 
     if (!user) throw new Error("Unauthorized");
 
-    const { data: member } = await supabase
-        .from('company_members')
-        .select('company_id')
-        .eq('user_id', user.id)
-        .eq('status', 'Active')
-        .single();
+    const member = await getTenantContext(supabase, user.id);
 
     if (!member) throw new Error("No active company");
 
@@ -241,12 +237,7 @@ export async function manualTimeEntryAction(
 
     if (!user) throw new Error("Unauthorized");
 
-    const { data: member } = await supabase
-        .from('company_members')
-        .select('company_id')
-        .eq('user_id', user.id)
-        .eq('status', 'Active')
-        .single();
+    const member = await getTenantContext(supabase, user.id);
 
     if (!member) throw new Error("No active company");
 
@@ -381,12 +372,7 @@ export async function submitManualTimesheetForBookingAction(params: {
 
     if (!booking) throw new Error("Booking not found or not authorized");
 
-    const { data: member } = await supabase
-        .from('company_members')
-        .select('company_id')
-        .eq('user_id', user.id)
-        .eq('status', 'Active')
-        .single();
+    const member = await getTenantContext(supabase, user.id);
 
     if (!member) throw new Error("No active company membership");
 

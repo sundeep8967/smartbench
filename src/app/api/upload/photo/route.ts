@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
+import { getTenantContext } from "@/lib/auth/get-tenant-context";
 
 export async function POST(req: NextRequest) {
     try {
@@ -16,12 +17,7 @@ export async function POST(req: NextRequest) {
         
         // Authorization: User can upload for themselves, or Admin/Manager can upload for workers in their company
         if (workerId !== user.id) {
-            const { data: requesterMember } = await supabase
-                .from('company_members')
-                .select('company_id, roles')
-                .eq('user_id', user.id)
-                .eq('status', 'Active')
-                .maybeSingle();
+            const requesterMember = await getTenantContext(supabase, user.id);
 
             const rawRoles: any = requesterMember?.roles;
             const roles: string[] = Array.isArray(rawRoles) ? rawRoles : [];

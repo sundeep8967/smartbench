@@ -11,16 +11,15 @@ export async function GET(req: NextRequest) {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    // Only Super Admins (role contains 'SuperAdmin' or 'super_admin')
+    // Only Super Admins (canonical lowercase 'superadmin')
     const { data: memberData } = await supabase
         .from("company_members")
         .select("roles")
         .eq("user_id", user.id)
-        .eq("status", "Active")
-        .maybeSingle();
+        .eq("status", "Active");
 
-    const roles: string[] = (memberData as any)?.roles || [];
-    const rolesLower = roles.map(r => r.toLowerCase());
+    const allRoles = (memberData || []).flatMap((m: any) => m.roles || []);
+    const rolesLower = allRoles.map((r: string) => r.toLowerCase());
     const isSuperAdmin = rolesLower.some(r => r === "superadmin");
     if (!isSuperAdmin) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });

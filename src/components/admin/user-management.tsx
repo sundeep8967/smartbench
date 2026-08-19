@@ -57,50 +57,66 @@ function DateCell({ iso }: { iso: string | null | undefined }) {
     );
 }
 
-function getUserType(u: any): "Account User" | "Employee" | "Invited" {
-    if (u.is_pending_invite) return "Invited";
-    const roles = (u.company_members?.[0]?.roles || []).map((x: string) => x.toLowerCase());
-    if (roles.includes("admin") || roles.includes("owner") || roles.includes("superadmin") || roles.includes("super_admin")) {
-        return "Account User";
-    }
-    return "Employee";
+function getUserRoles(u: any): string[] {
+    return (u.company_members || []).flatMap((cm: any) => cm.roles || []).map((x: string) => x.toLowerCase());
 }
 
-function UserTypeBadge({ type, showInfo = false }: { type: "Account User" | "Employee" | "Invited"; showInfo?: boolean }) {
+const ROLE_CONFIG: Record<string, { label: string; className: string }> = {
+    superadmin: {
+        label: "Super Admin",
+        className: "bg-purple-50 text-purple-700 border-purple-200",
+    },
+    admin: {
+        label: "Admin",
+        className: "bg-blue-50 text-blue-700 border-blue-200",
+    },
+    manager: {
+        label: "Manager",
+        className: "bg-teal-50 text-teal-700 border-teal-200",
+    },
+    supervisor: {
+        label: "Supervisor",
+        className: "bg-sky-50 text-sky-700 border-sky-200",
+    },
+    worker: {
+        label: "Worker",
+        className: "bg-violet-50 text-violet-700 border-violet-200",
+    },
+};
+
+function UserRolesBadge({ u }: { u: any }) {
+    if (u.is_pending_invite) {
+        return (
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-amber-50 text-amber-700 border-amber-200 inline-flex items-center justify-center">
+                Invited
+            </span>
+        );
+    }
+    const roles = getUserRoles(u);
+    if (!roles || roles.length === 0) {
+        return (
+            <span className="text-[10px] font-medium px-2 py-0.5 rounded-full border bg-gray-50 text-gray-500 border-gray-200 inline-flex items-center justify-center">
+                No Role
+            </span>
+        );
+    }
+    const uniqueRoles = Array.from(new Set(roles));
     return (
-        <div className="inline-flex items-center gap-1.5">
-            <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border inline-flex items-center justify-center w-fit ${
-                type === "Account User" ? "bg-blue-50 text-blue-700 border-blue-200"
-                : type === "Employee" ? "bg-violet-50 text-violet-700 border-violet-200"
-                : "bg-amber-50 text-amber-700 border-amber-200"
-            }`}>{type}</span>
-            {showInfo && (
-                <Tooltip>
-                    <TooltipTrigger asChild>
-                        <button type="button" className="inline-flex items-center justify-center p-0.5 rounded-full text-text-tertiary hover:text-text-primary hover:bg-gray-100 transition-colors cursor-pointer shrink-0">
-                            <Info size={13} />
-                        </button>
-                    </TooltipTrigger>
-                    <TooltipContent side="top" className="z-[9999] max-w-xs p-2.5 bg-gray-900 text-white shadow-xl">
-                        {type === "Account User" ? (
-                            <>
-                                <p className="font-semibold text-xs text-white">Paying / Account User</p>
-                                <p className="text-[11px] text-gray-200 mt-0.5">Company owner, manager, or decision-maker with billing and hiring permissions.</p>
-                            </>
-                        ) : type === "Employee" ? (
-                            <>
-                                <p className="font-semibold text-xs text-white">Field Worker & Crew</p>
-                                <p className="text-[11px] text-gray-200 mt-0.5">Tradesperson or worker rostered under this company to perform shifts on job sites.</p>
-                            </>
-                        ) : (
-                            <>
-                                <p className="font-semibold text-xs text-white">Pending Invitation</p>
-                                <p className="text-[11px] text-gray-200 mt-0.5">Invited crew member who has not completed registration yet.</p>
-                            </>
-                        )}
-                    </TooltipContent>
-                </Tooltip>
-            )}
+        <div className="inline-flex flex-wrap items-center gap-1">
+            {uniqueRoles.map((r: string) => {
+                const conf = ROLE_CONFIG[r] || {
+                    label: r.charAt(0).toUpperCase() + r.slice(1),
+                    className: "bg-gray-50 text-gray-700 border-gray-200",
+                };
+                return (
+                    <span
+                        key={r}
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full border inline-flex items-center justify-center ${conf.className}`}
+                    >
+                        {conf.label}
+                    </span>
+                );
+            })}
         </div>
     );
 }
@@ -355,8 +371,8 @@ function SharedModals({
                     </DialogHeader>
                     <div className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm pt-1">
                         <div className="flex flex-col gap-0.5">
-                            <span className="text-[10px] text-text-tertiary uppercase font-semibold tracking-wide">Type</span>
-                            {userDetail ? <UserTypeBadge type={getUserType(userDetail)} showInfo /> : <span className="text-text-tertiary">—</span>}
+                            <span className="text-[10px] text-text-tertiary uppercase font-semibold tracking-wide">Role(s)</span>
+                            {userDetail ? <UserRolesBadge u={userDetail} /> : <span className="text-text-tertiary">—</span>}
                         </div>
                         {[
                             { label: "Company", value: userDetail?.company_members?.[0]?.company?.name || "—" },
@@ -483,7 +499,7 @@ function SharedModals({
                                     <p className="text-sm font-medium text-gray-900">{m.full_name || "—"}</p>
                                     <p className="text-xs text-text-secondary">{m.email}</p>
                                 </div>
-                                <UserTypeBadge type={getUserType(m)} showInfo />
+                                <UserRolesBadge u={m} />
                             </div>
                         ))}
                     </div>
@@ -578,7 +594,7 @@ function AllTable({ dataList, allForCompany, onUserClick, onCompanyClick, action
                                 <th className="px-5 py-3 cursor-pointer select-none" onClick={() => onToggleSort?.("full_name")}>
                                     User {onToggleSort && <SortIcon field="full_name" />}
                                 </th>
-                                <th className="px-5 py-3">Type</th>
+                                <th className="px-5 py-3">Role(s)</th>
                                 <th className="px-5 py-3">Company</th>
                                 <th className="px-5 py-3">Status</th>
                                 <th className="px-5 py-3 text-center cursor-pointer select-none" onClick={() => onToggleSort?.("strikes")}>
@@ -595,7 +611,6 @@ function AllTable({ dataList, allForCompany, onUserClick, onCompanyClick, action
                         </thead>
                         <tbody className="divide-y divide-gray-100 bg-white">
                             {paged.map((u: any) => {
-                                const type = getUserType(u);
                                 const companyName = u.company_members?.[0]?.company?.name;
                                 return (
                                     <tr key={u.id} className="hover:bg-gray-50/50 transition-colors">
@@ -606,7 +621,7 @@ function AllTable({ dataList, allForCompany, onUserClick, onCompanyClick, action
                                             </button>
                                         </td>
                                         <td className="px-5 py-3.5">
-                                            <UserTypeBadge type={type} />
+                                            <UserRolesBadge u={u} />
                                         </td>
                                         <td className="px-5 py-3.5">
                                             {companyName ? (
@@ -722,8 +737,8 @@ function UsersView({ allUsers, allForCompany, actions }: {
     // Only Account Users (non-pending, admin/owner roles)
     const accountUsers = allUsers.filter(u => {
         if (u.is_pending_invite) return true;
-        const r = (u.company_members?.[0]?.roles || []).map((x: string) => x.toLowerCase());
-        return r.includes("admin") || r.includes("owner") || r.includes("superadmin") || r.includes("super_admin");
+        const r = getUserRoles(u);
+        return r.includes("admin") || r.includes("superadmin") || r.includes("manager");
     });
 
     const processed = useMemo(() => {
@@ -969,14 +984,18 @@ export function UserManagement() {
         else { setEmpSortField(f); setEmpSortDir("asc"); }
     }
 
-    function processUsers(list: any[], search: string, filterStatus: string, filterType: string, sf: SortField, sd: SortDir) {
+    function processUsers(list: any[], search: string, filterStatus: string, filterRole: string, sf: SortField, sd: SortDir) {
         let out = list.filter(u => {
             const q = search.toLowerCase();
             if (q && !u.full_name?.toLowerCase().includes(q) && !u.email?.toLowerCase().includes(q)) return false;
-            const t = getUserType(u);
-            if (filterType === "account" && t !== "Account User") return false;
-            if (filterType === "employee" && t !== "Employee") return false;
-            if (filterType === "invited" && t !== "Invited") return false;
+            const roles = getUserRoles(u);
+            if (filterRole !== "all") {
+                if (filterRole === "invited") {
+                    if (!u.is_pending_invite) return false;
+                } else if (!roles.includes(filterRole.toLowerCase())) {
+                    return false;
+                }
+            }
             if (filterStatus === "active" && (u.is_banned || u.is_pending_invite)) return false;
             if (filterStatus === "banned" && !u.is_banned) return false;
             if (filterStatus === "invited" && !u.is_pending_invite) return false;
@@ -1001,19 +1020,19 @@ export function UserManagement() {
     const allProcessed = useMemo(() => processUsers(allUsers, allSearch, allFilterStatus, allFilterType, allSortField, allSortDir),
         [allUsers, allSearch, allFilterStatus, allFilterType, allSortField, allSortDir]);
 
-    const employees = allUsers.filter(u => {
+    const adminUsers = allUsers.filter(u => {
         if (u.is_pending_invite) return false;
-        const r = (u.company_members?.[0]?.roles || []).map((x: string) => x.toLowerCase());
-        return !r.includes("admin") && !r.includes("owner") && !r.includes("superadmin") && !r.includes("super_admin");
+        const r = getUserRoles(u);
+        return r.includes("admin") || r.includes("superadmin") || r.includes("manager");
     });
-    const empProcessed = useMemo(() => processUsers(employees, empSearch, empFilterStatus, "all", empSortField, empSortDir),
-        [employees, empSearch, empFilterStatus, empSortField, empSortDir]);
 
-    const accountCount = allUsers.filter(u => {
-        if (u.is_pending_invite) return true;
-        const r = (u.company_members?.[0]?.roles || []).map((x: string) => x.toLowerCase());
-        return r.includes("admin") || r.includes("owner") || r.includes("superadmin") || r.includes("super_admin");
-    }).length;
+    const workerUsers = allUsers.filter(u => {
+        if (u.is_pending_invite) return false;
+        const r = getUserRoles(u);
+        return r.includes("worker") || (!r.includes("admin") && !r.includes("superadmin") && !r.includes("manager"));
+    });
+    const empProcessed = useMemo(() => processUsers(workerUsers, empSearch, empFilterStatus, "all", empSortField, empSortDir),
+        [workerUsers, empSearch, empFilterStatus, empSortField, empSortDir]);
 
     if (isLoading) return (
         <div className="flex items-center justify-center py-16">
@@ -1026,8 +1045,8 @@ export function UserManagement() {
             <Tabs defaultValue="all" className="w-full">
                 <TabsList className="flex flex-wrap h-auto gap-1 p-1.5 max-w-fit mb-4">
                     <TabsTrigger value="all">All ({allUsers.length})</TabsTrigger>
-                    <TabsTrigger value="system_users">Users ({accountCount})</TabsTrigger>
-                    <TabsTrigger value="employees">Employees ({employees.length})</TabsTrigger>
+                    <TabsTrigger value="system_users">Admins &amp; Managers ({adminUsers.length})</TabsTrigger>
+                    <TabsTrigger value="employees">Workers ({workerUsers.length})</TabsTrigger>
                 </TabsList>
 
             {/* ── ALL tab ── */}
@@ -1049,11 +1068,14 @@ export function UserManagement() {
                         </SelectContent>
                     </Select>
                     <Select value={allFilterType} onValueChange={setAllFilterType}>
-                        <SelectTrigger className="h-8 text-xs w-36"><SelectValue placeholder="All Types" /></SelectTrigger>
+                        <SelectTrigger className="h-8 text-xs w-36"><SelectValue placeholder="All Roles" /></SelectTrigger>
                         <SelectContent>
-                            <SelectItem value="all">All Types</SelectItem>
-                            <SelectItem value="account">Account Users</SelectItem>
-                            <SelectItem value="employee">Employees</SelectItem>
+                            <SelectItem value="all">All Roles</SelectItem>
+                            <SelectItem value="superadmin">Super Admin</SelectItem>
+                            <SelectItem value="admin">Admin</SelectItem>
+                            <SelectItem value="manager">Manager</SelectItem>
+                            <SelectItem value="supervisor">Supervisor</SelectItem>
+                            <SelectItem value="worker">Worker</SelectItem>
                             <SelectItem value="invited">Invited</SelectItem>
                         </SelectContent>
                     </Select>

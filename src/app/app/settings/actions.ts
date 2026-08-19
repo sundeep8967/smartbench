@@ -2,8 +2,37 @@
 
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
+import { getTenantContext } from "@/lib/auth/get-tenant-context";
+
+async function resolveTargetWorker(supabase: any, user: any, targetWorkerId?: string) {
+    if (!targetWorkerId || targetWorkerId === user.id) {
+        return user.id;
+    }
+    // Verify user is an admin/manager/supervisor/superadmin of the target worker's company
+    const tenantContext = await getTenantContext(supabase, user.id);
+    if (!tenantContext) throw new Error("No active company");
+
+    const userRoles: string[] = Array.isArray(tenantContext.roles)
+        ? tenantContext.roles.map((r: any) => String(r).toLowerCase())
+        : [];
+    const isAuthorized = userRoles.some(r => ['superadmin', 'admin', 'manager', 'supervisor'].includes(r));
+    if (!isAuthorized) throw new Error("Forbidden: insufficient permissions to edit employee");
+
+    // Verify target worker belongs to the same company
+    const { data: targetMember } = await supabase
+        .from('company_members')
+        .select('id')
+        .eq('user_id', targetWorkerId)
+        .eq('company_id', tenantContext.company_id)
+        .maybeSingle();
+
+    if (!targetMember) throw new Error("Target employee does not belong to your company");
+
+    return targetWorkerId;
+}
 
 export async function updateGeneralProfileAction(data: {
+    worker_id?: string;
     full_name: string;
     phone?: string;
     avatar_url?: string;
@@ -19,6 +48,8 @@ export async function updateGeneralProfileAction(data: {
     const { data: { user } } = await supabase.auth.getUser();
 
     if (!user) throw new Error("Unauthorized");
+
+    const targetUserId = await resolveTargetWorker(supabase, user, data.worker_id);
 
     // 1. Update public.users using adminSupabase
     const userUpdates: Record<string, any> = {
@@ -36,13 +67,13 @@ export async function updateGeneralProfileAction(data: {
     const { error: userError } = await adminSupabase
         .from('users')
         .update(userUpdates)
-        .eq('id', user.id);
+        .eq('id', targetUserId);
 
     if (userError) throw new Error(`Failed to update user profile: ${userError.message}`);
 
     // 2. Update Supabase Auth user_metadata via admin
     try {
-        await adminSupabase.auth.admin.updateUserById(user.id, {
+        await adminSupabase.auth.admin.updateUserById(targetUserId, {
             user_metadata: {
                 full_name: data.full_name,
                 name: data.full_name,
@@ -57,7 +88,7 @@ export async function updateGeneralProfileAction(data: {
 
     // 3. Upsert worker_profiles record with address & languages using adminSupabase
     const workerUpdates: Record<string, any> = {
-        user_id: user.id,
+        user_id: targetUserId,
         updated_at: new Date().toISOString(),
     };
     if (data.languages !== undefined) workerUpdates.languages = data.languages;
@@ -75,6 +106,8 @@ export async function updateGeneralProfileAction(data: {
     if (workerError) throw new Error(`Failed to update worker profile: ${workerError.message}`);
 
     revalidatePath("/app/profile");
+    revalidatePath(`/app/employee/${targetUserId}`);
+    revalidatePath("/app/employees");
     revalidatePath("/app/settings");
     revalidatePath("/app/marketplace");
     return { success: true };
@@ -98,11 +131,13 @@ export async function removeAvatarAction() {
 
 
 
-export async function getWorkerRolesAction() {
+export async function getWorkerRolesAction(targetUserId?: string) {
     const supabase = await createClient();
     const adminSupabase = await createAdminClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { primaryRole: null, secondaryRoles: [], certifications: [] };
+
+    const effectiveUserId = await resolveTargetWorker(supabase, user, targetUserId);
 
     const { data: workerRoles } = await adminSupabase
         .from('worker_roles')
@@ -115,7 +150,7 @@ export async function getWorkerRolesAction() {
             trades(id, name),
             roles(id, name)
         `)
-        .eq('worker_id', user.id)
+        .eq('worker_id', effectiveUserId)
         .order('role_type');
 
     const roleIds = (workerRoles || []).map((r: any) => r.id);
@@ -157,7 +192,7 @@ export async function getWorkerRolesAction() {
             system_certification_id,
             system_certifications(id, name, credential_type)
         `)
-        .eq('worker_id', user.id)
+        .eq('worker_id', effectiveUserId)
         .order('created_at');
 
     const certifications = (certs || []).map((c: any) => ({
@@ -178,6 +213,7 @@ export async function getWorkerRolesAction() {
 }
 
 export async function saveWorkerRolesAction(data: {
+    targetUserId?: string;
     primaryRole: {
         trade_id: string;
         role_id: string;
@@ -211,12 +247,14 @@ export async function saveWorkerRolesAction(data: {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) throw new Error("Unauthorized");
 
+    const effectiveUserId = await resolveTargetWorker(supabase, user, data.targetUserId);
+
     // 1. Save Primary Role
     if (data.primaryRole.trade_id && data.primaryRole.role_id) {
         const { data: existingPrimary } = await adminSupabase
             .from('worker_roles')
             .select('id')
-            .eq('worker_id', user.id)
+            .eq('worker_id', effectiveUserId)
             .eq('role_type', 'primary')
             .maybeSingle();
 
@@ -235,7 +273,7 @@ export async function saveWorkerRolesAction(data: {
             const { data: newRole, error } = await adminSupabase
                 .from('worker_roles')
                 .insert({
-                    worker_id: user.id,
+                    worker_id: effectiveUserId,
                     trade_id: data.primaryRole.trade_id,
                     role_id: data.primaryRole.role_id,
                     role_type: 'primary',
@@ -261,7 +299,7 @@ export async function saveWorkerRolesAction(data: {
     const { data: currentSecRoles } = await adminSupabase
         .from('worker_roles')
         .select('id')
-        .eq('worker_id', user.id)
+        .eq('worker_id', effectiveUserId)
         .eq('role_type', 'secondary');
 
     const toDelete = (currentSecRoles || []).filter((r: any) => !incomingSecIds.includes(r.id)).map((r: any) => r.id);
@@ -287,7 +325,7 @@ export async function saveWorkerRolesAction(data: {
             const { data: newSec, error } = await adminSupabase
                 .from('worker_roles')
                 .insert({
-                    worker_id: user.id,
+                    worker_id: effectiveUserId,
                     trade_id: sr.trade_id,
                     role_id: sr.role_id,
                     role_type: 'secondary',
@@ -323,7 +361,7 @@ export async function saveWorkerRolesAction(data: {
     const { data: currentCerts } = await adminSupabase
         .from('worker_certifications')
         .select('id')
-        .eq('worker_id', user.id);
+        .eq('worker_id', effectiveUserId);
 
     const incomingCertIds = data.certifications.map(c => c.id).filter(Boolean);
     const certsToDelete = (currentCerts || []).filter((c: any) => !incomingCertIds.includes(c.id)).map((c: any) => c.id);
@@ -350,7 +388,7 @@ export async function saveWorkerRolesAction(data: {
         } else {
             // Insert new record
             await adminSupabase.from('worker_certifications').insert({
-                worker_id: user.id,
+                worker_id: effectiveUserId,
                 system_certification_id: cert.system_certification_id || null,
                 credential_type: (cert.credential_type as any) || 'training_cert',
                 cert_number: cert.cert_number || null,
@@ -367,31 +405,37 @@ export async function saveWorkerRolesAction(data: {
     await adminSupabase
         .from('worker_profiles')
         .upsert({
-            user_id: user.id,
+            user_id: effectiveUserId,
             trade: primaryTradeName || null,
             updated_at: new Date().toISOString()
         }, { onConflict: 'user_id' });
 
     revalidatePath("/app/profile");
+    revalidatePath(`/app/employee/${effectiveUserId}`);
+    revalidatePath("/app/employees");
     revalidatePath("/app/marketplace");
     return { success: true };
 }
 
 export async function updateMarketplacePreferencesAction(data: {
+    worker_id?: string;
     travel_radius_miles: number;
     earliest_start_time: string;
     latest_end_time: string;
     tools_equipment?: string;
 }) {
     const supabase = await createClient();
+    const adminSupabase = await createAdminClient();
     const { data: { user } } = await supabase.auth.getUser();
 
     if (!user) throw new Error("Unauthorized");
 
-    const { error } = await supabase
+    const effectiveUserId = await resolveTargetWorker(supabase, user, data.worker_id);
+
+    const { error } = await adminSupabase
         .from('worker_profiles')
         .upsert({
-            user_id: user.id,
+            user_id: effectiveUserId,
             travel_radius_miles: data.travel_radius_miles,
             earliest_start_time: data.earliest_start_time,
             latest_end_time: data.latest_end_time,
@@ -402,6 +446,8 @@ export async function updateMarketplacePreferencesAction(data: {
     if (error) throw new Error(`Failed to update marketplace preferences: ${error.message}`);
 
     revalidatePath("/app/profile");
+    revalidatePath(`/app/employee/${effectiveUserId}`);
+    revalidatePath("/app/employees");
     revalidatePath("/app/marketplace");
     return { success: true };
 }
@@ -470,7 +516,7 @@ export async function updateCompanyProfileAction(companyId: string, data: {
     if (!member) throw new Error("Forbidden");
 
     const roles = (member.roles as string[]).map(r => r.toLowerCase());
-    if (!roles.includes('admin') && !roles.includes('manager') && !roles.includes('owner')) {
+    if (!roles.includes('admin') && !roles.includes('manager') && !roles.includes('superadmin')) {
         throw new Error("Insufficient permissions");
     }
 
@@ -519,7 +565,7 @@ export async function updateTeamMemberRoleAction(memberId: string, newRole: stri
     if (!callerMember) throw new Error("Forbidden");
 
     const callerRoles = (callerMember.roles as string[]).map(r => r.toLowerCase());
-    if (!callerRoles.includes('admin') && !callerRoles.includes('manager') && !callerRoles.includes('owner')) {
+    if (!callerRoles.includes('admin') && !callerRoles.includes('manager') && !callerRoles.includes('superadmin')) {
         throw new Error("Insufficient permissions to change member roles");
     }
 
@@ -568,8 +614,8 @@ export async function removeTeamMemberAction(memberId: string) {
     if (!callerMember) throw new Error("Forbidden");
 
     const callerRoles = (callerMember.roles as string[]).map(r => r.toLowerCase());
-    if (!callerRoles.includes('admin') && !callerRoles.includes('owner')) {
-        throw new Error("Only an Admin or Owner can remove team members");
+    if (!callerRoles.includes('admin') && !callerRoles.includes('superadmin')) {
+        throw new Error("Only an Admin can remove team members");
     }
 
     const { error: updateError } = await supabase
@@ -593,7 +639,28 @@ export async function submitWorkerOnboardingAction() {
 
     if (!user) throw new Error("Unauthorized");
 
-    // 1. Update user_state to 'Pending_Review' (or 'Profile_Complete')
+    // Validate required fields before allowing submission
+    const [userData, workerProfile, primaryRole] = await Promise.all([
+        (adminSupabase.from('users') as any).select('full_name, mobile_number').eq('id', user.id).maybeSingle(),
+        adminSupabase.from('worker_profiles').select('home_zip_code, home_city').eq('user_id', user.id).maybeSingle(),
+        adminSupabase.from('worker_roles').select('id, trade_id, role_id').eq('worker_id', user.id).eq('role_type', 'primary').maybeSingle(),
+    ]);
+
+    const hasName = Boolean(userData.data?.full_name?.trim());
+    const hasPhone = Boolean(userData.data?.mobile_number?.trim());
+    const hasAddress = Boolean(workerProfile.data?.home_zip_code?.trim() || workerProfile.data?.home_city?.trim());
+    const hasPrimaryRole = Boolean(primaryRole.data?.trade_id && primaryRole.data?.role_id);
+
+    if (!hasName || !hasPhone || !hasAddress || !hasPrimaryRole) {
+        const missing = [];
+        if (!hasName) missing.push("Full Name");
+        if (!hasPhone) missing.push("Phone Number");
+        if (!hasAddress) missing.push("Home Address / Zip");
+        if (!hasPrimaryRole) missing.push("Primary Trade & Role");
+        return { error: `Cannot submit for approval. Missing required fields: ${missing.join(", ")}` };
+    }
+
+    // 1. Update user_state to 'Pending_Review'
     const { error: userError } = await (adminSupabase.from('users') as any)
         .update({
             user_state: 'Pending_Review',
@@ -612,15 +679,11 @@ export async function submitWorkerOnboardingAction() {
     }
 
     // 2. Fetch company_id and admin users of this worker's company
-    const { data: member } = await supabase
-        .from('company_members')
-        .select('company_id, user:users!inner(full_name, email)')
-        .eq('user_id', user.id)
-        .eq('status', 'Active')
-        .maybeSingle();
+    const member = await getTenantContext(supabase, user.id);
 
     if (member?.company_id) {
-        const workerName = (member.user as any)?.full_name || (member.user as any)?.email || "An employee";
+        const { data: userRecord } = await adminSupabase.from('users').select('full_name, email').eq('id', user.id).maybeSingle();
+        const workerName = userRecord?.full_name || userRecord?.email || "An employee";
 
         // Find all admins/managers in this company to notify
         const { data: adminMembers } = await adminSupabase
@@ -632,7 +695,7 @@ export async function submitWorkerOnboardingAction() {
         const adminUserIds = (adminMembers || [])
             .filter((m: any) => {
                 const roles = Array.isArray(m.roles) ? m.roles.map((r: any) => String(r).toLowerCase()) : [];
-                return roles.some((r: string) => ['admin', 'superadmin', 'manager', 'owner'].includes(r));
+                return roles.some((r: string) => ['admin', 'superadmin', 'manager'].includes(r));
             })
             .map((m: any) => m.user_id);
 

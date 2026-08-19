@@ -270,7 +270,7 @@ export function BookingsManagement() {
                 const matchBorrower = b.borrower_company?.name?.toLowerCase().includes(q);
                 if (!matchId && !matchWorker && !matchLender && !matchBorrower) return false;
             }
-            if (filterStatus !== "all" && b.status !== filterStatus) return false;
+            if (filterStatus !== "all" && b.status?.toLowerCase() !== filterStatus.toLowerCase()) return false;
             return true;
         });
 

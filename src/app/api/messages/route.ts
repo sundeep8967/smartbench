@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
+import { getTenantContext } from "@/lib/auth/get-tenant-context";
 
 // GET /api/messages — fetch all messages for my company (both sent & received)
 export async function GET(request: NextRequest) {
@@ -9,12 +10,7 @@ export async function GET(request: NextRequest) {
 
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const { data: member } = await supabase
-        .from('company_members')
-        .select('company_id')
-        .eq('user_id', user.id)
-        .eq('status', 'Active')
-        .maybeSingle();
+    const member = await getTenantContext(supabase, user.id);
 
     if (!member) return NextResponse.json({ messages: [], conversations: [] });
 
@@ -114,12 +110,7 @@ export async function PATCH(request: NextRequest) {
 
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const { data: member } = await supabase
-        .from('company_members')
-        .select('company_id')
-        .eq('user_id', user.id)
-        .eq('status', 'Active')
-        .maybeSingle();
+    const member = await getTenantContext(supabase, user.id);
 
     if (!member) return NextResponse.json({ error: "No active company" }, { status: 403 });
 

@@ -65,7 +65,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
             color: "blue"
         });
 
-        if (booking.status === 'Cancelled') {
+        if (booking.status?.toLowerCase() === 'cancelled') {
             events.push({
                 id: `booking_cancelled`,
                 type: "cancellation",

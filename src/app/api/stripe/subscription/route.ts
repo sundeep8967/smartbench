@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { stripe } from '@/lib/stripe';
 import { createClient } from '@/lib/supabase/server';
+import { getTenantContext } from "@/lib/auth/get-tenant-context";
 
 // Monthly: $30/mo | Annual: $300/yr
 // These should be real Stripe Price IDs from your Stripe dashboard
@@ -33,18 +34,17 @@ export async function POST(request: Request) {
         }
 
         // Get company for this user
-        const { data: member } = await supabase
-            .from('company_members')
-            .select('company_id, companies(id, name, stripe_customer_id, subscription_status, stripe_subscription_id)')
-            .eq('user_id', user.id)
-            .eq('status', 'Active')
-            .single();
+        const member = await getTenantContext(supabase, user.id);
 
         if (!member) {
             return NextResponse.json({ error: 'No active company membership found' }, { status: 403 });
         }
 
-        const company = Array.isArray(member.companies) ? member.companies[0] : member.companies as any;
+        const { data: company } = await supabase
+            .from('companies')
+            .select('name, stripe_customer_id, stripe_subscription_id, subscription_status')
+            .eq('id', member.company_id)
+            .maybeSingle();
         const companyId = member.company_id;
 
         if (!company) {

@@ -234,7 +234,6 @@ export function BetaAccessManager() {
                             <div className="divide-y divide-gray-100 rounded-xl border border-gray-100 bg-white overflow-hidden shadow-sm">
                                 {allowedEmails.map((email) => {
                                     const initial = email.charAt(0).toUpperCase();
-                                    const isAdmin = email === "sundeep8967@gmail.com" || email === "peter.wegier@gmail.com";
 
                                     return (
                                         <div key={email} className="flex items-center justify-between px-5 py-3.5 hover:bg-gray-50/60 transition-colors">
@@ -245,11 +244,6 @@ export function BetaAccessManager() {
                                                 <div>
                                                     <div className="flex items-center gap-2">
                                                         <span className="text-sm font-semibold text-gray-900">{email}</span>
-                                                        {isAdmin && (
-                                                            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-100">
-                                                                Super Admin
-                                                            </span>
-                                                        )}
                                                     </div>
                                                     <span className="text-xs text-text-tertiary">Approved for Google OAuth login</span>
                                                 </div>

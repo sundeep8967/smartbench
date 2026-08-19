@@ -91,7 +91,8 @@ export async function GET(request: NextRequest) {
                 const { data: members } = await supabaseAdmin
                     .from('company_members')
                     .select('user_id, user:users!inner(email)')
-                    .eq('company_id', search.borrower_company_id);
+                    .eq('company_id', search.borrower_company_id)
+                    .eq('status', 'Active');
 
                 if (members && members.length > 0) {
                     const uniqueMembers = members.filter(

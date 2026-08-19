@@ -1,24 +1,43 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/use-toast";
 import { updateMarketplacePreferencesAction } from "@/app/app/settings/actions";
-import { Navigation, Clock, Wrench, Save, Loader2 } from "lucide-react";
+import { Navigation, Clock, Wrench, Info, Save, Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 import * as SliderPrimitive from "@radix-ui/react-slider";
 
 interface MarketplacePreferencesTabProps {
+    targetUserId?: string;
     initialData: {
         travel_radius_miles?: number | null;
         earliest_start_time?: string | null;
         latest_end_time?: string | null;
         tools_equipment?: string | null;
     };
+}
+
+function InfoTooltip({ text, side = "top" }: { text: string; side?: "top" | "bottom" | "left" | "right" }) {
+    return (
+        <TooltipProvider delayDuration={100}>
+            <Tooltip>
+                <TooltipTrigger asChild>
+                    <span className="inline-flex items-center justify-center h-4 w-4 rounded-full bg-blue-100 text-blue-600 cursor-default shrink-0" aria-label="More info">
+                        <Info size={10} strokeWidth={2.5} />
+                    </span>
+                </TooltipTrigger>
+                <TooltipContent side={side} className="max-w-xs text-xs leading-relaxed bg-gray-900 text-white px-3 py-2 rounded-lg shadow-xl border-0">
+                    {text}
+                </TooltipContent>
+            </Tooltip>
+        </TooltipProvider>
+    );
 }
 
 // Time helper functions
@@ -36,13 +55,16 @@ function numberToTimeString(num: number): string {
     return `${hours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}`;
 }
 
-function formatTimeDisplay(num: number): string {
-    const hours24 = Math.floor(num);
-    const minutes = Math.round((num - hours24) * 60);
-    return `${hours24.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}`;
+function formatTimeDisplay12h(num: number): string {
+    const totalMinutes = Math.round(num * 60);
+    const hours24 = Math.floor(totalMinutes / 60) % 24;
+    const minutes = totalMinutes % 60;
+    const period = hours24 < 12 ? "AM" : "PM";
+    const hours12 = hours24 % 12 === 0 ? 12 : hours24 % 12;
+    return `${hours12}:${minutes.toString().padStart(2, "0")} ${period}`;
 }
 
-export function MarketplacePreferencesTab({ initialData }: MarketplacePreferencesTabProps) {
+export function MarketplacePreferencesTab({ initialData, targetUserId }: MarketplacePreferencesTabProps) {
     const { toast } = useToast();
     const [loading, setLoading] = useState(false);
 
@@ -81,6 +103,7 @@ export function MarketplacePreferencesTab({ initialData }: MarketplacePreference
         }
         try {
             await updateMarketplacePreferencesAction({
+                worker_id: targetUserId,
                 travel_radius_miles: travelRadius,
                 earliest_start_time: earliestStartTime,
                 latest_end_time: latestEndTime,
@@ -108,10 +131,8 @@ export function MarketplacePreferencesTab({ initialData }: MarketplacePreference
                     <CardTitle className="text-lg font-bold text-gray-900 flex items-center gap-2">
                         <Navigation className="h-5 w-5 text-primary" />
                         Travel Radius
+                        <InfoTooltip text="Set the maximum distance you are willing to travel from your home location for job bookings." />
                     </CardTitle>
-                    <CardDescription>
-                        Set the maximum distance you are willing to travel from your home location for job bookings.
-                    </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                     <div className="flex items-center gap-4">
@@ -153,20 +174,18 @@ export function MarketplacePreferencesTab({ initialData }: MarketplacePreference
                 <CardHeader>
                     <CardTitle className="text-lg font-bold text-gray-900 flex items-center gap-2">
                         <Clock className="h-5 w-5 text-primary" />
-                        Start & End Times
+                        Start &amp; End Times
+                        <InfoTooltip text="Define your standard availability window for daily shifts and booking requests." />
                     </CardTitle>
-                    <CardDescription>
-                        Define your standard availability window for daily shifts and booking requests.
-                    </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
                     <div className="space-y-6 pt-2">
-                        {/* Time range header badge / values */}
+                        {/* Time display in 12h format */}
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gray-50/50 p-4 rounded-xl border border-gray-100">
                             <div>
                                 <Label className="text-xs font-bold text-gray-500 uppercase tracking-wider">Availability Window</Label>
                                 <div className="text-xl font-extrabold text-gray-900 tracking-tight mt-0.5">
-                                    {formatTimeDisplay(startVal)} – {formatTimeDisplay(endVal)}
+                                    {formatTimeDisplay12h(startVal)} – {formatTimeDisplay12h(endVal)}
                                 </div>
                             </div>
                             <div>
@@ -193,13 +212,13 @@ export function MarketplacePreferencesTab({ initialData }: MarketplacePreference
                                 <SliderPrimitive.Thumb className="block h-5 w-5 rounded-full border-2 border-primary bg-white shadow-md ring-offset-white transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2" />
                             </SliderPrimitive.Root>
 
-                            {/* Timeline labels */}
+                            {/* Timeline labels in 12h format */}
                             <div className="flex justify-between text-[11px] font-bold text-gray-400 mt-3 px-1">
-                                <span>00:00</span>
-                                <span>06:00</span>
-                                <span>12:00</span>
-                                <span>18:00</span>
-                                <span>24:00</span>
+                                <span>12 AM</span>
+                                <span>6 AM</span>
+                                <span>12 PM</span>
+                                <span>6 PM</span>
+                                <span>12 AM</span>
                             </div>
                         </div>
                     </div>
@@ -211,16 +230,14 @@ export function MarketplacePreferencesTab({ initialData }: MarketplacePreference
                 <CardHeader>
                     <CardTitle className="text-lg font-bold text-gray-900 flex items-center gap-2">
                         <Wrench className="h-5 w-5 text-primary" />
-                        Tools & Equipment
+                        Tools &amp; Equipment
+                        <InfoTooltip text="List the hand tools, power tools, safety equipment, or work vehicle you bring to job sites. Providing an accurate tool list helps contractors match you with jobs that require specific equipment." />
                     </CardTitle>
-                    <CardDescription>
-                        List the hand tools, power tools, safety equipment, or work vehicle you bring to job sites.
-                    </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                     <div className="space-y-1.5">
                         <Label htmlFor="tools_equipment" className="text-xs font-bold text-gray-700">
-                            Available Gear & Equipment
+                            Available Gear &amp; Equipment
                         </Label>
                         <Textarea
                             id="tools_equipment"
@@ -230,9 +247,6 @@ export function MarketplacePreferencesTab({ initialData }: MarketplacePreference
                             rows={4}
                             className="font-medium text-sm leading-relaxed"
                         />
-                        <p className="text-[11px] text-text-tertiary">
-                            Providing an accurate tool list helps contractors match you with jobs that require specific equipment.
-                        </p>
                     </div>
                 </CardContent>
             </Card>

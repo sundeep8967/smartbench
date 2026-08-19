@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { getTenantContext } from "@/lib/auth/get-tenant-context";
 
 export async function POST(request: NextRequest) {
     const supabase = await createClient();
@@ -18,18 +19,14 @@ export async function POST(request: NextRequest) {
         }
 
         // Verify User is Admin/Manager/Owner
-        const { data: member, error: memberError } = await supabase
-            .from("company_members")
-            .select("company_id, roles, status")
-            .eq("user_id", user.id)
-            .single();
+        const member = await getTenantContext(supabase, user.id);
 
-        if (memberError || !member || member.status !== 'Active') {
+        if (!member) {
             return NextResponse.json({ error: "Forbidden" }, { status: 403 });
         }
 
         const roles = (member.roles as string[]).map(r => r.toLowerCase());
-        if (!roles.includes("admin") && !roles.includes("manager") && !roles.includes("owner")) {
+        if (!roles.includes("admin") && !roles.includes("manager") && !roles.includes("superadmin")) {
             return NextResponse.json({ error: "Insufficient permissions" }, { status: 403 });
         }
 

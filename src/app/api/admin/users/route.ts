@@ -36,7 +36,6 @@ export async function GET(request: NextRequest) {
             worker_profiles (
                 trade,
                 skills,
-                certifications,
                 home_city,
                 home_state,
                 home_zip_code,

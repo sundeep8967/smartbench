@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { stripe } from "@/lib/stripe";
+import { getTenantContext } from "@/lib/auth/get-tenant-context";
 
 // POST /api/stripe/withdraw — Trigger a Stripe Express payout to the lender's bank
 export async function POST(req: NextRequest) {
@@ -10,12 +11,7 @@ export async function POST(req: NextRequest) {
         if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
         // Get the user's company and Stripe account
-        const { data: member } = await supabase
-            .from('company_members')
-            .select('company_id')
-            .eq('user_id', user.id)
-            .eq('status', 'Active')
-            .maybeSingle();
+        const member = await getTenantContext(supabase, user.id);
 
         if (!member) return NextResponse.json({ error: "No active company" }, { status: 403 });
 
@@ -88,12 +84,7 @@ export async function GET(req: NextRequest) {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-        const { data: member } = await supabase
-            .from('company_members')
-            .select('company_id')
-            .eq('user_id', user.id)
-            .eq('status', 'Active')
-            .maybeSingle();
+        const member = await getTenantContext(supabase, user.id);
 
         if (!member) return NextResponse.json({ error: "No active company" }, { status: 403 });
 

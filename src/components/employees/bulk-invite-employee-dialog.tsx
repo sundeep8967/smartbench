@@ -35,7 +35,7 @@ export function BulkInviteEmployeeDialog({ onInvitesSent }: { onInvitesSent?: ()
     const [open, setOpen] = useState(false);
     const [loading, setLoading] = useState(false);
     const [invites, setInvites] = useState<InviteRow[]>([
-        { id: '1', email: '', firstName: '', lastName: '', role: 'Field Worker' }
+        { id: '1', email: '', firstName: '', lastName: '', role: 'worker' }
     ]);
     const { toast } = useToast();
 
@@ -168,11 +168,10 @@ export function BulkInviteEmployeeDialog({ onInvitesSent }: { onInvitesSent?: ()
                                                     <SelectValue />
                                                 </SelectTrigger>
                                                 <SelectContent>
-                                                    <SelectItem value="Field Worker">Field Worker</SelectItem>
-                                                    <SelectItem value="Field Supervisor">Field Supervisor</SelectItem>
-                                                    <SelectItem value="Office Manager">Office Manager</SelectItem>
-                                                    <SelectItem value="Admin">Admin</SelectItem>
-                                                    <SelectItem value="Member">Member</SelectItem>
+                                                    <SelectItem value="worker">Field Worker</SelectItem>
+                                                    <SelectItem value="supervisor">Field Supervisor</SelectItem>
+                                                    <SelectItem value="manager">Office Manager</SelectItem>
+                                                    <SelectItem value="admin">Admin</SelectItem>
                                                 </SelectContent>
                                             </Select>
                                         </div>
