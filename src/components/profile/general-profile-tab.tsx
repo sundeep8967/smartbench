@@ -106,7 +106,7 @@ export function GeneralProfileTab({ initialData, targetUserId, children }: Gener
     // Languages state
     const savedLanguages: Language[] = initialData.languages || [];
     const savedEnglish = savedLanguages.find(l => l.name === "English");
-    const [englishProficiency, setEnglishProficiency] = useState(savedEnglish?.proficiency || "Fluent / Professional");
+    const [englishProficiency, setEnglishProficiency] = useState(savedEnglish?.proficiency || "");
     const [additionalLanguages, setAdditionalLanguages] = useState<Language[]>(
         savedLanguages.filter(l => l.name !== "English")
     );
@@ -114,9 +114,13 @@ export function GeneralProfileTab({ initialData, targetUserId, children }: Gener
     const [selectedProficiency, setSelectedProficiency] = useState("Fluent / Professional");
 
     const languages: Language[] = [
-        { name: "English", proficiency: englishProficiency || "Fluent / Professional" },
+        // Only include English once the user has confirmed a proficiency
+        ...(englishProficiency ? [{ name: "English", proficiency: englishProficiency }] : []),
         ...additionalLanguages
     ];
+
+    // Whether the user has confirmed their English proficiency (required before adding other languages)
+    const englishConfirmed = Boolean(englishProficiency);
 
     // Handle photo upload with instant local preview
     const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -550,20 +554,14 @@ export function GeneralProfileTab({ initialData, targetUserId, children }: Gener
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
-                    {/* Primary English Proficiency */}
-                    <div className="space-y-2">
-                        <Label className="text-sm font-bold text-gray-900">
+                    {/* English Proficiency — Required */}
+                    <div className="space-y-1.5">
+                        <Label className="text-xs font-bold text-gray-700">
                             English Proficiency <span className="text-red-500">*</span>
                         </Label>
-                        <p className="text-xs text-text-secondary">
-                            {PROFICIENCIES.find(p => p.value === englishProficiency)?.description || "Select your level of English fluency for on-site job communication."}
-                        </p>
-                        <Select
-                            value={englishProficiency}
-                            onValueChange={v => setEnglishProficiency(v)}
-                        >
-                            <SelectTrigger className="bg-white max-w-md">
-                                <SelectValue placeholder="Select English proficiency..." />
+                        <Select value={englishProficiency} onValueChange={v => setEnglishProficiency(v)}>
+                            <SelectTrigger className="bg-white max-w-sm">
+                                <SelectValue placeholder="Select your English proficiency..." />
                             </SelectTrigger>
                             <SelectContent>
                                 {PROFICIENCIES.map(prof => (
@@ -572,13 +570,27 @@ export function GeneralProfileTab({ initialData, targetUserId, children }: Gener
                                     </SelectItem>
                                 ))}
                             </SelectContent>
+
                         </Select>
+                        {/* Show description of the currently selected level below the trigger */}
+                        {englishConfirmed ? (
+                            <p className="text-[11px] text-text-secondary">
+                                {PROFICIENCIES.find(p => p.value === englishProficiency)?.description}
+                            </p>
+                        ) : (
+                            <p className="text-[11px] text-amber-700 font-medium">
+                                Select your English proficiency to unlock additional languages.
+                            </p>
+                        )}
                     </div>
 
-                    {/* Additional Languages */}
-                    <div className="pt-4 border-t border-card-border space-y-4">
+
+                    {/* Additional Languages — locked until English is set */}
+                    <div className={`pt-4 border-t border-card-border space-y-4 transition-opacity duration-200 ${
+                        englishConfirmed ? "opacity-100" : "opacity-40 pointer-events-none select-none"
+                    }`}>
                         <div>
-                            <h3 className="text-sm font-bold text-gray-900">Additional Languages (Optional)</h3>
+                            <h3 className="text-sm font-bold text-gray-900">Additional Languages <span className="text-text-tertiary font-normal text-xs">(Optional)</span></h3>
                             <p className="text-xs text-text-secondary mt-0.5">
                                 Add other languages you speak to match with bilingual crews and job sites.
                             </p>
@@ -586,7 +598,7 @@ export function GeneralProfileTab({ initialData, targetUserId, children }: Gener
                         <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end max-w-2xl">
                             <div className="sm:col-span-6 space-y-1.5">
                                 <Label className="text-xs font-semibold text-gray-700">Language</Label>
-                                <Select value={selectedLang} onValueChange={setSelectedLang}>
+                                <Select value={selectedLang} onValueChange={setSelectedLang} disabled={!englishConfirmed}>
                                     <SelectTrigger className="w-full bg-white">
                                         <SelectValue placeholder="Select a language..." />
                                     </SelectTrigger>
@@ -617,7 +629,7 @@ export function GeneralProfileTab({ initialData, targetUserId, children }: Gener
                             </div>
                             <div className="sm:col-span-4 space-y-1.5">
                                 <Label className="text-xs font-semibold text-gray-700">Proficiency</Label>
-                                <Select value={selectedProficiency} onValueChange={setSelectedProficiency}>
+                                <Select value={selectedProficiency} onValueChange={setSelectedProficiency} disabled={!englishConfirmed}>
                                     <SelectTrigger className="w-full bg-white">
                                         <SelectValue placeholder="Proficiency" />
                                     </SelectTrigger>
@@ -634,9 +646,9 @@ export function GeneralProfileTab({ initialData, targetUserId, children }: Gener
                                 <Button
                                     type="button"
                                     onClick={handleAddLanguage}
-                                    disabled={!selectedLang || !selectedProficiency}
+                                    disabled={!selectedLang || !selectedProficiency || !englishConfirmed}
                                     className={`w-full font-bold h-10 transition-all duration-200 ${
-                                        selectedLang && selectedProficiency
+                                        selectedLang && selectedProficiency && englishConfirmed
                                             ? "bg-primary text-white hover:bg-primary/90 shadow-sm cursor-pointer"
                                             : "bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed hover:bg-gray-100"
                                     }`}
@@ -680,3 +692,4 @@ export function GeneralProfileTab({ initialData, targetUserId, children }: Gener
         </form>
     );
 }
+
