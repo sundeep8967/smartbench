@@ -395,9 +395,6 @@ export function NotificationPreferencesForm({ initialData }: { initialData?: any
                                                     <div className="space-y-0.5">
                                                         <p className="font-semibold text-gray-900 text-xs">{item.title}</p>
                                                         <p className="text-[11.5px] text-text-secondary leading-snug">{item.description}</p>
-                                                        <p className="text-[10.5px] text-primary font-medium flex items-center gap-1">
-                                                            <span className="font-bold text-gray-500">Trigger:</span> {item.trigger}
-                                                        </p>
                                                     </div>
                                                 </td>
                                                 <td className="px-4 py-3 text-center align-middle">
