@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SelectGroup, SelectLabel, SelectSeparator } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/use-toast";
-import { updateGeneralProfileAction, removeAvatarAction } from "@/app/app/settings/actions";
+import { updateGeneralProfileAction } from "@/app/app/settings/actions";
 import { LocationPickerMap } from "@/components/ui/location-picker-map";
 import { AddressInput } from "@/components/ui/address-input";
 import { Camera, User, Phone, MapPin, Globe, Plus, X, Save, Loader2 } from "lucide-react";
@@ -70,10 +70,11 @@ export function GeneralProfileTab({ initialData, targetUserId, children }: Gener
     const [initialAvatar, setInitialAvatar] = useState(initialData.avatar_url || "");
 
     useEffect(() => {
-        if (initialData.avatar_url) {
-            setAvatarUrl(initialData.avatar_url);
-            setInitialAvatar(initialData.avatar_url);
-        }
+        // Always sync avatar from fresh initialData (e.g. after page refetch on visibilitychange).
+        // Do NOT skip when falsy — that would leave the local state stale after navigating away.
+        const freshUrl = initialData.avatar_url || "";
+        setAvatarUrl(freshUrl);
+        setInitialAvatar(freshUrl);
     }, [initialData.avatar_url]);
 
     useEffect(() => {
@@ -302,65 +303,101 @@ export function GeneralProfileTab({ initialData, targetUserId, children }: Gener
                 </CardHeader>
                 <CardContent className="space-y-6">
                     {/* Avatar Upload Section */}
-                    <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5 pb-6 border-b border-gray-100">
-                        <div className="relative group">
-                            <div className="h-24 w-24 rounded-full overflow-hidden border-2 border-gray-200 bg-gray-100 flex items-center justify-center shadow-md">
-                                <img
-                                    src={avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(fullName || initialData.email || 'User')}&background=2563eb&color=fff&size=128&bold=true`}
-                                    alt={fullName || "Avatar"}
-                                    className="h-full w-full object-cover"
-                                    referrerPolicy="no-referrer"
-                                    crossOrigin="anonymous"
-                                    onError={(e) => {
-                                        const name = fullName || initialData.email || 'User';
-                                        (e.target as HTMLImageElement).src = `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=2563eb&color=fff&size=128&bold=true`;
-                                    }}
-                                />
-                            </div>
-                            <button
-                                type="button"
-                                onClick={() => fileInputRef.current?.click()}
-                                disabled={uploading}
-                                className="absolute inset-0 rounded-full bg-black/40 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity disabled:opacity-50 cursor-pointer"
-                                aria-label="Change photo"
-                            >
-                                {uploading ? <Loader2 className="h-6 w-6 animate-spin" /> : <Camera className="h-6 w-6" />}
-                            </button>
-                            <input
-                                type="file"
-                                ref={fileInputRef}
-                                onChange={handleFileChange}
-                                accept="image/*"
-                                className="hidden"
-                            />
-                        </div>
+                    {(() => {
+                        const hasRealPhoto = Boolean(avatarUrl && !avatarUrl.includes('ui-avatars.com'));
+                        // Derive initials for the colored fallback circle
+                        const displayName = fullName || initialData.email || 'User';
+                        const initials = displayName.trim().split(/\s+/).map((w: string) => w[0]?.toUpperCase() || '').slice(0, 2).join('');
 
-                        <div className="text-center sm:text-left space-y-1.5 flex-1">
-                            <p className="text-sm font-semibold text-gray-900">Profile Photo</p>
-                            <p className="text-xs text-text-secondary">
-                                JPG, PNG or WebP (max 5MB). Professional headshot recommended.
-                            </p>
-                            <div className="pt-1 flex gap-2 justify-center sm:justify-start">
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => fileInputRef.current?.click()}
-                                    disabled={uploading}
-                                    className="text-xs font-semibold"
-                                >
-                                    {uploading ? (
-                                        "Uploading..."
-                                    ) : (
-                                        <>
-                                            <Camera className="h-3.5 w-3.5 mr-1.5 text-gray-500" />
-                                            {avatarUrl ? "Change Photo" : "Upload Photo"}
-                                        </>
-                                    )}
-                                </Button>
+                        return (
+                            <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5 pb-6 border-b border-gray-100">
+                                <div className="relative group">
+                                    {/* Always render the colored-initial fallback circle underneath */}
+                                    <div className="h-24 w-24 rounded-full overflow-hidden border-2 border-gray-200 shadow-md flex items-center justify-center bg-primary text-white text-2xl font-bold select-none">
+                                        {hasRealPhoto ? (
+                                            <img
+                                                src={avatarUrl}
+                                                alt={displayName}
+                                                className="h-full w-full object-cover"
+                                                onError={(e) => {
+                                                    // Only fire once — remove handler then clear src so the fallback circle shows
+                                                    (e.target as HTMLImageElement).onerror = null;
+                                                    (e.target as HTMLImageElement).style.display = 'none';
+                                                }}
+                                            />
+                                        ) : (
+                                            <span>{initials}</span>
+                                        )}
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => fileInputRef.current?.click()}
+                                        disabled={uploading}
+                                        className="absolute inset-0 rounded-full bg-black/40 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity disabled:opacity-50 cursor-pointer"
+                                        aria-label="Change photo"
+                                    >
+                                        {uploading ? <Loader2 className="h-6 w-6 animate-spin" /> : <Camera className="h-6 w-6" />}
+                                    </button>
+                                    <input
+                                        type="file"
+                                        ref={fileInputRef}
+                                        onChange={handleFileChange}
+                                        accept="image/*"
+                                        className="hidden"
+                                    />
+                                </div>
+
+                                <div className="text-center sm:text-left space-y-1.5 flex-1">
+                                    <p className="text-sm font-semibold text-gray-900">Profile Photo</p>
+                                    <p className="text-xs text-text-secondary">
+                                        JPG, PNG or WebP (max 5MB). Professional headshot recommended.
+                                    </p>
+                                    <div className="pt-1 flex gap-2 justify-center sm:justify-start">
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() => fileInputRef.current?.click()}
+                                            disabled={uploading}
+                                            className="text-xs font-semibold"
+                                        >
+                                            {uploading ? (
+                                                "Uploading..."
+                                            ) : (
+                                                <>
+                                                    <Camera className="h-3.5 w-3.5 mr-1.5 text-gray-500" />
+                                                    {hasRealPhoto ? "Change Photo" : "Upload Photo"}
+                                                </>
+                                            )}
+                                        </Button>
+                                        {/* Remove is only shown when the user has a real uploaded photo — never for the colored initials fallback */}
+                                        {hasRealPhoto && (
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="sm"
+                                                disabled={uploading}
+                                                onClick={async () => {
+                                                    setAvatarUrl("");
+                                                    setInitialAvatar("");
+                                                    try {
+                                                        const { removeAvatarAction } = await import("@/app/app/settings/actions");
+                                                        await removeAvatarAction();
+                                                        if (typeof window !== "undefined") {
+                                                            window.dispatchEvent(new CustomEvent("profilePhotoUpdated", { detail: { url: "" } }));
+                                                        }
+                                                    } catch {}
+                                                }}
+                                                className="text-xs font-semibold text-red-500 hover:text-red-700 hover:bg-red-50"
+                                            >
+                                                Remove
+                                            </Button>
+                                        )}
+                                    </div>
+                                </div>
                             </div>
-                        </div>
-                    </div>
+                        );
+                    })()}
 
                     {/* Name & Phone Inputs */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
