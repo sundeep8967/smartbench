@@ -4,6 +4,7 @@ import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { sendWorkerInvite } from '@/lib/services/mail';
 import { getCurrentUserRole } from '@/lib/auth/rbac';
 import { getBaseUrl } from '@/lib/utils';
+import { getTenantContext } from "@/lib/auth/get-tenant-context";
 
 export async function POST(request: NextRequest) {
     try {
@@ -13,7 +14,9 @@ export async function POST(request: NextRequest) {
 
         // Normalize input: accepts { emails: string[] } OR { email: string }
         const emails: string[] = body.emails || (body.email ? [body.email] : []);
-        const role = body.role || 'Field Worker'; // Title Case
+        const rawRole = body.role || 'worker';
+        const role = typeof rawRole === 'string' ? rawRole.toLowerCase() : 'worker';
+        const normalizedRoleToAssign = role === 'field worker' || role === 'employee' ? 'worker' : role;
 
         if (emails.length === 0) {
             return NextResponse.json({ error: 'No emails provided' }, { status: 400 });
@@ -26,12 +29,7 @@ export async function POST(request: NextRequest) {
         }
 
         // 2. Get Admin's Company Context
-        const { data: adminMember } = await adminSupabase
-            .from('company_members')
-            .select('company_id, roles, companies(name)')
-            .eq('user_id', user.id)
-            .eq('status', 'Active')
-            .maybeSingle();
+        const adminMember = await getTenantContext(supabase, user.id);
 
         if (!adminMember) {
             return NextResponse.json({ error: 'Admin is not part of an active company' }, { status: 400 });
@@ -39,9 +37,13 @@ export async function POST(request: NextRequest) {
 
         const companyId = adminMember.company_id;
 
-        // Handle joined query result type safety
-        const companies = adminMember.companies as any;
-        const companyName = companies?.name || 'SmartBench';
+        // Fetch company name separately (getTenantContext doesn't include the companies join)
+        const { data: companyData } = await adminSupabase
+            .from('companies')
+            .select('name')
+            .eq('id', companyId)
+            .maybeSingle();
+        const companyName = companyData?.name || 'SmartBench';
 
         // Ensure user is Admin or Manager or SuperAdmin
         const rawRoles: string[] = Array.isArray(adminMember.roles)
@@ -57,7 +59,6 @@ export async function POST(request: NextRequest) {
         }
 
         const results = [];
-        const normalizedRoleToAssign = typeof role === 'string' ? role.toLowerCase() : 'worker';
 
         // 3. Process each email
         for (const email of emails) {
@@ -81,6 +82,13 @@ export async function POST(request: NextRequest) {
                         }, { onConflict: 'user_id, company_id' });
 
                     if (memberError) throw memberError;
+
+                    // Clean up any lingering pending invite for this email in this company
+                    await adminSupabase
+                        .from('company_invitations')
+                        .update({ status: 'accepted' })
+                        .eq('company_id', companyId)
+                        .eq('email', email.toLowerCase());
                 } else {
                     // User does not exist: Add to company_invitations
                     const { error: inviteError } = await adminSupabase
@@ -88,7 +96,7 @@ export async function POST(request: NextRequest) {
                         .upsert({
                             company_id: companyId,
                             email,
-                            role,
+                            role: normalizedRoleToAssign,
                             status: 'pending',
                             invited_by: user.id
                         }, { onConflict: 'company_id, email' });

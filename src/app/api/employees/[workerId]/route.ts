@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
+import { getTenantContext } from "@/lib/auth/get-tenant-context";
 
 export async function GET(
     request: NextRequest,
@@ -13,12 +14,7 @@ export async function GET(
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     // Get the requesting user's company
-    const { data: requesterMember } = await supabase
-        .from('company_members')
-        .select('company_id')
-        .eq('user_id', user.id)
-        .eq('status', 'Active')
-        .maybeSingle();
+    const requesterMember = await getTenantContext(supabase, user.id);
 
     if (!requesterMember) return NextResponse.json({ error: "No active company" }, { status: 403 });
 
@@ -30,7 +26,7 @@ export async function GET(
             user_id,
             roles,
             status,
-            user:users!inner(full_name, email, user_state)
+            user:users!inner(full_name, email, mobile_number, user_state)
         `)
         .eq('user_id', workerId)
         .eq('company_id', requesterMember.company_id)
@@ -48,7 +44,7 @@ export async function GET(
     // Get hourly rate for this company using admin client
     const { data: rate } = await adminSupabase
         .from('worker_rates')
-        .select('hourly_rate')
+        .select('hourly_rate, base_pay_rate, labor_burden_rate, markup_rate')
         .eq('worker_id', workerId)
         .eq('company_id', requesterMember.company_id)
         .maybeSingle();
@@ -144,6 +140,7 @@ export async function GET(
         user_id: member.user_id,
         name: (member.user as any)?.full_name || 'Unknown',
         email: (member.user as any)?.email || '',
+        phone: (member.user as any)?.mobile_number || '',
         user_state: (member.user as any)?.user_state || 'Pending_Profile',
         roles: member.roles,
         status: member.status,
@@ -153,17 +150,26 @@ export async function GET(
         skills: profile?.skills || [],
         // Full profile data
         photo_url: profile?.photo_url || null,
+        home_city: profile?.home_city || '',
+        home_state: profile?.home_state || '',
         home_zip_code: profile?.home_zip_code || null,
-        max_travel_distance_miles: profile?.max_travel_distance_miles || 50,
-        earliest_start_time: profile?.earliest_start_time || null,
-        latest_end_time: profile?.latest_end_time || null,
+        lat: profile?.lat ?? null,
+        lng: profile?.lng ?? null,
+        languages: profile?.languages || [{ name: "English", proficiency: "Fluent" }],
+        travel_radius_miles: profile?.travel_radius_miles || profile?.max_travel_distance_miles || 50,
+        max_travel_distance_miles: profile?.max_travel_distance_miles || profile?.travel_radius_miles || 50,
+        earliest_start_time: profile?.earliest_start_time || '06:00',
+        latest_end_time: profile?.latest_end_time || '17:00',
         tools_equipment: profile?.tools_equipment || '',
         long_term_eligible: profile?.long_term_eligible || false,
         shifts_worked: profile?.shifts_worked || 0,
         on_time_rating: profile?.on_time_rating || null,
         overall_rating: profile?.overall_rating || null,
-        // Structured data
+        // Structured data & Rates
         hourly_rate: rate?.hourly_rate || null,
+        base_pay_rate: rate?.base_pay_rate || null,
+        labor_burden_rate: rate?.labor_burden_rate || null,
+        markup_rate: rate?.markup_rate || null,
         primary_role: primaryRole,
         secondary_roles: secondaryRoles,
         certifications: normalizedCerts,

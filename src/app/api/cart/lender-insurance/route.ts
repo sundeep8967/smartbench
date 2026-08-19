@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
+import { getTenantContext } from "@/lib/auth/get-tenant-context";
 
 /**
  * GET /api/cart/lender-insurance
@@ -16,12 +17,7 @@ export async function GET(request: NextRequest) {
     }
 
     // Get Borrower Company
-    const { data: member } = await supabase
-        .from('company_members')
-        .select('company_id')
-        .eq('user_id', user.id)
-        .eq('status', 'Active')
-        .maybeSingle();
+    const member = await getTenantContext(supabase, user.id);
 
     if (!member) return NextResponse.json({ error: "No active company" }, { status: 403 });
 
@@ -38,6 +34,8 @@ export async function GET(request: NextRequest) {
                 full_name,
                 company_members!inner(
                     company_id,
+                    is_primary_company,
+                    status,
                     companies(id, name)
                 )
             )
@@ -55,7 +53,8 @@ export async function GET(request: NextRequest) {
 
     for (const item of cartItems) {
         const workerData = item.worker as any;
-        const companyMember = workerData?.company_members?.[0];
+        const companyMembers: any[] = workerData?.company_members || [];
+        const companyMember = companyMembers.find(cm => cm.is_primary_company && cm.status === 'Active') || companyMembers[0];
         if (companyMember?.company_id) {
             lenderCompanyIds.add(companyMember.company_id);
             lenderCompanyNames[companyMember.company_id] = companyMember.companies?.name || 'Unknown Company';

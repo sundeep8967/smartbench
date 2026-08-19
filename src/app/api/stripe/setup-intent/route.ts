@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import Stripe from "stripe";
+import { getTenantContext } from "@/lib/auth/get-tenant-context";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
     apiVersion: '2023-10-16' as any,
@@ -16,12 +17,7 @@ export async function POST(request: NextRequest) {
 
     try {
         // 1. Get Company
-        const { data: member } = await supabase
-            .from('company_members')
-            .select('company_id')
-            .eq('user_id', user.id)
-            .eq('status', 'Active')
-            .maybeSingle();
+        const member = await getTenantContext(supabase, user.id);
 
         if (!member) return NextResponse.json({ error: "No active company" }, { status: 403 });
 

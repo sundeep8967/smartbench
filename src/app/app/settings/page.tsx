@@ -81,7 +81,7 @@ export default function SettingsPage() {
     // Invite Modal State
     const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
     const [inviteEmail, setInviteEmail] = useState("");
-    const [inviteRole, setInviteRole] = useState("Manager");
+    const [inviteRole, setInviteRole] = useState("manager");
     const [isInviting, setIsInviting] = useState(false);
 
     const tabs = [
@@ -389,11 +389,10 @@ export default function SettingsPage() {
                                     <SelectValue placeholder="Select role" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="Admin">Admin — Full access, manage team and settings</SelectItem>
-                                    <SelectItem value="Manager">Office Manager — Manage employees and bookings</SelectItem>
-                                    <SelectItem value="Supervisor">Field Supervisor — Shift check-ins and approve hours</SelectItem>
-                                    <SelectItem value="Employee">Field Worker — Personal dashboard and time clock</SelectItem>
-                                    <SelectItem value="Member">Member — Read-only viewer</SelectItem>
+                                    <SelectItem value="admin">Admin — Full access, manage team and settings</SelectItem>
+                                    <SelectItem value="manager">Office Manager — Manage employees and bookings</SelectItem>
+                                    <SelectItem value="supervisor">Field Supervisor — Shift check-ins and approve hours</SelectItem>
+                                    <SelectItem value="worker">Field Worker — Personal dashboard and time clock</SelectItem>
                                 </SelectContent>
                             </Select>
                         </div>

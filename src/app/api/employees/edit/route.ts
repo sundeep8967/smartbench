@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
+import { getTenantContext } from "@/lib/auth/get-tenant-context";
 
 export async function POST(request: NextRequest) {
     try {
@@ -21,6 +22,8 @@ export async function POST(request: NextRequest) {
             labor_burden_rate,
             markup_rate,
             approve, // boolean flag to approve worker profile and onboarding
+            reject, // boolean flag to reject and send worker back to edit their profile
+            rejectNote, // optional note from admin explaining what needs to change
             // Profile page fields
             long_term_eligible,
             home_zip_code,
@@ -39,12 +42,7 @@ export async function POST(request: NextRequest) {
         }
 
         // Verify the current user belongs to a company that this worker also belongs to
-        const { data: companyMember } = await supabase
-            .from('company_members')
-            .select('company_id, roles')
-            .eq('user_id', user.id)
-            .eq('status', 'Active')
-            .maybeSingle();
+        const companyMember = await getTenantContext(supabase, user.id);
 
         if (!companyMember) {
             return NextResponse.json({ error: "No active company found for user" }, { status: 403 });
@@ -52,13 +50,31 @@ export async function POST(request: NextRequest) {
 
         const { data: workerMember } = await supabase
             .from('company_members')
-            .select('id')
+            .select('id, roles')
             .eq('user_id', workerId)
             .eq('company_id', companyMember.company_id)
+            .eq('status', 'Active')
             .maybeSingle();
 
         if (!workerMember) {
             return NextResponse.json({ error: "Worker does not belong to your company" }, { status: 403 });
+        }
+
+        // Guard: Approve/Reject must NEVER run on non-worker roles.
+        // Admins, managers, supervisors are not subject to the profile approval workflow.
+        // If this is attempted, it would corrupt their global user_state across all companies.
+        if (approve || reject) {
+            const rawRoles = Array.isArray(workerMember.roles) ? workerMember.roles : [];
+            const memberRoles: string[] = rawRoles.map((r: any) => String(r).toLowerCase());
+            const isNonWorkerRole = memberRoles.some(r =>
+                ['admin', 'superadmin', 'manager', 'supervisor'].includes(r)
+            );
+            if (isNonWorkerRole) {
+                return NextResponse.json(
+                    { error: "Cannot approve or reject a member with admin, manager, or supervisor role." },
+                    { status: 403 }
+                );
+            }
         }
 
         // Update worker_profiles with any provided fields
@@ -186,8 +202,31 @@ export async function POST(request: NextRequest) {
                 .eq('company_id', companyMember.company_id);
         }
 
-        // If approve flag is true, mark user_state as 'Profile_Complete' so employee can now be listed
+        // If approve flag is true, validate profile completeness before marking user_state as 'Profile_Complete'
         if (approve) {
+            const [workerUserData, workerProfileData, primaryRoleData] = await Promise.all([
+                (adminSupabase.from('users') as any).select('full_name, mobile_number').eq('id', workerId).maybeSingle(),
+                adminSupabase.from('worker_profiles').select('home_zip_code, home_city').eq('user_id', workerId).maybeSingle(),
+                adminSupabase.from('worker_roles').select('id, trade_id, role_id').eq('worker_id', workerId).eq('role_type', 'primary').maybeSingle(),
+            ]);
+
+            const hasName = Boolean(workerUserData.data?.full_name?.trim());
+            const hasPhone = Boolean(workerUserData.data?.mobile_number?.trim());
+            const hasAddress = Boolean(workerProfileData.data?.home_zip_code?.trim() || workerProfileData.data?.home_city?.trim());
+            const hasPrimaryRole = Boolean(primaryRoleData.data?.trade_id && primaryRoleData.data?.role_id);
+
+            if (!hasPrimaryRole || !hasName || !hasPhone || !hasAddress) {
+                const missing = [];
+                if (!hasPrimaryRole) missing.push("Primary Trade & Role");
+                if (!hasName) missing.push("Full Name");
+                if (!hasPhone) missing.push("Phone Number");
+                if (!hasAddress) missing.push("Home Address / Zip");
+                return NextResponse.json(
+                    { error: `Cannot approve profile: Worker is missing required fields (${missing.join(", ")}).` },
+                    { status: 400 }
+                );
+            }
+
             await (adminSupabase.from('users') as any)
                 .update({
                     user_state: 'Profile_Complete',
@@ -200,6 +239,32 @@ export async function POST(request: NextRequest) {
                 user_id: workerId,
                 title: "Profile Approved & Verified",
                 message: "Your company administrator has approved your onboarding profile and configured your marketplace lending rates.",
+                type: "team_member_joined",
+                action_url: "/app/profile",
+                read: false,
+                created_at: new Date().toISOString()
+            });
+        }
+
+        // If reject flag is true, send worker back to Pending_Profile state so they can revise
+        if (reject) {
+            await (adminSupabase.from('users') as any)
+                .update({
+                    user_state: 'Profile_Rejected',
+                    updated_at: new Date().toISOString()
+                })
+                .eq('id', workerId);
+
+            // Notify the worker that their profile needs revision (include admin's note if provided)
+            const baseMessage = "Your company administrator has reviewed your profile and requires some changes before approval.";
+            const fullMessage = rejectNote
+                ? `${baseMessage}\n\nNote from your administrator: ${rejectNote}`
+                : `${baseMessage} Please review your profile and resubmit.`;
+
+            await (adminSupabase.from('notifications') as any).insert({
+                user_id: workerId,
+                title: "Profile Needs Revision",
+                message: fullMessage,
                 type: "team_member_joined",
                 action_url: "/app/profile",
                 read: false,

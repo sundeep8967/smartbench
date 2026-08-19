@@ -2,6 +2,7 @@
 
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { sendWorkerInvite, sendInviteCancelledEmail } from "@/lib/services/mail";
+import { getTenantContext } from "@/lib/auth/get-tenant-context";
 
 export async function deleteEmployeeAction(userId: string) {
     try {
@@ -11,14 +12,9 @@ export async function deleteEmployeeAction(userId: string) {
         if (!user) throw new Error("Unauthorized");
 
         // Verify company relation and admin role
-        const { data: member } = await supabase
-            .from('company_members')
-        .select('company_id, roles')
-        .eq('user_id', user.id)
-        .eq('status', 'Active')
-        .single();
+        const member = await getTenantContext(supabase, user.id);
 
-    if (!member) throw new Error("Forbidden");
+        if (!member) throw new Error("Forbidden");
 
     // Check Role
     const roles = (member.roles as string[]).map(r => r.toLowerCase());

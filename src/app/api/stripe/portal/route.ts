@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { stripe } from '@/lib/stripe';
 import { createClient } from '@/lib/supabase/server';
+import { getTenantContext } from "@/lib/auth/get-tenant-context";
 
 // Customer portal — lets users manage/cancel/update their subscription
 export async function POST(request: Request) {
@@ -13,14 +14,14 @@ export async function POST(request: Request) {
         }
 
         // Get company and customer ID
-        const { data: member } = await supabase
-            .from('company_members')
-            .select('company_id, companies(stripe_customer_id)')
-            .eq('user_id', user.id)
-            .eq('status', 'Active')
-            .single();
+        const member = await getTenantContext(supabase, user.id);
+        if (!member) return NextResponse.json({ error: 'No active company' }, { status: 403 });
 
-        const company = Array.isArray(member?.companies) ? member?.companies[0] : member?.companies as any;
+        const { data: company } = await supabase
+            .from('companies')
+            .select('stripe_customer_id')
+            .eq('id', member.company_id)
+            .maybeSingle();
         const customerId = company?.stripe_customer_id;
 
         if (!customerId) {

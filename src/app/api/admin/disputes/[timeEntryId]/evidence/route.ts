@@ -52,14 +52,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ time
                     id,
                     project_id,
                     borrower_company_id,
+                    lender_company_id,
                     projects!inner ( name, address )
                 ),
                 users!inner (
                     full_name,
-                    email,
-                    company_members!inner (
-                        companies!inner ( name )
-                    )
+                    email
                 )
             `)
             .eq("id", timeEntryId)
@@ -69,12 +67,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ time
             return NextResponse.json({ error: "Time entry not found" }, { status: 404 });
         }
 
-        // Fetch Borrower Company Name
-        const { data: borrowerInfo } = await supabaseAdmin
-            .from("companies")
-            .select("name")
-            .eq("id", (timeEntry.bookings as any).borrower_company_id)
-            .single();
+        // Fetch Borrower and Lender Company Names
+        const [borrowerRes, lenderRes] = await Promise.all([
+            supabaseAdmin.from("companies").select("name").eq("id", (timeEntry.bookings as any).borrower_company_id).maybeSingle(),
+            supabaseAdmin.from("companies").select("name").eq("id", (timeEntry.bookings as any).lender_company_id).maybeSingle(),
+        ]);
+        const borrowerInfo = borrowerRes.data;
+        const lenderInfo = lenderRes.data;
 
         // 3. Fetch Dispute Messages (Chat Transcript)
         const { data: messages } = await supabaseAdmin
@@ -120,7 +119,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ time
             parties: {
                 workerName: (timeEntry.users as any)?.full_name,
                 workerEmail: (timeEntry.users as any)?.email,
-                lenderCompanyName: (timeEntry.users as any)?.company_members?.[0]?.companies?.name || "Unknown Lender",
+                lenderCompanyName: lenderInfo?.name || "Unknown Lender",
                 borrowerCompanyName: borrowerInfo?.name || "Unknown Borrower",
             },
             chatTranscript: (messages || []).map((m: any) => ({

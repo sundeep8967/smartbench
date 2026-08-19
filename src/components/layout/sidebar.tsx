@@ -52,6 +52,7 @@ const mainNav = [
 
 const workerNav = [
     { name: "My Profile", href: "/app/profile", icon: UserCircle2 },
+    { name: "My Bookings", href: "/app/bookings", icon: Calendar },
     { name: "Time Clock", href: "/app/time-clock", icon: Clock },
     { name: "Messages", href: "/app/messages", icon: MessageSquare },
     { name: "Notifications", href: "/app/notifications", icon: Bell },
@@ -79,10 +80,10 @@ export function Sidebar() {
     const [menuOpen, setMenuOpen] = useState(false);
     const supabase = createClient();
 
-    // Dark mode — persist in localStorage, toggle class on <html>
+    // Dark mode — persist in localStorage, default is always light
     useEffect(() => {
         const saved = localStorage.getItem("sb-theme");
-        const dark = saved === "dark" || (!saved && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        const dark = saved === "dark"; // only dark if user explicitly chose it
         setIsDark(dark);
         document.documentElement.classList.toggle("dark", dark);
     }, []);
@@ -134,13 +135,13 @@ export function Sidebar() {
             .select("roles")
             .eq("user_id", user.id)
             .eq("status", "Active")
-            .maybeSingle()
             .then(({ data, error }) => {
-                if (error || !data) {
+                if (error || !data || data.length === 0) {
                     setCanSeeCompanySettings(isSuperAdmin);
                     return;
                 }
-                const rolesLower = ((data as any).roles || []).map((r: string) => r.toLowerCase());
+                const allRoles = data.flatMap((m: any) => m.roles || []);
+                const rolesLower = allRoles.map((r: string) => r.toLowerCase());
                 const qualifies = rolesLower.some((r: string) =>
                     ["superadmin", "admin", "manager"].includes(r)
                 );
@@ -318,9 +319,8 @@ export function Sidebar() {
                                                 alt={user?.user_metadata?.full_name || "User"}
                                                 className="h-full w-full object-cover"
                                                 referrerPolicy="no-referrer"
-                                                crossOrigin="anonymous"
                                                 onError={(e) => {
-                                                    // On broken external URL, fallback to generated initials avatar
+                                                    // On broken external URL, fallback to initials avatar
                                                     const name = user?.user_metadata?.full_name || user?.email || 'User';
                                                     (e.target as HTMLImageElement).src = `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=2563eb&color=fff&bold=true`;
                                                 }}

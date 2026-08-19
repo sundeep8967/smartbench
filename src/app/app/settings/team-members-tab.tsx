@@ -47,13 +47,12 @@ interface TeamMembersTabProps {
 }
 
 const ROLE_MAP: Record<string, { label: string; value: string; color: string }> = {
-    superadmin: { label: "Admin", value: "Admin", color: "bg-red-50 text-red-700 border-red-200" },
-    admin: { label: "Admin", value: "Admin", color: "bg-red-50 text-red-700 border-red-200" },
-    manager: { label: "Office Manager", value: "Manager", color: "bg-orange-50 text-orange-700 border-orange-200" },
-    supervisor: { label: "Field Supervisor", value: "Supervisor", color: "bg-blue-50 text-blue-700 border-blue-200" },
-    worker: { label: "Field Worker", value: "Employee", color: "bg-gray-100 text-gray-700 border-gray-200" },
-    employee: { label: "Field Worker", value: "Employee", color: "bg-gray-100 text-gray-700 border-gray-200" },
-    member: { label: "Member", value: "Member", color: "bg-slate-100 text-slate-600 border-slate-200" },
+    superadmin: { label: "Super Admin", value: "superadmin", color: "bg-purple-50 text-purple-700 border-purple-200" },
+    admin: { label: "Admin", value: "admin", color: "bg-red-50 text-red-700 border-red-200" },
+    manager: { label: "Office Manager", value: "manager", color: "bg-orange-50 text-orange-700 border-orange-200" },
+    supervisor: { label: "Field Supervisor", value: "supervisor", color: "bg-blue-50 text-blue-700 border-blue-200" },
+    worker: { label: "Field Worker", value: "worker", color: "bg-gray-100 text-gray-700 border-gray-200" },
+    employee: { label: "Field Worker", value: "worker", color: "bg-gray-100 text-gray-700 border-gray-200" },
 };
 
 export function TeamMembersTab({
@@ -236,11 +235,10 @@ export function TeamMembersTab({
                                                         </SelectValue>
                                                     </SelectTrigger>
                                                     <SelectContent>
-                                                        <SelectItem value="Admin">Admin</SelectItem>
-                                                        <SelectItem value="Manager">Office Manager</SelectItem>
-                                                        <SelectItem value="Supervisor">Field Supervisor</SelectItem>
-                                                        <SelectItem value="Employee">Field Worker</SelectItem>
-                                                        <SelectItem value="Member">Member</SelectItem>
+                                                        <SelectItem value="admin">Admin</SelectItem>
+                                                        <SelectItem value="manager">Office Manager</SelectItem>
+                                                        <SelectItem value="supervisor">Field Supervisor</SelectItem>
+                                                        <SelectItem value="worker">Field Worker</SelectItem>
                                                     </SelectContent>
                                                 </Select>
                                             )}

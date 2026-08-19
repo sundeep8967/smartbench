@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { getTenantContext } from "@/lib/auth/get-tenant-context";
 
 export async function GET(req: Request) {
     try {
@@ -10,12 +11,7 @@ export async function GET(req: Request) {
         const url = new URL(req.url);
         const weeks = parseInt(url.searchParams.get('weeks') || '12');
 
-        const { data: member } = await supabase
-            .from('company_members')
-            .select('company_id, roles')
-            .eq('user_id', user.id)
-            .eq('status', 'Active')
-            .single();
+        const member = await getTenantContext(supabase, user.id);
 
         if (!member) return NextResponse.json({ error: 'No company' }, { status: 403 });
 

@@ -90,7 +90,8 @@ export async function POST(request: NextRequest) {
             const { data: members } = await supabaseAdmin
                 .from('company_members')
                 .select('user:users!inner(email)')
-                .eq('company_id', search.borrower_company_id);
+                .eq('company_id', search.borrower_company_id)
+                .eq('status', 'Active');
 
             if (members && members.length > 0) {
                 const uniqueEmails = Array.from(new Set(members.map((m: any) => m.user?.email).filter(Boolean)));

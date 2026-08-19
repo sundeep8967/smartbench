@@ -1,6 +1,7 @@
 
 import { createClient } from '@/lib/supabase/server';
 import { NextRequest, NextResponse } from 'next/server';
+import { getTenantContext } from "@/lib/auth/get-tenant-context";
 
 export async function POST(req: NextRequest) {
     const supabase = await createClient();
@@ -12,12 +13,7 @@ export async function POST(req: NextRequest) {
 
     try {
         // Find user's company
-        const { data: member } = await supabase
-            .from('company_members')
-            .select('company_id')
-            .eq('user_id', user.id)
-            .eq('status', 'Active')
-            .maybeSingle();
+        const member = await getTenantContext(supabase, user.id);
 
         if (!member) {
             return NextResponse.json({ error: 'Company not found' }, { status: 404 });

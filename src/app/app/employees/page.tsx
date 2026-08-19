@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import useSWR from "swr";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -24,7 +25,8 @@ import {
     Globe,
     CalendarDays,
     LogOut,
-    ChevronDown
+    ChevronDown,
+    X
 } from "lucide-react";
 import { InviteEmployeeDialog } from "@/components/employees/invite-employee-dialog";
 import { BulkInviteEmployeeDialog } from "@/components/employees/bulk-invite-employee-dialog";
@@ -50,7 +52,7 @@ interface EmployeeMember {
     user_state: string;
     roles: string[];
     status: string;
-    deployment_status: "Hired" | "Available" | "Listed" | "Invite Sent";
+    deployment_status: "Hired" | "Available" | "Listed" | "Invite Sent" | "Pending Approval" | "Not Submitted" | "Profile Incomplete" | "Profile Rejected";
     trade: string | null;
     skills: string[];
     certifications?: any[];
@@ -91,6 +93,9 @@ export default function EmployeesPage() {
     const pressTimer = useRef<NodeJS.Timeout | null>(null);
     const isLongPressTriggered = useRef(false);
     const [navigatingTo, setNavigatingTo] = useState<string | null>(null);
+    const [rejectTarget, setRejectTarget] = useState<{ id: string; name: string } | null>(null);
+    const [rejectNote, setRejectNote] = useState("");
+    const [rejectSubmitting, setRejectSubmitting] = useState(false);
     const { toast } = useToast();
 
     const handleSelectAll = (e?: React.ChangeEvent<HTMLInputElement>) => {
@@ -184,6 +189,31 @@ export default function EmployeesPage() {
         }
     };
 
+    const rejectEmployee = (employeeId: string, employeeName: string) => {
+        setRejectNote("");
+        setRejectTarget({ id: employeeId, name: employeeName });
+    };
+
+    const submitReject = async () => {
+        if (!rejectTarget) return;
+        setRejectSubmitting(true);
+        try {
+            const res = await fetch("/api/employees/edit", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ workerId: rejectTarget.id, reject: true, rejectNote: rejectNote.trim() }),
+            });
+            if (!res.ok) throw new Error("Failed to return profile");
+            toast({ title: "Profile Returned", description: `${rejectTarget.name}'s profile has been sent back for revision.` });
+            mutate("/api/employees");
+            setRejectTarget(null);
+        } catch (err: any) {
+            toast({ title: "Error", description: err.message || "Could not return profile.", variant: "destructive" });
+        } finally {
+            setRejectSubmitting(false);
+        }
+    };
+
     useEffect(() => {
         const savedView = localStorage.getItem("roster_view_preference");
         if (savedView === "card" || savedView === "table") {
@@ -268,8 +298,8 @@ export default function EmployeesPage() {
                                 <ChevronDown size={14} className="text-text-secondary" />
                             </button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-40 bg-white border border-card-border rounded-lg shadow-lg py-1">
-                            {["All", "Hired", "Available", "Invite Sent"].map(status => (
+                        <DropdownMenuContent align="end" className="w-44 bg-white border border-card-border rounded-lg shadow-lg py-1">
+                            {["All", "Hired", "Available", "Pending Approval", "Not Submitted", "Profile Incomplete", "Invite Sent"].map(status => (
                                 <DropdownMenuItem 
                                     key={status}
                                     onSelect={() => setStatusFilter(status)}
@@ -385,7 +415,6 @@ export default function EmployeesPage() {
                                                     basePayRate={employee.base_pay_rate}
                                                     laborBurdenRate={employee.labor_burden_rate}
                                                     markupRate={employee.markup_rate}
-                                                    currentMinShiftLength={companySettings.minimum_shift_length_hours}
                                                     currentRole={employee.roles && employee.roles.length > 0 ? employee.roles[0] : "worker"}
                                                     photoUrl={employee.photo_url}
                                                     email={employee.email}
@@ -535,9 +564,11 @@ export default function EmployeesPage() {
                                         ? "bg-green-50 text-green-700 border border-green-200 shadow-2xs"
                                         : employee.deployment_status === "Listed"
                                             ? "bg-primary/5 text-primary border border-primary/20 shadow-2xs"
-                                            : employee.deployment_status === "Invite Sent"
-                                                ? "bg-yellow-50 text-yellow-700 border border-yellow-200 shadow-2xs"
-                                                : "bg-orange-50 text-orange-600 border border-orange-200 shadow-2xs"
+                                            : employee.deployment_status === "Profile Rejected"
+                                                ? "bg-red-50 text-red-700 border border-red-200 shadow-2xs"
+                                                : employee.deployment_status === "Invite Sent"
+                                                    ? "bg-yellow-50 text-yellow-700 border border-yellow-200 shadow-2xs"
+                                                    : "bg-orange-50 text-orange-600 border border-orange-200 shadow-2xs"
                                         }`}>{employee.deployment_status}</span>
                                 </div>
 
@@ -574,25 +605,32 @@ export default function EmployeesPage() {
                                                 View Profile
                                             </Button>
 
-                                            {employee.deployment_status === "Available" && (
-                                                (employee.user_state === "Profile_Complete" || employee.user_state === "Listed") ? (
-                                                    <ListEmployeeDialog
-                                                        employeeId={employee.user_id}
-                                                        employeeName={employee.name}
-                                                        trade={employee.trade}
-                                                        rate={employee.hourly_rate}
-                                                        homeZipCode={employee.home_zip_code}
-                                                        userState={employee.user_state}
-                                                        defaultMinShiftLength={companySettings.minimum_shift_length_hours}
-                                                        hasInsurance={'has_all_insurance' in companySettings ? (companySettings as any).has_all_insurance : true}
-                                                        onListSuccess={handleListSuccess}
-                                                        trigger={
-                                                            <Button size="sm" className="flex-1 font-semibold h-9 rounded-lg text-xs shadow-sm flex items-center justify-center bg-primary text-white hover:bg-primary/90">
-                                                                <Globe size={13} className="mr-1.5" /> List
-                                                            </Button>
-                                                        }
-                                                    />
-                                                ) : (
+                                            {/* Show List button ONLY when worker is Available and has Primary Role */}
+                                            {employee.deployment_status === "Available" &&
+                                                employee.user_state === "Profile_Complete" &&
+                                                Boolean(employee.trade || employee.primary_role) && (
+                                                <ListEmployeeDialog
+                                                    employeeId={employee.user_id}
+                                                    employeeName={employee.name}
+                                                    trade={employee.trade}
+                                                    rate={employee.hourly_rate}
+                                                    homeZipCode={employee.home_zip_code}
+                                                    userState={employee.user_state}
+                                                    defaultMinShiftLength={companySettings.minimum_shift_length_hours}
+                                                    hasInsurance={'has_all_insurance' in companySettings ? (companySettings as any).has_all_insurance : true}
+                                                    onListSuccess={handleListSuccess}
+                                                    trigger={
+                                                        <Button size="sm" className="flex-1 font-semibold h-9 rounded-lg text-xs shadow-sm flex items-center justify-center bg-primary text-white hover:bg-primary/90">
+                                                            <Globe size={13} className="mr-1.5" /> List
+                                                        </Button>
+                                                    }
+                                                />
+                                            )}
+                                            {/* Show Approve/Reject ONLY when worker explicitly submitted for review AND is a pure worker role */}
+                                            {employee.user_state === "Pending_Review" &&
+                                                (employee.roles || []).some((r: string) => r.toLowerCase() === 'worker') &&
+                                                !(employee.roles || []).some((r: string) => ['admin','superadmin','manager','supervisor'].includes(r.toLowerCase())) && (
+                                                <>
                                                     <EditEmployeeDialog
                                                         employeeId={employee.user_id}
                                                         employeeName={employee.name}
@@ -601,7 +639,6 @@ export default function EmployeesPage() {
                                                         basePayRate={employee.base_pay_rate}
                                                         laborBurdenRate={employee.labor_burden_rate}
                                                         markupRate={employee.markup_rate}
-                                                        currentMinShiftLength={companySettings.minimum_shift_length_hours}
                                                         currentRole={employee.roles && employee.roles.length > 0 ? employee.roles[0] : "worker"}
                                                         photoUrl={employee.photo_url}
                                                         email={employee.email}
@@ -616,12 +653,21 @@ export default function EmployeesPage() {
                                                         isListed={false}
                                                         onEditSuccess={handleListSuccess}
                                                         trigger={
-                                                            <Button size="sm" className="flex-1 font-semibold h-9 rounded-lg text-xs shadow-sm flex items-center justify-center bg-amber-600 hover:bg-amber-700 text-white">
+                                                            <Button size="sm" className="font-semibold h-9 rounded-lg text-xs shadow-sm flex items-center justify-center bg-amber-600 hover:bg-amber-700 text-white px-3">
                                                                 <BadgeCheck size={13} className="mr-1.5" /> Approve
                                                             </Button>
                                                         }
                                                     />
-                                                )
+                                                    <Button
+                                                        size="sm"
+                                                        disabled={rejectSubmitting && rejectTarget?.id === employee.user_id}
+                                                        onClick={(e) => { e.stopPropagation(); rejectEmployee(employee.user_id, employee.name); }}
+                                                        className="font-semibold h-9 rounded-lg text-xs shadow-sm flex items-center justify-center border border-red-200 text-red-600 bg-red-50 hover:bg-red-100 px-3"
+                                                    >
+                                                        {rejectSubmitting && rejectTarget?.id === employee.user_id ? <Loader2 size={13} className="animate-spin mr-1" /> : <X size={13} className="mr-1" />}
+                                                        Reject
+                                                    </Button>
+                                                </>
                                             )}
 
                                             {employee.deployment_status === "Listed" && (
@@ -751,14 +797,21 @@ export default function EmployeesPage() {
                                             )}
                                         </td>
                                         <td className="px-dynamic py-3 text-center">
-                                            <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold ${employee.deployment_status === "Hired"
-                                                ? "bg-green-50 text-green-600 border border-green-100"
-                                                : employee.deployment_status === "Listed"
-                                                    ? "bg-primary/5 text-primary border border-primary/20"
-                                                    : employee.deployment_status === "Invite Sent"
-                                                        ? "bg-yellow-50 text-yellow-600 border border-yellow-100"
-                                                        : "bg-orange-50 text-orange-500 border border-orange-100"
-                                                }`}>
+                                            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                                                employee.deployment_status === "Hired"
+                                                    ? "bg-green-50 text-green-700 border border-green-200 shadow-2xs"
+                                                    : employee.deployment_status === "Listed"
+                                                        ? "bg-primary/5 text-primary border border-primary/20 shadow-2xs"
+                                                        : employee.deployment_status === "Pending Approval"
+                                                            ? "bg-amber-50 text-amber-800 border border-amber-300 shadow-2xs"
+                                                            : employee.deployment_status === "Not Submitted"
+                                                                ? "bg-slate-100 text-slate-700 border border-slate-300 shadow-2xs"
+                                                                : employee.deployment_status === "Profile Rejected"
+                                                                    ? "bg-red-50 text-red-700 border border-red-200 shadow-2xs"
+                                                                    : employee.deployment_status === "Invite Sent"
+                                                                        ? "bg-yellow-50 text-yellow-700 border border-yellow-200 shadow-2xs"
+                                                                        : "bg-orange-50 text-orange-600 border border-orange-200 shadow-2xs"
+                                            }`}>
                                                 {employee.deployment_status}
                                             </span>
                                         </td>
@@ -767,20 +820,28 @@ export default function EmployeesPage() {
                                         </td>
                                         <td className="px-dynamic py-3 text-right">
                                             <div className="flex items-center justify-end space-x-2">
-                                                {employee.deployment_status === "Available" && !employee.is_invitation && (
-                                                    (employee.user_state === "Profile_Complete" || employee.user_state === "Listed") ? (
-                                                        <ListEmployeeDialog
-                                                            employeeId={employee.user_id}
-                                                            employeeName={employee.name}
-                                                            trade={employee.trade}
-                                                            rate={employee.hourly_rate}
-                                                            homeZipCode={employee.home_zip_code}
-                                                            userState={employee.user_state}
-                                                            defaultMinShiftLength={companySettings.minimum_shift_length_hours}
-                                                            hasInsurance={'has_all_insurance' in companySettings ? (companySettings as any).has_all_insurance : true}
-                                                            onListSuccess={handleListSuccess}
-                                                        />
-                                                    ) : (
+                                                {/* Show List button ONLY when worker is Available and has Primary Role */}
+                                                {!employee.is_invitation &&
+                                                    employee.deployment_status === "Available" &&
+                                                    employee.user_state === "Profile_Complete" &&
+                                                    Boolean(employee.trade || employee.primary_role) && (
+                                                    <ListEmployeeDialog
+                                                        employeeId={employee.user_id}
+                                                        employeeName={employee.name}
+                                                        trade={employee.trade}
+                                                        rate={employee.hourly_rate}
+                                                        homeZipCode={employee.home_zip_code}
+                                                        userState={employee.user_state}
+                                                        defaultMinShiftLength={companySettings.minimum_shift_length_hours}
+                                                        hasInsurance={'has_all_insurance' in companySettings ? (companySettings as any).has_all_insurance : true}
+                                                        onListSuccess={handleListSuccess}
+                                                    />
+                                                )}
+                                                {/* Show Approve/Reject ONLY when worker explicitly submitted for review AND is a pure worker role */}
+                                                {!employee.is_invitation && employee.user_state === "Pending_Review" &&
+                                                    (employee.roles || []).some((r: string) => r.toLowerCase() === 'worker') &&
+                                                    !(employee.roles || []).some((r: string) => ['admin','superadmin','manager','supervisor'].includes(r.toLowerCase())) && (
+                                                    <>
                                                         <EditEmployeeDialog
                                                             employeeId={employee.user_id}
                                                             employeeName={employee.name}
@@ -789,7 +850,6 @@ export default function EmployeesPage() {
                                                             basePayRate={employee.base_pay_rate}
                                                             laborBurdenRate={employee.labor_burden_rate}
                                                             markupRate={employee.markup_rate}
-                                                            currentMinShiftLength={companySettings.minimum_shift_length_hours}
                                                             currentRole={employee.roles && employee.roles.length > 0 ? employee.roles[0] : "worker"}
                                                             photoUrl={employee.photo_url}
                                                             email={employee.email}
@@ -809,7 +869,16 @@ export default function EmployeesPage() {
                                                                 </Button>
                                                             }
                                                         />
-                                                    )
+                                                        <Button
+                                                            size="sm"
+                                                            disabled={rejectSubmitting && rejectTarget?.id === employee.user_id}
+                                                            onClick={() => rejectEmployee(employee.user_id, employee.name)}
+                                                            className="font-semibold h-8 rounded-lg text-xs flex items-center justify-center border border-red-200 text-red-600 bg-red-50 hover:bg-red-100"
+                                                        >
+                                                            {rejectSubmitting && rejectTarget?.id === employee.user_id ? <Loader2 size={12} className="animate-spin mr-1" /> : <X size={12} className="mr-1" />}
+                                                            Reject
+                                                        </Button>
+                                                    </>
                                                 )}
                                                 {employee.deployment_status === "Listed" && (
                                                     <>
@@ -862,7 +931,6 @@ export default function EmployeesPage() {
                                                                     basePayRate={employee.base_pay_rate}
                                                                     laborBurdenRate={employee.labor_burden_rate}
                                                                     markupRate={employee.markup_rate}
-                                                                    currentMinShiftLength={companySettings.minimum_shift_length_hours}
                                                                     currentRole={employee.roles && employee.roles.length > 0 ? employee.roles[0] : "worker"}
                                                                     photoUrl={employee.photo_url}
                                                                     email={employee.email}
@@ -932,6 +1000,51 @@ export default function EmployeesPage() {
                         Cancel
                     </button>
                 </div>
+            )}
+
+            {/* Reject with Note Modal — rendered via portal to escape sticky header stacking context */}
+            {rejectTarget && typeof document !== "undefined" && createPortal(
+                <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => !rejectSubmitting && setRejectTarget(null)}>
+                    <div className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-md mx-4" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-start justify-between mb-4">
+                            <div>
+                                <h3 className="text-base font-bold text-gray-900">Return Profile for Revision</h3>
+                                <p className="text-sm text-text-secondary mt-0.5">{rejectTarget.name}</p>
+                            </div>
+                            <button onClick={() => setRejectTarget(null)} disabled={rejectSubmitting} className="text-gray-400 hover:text-gray-600 transition-colors ml-4">
+                                <X size={18} />
+                            </button>
+                        </div>
+                        <p className="text-sm text-text-secondary mb-3">
+                            Add a note explaining what needs to be updated. This will be sent to the employee as a notification.
+                        </p>
+                        <textarea
+                            value={rejectNote}
+                            onChange={(e) => setRejectNote(e.target.value)}
+                            placeholder="e.g. Please add your Primary Role and upload a profile photo before resubmitting."
+                            rows={4}
+                            className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2.5 resize-none focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition"
+                        />
+                        <div className="flex gap-2 mt-4">
+                            <button
+                                onClick={() => setRejectTarget(null)}
+                                disabled={rejectSubmitting}
+                                className="flex-1 h-9 rounded-lg border border-gray-200 text-sm font-semibold text-text-secondary hover:bg-gray-50 transition"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                onClick={submitReject}
+                                disabled={rejectSubmitting}
+                                className="flex-1 h-9 rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm font-semibold flex items-center justify-center gap-1.5 transition"
+                            >
+                                {rejectSubmitting ? <Loader2 size={14} className="animate-spin" /> : <X size={14} />}
+                                Send &amp; Return Profile
+                            </button>
+                        </div>
+                    </div>
+                </div>,
+                document.body
             )}
         </div>
     );

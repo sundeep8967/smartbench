@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
+import { getTenantContext } from "@/lib/auth/get-tenant-context";
 
 export const dynamic = 'force-dynamic';
 
@@ -11,16 +12,12 @@ export async function GET(request: NextRequest) {
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     // Get user's company
-    const { data: member } = await supabase
-        .from('company_members')
-        .select('company_id')
-        .eq('user_id', user.id)
-        .eq('status', 'Active')
-        .maybeSingle();
+    const member = await getTenantContext(supabase, user.id);
 
     if (!member) return NextResponse.json({ error: "No active company" }, { status: 403 });
 
-    // Get all company members (the employees)
+    // Get all company members (the employees) — status is always 'Active' now.
+    // Workers who also own their own company have is_primary_company=false but status='Active'.
     const { data: members, error } = await supabase
         .from('company_members')
         .select(`
@@ -30,7 +27,8 @@ export async function GET(request: NextRequest) {
             status,
             user:users!inner(full_name, email, user_state)
         `)
-        .eq('company_id', member.company_id);
+        .eq('company_id', member.company_id)
+        .eq('status', 'Active');
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
@@ -39,9 +37,27 @@ export async function GET(request: NextRequest) {
     const { data: profiles } = userIds.length > 0
         ? await adminSupabase
             .from('worker_profiles')
-            .select('user_id, trade, skills, certifications, photo_url, home_zip_code, max_travel_distance_miles, tools_equipment, shifts_worked, on_time_rating, overall_rating')
+            .select('user_id, trade, skills, photo_url, home_zip_code, max_travel_distance_miles, tools_equipment, shifts_worked, on_time_rating, overall_rating')
             .in('user_id', userIds)
         : { data: [] };
+
+    // Fetch certifications from the relational table (not the legacy JSON column)
+    const { data: rawCerts } = userIds.length > 0
+        ? await adminSupabase
+            .from('worker_certifications')
+            .select('worker_id, custom_name, system_certifications(id, name)')
+            .in('worker_id', userIds)
+        : { data: [] };
+
+    const certsMap = new Map<string, { id: string; name: string }[]>();
+    for (const c of (rawCerts || [])) {
+        const list = certsMap.get(c.worker_id) || [];
+        list.push({
+            id: (c.system_certifications as any)?.id ?? c.custom_name ?? 'custom',
+            name: (c.system_certifications as any)?.name || c.custom_name || 'Unnamed',
+        });
+        certsMap.set(c.worker_id, list);
+    }
 
     const profilesMap = new Map((profiles || []).map(p => [p.user_id, p]));
 
@@ -146,6 +162,16 @@ export async function GET(request: NextRequest) {
         let deploymentStatus = 'Available';
         if (isDeployed) deploymentStatus = 'Hired';
         else if (isListed) deploymentStatus = 'Listed';
+        else if ((m.user as any)?.user_state === 'Pending_Review') deploymentStatus = 'Pending Approval';
+        else if ((m.user as any)?.user_state === 'Pending_Profile') {
+            const isProfileReady = Boolean(
+                primaryRole?.role_name &&
+                workerProfile?.home_zip_code?.trim() &&
+                (m.user as any)?.full_name?.trim()
+            );
+            deploymentStatus = isProfileReady ? 'Not Submitted' : 'Profile Incomplete';
+        }
+        else if ((m.user as any)?.user_state === 'Profile_Rejected') deploymentStatus = 'Profile Rejected';
 
         return {
             id: m.id,
@@ -165,7 +191,7 @@ export async function GET(request: NextRequest) {
             deployment_status: deploymentStatus,
             trade: workerProfile?.trade || null,
             skills: workerProfile?.skills || [],
-            certifications: workerProfile?.certifications || [],
+            certifications: certsMap.get(m.user_id) || [],
             tools_equipment: workerProfile?.tools_equipment || null,
             max_travel_distance_miles: workerProfile?.max_travel_distance_miles || null,
             photo_url: workerProfile?.photo_url || null,
@@ -180,24 +206,28 @@ export async function GET(request: NextRequest) {
         };
     });
 
-    const inviteEmployees = (invitations || []).map(inv => ({
-        id: inv.id,
-        user_id: inv.id,
-        name: inv.email.split('@')[0],
-        email: inv.email,
-        user_state: 'Invited',
-        roles: [inv.role],
-        primary_role: null,
-        secondary_roles: [],
-        status: 'Invite Sent',
-        deployment_status: 'Invite Sent',
-        trade: null,
-        skills: [],
-        photo_url: null,
-        hourly_rate: null,
-        home_zip_code: null,
-        is_invitation: true
-    }));
+    const memberEmails = new Set((members || []).map(m => (m.user as any)?.email?.toLowerCase()).filter(Boolean));
+
+    const inviteEmployees = (invitations || [])
+        .filter(inv => inv.email && !memberEmails.has(inv.email.toLowerCase()))
+        .map(inv => ({
+            id: inv.id,
+            user_id: inv.id,
+            name: inv.email.split('@')[0],
+            email: inv.email,
+            user_state: 'Invited',
+            roles: [inv.role],
+            primary_role: null,
+            secondary_roles: [],
+            status: 'Invite Sent',
+            deployment_status: 'Invite Sent',
+            trade: null,
+            skills: [],
+            photo_url: null,
+            hourly_rate: null,
+            home_zip_code: null,
+            is_invitation: true
+        }));
 
     const allEmployees = [...employees, ...inviteEmployees];
 

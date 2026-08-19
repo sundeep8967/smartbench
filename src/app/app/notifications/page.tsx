@@ -11,8 +11,18 @@ import {
     BellOff,
     ExternalLink,
     XCircle,
-    ChevronRight
+    ChevronRight,
+    Calendar,
+    ArrowRight
 } from "lucide-react";
+import {
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+    DialogDescription,
+    DialogFooter
+} from "@/components/ui/dialog";
 import { createClient } from "@/lib/supabase/client";
 import Link from "next/link";
 
@@ -63,6 +73,7 @@ function getGroup(dateString: string) {
 export default function NotificationsPage() {
     const [notifications, setNotifications] = useState<Notification[]>([]);
     const [loading, setLoading] = useState(true);
+    const [selectedNotification, setSelectedNotification] = useState<Notification | null>(null);
     const supabase = createClient();
 
     useEffect(() => {
@@ -162,8 +173,11 @@ export default function NotificationsPage() {
         "Older": []
     };
     
-    notifications.forEach(n => {
-        groups[getGroup(n.created_at)].push(n);
+    notifications.forEach((n) => {
+        const group = getGroup(n.created_at);
+        if (groups[group]) {
+            groups[group].push(n);
+        }
     });
 
     const getIcon = (type: string) => {
@@ -182,6 +196,13 @@ export default function NotificationsPage() {
             case 'error': return "bg-rose-50 border-rose-100 shadow-rose-100/50";
             default: return "bg-primary/5 border-primary/20 shadow-blue-100/50";
         }
+    };
+
+    const handleOpenDetail = (notification: Notification) => {
+        if (!notification.read) {
+            markAsRead(notification.id);
+        }
+        setSelectedNotification(notification);
     };
 
     return (
@@ -225,7 +246,7 @@ export default function NotificationsPage() {
                                         <Card
                                             noPadding
                                             key={notification.id}
-                                            onClick={() => { if (!notification.read) markAsRead(notification.id) }}
+                                            onClick={() => handleOpenDetail(notification)}
                                             className={`group relative overflow-hidden transition-all duration-300 rounded-2xl cursor-pointer border
                                                 ${!notification.read 
                                                     ? "bg-white shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)] border-primary/20 hover:shadow-[0_8px_30px_-4px_rgba(0,0,0,0.1)]" 
@@ -252,19 +273,24 @@ export default function NotificationsPage() {
                                                             {timeAgo(notification.created_at)}
                                                         </span>
                                                     </div>
-                                                    <p className={`text-[13px] sm:text-sm leading-relaxed ${!notification.read ? "text-slate-500" : "text-slate-400"}`}>
+                                                    <p className={`text-[13px] sm:text-sm line-clamp-2 leading-relaxed ${!notification.read ? "text-slate-600" : "text-slate-400"}`}>
                                                         {notification.message}
                                                     </p>
                                                 </div>
                                                 
-                                                {/* Right Side Actions & Unread */}
-                                                <div className="flex items-center gap-4 flex-shrink-0">
-                                                    {notification.action_url && (
-                                                        <Link href={notification.action_url} className="inline-flex items-center text-[13px] font-semibold text-white bg-slate-900 hover:bg-slate-800 px-3.5 py-1.5 rounded-lg transition-colors">
-                                                            View Details
-                                                            <ExternalLink size={14} className="ml-1.5" />
-                                                        </Link>
-                                                    )}
+                                                {/* Right Side Actions */}
+                                                <div className="flex items-center gap-3 flex-shrink-0">
+                                                    <Button
+                                                        size="sm"
+                                                        variant="outline"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            handleOpenDetail(notification);
+                                                        }}
+                                                        className="text-xs font-semibold text-gray-700 bg-white hover:bg-gray-50 border-gray-200 shadow-xs"
+                                                    >
+                                                        View Details
+                                                    </Button>
                                                     
                                                     {/* Unread Dot Indicator */}
                                                     {!notification.read && (
@@ -280,6 +306,57 @@ export default function NotificationsPage() {
                     })}
                 </div>
             )}
+
+            {/* Notification Detail Dialog */}
+            <Dialog open={!!selectedNotification} onOpenChange={(open) => { if (!open) setSelectedNotification(null); }}>
+                <DialogContent className="max-w-lg p-6 bg-white rounded-2xl shadow-xl">
+                    {selectedNotification && (
+                        <div className="space-y-5">
+                            <DialogHeader>
+                                <div className="flex items-center gap-3 mb-1">
+                                    <div className={`p-2.5 rounded-full border ${getIconBg(selectedNotification.type)}`}>
+                                        {getIcon(selectedNotification.type)}
+                                    </div>
+                                    <div>
+                                        <DialogTitle className="text-base font-bold text-gray-900">
+                                            {selectedNotification.title}
+                                        </DialogTitle>
+                                        <DialogDescription className="text-xs text-text-tertiary flex items-center gap-1.5 mt-0.5">
+                                            <Calendar size={12} />
+                                            {new Date(selectedNotification.created_at).toLocaleString(undefined, {
+                                                dateStyle: "medium",
+                                                timeStyle: "short"
+                                            })}
+                                        </DialogDescription>
+                                    </div>
+                                </div>
+                            </DialogHeader>
+
+                            <div className="p-4 bg-gray-50/80 rounded-xl border border-gray-100 text-sm text-gray-700 whitespace-pre-wrap leading-relaxed">
+                                {selectedNotification.message}
+                            </div>
+
+                            <DialogFooter className="flex items-center justify-between sm:justify-between gap-3 pt-2">
+                                <Button
+                                    variant="outline"
+                                    onClick={() => setSelectedNotification(null)}
+                                    className="text-xs font-semibold"
+                                >
+                                    Close
+                                </Button>
+                                {selectedNotification.action_url && (
+                                    <Link href={selectedNotification.action_url} onClick={() => setSelectedNotification(null)}>
+                                        <Button className="text-xs font-bold gap-1.5 bg-primary hover:bg-primary/90 text-white">
+                                            Go to Page
+                                            <ArrowRight size={14} />
+                                        </Button>
+                                    </Link>
+                                )}
+                            </DialogFooter>
+                        </div>
+                    )}
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }

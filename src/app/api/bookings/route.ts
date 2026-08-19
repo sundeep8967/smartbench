@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
+import { getTenantContext } from "@/lib/auth/get-tenant-context";
 
 export async function GET(request: NextRequest) {
     const supabase = await createClient();
@@ -11,17 +12,14 @@ export async function GET(request: NextRequest) {
     }
 
     // Get Borrower Company
-    const { data: member } = await supabase
-        .from('company_members')
-        .select('company_id')
-        .eq('user_id', user.id)
-        .eq('status', 'Active')
-        .maybeSingle();
+    const member = await getTenantContext(supabase, user.id);
 
     if (!member) return NextResponse.json({ error: "No active company" }, { status: 403 });
 
-    // Fetch Bookings where company is borrower OR lender using Admin Client to bypass project RLS
-    const { data: bookings, error } = await supabaseAdmin
+    // Check user role
+    const isWorker = member.roles?.some((r: string) => r.toLowerCase() === 'worker');
+
+    let query = supabaseAdmin
         .from('bookings')
         .select(`
             *,
@@ -29,19 +27,36 @@ export async function GET(request: NextRequest) {
             worker:users!bookings_worker_id_fkey(full_name, email),
             borrower_company:companies!bookings_borrower_company_id_fkey(name),
             lender_company:companies!bookings_lender_company_id_fkey(name)
-        `)
-        .or(`borrower_company_id.eq.${member.company_id},lender_company_id.eq.${member.company_id}`)
-        .order('created_at', { ascending: false });
+        `);
+
+    if (isWorker) {
+        query = query.eq('worker_id', user.id);
+    } else {
+        query = query.or(`borrower_company_id.eq.${member.company_id},lender_company_id.eq.${member.company_id}`);
+    }
+
+    const { data: bookings, error } = await query.order('created_at', { ascending: false });
 
     if (error) {
         console.error("Error fetching bookings:", error);
         return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    const decoratedBookings = bookings?.map(b => ({
-        ...b,
-        is_lender: b.lender_company_id === member.company_id
-    })) || [];
+    const decoratedBookings = bookings?.map(b => {
+        if (isWorker) {
+            const { labor_burden_rate, markup_rate, service_fee_amount, total_amount, ...cleanBooking } = b as any;
+            return {
+                ...cleanBooking,
+                is_lender: false,
+                is_worker: true
+            };
+        }
+        return {
+            ...b,
+            is_lender: b.lender_company_id === member.company_id,
+            is_worker: b.worker_id === user.id
+        };
+    }) || [];
 
     return NextResponse.json(decoratedBookings);
 }

@@ -27,14 +27,28 @@ export async function acceptInvite(userId: string, email: string) {
             return 'worker';
         })();
 
+        // Check if user already has a primary company membership (e.g. they own their own company)
+        const { data: existingPrimary } = await adminSupabase
+            .from('company_members')
+            .select('company_id, roles')
+            .eq('user_id', userId)
+            .eq('status', 'Active')
+            .eq('is_primary_company', true)
+            .maybeSingle();
+
+        // If user already has a primary company, this new membership is secondary (is_primary_company = false)
+        // This allows dual-role users: Admin in their own company AND a worker in the inviting company.
+        const isPrimary = !existingPrimary;
+
         // a. Add to company_members
         const { error: memberError } = await adminSupabase
             .from('company_members')
             .upsert({
                 user_id: userId,
                 company_id: invite.company_id,
-                roles: [canonicalRole], // Canonical role from invite
-                status: 'Active' // Auto-activate upon acceptance
+                roles: [canonicalRole],
+                status: 'Active',
+                is_primary_company: isPrimary,
             }, { onConflict: 'user_id, company_id' });
 
         if (memberError) {
@@ -44,11 +58,16 @@ export async function acceptInvite(userId: string, email: string) {
 
         // Set user as onboarded in Auth metadata so they aren't forced to Company Setup
         try {
+            const { data: userRes } = await adminSupabase.auth.admin.getUserById(userId);
+            const existingMeta = userRes?.user?.user_metadata || {};
+
             await adminSupabase.auth.admin.updateUserById(userId, {
                 user_metadata: {
+                    ...existingMeta,
                     is_onboarded: true,
-                    company_id: invite.company_id,
-                    role: canonicalRole,
+                    // Preserve existing admin company; only set new company if they have none
+                    company_id: existingMeta.company_id || invite.company_id,
+                    role: !isPrimary ? existingMeta.role : canonicalRole,
                 }
             });
         } catch (metaErr) {

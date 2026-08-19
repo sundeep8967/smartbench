@@ -85,11 +85,13 @@ export default function SuperAdminPage() {
     }
 
     if (error || data?.error) {
+        // Silently redirect — don't reveal that this page exists to non-superadmins
+        if (typeof window !== "undefined") {
+            window.location.replace("/app");
+        }
         return (
-            <div className="flex flex-col items-center justify-center py-20 text-center">
-                <ShieldCheck size={48} className="text-gray-300 mb-4" />
-                <p className="text-xl font-bold text-gray-800">Super Admin Access Required</p>
-                <p className="text-text-secondary mt-2">Only Super Admins can view this dashboard.</p>
+            <div className="flex items-center justify-center py-20">
+                <Loader2 className="h-8 w-8 animate-spin text-text-tertiary" />
             </div>
         );
     }

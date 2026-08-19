@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import useSWR from "swr";
 import { fetcher } from "@/lib/swr-fetcher";
+import { useAuth } from "@/lib/contexts/AuthContext";
 import { useToast } from "@/components/ui/use-toast";
 import { LeaveReviewDialog } from "@/components/bookings/leave-review-dialog";
 import { EndBookingModal } from "@/components/dashboard/bookings/end-booking-modal";
@@ -131,6 +132,9 @@ function CancelDialog({
 }
 
 export default function BookingsPage() {
+    const { isWorker, isManager, isAdmin } = useAuth();
+    const isWorkerOnly = isWorker && !isManager && !isAdmin;
+
     const [view, setView] = useState<"card" | "table">("table");
     const [activeTab, setActiveTab] = useState<"borrowing" | "lending">("borrowing");
     const [searchTerm, setSearchTerm] = useState("");
@@ -161,15 +165,15 @@ export default function BookingsPage() {
 
     const filteredBookings = useMemo(() => {
         return bookings.filter((b) => {
-            const matchesTab = activeTab === "lending" ? b.is_lender : !b.is_lender;
+            const matchesTab = isWorkerOnly ? true : (activeTab === "lending" ? b.is_lender : !b.is_lender);
             const matchesSearch =
                 !searchTerm ||
                 (b.worker?.full_name || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
                 (b.project?.name || "").toLowerCase().includes(searchTerm.toLowerCase());
-            const matchesStatus = statusFilter === "All" || b.status === statusFilter;
+            const matchesStatus = statusFilter.toLowerCase() === "all" || b.status?.toLowerCase() === statusFilter.toLowerCase();
             return matchesTab && matchesSearch && matchesStatus;
         });
-    }, [bookings, activeTab, searchTerm, statusFilter]);
+    }, [bookings, activeTab, searchTerm, statusFilter, isWorkerOnly]);
 
     useEffect(() => { setCurrentPage(1); }, [searchTerm, statusFilter, view, activeTab]);
 
@@ -270,11 +274,18 @@ export default function BookingsPage() {
     };
 
     const statusBadgeClass = (status: string) => {
-        switch (status) {
-            case "Confirmed": return "bg-green-50 text-green-600 border border-green-100";
-            case "Pending": return "bg-orange-50 text-orange-500 border border-orange-100";
-            case "Cancelled": return "bg-red-50 text-red-500 border border-red-100";
-            default: return "bg-gray-100 text-text-tertiary border border-card-border";
+        switch (status?.toLowerCase()) {
+            case "confirmed":
+            case "active":
+                return "bg-green-50 text-green-600 border border-green-100";
+            case "pending":
+                return "bg-orange-50 text-orange-500 border border-orange-100";
+            case "completed":
+                return "bg-blue-50 text-blue-600 border border-blue-100";
+            case "cancelled":
+                return "bg-red-50 text-red-500 border border-red-100";
+            default:
+                return "bg-gray-100 text-text-tertiary border border-card-border";
         }
     };
 
@@ -350,36 +361,48 @@ export default function BookingsPage() {
 
             {/* Actions removed (moved to header) */}
 
-            {/* Tabs */}
-            <div className="border-b border-card-border">
-                <nav className="-mb-px flex space-x-8">
-                    <button
-                        onClick={() => setActiveTab("borrowing")}
-                        className={`whitespace-nowrap pb-4 px-1 border-b-2 font-medium text-sm transition-colors ${
-                            activeTab === "borrowing"
-                                ? "border-primary text-primary"
-                                : "border-transparent text-text-secondary hover:text-text-secondary hover:border-table-border"
-                        }`}
-                    >
-                        Borrowing
-                    </button>
-                    <button
-                        onClick={() => setActiveTab("lending")}
-                        className={`whitespace-nowrap pb-4 px-1 border-b-2 font-medium text-sm transition-colors flex items-center gap-2 ${
-                            activeTab === "lending"
-                                ? "border-primary text-primary"
-                                : "border-transparent text-text-secondary hover:text-text-secondary hover:border-table-border"
-                        }`}
-                    >
-                        Lending
-                        {pendingLendingCount > 0 && (
-                            <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold bg-orange-500 text-white leading-none">
-                                {pendingLendingCount}
-                            </span>
-                        )}
-                    </button>
-                </nav>
-            </div>
+            {/* Tabs / Worker Banner */}
+            {isWorkerOnly ? (
+                <div className="p-4 bg-white rounded-xl border border-card-border shadow-xs flex items-center justify-between">
+                    <div>
+                        <h1 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                            <Calendar className="text-primary h-5 w-5" />
+                            My Scheduled Bookings
+                        </h1>
+                        <p className="text-xs text-text-secondary">View your upcoming and past marketplace project assignments.</p>
+                    </div>
+                </div>
+            ) : (
+                <div className="border-b border-card-border">
+                    <nav className="-mb-px flex space-x-8">
+                        <button
+                            onClick={() => setActiveTab("borrowing")}
+                            className={`whitespace-nowrap pb-4 px-1 border-b-2 font-medium text-sm transition-colors ${
+                                activeTab === "borrowing"
+                                    ? "border-primary text-primary"
+                                    : "border-transparent text-text-secondary hover:text-text-secondary hover:border-table-border"
+                            }`}
+                        >
+                            Borrowing
+                        </button>
+                        <button
+                            onClick={() => setActiveTab("lending")}
+                            className={`whitespace-nowrap pb-4 px-1 border-b-2 font-medium text-sm transition-colors flex items-center gap-2 ${
+                                activeTab === "lending"
+                                    ? "border-primary text-primary"
+                                    : "border-transparent text-text-secondary hover:text-text-secondary hover:border-table-border"
+                            }`}
+                        >
+                            Lending
+                            {pendingLendingCount > 0 && (
+                                <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold bg-orange-500 text-white leading-none">
+                                    {pendingLendingCount}
+                                </span>
+                            )}
+                        </button>
+                    </nav>
+                </div>
+            )}
 
             {/* Unified Filter Bar */}
             <div className="flex items-stretch bg-white rounded-lg border border-card-border shadow-sm overflow-hidden mb-dynamic overflow-x-auto">
@@ -388,7 +411,7 @@ export default function BookingsPage() {
                     <Search className="h-4 w-4 text-text-tertiary flex-shrink-0" />
                     <input
                         type="text"
-                        placeholder="Search by employee, project..."
+                        placeholder="Search by project name or status..."
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
                         className="w-full px-3 py-2.5 text-sm bg-transparent focus:outline-none"
@@ -462,8 +485,8 @@ export default function BookingsPage() {
                                         {booking.worker?.full_name?.charAt(0) || "W"}
                                     </div>
                                     <div className="min-w-0">
-                                        <p className="font-bold text-gray-900 truncate">{booking.worker?.full_name || "Unknown Worker"}</p>
-                                        <p className="text-sm text-text-secondary">{booking.project?.name || "Direct Hire"}</p>
+                                        <p className="font-bold text-gray-900 truncate">{booking.project?.name || "Marketplace Booking"}</p>
+                                        <p className="text-sm text-text-secondary">{booking.borrower_company?.name || "Client Company"}</p>
                                     </div>
                                 </div>
                                 <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold shrink-0 ${statusBadgeClass(booking.status)}`}>
@@ -473,15 +496,17 @@ export default function BookingsPage() {
                             <div className="space-y-3 text-sm">
                                 <div className="flex items-start text-text-secondary">
                                     <MapPin className="h-4 w-4 mr-2 mt-0.5 flex-shrink-0" />
-                                    <span className="truncate">{booking.project?.name || "Untitled Project"}</span>
+                                    <span className="truncate">{booking.project?.address || booking.project?.name || "Project Site"}</span>
                                 </div>
                                 <div className="flex items-start text-text-secondary">
                                     <Calendar className="h-4 w-4 mr-2 mt-0.5 flex-shrink-0" />
                                     <span>{new Date(booking.start_date).toLocaleDateString()} - {new Date(booking.end_date).toLocaleDateString()}</span>
                                 </div>
                                 <div className="flex justify-between items-center pt-3 border-t mt-3">
-                                    <span className="font-bold text-gray-900">${(booking.total_amount / 100).toFixed(2)}</span>
-                                    {booking.status === "Active" && (
+                                    {!isWorkerOnly && booking.total_amount && (
+                                        <span className="font-bold text-gray-900">${(booking.total_amount / 100).toFixed(2)}</span>
+                                    )}
+                                    {!isWorkerOnly && booking.status === "Active" && (
                                         <button
                                             onClick={() => setEndBookingTarget(booking)}
                                             className="text-xs text-orange-600 hover:text-orange-800 font-medium flex items-center gap-1 bg-orange-50 px-2 py-1 rounded"
@@ -490,7 +515,7 @@ export default function BookingsPage() {
                                         </button>
                                     )}
 
-                                    {booking.status === "Pending" && booking.is_lender && (
+                                    {!isWorkerOnly && booking.status === "Pending" && booking.is_lender && (
                                         <div className="flex items-center gap-2">
                                             <button
                                                 onClick={() => setRejectTarget(booking)}
@@ -506,33 +531,17 @@ export default function BookingsPage() {
                                             </button>
                                         </div>
                                     )}
-                                    {booking.status === "Pending" && !booking.is_lender && (
+
+                                    {!isWorkerOnly && booking.status?.toLowerCase() === "pending" && !booking.is_lender && (
                                         <span className="text-[10px] text-text-tertiary font-medium bg-gray-100 px-2 py-1 rounded">Awaiting Approval</span>
                                     )}
 
-                                    {/* Cancel — only for Borrower on non-terminal bookings */}
-                                    {!booking.is_lender && booking.status !== "Cancelled" && booking.status !== "Completed" && booking.status !== "Active" && booking.status !== "Pending" && (
+                                    {!isWorkerOnly && !booking.is_lender && !['cancelled', 'completed', 'active'].includes(booking.status?.toLowerCase()) && (
                                         <button
                                             onClick={() => setCancelTarget(booking)}
                                             className="text-xs text-red-500 hover:text-red-700 font-medium flex items-center gap-1"
                                         >
                                             <X size={12} /> Cancel
-                                        </button>
-                                    )}
-                                    {!booking.is_lender && booking.status === "Pending" && (
-                                        <button
-                                            onClick={() => setCancelTarget(booking)}
-                                            className="text-xs text-red-500 hover:text-red-700 font-medium flex items-center gap-1"
-                                        >
-                                            <X size={12} /> Cancel
-                                        </button>
-                                    )}
-                                    {booking.status === "Completed" && (
-                                        <button
-                                            onClick={() => setReviewTarget(booking)}
-                                            className="text-xs text-primary hover:text-primary font-medium flex items-center gap-1"
-                                        >
-                                            <Star size={12} className="fill-blue-100" /> Leave Review
                                         </button>
                                     )}
                                 </div>
@@ -548,108 +557,114 @@ export default function BookingsPage() {
                             <thead className="bg-table-header border-b border-table-border text-xs font-semibold text-text-secondary">
                                 <tr>
                                     <th className="px-dynamic py-3">Booking ID</th>
-                                    <th className="px-dynamic py-3">{activeTab === "borrowing" ? "Worker" : "Employee"}</th>
-                                    <th className="px-dynamic py-3">{activeTab === "borrowing" ? "Lending Company" : "Borrowing Company"}</th>
                                     <th className="px-dynamic py-3">Project</th>
+                                    <th className="px-dynamic py-3">{isWorkerOnly ? "Company" : (activeTab === "borrowing" ? "Lending Company" : "Borrowing Company")}</th>
+                                    {!isWorkerOnly && <th className="px-dynamic py-3">{activeTab === "borrowing" ? "Worker" : "Employee"}</th>}
                                     <th className="px-dynamic py-3 hidden md:table-cell">Schedule</th>
-                                    <th className="px-dynamic py-3 hidden lg:table-cell">Total</th>
+                                    {!isWorkerOnly && <th className="px-dynamic py-3 hidden lg:table-cell">Total</th>}
                                     <th className="px-dynamic py-3">Status</th>
-                                    <th className="px-dynamic py-3 w-10" />
+                                    {!isWorkerOnly && <th className="px-dynamic py-3 w-10" />}
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-table-border bg-white">
                                 {loading ? (
-                                    <tr><td colSpan={8} className="px-6 py-12 text-center text-text-secondary">Loading...</td></tr>
+                                    <tr><td colSpan={isWorkerOnly ? 5 : 8} className="px-6 py-12 text-center text-text-secondary">Loading...</td></tr>
                                 ) : currentBookings.length === 0 ? (
-                                    <tr><td colSpan={8} className="px-6 py-12 text-center text-text-secondary">{bookings.length === 0 ? "No bookings found." : "No matches."}</td></tr>
+                                    <tr><td colSpan={isWorkerOnly ? 5 : 8} className="px-6 py-12 text-center text-text-secondary">{bookings.length === 0 ? "No bookings found." : "No matches."}</td></tr>
                                 ) : currentBookings.map((booking) => (
                                     <tr key={booking.id} className="hover:bg-gray-50 transition-colors">
                                         <td className="px-dynamic py-3">
                                             <span className="font-medium text-primary">#{booking.id.slice(0, 8)}</span>
                                         </td>
                                         <td className="px-dynamic py-3">
-                                            <div className="flex items-center gap-3">
-                                                <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-xs shrink-0">
-                                                    {booking.worker?.full_name?.charAt(0) || "W"}
-                                                </div>
-                                                <div>
-                                                    <p className="font-medium text-primary">{booking.worker?.full_name || "Unknown"}</p>
-                                                    <p className="text-xs text-text-tertiary">{booking.project?.name || "Direct Hire"}</p>
-                                                </div>
-                                            </div>
+                                            <p className="font-medium text-gray-900">{booking.project?.name || "Marketplace Booking"}</p>
+                                            <p className="text-xs text-text-tertiary truncate max-w-[200px]">{booking.project?.address || ""}</p>
                                         </td>
                                         <td className="px-dynamic py-3">
                                             <span className="font-medium text-gray-900">
-                                                {activeTab === "borrowing" 
-                                                    ? booking.lender_company?.name || "Independent" 
-                                                    : booking.borrower_company?.name || "Unknown"}
+                                                {isWorkerOnly
+                                                    ? booking.borrower_company?.name || booking.lender_company?.name || "Client"
+                                                    : (activeTab === "borrowing" 
+                                                        ? booking.lender_company?.name || "Independent" 
+                                                        : booking.borrower_company?.name || "Unknown")}
                                             </span>
                                         </td>
-                                        <td className="px-dynamic py-3">
-                                            <p className="font-medium text-gray-900">{booking.project?.name || "Untitled"}</p>
-                                            <p className="text-xs text-text-tertiary truncate max-w-[200px]">{booking.project?.address || ""}</p>
-                                        </td>
+                                        {!isWorkerOnly && (
+                                            <td className="px-dynamic py-3">
+                                                <div className="flex items-center gap-3">
+                                                    <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-xs shrink-0">
+                                                        {booking.worker?.full_name?.charAt(0) || "W"}
+                                                    </div>
+                                                    <div>
+                                                        <p className="font-medium text-primary">{booking.worker?.full_name || "Unknown"}</p>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        )}
                                         <td className="px-6 py-3 hidden md:table-cell">
                                             <p className="font-medium text-gray-900">{new Date(booking.start_date).toLocaleDateString()} - {new Date(booking.end_date).toLocaleDateString()}</p>
                                         </td>
-                                        <td className="px-6 py-3 hidden lg:table-cell">
-                                            <span className="font-bold text-gray-900">${(booking.total_amount / 100).toFixed(2)}</span>
-                                        </td>
+                                        {!isWorkerOnly && (
+                                            <td className="px-6 py-3 hidden lg:table-cell">
+                                                <span className="font-bold text-gray-900">${(booking.total_amount / 100).toFixed(2)}</span>
+                                            </td>
+                                        )}
                                         <td className="px-dynamic py-3">
                                             <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${statusBadgeClass(booking.status)}`}>
                                                 {booking.status}
                                             </span>
                                         </td>
-                                        <td className="px-dynamic py-3">
-                                            {booking.status === "Active" && (
-                                                <button
-                                                    onClick={() => setEndBookingTarget(booking)}
-                                                    className="text-orange-500 hover:text-orange-700 transition-colors p-1 rounded bg-orange-50 mr-2"
-                                                    title="End Active Booking"
-                                                >
-                                                    <AlertTriangle size={16} />
-                                                </button>
-                                            )}
-
-                                            {booking.status === "Pending" && booking.is_lender && (
-                                                <div className="flex items-center gap-1">
+                                        {!isWorkerOnly && (
+                                            <td className="px-dynamic py-3">
+                                                {booking.status?.toLowerCase() === "active" && (
                                                     <button
-                                                        onClick={() => setApproveTarget(booking)}
-                                                        className="text-green-600 hover:text-green-800 transition-colors p-1 rounded bg-green-50"
-                                                        title="Approve Booking"
+                                                        onClick={() => setEndBookingTarget(booking)}
+                                                        className="text-orange-500 hover:text-orange-700 transition-colors p-1 rounded bg-orange-50 mr-2"
+                                                        title="End Active Booking"
                                                     >
-                                                        <Check size={16} />
+                                                        <AlertTriangle size={16} />
                                                     </button>
+                                                )}
+
+                                                {booking.status?.toLowerCase() === "pending" && booking.is_lender && (
+                                                    <div className="flex items-center gap-1">
+                                                        <button
+                                                            onClick={() => setApproveTarget(booking)}
+                                                            className="text-green-600 hover:text-green-800 transition-colors p-1 rounded bg-green-50"
+                                                            title="Approve Booking"
+                                                        >
+                                                            <Check size={16} />
+                                                        </button>
+                                                        <button
+                                                            onClick={() => setRejectTarget(booking)}
+                                                            className="text-red-600 hover:text-red-800 transition-colors p-1 rounded bg-red-50"
+                                                            title="Reject Booking"
+                                                        >
+                                                            <X size={16} />
+                                                        </button>
+                                                    </div>
+                                                )}
+
+                                                {!booking.is_lender && !['cancelled', 'completed', 'active'].includes(booking.status?.toLowerCase()) && (
                                                     <button
-                                                        onClick={() => setRejectTarget(booking)}
-                                                        className="text-red-600 hover:text-red-800 transition-colors p-1 rounded bg-red-50"
-                                                        title="Reject Booking"
+                                                        onClick={() => setCancelTarget(booking)}
+                                                        className="text-text-tertiary hover:text-red-500 transition-colors p-1 rounded"
+                                                        title="Cancel booking"
                                                     >
                                                         <X size={16} />
                                                     </button>
-                                                </div>
-                                            )}
-
-                                            {/* Cancel — only for Borrower */}
-                                            {!booking.is_lender && booking.status !== "Cancelled" && booking.status !== "Completed" && booking.status !== "Active" && (
-                                                <button
-                                                    onClick={() => setCancelTarget(booking)}
-                                                    className="text-text-tertiary hover:text-red-500 transition-colors p-1 rounded"
-                                                    title="Cancel booking"
-                                                >
-                                                    <X size={16} />
-                                                </button>
-                                            )}
-                                            {booking.status === "Completed" && (
-                                                <button
-                                                    onClick={() => setReviewTarget(booking)}
-                                                    className="text-text-tertiary hover:text-primary transition-colors p-1 rounded"
-                                                    title="Leave Review"
-                                                >
-                                                    <Star size={16} />
-                                                </button>
-                                            )}
-                                        </td>
+                                                )}
+                                                {booking.status?.toLowerCase() === "completed" && (
+                                                    <button
+                                                        onClick={() => setReviewTarget(booking)}
+                                                        className="text-text-tertiary hover:text-primary transition-colors p-1 rounded"
+                                                        title="Leave Review"
+                                                    >
+                                                        <Star size={16} />
+                                                    </button>
+                                                )}
+                                            </td>
+                                        )}
                                     </tr>
                                 ))}
                             </tbody>

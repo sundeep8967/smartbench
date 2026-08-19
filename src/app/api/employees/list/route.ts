@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { getTenantContext } from "@/lib/auth/get-tenant-context";
 
 export async function POST(request: NextRequest) {
     try {
@@ -18,12 +19,7 @@ export async function POST(request: NextRequest) {
         }
 
         // Verify the current user belongs to a company that this worker also belongs to
-        const { data: companyMember } = await supabase
-            .from('company_members')
-            .select('company_id')
-            .eq('user_id', user.id)
-            .eq('status', 'Active')
-            .maybeSingle();
+        const companyMember = await getTenantContext(supabase, user.id);
 
         if (!companyMember) {
             return NextResponse.json({ error: "No active company found for user" }, { status: 403 });
@@ -49,6 +45,18 @@ export async function POST(request: NextRequest) {
 
         if (!workerUser || workerUser.user_state !== 'Profile_Complete') {
             return NextResponse.json({ error: `Worker profile must be complete before listing. Current status: ${workerUser?.user_state || 'Unknown'}.` }, { status: 400 });
+        }
+
+        // Validate that worker has a Primary Role configured
+        const { data: primaryRole } = await supabase
+            .from('worker_roles')
+            .select('id, trade_id, role_id')
+            .eq('worker_id', workerId)
+            .eq('role_type', 'primary')
+            .maybeSingle();
+
+        if (!primaryRole || !primaryRole.trade_id || !primaryRole.role_id) {
+            return NextResponse.json({ error: "Cannot list worker: Worker must select a Primary Trade & Role in their profile before listing." }, { status: 400 });
         }
 
         // Check if company has active GL and WC insurance
@@ -142,12 +150,7 @@ export async function DELETE(request: NextRequest) {
         }
 
         // Verify the current user belongs to a company that this worker also belongs to
-        const { data: companyMember } = await supabase
-            .from('company_members')
-            .select('company_id')
-            .eq('user_id', user.id)
-            .eq('status', 'Active')
-            .maybeSingle();
+        const companyMember = await getTenantContext(supabase, user.id);
 
         if (!companyMember) {
             return NextResponse.json({ error: "No active company found for user" }, { status: 403 });

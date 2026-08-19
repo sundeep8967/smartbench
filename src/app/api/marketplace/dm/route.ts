@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { sendEmail } from "@/lib/services/mail";
+import { getTenantContext } from "@/lib/auth/get-tenant-context";
 
 // POST /api/marketplace/dm — send a direct message to a lending company admin
 export async function POST(request: NextRequest) {
@@ -10,16 +11,16 @@ export async function POST(request: NextRequest) {
 
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const { data: member } = await supabase
-        .from('company_members')
-        .select('company_id, companies(name)')
-        .eq('user_id', user.id)
-        .eq('status', 'Active')
-        .maybeSingle();
+    const member = await getTenantContext(supabase, user.id);
 
     if (!member) return NextResponse.json({ error: "No active company" }, { status: 403 });
 
-    const senderCompanyName = (member.companies as any)?.name || "A company";
+    const senderCompanyName = await supabase
+        .from('companies')
+        .select('name')
+        .eq('id', member.company_id)
+        .maybeSingle()
+        .then(({ data }) => data?.name || 'A company');
 
     const { recipient_company_id, worker_id, message } = await request.json();
 
@@ -35,6 +36,7 @@ export async function POST(request: NextRequest) {
             .select('company_id')
             .eq('user_id', worker_id)
             .eq('status', 'Active')
+            .eq('is_primary_company', true)
             .maybeSingle();
         resolvedRecipientCompanyId = workerMember?.company_id || null;
     }

@@ -35,7 +35,7 @@ export async function POST(request: NextRequest) {
 
         const roles = (membership.roles as string[]) || [];
         const hasAdminOrManager = roles.some(role => 
-            role.toLowerCase() === "admin" || role.toLowerCase() === "manager"
+            role.toLowerCase() === "admin" || role.toLowerCase() === "manager" || role.toLowerCase() === "superadmin"
         );
         
         if (!hasAdminOrManager) {

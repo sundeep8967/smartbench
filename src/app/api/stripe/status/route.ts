@@ -2,6 +2,7 @@
 import { NextResponse } from 'next/server';
 import { stripe } from '@/lib/stripe';
 import { createClient } from '@/lib/supabase/server';
+import { getTenantContext } from "@/lib/auth/get-tenant-context";
 
 export async function GET(req: Request) {
     try {
@@ -13,21 +14,16 @@ export async function GET(req: Request) {
         }
 
         // 1. Get user's company membership
-        const { data: memberRecord, error: memberError } = await supabase
-            .from('company_members')
-            .select('company_id, roles')
-            .eq('user_id', user.id)
-            .eq('status', 'Active')
-            .maybeSingle();
+        const memberRecord = await getTenantContext(supabase, user.id);
 
-        if (memberError || !memberRecord?.company_id) {
+        if (!memberRecord?.company_id) {
             return NextResponse.json({ is_fully_onboarded: false });
         }
 
         // 2. RBAC Check: We'll return basic status to everyone in company, 
         // but withhold sensitive bank details from non-admins.
         const roles = (memberRecord.roles as unknown as string[]) || [];
-        const isAdmin = roles.some(r => r.toLowerCase() === 'admin');
+        const isAdmin = roles.some(r => r.toLowerCase() === 'admin' || r.toLowerCase() === 'superadmin');
 
         // 2. Get company's stripe_account_id
         const { data: company, error: companyError } = await supabase
