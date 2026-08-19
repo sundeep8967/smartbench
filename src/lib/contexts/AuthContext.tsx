@@ -41,12 +41,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const fetchCompanyData = async (userId: string, userEmail?: string) => {
         try {
-            const { data, error } = await supabase
+            let { data, error } = await supabase
                 .from('company_members')
                 .select('company_id, roles')
                 .eq('user_id', userId)
                 .eq('status', 'Active')
+                .eq('is_primary_company', true)
                 .maybeSingle();
+
+            if (!data) {
+                const fallback = await supabase
+                    .from('company_members')
+                    .select('company_id, roles')
+                    .eq('user_id', userId)
+                    .eq('status', 'Active')
+                    .limit(1)
+                    .maybeSingle();
+                data = fallback.data;
+                error = fallback.error;
+            }
 
             if (data && !error) {
                 setCompanyId(data.company_id);

@@ -100,7 +100,13 @@ export default function InsurancePage() {
             const { data: { user } } = await supabase.auth.getUser();
             if (!user) throw new Error("Unauthorized");
 
-            const { data: member } = await supabase.from('company_members').select('company_id').eq('user_id', user.id).maybeSingle();
+            const { data: member } = await supabase
+                .from('company_members')
+                .select('company_id')
+                .eq('user_id', user.id)
+                .eq('status', 'Active')
+                .eq('is_primary_company', true)
+                .maybeSingle();
             if (!member) throw new Error("No active company found");
 
             const formData = new FormData();

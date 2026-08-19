@@ -3,6 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import tzlookup from "tz-lookup";
+import { getTenantContext } from "@/lib/auth/get-tenant-context";
 
 export async function createProjectAction(formData: any) {
     const supabase = await createClient();
@@ -10,12 +11,7 @@ export async function createProjectAction(formData: any) {
 
     if (!user) throw new Error("Unauthorized");
 
-    const { data: member } = await supabase
-        .from('company_members')
-        .select('company_id, roles')
-        .eq('user_id', user.id)
-        .eq('status', 'Active')
-        .single();
+    const member = await getTenantContext(supabase, user.id);
 
     if (!member) throw new Error("Forbidden");
 
@@ -71,12 +67,7 @@ export async function deleteProjectAction(projectId: string) {
     if (!user) throw new Error("Unauthorized");
 
     // Verify company relation
-    const { data: member } = await supabase
-        .from('company_members')
-        .select('company_id, roles')
-        .eq('user_id', user.id)
-        .eq('status', 'Active')
-        .single();
+    const member = await getTenantContext(supabase, user.id);
 
     if (!member) throw new Error("Forbidden");
 
@@ -104,12 +95,7 @@ export async function updateProjectAction(projectId: string, formData: any) {
 
     if (!user) throw new Error("Unauthorized");
 
-    const { data: member } = await supabase
-        .from('company_members')
-        .select('company_id, roles')
-        .eq('user_id', user.id)
-        .eq('status', 'Active')
-        .single();
+    const member = await getTenantContext(supabase, user.id);
 
     if (!member) throw new Error("Forbidden");
 
@@ -166,12 +152,7 @@ export async function bulkDeleteProjectsAction(projectIds: string[]) {
 
     if (!user) throw new Error("Unauthorized");
 
-    const { data: member } = await supabase
-        .from('company_members')
-        .select('company_id, roles')
-        .eq('user_id', user.id)
-        .eq('status', 'Active')
-        .single();
+    const member = await getTenantContext(supabase, user.id);
 
     if (!member) throw new Error("Forbidden");
 
@@ -199,12 +180,7 @@ export async function bulkImportProjectsAction(projectsData: any[]) {
 
     if (!user) throw new Error("Unauthorized");
 
-    const { data: member } = await supabase
-        .from('company_members')
-        .select('company_id, roles')
-        .eq('user_id', user.id)
-        .eq('status', 'Active')
-        .single();
+    const member = await getTenantContext(supabase, user.id);
 
     if (!member) throw new Error("Forbidden");
 

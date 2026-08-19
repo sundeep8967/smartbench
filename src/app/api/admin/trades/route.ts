@@ -7,18 +7,17 @@ async function verifySuperAdmin() {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return null;
 
-    const { data: companyMember } = await supabase
+    const { data: memberData } = await supabase
         .from('company_members')
         .select('roles, company_id')
         .eq('user_id', user.id)
-        .eq('status', 'Active')
-        .maybeSingle();
+        .eq('status', 'Active');
 
-    const roles = companyMember?.roles as string[] | null;
-    const rolesLower = roles?.map(r => r.toLowerCase()) || [];
-    if (!roles || (!rolesLower.includes('superadmin') && !rolesLower.includes('admin'))) return null;
+    const allRoles = (memberData || []).flatMap((m: any) => m.roles || []);
+    const rolesLower = allRoles.map((r: string) => r.toLowerCase());
+    if (!rolesLower.includes('superadmin') && !rolesLower.includes('admin')) return null;
 
-    return { user, companyMember };
+    return { user, companyMember: memberData?.[0] };
 }
 
 // GET /api/admin/trades — fetch all trades with their roles and specialties

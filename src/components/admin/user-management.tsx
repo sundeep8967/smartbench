@@ -57,9 +57,13 @@ function DateCell({ iso }: { iso: string | null | undefined }) {
     );
 }
 
+function getUserRoles(u: any): string[] {
+    return (u.company_members || []).flatMap((cm: any) => cm.roles || []).map((x: string) => x.toLowerCase());
+}
+
 function getUserType(u: any): "Account User" | "Employee" | "Invited" {
     if (u.is_pending_invite) return "Invited";
-    const roles = (u.company_members?.[0]?.roles || []).map((x: string) => x.toLowerCase());
+    const roles = getUserRoles(u);
     if (roles.includes("admin") || roles.includes("owner") || roles.includes("superadmin") || roles.includes("super_admin")) {
         return "Account User";
     }
@@ -722,7 +726,7 @@ function UsersView({ allUsers, allForCompany, actions }: {
     // Only Account Users (non-pending, admin/owner roles)
     const accountUsers = allUsers.filter(u => {
         if (u.is_pending_invite) return true;
-        const r = (u.company_members?.[0]?.roles || []).map((x: string) => x.toLowerCase());
+        const r = getUserRoles(u);
         return r.includes("admin") || r.includes("owner") || r.includes("superadmin") || r.includes("super_admin");
     });
 
@@ -1003,7 +1007,7 @@ export function UserManagement() {
 
     const employees = allUsers.filter(u => {
         if (u.is_pending_invite) return false;
-        const r = (u.company_members?.[0]?.roles || []).map((x: string) => x.toLowerCase());
+        const r = getUserRoles(u);
         return !r.includes("admin") && !r.includes("owner") && !r.includes("superadmin") && !r.includes("super_admin");
     });
     const empProcessed = useMemo(() => processUsers(employees, empSearch, empFilterStatus, "all", empSortField, empSortDir),
@@ -1011,7 +1015,7 @@ export function UserManagement() {
 
     const accountCount = allUsers.filter(u => {
         if (u.is_pending_invite) return true;
-        const r = (u.company_members?.[0]?.roles || []).map((x: string) => x.toLowerCase());
+        const r = getUserRoles(u);
         return r.includes("admin") || r.includes("owner") || r.includes("superadmin") || r.includes("super_admin");
     }).length;
 

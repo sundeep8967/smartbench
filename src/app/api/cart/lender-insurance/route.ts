@@ -34,6 +34,8 @@ export async function GET(request: NextRequest) {
                 full_name,
                 company_members!inner(
                     company_id,
+                    is_primary_company,
+                    status,
                     companies(id, name)
                 )
             )
@@ -51,7 +53,8 @@ export async function GET(request: NextRequest) {
 
     for (const item of cartItems) {
         const workerData = item.worker as any;
-        const companyMember = workerData?.company_members?.[0];
+        const companyMembers: any[] = workerData?.company_members || [];
+        const companyMember = companyMembers.find(cm => cm.is_primary_company && cm.status === 'Active') || companyMembers[0];
         if (companyMember?.company_id) {
             lenderCompanyIds.add(companyMember.company_id);
             lenderCompanyNames[companyMember.company_id] = companyMember.companies?.name || 'Unknown Company';

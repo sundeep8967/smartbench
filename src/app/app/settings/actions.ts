@@ -2,6 +2,7 @@
 
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
+import { getTenantContext } from "@/lib/auth/get-tenant-context";
 
 export async function updateGeneralProfileAction(data: {
     full_name: string;
@@ -633,15 +634,11 @@ export async function submitWorkerOnboardingAction() {
     }
 
     // 2. Fetch company_id and admin users of this worker's company
-    const { data: member } = await supabase
-        .from('company_members')
-        .select('company_id, user:users!inner(full_name, email)')
-        .eq('user_id', user.id)
-        .eq('status', 'Active')
-        .maybeSingle();
+    const member = await getTenantContext(supabase, user.id);
 
     if (member?.company_id) {
-        const workerName = (member.user as any)?.full_name || (member.user as any)?.email || "An employee";
+        const { data: userRecord } = await adminSupabase.from('users').select('full_name, email').eq('id', user.id).maybeSingle();
+        const workerName = userRecord?.full_name || userRecord?.email || "An employee";
 
         // Find all admins/managers in this company to notify
         const { data: adminMembers } = await adminSupabase

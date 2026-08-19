@@ -16,11 +16,10 @@ export async function GET(req: NextRequest) {
         .from("company_members")
         .select("roles")
         .eq("user_id", user.id)
-        .eq("status", "Active")
-        .maybeSingle();
+        .eq("status", "Active");
 
-    const roles: string[] = (memberData as any)?.roles || [];
-    const rolesLower = roles.map(r => r.toLowerCase());
+    const allRoles = (memberData || []).flatMap((m: any) => m.roles || []);
+    const rolesLower = allRoles.map((r: string) => r.toLowerCase());
     const isSuperAdmin = rolesLower.some(r => r === "superadmin");
     if (!isSuperAdmin) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });

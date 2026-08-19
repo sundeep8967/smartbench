@@ -134,13 +134,13 @@ export function Sidebar() {
             .select("roles")
             .eq("user_id", user.id)
             .eq("status", "Active")
-            .maybeSingle()
             .then(({ data, error }) => {
-                if (error || !data) {
+                if (error || !data || data.length === 0) {
                     setCanSeeCompanySettings(isSuperAdmin);
                     return;
                 }
-                const rolesLower = ((data as any).roles || []).map((r: string) => r.toLowerCase());
+                const allRoles = data.flatMap((m: any) => m.roles || []);
+                const rolesLower = allRoles.map((r: string) => r.toLowerCase());
                 const qualifies = rolesLower.some((r: string) =>
                     ["superadmin", "admin", "manager"].includes(r)
                 );

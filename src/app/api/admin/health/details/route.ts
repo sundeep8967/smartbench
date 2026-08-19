@@ -8,15 +8,14 @@ async function verifySuperAdmin() {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) return false;
 
-        const { data: companyMember } = await supabase
+        const { data: memberData } = await supabase
             .from('company_members')
             .select('roles')
             .eq('user_id', user.id)
-            .eq('status', 'Active')
-            .maybeSingle();
+            .eq('status', 'Active');
 
-        const roles = companyMember?.roles as string[] | null;
-        const rolesLower = roles?.map(r => r.toLowerCase()) || [];
+        const allRoles = (memberData || []).flatMap((m: any) => m.roles || []);
+        const rolesLower = allRoles.map((r: string) => r.toLowerCase());
         return rolesLower.includes('superadmin') || rolesLower.includes('admin');
     } catch {
         return false;
