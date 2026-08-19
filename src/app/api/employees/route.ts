@@ -206,24 +206,28 @@ export async function GET(request: NextRequest) {
         };
     });
 
-    const inviteEmployees = (invitations || []).map(inv => ({
-        id: inv.id,
-        user_id: inv.id,
-        name: inv.email.split('@')[0],
-        email: inv.email,
-        user_state: 'Invited',
-        roles: [inv.role],
-        primary_role: null,
-        secondary_roles: [],
-        status: 'Invite Sent',
-        deployment_status: 'Invite Sent',
-        trade: null,
-        skills: [],
-        photo_url: null,
-        hourly_rate: null,
-        home_zip_code: null,
-        is_invitation: true
-    }));
+    const memberEmails = new Set((members || []).map(m => (m.user as any)?.email?.toLowerCase()).filter(Boolean));
+
+    const inviteEmployees = (invitations || [])
+        .filter(inv => inv.email && !memberEmails.has(inv.email.toLowerCase()))
+        .map(inv => ({
+            id: inv.id,
+            user_id: inv.id,
+            name: inv.email.split('@')[0],
+            email: inv.email,
+            user_state: 'Invited',
+            roles: [inv.role],
+            primary_role: null,
+            secondary_roles: [],
+            status: 'Invite Sent',
+            deployment_status: 'Invite Sent',
+            trade: null,
+            skills: [],
+            photo_url: null,
+            hourly_rate: null,
+            home_zip_code: null,
+            is_invitation: true
+        }));
 
     const allEmployees = [...employees, ...inviteEmployees];
 

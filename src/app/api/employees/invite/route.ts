@@ -82,6 +82,13 @@ export async function POST(request: NextRequest) {
                         }, { onConflict: 'user_id, company_id' });
 
                     if (memberError) throw memberError;
+
+                    // Clean up any lingering pending invite for this email in this company
+                    await adminSupabase
+                        .from('company_invitations')
+                        .update({ status: 'accepted' })
+                        .eq('company_id', companyId)
+                        .eq('email', email.toLowerCase());
                 } else {
                     // User does not exist: Add to company_invitations
                     const { error: inviteError } = await adminSupabase
