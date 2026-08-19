@@ -221,30 +221,30 @@ export function EditEmployeeDialog({
                             </div>
                         </div>
 
-                        {/* ── Tab Navigation ── */}
-                        <div className="mt-4 border-b border-card-border flex gap-0">
+                        {/* ── Tab Navigation (Segmented Control) ── */}
+                        <div className="mt-4 flex items-center p-1 bg-gray-100/90 rounded-lg w-fit border border-gray-200/80">
                             <button
                                 type="button"
                                 onClick={() => setActiveTab("profile")}
-                                className={`pb-2.5 px-4 text-sm font-semibold border-b-2 transition-all ${
+                                className={`flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md transition-all ${
                                     activeTab === "profile"
-                                        ? "border-primary text-primary"
-                                        : "border-transparent text-text-secondary hover:text-gray-900"
+                                        ? "bg-white text-gray-900 shadow-xs"
+                                        : "text-text-secondary hover:text-gray-900"
                                 }`}
                             >
-                                <Briefcase size={13} className="inline mr-1.5 -mt-0.5" />
+                                <Briefcase size={13} className={activeTab === "profile" ? "text-primary" : "text-gray-500"} />
                                 Profile Review
                             </button>
                             <button
                                 type="button"
                                 onClick={() => setActiveTab("hourly-rate")}
-                                className={`pb-2.5 px-4 text-sm font-semibold border-b-2 transition-all ${
+                                className={`flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md transition-all ${
                                     activeTab === "hourly-rate"
-                                        ? "border-primary text-primary"
-                                        : "border-transparent text-text-secondary hover:text-gray-900"
+                                        ? "bg-white text-gray-900 shadow-xs"
+                                        : "text-text-secondary hover:text-gray-900"
                                 }`}
                             >
-                                <DollarSign size={13} className="inline mr-1.5 -mt-0.5" />
+                                <DollarSign size={13} className={activeTab === "hourly-rate" ? "text-primary" : "text-gray-500"} />
                                 Hourly Rate
                             </button>
                         </div>
