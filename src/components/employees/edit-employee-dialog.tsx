@@ -20,7 +20,8 @@ import {
     DollarSign,
     Calculator,
     ShieldCheck,
-    CheckCircle2
+    CheckCircle2,
+    AlertTriangle
 } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 
@@ -250,6 +251,17 @@ export function EditEmployeeDialog({
                     </DialogHeader>
 
                     <div className="py-4 space-y-5">
+                        {!primaryRole?.role_name && (
+                            <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg flex items-start gap-2.5">
+                                <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                                <div className="space-y-0.5">
+                                    <p className="text-xs font-bold text-amber-900">Missing Primary Role</p>
+                                    <p className="text-xs text-amber-700">
+                                        This employee has not selected a Primary Trade &amp; Role in their profile. They must complete their trade selection before their profile can be approved.
+                                    </p>
+                                </div>
+                            </div>
+                        )}
 
                         {/* ─── TAB 1: Profile Review (self-assessment, read-only) ─── */}
                         {activeTab === "profile" && (
@@ -490,9 +502,14 @@ export function EditEmployeeDialog({
                                 <Button 
                                     type="button" 
                                     size="sm" 
-                                    disabled={loading || !lendingRate} 
+                                    disabled={loading || !lendingRate || !primaryRole?.role_name} 
                                     onClick={(e) => handleSave(e, true)}
-                                    className="font-semibold shadow-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                                    title={!primaryRole?.role_name ? "Worker must select a Primary Role before approval" : undefined}
+                                    className={`font-semibold shadow-xs text-white ${
+                                        !primaryRole?.role_name 
+                                            ? "bg-gray-300 text-gray-500 cursor-not-allowed hover:bg-gray-300" 
+                                            : "bg-emerald-600 hover:bg-emerald-700"
+                                    }`}
                                 >
                                     {loading ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />}
                                     Approve &amp; Unlock Listing

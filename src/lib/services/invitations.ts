@@ -27,14 +27,32 @@ export async function acceptInvite(userId: string, email: string) {
             return 'worker';
         })();
 
+        // Check if user already has an Active company membership (e.g. they own their own company)
+        const { data: existingActive } = await adminSupabase
+            .from('company_members')
+            .select('company_id, roles')
+            .eq('user_id', userId)
+            .eq('status', 'Active')
+            .maybeSingle();
+
+        // If user already owns/manages a company, use 'Member' status for the new company
+        // so their existing Active admin membership is preserved and all API routes keep working.
+        // 'Member' = accepted worker in another company while still Admin of their own.
+        const isAlreadyActiveAdmin = existingActive &&
+            Array.isArray(existingActive.roles) &&
+            existingActive.roles.some((r: any) =>
+                ['admin', 'superadmin', 'manager', 'supervisor'].includes(String(r).toLowerCase())
+            );
+        const memberStatus = isAlreadyActiveAdmin ? 'Member' : 'Active';
+
         // a. Add to company_members
         const { error: memberError } = await adminSupabase
             .from('company_members')
             .upsert({
                 user_id: userId,
                 company_id: invite.company_id,
-                roles: [canonicalRole], // Canonical role from invite
-                status: 'Active' // Auto-activate upon acceptance
+                roles: [canonicalRole],
+                status: memberStatus,
             }, { onConflict: 'user_id, company_id' });
 
         if (memberError) {
@@ -44,11 +62,16 @@ export async function acceptInvite(userId: string, email: string) {
 
         // Set user as onboarded in Auth metadata so they aren't forced to Company Setup
         try {
+            const { data: userRes } = await adminSupabase.auth.admin.getUserById(userId);
+            const existingMeta = userRes?.user?.user_metadata || {};
+
             await adminSupabase.auth.admin.updateUserById(userId, {
                 user_metadata: {
+                    ...existingMeta,
                     is_onboarded: true,
-                    company_id: invite.company_id,
-                    role: canonicalRole,
+                    // Preserve existing admin company; only set new company if they have none
+                    company_id: existingMeta.company_id || invite.company_id,
+                    role: isAlreadyActiveAdmin ? existingMeta.role : canonicalRole,
                 }
             });
         } catch (metaErr) {

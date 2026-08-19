@@ -593,7 +593,28 @@ export async function submitWorkerOnboardingAction() {
 
     if (!user) throw new Error("Unauthorized");
 
-    // 1. Update user_state to 'Pending_Review' (or 'Profile_Complete')
+    // Validate required fields before allowing submission
+    const [userData, workerProfile, primaryRole] = await Promise.all([
+        (adminSupabase.from('users') as any).select('full_name, mobile_number, phone').eq('id', user.id).maybeSingle(),
+        adminSupabase.from('worker_profiles').select('home_zip_code, home_city').eq('user_id', user.id).maybeSingle(),
+        adminSupabase.from('worker_roles').select('id, trade_id, role_id').eq('worker_id', user.id).eq('role_type', 'primary').maybeSingle(),
+    ]);
+
+    const hasName = Boolean(userData.data?.full_name?.trim());
+    const hasPhone = Boolean((userData.data?.phone || userData.data?.mobile_number)?.trim());
+    const hasAddress = Boolean(workerProfile.data?.home_zip_code?.trim() || workerProfile.data?.home_city?.trim());
+    const hasPrimaryRole = Boolean(primaryRole.data?.trade_id && primaryRole.data?.role_id);
+
+    if (!hasName || !hasPhone || !hasAddress || !hasPrimaryRole) {
+        const missing = [];
+        if (!hasName) missing.push("Full Name");
+        if (!hasPhone) missing.push("Phone Number");
+        if (!hasAddress) missing.push("Home Address / Zip");
+        if (!hasPrimaryRole) missing.push("Primary Trade & Role");
+        return { error: `Cannot submit for approval. Missing required fields: ${missing.join(", ")}` };
+    }
+
+    // 1. Update user_state to 'Pending_Review'
     const { error: userError } = await (adminSupabase.from('users') as any)
         .update({
             user_state: 'Pending_Review',

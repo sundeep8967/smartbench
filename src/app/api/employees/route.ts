@@ -21,6 +21,8 @@ export async function GET(request: NextRequest) {
     if (!member) return NextResponse.json({ error: "No active company" }, { status: 403 });
 
     // Get all company members (the employees)
+    // Includes 'Member' status — these are workers who also own their own company
+    // (Admin of Company A but invited as a field worker into this company)
     const { data: members, error } = await supabase
         .from('company_members')
         .select(`
@@ -30,7 +32,8 @@ export async function GET(request: NextRequest) {
             status,
             user:users!inner(full_name, email, user_state)
         `)
-        .eq('company_id', member.company_id);
+        .eq('company_id', member.company_id)
+        .in('status', ['Active', 'Member']);
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
@@ -165,7 +168,15 @@ export async function GET(request: NextRequest) {
         if (isDeployed) deploymentStatus = 'Hired';
         else if (isListed) deploymentStatus = 'Listed';
         else if ((m.user as any)?.user_state === 'Pending_Review') deploymentStatus = 'Pending Approval';
-        else if ((m.user as any)?.user_state === 'Pending_Profile') deploymentStatus = 'Profile Incomplete';
+        else if ((m.user as any)?.user_state === 'Pending_Profile') {
+            const isProfileReady = Boolean(
+                primaryRole?.role_name &&
+                workerProfile?.home_zip_code?.trim() &&
+                (m.user as any)?.full_name?.trim()
+            );
+            deploymentStatus = isProfileReady ? 'Not Submitted' : 'Profile Incomplete';
+        }
+        else if ((m.user as any)?.user_state === 'Profile_Rejected') deploymentStatus = 'Profile Rejected';
 
         return {
             id: m.id,

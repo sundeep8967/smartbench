@@ -54,13 +54,31 @@ export async function POST(request: NextRequest) {
 
         const { data: workerMember } = await supabase
             .from('company_members')
-            .select('id')
+            .select('id, roles')
             .eq('user_id', workerId)
             .eq('company_id', companyMember.company_id)
+            .in('status', ['Active', 'Member'])
             .maybeSingle();
 
         if (!workerMember) {
             return NextResponse.json({ error: "Worker does not belong to your company" }, { status: 403 });
+        }
+
+        // Guard: Approve/Reject must NEVER run on non-worker roles.
+        // Admins, managers, supervisors are not subject to the profile approval workflow.
+        // If this is attempted, it would corrupt their global user_state across all companies.
+        if (approve || reject) {
+            const rawRoles = Array.isArray(workerMember.roles) ? workerMember.roles : [];
+            const memberRoles: string[] = rawRoles.map((r: any) => String(r).toLowerCase());
+            const isNonWorkerRole = memberRoles.some(r =>
+                ['admin', 'superadmin', 'manager', 'supervisor'].includes(r)
+            );
+            if (isNonWorkerRole) {
+                return NextResponse.json(
+                    { error: "Cannot approve or reject a member with admin, manager, or supervisor role." },
+                    { status: 403 }
+                );
+            }
         }
 
         // Update worker_profiles with any provided fields
@@ -188,8 +206,31 @@ export async function POST(request: NextRequest) {
                 .eq('company_id', companyMember.company_id);
         }
 
-        // If approve flag is true, mark user_state as 'Profile_Complete' so employee can now be listed
+        // If approve flag is true, validate profile completeness before marking user_state as 'Profile_Complete'
         if (approve) {
+            const [workerUserData, workerProfileData, primaryRoleData] = await Promise.all([
+                (adminSupabase.from('users') as any).select('full_name, mobile_number, phone').eq('id', workerId).maybeSingle(),
+                adminSupabase.from('worker_profiles').select('home_zip_code, home_city').eq('user_id', workerId).maybeSingle(),
+                adminSupabase.from('worker_roles').select('id, trade_id, role_id').eq('worker_id', workerId).eq('role_type', 'primary').maybeSingle(),
+            ]);
+
+            const hasName = Boolean(workerUserData.data?.full_name?.trim());
+            const hasPhone = Boolean((workerUserData.data?.phone || workerUserData.data?.mobile_number)?.trim());
+            const hasAddress = Boolean(workerProfileData.data?.home_zip_code?.trim() || workerProfileData.data?.home_city?.trim());
+            const hasPrimaryRole = Boolean(primaryRoleData.data?.trade_id && primaryRoleData.data?.role_id);
+
+            if (!hasPrimaryRole || !hasName || !hasPhone || !hasAddress) {
+                const missing = [];
+                if (!hasPrimaryRole) missing.push("Primary Trade & Role");
+                if (!hasName) missing.push("Full Name");
+                if (!hasPhone) missing.push("Phone Number");
+                if (!hasAddress) missing.push("Home Address / Zip");
+                return NextResponse.json(
+                    { error: `Cannot approve profile: Worker is missing required fields (${missing.join(", ")}).` },
+                    { status: 400 }
+                );
+            }
+
             await (adminSupabase.from('users') as any)
                 .update({
                     user_state: 'Profile_Complete',

@@ -51,6 +51,18 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: `Worker profile must be complete before listing. Current status: ${workerUser?.user_state || 'Unknown'}.` }, { status: 400 });
         }
 
+        // Validate that worker has a Primary Role configured
+        const { data: primaryRole } = await supabase
+            .from('worker_roles')
+            .select('id, trade_id, role_id')
+            .eq('worker_id', workerId)
+            .eq('role_type', 'primary')
+            .maybeSingle();
+
+        if (!primaryRole || !primaryRole.trade_id || !primaryRole.role_id) {
+            return NextResponse.json({ error: "Cannot list worker: Worker must select a Primary Trade & Role in their profile before listing." }, { status: 400 });
+        }
+
         // Check if company has active GL and WC insurance
         const { data: policies } = await supabase
             .from('insurance_policies')
