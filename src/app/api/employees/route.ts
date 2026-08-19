@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
+import { getTenantContext } from "@/lib/auth/get-tenant-context";
 
 export const dynamic = 'force-dynamic';
 
@@ -11,18 +12,12 @@ export async function GET(request: NextRequest) {
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     // Get user's company
-    const { data: member } = await supabase
-        .from('company_members')
-        .select('company_id')
-        .eq('user_id', user.id)
-        .eq('status', 'Active')
-        .maybeSingle();
+    const member = await getTenantContext(supabase, user.id);
 
     if (!member) return NextResponse.json({ error: "No active company" }, { status: 403 });
 
-    // Get all company members (the employees)
-    // Includes 'Member' status — these are workers who also own their own company
-    // (Admin of Company A but invited as a field worker into this company)
+    // Get all company members (the employees) — status is always 'Active' now.
+    // Workers who also own their own company have is_primary_company=false but status='Active'.
     const { data: members, error } = await supabase
         .from('company_members')
         .select(`
@@ -33,7 +28,7 @@ export async function GET(request: NextRequest) {
             user:users!inner(full_name, email, user_state)
         `)
         .eq('company_id', member.company_id)
-        .in('status', ['Active', 'Member']);
+        .eq('status', 'Active');
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 

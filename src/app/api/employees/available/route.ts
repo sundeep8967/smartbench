@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
+import { getTenantContext } from "@/lib/auth/get-tenant-context";
 
 function calculateDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
     const R = 3958.8;
@@ -54,12 +55,7 @@ export async function GET(request: NextRequest) {
     const legacyTrade = searchParams.get("trade") || "";
 
     // Get user's company
-    const { data: member } = await db
-        .from('company_members')
-        .select('company_id')
-        .eq('user_id', user.id)
-        .eq('status', 'Active')
-        .maybeSingle();
+    const member = await getTenantContext(supabase, user.id);
 
     if (!member) return NextResponse.json({ error: "No active company" }, { status: 403 });
 

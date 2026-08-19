@@ -35,7 +35,9 @@ export async function POST(
             .from('company_members')
             .select('company_id')
             .eq('user_id', user.id)
-            .single();
+            .eq('status', 'Active')
+            .eq('is_primary_company', true)
+            .maybeSingle();
 
         if (!companyUser) {
             return NextResponse.json({ error: 'User not associated with a company' }, { status: 403 });

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { stripe } from '@/lib/stripe';
 import { createClient } from '@/lib/supabase/server';
 import { onboardCompany } from '@/lib/services/auth';
+import { getTenantContext } from "@/lib/auth/get-tenant-context";
 
 export async function POST(req: Request) {
     try {
@@ -15,14 +16,8 @@ export async function POST(req: Request) {
         // Parse company info from request body (sent from step-1 onboarding data)
         const body = await req.json().catch(() => ({}));
 
-        // 1. Get the user's record to find their company_id (or create if doesn't exist)
         // 1. Get the user's company membership
-        let { data: memberRecord, error: memberError } = await supabase
-            .from('company_members')
-            .select('company_id')
-            .eq('user_id', user.id)
-            .eq('status', 'Active')
-            .maybeSingle();
+        let memberRecord = await getTenantContext(supabase, user.id);
 
         let companyId = memberRecord?.company_id;
 

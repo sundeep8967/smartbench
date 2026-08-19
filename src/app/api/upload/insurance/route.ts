@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
+import { getTenantContext } from "@/lib/auth/get-tenant-context";
 
 export async function POST(req: NextRequest) {
     try {
@@ -11,12 +12,7 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
 
-        const { data: member } = await supabase
-            .from('company_members')
-            .select('company_id, roles')
-            .eq('user_id', user.id)
-            .eq('status', 'Active')
-            .maybeSingle();
+        const member = await getTenantContext(supabase, user.id);
 
         if (!member) {
             return NextResponse.json({ error: "No active company membership found" }, { status: 403 });

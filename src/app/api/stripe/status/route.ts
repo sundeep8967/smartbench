@@ -2,6 +2,7 @@
 import { NextResponse } from 'next/server';
 import { stripe } from '@/lib/stripe';
 import { createClient } from '@/lib/supabase/server';
+import { getTenantContext } from "@/lib/auth/get-tenant-context";
 
 export async function GET(req: Request) {
     try {
@@ -13,14 +14,9 @@ export async function GET(req: Request) {
         }
 
         // 1. Get user's company membership
-        const { data: memberRecord, error: memberError } = await supabase
-            .from('company_members')
-            .select('company_id, roles')
-            .eq('user_id', user.id)
-            .eq('status', 'Active')
-            .maybeSingle();
+        const memberRecord = await getTenantContext(supabase, user.id);
 
-        if (memberError || !memberRecord?.company_id) {
+        if (!memberRecord?.company_id) {
             return NextResponse.json({ is_fully_onboarded: false });
         }
 

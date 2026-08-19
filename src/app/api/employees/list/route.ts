@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { getTenantContext } from "@/lib/auth/get-tenant-context";
 
 export async function POST(request: NextRequest) {
     try {
@@ -18,12 +19,7 @@ export async function POST(request: NextRequest) {
         }
 
         // Verify the current user belongs to a company that this worker also belongs to
-        const { data: companyMember } = await supabase
-            .from('company_members')
-            .select('company_id')
-            .eq('user_id', user.id)
-            .eq('status', 'Active')
-            .maybeSingle();
+        const companyMember = await getTenantContext(supabase, user.id);
 
         if (!companyMember) {
             return NextResponse.json({ error: "No active company found for user" }, { status: 403 });
@@ -154,12 +150,7 @@ export async function DELETE(request: NextRequest) {
         }
 
         // Verify the current user belongs to a company that this worker also belongs to
-        const { data: companyMember } = await supabase
-            .from('company_members')
-            .select('company_id')
-            .eq('user_id', user.id)
-            .eq('status', 'Active')
-            .maybeSingle();
+        const companyMember = await getTenantContext(supabase, user.id);
 
         if (!companyMember) {
             return NextResponse.json({ error: "No active company found for user" }, { status: 403 });

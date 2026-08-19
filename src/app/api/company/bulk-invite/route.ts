@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { sendWorkerInvite } from '@/lib/services/mail';
 import { getBaseUrl } from '@/lib/utils';
+import { getTenantContext } from "@/lib/auth/get-tenant-context";
 
 export async function POST(request: Request) {
     try {
@@ -25,12 +26,7 @@ export async function POST(request: Request) {
         }
 
         // Verify current user has permission (Admin or Manager)
-        const { data: inviterMember } = await supabase
-            .from('company_members')
-            .select('company_id, roles, companies(name)')
-            .eq('user_id', user.id)
-            .eq('status', 'Active')
-            .single();
+        const inviterMember = await getTenantContext(supabase, user.id);
 
         if (!inviterMember) {
             return NextResponse.json({ error: 'No active company membership found' }, { status: 403 });
@@ -51,6 +47,12 @@ export async function POST(request: Request) {
         }
 
         const companyId = inviterMember.company_id;
+        const { data: companyData } = await supabase
+            .from('companies')
+            .select('name')
+            .eq('id', companyId)
+            .maybeSingle();
+        const inviterCompanyName = companyData?.name || 'SmartBench';
         const results = [];
 
         for (const invite of invites) {
@@ -67,7 +69,7 @@ export async function POST(request: Request) {
                     continue;
                 }
 
-                const companyName = (inviterMember.companies as any)?.name || 'SmartBench';
+                const companyName = inviterCompanyName;
 
                 // Check if user exists
                 const { data: existingUser } = await supabaseAdmin

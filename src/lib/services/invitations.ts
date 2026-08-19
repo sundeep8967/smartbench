@@ -27,23 +27,18 @@ export async function acceptInvite(userId: string, email: string) {
             return 'worker';
         })();
 
-        // Check if user already has an Active company membership (e.g. they own their own company)
-        const { data: existingActive } = await adminSupabase
+        // Check if user already has a primary company membership (e.g. they own their own company)
+        const { data: existingPrimary } = await adminSupabase
             .from('company_members')
             .select('company_id, roles')
             .eq('user_id', userId)
             .eq('status', 'Active')
+            .eq('is_primary_company', true)
             .maybeSingle();
 
-        // If user already owns/manages a company, use 'Member' status for the new company
-        // so their existing Active admin membership is preserved and all API routes keep working.
-        // 'Member' = accepted worker in another company while still Admin of their own.
-        const isAlreadyActiveAdmin = existingActive &&
-            Array.isArray(existingActive.roles) &&
-            existingActive.roles.some((r: any) =>
-                ['admin', 'superadmin', 'manager', 'supervisor'].includes(String(r).toLowerCase())
-            );
-        const memberStatus = isAlreadyActiveAdmin ? 'Member' : 'Active';
+        // If user already has a primary company, this new membership is secondary (is_primary_company = false)
+        // This allows dual-role users: Admin in their own company AND a worker in the inviting company.
+        const isPrimary = !existingPrimary;
 
         // a. Add to company_members
         const { error: memberError } = await adminSupabase
@@ -52,7 +47,8 @@ export async function acceptInvite(userId: string, email: string) {
                 user_id: userId,
                 company_id: invite.company_id,
                 roles: [canonicalRole],
-                status: memberStatus,
+                status: 'Active',
+                is_primary_company: isPrimary,
             }, { onConflict: 'user_id, company_id' });
 
         if (memberError) {
@@ -71,7 +67,7 @@ export async function acceptInvite(userId: string, email: string) {
                     is_onboarded: true,
                     // Preserve existing admin company; only set new company if they have none
                     company_id: existingMeta.company_id || invite.company_id,
-                    role: isAlreadyActiveAdmin ? existingMeta.role : canonicalRole,
+                    role: !isPrimary ? existingMeta.role : canonicalRole,
                 }
             });
         } catch (metaErr) {
