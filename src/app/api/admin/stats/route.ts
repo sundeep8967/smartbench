@@ -11,7 +11,7 @@ export async function GET(req: NextRequest) {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    // Only Super Admins (role contains 'SuperAdmin' or 'super_admin')
+    // Only Super Admins (canonical lowercase 'superadmin')
     const { data: memberData } = await supabase
         .from("company_members")
         .select("roles")

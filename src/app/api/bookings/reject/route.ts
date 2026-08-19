@@ -31,7 +31,7 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: "Booking not found" }, { status: 404 });
         }
 
-        if (booking.status !== 'Pending') {
+        if (booking.status?.toLowerCase() !== 'pending') {
             return NextResponse.json({ error: "Only Pending bookings can be rejected" }, { status: 400 });
         }
 
@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
         const rolesArray = membership && membership.roles 
             ? (membership.roles as string[]).map(r => r.toLowerCase()) 
             : [];
-        if (memberErr || !membership || membership.status !== 'Active' || !rolesArray.includes('admin')) {
+        if (memberErr || !membership || membership.status !== 'Active' || (!rolesArray.includes('admin') && !rolesArray.includes('superadmin'))) {
             return NextResponse.json({ error: "Forbidden: Only active Lender Admins can reject bookings" }, { status: 403 });
         }
 

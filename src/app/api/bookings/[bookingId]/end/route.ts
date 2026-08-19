@@ -39,7 +39,7 @@ export async function POST(
     if (bookingErr || !booking) return NextResponse.json({ error: "Booking not found or access denied." }, { status: 404 });
 
     // Prevent double cancellation
-    if (booking.status === 'Cancelled' || booking.status === 'Completed') {
+    if (['cancelled', 'completed'].includes(booking.status?.toLowerCase())) {
         return NextResponse.json({ error: "Booking is already closed." }, { status: 400 });
     }
 

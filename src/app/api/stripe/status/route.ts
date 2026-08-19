@@ -23,7 +23,7 @@ export async function GET(req: Request) {
         // 2. RBAC Check: We'll return basic status to everyone in company, 
         // but withhold sensitive bank details from non-admins.
         const roles = (memberRecord.roles as unknown as string[]) || [];
-        const isAdmin = roles.some(r => r.toLowerCase() === 'admin');
+        const isAdmin = roles.some(r => r.toLowerCase() === 'admin' || r.toLowerCase() === 'superadmin');
 
         // 2. Get company's stripe_account_id
         const { data: company, error: companyError } = await supabase

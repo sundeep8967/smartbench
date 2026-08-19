@@ -78,7 +78,8 @@ export async function POST(request: Request) {
                     .eq('email', invite.email)
                     .maybeSingle();
 
-                const roleToAssign = (invite.role || 'worker').toLowerCase();
+                const rawRole = (invite.role || 'worker').toLowerCase();
+                const roleToAssign = rawRole === 'field worker' || rawRole === 'employee' ? 'worker' : rawRole;
 
                 if (existingUser) {
                     // User exists: Add to company_members

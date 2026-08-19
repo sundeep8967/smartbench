@@ -64,8 +64,8 @@ export function BookingTimeline() {
                             <h3 className="text-lg font-bold font-mono text-gray-900">#{data.booking.id.slice(0, 8)}</h3>
                         </div>
                         <div className="text-right">
-                            <span className={`inline-block text-xs font-bold tracking-wide px-3 py-1 rounded-full ${data.booking.status === "Confirmed" ? "bg-green-100 text-green-800" :
-                                    data.booking.status === "Cancelled" ? "bg-red-100 text-red-800" :
+                            <span className={`inline-block text-xs font-bold tracking-wide px-3 py-1 rounded-full ${data.booking.status?.toLowerCase() === "confirmed" ? "bg-green-100 text-green-800" :
+                                    data.booking.status?.toLowerCase() === "cancelled" ? "bg-red-100 text-red-800" :
                                         "bg-primary/10 text-primary"
                                 }`}>
                                 {data.booking.status}

@@ -39,12 +39,13 @@ export async function GET(request: NextRequest) {
         .limit(20);
 
     // Calculate summary metrics
+    const validStatuses = ['confirmed', 'active', 'completed'];
     const moneyIn = (lenderBookings || [])
-        .filter(b => b.status === 'Confirmed' || b.status === 'Active' || b.status === 'Completed')
+        .filter(b => validStatuses.includes(b.status?.toLowerCase()))
         .reduce((sum, b) => sum + (Number(b.worker_payout_amount) || 0), 0);
 
     const moneyOut = (borrowerBookings || [])
-        .filter(b => b.status === 'Confirmed' || b.status === 'Active' || b.status === 'Completed')
+        .filter(b => validStatuses.includes(b.status?.toLowerCase()))
         .reduce((sum, b) => sum + (Number(b.total_amount) || 0), 0);
 
     // Build transactions list (combine both directions)

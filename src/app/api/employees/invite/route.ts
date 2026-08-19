@@ -14,7 +14,9 @@ export async function POST(request: NextRequest) {
 
         // Normalize input: accepts { emails: string[] } OR { email: string }
         const emails: string[] = body.emails || (body.email ? [body.email] : []);
-        const role = body.role || 'Field Worker'; // Title Case
+        const rawRole = body.role || 'worker';
+        const role = typeof rawRole === 'string' ? rawRole.toLowerCase() : 'worker';
+        const normalizedRoleToAssign = role === 'field worker' || role === 'employee' ? 'worker' : role;
 
         if (emails.length === 0) {
             return NextResponse.json({ error: 'No emails provided' }, { status: 400 });
@@ -57,7 +59,6 @@ export async function POST(request: NextRequest) {
         }
 
         const results = [];
-        const normalizedRoleToAssign = typeof role === 'string' ? role.toLowerCase() : 'worker';
 
         // 3. Process each email
         for (const email of emails) {
@@ -88,7 +89,7 @@ export async function POST(request: NextRequest) {
                         .upsert({
                             company_id: companyId,
                             email,
-                            role,
+                            role: normalizedRoleToAssign,
                             status: 'pending',
                             invited_by: user.id
                         }, { onConflict: 'company_id, email' });

@@ -131,7 +131,7 @@ export async function GET(req: NextRequest) {
             .select("company_id, user_id, users(full_name, email, phone_number, user_preferences(email_enabled, sms_enabled, notification_settings))")
             .in("company_id", companyIds)
             .eq("status", "Active")
-            .contains("roles", ["Supervisor"]);
+            .contains("roles", ["supervisor"]);
 
         for (const entry of t1hEntries) {
             const sup = supervisors1h?.find(s => s.company_id === entry.company_id);
@@ -173,7 +173,7 @@ export async function GET(req: NextRequest) {
             .select("company_id, user_id, users(full_name, email, phone_number, user_preferences(email_enabled, sms_enabled, notification_settings))")
             .in("company_id", companyIds3h)
             .eq("status", "Active")
-            .contains("roles", ["Supervisor"]);
+            .contains("roles", ["supervisor"]);
 
         for (const entry of t3hEntries) {
             const sup = supervisors3h?.find(s => s.company_id === entry.company_id);

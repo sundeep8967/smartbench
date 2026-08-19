@@ -166,7 +166,7 @@ export default function BookingsPage() {
                 !searchTerm ||
                 (b.worker?.full_name || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
                 (b.project?.name || "").toLowerCase().includes(searchTerm.toLowerCase());
-            const matchesStatus = statusFilter === "All" || b.status === statusFilter;
+            const matchesStatus = statusFilter.toLowerCase() === "all" || b.status?.toLowerCase() === statusFilter.toLowerCase();
             return matchesTab && matchesSearch && matchesStatus;
         });
     }, [bookings, activeTab, searchTerm, statusFilter]);
@@ -270,11 +270,18 @@ export default function BookingsPage() {
     };
 
     const statusBadgeClass = (status: string) => {
-        switch (status) {
-            case "Confirmed": return "bg-green-50 text-green-600 border border-green-100";
-            case "Pending": return "bg-orange-50 text-orange-500 border border-orange-100";
-            case "Cancelled": return "bg-red-50 text-red-500 border border-red-100";
-            default: return "bg-gray-100 text-text-tertiary border border-card-border";
+        switch (status?.toLowerCase()) {
+            case "confirmed":
+            case "active":
+                return "bg-green-50 text-green-600 border border-green-100";
+            case "pending":
+                return "bg-orange-50 text-orange-500 border border-orange-100";
+            case "completed":
+                return "bg-blue-50 text-blue-600 border border-blue-100";
+            case "cancelled":
+                return "bg-red-50 text-red-500 border border-red-100";
+            default:
+                return "bg-gray-100 text-text-tertiary border border-card-border";
         }
     };
 
@@ -506,12 +513,12 @@ export default function BookingsPage() {
                                             </button>
                                         </div>
                                     )}
-                                    {booking.status === "Pending" && !booking.is_lender && (
+                                    {booking.status?.toLowerCase() === "pending" && !booking.is_lender && (
                                         <span className="text-[10px] text-text-tertiary font-medium bg-gray-100 px-2 py-1 rounded">Awaiting Approval</span>
                                     )}
 
                                     {/* Cancel — only for Borrower on non-terminal bookings */}
-                                    {!booking.is_lender && booking.status !== "Cancelled" && booking.status !== "Completed" && booking.status !== "Active" && booking.status !== "Pending" && (
+                                    {!booking.is_lender && !['cancelled', 'completed', 'active'].includes(booking.status?.toLowerCase()) && (
                                         <button
                                             onClick={() => setCancelTarget(booking)}
                                             className="text-xs text-red-500 hover:text-red-700 font-medium flex items-center gap-1"
@@ -519,15 +526,7 @@ export default function BookingsPage() {
                                             <X size={12} /> Cancel
                                         </button>
                                     )}
-                                    {!booking.is_lender && booking.status === "Pending" && (
-                                        <button
-                                            onClick={() => setCancelTarget(booking)}
-                                            className="text-xs text-red-500 hover:text-red-700 font-medium flex items-center gap-1"
-                                        >
-                                            <X size={12} /> Cancel
-                                        </button>
-                                    )}
-                                    {booking.status === "Completed" && (
+                                    {booking.status?.toLowerCase() === "completed" && (
                                         <button
                                             onClick={() => setReviewTarget(booking)}
                                             className="text-xs text-primary hover:text-primary font-medium flex items-center gap-1"
@@ -601,7 +600,7 @@ export default function BookingsPage() {
                                             </span>
                                         </td>
                                         <td className="px-dynamic py-3">
-                                            {booking.status === "Active" && (
+                                            {booking.status?.toLowerCase() === "active" && (
                                                 <button
                                                     onClick={() => setEndBookingTarget(booking)}
                                                     className="text-orange-500 hover:text-orange-700 transition-colors p-1 rounded bg-orange-50 mr-2"
@@ -611,7 +610,7 @@ export default function BookingsPage() {
                                                 </button>
                                             )}
 
-                                            {booking.status === "Pending" && booking.is_lender && (
+                                            {booking.status?.toLowerCase() === "pending" && booking.is_lender && (
                                                 <div className="flex items-center gap-1">
                                                     <button
                                                         onClick={() => setApproveTarget(booking)}
@@ -631,7 +630,7 @@ export default function BookingsPage() {
                                             )}
 
                                             {/* Cancel — only for Borrower */}
-                                            {!booking.is_lender && booking.status !== "Cancelled" && booking.status !== "Completed" && booking.status !== "Active" && (
+                                            {!booking.is_lender && !['cancelled', 'completed', 'active'].includes(booking.status?.toLowerCase()) && (
                                                 <button
                                                     onClick={() => setCancelTarget(booking)}
                                                     className="text-text-tertiary hover:text-red-500 transition-colors p-1 rounded"
@@ -640,7 +639,7 @@ export default function BookingsPage() {
                                                     <X size={16} />
                                                 </button>
                                             )}
-                                            {booking.status === "Completed" && (
+                                            {booking.status?.toLowerCase() === "completed" && (
                                                 <button
                                                     onClick={() => setReviewTarget(booking)}
                                                     className="text-text-tertiary hover:text-primary transition-colors p-1 rounded"
