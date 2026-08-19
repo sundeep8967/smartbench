@@ -596,13 +596,13 @@ export async function submitWorkerOnboardingAction() {
 
     // Validate required fields before allowing submission
     const [userData, workerProfile, primaryRole] = await Promise.all([
-        (adminSupabase.from('users') as any).select('full_name, mobile_number, phone').eq('id', user.id).maybeSingle(),
+        (adminSupabase.from('users') as any).select('full_name, mobile_number').eq('id', user.id).maybeSingle(),
         adminSupabase.from('worker_profiles').select('home_zip_code, home_city').eq('user_id', user.id).maybeSingle(),
         adminSupabase.from('worker_roles').select('id, trade_id, role_id').eq('worker_id', user.id).eq('role_type', 'primary').maybeSingle(),
     ]);
 
     const hasName = Boolean(userData.data?.full_name?.trim());
-    const hasPhone = Boolean((userData.data?.phone || userData.data?.mobile_number)?.trim());
+    const hasPhone = Boolean(userData.data?.mobile_number?.trim());
     const hasAddress = Boolean(workerProfile.data?.home_zip_code?.trim() || workerProfile.data?.home_city?.trim());
     const hasPrimaryRole = Boolean(primaryRole.data?.trade_id && primaryRole.data?.role_id);
 

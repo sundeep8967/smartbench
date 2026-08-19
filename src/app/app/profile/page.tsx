@@ -10,6 +10,7 @@ import { NotificationPreferencesForm } from "@/app/app/settings/notification-pre
 import WorkerAvailabilityCalendar from "@/app/app/settings/worker-availability-calendar";
 import { createClient } from "@/lib/supabase/client";
 import { useSearchParams, useRouter } from "next/navigation";
+import { useToast } from "@/components/ui/use-toast";
 
 export default function ProfilePage() {
     const searchParams = useSearchParams();
@@ -17,6 +18,7 @@ export default function ProfilePage() {
     const tabParam = searchParams.get("tab");
 
     const [activeTab, setActiveTab] = useState(tabParam || "General");
+    const { toast } = useToast();
     const [userData, setUserData] = useState<any>(null);
     const [workerProfile, setWorkerProfile] = useState<any>(null);
     const [userPrefs, setUserPrefs] = useState<any>(null);
@@ -53,7 +55,7 @@ export default function ProfilePage() {
             (supabase.from("users") as any).select("id, email, full_name, mobile_number, avatar_url, user_state").eq("id", user.id).maybeSingle(),
             supabase.from("worker_profiles").select("*").eq("user_id", user.id).maybeSingle(),
             supabase.from("user_preferences").select("*").eq("user_id", user.id).maybeSingle(),
-            supabase.from("company_members").select("roles, status, company_id").eq("user_id", user.id).eq("status", "Active").eq("is_primary_company", true).maybeSingle(),
+            supabase.from("company_members").select("roles, status, company_id").eq("user_id", user.id).eq("status", "Active").order("is_primary_company", { ascending: false }).limit(1).maybeSingle(),
             supabase.from("worker_roles").select("id, trade_id, role_id, years_of_experience, role_type").eq("worker_id", user.id),
             (supabase.from("notifications") as any).select("message, created_at").eq("user_id", user.id).eq("title", "Profile Needs Revision").order("created_at", { ascending: false }).limit(1).maybeSingle(),
         ]);
@@ -138,11 +140,28 @@ export default function ProfilePage() {
         setSubmittingOnboarding(true);
         try {
             const { submitWorkerOnboardingAction } = await import("@/app/app/settings/actions");
-            await submitWorkerOnboardingAction();
+            const res = await submitWorkerOnboardingAction();
+            if (res && 'error' in res && res.error) {
+                toast({
+                    title: "Cannot Submit",
+                    description: res.error,
+                    variant: "destructive"
+                });
+                return;
+            }
             setUserData((prev: any) => ({ ...prev, user_state: "Pending_Review" }));
             setSubmitSuccessMessage("Your profile has been submitted for company approval! Your manager will review your trade skills and set your lending rates.");
+            toast({
+                title: "Submitted for Approval",
+                description: "Your profile has been sent to your administrator."
+            });
+            await fetchAll();
         } catch (err: any) {
-            console.error(err);
+            toast({
+                title: "Submission Failed",
+                description: err.message || "Failed to submit onboarding profile",
+                variant: "destructive"
+            });
         } finally {
             setSubmittingOnboarding(false);
         }
@@ -248,14 +267,34 @@ export default function ProfilePage() {
                         ) : null
                     ) : (
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                            <div className="space-y-1">
-                                <h2 className="text-sm font-bold text-gray-900">Complete Your Worker Onboarding</h2>
+                            <div className="space-y-1.5">
+                                <div className="flex items-center gap-2">
+                                    <h2 className="text-sm font-bold text-gray-900">Complete Your Worker Onboarding</h2>
+                                    {isProfileComplete ? (
+                                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                            Ready to Submit
+                                        </span>
+                                    ) : (
+                                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                                            Incomplete
+                                        </span>
+                                    )}
+                                </div>
                                 <p className="text-xs text-text-secondary">
                                     Review your general information, trade skills, and work preferences below. When you're ready, submit your profile for manager approval.
                                 </p>
-                                {!isProfileComplete && missingFields.length > 0 && (
-                                    <p className="text-[11px] text-amber-700 font-medium">
-                                        ⚠️ Required to submit: <span className="font-semibold">{missingFields.join(", ")}</span>
+                                {!isProfileComplete && missingFields.length > 0 ? (
+                                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                                        <span className="text-[11px] font-medium text-amber-800">Missing required:</span>
+                                        {missingFields.map((field) => (
+                                            <span key={field} className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-amber-100/80 text-amber-900 border border-amber-200">
+                                                {field}
+                                            </span>
+                                        ))}
+                                    </div>
+                                ) : (
+                                    <p className="text-[11px] text-emerald-700 font-medium pt-0.5">
+                                        ✓ All required information completed. Click submit to send to your manager for approval.
                                     </p>
                                 )}
                             </div>
@@ -279,7 +318,7 @@ export default function ProfilePage() {
                         </div>
                     )}
 
-                    {submitSuccessMessage && (
+                    {submitSuccessMessage && userData?.user_state === "Pending_Review" && (
                         <div className="mt-3 p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-xs font-medium text-emerald-900">
                             {submitSuccessMessage}
                         </div>

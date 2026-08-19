@@ -205,13 +205,13 @@ export async function POST(request: NextRequest) {
         // If approve flag is true, validate profile completeness before marking user_state as 'Profile_Complete'
         if (approve) {
             const [workerUserData, workerProfileData, primaryRoleData] = await Promise.all([
-                (adminSupabase.from('users') as any).select('full_name, mobile_number, phone').eq('id', workerId).maybeSingle(),
+                (adminSupabase.from('users') as any).select('full_name, mobile_number').eq('id', workerId).maybeSingle(),
                 adminSupabase.from('worker_profiles').select('home_zip_code, home_city').eq('user_id', workerId).maybeSingle(),
                 adminSupabase.from('worker_roles').select('id, trade_id, role_id').eq('worker_id', workerId).eq('role_type', 'primary').maybeSingle(),
             ]);
 
             const hasName = Boolean(workerUserData.data?.full_name?.trim());
-            const hasPhone = Boolean((workerUserData.data?.phone || workerUserData.data?.mobile_number)?.trim());
+            const hasPhone = Boolean(workerUserData.data?.mobile_number?.trim());
             const hasAddress = Boolean(workerProfileData.data?.home_zip_code?.trim() || workerProfileData.data?.home_city?.trim());
             const hasPrimaryRole = Boolean(primaryRoleData.data?.trade_id && primaryRoleData.data?.role_id);
 
