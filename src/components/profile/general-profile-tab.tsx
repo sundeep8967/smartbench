@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SelectGroup, SelectLabel, SelectSeparator } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/use-toast";
 import { updateGeneralProfileAction, removeAvatarAction } from "@/app/app/settings/actions";
@@ -13,12 +13,7 @@ import { LocationPickerMap } from "@/components/ui/location-picker-map";
 import { AddressInput } from "@/components/ui/address-input";
 import { Camera, User, Phone, MapPin, Globe, Plus, X, Save, Loader2 } from "lucide-react";
 import tzlookup from "tz-lookup";
-
-const AVAILABLE_LANGUAGES = [
-    "English", "Spanish", "French", "Portuguese", "Somali", 
-    "Hmong", "Arabic", "Vietnamese", "Polish", "German", "Tagalog", "Other"
-];
-const PROFICIENCIES = ["Fluent", "Basic Conversation", "Minimal"];
+import { FEATURED_LANGUAGES, OTHER_LANGUAGES, PROFICIENCIES } from "@/lib/constants/languages";
 
 export function formatPhoneNumber(input: string): string {
     if (!input) return "";
@@ -108,15 +103,15 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
     // Languages state
     const savedLanguages: Language[] = initialData.languages || [];
     const savedEnglish = savedLanguages.find(l => l.name === "English");
-    const [englishProficiency, setEnglishProficiency] = useState(savedEnglish?.proficiency || "Fluent");
+    const [englishProficiency, setEnglishProficiency] = useState(savedEnglish?.proficiency || "Fluent / Professional");
     const [additionalLanguages, setAdditionalLanguages] = useState<Language[]>(
         savedLanguages.filter(l => l.name !== "English")
     );
     const [selectedLang, setSelectedLang] = useState("");
-    const [selectedProficiency, setSelectedProficiency] = useState("Fluent");
+    const [selectedProficiency, setSelectedProficiency] = useState("Fluent / Professional");
 
     const languages: Language[] = [
-        { name: "English", proficiency: englishProficiency || "Fluent" },
+        { name: "English", proficiency: englishProficiency || "Fluent / Professional" },
         ...additionalLanguages
     ];
 
@@ -521,7 +516,7 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
                             English Proficiency <span className="text-red-500">*</span>
                         </Label>
                         <p className="text-xs text-text-secondary">
-                            Select your level of English fluency for on-site communication.
+                            Select your level of English fluency for on-site job communication.
                         </p>
                         <Select
                             value={englishProficiency}
@@ -532,7 +527,12 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
                             </SelectTrigger>
                             <SelectContent>
                                 {PROFICIENCIES.map(prof => (
-                                    <SelectItem key={prof} value={prof}>{prof}</SelectItem>
+                                    <SelectItem key={prof.value} value={prof.value}>
+                                        <div className="flex flex-col text-left py-0.5">
+                                            <span className="font-semibold text-gray-900">{prof.label}</span>
+                                            <span className="text-[11px] text-text-secondary">{prof.description}</span>
+                                        </div>
+                                    </SelectItem>
                                 ))}
                             </SelectContent>
                         </Select>
@@ -543,7 +543,7 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
                         <div>
                             <h3 className="text-sm font-bold text-gray-900">Additional Languages (Optional)</h3>
                             <p className="text-xs text-text-secondary mt-0.5">
-                                Add other languages you speak to match with bilingual crews.
+                                Add other languages you speak to match with bilingual crews and job sites.
                             </p>
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end max-w-2xl">
@@ -553,12 +553,28 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
                                     <SelectTrigger className="w-full bg-white">
                                         <SelectValue placeholder="Select a language..." />
                                     </SelectTrigger>
-                                    <SelectContent>
-                                        {AVAILABLE_LANGUAGES
-                                            .filter(lang => lang !== "English" && !additionalLanguages.some(l => l.name === lang))
-                                            .map(lang => (
-                                                <SelectItem key={lang} value={lang}>{lang}</SelectItem>
-                                            ))}
+                                    <SelectContent className="max-h-72">
+                                        <SelectGroup>
+                                            <SelectLabel className="text-[11px] font-bold text-text-tertiary uppercase tracking-wider">Top Featured Languages</SelectLabel>
+                                            {FEATURED_LANGUAGES
+                                                .filter(lang => lang.name !== "English" && !additionalLanguages.some(l => l.name === lang.name))
+                                                .map(lang => (
+                                                    <SelectItem key={lang.name} value={lang.name}>
+                                                        {lang.name} {lang.native ? `(${lang.native})` : ''}
+                                                    </SelectItem>
+                                                ))}
+                                        </SelectGroup>
+                                        <SelectSeparator />
+                                        <SelectGroup>
+                                            <SelectLabel className="text-[11px] font-bold text-text-tertiary uppercase tracking-wider">All Languages (A–Z)</SelectLabel>
+                                            {OTHER_LANGUAGES
+                                                .filter(lang => lang.name !== "English" && !additionalLanguages.some(l => l.name === lang.name))
+                                                .map(lang => (
+                                                    <SelectItem key={lang.name} value={lang.name}>
+                                                        {lang.name} {lang.native ? `(${lang.native})` : ''}
+                                                    </SelectItem>
+                                                ))}
+                                        </SelectGroup>
                                     </SelectContent>
                                 </Select>
                             </div>
@@ -569,8 +585,13 @@ export function GeneralProfileTab({ initialData }: GeneralProfileTabProps) {
                                         <SelectValue placeholder="Proficiency" />
                                     </SelectTrigger>
                                     <SelectContent>
-                                        {PROFICIENCIES.map(prof => (
-                                            <SelectItem key={prof} value={prof}>{prof}</SelectItem>
+                                        {PROFICIENCIES.filter(p => p.value !== "None").map(prof => (
+                                            <SelectItem key={prof.value} value={prof.value}>
+                                                <div className="flex flex-col text-left py-0.5">
+                                                    <span className="font-semibold text-gray-900">{prof.label}</span>
+                                                    <span className="text-[11px] text-text-secondary">{prof.description}</span>
+                                                </div>
+                                            </SelectItem>
                                         ))}
                                     </SelectContent>
                                 </Select>
