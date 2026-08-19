@@ -471,7 +471,7 @@ export async function updateCompanyProfileAction(companyId: string, data: {
     if (!member) throw new Error("Forbidden");
 
     const roles = (member.roles as string[]).map(r => r.toLowerCase());
-    if (!roles.includes('admin') && !roles.includes('manager') && !roles.includes('owner')) {
+    if (!roles.includes('admin') && !roles.includes('manager') && !roles.includes('superadmin')) {
         throw new Error("Insufficient permissions");
     }
 
@@ -520,7 +520,7 @@ export async function updateTeamMemberRoleAction(memberId: string, newRole: stri
     if (!callerMember) throw new Error("Forbidden");
 
     const callerRoles = (callerMember.roles as string[]).map(r => r.toLowerCase());
-    if (!callerRoles.includes('admin') && !callerRoles.includes('manager') && !callerRoles.includes('owner')) {
+    if (!callerRoles.includes('admin') && !callerRoles.includes('manager') && !callerRoles.includes('superadmin')) {
         throw new Error("Insufficient permissions to change member roles");
     }
 
@@ -569,8 +569,8 @@ export async function removeTeamMemberAction(memberId: string) {
     if (!callerMember) throw new Error("Forbidden");
 
     const callerRoles = (callerMember.roles as string[]).map(r => r.toLowerCase());
-    if (!callerRoles.includes('admin') && !callerRoles.includes('owner')) {
-        throw new Error("Only an Admin or Owner can remove team members");
+    if (!callerRoles.includes('admin') && !callerRoles.includes('superadmin')) {
+        throw new Error("Only an Admin can remove team members");
     }
 
     const { error: updateError } = await supabase
@@ -650,7 +650,7 @@ export async function submitWorkerOnboardingAction() {
         const adminUserIds = (adminMembers || [])
             .filter((m: any) => {
                 const roles = Array.isArray(m.roles) ? m.roles.map((r: any) => String(r).toLowerCase()) : [];
-                return roles.some((r: string) => ['admin', 'superadmin', 'manager', 'owner'].includes(r));
+                return roles.some((r: string) => ['admin', 'superadmin', 'manager'].includes(r));
             })
             .map((m: any) => m.user_id);
 

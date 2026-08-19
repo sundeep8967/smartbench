@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 
-export type Role = 'superadmin' | 'admin' | 'manager' | 'supervisor' | 'worker' | 'field worker';
+export type Role = 'superadmin' | 'admin' | 'manager' | 'supervisor' | 'worker';
 
 export async function getCurrentUserRole(userId: string, companyId: string): Promise<Role[]> {
     const supabase = await createClient();

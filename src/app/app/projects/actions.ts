@@ -17,7 +17,7 @@ export async function createProjectAction(formData: any) {
 
     // Check Role
     const roles = (member.roles as string[]).map(r => r.toLowerCase());
-    if (!roles.includes('admin') && !roles.includes('manager') && !roles.includes('superadmin') && !roles.includes('owner')) {
+    if (!roles.includes('admin') && !roles.includes('manager') && !roles.includes('superadmin')) {
         throw new Error("Insufficient permissions");
     }
 
@@ -73,7 +73,7 @@ export async function deleteProjectAction(projectId: string) {
 
     // Check Role
     const roles = (member.roles as string[]).map(r => r.toLowerCase());
-    if (!roles.includes('admin') && !roles.includes('superadmin') && !roles.includes('owner')) {
+    if (!roles.includes('admin') && !roles.includes('superadmin')) {
         throw new Error("Only admins can delete projects");
     }
 
@@ -101,7 +101,7 @@ export async function updateProjectAction(projectId: string, formData: any) {
 
     // Check Role
     const roles = (member.roles as string[]).map(r => r.toLowerCase());
-    if (!roles.includes('admin') && !roles.includes('manager') && !roles.includes('superadmin') && !roles.includes('owner')) {
+    if (!roles.includes('admin') && !roles.includes('manager') && !roles.includes('superadmin')) {
         throw new Error("Insufficient permissions");
     }
 
@@ -158,7 +158,7 @@ export async function bulkDeleteProjectsAction(projectIds: string[]) {
 
     // Check Role
     const roles = (member.roles as string[]).map(r => r.toLowerCase());
-    if (!roles.includes('admin') && !roles.includes('superadmin') && !roles.includes('owner')) {
+    if (!roles.includes('admin') && !roles.includes('superadmin')) {
         throw new Error("Only admins can delete projects");
     }
 
@@ -186,7 +186,7 @@ export async function bulkImportProjectsAction(projectsData: any[]) {
 
     // Check Role
     const roles = (member.roles as string[]).map(r => r.toLowerCase());
-    if (!roles.includes('admin') && !roles.includes('manager') && !roles.includes('superadmin') && !roles.includes('owner')) {
+    if (!roles.includes('admin') && !roles.includes('manager') && !roles.includes('superadmin')) {
         throw new Error("Insufficient permissions");
     }
 

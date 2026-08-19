@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
         }
 
         const roles = (member.roles as string[]).map(r => r.toLowerCase());
-        if (!roles.includes("admin") && !roles.includes("manager") && !roles.includes("owner")) {
+        if (!roles.includes("admin") && !roles.includes("manager") && !roles.includes("superadmin")) {
             return NextResponse.json({ error: "Insufficient permissions" }, { status: 403 });
         }
 
