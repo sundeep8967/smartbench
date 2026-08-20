@@ -95,10 +95,14 @@ export function Header() {
       setIsEmployeeProfileDirty(e.detail?.isDirty || false);
     };
     const handleProfileSave = (e: any) => {
-      setIsProfileSaving(e.detail?.isSaving || false);
+      const isSaving = Boolean(e.detail?.isSaving);
+      setIsProfileSaving(isSaving);
+      setIsEmployeeProfileSaving(isSaving);
     };
     const handleProfileDirty = (e: any) => {
-      setIsProfileDirty(e.detail?.isDirty || false);
+      const dirty = Boolean(e.detail?.isDirty);
+      setIsProfileDirty(dirty);
+      setIsEmployeeProfileDirty(dirty);
     };
 
     window.addEventListener("employeeProfileSaveStatus", handleSaveStatus);
@@ -229,6 +233,7 @@ export function Header() {
               className="flex items-center shadow-sm h-9 px-4 font-semibold"
               onClick={() => {
                 if (typeof window !== 'undefined') {
+                  setIsEmployeeProfileSaving(true);
                   window.dispatchEvent(new Event('triggerEmployeeProfileSave'));
                 }
               }}

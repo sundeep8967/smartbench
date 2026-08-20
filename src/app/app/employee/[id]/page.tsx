@@ -145,6 +145,33 @@ export default function EmployeeProfileUnifiedPage() {
         router.push(`?${params.toString()}`, { scroll: false });
     };
 
+    const activeFormId = 
+        activeTab === "General" ? "profile-general-form" :
+        activeTab === "My Job" ? "profile-job-form" :
+        (activeTab === "Marketplace Preferences") ? "profile-preferences-form" :
+        "";
+
+    // Listen to global header Save Profile button clicks
+    useEffect(() => {
+        const handleSave = () => {
+            if (activeFormId) {
+                const activeForm = document.getElementById(activeFormId) as HTMLFormElement;
+                if (activeForm) {
+                    activeForm.requestSubmit();
+                }
+            }
+        };
+        const handleCancel = () => {
+            router.push("/app/employees");
+        };
+        window.addEventListener("triggerEmployeeProfileSave", handleSave);
+        window.addEventListener("triggerEmployeeProfileCancel", handleCancel);
+        return () => {
+            window.removeEventListener("triggerEmployeeProfileSave", handleSave);
+            window.removeEventListener("triggerEmployeeProfileCancel", handleCancel);
+        };
+    }, [activeFormId, router]);
+
     if (isLoading) {
         return <WorkerProfileLoading />;
     }

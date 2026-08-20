@@ -224,10 +224,12 @@ export function GeneralProfileTab({ initialData, targetUserId, children }: Gener
         setIsPinConfirmed(false);
     };
 
+    const initialEnglish = (initialData.languages || []).find(l => l.name === "English")?.proficiency || "";
     const isDirty = 
         fullName !== (initialData.full_name || "") ||
         phone !== formatPhoneNumber(initialData.phone || "") ||
         avatarUrl !== initialAvatar ||
+        englishProficiency !== initialEnglish ||
         city !== (initialData.home_city || "") ||
         state !== (initialData.home_state || "") ||
         zipCode !== (initialData.home_zip_code || "") ||
@@ -240,6 +242,7 @@ export function GeneralProfileTab({ initialData, targetUserId, children }: Gener
         if (typeof window !== "undefined" && lastDispatchedDirty.current !== isDirty) {
             lastDispatchedDirty.current = isDirty;
             window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty } }));
+            window.dispatchEvent(new CustomEvent("employeeProfileDirtyStatus", { detail: { isDirty } }));
         }
     });
 
@@ -262,6 +265,7 @@ export function GeneralProfileTab({ initialData, targetUserId, children }: Gener
         setLoading(true);
         if (typeof window !== "undefined") {
             window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: true } }));
+            window.dispatchEvent(new CustomEvent("employeeProfileSaveStatus", { detail: { isSaving: true } }));
         }
         try {
             await updateGeneralProfileAction({
@@ -281,6 +285,7 @@ export function GeneralProfileTab({ initialData, targetUserId, children }: Gener
             if (typeof window !== "undefined") {
                 window.dispatchEvent(new CustomEvent("profilePhotoUpdated", { detail: { url: avatarUrl } }));
                 window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty: false } }));
+                window.dispatchEvent(new CustomEvent("employeeProfileDirtyStatus", { detail: { isDirty: false } }));
             }
         } catch (err: any) {
             toast({ title: "Save failed", description: err.message, variant: "destructive" });
@@ -288,6 +293,7 @@ export function GeneralProfileTab({ initialData, targetUserId, children }: Gener
             setLoading(false);
             if (typeof window !== "undefined") {
                 window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: false } }));
+                window.dispatchEvent(new CustomEvent("employeeProfileSaveStatus", { detail: { isSaving: false } }));
             }
         }
     };
