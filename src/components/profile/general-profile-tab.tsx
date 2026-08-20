@@ -306,6 +306,7 @@ export function GeneralProfileTab({ initialData, targetUserId, onDirtyChange, on
             });
 
             toast({ title: "Profile updated", description: "Your general information has been saved.", variant: "success" });
+            lastDispatchedDirty.current = false;
             if (typeof window !== "undefined") {
                 window.dispatchEvent(new CustomEvent("profilePhotoUpdated", { detail: { url: avatarUrl } }));
                 window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty: false } }));

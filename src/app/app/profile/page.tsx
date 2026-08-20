@@ -339,6 +339,7 @@ export default function ProfilePage() {
             {/* ─── TAB 1: General ─── */}
             {(activeTab === "General" || activeTab === "My Profile") && (
                 <GeneralProfileTab
+                    onSaveSuccess={fetchAll}
                     initialData={{
                         id: userData?.id || "",
                         email: userData?.email || "",
