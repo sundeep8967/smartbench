@@ -394,7 +394,8 @@ export function GeneralProfileTab({ initialData, targetUserId, onDirtyChange, on
                                             variant="outline"
                                             size="sm"
                                             onClick={() => fileInputRef.current?.click()}
-                                            disabled={uploading}
+                                            disabled={uploading || !!targetUserId}
+                                            title={!!targetUserId ? "Profile photo can only be changed by the user" : undefined}
                                             className="text-xs font-semibold"
                                         >
                                             {uploading ? (
@@ -412,7 +413,8 @@ export function GeneralProfileTab({ initialData, targetUserId, onDirtyChange, on
                                                 type="button"
                                                 variant="ghost"
                                                 size="sm"
-                                                disabled={uploading}
+                                                disabled={uploading || !!targetUserId}
+                                                title={!!targetUserId ? "Profile photo can only be changed by the user" : undefined}
                                                 onClick={async () => {
                                                     setAvatarUrl("");
                                                     setInitialAvatar("");
@@ -447,7 +449,9 @@ export function GeneralProfileTab({ initialData, targetUserId, onDirtyChange, on
                                 onChange={(e) => setFullName(e.target.value)}
                                 placeholder="e.g. John Doe"
                                 required
-                                className="font-medium"
+                                readOnly={!!targetUserId}
+                                title={!!targetUserId ? "Name can only be changed by the user" : undefined}
+                                className={`font-medium ${!!targetUserId ? 'bg-slate-50 border-slate-200 text-slate-800 cursor-not-allowed focus-visible:ring-0 focus-visible:border-slate-200 select-all' : ''}`}
                             />
                         </div>
 
@@ -465,7 +469,9 @@ export function GeneralProfileTab({ initialData, targetUserId, onDirtyChange, on
                                     value={phone}
                                     onChange={handlePhoneChange}
                                     placeholder="(555) 123-4567"
-                                    className={`pl-9 font-medium ${phoneError ? "border-red-500 focus-visible:ring-red-500" : ""}`}
+                                    readOnly={!!targetUserId}
+                                    title={!!targetUserId ? "Phone number can only be changed by the user" : undefined}
+                                    className={`pl-9 font-medium ${phoneError ? "border-red-500 focus-visible:ring-red-500" : ""} ${!!targetUserId ? 'bg-slate-50 border-slate-200 text-slate-800 cursor-not-allowed focus-visible:ring-0 focus-visible:border-slate-200 select-all' : ''}`}
                                 />
                                 <Phone className="h-4 w-4 text-gray-400 absolute left-3 top-2.5 pointer-events-none" />
                             </div>
