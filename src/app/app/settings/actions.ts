@@ -57,7 +57,7 @@ export async function updateGeneralProfileAction(data: {
         updated_at: new Date().toISOString(),
     };
     if (data.phone !== undefined) {
-        userUpdates.mobile_number = data.phone;
+        userUpdates.mobile_number = data.phone.trim() === "" ? null : data.phone;
     }
     const avatarValue = data.avatar_url ? data.avatar_url : null;
     if (data.avatar_url !== undefined) {
@@ -69,7 +69,7 @@ export async function updateGeneralProfileAction(data: {
         .update(userUpdates)
         .eq('id', targetUserId);
 
-    if (userError) throw new Error(`Failed to update user profile: ${userError.message}`);
+    if (userError) return { error: `Failed to update user profile: ${userError.message}` };
 
     // 2. Update Supabase Auth user_metadata via admin
     try {
@@ -103,7 +103,7 @@ export async function updateGeneralProfileAction(data: {
         .from('worker_profiles') as any)
         .upsert(workerUpdates, { onConflict: 'user_id' });
 
-    if (workerError) throw new Error(`Failed to update worker profile: ${workerError.message}`);
+    if (workerError) return { error: `Failed to update worker profile: ${workerError.message}` };
 
     revalidatePath("/app/profile");
     revalidatePath(`/app/employee/${targetUserId}`);
@@ -642,7 +642,7 @@ export async function submitWorkerOnboardingAction() {
     // Validate required fields before allowing submission
     const [userData, workerProfile, primaryRole] = await Promise.all([
         (adminSupabase.from('users') as any).select('full_name, mobile_number').eq('id', user.id).maybeSingle(),
-        adminSupabase.from('worker_profiles').select('home_zip_code, home_city').eq('user_id', user.id).maybeSingle(),
+        adminSupabase.from('worker_profiles').select('home_zip_code, home_city, languages').eq('user_id', user.id).maybeSingle(),
         adminSupabase.from('worker_roles').select('id, trade_id, role_id').eq('worker_id', user.id).eq('role_type', 'primary').maybeSingle(),
     ]);
 
@@ -650,20 +650,30 @@ export async function submitWorkerOnboardingAction() {
     const hasPhone = Boolean(userData.data?.mobile_number?.trim());
     const hasAddress = Boolean(workerProfile.data?.home_zip_code?.trim() || workerProfile.data?.home_city?.trim());
     const hasPrimaryRole = Boolean(primaryRole.data?.trade_id && primaryRole.data?.role_id);
+    const hasEnglishProficiency = Array.isArray(workerProfile.data?.languages) 
+        ? workerProfile.data.languages.some((l: any) => l.name === 'English' && l.proficiency)
+        : false;
 
-    if (!hasName || !hasPhone || !hasAddress || !hasPrimaryRole) {
+    if (!hasName || !hasPhone || !hasAddress || !hasEnglishProficiency || !hasPrimaryRole) {
         const missing = [];
         if (!hasName) missing.push("Full Name");
         if (!hasPhone) missing.push("Phone Number");
         if (!hasAddress) missing.push("Home Address / Zip");
+        if (!hasEnglishProficiency) missing.push("English Proficiency");
         if (!hasPrimaryRole) missing.push("Primary Trade & Role");
         return { error: `Cannot submit for approval. Missing required fields: ${missing.join(", ")}` };
     }
 
-    // 1. Update user_state to 'Pending_Review'
+    // 1. Fetch company_id and admin users of this worker's company
+    const member = await getTenantContext(supabase, user.id);
+    const isAdmin = member?.roles?.some((r: string) => ['admin', 'superadmin', 'manager', 'supervisor'].includes(r.toLowerCase())) || false;
+
+    const nextState = isAdmin ? 'Profile_Complete' : 'Pending_Review';
+
+    // 2. Update user_state
     const { error: userError } = await (adminSupabase.from('users') as any)
         .update({
-            user_state: 'Pending_Review',
+            user_state: nextState,
             updated_at: new Date().toISOString()
         })
         .eq('id', user.id);
@@ -672,14 +682,17 @@ export async function submitWorkerOnboardingAction() {
         // Fallback to standard client
         await (supabase.from('users') as any)
             .update({
-                user_state: 'Pending_Review',
+                user_state: nextState,
                 updated_at: new Date().toISOString()
             })
             .eq('id', user.id);
     }
 
-    // 2. Fetch company_id and admin users of this worker's company
-    const member = await getTenantContext(supabase, user.id);
+    if (isAdmin) {
+        revalidatePath("/app/profile");
+        revalidatePath("/app/employees");
+        return { success: true };
+    }
 
     if (member?.company_id) {
         const { data: userRecord } = await adminSupabase.from('users').select('full_name, email').eq('id', user.id).maybeSingle();

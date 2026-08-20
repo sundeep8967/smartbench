@@ -1,149 +1,106 @@
 "use client";
 
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { ChevronLeft, Loader2, UserCircle, Briefcase, Navigation, CalendarDays, Shield, Calculator, DollarSign, Star, AlertTriangle, CheckCircle2, Save } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ChevronLeft, UserCircle, Briefcase, Navigation, CalendarDays } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { GeneralProfileTab } from "@/components/profile/general-profile-tab";
 import { JobProfileTab } from "@/components/profile/job-profile-tab";
 import { MarketplacePreferencesTab } from "@/components/profile/marketplace-preferences-tab";
 import WorkerAvailabilityCalendar from "@/app/app/settings/worker-availability-calendar";
 import WorkerProfileLoading from "./loading";
-import { useState, useEffect } from "react";
+import { AdminRateControlsCard, AdminRateControlsRef } from "@/components/employees/admin-rate-controls-card";
 import useSWR, { mutate } from "swr";
 import { motion } from "framer-motion";
 import { fetcher } from "@/lib/swr-fetcher";
-import { useToast } from "@/components/ui/use-toast";
 
 type TabType = "General" | "My Job" | "Marketplace Preferences" | "Availability";
 
 export default function EmployeeProfileUnifiedPage() {
-    const params = useParams();
     const router = useRouter();
+    const params = useParams();
     const searchParams = useSearchParams();
-    const { toast } = useToast();
-    const userId = typeof params.id === "string" ? params.id : "";
+    const userId = (params?.id as string) || "";
 
-    const { data, isLoading, error } = useSWR(
-        userId ? `/api/employees/${userId}` : null, fetcher
-    );
-
-    const employee = data?.employee;
-
-    const initialTabParam = searchParams.get("tab");
-    const getInitialTab = (): TabType => {
-        if (initialTabParam === "My Job" || initialTabParam === "my-job") return "My Job";
-        if (initialTabParam === "Marketplace Preferences" || initialTabParam === "marketplace") return "Marketplace Preferences";
-        if (initialTabParam === "Availability" || initialTabParam === "availability") return "Availability";
+    const tabParam = searchParams.get("tab");
+    const [activeTab, setActiveTab] = useState<TabType>(() => {
+        if (tabParam === "job") return "My Job";
+        if (tabParam === "preferences" || tabParam === "marketplace") return "Marketplace Preferences";
+        if (tabParam === "availability") return "Availability";
         return "General";
-    };
+    });
 
-    const [activeTab, setActiveTab] = useState<TabType>(getInitialTab());
+    const adminControlsRef = useRef<AdminRateControlsRef>(null);
+    const [isTabDirty, setIsTabDirty] = useState(false);
+    const [isAdminControlsDirty, setIsAdminControlsDirty] = useState(false);
 
-    // Admin Rates & Controls State
-    const [selectedRole, setSelectedRole] = useState("worker");
-    const [basePay, setBasePay] = useState("");
-    const [laborBurden, setLaborBurden] = useState("");
-    const [markup, setMarkup] = useState("");
-    const [lendingRate, setLendingRate] = useState("");
-    const [longTermEligible, setLongTermEligible] = useState(false);
-    const [shiftsWorked, setShiftsWorked] = useState("");
-    const [onTimeRating, setOnTimeRating] = useState("");
-    const [overallRating, setOverallRating] = useState("");
-    const [savingRates, setSavingRates] = useState(false);
-
-    useEffect(() => {
-        if (!employee) return;
-        const currentRoles = Array.isArray(employee.roles) ? employee.roles : [];
-        const canonicalRole = currentRoles.find((r: string) => ['admin', 'manager', 'supervisor', 'worker'].includes(r.toLowerCase())) || 'worker';
-        setSelectedRole(canonicalRole.toLowerCase());
-        
-        setBasePay(employee.base_pay_rate ? String(employee.base_pay_rate) : "");
-        setLaborBurden(employee.labor_burden_rate ? String(employee.labor_burden_rate) : "");
-        setMarkup(employee.markup_rate ? String(employee.markup_rate) : "");
-        setLendingRate(employee.hourly_rate ? String(employee.hourly_rate) : "");
-        setLongTermEligible(employee.long_term_eligible || false);
-        setShiftsWorked(employee.shifts_worked != null ? String(employee.shifts_worked) : "");
-        setOnTimeRating(employee.on_time_rating != null ? String(employee.on_time_rating) : "");
-        setOverallRating(employee.overall_rating != null ? String(employee.overall_rating) : "");
-    }, [employee]);
-
-    const handleBaseChange = (val: string) => {
-        setBasePay(val);
-        const b = parseFloat(val) || 0;
-        const l = parseFloat(laborBurden) || 0;
-        const m = parseFloat(markup) || 0;
-        if (b > 0 || l > 0 || m > 0) setLendingRate((b + l + m).toFixed(2));
-    };
-
-    const handleBurdenChange = (val: string) => {
-        setLaborBurden(val);
-        const b = parseFloat(basePay) || 0;
-        const l = parseFloat(val) || 0;
-        const m = parseFloat(markup) || 0;
-        if (b > 0 || l > 0 || m > 0) setLendingRate((b + l + m).toFixed(2));
-    };
-
-    const handleMarkupChange = (val: string) => {
-        setMarkup(val);
-        const b = parseFloat(basePay) || 0;
-        const l = parseFloat(laborBurden) || 0;
-        const m = parseFloat(val) || 0;
-        if (b > 0 || l > 0 || m > 0) setLendingRate((b + l + m).toFixed(2));
-    };
-
-    const handleSaveAdminControls = async (shouldApprove = false) => {
-        setSavingRates(true);
-        try {
-            const finalRate = parseFloat(lendingRate);
-            const res = await fetch("/api/employees/edit", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    workerId: userId,
-                    role: selectedRole,
-                    hourly_rate: isNaN(finalRate) ? undefined : finalRate,
-                    base_pay_rate: basePay ? parseFloat(basePay) : undefined,
-                    labor_burden_rate: laborBurden ? parseFloat(laborBurden) : undefined,
-                    markup_rate: markup ? parseFloat(markup) : undefined,
-                    long_term_eligible: longTermEligible,
-                    shifts_worked: shiftsWorked ? parseInt(shiftsWorked) : undefined,
-                    on_time_rating: onTimeRating ? parseInt(onTimeRating) : undefined,
-                    overall_rating: overallRating ? parseFloat(overallRating) : undefined,
-                    approve: shouldApprove,
-                })
-            });
-
-            if (!res.ok) {
-                const json = await res.json();
-                throw new Error(json.error || "Failed to update financial settings");
-            }
-
-            await mutate(`/api/employees/${userId}`);
-            toast({
-                title: shouldApprove ? "Employee Approved ✓" : "Admin Settings Saved ✓",
-                description: shouldApprove ? `${employee?.name} has been approved.` : "Lending rates & permissions saved.",
-                variant: "success"
-            });
-        } catch (err: any) {
-            toast({ title: "Save Failed", description: err.message, variant: "destructive" });
-        } finally {
-            setSavingRates(false);
-        }
-    };
+    // Fetch employee data
+    const { data, error, isLoading } = useSWR(
+        userId ? `/api/employees/${userId}` : null,
+        fetcher,
+        { revalidateOnFocus: false, dedupingInterval: 5000 }
+    );
+    const employee = data?.employee || data;
 
     const handleTabChange = (tabName: TabType) => {
         setActiveTab(tabName);
-        const params = new URLSearchParams(searchParams.toString());
-        params.set("tab", tabName);
-        router.push(`?${params.toString()}`, { scroll: false });
+        const urlParams = new URLSearchParams(searchParams.toString());
+        urlParams.set("tab", tabName);
+        router.push(`?${urlParams.toString()}`, { scroll: false });
     };
+
+    // Listen to dirty state emitted by the active child tab
+    useEffect(() => {
+        const handleTabDirty = (e: any) => {
+            setIsTabDirty(Boolean(e.detail?.isDirty));
+        };
+        window.addEventListener("profileDirtyStatus", handleTabDirty);
+        return () => window.removeEventListener("profileDirtyStatus", handleTabDirty);
+    }, []);
+
+    // Combine tab dirty state + admin rate controls dirty state
+    const isOverallDirty = isTabDirty || isAdminControlsDirty;
+    const lastDispatchedDirty = useRef<boolean | null>(null);
+
+    useEffect(() => {
+        if (employee && typeof window !== "undefined" && lastDispatchedDirty.current !== isOverallDirty) {
+            lastDispatchedDirty.current = isOverallDirty;
+            window.dispatchEvent(new CustomEvent("employeeProfileDirtyStatus", { detail: { isDirty: isOverallDirty } }));
+        }
+    }, [isOverallDirty, employee]);
+
+    const activeFormId = 
+        activeTab === "General" ? "profile-general-form" :
+        activeTab === "My Job" ? "profile-job-form" :
+        activeTab === "Marketplace Preferences" ? "profile-preferences-form" :
+        "";
+
+    // Handle global Save Profile and Cancel actions from header
+    useEffect(() => {
+        const handleSave = async () => {
+            if (activeTab === "General" && adminControlsRef.current?.isDirty) {
+                await adminControlsRef.current.save(Boolean(activeFormId));
+            }
+            if (activeFormId) {
+                const activeForm = document.getElementById(activeFormId) as HTMLFormElement;
+                if (activeForm) {
+                    activeForm.requestSubmit();
+                }
+            }
+        };
+
+        const handleCancel = () => {
+            router.push("/app/employees");
+        };
+
+        window.addEventListener("triggerEmployeeProfileSave", handleSave);
+        window.addEventListener("triggerEmployeeProfileCancel", handleCancel);
+        return () => {
+            window.removeEventListener("triggerEmployeeProfileSave", handleSave);
+            window.removeEventListener("triggerEmployeeProfileCancel", handleCancel);
+        };
+    }, [activeFormId, activeTab, router]);
 
     if (isLoading) {
         return <WorkerProfileLoading />;
@@ -161,6 +118,8 @@ export default function EmployeeProfileUnifiedPage() {
     }
 
     const isListed = employee.deployment_status === "Listed";
+    const currentRoles = Array.isArray(employee.roles) ? employee.roles : [];
+    const canonicalRole = currentRoles.find((r: string) => ['admin', 'manager', 'supervisor', 'worker'].includes(r.toLowerCase())) || 'worker';
 
     const tabs = [
         { name: "General" as TabType, icon: UserCircle },
@@ -173,10 +132,10 @@ export default function EmployeeProfileUnifiedPage() {
         <motion.div 
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.25, ease: "easeOut" }}
-            className="w-full flex flex-col space-y-6 max-w-4xl mx-auto pb-16"
+            transition={{ duration: 0.3 }}
+            className="space-y-6 max-w-5xl pb-16"
         >
-            {/* Top Bar: Back Button & Header */}
+            {/* Top Navigation & Status Bar */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <Link 
                     href="/app/employees"
@@ -192,7 +151,7 @@ export default function EmployeeProfileUnifiedPage() {
                         {isListed ? 'Listed on Marketplace' : 'Unlisted'}
                     </Badge>
                     <Badge variant="outline" className="text-xs capitalize bg-blue-50 text-blue-700 border-blue-200">
-                        {selectedRole} Role
+                        {canonicalRole} Role
                     </Badge>
                 </div>
             </div>
@@ -220,11 +179,13 @@ export default function EmployeeProfileUnifiedPage() {
                 </nav>
             </div>
 
-            {/* ─── TAB 1: General (Identical GeneralProfileTab UI + Admin Financials) ─── */}
+            {/* ─── TAB 1: General (GeneralProfileTab UI + Admin Financials) ─── */}
             {activeTab === "General" && (
                 <div className="space-y-6">
                     <GeneralProfileTab
                         targetUserId={userId}
+                        onDirtyChange={setIsTabDirty}
+                        onSaveSuccess={() => mutate(`/api/employees/${userId}`)}
                         initialData={{
                             id: userId,
                             email: employee.email || "",
@@ -239,155 +200,53 @@ export default function EmployeeProfileUnifiedPage() {
                             languages: employee.languages || [{ name: "English", proficiency: "Fluent / Professional" }],
                         }}
                     >
-                        {/* Admin Financial & Metric Controls Card */}
-                        <Card className="border border-card-border shadow-sm bg-[#f8faff] border-l-4 border-l-primary">
-                            <CardHeader className="pb-4">
-                                <CardTitle className="text-base font-bold text-gray-900 flex items-center justify-between">
-                                    <span className="flex items-center gap-2">
-                                        <Shield className="h-5 w-5 text-primary" />
-                                        Company Admin &amp; Lending Rate Controls
-                                    </span>
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        disabled={savingRates}
-                                        onClick={() => handleSaveAdminControls(false)}
-                                        className="h-8 font-semibold bg-primary text-white hover:bg-primary/90"
-                                    >
-                                        {savingRates ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <Save className="h-3.5 w-3.5 mr-1.5" />}
-                                        Save Rate Settings
-                                    </Button>
-                                </CardTitle>
-                                <CardDescription>
-                                    Configure portal access roles and the calculated marketplace lending rate for this employee.
-                                </CardDescription>
-                            </CardHeader>
-                            <CardContent className="space-y-5">
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                    <div className="space-y-1.5">
-                                        <Label className="text-xs font-bold text-gray-700">Company Access Role</Label>
-                                        <Select value={selectedRole} onValueChange={setSelectedRole}>
-                                            <SelectTrigger className="bg-white">
-                                                <SelectValue />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value="worker">Worker (Field Worker)</SelectItem>
-                                                <SelectItem value="supervisor">Supervisor (Field Supervisor)</SelectItem>
-                                                <SelectItem value="manager">Manager (Office Manager)</SelectItem>
-                                                <SelectItem value="admin">Admin (Company Admin)</SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                        <p className="text-[11px] text-text-tertiary">Controls dashboard permissions within your company.</p>
-                                    </div>
-
-                                    <div className="flex items-center justify-between p-3 bg-white rounded-lg border border-card-border mt-auto">
-                                        <div className="space-y-0.5">
-                                            <Label className="text-xs font-bold text-gray-900">Long-Term Booking Eligible</Label>
-                                            <p className="text-[10px] text-text-tertiary">Allow borrowers to book on weekly/monthly basis.</p>
-                                        </div>
-                                        <Switch checked={longTermEligible} onCheckedChange={setLongTermEligible} />
-                                    </div>
-                                </div>
-
-                                {/* Lending Rate Breakdown */}
-                                <div className="bg-white rounded-xl p-4 border border-card-border space-y-4">
-                                    <div className="flex items-center justify-between pb-2 border-b border-card-border/60">
-                                        <span className="text-xs font-bold uppercase tracking-wider text-primary flex items-center gap-1.5">
-                                            <Calculator size={14} className="text-primary" />
-                                            Marketplace Lending Rate Breakdown
-                                        </span>
-                                        <span className="text-[11px] text-text-tertiary">Base + Burden + Markup</span>
-                                    </div>
-
-                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                                        <div className="space-y-1">
-                                            <Label className="text-[11px] font-semibold text-gray-700">Base Pay Rate</Label>
-                                            <div className="relative">
-                                                <span className="absolute left-2.5 top-2 text-xs text-text-tertiary font-bold">$</span>
-                                                <Input
-                                                    type="number" step="0.01" min="0" placeholder="25.00"
-                                                    value={basePay} onChange={e => handleBaseChange(e.target.value)}
-                                                    className="pl-6 h-9 text-xs font-semibold bg-white"
-                                                />
-                                            </div>
-                                            <span className="text-[10px] text-text-tertiary">Worker hourly wage</span>
-                                        </div>
-
-                                        <div className="space-y-1">
-                                            <Label className="text-[11px] font-semibold text-gray-700">Labor Burden</Label>
-                                            <div className="relative">
-                                                <span className="absolute left-2.5 top-2 text-xs text-text-tertiary font-bold">$</span>
-                                                <Input
-                                                    type="number" step="0.01" min="0" placeholder="5.00"
-                                                    value={laborBurden} onChange={e => handleBurdenChange(e.target.value)}
-                                                    className="pl-6 h-9 text-xs font-semibold bg-white"
-                                                />
-                                            </div>
-                                            <span className="text-[10px] text-text-tertiary">Taxes &amp; insurance</span>
-                                        </div>
-
-                                        <div className="space-y-1">
-                                            <Label className="text-[11px] font-semibold text-gray-700">Company Markup</Label>
-                                            <div className="relative">
-                                                <span className="absolute left-2.5 top-2 text-xs text-text-tertiary font-bold">$</span>
-                                                <Input
-                                                    type="number" step="0.01" min="0" placeholder="10.00"
-                                                    value={markup} onChange={e => handleMarkupChange(e.target.value)}
-                                                    className="pl-6 h-9 text-xs font-semibold bg-white"
-                                                />
-                                            </div>
-                                            <span className="text-[10px] text-text-tertiary">Company margin</span>
-                                        </div>
-                                    </div>
-
-                                    {/* Final Lending Rate */}
-                                    <div className="pt-3 border-t border-card-border/60 flex items-center justify-between">
-                                        <div>
-                                            <Label className="text-xs font-bold text-gray-900">Total Lending Rate / Hr</Label>
-                                            <p className="text-[10px] text-text-tertiary">Amount billed to marketplace borrowers</p>
-                                        </div>
-                                        <div className="relative w-36">
-                                            <span className="absolute left-3 top-2 text-sm text-primary font-bold">$</span>
-                                            <Input
-                                                type="number" step="0.01" min="0.01" placeholder="40.00"
-                                                value={lendingRate} onChange={e => setLendingRate(e.target.value)}
-                                                className="pl-7 h-9 text-sm font-bold bg-white text-primary border-primary/40"
-                                            />
-                                        </div>
-                                    </div>
-                                </div>
-                            </CardContent>
-                        </Card>
+                        <AdminRateControlsCard
+                            ref={adminControlsRef}
+                            workerId={userId}
+                            initialRole={canonicalRole}
+                            initialBasePay={employee.base_pay_rate}
+                            initialLaborBurden={employee.labor_burden_rate}
+                            initialMarkup={employee.markup_rate}
+                            initialHourlyRate={employee.hourly_rate}
+                            initialLongTermEligible={employee.long_term_eligible}
+                            initialMinShiftLength={employee.minimum_shift_length_hours?.toString()}
+                            onDirtyChange={setIsAdminControlsDirty}
+                        />
                     </GeneralProfileTab>
                 </div>
             )}
 
-            {/* ─── TAB 2: My Job (Identical JobProfileTab with 5-section credentials & skills) ─── */}
+            {/* ─── TAB 2: My Job ─── */}
             {activeTab === "My Job" && (
-                <JobProfileTab
-                    userId={userId}
-                    initialData={{
-                        trade: employee.trade || "",
-                    }}
-                />
-            )}
-
-            {/* ─── TAB 3: Marketplace Preferences (Identical MarketplacePreferencesTab) ─── */}
-            {activeTab === "Marketplace Preferences" && (
                 <div className="space-y-6">
-                    <MarketplacePreferencesTab
-                        targetUserId={userId}
+                    <JobProfileTab
+                        userId={userId}
                         initialData={{
-                            travel_radius_miles: employee.travel_radius_miles || 50,
-                            earliest_start_time: employee.earliest_start_time || "06:00",
-                            latest_end_time: employee.latest_end_time || "17:00",
-                            tools_equipment: employee.tools_equipment || "",
+                            trade: employee.trade || "",
+                            certifications: employee.certifications || [],
                         }}
                     />
                 </div>
             )}
 
-            {/* ─── TAB 4: Availability (Dedicated Calendar Interface) ─── */}
+            {/* ─── TAB 3: Marketplace Preferences ─── */}
+            {activeTab === "Marketplace Preferences" && (
+                <div className="space-y-6">
+                    <MarketplacePreferencesTab
+                        targetUserId={userId}
+                        initialData={{
+                            travel_radius_miles: employee.max_travel_distance_miles ?? employee.travel_radius_miles,
+                            earliest_start_time: employee.earliest_start_time,
+                            latest_end_time: employee.latest_end_time,
+                            tools_equipment: Array.isArray(employee.tools_equipment)
+                                ? employee.tools_equipment.join(", ")
+                                : (employee.tools_equipment || ""),
+                        }}
+                    />
+                </div>
+            )}
+
+            {/* ─── TAB 4: Availability Calendar ─── */}
             {activeTab === "Availability" && (
                 <div className="space-y-6">
                     <WorkerAvailabilityCalendar workerId={userId} />

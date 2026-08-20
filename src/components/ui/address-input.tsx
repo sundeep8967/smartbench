@@ -127,6 +127,9 @@ export function AddressInput({ value, onChange, placeholder = "Search for an add
                         onChange={(e) => onChange(e.target.value)}
                         className={hideIcon ? "" : "pl-9"}
                         required={required}
+                        autoComplete="new-password" 
+                        autoCorrect="off"
+                        spellCheck="false"
                     />
                 </div>
             </Autocomplete>
