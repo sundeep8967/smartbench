@@ -637,11 +637,11 @@ export function GeneralProfileTab({ initialData, targetUserId, onDirtyChange, on
                                 Add other languages you speak to match with bilingual crews and job sites.
                             </p>
                         </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end max-w-2xl">
-                            <div className="sm:col-span-6 space-y-1.5">
+                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start max-w-2xl">
+                            <div className="sm:col-span-5 space-y-1.5">
                                 <Label className="text-xs font-semibold text-gray-700">Language</Label>
                                 <Select value={selectedLang} onValueChange={setSelectedLang} disabled={!englishConfirmed}>
-                                    <SelectTrigger className="w-full bg-white">
+                                    <SelectTrigger className="w-full bg-white h-10">
                                         <SelectValue placeholder="Select a language..." />
                                     </SelectTrigger>
                                     <SelectContent className="max-h-72">
@@ -672,7 +672,7 @@ export function GeneralProfileTab({ initialData, targetUserId, onDirtyChange, on
                             <div className="sm:col-span-4 space-y-1.5">
                                 <Label className="text-xs font-semibold text-gray-700">Proficiency</Label>
                                 <Select value={selectedProficiency} onValueChange={setSelectedProficiency} disabled={!englishConfirmed}>
-                                    <SelectTrigger className="w-full bg-white">
+                                    <SelectTrigger className="w-full bg-white h-10">
                                         <SelectValue placeholder="Proficiency" />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -684,7 +684,8 @@ export function GeneralProfileTab({ initialData, targetUserId, onDirtyChange, on
                                     </SelectContent>
                                 </Select>
                             </div>
-                            <div className="sm:col-span-2">
+                            <div className="sm:col-span-3 space-y-1.5">
+                                <Label className="text-xs opacity-0 hidden sm:block">Action</Label>
                                 <Button
                                     type="button"
                                     onClick={handleAddLanguage}
