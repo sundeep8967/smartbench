@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/server';
+import { sendInsuranceExpiredEmail, sendInsuranceWarningEmail } from '@/lib/services/mail';
 
 export async function GET(request: Request) {
     const supabaseAdmin = await createAdminClient();
@@ -22,7 +23,7 @@ export async function GET(request: Request) {
             .from('insurance_policies')
             .select('id, company_id, insurance_type, expiration_date')
             .eq('is_active', true)
-            .lte('expiration_date', today.toISOString());
+            .lte('expiration_date', today.toISOString().split('T')[0]);
 
         if (expiredError) throw expiredError;
 
@@ -55,8 +56,9 @@ export async function GET(request: Request) {
                     .update({ status: 'Suspended_Insurance' })
                     .in('id', bookingIds);
 
-                // 4. Create Critical Notifications via DB Trigger (or insert directly here)
+                // 4. Create Critical Notifications
                 for (const booking of affectedBookings) {
+                    // Notify worker
                     await supabaseAdmin.from('notifications').insert([
                         {
                             user_id: booking.worker_id,
@@ -69,41 +71,116 @@ export async function GET(request: Request) {
                         }
                     ]);
                 }
+                
+                // 5. Notify admins/managers of affected companies to renew their policy
+                const { data: adminMembers } = await supabaseAdmin
+                    .from('company_members')
+                    .select('user_id, company_id, users(full_name, email)')
+                    .in('company_id', expiredCompanyIds)
+                    .eq('status', 'Active')
+                    .or('roles.cs.{admin},roles.cs.{manager},roles.cs.{superadmin}');
+
+                if (adminMembers && adminMembers.length > 0) {
+                    for (const expiredPolicy of expiredPolicies) {
+                        const policyLabel = expiredPolicy.insurance_type === 'General_Liability'
+                            ? 'General Liability'
+                            : "Workers' Compensation";
+                        const companyAdmins = adminMembers.filter(m => m.company_id === expiredPolicy.company_id);
+                        for (const admin of companyAdmins) {
+                            const adminUser = admin.users as any;
+                            // In-app notification
+                            await supabaseAdmin.from('notifications').insert({
+                                user_id: admin.user_id,
+                                type: 'ACTION_REQUIRED',
+                                title: `Insurance Expired: ${policyLabel}`,
+                                message: `Your ${policyLabel} policy expired on ${expiredPolicy.expiration_date}. Please renew it immediately to restore bookings.`,
+                                reference_id: expiredPolicy.id,
+                                reference_type: 'InsurancePolicy',
+                                is_read: false
+                            });
+                            // Email notification
+                            if (adminUser?.email) {
+                                await sendInsuranceExpiredEmail({
+                                    adminEmail: adminUser.email,
+                                    adminName: adminUser.full_name || 'Administrator',
+                                    policyLabel,
+                                    expirationDate: expiredPolicy.expiration_date,
+                                });
+                            }
+                        }
+                    }
+                    console.log(`[Insurance Cron] Notified ${adminMembers.length} admin/manager member(s) of expired policies.`);
+                }
                 console.log(`[Insurance Cron] Suspended ${bookingIds.length} bookings due to hard stop.`);
             }
         }
 
         // --- WARNINGS (14 DAYS and 7 DAYS) ---
-        // Find policies expiring in exactly 14 days
+        const notifyWarning = async (policies: any[], days: number) => {
+            if (!policies || policies.length === 0) return;
+            const companyIds = [...new Set(policies.map((p: any) => p.company_id))];
+            const { data: adminMembers } = await supabaseAdmin
+                .from('company_members')
+                .select('user_id, company_id, users(full_name, email)')
+                .in('company_id', companyIds)
+                .eq('status', 'Active')
+                .or('roles.cs.{admin},roles.cs.{manager},roles.cs.{superadmin}');
+
+            if (!adminMembers || adminMembers.length === 0) return;
+
+            for (const policy of policies) {
+                const policyLabel = policy.insurance_type === 'General_Liability'
+                    ? 'General Liability'
+                    : "Workers' Compensation";
+                const policyExpiry = policy.expiration_date ||
+                    (days === 14 ? target14Days : target7Days).toISOString().split('T')[0];
+                const companyAdmins = adminMembers.filter((m: any) => m.company_id === policy.company_id);
+                for (const admin of companyAdmins) {
+                    const adminUser = (admin as any).users;
+                    // In-app notification
+                    await supabaseAdmin.from('notifications').insert({
+                        user_id: admin.user_id,
+                        type: 'WARNING',
+                        title: `Insurance Expiring in ${days} Days: ${policyLabel}`,
+                        message: `Your ${policyLabel} policy expires in ${days} days. Please renew it before it expires to avoid booking suspensions.`,
+                        reference_id: policy.id,
+                        reference_type: 'InsurancePolicy',
+                        is_read: false
+                    });
+                    // Email notification
+                    if (adminUser?.email) {
+                        await sendInsuranceWarningEmail({
+                            adminEmail: adminUser.email,
+                            adminName: adminUser.full_name || 'Administrator',
+                            policyLabel,
+                            expirationDate: policyExpiry,
+                            daysLeft: days,
+                        });
+                    }
+                }
+            }
+            console.log(`[Insurance Cron] Sent ${days}-day expiry warnings for ${policies.length} policies.`);
+        };
+
         const target14Days = new Date(today);
         target14Days.setDate(target14Days.getDate() + 14);
         const { data: warning14Policies } = await supabaseAdmin
             .from('insurance_policies')
-            .select('id, company_id, insurance_type, expiration_date')
+            .select('id, company_id, insurance_type')
             .eq('is_active', true)
             .eq('expiration_date', target14Days.toISOString().split('T')[0]);
 
-        // Find policies expiring in exactly 7 days
+        if (warning14Policies?.length) await notifyWarning(warning14Policies, 14);
+
         const target7Days = new Date(today);
         target7Days.setDate(target7Days.getDate() + 7);
         const { data: warning7Policies } = await supabaseAdmin
             .from('insurance_policies')
-            .select('id, company_id, insurance_type, expiration_date')
+            .select('id, company_id, insurance_type')
             .eq('is_active', true)
             .eq('expiration_date', target7Days.toISOString().split('T')[0]);
 
-        // Process 14 Day Warnings
-        if (warning14Policies && warning14Policies.length > 0) {
-            console.log(`[Insurance Cron] Found ${warning14Policies.length} policies expiring in 14 days.`);
-            // In a real app, send actual emails via SendGrid/Resend here
-            // For MVP: Insert in-app notifications to Admins of the affected companies
-        }
-
-        // Process 7 Day Warnings
-        if (warning7Policies && warning7Policies.length > 0) {
-            console.log(`[Insurance Cron] Found ${warning7Policies.length} policies expiring in 7 days.`);
-            // For MVP: Insert in-app notifications
-        }
+        if (warning7Policies?.length) await notifyWarning(warning7Policies, 7);
 
         await supabaseAdmin.from('system_logs').insert({
             level: 'info',

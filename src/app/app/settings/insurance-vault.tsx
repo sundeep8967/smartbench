@@ -231,9 +231,15 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                                                 </div>
                                                 <div className="flex justify-between">
                                                     <span className="text-gray-500">Coverage Status:</span>
-                                                    <span className="font-semibold text-emerald-700 flex items-center">
-                                                        <CheckCircle2 size={13} className="mr-1" /> Active
-                                                    </span>
+                                                    {glStatus?.isExpired ? (
+                                                        <span className="font-semibold text-red-600 flex items-center">
+                                                            <AlertTriangle size={13} className="mr-1" /> Expired
+                                                        </span>
+                                                    ) : (
+                                                        <span className="font-semibold text-emerald-700 flex items-center">
+                                                            <CheckCircle2 size={13} className="mr-1" /> Active
+                                                        </span>
+                                                    )}
                                                 </div>
                                             </div>
                                         </div>
@@ -321,9 +327,15 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                                                 </div>
                                                 <div className="flex justify-between">
                                                     <span className="text-gray-500">Compliance Status:</span>
-                                                    <span className="font-semibold text-emerald-700 flex items-center">
-                                                        <CheckCircle2 size={13} className="mr-1" /> Active
-                                                    </span>
+                                                    {wcStatus?.isExpired ? (
+                                                        <span className="font-semibold text-red-600 flex items-center">
+                                                            <AlertTriangle size={13} className="mr-1" /> Expired
+                                                        </span>
+                                                    ) : (
+                                                        <span className="font-semibold text-emerald-700 flex items-center">
+                                                            <CheckCircle2 size={13} className="mr-1" /> Active
+                                                        </span>
+                                                    )}
                                                 </div>
                                             </div>
                                         </div>
