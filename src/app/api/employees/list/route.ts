@@ -62,19 +62,18 @@ export async function POST(request: NextRequest) {
         // Check if company has active GL and WC insurance
         const { data: policies } = await supabase
             .from('insurance_policies')
-            .select('insurance_type, expiration_date')
+            .select('insurance_type, expiration_date, is_self_certified_by_lender')
             .eq('company_id', companyMember.company_id)
             .eq('is_active', true);
 
-        const now = new Date();
-        // Handle both underscored and spaced versions for backward/forward compatibility
+        const todayStr = new Date().toISOString().split('T')[0];
         const hasValidGL = policies?.some(p =>
             (p.insurance_type === 'General Liability' || p.insurance_type === 'General_Liability') &&
-            new Date(p.expiration_date) > now
+            p.expiration_date > todayStr  // strictly greater: today = expired
         );
         const hasValidWC = policies?.some(p =>
             (p.insurance_type === 'Workers Compensation' || p.insurance_type === 'Workers_Compensation') &&
-            new Date(p.expiration_date) > now
+            (p.is_self_certified_by_lender || p.expiration_date > todayStr)  // exempt OR valid future date
         );
 
         if (!hasValidGL || !hasValidWC) {

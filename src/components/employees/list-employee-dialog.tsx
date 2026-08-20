@@ -124,7 +124,7 @@ export function ListEmployeeDialog({ employeeId, employeeName, trade, rate, home
                                 <div>
                                     <strong>Insurance Required:</strong>
                                     <p className="mt-1">Both General Liability and Employees' Compensation (or an exemption) must be uploaded to your company profile before you can list employees.</p>
-                                    <Button type="button" variant="outline" size="sm" className="mt-2 bg-white text-red-700 border-red-200 hover:bg-red-50" onClick={() => window.location.href = '/app/insurance'}
+                                    <Button type="button" variant="outline" size="sm" className="mt-2 bg-white text-red-700 border-red-200 hover:bg-red-50" onClick={() => window.location.href = '/app/settings?tab=Insurance'}
                                     >
                                         Go to Insurance Compliance
                                     </Button>

@@ -112,7 +112,9 @@ export default function SettingsPage() {
             .select("companies(*)")
             .eq("user_id", user.id)
             .eq("status", "Active")
-            .single();
+            .order("is_primary_company", { ascending: false })
+            .limit(1)
+            .maybeSingle();
 
         if (memberRes.data?.companies) {
             const companiesData = Array.isArray(memberRes.data.companies) ? memberRes.data.companies[0] : memberRes.data.companies;
