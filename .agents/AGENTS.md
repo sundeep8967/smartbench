@@ -115,16 +115,35 @@
 
 ---
 
-## 🗄️ Supabase Database Workflow Rules
+## 🗄️ Supabase Database Workflow Rules (STRICT & MANDATORY)
 
-This repository enforces strict database migration practices to prevent schema drift between environments (e.g., lower org vs. production):
+This repository enforces strict database migration practices and verification protocols to prevent schema drift, false alarms, and database corruption across environments (Dev: `fgiiiaaladescndihyqn` vs. Production: `wsfvkzwkoeernbftbqat`):
 
-1. **No Dashboard Schema Changes:** **Never** make structural changes (tables, columns, constraints, RLS policies) directly via the Supabase web dashboard. 
-2. **Migrations as Source of Truth:** All database changes must be written as `.sql` migration files inside `supabase/migrations/`.
-3. **Diff Before Deploy:** Before pushing to production, always verify changes against the target environment using:
-   `npx supabase db diff --project-ref <target-project-id>`
-4. **Deploy via CLI:** Deploy your committed migration files to the remote database using:
-   `npx supabase db push --project-ref <target-project-id>`
+### 1. Mandatory 3-Step Live Schema Verification Protocol
+- **NEVER rely on migration logs alone:** Never diagnose schema drift or claim databases are out of sync based only on `list_migrations` or `schema_migrations` history timestamps.
+- **The Ground Truth Protocol:** When comparing databases or checking schema parity, the AI assistant MUST query live database metadata directly:
+  1. **Tables & Columns:** Query `information_schema.columns` on both environments to verify exact table names, column names, data types, and nullability flags.
+  2. **Security & RLS:** Query `pg_policies` to verify that Row-Level Security policies match 1:1.
+  3. **Constraints & Defaults:** Query `pg_constraint` to confirm foreign keys and check constraints match logic and canonical naming conventions.
+
+### 2. Canonical Postgres Standards
+- **Standard Constraint Naming:** All check constraints must follow the canonical Postgres format:
+  `<table>_<purpose>_check` (e.g. `bookings_dates_check`, `users_contact_check`, `work_orders_dates_check`).
+- **Defensive Nullability:** All critical domain columns (currency codes, status flags, JSON audit logs/arrays) MUST use `NOT NULL DEFAULT ...` (e.g., `default_currency VARCHAR NOT NULL DEFAULT 'USD'`, `edit_audit_log JSONB NOT NULL DEFAULT '[]'::jsonb`) to prevent frontend/API runtime crashes from unexpected `null` values.
+
+### 3. Declarative Schema & Migrations
+- **Master Declarative Blueprint (`supabase/schema.sql`):** The repository maintains a single, comprehensive `supabase/schema.sql` representing the entire 37-table database structure (tables, columns, enums, RLS policies, and RPC functions) in its current state. AI assistants and developers should consult this file as the master structural blueprint.
+- **No Dashboard Schema Changes:** **Never** create or modify tables, columns, constraints, or RLS policies directly via the Supabase web UI dashboard.
+- **Timestamped Migrations:** All database incremental changes must be written as versioned `.sql` files inside `supabase/migrations/` using UTC timestamp prefixes (`YYYYMMDDHHMMSS_description.sql`).
+- **Diff Before Deploy:** Always verify proposed SQL changes against the target environment using:
+  `npx supabase db diff --project-ref <target-project-id>`
+- **Deploy via CLI / Script:** Deploy committed migration files to the remote database using:
+  `npx supabase db push --project-ref <target-project-id>`
+
+### 4. Dual-Environment Parity (Dev & Production)
+- **Dev Sandbox (`fgiiiaaladescndihyqn`):** Used for testing new schema designs, mock worker data, and development experiments.
+- **Production (`wsfvkzwkoeernbftbqat`):** Contains live production data. Must receive all verified migrations.
+- **Parity Gate:** Whenever introducing a new database table or column, verify that both Dev and Production schemas remain 100% synchronized in structure.
 
 ---
 

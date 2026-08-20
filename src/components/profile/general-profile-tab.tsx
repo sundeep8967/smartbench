@@ -40,7 +40,6 @@ interface Language {
 
 interface GeneralProfileTabProps {
     targetUserId?: string;
-    children?: React.ReactNode;
     initialData: {
         id: string;
         email: string;
@@ -54,9 +53,12 @@ interface GeneralProfileTabProps {
         lng?: number | null;
         languages?: Language[];
     };
+    onDirtyChange?: (isDirty: boolean) => void;
+    onSaveSuccess?: () => void;
+    children?: React.ReactNode;
 }
 
-export function GeneralProfileTab({ initialData, targetUserId, children }: GeneralProfileTabProps) {
+export function GeneralProfileTab({ initialData, targetUserId, onDirtyChange, onSaveSuccess, children }: GeneralProfileTabProps) {
     const { toast } = useToast();
     const [loading, setLoading] = useState(false);
     const [uploading, setUploading] = useState(false);
@@ -70,18 +72,38 @@ export function GeneralProfileTab({ initialData, targetUserId, children }: Gener
     const [initialAvatar, setInitialAvatar] = useState(initialData.avatar_url || "");
 
     useEffect(() => {
-        // Always sync avatar from fresh initialData (e.g. after page refetch on visibilitychange).
-        // Do NOT skip when falsy — that would leave the local state stale after navigating away.
         const freshUrl = initialData.avatar_url || "";
         setAvatarUrl(freshUrl);
         setInitialAvatar(freshUrl);
     }, [initialData.avatar_url]);
 
     useEffect(() => {
+        if (initialData.full_name) {
+            setFullName(initialData.full_name);
+        }
+    }, [initialData.full_name]);
+
+    useEffect(() => {
         if (initialData.phone) {
             setPhone(formatPhoneNumber(initialData.phone));
         }
     }, [initialData.phone]);
+
+    useEffect(() => {
+        if (initialData.home_city) setCity(initialData.home_city);
+        if (initialData.home_state) setState(initialData.home_state);
+        if (initialData.home_zip_code) setZipCode(initialData.home_zip_code);
+        if (initialData.lat !== undefined) setLat(initialData.lat ?? undefined);
+        if (initialData.lng !== undefined) setLng(initialData.lng ?? undefined);
+    }, [initialData.home_city, initialData.home_state, initialData.home_zip_code, initialData.lat, initialData.lng]);
+
+    useEffect(() => {
+        if (initialData.languages) {
+            const savedEnglish = initialData.languages.find(l => l.name === "English");
+            setEnglishProficiency(savedEnglish?.proficiency || "");
+            setAdditionalLanguages(initialData.languages.filter(l => l.name !== "English"));
+        }
+    }, [initialData.languages]);
 
     const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const formatted = formatPhoneNumber(e.target.value);
@@ -224,10 +246,12 @@ export function GeneralProfileTab({ initialData, targetUserId, children }: Gener
         setIsPinConfirmed(false);
     };
 
+    const initialEnglish = (initialData.languages || []).find(l => l.name === "English")?.proficiency || "";
     const isDirty = 
         fullName !== (initialData.full_name || "") ||
         phone !== formatPhoneNumber(initialData.phone || "") ||
         avatarUrl !== initialAvatar ||
+        englishProficiency !== initialEnglish ||
         city !== (initialData.home_city || "") ||
         state !== (initialData.home_state || "") ||
         zipCode !== (initialData.home_zip_code || "") ||
@@ -237,9 +261,12 @@ export function GeneralProfileTab({ initialData, targetUserId, children }: Gener
 
     const lastDispatchedDirty = useRef<boolean | null>(null);
     useEffect(() => {
-        if (typeof window !== "undefined" && lastDispatchedDirty.current !== isDirty) {
+        if (lastDispatchedDirty.current !== isDirty) {
             lastDispatchedDirty.current = isDirty;
-            window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty } }));
+            onDirtyChange?.(isDirty);
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty } }));
+            }
         }
     });
 
@@ -262,9 +289,10 @@ export function GeneralProfileTab({ initialData, targetUserId, children }: Gener
         setLoading(true);
         if (typeof window !== "undefined") {
             window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: true } }));
+            window.dispatchEvent(new CustomEvent("employeeProfileSaveStatus", { detail: { isSaving: true } }));
         }
         try {
-            await updateGeneralProfileAction({
+            const result = await updateGeneralProfileAction({
                 worker_id: targetUserId || initialData.id,
                 full_name: fullName.trim(),
                 phone: phone.trim(),
@@ -277,17 +305,25 @@ export function GeneralProfileTab({ initialData, targetUserId, children }: Gener
                 lng,
             });
 
+            if (result && result.error) {
+                throw new Error(result.error);
+            }
+
             toast({ title: "Profile updated", description: "Your general information has been saved.", variant: "success" });
+            lastDispatchedDirty.current = false;
             if (typeof window !== "undefined") {
                 window.dispatchEvent(new CustomEvent("profilePhotoUpdated", { detail: { url: avatarUrl } }));
                 window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty: false } }));
+                window.dispatchEvent(new CustomEvent("employeeProfileDirtyStatus", { detail: { isDirty: false } }));
             }
+            onSaveSuccess?.();
         } catch (err: any) {
             toast({ title: "Save failed", description: err.message, variant: "destructive" });
         } finally {
             setLoading(false);
             if (typeof window !== "undefined") {
                 window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: false } }));
+                window.dispatchEvent(new CustomEvent("employeeProfileSaveStatus", { detail: { isSaving: false } }));
             }
         }
     };
@@ -362,7 +398,8 @@ export function GeneralProfileTab({ initialData, targetUserId, children }: Gener
                                             variant="outline"
                                             size="sm"
                                             onClick={() => fileInputRef.current?.click()}
-                                            disabled={uploading}
+                                            disabled={uploading || !!targetUserId}
+                                            title={!!targetUserId ? "Profile photo can only be changed by the user" : undefined}
                                             className="text-xs font-semibold"
                                         >
                                             {uploading ? (
@@ -380,7 +417,8 @@ export function GeneralProfileTab({ initialData, targetUserId, children }: Gener
                                                 type="button"
                                                 variant="ghost"
                                                 size="sm"
-                                                disabled={uploading}
+                                                disabled={uploading || !!targetUserId}
+                                                title={!!targetUserId ? "Profile photo can only be changed by the user" : undefined}
                                                 onClick={async () => {
                                                     setAvatarUrl("");
                                                     setInitialAvatar("");
@@ -415,14 +453,16 @@ export function GeneralProfileTab({ initialData, targetUserId, children }: Gener
                                 onChange={(e) => setFullName(e.target.value)}
                                 placeholder="e.g. John Doe"
                                 required
-                                className="font-medium"
+                                readOnly={!!targetUserId}
+                                title={!!targetUserId ? "Name can only be changed by the user" : undefined}
+                                className={`font-medium ${!!targetUserId ? 'bg-slate-50 border-slate-200 text-slate-800 cursor-not-allowed focus-visible:ring-0 focus-visible:border-slate-200 select-all' : ''}`}
                             />
                         </div>
 
                         <div className="space-y-1.5">
                             <div className="flex items-center justify-between">
                                 <Label htmlFor="phone" className="text-xs font-bold text-gray-700">
-                                    Phone Number
+                                    Phone Number <span className="text-red-500">*</span>
                                 </Label>
                                 <span className="text-[11px] text-text-tertiary">10 digits (US)</span>
                             </div>
@@ -432,8 +472,10 @@ export function GeneralProfileTab({ initialData, targetUserId, children }: Gener
                                     type="tel"
                                     value={phone}
                                     onChange={handlePhoneChange}
-                                    placeholder="(555) 123-4567"
-                                    className={`pl-9 font-medium ${phoneError ? "border-red-500 focus-visible:ring-red-500" : ""}`}
+                                    placeholder="e.g. (555) 123-4567"
+                                    readOnly={!!targetUserId}
+                                    title={!!targetUserId ? "Phone number can only be changed by the user" : undefined}
+                                    className={`pl-9 font-medium placeholder:text-gray-400 placeholder:font-normal ${phoneError ? "border-red-500 focus-visible:ring-red-500" : ""} ${!!targetUserId ? 'bg-slate-50 border-slate-200 text-slate-800 cursor-not-allowed focus-visible:ring-0 focus-visible:border-slate-200 select-all' : ''}`}
                                 />
                                 <Phone className="h-4 w-4 text-gray-400 absolute left-3 top-2.5 pointer-events-none" />
                             </div>
@@ -475,7 +517,7 @@ export function GeneralProfileTab({ initialData, targetUserId, children }: Gener
                 </CardHeader>
                 <CardContent className="space-y-4">
                     <div className="space-y-1.5">
-                        <Label className="text-xs font-bold text-gray-700">Search Address</Label>
+                        <Label className="text-xs font-bold text-gray-700">Search Address <span className="text-red-500">*</span></Label>
                         <AddressInput
                             value={addressQuery}
                             onChange={handleAddressChange}
@@ -485,7 +527,7 @@ export function GeneralProfileTab({ initialData, targetUserId, children }: Gener
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div className="space-y-1.5">
-                            <Label htmlFor="city" className="text-xs font-bold text-gray-700">City</Label>
+                            <Label htmlFor="city" className="text-xs font-bold text-gray-700">City <span className="text-red-500">*</span></Label>
                             <Input
                                 id="city"
                                 value={city}
@@ -494,7 +536,7 @@ export function GeneralProfileTab({ initialData, targetUserId, children }: Gener
                             />
                         </div>
                         <div className="space-y-1.5">
-                            <Label htmlFor="state" className="text-xs font-bold text-gray-700">State</Label>
+                            <Label htmlFor="state" className="text-xs font-bold text-gray-700">State <span className="text-red-500">*</span></Label>
                             <Input
                                 id="state"
                                 value={state}
@@ -595,11 +637,11 @@ export function GeneralProfileTab({ initialData, targetUserId, children }: Gener
                                 Add other languages you speak to match with bilingual crews and job sites.
                             </p>
                         </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end max-w-2xl">
-                            <div className="sm:col-span-6 space-y-1.5">
+                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start max-w-2xl">
+                            <div className="sm:col-span-5 space-y-1.5">
                                 <Label className="text-xs font-semibold text-gray-700">Language</Label>
                                 <Select value={selectedLang} onValueChange={setSelectedLang} disabled={!englishConfirmed}>
-                                    <SelectTrigger className="w-full bg-white">
+                                    <SelectTrigger className="w-full bg-white h-10">
                                         <SelectValue placeholder="Select a language..." />
                                     </SelectTrigger>
                                     <SelectContent className="max-h-72">
@@ -630,7 +672,7 @@ export function GeneralProfileTab({ initialData, targetUserId, children }: Gener
                             <div className="sm:col-span-4 space-y-1.5">
                                 <Label className="text-xs font-semibold text-gray-700">Proficiency</Label>
                                 <Select value={selectedProficiency} onValueChange={setSelectedProficiency} disabled={!englishConfirmed}>
-                                    <SelectTrigger className="w-full bg-white">
+                                    <SelectTrigger className="w-full bg-white h-10">
                                         <SelectValue placeholder="Proficiency" />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -642,7 +684,8 @@ export function GeneralProfileTab({ initialData, targetUserId, children }: Gener
                                     </SelectContent>
                                 </Select>
                             </div>
-                            <div className="sm:col-span-2">
+                            <div className="sm:col-span-3 space-y-1.5">
+                                <Label className="text-xs opacity-0 hidden sm:block">Action</Label>
                                 <Button
                                     type="button"
                                     onClick={handleAddLanguage}

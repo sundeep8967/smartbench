@@ -60,15 +60,14 @@ export async function GET(
 
     const { data: availability } = await adminSupabase
         .from('worker_availability')
-        .select('id')
+        .select('id, is_active, minimum_shift_length_hours')
         .eq('worker_id', workerId)
         .eq('company_id', requesterMember.company_id)
-        .eq('is_active', true)
         .maybeSingle();
 
     let deploymentStatus = 'Available';
     if (booking) deploymentStatus = 'Hired';
-    else if (availability) deploymentStatus = 'Listed';
+    else if (availability?.is_active) deploymentStatus = 'Listed';
 
     // Get worker's structured roles (primary + secondary)
     const { data: workerRoles } = await adminSupabase
@@ -173,6 +172,7 @@ export async function GET(
         primary_role: primaryRole,
         secondary_roles: secondaryRoles,
         certifications: normalizedCerts,
+        minimum_shift_length_hours: availability?.minimum_shift_length_hours || 8,
     };
 
     return NextResponse.json({ employee });

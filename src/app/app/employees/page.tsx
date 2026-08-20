@@ -26,7 +26,8 @@ import {
     CalendarDays,
     LogOut,
     ChevronDown,
-    X
+    X,
+    FileText
 } from "lucide-react";
 import { InviteEmployeeDialog } from "@/components/employees/invite-employee-dialog";
 import { BulkInviteEmployeeDialog } from "@/components/employees/bulk-invite-employee-dialog";
@@ -631,41 +632,12 @@ export default function EmployeesPage() {
                                                 (employee.roles || []).some((r: string) => r.toLowerCase() === 'worker') &&
                                                 !(employee.roles || []).some((r: string) => ['admin','superadmin','manager','supervisor'].includes(r.toLowerCase())) && (
                                                 <>
-                                                    <EditEmployeeDialog
-                                                        employeeId={employee.user_id}
-                                                        employeeName={employee.name}
-                                                        trade={employee.trade}
-                                                        currentRate={employee.hourly_rate}
-                                                        basePayRate={employee.base_pay_rate}
-                                                        laborBurdenRate={employee.labor_burden_rate}
-                                                        markupRate={employee.markup_rate}
-                                                        currentRole={employee.roles && employee.roles.length > 0 ? employee.roles[0] : "worker"}
-                                                        photoUrl={employee.photo_url}
-                                                        email={employee.email}
-                                                        primaryRole={employee.primary_role}
-                                                        secondaryRoles={employee.secondary_roles}
-                                                        skills={employee.skills}
-                                                        certifications={employee.certifications}
-                                                        toolsEquipment={employee.tools_equipment}
-                                                        homeZipCode={employee.home_zip_code}
-                                                        maxTravelDistance={employee.max_travel_distance_miles}
-                                                        userState={employee.user_state}
-                                                        isListed={false}
-                                                        onEditSuccess={handleListSuccess}
-                                                        trigger={
-                                                            <Button size="sm" className="font-semibold h-9 rounded-lg text-xs shadow-sm flex items-center justify-center bg-amber-600 hover:bg-amber-700 text-white px-3">
-                                                                <BadgeCheck size={13} className="mr-1.5" /> Approve
-                                                            </Button>
-                                                        }
-                                                    />
-                                                    <Button
-                                                        size="sm"
-                                                        disabled={rejectSubmitting && rejectTarget?.id === employee.user_id}
-                                                        onClick={(e) => { e.stopPropagation(); rejectEmployee(employee.user_id, employee.name); }}
-                                                        className="font-semibold h-9 rounded-lg text-xs shadow-sm flex items-center justify-center border border-red-200 text-red-600 bg-red-50 hover:bg-red-100 px-3"
+                                                    <Button 
+                                                        size="sm" 
+                                                        onClick={(e) => handleItemClick(employee, e)} 
+                                                        className="font-semibold h-9 rounded-lg text-xs shadow-sm flex items-center justify-center bg-white border border-gray-200 text-gray-700 hover:bg-gray-50 px-3"
                                                     >
-                                                        {rejectSubmitting && rejectTarget?.id === employee.user_id ? <Loader2 size={13} className="animate-spin mr-1" /> : <X size={13} className="mr-1" />}
-                                                        Reject
+                                                        <FileText size={13} className="mr-1.5" /> Review Profile
                                                     </Button>
                                                 </>
                                             )}
@@ -842,41 +814,12 @@ export default function EmployeesPage() {
                                                     (employee.roles || []).some((r: string) => r.toLowerCase() === 'worker') &&
                                                     !(employee.roles || []).some((r: string) => ['admin','superadmin','manager','supervisor'].includes(r.toLowerCase())) && (
                                                     <>
-                                                        <EditEmployeeDialog
-                                                            employeeId={employee.user_id}
-                                                            employeeName={employee.name}
-                                                            trade={employee.trade}
-                                                            currentRate={employee.hourly_rate}
-                                                            basePayRate={employee.base_pay_rate}
-                                                            laborBurdenRate={employee.labor_burden_rate}
-                                                            markupRate={employee.markup_rate}
-                                                            currentRole={employee.roles && employee.roles.length > 0 ? employee.roles[0] : "worker"}
-                                                            photoUrl={employee.photo_url}
-                                                            email={employee.email}
-                                                            primaryRole={employee.primary_role}
-                                                            secondaryRoles={employee.secondary_roles}
-                                                            skills={employee.skills}
-                                                            certifications={employee.certifications}
-                                                            toolsEquipment={employee.tools_equipment}
-                                                            homeZipCode={employee.home_zip_code}
-                                                            maxTravelDistance={employee.max_travel_distance_miles}
-                                                            userState={employee.user_state}
-                                                            isListed={false}
-                                                            onEditSuccess={handleListSuccess}
-                                                            trigger={
-                                                                <Button size="sm" className="font-semibold h-8 rounded-lg text-xs shadow-sm flex items-center justify-center bg-amber-600 hover:bg-amber-700 text-white">
-                                                                    <BadgeCheck size={13} className="mr-1" /> Approve
-                                                                </Button>
-                                                            }
-                                                        />
-                                                        <Button
-                                                            size="sm"
-                                                            disabled={rejectSubmitting && rejectTarget?.id === employee.user_id}
-                                                            onClick={() => rejectEmployee(employee.user_id, employee.name)}
-                                                            className="font-semibold h-8 rounded-lg text-xs flex items-center justify-center border border-red-200 text-red-600 bg-red-50 hover:bg-red-100"
+                                                        <Button 
+                                                            size="sm" 
+                                                            onClick={(e) => handleItemClick(employee, e)} 
+                                                            className="font-semibold h-8 rounded-lg text-xs shadow-sm flex items-center justify-center bg-white border border-gray-200 text-gray-700 hover:bg-gray-50"
                                                         >
-                                                            {rejectSubmitting && rejectTarget?.id === employee.user_id ? <Loader2 size={12} className="animate-spin mr-1" /> : <X size={12} className="mr-1" />}
-                                                            Reject
+                                                            <FileText size={13} className="mr-1" /> Review Profile
                                                         </Button>
                                                     </>
                                                 )}

@@ -95,10 +95,14 @@ export function Header() {
       setIsEmployeeProfileDirty(e.detail?.isDirty || false);
     };
     const handleProfileSave = (e: any) => {
-      setIsProfileSaving(e.detail?.isSaving || false);
+      const isSaving = Boolean(e.detail?.isSaving);
+      setIsProfileSaving(isSaving);
+      setIsEmployeeProfileSaving(isSaving);
     };
     const handleProfileDirty = (e: any) => {
-      setIsProfileDirty(e.detail?.isDirty || false);
+      const dirty = Boolean(e.detail?.isDirty);
+      setIsProfileDirty(dirty);
+      setIsEmployeeProfileDirty(dirty);
     };
 
     window.addEventListener("employeeProfileSaveStatus", handleSaveStatus);
@@ -113,6 +117,13 @@ export function Header() {
       window.removeEventListener("profileDirtyStatus", handleProfileDirty);
     };
   }, []);
+
+  useEffect(() => {
+    setIsEmployeeProfileDirty(false);
+    setIsProfileDirty(false);
+    setIsEmployeeProfileSaving(false);
+    setIsProfileSaving(false);
+  }, [pathname]);
 
   return (
     <header className="min-h-[4rem] py-2 bg-white border-b border-card-border flex items-center justify-between px-dynamic sticky top-0 z-40">
@@ -223,8 +234,13 @@ export function Header() {
             >
               <X size={16} className="mr-2" /> Cancel
             </Button>
-            <Button size="sm" disabled={isEmployeeProfileSaving || !isEmployeeProfileDirty} className={`flex items-center shadow-sm h-9 px-4 lg:px-8 transition-all duration-200 ${ isEmployeeProfileDirty ? " " : "bg-gray-200 cursor-not-allowed" }`} onClick={() => {
+            <Button
+              size="sm"
+              disabled={isEmployeeProfileSaving || !isEmployeeProfileDirty}
+              className="flex items-center shadow-sm h-9 px-4 font-semibold"
+              onClick={() => {
                 if (typeof window !== 'undefined') {
+                  setIsEmployeeProfileSaving(true);
                   window.dispatchEvent(new Event('triggerEmployeeProfileSave'));
                 }
               }}
@@ -335,11 +351,7 @@ export function Header() {
           <Button
             size="sm"
             disabled={isProfileSaving || !isProfileDirty}
-            className={`flex items-center shadow-sm h-9 px-4 font-bold transition-all duration-200 ${
-              isProfileDirty
-                ? ""
-                : "bg-gray-200 text-gray-500 cursor-not-allowed hover:bg-gray-200 border-gray-200"
-            }`}
+            className="flex items-center shadow-sm h-9 px-4 font-semibold"
             onClick={() => {
               if (typeof window !== 'undefined') {
                 window.dispatchEvent(new Event('triggerProfileSave'));

@@ -101,21 +101,27 @@ export function Sidebar() {
             return;
         }
 
-        // 1. Initial metadata fallback
-        const metaAvatar = user.user_metadata?.avatar_url || user.user_metadata?.picture || "";
-        if (metaAvatar) setAvatarUrl(metaAvatar);
-
-        // 2. Fetch latest avatar_url from public.users table
-        supabase
-            .from("users")
-            .select("avatar_url")
-            .eq("id", user.id)
-            .maybeSingle()
-            .then(({ data }) => {
-                if (data?.avatar_url) {
-                    setAvatarUrl(data.avatar_url);
-                }
-            });
+        // Fetch latest avatar using the exact same fallback chain as ProfilePage
+        Promise.all([
+            supabase
+                .from("users")
+                .select("avatar_url")
+                .eq("id", user.id)
+                .maybeSingle(),
+            supabase
+                .from("worker_profiles")
+                .select("photo_url")
+                .eq("user_id", user.id)
+                .maybeSingle(),
+        ]).then(([userRes, profileRes]) => {
+            const currentAvatar =
+                profileRes.data?.photo_url ||
+                (userRes.data as any)?.avatar_url ||
+                user.user_metadata?.avatar_url ||
+                user.user_metadata?.picture ||
+                "";
+            setAvatarUrl(currentAvatar);
+        });
     }, [user?.id, user?.user_metadata?.avatar_url, user?.user_metadata?.picture]);
 
     // Company Owner, manager role, or SuperAdmin can see Company Settings
