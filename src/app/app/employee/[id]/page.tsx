@@ -11,7 +11,7 @@ import { MarketplacePreferencesTab } from "@/components/profile/marketplace-pref
 import WorkerAvailabilityCalendar from "@/app/app/settings/worker-availability-calendar";
 import WorkerProfileLoading from "./loading";
 import { AdminRateControlsCard, AdminRateControlsRef } from "@/components/employees/admin-rate-controls-card";
-import useSWR from "swr";
+import useSWR, { mutate } from "swr";
 import { motion } from "framer-motion";
 import { fetcher } from "@/lib/swr-fetcher";
 
@@ -184,6 +184,8 @@ export default function EmployeeProfileUnifiedPage() {
                 <div className="space-y-6">
                     <GeneralProfileTab
                         targetUserId={userId}
+                        onDirtyChange={setIsTabDirty}
+                        onSaveSuccess={() => mutate(`/api/employees/${userId}`)}
                         initialData={{
                             id: userId,
                             email: employee.email || "",

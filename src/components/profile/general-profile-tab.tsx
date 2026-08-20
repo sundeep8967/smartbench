@@ -40,7 +40,6 @@ interface Language {
 
 interface GeneralProfileTabProps {
     targetUserId?: string;
-    children?: React.ReactNode;
     initialData: {
         id: string;
         email: string;
@@ -54,9 +53,12 @@ interface GeneralProfileTabProps {
         lng?: number | null;
         languages?: Language[];
     };
+    onDirtyChange?: (isDirty: boolean) => void;
+    onSaveSuccess?: () => void;
+    children?: React.ReactNode;
 }
 
-export function GeneralProfileTab({ initialData, targetUserId, children }: GeneralProfileTabProps) {
+export function GeneralProfileTab({ initialData, targetUserId, onDirtyChange, onSaveSuccess, children }: GeneralProfileTabProps) {
     const { toast } = useToast();
     const [loading, setLoading] = useState(false);
     const [uploading, setUploading] = useState(false);
@@ -259,10 +261,12 @@ export function GeneralProfileTab({ initialData, targetUserId, children }: Gener
 
     const lastDispatchedDirty = useRef<boolean | null>(null);
     useEffect(() => {
-        if (typeof window !== "undefined" && lastDispatchedDirty.current !== isDirty) {
+        if (lastDispatchedDirty.current !== isDirty) {
             lastDispatchedDirty.current = isDirty;
-            window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty } }));
-            window.dispatchEvent(new CustomEvent("employeeProfileDirtyStatus", { detail: { isDirty } }));
+            onDirtyChange?.(isDirty);
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty } }));
+            }
         }
     });
 
@@ -307,6 +311,7 @@ export function GeneralProfileTab({ initialData, targetUserId, children }: Gener
                 window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty: false } }));
                 window.dispatchEvent(new CustomEvent("employeeProfileDirtyStatus", { detail: { isDirty: false } }));
             }
+            onSaveSuccess?.();
         } catch (err: any) {
             toast({ title: "Save failed", description: err.message, variant: "destructive" });
         } finally {
