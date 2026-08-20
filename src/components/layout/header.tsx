@@ -223,7 +223,11 @@ export function Header() {
             >
               <X size={16} className="mr-2" /> Cancel
             </Button>
-            <Button size="sm" disabled={isEmployeeProfileSaving || !isEmployeeProfileDirty} className={`flex items-center shadow-sm h-9 px-4 lg:px-8 transition-all duration-200 ${ isEmployeeProfileDirty ? " " : "bg-gray-200 cursor-not-allowed" }`} onClick={() => {
+            <Button
+              size="sm"
+              disabled={isEmployeeProfileSaving || !isEmployeeProfileDirty}
+              className="flex items-center shadow-sm h-9 px-4 font-semibold"
+              onClick={() => {
                 if (typeof window !== 'undefined') {
                   window.dispatchEvent(new Event('triggerEmployeeProfileSave'));
                 }
@@ -335,11 +339,7 @@ export function Header() {
           <Button
             size="sm"
             disabled={isProfileSaving || !isProfileDirty}
-            className={`flex items-center shadow-sm h-9 px-4 font-bold transition-all duration-200 ${
-              isProfileDirty
-                ? ""
-                : "bg-gray-200 text-gray-500 cursor-not-allowed hover:bg-gray-200 border-gray-200"
-            }`}
+            className="flex items-center shadow-sm h-9 px-4 font-semibold"
             onClick={() => {
               if (typeof window !== 'undefined') {
                 window.dispatchEvent(new Event('triggerProfileSave'));
