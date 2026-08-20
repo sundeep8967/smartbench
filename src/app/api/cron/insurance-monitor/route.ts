@@ -132,8 +132,7 @@ export async function GET(request: Request) {
                 const policyLabel = policy.insurance_type === 'General_Liability'
                     ? 'General Liability'
                     : "Workers' Compensation";
-                const policyExpiry = policy.expiration_date ||
-                    (days === 14 ? target14Days : target7Days).toISOString().split('T')[0];
+                const policyExpiry = policy.expiration_date;
                 const companyAdmins = adminMembers.filter((m: any) => m.company_id === policy.company_id);
                 for (const admin of companyAdmins) {
                     const adminUser = (admin as any).users;
@@ -166,7 +165,7 @@ export async function GET(request: Request) {
         target14Days.setDate(target14Days.getDate() + 14);
         const { data: warning14Policies } = await supabaseAdmin
             .from('insurance_policies')
-            .select('id, company_id, insurance_type')
+            .select('id, company_id, insurance_type, expiration_date')
             .eq('is_active', true)
             .eq('expiration_date', target14Days.toISOString().split('T')[0]);
 
@@ -176,7 +175,7 @@ export async function GET(request: Request) {
         target7Days.setDate(target7Days.getDate() + 7);
         const { data: warning7Policies } = await supabaseAdmin
             .from('insurance_policies')
-            .select('id, company_id, insurance_type')
+            .select('id, company_id, insurance_type, expiration_date')
             .eq('is_active', true)
             .eq('expiration_date', target7Days.toISOString().split('T')[0]);
 

@@ -327,7 +327,11 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                                                 </div>
                                                 <div className="flex justify-between">
                                                     <span className="text-gray-500">Compliance Status:</span>
-                                                    {wcStatus?.isExpired ? (
+                                                    {wcPolicy.is_self_certified_by_lender ? (
+                                                        <span className="font-semibold text-emerald-700 flex items-center">
+                                                            <CheckCircle2 size={13} className="mr-1" /> Exempt Certified
+                                                        </span>
+                                                    ) : wcStatus?.isExpired ? (
                                                         <span className="font-semibold text-red-600 flex items-center">
                                                             <AlertTriangle size={13} className="mr-1" /> Expired
                                                         </span>
