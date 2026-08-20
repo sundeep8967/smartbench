@@ -21,6 +21,7 @@ interface MarketplacePreferencesTabProps {
         latest_end_time?: string | null;
         tools_equipment?: string | null;
     };
+    onDirtyChange?: (isDirty: boolean) => void;
 }
 
 function InfoTooltip({ text, side = "top" }: { text: string; side?: "top" | "bottom" | "left" | "right" }) {
@@ -64,7 +65,7 @@ function formatTimeDisplay12h(num: number): string {
     return `${hours12}:${minutes.toString().padStart(2, "0")} ${period}`;
 }
 
-export function MarketplacePreferencesTab({ initialData, targetUserId }: MarketplacePreferencesTabProps) {
+export function MarketplacePreferencesTab({ initialData, targetUserId, onDirtyChange }: MarketplacePreferencesTabProps) {
     const { toast } = useToast();
     const [loading, setLoading] = useState(false);
 
@@ -97,10 +98,11 @@ export function MarketplacePreferencesTab({ initialData, targetUserId }: Marketp
         toolsEquipment !== savedData.toolsEquipment;
 
     useEffect(() => {
+        onDirtyChange?.(isDirty);
         if (typeof window !== "undefined") {
             window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty } }));
         }
-    }, [isDirty]);
+    }, [isDirty, onDirtyChange]);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -123,13 +125,18 @@ export function MarketplacePreferencesTab({ initialData, targetUserId }: Marketp
                 latestEndTime,
                 toolsEquipment
             });
-
+            onDirtyChange?.(false);
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty: false } }));
+                window.dispatchEvent(new CustomEvent("employeeProfileDirtyStatus", { detail: { isDirty: false } }));
+            }
         } catch (err: any) {
             toast({ title: "Save failed", description: err.message, variant: "destructive" });
         } finally {
             setLoading(false);
             if (typeof window !== "undefined") {
                 window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: false } }));
+                window.dispatchEvent(new CustomEvent("employeeProfileSaveStatus", { detail: { isSaving: false } }));
             }
         }
     };
