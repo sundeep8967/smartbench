@@ -69,7 +69,12 @@ export async function updateGeneralProfileAction(data: {
         .update(userUpdates)
         .eq('id', targetUserId);
 
-    if (userError) return { error: `Failed to update user profile: ${userError.message}` };
+    if (userError) {
+        if (userError.message?.includes('users_mobile_number_key') || userError.code === '23505') {
+            return { error: "This phone number is already registered to another user. Please use a different number." };
+        }
+        return { error: `Failed to update user profile: ${userError.message}` };
+    }
 
     // 2. Update Supabase Auth user_metadata via admin
     try {
