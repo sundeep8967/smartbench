@@ -68,10 +68,17 @@ export function MarketplacePreferencesTab({ initialData, targetUserId }: Marketp
     const { toast } = useToast();
     const [loading, setLoading] = useState(false);
 
-    const [travelRadius, setTravelRadius] = useState<number>(initialData.travel_radius_miles || 50);
-    const [earliestStartTime, setEarliestStartTime] = useState<string>(initialData.earliest_start_time || "06:00");
-    const [latestEndTime, setLatestEndTime] = useState<string>(initialData.latest_end_time || "17:00");
-    const [toolsEquipment, setToolsEquipment] = useState<string>(initialData.tools_equipment || "");
+    const [savedData, setSavedData] = useState({
+        travelRadius: initialData.travel_radius_miles || 50,
+        earliestStartTime: initialData.earliest_start_time || "06:00",
+        latestEndTime: initialData.latest_end_time || "17:00",
+        toolsEquipment: initialData.tools_equipment || ""
+    });
+
+    const [travelRadius, setTravelRadius] = useState<number>(savedData.travelRadius);
+    const [earliestStartTime, setEarliestStartTime] = useState<string>(savedData.earliestStartTime);
+    const [latestEndTime, setLatestEndTime] = useState<string>(savedData.latestEndTime);
+    const [toolsEquipment, setToolsEquipment] = useState<string>(savedData.toolsEquipment);
  
     const startVal = timeStringToNumber(earliestStartTime);
     const endVal = timeStringToNumber(latestEndTime);
@@ -84,10 +91,10 @@ export function MarketplacePreferencesTab({ initialData, targetUserId }: Marketp
     };
 
     const isDirty = 
-        travelRadius !== (initialData.travel_radius_miles || 50) ||
-        earliestStartTime !== (initialData.earliest_start_time || "06:00") ||
-        latestEndTime !== (initialData.latest_end_time || "17:00") ||
-        toolsEquipment !== (initialData.tools_equipment || "");
+        travelRadius !== savedData.travelRadius ||
+        earliestStartTime !== savedData.earliestStartTime ||
+        latestEndTime !== savedData.latestEndTime ||
+        toolsEquipment !== savedData.toolsEquipment;
 
     useEffect(() => {
         if (typeof window !== "undefined") {
@@ -110,9 +117,13 @@ export function MarketplacePreferencesTab({ initialData, targetUserId }: Marketp
                 tools_equipment: toolsEquipment.trim(),
             });
             toast({ title: "Preferences updated", description: "Your marketplace preferences have been saved.", variant: "success" });
-            if (typeof window !== "undefined") {
-                window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty: false } }));
-            }
+            setSavedData({
+                travelRadius,
+                earliestStartTime,
+                latestEndTime,
+                toolsEquipment
+            });
+
         } catch (err: any) {
             toast({ title: "Save failed", description: err.message, variant: "destructive" });
         } finally {
@@ -124,7 +135,7 @@ export function MarketplacePreferencesTab({ initialData, targetUserId }: Marketp
     };
 
     return (
-        <form id="profile-marketplace-form" onSubmit={handleSubmit} className="space-y-6">
+        <form id="profile-preferences-form" onSubmit={handleSubmit} className="space-y-6">
             {/* Travel Radius Card */}
             <Card className="border border-card-border shadow-sm">
                 <CardHeader>
