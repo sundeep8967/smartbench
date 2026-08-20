@@ -78,6 +78,8 @@ interface JobProfileTabProps {
         // skills is intentionally excluded — loaded from worker_roles via getWorkerRolesAction
         certifications?: Certification[];
     };
+    onDirtyChange?: (isDirty: boolean) => void;
+    onSaveSuccess?: () => void;
 }
 
 function RoleEditorCard({
@@ -252,7 +254,7 @@ function RoleEditorCard({
     );
 }
 
-export function JobProfileTab({ userId, initialData }: JobProfileTabProps) {
+export function JobProfileTab({ userId, initialData, onDirtyChange, onSaveSuccess }: JobProfileTabProps) {
     const { toast } = useToast();
     const [loading, setLoading] = useState(false);
 
@@ -416,11 +418,16 @@ export function JobProfileTab({ userId, initialData }: JobProfileTabProps) {
     const currentSnapshot = JSON.stringify({ primaryRole, secondaryRoles, certifications });
     const isDirty = isLoaded && initialSnapshot !== "" && currentSnapshot !== initialSnapshot;
 
+    const lastDispatchedDirty = useRef<boolean | null>(null);
     useEffect(() => {
-        if (typeof window !== "undefined") {
-            window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty } }));
+        if (lastDispatchedDirty.current !== isDirty) {
+            lastDispatchedDirty.current = isDirty;
+            onDirtyChange?.(isDirty);
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty } }));
+            }
         }
-    }, [isDirty]);
+    }, [isDirty, onDirtyChange]);
 
     // Save job profile
     const handleSubmit = async (e: React.FormEvent) => {
@@ -436,11 +443,18 @@ export function JobProfileTab({ userId, initialData }: JobProfileTabProps) {
                 certifications,
             });
             setInitialSnapshot(JSON.stringify({ primaryRole, secondaryRoles, certifications }));
+            lastDispatchedDirty.current = false;
+            onDirtyChange?.(false);
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty: false } }));
+                window.dispatchEvent(new CustomEvent("employeeProfileDirtyStatus", { detail: { isDirty: false } }));
+            }
             toast({
                 title: "Job Profile Updated",
                 description: "Your roles, specialties, and credentials have been saved.",
                 variant: "success" as any,
             });
+            onSaveSuccess?.();
         } catch (error: any) {
             toast({
                 title: "Error saving profile",

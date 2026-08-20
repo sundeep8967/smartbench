@@ -221,6 +221,8 @@ export default function EmployeeProfileUnifiedPage() {
                 <div className="space-y-6">
                     <JobProfileTab
                         userId={userId}
+                        onDirtyChange={setIsTabDirty}
+                        onSaveSuccess={() => mutate(`/api/employees/${userId}`)}
                         initialData={{
                             trade: employee.trade || "",
                             certifications: employee.certifications || [],
@@ -234,6 +236,7 @@ export default function EmployeeProfileUnifiedPage() {
                 <div className="space-y-6">
                     <MarketplacePreferencesTab
                         targetUserId={userId}
+                        onDirtyChange={setIsTabDirty}
                         initialData={{
                             travel_radius_miles: employee.max_travel_distance_miles ?? employee.travel_radius_miles,
                             earliest_start_time: employee.earliest_start_time,

@@ -654,11 +654,6 @@ export default function EmployeesPage() {
                                                 />
                                             )}
 
-                                            {employee.deployment_status === "Hired" && (
-                                                <Button variant="outline" size="sm" disabled className="flex-1 font-semibold h-9 rounded-lg text-xs opacity-60">
-                                                    On Job
-                                                </Button>
-                                            )}
                                         </>
                                     )}
                                 </div>
