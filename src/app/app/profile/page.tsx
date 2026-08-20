@@ -113,13 +113,6 @@ export default function ProfilePage() {
         userData?.hasPrimaryRole
     );
 
-    const missingFields: string[] = [];
-    if (!userData?.full_name?.trim()) missingFields.push("Full Name *");
-    if (!userData?.phone?.trim()) missingFields.push("Phone Number *");
-    if (!workerProfile?.home_zip_code?.trim() && !workerProfile?.home_city?.trim()) missingFields.push("Home Address / City & State *");
-    if (!hasEnglishProficiency) missingFields.push("English Proficiency *");
-    if (!userData?.hasPrimaryRole) missingFields.push("Primary Trade & Role (My Job) *");
-
     const activeFormId = 
         (activeTab === "General" || activeTab === "My Profile") ? "profile-general-form" :
         activeTab === "My Job" ? "profile-job-form" :
@@ -200,9 +193,9 @@ export default function ProfilePage() {
                                     <p className="text-xs text-red-700 whitespace-pre-wrap">{rejectionNote.replace("Your company administrator has reviewed your profile and requires some changes before approval.\n\nNote from your administrator: ", "")}</p>
                                 </div>
                             )}
-                            {!isProfileComplete && missingFields.length > 0 && (
-                                <p className="text-[11px] text-amber-700 font-medium">
-                                    ⚠️ Required to submit: <span className="font-semibold">{missingFields.join(", ")}</span>
+                            {!isProfileComplete && (
+                                <p className="text-[11px] text-amber-700 font-medium mt-2">
+                                    ⚠️ Make sure to complete all fields marked with a red asterisk in the tabs below before resubmitting.
                                 </p>
                             )}
                         </div>
@@ -235,11 +228,8 @@ export default function ProfilePage() {
                             <div className="space-y-1">
                                 <div className="flex items-center gap-2">
                                     <span className="h-2.5 w-2.5 rounded-full bg-amber-500 animate-pulse"></span>
-                                    <h2 className="text-sm font-bold text-gray-900">Profile Submitted: Pending Review</h2>
+                                    <h2 className="text-sm font-bold text-gray-900">Profile Submitted</h2>
                                 </div>
-                                <p className="text-xs text-text-secondary">
-                                    Your company administrator has been notified.
-                                </p>
                             </div>
                             <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 shrink-0">
                                 Pending Approval
@@ -267,34 +257,22 @@ export default function ProfilePage() {
                     ) : (
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                             <div className="space-y-1.5">
-                                <div className="flex items-center gap-2">
-                                    <h2 className="text-sm font-bold text-gray-900">Complete Your Worker Onboarding</h2>
-                                    {isProfileComplete ? (
-                                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                            Ready to Submit
-                                        </span>
-                                    ) : (
-                                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
-                                            Incomplete
-                                        </span>
-                                    )}
-                                </div>
-                                <p className="text-xs text-text-secondary">
-                                    Review your general information, trade skills, and work preferences below. When you're ready, submit your profile for manager approval.
-                                </p>
-                                {!isProfileComplete && missingFields.length > 0 ? (
-                                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                                        <span className="text-[11px] font-medium text-amber-800">Missing required:</span>
-                                        {missingFields.map((field) => (
-                                            <span key={field} className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-amber-100/80 text-amber-900 border border-amber-200">
-                                                {field}
-                                            </span>
-                                        ))}
+                                {isProfileComplete ? (
+                                    <div className="flex items-center gap-2">
+                                        <h2 className="text-sm font-bold text-gray-900">Your Profile is Complete. Please Submit for Approval.</h2>
                                     </div>
                                 ) : (
-                                    <p className="text-[11px] text-emerald-700 font-medium pt-0.5">
-                                        ✓ All required information completed. Click submit to send to your manager for approval.
-                                    </p>
+                                    <>
+                                        <div className="flex items-center gap-2">
+                                            <h2 className="text-sm font-bold text-gray-900">Complete Your Onboarding</h2>
+                                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                                                Incomplete
+                                            </span>
+                                        </div>
+                                        <p className="text-xs text-text-secondary">
+                                            Make sure to complete all fields marked with a red asterisk in the tabs below.
+                                        </p>
+                                    </>
                                 )}
                             </div>
                             <Button
