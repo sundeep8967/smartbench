@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Loader2, UserCircle, Briefcase, Navigation, Bell, X, Save } from "lucide-react";
+import { Loader2, UserCircle, Briefcase, Navigation, Bell, X, Save, BadgeCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GeneralProfileTab } from "@/components/profile/general-profile-tab";
 import { JobProfileTab } from "@/components/profile/job-profile-tab";
@@ -220,8 +220,8 @@ export default function ProfilePage() {
                 </div>
             )}
 
-            {/* Worker Onboarding Status & Submission Banner — hidden for pure admins/managers */}
-            {!userData?.isManagerOrAdmin && userData?.user_state !== "Profile_Rejected" && !(approvalBannerDismissed && (userData?.user_state === "Profile_Complete" || userData?.user_state === "Listed")) && (
+            {/* Worker Onboarding Status & Submission Banner */}
+            {userData?.user_state !== "Profile_Rejected" && !(approvalBannerDismissed && (userData?.user_state === "Profile_Complete" || userData?.user_state === "Listed")) && (
                 <div className="rounded-xl border p-4 bg-white shadow-xs">
                     {userData?.user_state === "Pending_Review" ? (
                         <div className="flex items-start justify-between gap-4">
@@ -259,7 +259,11 @@ export default function ProfilePage() {
                             <div className="space-y-1.5">
                                 {isProfileComplete ? (
                                     <div className="flex items-center gap-2">
-                                        <h2 className="text-sm font-bold text-gray-900">Your Profile is Complete. Please Submit for Approval.</h2>
+                                        <h2 className="text-sm font-bold text-gray-900">
+                                            {userData?.isManagerOrAdmin 
+                                                ? "Your Profile is Complete." 
+                                                : "Your Profile is Complete. Please Submit for Approval."}
+                                        </h2>
                                     </div>
                                 ) : (
                                     <>
@@ -275,23 +279,43 @@ export default function ProfilePage() {
                                     </>
                                 )}
                             </div>
-                            <Button
-                                size="sm"
-                                onClick={handleSubmitOnboarding}
-                                disabled={submittingOnboarding || !isProfileComplete}
-                                className={`font-bold shadow-xs shrink-0 ${
-                                    isProfileComplete 
-                                        ? "bg-primary text-white hover:bg-primary/90 cursor-pointer" 
-                                        : "bg-gray-200 text-gray-400 cursor-not-allowed hover:bg-gray-200"
-                                }`}
-                            >
-                                {submittingOnboarding ? (
-                                    <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
-                                ) : (
-                                    <Save className="h-4 w-4 mr-1.5" />
-                                )}
-                                Submit for Approval
-                            </Button>
+                            {userData?.isManagerOrAdmin ? (
+                                <Button
+                                    size="sm"
+                                    onClick={handleSubmitOnboarding}
+                                    disabled={submittingOnboarding || !isProfileComplete}
+                                    className={`font-bold shadow-xs shrink-0 ${
+                                        isProfileComplete 
+                                            ? "bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer" 
+                                            : "bg-gray-200 text-gray-400 cursor-not-allowed hover:bg-gray-200"
+                                    }`}
+                                >
+                                    {submittingOnboarding ? (
+                                        <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
+                                    ) : (
+                                        <BadgeCheck className="h-4 w-4 mr-1.5" />
+                                    )}
+                                    Approve
+                                </Button>
+                            ) : (
+                                <Button
+                                    size="sm"
+                                    onClick={handleSubmitOnboarding}
+                                    disabled={submittingOnboarding || !isProfileComplete}
+                                    className={`font-bold shadow-xs shrink-0 ${
+                                        isProfileComplete 
+                                            ? "bg-primary text-white hover:bg-primary/90 cursor-pointer" 
+                                            : "bg-gray-200 text-gray-400 cursor-not-allowed hover:bg-gray-200"
+                                    }`}
+                                >
+                                    {submittingOnboarding ? (
+                                        <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
+                                    ) : (
+                                        <Save className="h-4 w-4 mr-1.5" />
+                                    )}
+                                    Submit for Approval
+                                </Button>
+                            )}
                         </div>
                     )}
                 </div>

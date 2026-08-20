@@ -664,10 +664,16 @@ export async function submitWorkerOnboardingAction() {
         return { error: `Cannot submit for approval. Missing required fields: ${missing.join(", ")}` };
     }
 
-    // 1. Update user_state to 'Pending_Review'
+    // 1. Fetch company_id and admin users of this worker's company
+    const member = await getTenantContext(supabase, user.id);
+    const isAdmin = member?.roles?.some((r: string) => ['admin', 'superadmin', 'manager', 'supervisor'].includes(r.toLowerCase())) || false;
+
+    const nextState = isAdmin ? 'Profile_Complete' : 'Pending_Review';
+
+    // 2. Update user_state
     const { error: userError } = await (adminSupabase.from('users') as any)
         .update({
-            user_state: 'Pending_Review',
+            user_state: nextState,
             updated_at: new Date().toISOString()
         })
         .eq('id', user.id);
@@ -676,14 +682,17 @@ export async function submitWorkerOnboardingAction() {
         // Fallback to standard client
         await (supabase.from('users') as any)
             .update({
-                user_state: 'Pending_Review',
+                user_state: nextState,
                 updated_at: new Date().toISOString()
             })
             .eq('id', user.id);
     }
 
-    // 2. Fetch company_id and admin users of this worker's company
-    const member = await getTenantContext(supabase, user.id);
+    if (isAdmin) {
+        revalidatePath("/app/profile");
+        revalidatePath("/app/employees");
+        return { success: true };
+    }
 
     if (member?.company_id) {
         const { data: userRecord } = await adminSupabase.from('users').select('full_name, email').eq('id', user.id).maybeSingle();
