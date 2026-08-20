@@ -112,7 +112,9 @@ function RoleEditorCard({
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                         <Briefcase className="h-5 w-5 text-primary" />
-                        <CardTitle className="text-base font-bold text-gray-900">{title}</CardTitle>
+                        <CardTitle className="text-base font-bold text-gray-900">
+                            {title} {isRequired && <span className="text-red-500">*</span>}
+                        </CardTitle>
                         {tooltipText && <InfoTooltip text={tooltipText} />}
                     </div>
                     {showDelete && onDelete && (
