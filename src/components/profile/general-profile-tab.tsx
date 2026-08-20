@@ -458,7 +458,7 @@ export function GeneralProfileTab({ initialData, targetUserId, onDirtyChange, on
                         <div className="space-y-1.5">
                             <div className="flex items-center justify-between">
                                 <Label htmlFor="phone" className="text-xs font-bold text-gray-700">
-                                    Phone Number
+                                    Phone Number <span className="text-red-500">*</span>
                                 </Label>
                                 <span className="text-[11px] text-text-tertiary">10 digits (US)</span>
                             </div>
@@ -513,7 +513,7 @@ export function GeneralProfileTab({ initialData, targetUserId, onDirtyChange, on
                 </CardHeader>
                 <CardContent className="space-y-4">
                     <div className="space-y-1.5">
-                        <Label className="text-xs font-bold text-gray-700">Search Address</Label>
+                        <Label className="text-xs font-bold text-gray-700">Search Address <span className="text-red-500">*</span></Label>
                         <AddressInput
                             value={addressQuery}
                             onChange={handleAddressChange}
@@ -523,7 +523,7 @@ export function GeneralProfileTab({ initialData, targetUserId, onDirtyChange, on
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div className="space-y-1.5">
-                            <Label htmlFor="city" className="text-xs font-bold text-gray-700">City</Label>
+                            <Label htmlFor="city" className="text-xs font-bold text-gray-700">City <span className="text-red-500">*</span></Label>
                             <Input
                                 id="city"
                                 value={city}
@@ -532,7 +532,7 @@ export function GeneralProfileTab({ initialData, targetUserId, onDirtyChange, on
                             />
                         </div>
                         <div className="space-y-1.5">
-                            <Label htmlFor="state" className="text-xs font-bold text-gray-700">State</Label>
+                            <Label htmlFor="state" className="text-xs font-bold text-gray-700">State <span className="text-red-500">*</span></Label>
                             <Input
                                 id="state"
                                 value={state}

@@ -90,6 +90,7 @@ function RoleEditorCard({
     onChange,
     onDelete,
     showDelete,
+    isRequired,
 }: {
     title: string;
     tooltipText?: string;
@@ -100,6 +101,7 @@ function RoleEditorCard({
     onChange: (updated: WorkerRoleState) => void;
     onDelete?: () => void;
     showDelete?: boolean;
+    isRequired?: boolean;
 }) {
     const availableRoles = rolesForTrade(role.trade_id);
     const availableSpecialties = specialtiesForRole(role.trade_id, role.role_id);
@@ -131,7 +133,7 @@ function RoleEditorCard({
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-start">
                     {/* Trade Selector */}
                     <div className="sm:col-span-4 space-y-1.5">
-                        <Label className="text-xs font-bold text-gray-700">Trade</Label>
+                        <Label className="text-xs font-bold text-gray-700">Trade {isRequired && <span className="text-red-500">*</span>}</Label>
                         <Select
                             value={role.trade_id || ""}
                             onValueChange={(val) => onChange({ ...role, trade_id: val, role_id: "", specialty_ids: [] })}
@@ -149,7 +151,7 @@ function RoleEditorCard({
 
                     {/* Role Selector */}
                     <div className="sm:col-span-4 space-y-1.5">
-                        <Label className="text-xs font-bold text-gray-700">Role</Label>
+                        <Label className="text-xs font-bold text-gray-700">Role {isRequired && <span className="text-red-500">*</span>}</Label>
                         <Select
                             value={role.role_id || ""}
                             disabled={!role.trade_id}
@@ -471,6 +473,7 @@ export function JobProfileTab({ userId, initialData }: JobProfileTabProps) {
                 rolesForTrade={rolesForTrade}
                 specialtiesForRole={specialtiesForRole}
                 onChange={setPrimaryRole}
+                isRequired={true}
             />
 
             {/* Secondary Roles Section */}
