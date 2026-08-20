@@ -88,12 +88,12 @@ export const AdminRateControlsCard = forwardRef<AdminRateControlsRef, AdminRateC
 
     const isDirty = Boolean(
         selectedRole.toLowerCase() !== canonicalInitialRole ||
-        basePay !== (initialBasePay ? String(initialBasePay) : "") ||
-        laborBurden !== (initialLaborBurden ? String(initialLaborBurden) : "") ||
-        markup !== (initialMarkup ? String(initialMarkup) : "") ||
-        lendingRate !== (initialHourlyRate ? String(initialHourlyRate) : "") ||
+        (parseFloat(basePay || "0") !== parseFloat(String(initialBasePay || 0))) ||
+        (parseFloat(laborBurden || "0") !== parseFloat(String(initialLaborBurden || 0))) ||
+        (parseFloat(markup || "0") !== parseFloat(String(initialMarkup || 0))) ||
+        (parseFloat(lendingRate || "0") !== parseFloat(String(initialHourlyRate || 0))) ||
         longTermEligible !== initialLongTermEligible ||
-        minShiftLength !== (initialMinShiftLength || "8")
+        (parseFloat(minShiftLength || "8") !== parseFloat(initialMinShiftLength || "8"))
     );
 
     const prevDirty = useRef<boolean | null>(null);
