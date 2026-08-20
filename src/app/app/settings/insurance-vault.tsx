@@ -39,7 +39,7 @@ function getPolicyStatus(expirationDate: string): { label: string; badgeColor: s
     const expiry = new Date(expirationDate);
     const daysLeft = Math.ceil((expiry.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
 
-    if (daysLeft < 0) return { label: "Expired", badgeColor: "bg-red-50 text-red-700 border-red-200", isExpired: true };
+    if (daysLeft <= 0) return { label: "Expired", badgeColor: "bg-red-50 text-red-700 border-red-200", isExpired: true };
     if (daysLeft <= 7) return { label: `Expires in ${daysLeft}d`, badgeColor: "bg-red-50 text-red-700 border-red-200", isExpired: false };
     if (daysLeft <= 30) return { label: `Expires in ${daysLeft}d`, badgeColor: "bg-amber-50 text-amber-700 border-amber-200", isExpired: false };
     return { label: "Active & Verified", badgeColor: "bg-emerald-50 text-emerald-700 border-emerald-200", isExpired: false };
@@ -60,17 +60,43 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
     const [isWcExempt, setIsWcExempt] = useState(false);
     const [isDragging, setIsDragging] = useState(false);
 
+    const [resolvedCompanyId, setResolvedCompanyId] = useState<string | undefined>(companyId);
+
     useEffect(() => {
+        if (companyId) {
+            setResolvedCompanyId(companyId);
+        }
         loadPolicies();
     }, [companyId]);
 
     const loadPolicies = async () => {
-        if (!companyId) { setLoading(false); return; }
+        let activeCompanyId = companyId || resolvedCompanyId;
         const supabase = createClient();
+
+        if (!activeCompanyId) {
+            const { data: { user } } = await supabase.auth.getUser();
+            if (user) {
+                const { data: member } = await supabase
+                    .from('company_members')
+                    .select('company_id')
+                    .eq('user_id', user.id)
+                    .eq('status', 'Active')
+                    .order('is_primary_company', { ascending: false })
+                    .limit(1)
+                    .maybeSingle();
+                if (member?.company_id) {
+                    activeCompanyId = member.company_id;
+                    setResolvedCompanyId(activeCompanyId);
+                }
+            }
+        }
+
+        if (!activeCompanyId) { setLoading(false); return; }
+
         const { data } = await supabase
             .from('insurance_policies')
             .select('*')
-            .eq('company_id', companyId)
+            .eq('company_id', activeCompanyId)
             .eq('is_active', true)
             .order('uploaded_at', { ascending: false });
         setPolicies(data || []);
@@ -118,7 +144,8 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
 
     const handleUpload = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!companyId) return;
+        const targetCompanyId = companyId || resolvedCompanyId;
+        if (!targetCompanyId) return;
 
         if (selectedType === "Workers_Compensation" && isWcExempt) {
             if (!selfCertified) {
@@ -532,7 +559,7 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                             <Button
                                 type="submit"
                                 size="sm"
-                                disabled={saving || !selfCertified || (!isWcExempt && (!expirationDate || !selectedFile)) || !companyId}
+                                disabled={saving || !selfCertified || (!isWcExempt && (!expirationDate || !selectedFile)) || !(companyId || resolvedCompanyId)}
                                 className="cursor-pointer text-xs"
                             >
                                 {saving ? <Loader2 size={13} className="animate-spin mr-1.5" /> : <Upload size={13} className="mr-1.5" />}

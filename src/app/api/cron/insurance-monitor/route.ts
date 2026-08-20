@@ -116,6 +116,7 @@ export async function GET(request: Request) {
         }
 
         // --- WARNINGS (14 DAYS and 7 DAYS) ---
+        // notifyWarning: sends warning notifications with idempotency guard (dedup per policy per 2 days)
         const notifyWarning = async (policies: any[], days: number) => {
             if (!policies || policies.length === 0) return;
             const companyIds = [...new Set(policies.map((p: any) => p.company_id))];
@@ -128,14 +129,32 @@ export async function GET(request: Request) {
 
             if (!adminMembers || adminMembers.length === 0) return;
 
+            // Dedupe window: 2 days back to survive a single cron skip
+            const dedupeWindow = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString();
+
             for (const policy of policies) {
                 const policyLabel = policy.insurance_type === 'General_Liability'
                     ? 'General Liability'
                     : "Workers' Compensation";
                 const policyExpiry = policy.expiration_date;
                 const companyAdmins = adminMembers.filter((m: any) => m.company_id === policy.company_id);
+
                 for (const admin of companyAdmins) {
                     const adminUser = (admin as any).users;
+
+                    // EC-4: Idempotency guard — skip if we already notified this admin about
+                    // this policy in the last 2 days (prevents duplicate alerts on cron retries)
+                    const { data: existing } = await supabaseAdmin
+                        .from('notifications')
+                        .select('id')
+                        .eq('reference_id', policy.id)
+                        .eq('user_id', admin.user_id)
+                        .eq('type', 'WARNING')
+                        .gte('created_at', dedupeWindow)
+                        .maybeSingle();
+
+                    if (existing) continue; // Already notified within dedup window
+
                     // In-app notification
                     await supabaseAdmin.from('notifications').insert({
                         user_id: admin.user_id,
@@ -161,23 +180,36 @@ export async function GET(request: Request) {
             console.log(`[Insurance Cron] Sent ${days}-day expiry warnings for ${policies.length} policies.`);
         };
 
-        const target14Days = new Date(today);
-        target14Days.setDate(target14Days.getDate() + 14);
+        // EC-3: Filter is_self_certified_by_lender=false to skip WC exempt policies (expiry=2099)
+        // EC-4: Use a 2-day look-back range (today+N-1 to today+N) so a single missed cron day
+        //       still catches the policy on the next run. Idempotency in notifyWarning prevents duplicates.
+        const target14Max = new Date(today);
+        target14Max.setDate(target14Max.getDate() + 14);
+        const target14Min = new Date(today);
+        target14Min.setDate(target14Min.getDate() + 13); // 1-day window back
+
         const { data: warning14Policies } = await supabaseAdmin
             .from('insurance_policies')
             .select('id, company_id, insurance_type, expiration_date')
             .eq('is_active', true)
-            .eq('expiration_date', target14Days.toISOString().split('T')[0]);
+            .eq('is_self_certified_by_lender', false)               // EC-3: skip exempt
+            .gte('expiration_date', target14Min.toISOString().split('T')[0])  // EC-4: range window
+            .lte('expiration_date', target14Max.toISOString().split('T')[0]);
 
         if (warning14Policies?.length) await notifyWarning(warning14Policies, 14);
 
-        const target7Days = new Date(today);
-        target7Days.setDate(target7Days.getDate() + 7);
+        const target7Max = new Date(today);
+        target7Max.setDate(target7Max.getDate() + 7);
+        const target7Min = new Date(today);
+        target7Min.setDate(target7Min.getDate() + 6); // 1-day window back
+
         const { data: warning7Policies } = await supabaseAdmin
             .from('insurance_policies')
             .select('id, company_id, insurance_type, expiration_date')
             .eq('is_active', true)
-            .eq('expiration_date', target7Days.toISOString().split('T')[0]);
+            .eq('is_self_certified_by_lender', false)               // EC-3: skip exempt
+            .gte('expiration_date', target7Min.toISOString().split('T')[0])   // EC-4: range window
+            .lte('expiration_date', target7Max.toISOString().split('T')[0]);
 
         if (warning7Policies?.length) await notifyWarning(warning7Policies, 7);
 
