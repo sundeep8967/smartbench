@@ -209,6 +209,7 @@ export default function EmployeeProfileUnifiedPage() {
                             initialMarkup={employee.markup_rate}
                             initialHourlyRate={employee.hourly_rate}
                             initialLongTermEligible={employee.long_term_eligible}
+                            initialMinShiftLength={employee.minimum_shift_length_hours?.toString()}
                             onDirtyChange={setIsAdminControlsDirty}
                         />
                     </GeneralProfileTab>

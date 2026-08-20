@@ -22,6 +22,7 @@ interface AdminRateControlsCardProps {
     initialMarkup?: number | null;
     initialHourlyRate?: number | null;
     initialLongTermEligible?: boolean;
+    initialMinShiftLength?: string;
     onDirtyChange?: (isDirty: boolean) => void;
 }
 
@@ -34,6 +35,7 @@ export const AdminRateControlsCard = forwardRef<AdminRateControlsRef, AdminRateC
         initialMarkup,
         initialHourlyRate,
         initialLongTermEligible = false,
+        initialMinShiftLength,
         onDirtyChange,
     },
     ref
@@ -45,6 +47,7 @@ export const AdminRateControlsCard = forwardRef<AdminRateControlsRef, AdminRateC
     const [markup, setMarkup] = useState(initialMarkup ? String(initialMarkup) : "");
     const [lendingRate, setLendingRate] = useState(initialHourlyRate ? String(initialHourlyRate) : "");
     const [longTermEligible, setLongTermEligible] = useState(initialLongTermEligible);
+    const [minShiftLength, setMinShiftLength] = useState(initialMinShiftLength || "8");
     const [saving, setSaving] = useState(false);
 
     // Keep state in sync if initial props change
@@ -55,7 +58,8 @@ export const AdminRateControlsCard = forwardRef<AdminRateControlsRef, AdminRateC
         setMarkup(initialMarkup ? String(initialMarkup) : "");
         setLendingRate(initialHourlyRate ? String(initialHourlyRate) : "");
         setLongTermEligible(initialLongTermEligible);
-    }, [canonicalInitialRole, initialBasePay, initialLaborBurden, initialMarkup, initialHourlyRate, initialLongTermEligible]);
+        setMinShiftLength(initialMinShiftLength || "8");
+    }, [canonicalInitialRole, initialBasePay, initialLaborBurden, initialMarkup, initialHourlyRate, initialLongTermEligible, initialMinShiftLength]);
 
     // Recalculate lending rate automatically when base, burden, or markup change
     const handleBaseChange = (val: string) => {
@@ -88,7 +92,8 @@ export const AdminRateControlsCard = forwardRef<AdminRateControlsRef, AdminRateC
         laborBurden !== (initialLaborBurden ? String(initialLaborBurden) : "") ||
         markup !== (initialMarkup ? String(initialMarkup) : "") ||
         lendingRate !== (initialHourlyRate ? String(initialHourlyRate) : "") ||
-        longTermEligible !== initialLongTermEligible
+        longTermEligible !== initialLongTermEligible ||
+        minShiftLength !== (initialMinShiftLength || "8")
     );
 
     const prevDirty = useRef<boolean | null>(null);
@@ -114,6 +119,7 @@ export const AdminRateControlsCard = forwardRef<AdminRateControlsRef, AdminRateC
                     labor_burden_rate: laborBurden ? parseFloat(laborBurden) : undefined,
                     markup_rate: markup ? parseFloat(markup) : undefined,
                     long_term_eligible: longTermEligible,
+                    minimum_shift_length_hours: parseInt(minShiftLength),
                 }),
             });
 
@@ -149,7 +155,7 @@ export const AdminRateControlsCard = forwardRef<AdminRateControlsRef, AdminRateC
                 </CardDescription>
             </CardHeader>
             <CardContent className="space-y-5">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div className="space-y-1.5">
                         <Label htmlFor="employee-role" className="text-xs font-semibold text-gray-700">
                             Company Dashboard Role
@@ -159,14 +165,35 @@ export const AdminRateControlsCard = forwardRef<AdminRateControlsRef, AdminRateC
                                 <SelectValue placeholder="Select a role" />
                             </SelectTrigger>
                             <SelectContent>
-                                <SelectItem value="worker">Field Worker — Personal dashboard &amp; time clock</SelectItem>
-                                <SelectItem value="supervisor">Field Supervisor — Shift check-ins &amp; verify hours</SelectItem>
-                                <SelectItem value="manager">Office Manager — Manage employees &amp; bookings</SelectItem>
+                                <SelectItem value="worker">Field Worker — Personal dashboard</SelectItem>
+                                <SelectItem value="supervisor">Field Supervisor — Shift check-ins</SelectItem>
+                                <SelectItem value="manager">Office Manager — Manage employees</SelectItem>
                                 <SelectItem value="admin">Admin — Full company administration</SelectItem>
                                 <SelectItem value="member">Member — Read-only viewer</SelectItem>
                             </SelectContent>
                         </Select>
-                        <p className="text-[11px] text-text-tertiary">Defines their dashboard permissions and access level.</p>
+                        <p className="text-[11px] text-text-tertiary">Defines dashboard permissions.</p>
+                    </div>
+
+                    <div className="space-y-1.5">
+                        <Label htmlFor="shift_length" className="text-xs font-semibold text-gray-700">
+                            Minimum Shift Length (Hours)
+                        </Label>
+                        <Select value={minShiftLength} onValueChange={setMinShiftLength}>
+                            <SelectTrigger id="shift_length" className="h-9 text-sm bg-white cursor-pointer">
+                                <SelectValue placeholder="Select hours" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="2">2 Hours</SelectItem>
+                                <SelectItem value="3">3 Hours</SelectItem>
+                                <SelectItem value="4">4 Hours</SelectItem>
+                                <SelectItem value="5">5 Hours</SelectItem>
+                                <SelectItem value="6">6 Hours</SelectItem>
+                                <SelectItem value="7">7 Hours</SelectItem>
+                                <SelectItem value="8">8 Hours</SelectItem>
+                            </SelectContent>
+                        </Select>
+                        <p className="text-[11px] text-text-tertiary">Minimum daily shift required.</p>
                     </div>
 
                     <div className="space-y-1.5">
@@ -174,10 +201,10 @@ export const AdminRateControlsCard = forwardRef<AdminRateControlsRef, AdminRateC
                             Long-Term Booking
                         </Label>
                         <div className="h-9 px-3 bg-white rounded-md border border-input flex items-center justify-between">
-                            <span className="text-xs font-medium text-gray-700">Eligible for weekly / monthly</span>
+                            <span className="text-xs font-medium text-gray-700">Eligible for weekly</span>
                             <Switch id="long-term-booking" checked={longTermEligible} onCheckedChange={setLongTermEligible} />
                         </div>
-                        <p className="text-[11px] text-text-tertiary">Allow borrowers to book on weekly or monthly basis.</p>
+                        <p className="text-[11px] text-text-tertiary">Allow weekly/monthly basis.</p>
                     </div>
                 </div>
 
