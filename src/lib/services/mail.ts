@@ -386,3 +386,92 @@ export async function sendBulkVerifyTimesheetEmail(entries: any[], hoursAfterShi
     })
   );
 }
+
+// ─── Insurance Notification Emails ───────────────────────────────────────────
+
+export async function sendInsuranceExpiredEmail(params: {
+  adminEmail: string;
+  adminName: string;
+  policyLabel: string;
+  expirationDate: string;
+}) {
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://smartbench.app';
+  try {
+    await sendEmail({
+      to: params.adminEmail,
+      subject: `ACTION REQUIRED: ${params.policyLabel} Insurance Has Expired`,
+      html: `
+        <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+          <div style="background:#b91c1c;padding:28px;border-radius:12px 12px 0 0;">
+            <h1 style="color:white;margin:0;">Insurance Policy Expired</h1>
+            <p style="color:rgba(255,255,255,0.85);margin:6px 0 0;font-size:14px;">Immediate action required to restore bookings</p>
+          </div>
+          <div style="padding:28px;border:1px solid #e2e8f0;border-top:0;border-radius:0 0 12px 12px;">
+            <p>Hi <strong>${params.adminName}</strong>,</p>
+            <p>Your <strong>${params.policyLabel}</strong> insurance policy expired on <strong>${params.expirationDate}</strong>.</p>
+            <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:16px;margin:20px 0;">
+              <p style="margin:0;color:#991b1b;font-weight:bold;">Active bookings have been suspended until you renew your policy.</p>
+            </div>
+            <p>Please log in and upload your renewed certificate as soon as possible to restore your bookings.</p>
+            <a href="${siteUrl}/app/settings?tab=Insurance" style="background:#b91c1c;color:white;padding:12px 28px;text-decoration:none;border-radius:6px;font-weight:bold;display:inline-block;margin-top:8px;">
+              Renew Insurance Now
+            </a>
+            <hr style="border:1px solid #e2e8f0;margin:28px 0;" />
+            <p style="color:#94a3b8;font-size:12px;margin:0;">
+              You are receiving this because you are an administrator on SmartBench.<br>
+              <a href="${siteUrl}" style="color:#2563eb;">SmartBench</a>
+            </p>
+          </div>
+        </div>
+      `,
+    });
+  } catch (err: any) {
+    console.error('[Mail] Insurance expired email error:', err?.message);
+  }
+}
+
+export async function sendInsuranceWarningEmail(params: {
+  adminEmail: string;
+  adminName: string;
+  policyLabel: string;
+  expirationDate: string;
+  daysLeft: number;
+}) {
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://smartbench.app';
+  const isUrgent = params.daysLeft <= 7;
+  try {
+    await sendEmail({
+      to: params.adminEmail,
+      subject: `${isUrgent ? 'URGENT: ' : ''}${params.policyLabel} Insurance Expires in ${params.daysLeft} Days`,
+      html: `
+        <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+          <div style="background:${isUrgent ? '#d97706' : '#1e3a5f'};padding:28px;border-radius:12px 12px 0 0;">
+            <h1 style="color:white;margin:0;">Insurance Expiring Soon</h1>
+            <p style="color:rgba(255,255,255,0.85);margin:6px 0 0;font-size:14px;">${params.daysLeft} day${params.daysLeft !== 1 ? 's' : ''} remaining</p>
+          </div>
+          <div style="padding:28px;border:1px solid #e2e8f0;border-top:0;border-radius:0 0 12px 12px;">
+            <p>Hi <strong>${params.adminName}</strong>,</p>
+            <p>Your <strong>${params.policyLabel}</strong> policy expires on <strong>${params.expirationDate}</strong>, in <strong>${params.daysLeft} day${params.daysLeft !== 1 ? 's' : ''}</strong>.</p>
+            <div style="background:${isUrgent ? '#fffbeb' : '#eff6ff'};border:1px solid ${isUrgent ? '#fcd34d' : '#bfdbfe'};border-radius:8px;padding:16px;margin:20px 0;">
+              <p style="margin:0;color:${isUrgent ? '#92400e' : '#1e40af'};">
+                ${isUrgent
+                  ? 'If not renewed, your active bookings will be automatically suspended on the expiry date.'
+                  : 'Please renew your policy before the expiry date to avoid booking disruptions.'}
+              </p>
+            </div>
+            <a href="${siteUrl}/app/settings?tab=Insurance" style="background:${isUrgent ? '#d97706' : '#1e3a5f'};color:white;padding:12px 28px;text-decoration:none;border-radius:6px;font-weight:bold;display:inline-block;margin-top:8px;">
+              Renew Insurance
+            </a>
+            <hr style="border:1px solid #e2e8f0;margin:28px 0;" />
+            <p style="color:#94a3b8;font-size:12px;margin:0;">
+              You are receiving this because you are an administrator on SmartBench.<br>
+              <a href="${siteUrl}" style="color:#2563eb;">SmartBench</a>
+            </p>
+          </div>
+        </div>
+      `,
+    });
+  } catch (err: any) {
+    console.error('[Mail] Insurance warning email error:', err?.message);
+  }
+}
