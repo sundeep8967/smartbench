@@ -70,18 +70,38 @@ export function GeneralProfileTab({ initialData, targetUserId, children }: Gener
     const [initialAvatar, setInitialAvatar] = useState(initialData.avatar_url || "");
 
     useEffect(() => {
-        // Always sync avatar from fresh initialData (e.g. after page refetch on visibilitychange).
-        // Do NOT skip when falsy — that would leave the local state stale after navigating away.
         const freshUrl = initialData.avatar_url || "";
         setAvatarUrl(freshUrl);
         setInitialAvatar(freshUrl);
     }, [initialData.avatar_url]);
 
     useEffect(() => {
+        if (initialData.full_name) {
+            setFullName(initialData.full_name);
+        }
+    }, [initialData.full_name]);
+
+    useEffect(() => {
         if (initialData.phone) {
             setPhone(formatPhoneNumber(initialData.phone));
         }
     }, [initialData.phone]);
+
+    useEffect(() => {
+        if (initialData.home_city) setCity(initialData.home_city);
+        if (initialData.home_state) setState(initialData.home_state);
+        if (initialData.home_zip_code) setZipCode(initialData.home_zip_code);
+        if (initialData.lat !== undefined) setLat(initialData.lat ?? undefined);
+        if (initialData.lng !== undefined) setLng(initialData.lng ?? undefined);
+    }, [initialData.home_city, initialData.home_state, initialData.home_zip_code, initialData.lat, initialData.lng]);
+
+    useEffect(() => {
+        if (initialData.languages) {
+            const savedEnglish = initialData.languages.find(l => l.name === "English");
+            setEnglishProficiency(savedEnglish?.proficiency || "");
+            setAdditionalLanguages(initialData.languages.filter(l => l.name !== "English"));
+        }
+    }, [initialData.languages]);
 
     const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const formatted = formatPhoneNumber(e.target.value);

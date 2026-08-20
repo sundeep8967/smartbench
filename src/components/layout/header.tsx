@@ -118,6 +118,13 @@ export function Header() {
     };
   }, []);
 
+  useEffect(() => {
+    setIsEmployeeProfileDirty(false);
+    setIsProfileDirty(false);
+    setIsEmployeeProfileSaving(false);
+    setIsProfileSaving(false);
+  }, [pathname]);
+
   return (
     <header className="min-h-[4rem] py-2 bg-white border-b border-card-border flex items-center justify-between px-dynamic sticky top-0 z-40">
       {/* Left: hamburger + breadcrumbs */}
