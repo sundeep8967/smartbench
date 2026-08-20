@@ -151,9 +151,30 @@ export default function EmployeeProfileUnifiedPage() {
         (activeTab === "Marketplace Preferences") ? "profile-preferences-form" :
         "";
 
+    const initialRole = (employee?.roles || []).find((r: string) => ['admin', 'manager', 'supervisor', 'worker'].includes(r.toLowerCase())) || 'worker';
+    const isAdminControlsDirty = Boolean(
+        employee && (
+            selectedRole !== initialRole ||
+            basePay !== (employee.base_pay_rate ? String(employee.base_pay_rate) : "") ||
+            laborBurden !== (employee.labor_burden_rate ? String(employee.labor_burden_rate) : "") ||
+            markup !== (employee.markup_rate ? String(employee.markup_rate) : "") ||
+            lendingRate !== (employee.hourly_rate ? String(employee.hourly_rate) : "") ||
+            longTermEligible !== (employee.long_term_eligible || false)
+        )
+    );
+
+    useEffect(() => {
+        if (isAdminControlsDirty && typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("employeeProfileDirtyStatus", { detail: { isDirty: true } }));
+        }
+    }, [isAdminControlsDirty]);
+
     // Listen to global header Save Profile button clicks
     useEffect(() => {
-        const handleSave = () => {
+        const handleSave = async () => {
+            if (activeTab === "General" && isAdminControlsDirty) {
+                await handleSaveAdminControls(false);
+            }
             if (activeFormId) {
                 const activeForm = document.getElementById(activeFormId) as HTMLFormElement;
                 if (activeForm) {
@@ -170,7 +191,7 @@ export default function EmployeeProfileUnifiedPage() {
             window.removeEventListener("triggerEmployeeProfileSave", handleSave);
             window.removeEventListener("triggerEmployeeProfileCancel", handleCancel);
         };
-    }, [activeFormId, router]);
+    }, [activeFormId, activeTab, isAdminControlsDirty, router, selectedRole, basePay, laborBurden, markup, lendingRate, longTermEligible]);
 
     if (isLoading) {
         return <WorkerProfileLoading />;
@@ -267,57 +288,51 @@ export default function EmployeeProfileUnifiedPage() {
                         }}
                     >
                         {/* Admin Financial & Metric Controls Card */}
-                        <Card className="border border-card-border shadow-sm bg-[#f8faff] border-l-4 border-l-primary">
+                        <Card className="border border-card-border shadow-sm bg-white border-l-4 border-l-primary">
                             <CardHeader className="pb-4">
-                                <CardTitle className="text-base font-bold text-gray-900 flex items-center justify-between">
-                                    <span className="flex items-center gap-2">
-                                        <Shield className="h-5 w-5 text-primary" />
-                                        Company Admin &amp; Lending Rate Controls
-                                    </span>
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        disabled={savingRates}
-                                        onClick={() => handleSaveAdminControls(false)}
-                                        className="h-8 font-semibold bg-primary text-white hover:bg-primary/90"
-                                    >
-                                        {savingRates ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <Save className="h-3.5 w-3.5 mr-1.5" />}
-                                        Save Rate Settings
-                                    </Button>
+                                <CardTitle className="text-base font-bold text-gray-900 flex items-center gap-2">
+                                    <Shield className="h-5 w-5 text-primary" />
+                                    Company Admin &amp; Lending Rate Controls
                                 </CardTitle>
-                                <CardDescription>
+                                <CardDescription className="text-xs text-text-secondary mt-1">
                                     Configure portal access roles and the calculated marketplace lending rate for this employee.
                                 </CardDescription>
                             </CardHeader>
                             <CardContent className="space-y-5">
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div className="space-y-1.5">
-                                        <Label className="text-xs font-bold text-gray-700">Company Access Role</Label>
+                                        <Label htmlFor="employee-role" className="text-xs font-semibold text-gray-700">
+                                            Company Dashboard Role
+                                        </Label>
                                         <Select value={selectedRole} onValueChange={setSelectedRole}>
-                                            <SelectTrigger className="bg-white">
-                                                <SelectValue />
+                                            <SelectTrigger id="employee-role" className="h-9 text-sm bg-white cursor-pointer">
+                                                <SelectValue placeholder="Select a role" />
                                             </SelectTrigger>
                                             <SelectContent>
-                                                <SelectItem value="worker">Worker (Field Worker)</SelectItem>
-                                                <SelectItem value="supervisor">Supervisor (Field Supervisor)</SelectItem>
-                                                <SelectItem value="manager">Manager (Office Manager)</SelectItem>
-                                                <SelectItem value="admin">Admin (Company Admin)</SelectItem>
+                                                <SelectItem value="worker">Field Worker — Personal dashboard &amp; time clock</SelectItem>
+                                                <SelectItem value="supervisor">Field Supervisor — Shift check-ins &amp; verify hours</SelectItem>
+                                                <SelectItem value="manager">Office Manager — Manage employees &amp; bookings</SelectItem>
+                                                <SelectItem value="admin">Admin — Full company administration</SelectItem>
+                                                <SelectItem value="member">Member — Read-only viewer</SelectItem>
                                             </SelectContent>
                                         </Select>
-                                        <p className="text-[11px] text-text-tertiary">Controls dashboard permissions within your company.</p>
+                                        <p className="text-[11px] text-text-tertiary">Defines their dashboard permissions and access level.</p>
                                     </div>
 
-                                    <div className="flex items-center justify-between p-3 bg-white rounded-lg border border-card-border mt-auto">
-                                        <div className="space-y-0.5">
-                                            <Label className="text-xs font-bold text-gray-900">Long-Term Booking Eligible</Label>
-                                            <p className="text-[10px] text-text-tertiary">Allow borrowers to book on weekly/monthly basis.</p>
+                                    <div className="space-y-1.5">
+                                        <Label htmlFor="long-term-booking" className="text-xs font-semibold text-gray-700">
+                                            Long-Term Booking
+                                        </Label>
+                                        <div className="h-9 px-3 bg-white rounded-md border border-input flex items-center justify-between">
+                                            <span className="text-xs font-medium text-gray-700">Eligible for weekly / monthly</span>
+                                            <Switch id="long-term-booking" checked={longTermEligible} onCheckedChange={setLongTermEligible} />
                                         </div>
-                                        <Switch checked={longTermEligible} onCheckedChange={setLongTermEligible} />
+                                        <p className="text-[11px] text-text-tertiary">Allow borrowers to book on weekly or monthly basis.</p>
                                     </div>
                                 </div>
 
                                 {/* Lending Rate Breakdown */}
-                                <div className="bg-white rounded-xl p-4 border border-card-border space-y-4">
+                                <div className="bg-gray-50/60 rounded-xl p-4 border border-card-border space-y-4">
                                     <div className="flex items-center justify-between pb-2 border-b border-card-border/60">
                                         <span className="text-xs font-bold uppercase tracking-wider text-primary flex items-center gap-1.5">
                                             <Calculator size={14} className="text-primary" />
@@ -327,43 +342,43 @@ export default function EmployeeProfileUnifiedPage() {
                                     </div>
 
                                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                                        <div className="space-y-1">
-                                            <Label className="text-[11px] font-semibold text-gray-700">Base Pay Rate</Label>
+                                        <div className="space-y-1.5">
+                                            <Label className="text-xs font-semibold text-gray-700">Base Pay Rate</Label>
                                             <div className="relative">
-                                                <span className="absolute left-2.5 top-2 text-xs text-text-tertiary font-bold">$</span>
+                                                <span className="absolute left-2.5 top-2.5 text-xs text-text-tertiary font-bold">$</span>
                                                 <Input
                                                     type="number" step="0.01" min="0" placeholder="25.00"
                                                     value={basePay} onChange={e => handleBaseChange(e.target.value)}
-                                                    className="pl-6 h-9 text-xs font-semibold bg-white"
+                                                    className="pl-6 h-9 text-sm bg-white"
                                                 />
                                             </div>
-                                            <span className="text-[10px] text-text-tertiary">Worker hourly wage</span>
+                                            <span className="text-[11px] text-text-tertiary">Worker hourly wage</span>
                                         </div>
 
-                                        <div className="space-y-1">
-                                            <Label className="text-[11px] font-semibold text-gray-700">Labor Burden</Label>
+                                        <div className="space-y-1.5">
+                                            <Label className="text-xs font-semibold text-gray-700">Labor Burden</Label>
                                             <div className="relative">
-                                                <span className="absolute left-2.5 top-2 text-xs text-text-tertiary font-bold">$</span>
+                                                <span className="absolute left-2.5 top-2.5 text-xs text-text-tertiary font-bold">$</span>
                                                 <Input
                                                     type="number" step="0.01" min="0" placeholder="5.00"
                                                     value={laborBurden} onChange={e => handleBurdenChange(e.target.value)}
-                                                    className="pl-6 h-9 text-xs font-semibold bg-white"
+                                                    className="pl-6 h-9 text-sm bg-white"
                                                 />
                                             </div>
-                                            <span className="text-[10px] text-text-tertiary">Taxes &amp; insurance</span>
+                                            <span className="text-[11px] text-text-tertiary">Taxes &amp; insurance</span>
                                         </div>
 
-                                        <div className="space-y-1">
-                                            <Label className="text-[11px] font-semibold text-gray-700">Company Markup</Label>
+                                        <div className="space-y-1.5">
+                                            <Label className="text-xs font-semibold text-gray-700">Company Markup</Label>
                                             <div className="relative">
-                                                <span className="absolute left-2.5 top-2 text-xs text-text-tertiary font-bold">$</span>
+                                                <span className="absolute left-2.5 top-2.5 text-xs text-text-tertiary font-bold">$</span>
                                                 <Input
                                                     type="number" step="0.01" min="0" placeholder="10.00"
                                                     value={markup} onChange={e => handleMarkupChange(e.target.value)}
-                                                    className="pl-6 h-9 text-xs font-semibold bg-white"
+                                                    className="pl-6 h-9 text-sm bg-white"
                                                 />
                                             </div>
-                                            <span className="text-[10px] text-text-tertiary">Company margin</span>
+                                            <span className="text-[11px] text-text-tertiary">Company margin</span>
                                         </div>
                                     </div>
 
@@ -371,14 +386,14 @@ export default function EmployeeProfileUnifiedPage() {
                                     <div className="pt-3 border-t border-card-border/60 flex items-center justify-between">
                                         <div>
                                             <Label className="text-xs font-bold text-gray-900">Total Lending Rate / Hr</Label>
-                                            <p className="text-[10px] text-text-tertiary">Amount billed to marketplace borrowers</p>
+                                            <p className="text-[11px] text-text-tertiary">Amount billed to marketplace borrowers</p>
                                         </div>
                                         <div className="relative w-36">
                                             <span className="absolute left-3 top-2 text-sm text-primary font-bold">$</span>
                                             <Input
                                                 type="number" step="0.01" min="0.01" placeholder="40.00"
                                                 value={lendingRate} onChange={e => setLendingRate(e.target.value)}
-                                                className="pl-7 h-9 text-sm font-bold bg-white text-primary border-primary/40"
+                                                className="pl-7 h-9 text-sm font-bold bg-white text-primary border-primary/40 shadow-xs"
                                             />
                                         </div>
                                     </div>
