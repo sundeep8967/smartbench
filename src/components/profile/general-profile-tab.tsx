@@ -292,7 +292,7 @@ export function GeneralProfileTab({ initialData, targetUserId, onDirtyChange, on
             window.dispatchEvent(new CustomEvent("employeeProfileSaveStatus", { detail: { isSaving: true } }));
         }
         try {
-            await updateGeneralProfileAction({
+            const result = await updateGeneralProfileAction({
                 worker_id: targetUserId || initialData.id,
                 full_name: fullName.trim(),
                 phone: phone.trim(),
@@ -304,6 +304,10 @@ export function GeneralProfileTab({ initialData, targetUserId, onDirtyChange, on
                 lat,
                 lng,
             });
+
+            if (result && result.error) {
+                throw new Error(result.error);
+            }
 
             toast({ title: "Profile updated", description: "Your general information has been saved.", variant: "success" });
             lastDispatchedDirty.current = false;
@@ -468,10 +472,10 @@ export function GeneralProfileTab({ initialData, targetUserId, onDirtyChange, on
                                     type="tel"
                                     value={phone}
                                     onChange={handlePhoneChange}
-                                    placeholder="(555) 123-4567"
+                                    placeholder="e.g. (555) 123-4567"
                                     readOnly={!!targetUserId}
                                     title={!!targetUserId ? "Phone number can only be changed by the user" : undefined}
-                                    className={`pl-9 font-medium ${phoneError ? "border-red-500 focus-visible:ring-red-500" : ""} ${!!targetUserId ? 'bg-slate-50 border-slate-200 text-slate-800 cursor-not-allowed focus-visible:ring-0 focus-visible:border-slate-200 select-all' : ''}`}
+                                    className={`pl-9 font-medium placeholder:text-gray-400 placeholder:font-normal ${phoneError ? "border-red-500 focus-visible:ring-red-500" : ""} ${!!targetUserId ? 'bg-slate-50 border-slate-200 text-slate-800 cursor-not-allowed focus-visible:ring-0 focus-visible:border-slate-200 select-all' : ''}`}
                                 />
                                 <Phone className="h-4 w-4 text-gray-400 absolute left-3 top-2.5 pointer-events-none" />
                             </div>

@@ -57,7 +57,7 @@ export async function updateGeneralProfileAction(data: {
         updated_at: new Date().toISOString(),
     };
     if (data.phone !== undefined) {
-        userUpdates.mobile_number = data.phone;
+        userUpdates.mobile_number = data.phone.trim() === "" ? null : data.phone;
     }
     const avatarValue = data.avatar_url ? data.avatar_url : null;
     if (data.avatar_url !== undefined) {
@@ -69,7 +69,7 @@ export async function updateGeneralProfileAction(data: {
         .update(userUpdates)
         .eq('id', targetUserId);
 
-    if (userError) throw new Error(`Failed to update user profile: ${userError.message}`);
+    if (userError) return { error: `Failed to update user profile: ${userError.message}` };
 
     // 2. Update Supabase Auth user_metadata via admin
     try {
@@ -103,7 +103,7 @@ export async function updateGeneralProfileAction(data: {
         .from('worker_profiles') as any)
         .upsert(workerUpdates, { onConflict: 'user_id' });
 
-    if (workerError) throw new Error(`Failed to update worker profile: ${workerError.message}`);
+    if (workerError) return { error: `Failed to update worker profile: ${workerError.message}` };
 
     revalidatePath("/app/profile");
     revalidatePath(`/app/employee/${targetUserId}`);
