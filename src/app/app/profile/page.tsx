@@ -100,19 +100,25 @@ export default function ProfilePage() {
         if (tabParam && tabParam !== activeTab) setActiveTab(tabParam);
     }, [tabParam]);
 
+    const hasEnglishProficiency = Array.isArray(workerProfile?.languages) 
+        ? workerProfile.languages.some((l: any) => l.name === 'English' && l.proficiency)
+        : false;
+
     // Check completion criteria across all required profile fields
     const isProfileComplete = Boolean(
         userData?.full_name?.trim() &&
         userData?.phone?.trim() &&
         (workerProfile?.home_zip_code?.trim() || workerProfile?.home_city?.trim()) &&
+        hasEnglishProficiency &&
         userData?.hasPrimaryRole
     );
 
     const missingFields: string[] = [];
-    if (!userData?.full_name?.trim()) missingFields.push("Full Name");
-    if (!userData?.phone?.trim()) missingFields.push("Phone Number");
-    if (!workerProfile?.home_zip_code?.trim() && !workerProfile?.home_city?.trim()) missingFields.push("Home Address / City & State");
-    if (!userData?.hasPrimaryRole) missingFields.push("Primary Trade & Role (My Job)");
+    if (!userData?.full_name?.trim()) missingFields.push("Full Name *");
+    if (!userData?.phone?.trim()) missingFields.push("Phone Number *");
+    if (!workerProfile?.home_zip_code?.trim() && !workerProfile?.home_city?.trim()) missingFields.push("Home Address / City & State *");
+    if (!hasEnglishProficiency) missingFields.push("English Proficiency *");
+    if (!userData?.hasPrimaryRole) missingFields.push("Primary Trade & Role (My Job) *");
 
     const activeFormId = 
         (activeTab === "General" || activeTab === "My Profile") ? "profile-general-form" :
