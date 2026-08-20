@@ -49,6 +49,7 @@ interface EditEmployeeDialogProps {
     isListed: boolean;
     hideHourlyRate?: boolean;
     onEditSuccess?: () => void;
+    onReject?: () => void;
     trigger?: React.ReactNode;
 }
 
@@ -74,6 +75,7 @@ export function EditEmployeeDialog({
     isListed,
     hideHourlyRate = false,
     onEditSuccess,
+    onReject,
     trigger
 }: EditEmployeeDialogProps) {
     const [open, setOpen] = useState(false);
@@ -510,6 +512,20 @@ export function EditEmployeeDialog({
                             <X className="mr-1.5 h-3.5 w-3.5" /> Cancel
                         </Button>
                         <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+                            {onReject && (
+                                <Button 
+                                    type="button" 
+                                    size="sm" 
+                                    variant="outline"
+                                    onClick={() => {
+                                        setOpen(false);
+                                        onReject();
+                                    }}
+                                    className="font-semibold text-red-600 border-red-200 hover:bg-red-50"
+                                >
+                                    <X className="mr-1.5 h-3.5 w-3.5" /> Reject
+                                </Button>
+                            )}
                             <Button 
                                 type="button" 
                                 size="sm" 
