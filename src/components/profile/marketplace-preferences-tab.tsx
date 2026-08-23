@@ -22,6 +22,7 @@ interface MarketplacePreferencesTabProps {
         tools_equipment?: string | null;
     };
     onDirtyChange?: (isDirty: boolean) => void;
+    children?: React.ReactNode;
 }
 
 function InfoTooltip({ text, side = "top" }: { text: string; side?: "top" | "bottom" | "left" | "right" }) {
@@ -65,7 +66,7 @@ function formatTimeDisplay12h(num: number): string {
     return `${hours12}:${minutes.toString().padStart(2, "0")} ${period}`;
 }
 
-export function MarketplacePreferencesTab({ initialData, targetUserId, onDirtyChange }: MarketplacePreferencesTabProps) {
+export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyChange, children }: MarketplacePreferencesTabProps) {
     const { toast } = useToast();
     const [loading, setLoading] = useState(false);
 
@@ -268,6 +269,8 @@ export function MarketplacePreferencesTab({ initialData, targetUserId, onDirtyCh
                     </div>
                 </CardContent>
             </Card>
+
+            {children}
         </form>
     );
 }

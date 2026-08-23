@@ -15,7 +15,7 @@ import useSWR, { mutate } from "swr";
 import { motion } from "framer-motion";
 import { fetcher } from "@/lib/swr-fetcher";
 
-type TabType = "General" | "My Job" | "Marketplace Preferences" | "Availability";
+type TabType = "General" | "My Job" | "Marketplace Preferences" | "Availability" | "Hourly Rate";
 
 export default function EmployeeProfileUnifiedPage() {
     const router = useRouter();
@@ -28,6 +28,7 @@ export default function EmployeeProfileUnifiedPage() {
         if (tabParam === "job") return "My Job";
         if (tabParam === "preferences" || tabParam === "marketplace") return "Marketplace Preferences";
         if (tabParam === "availability") return "Availability";
+        if (tabParam === "rates" || tabParam === "hourly_rate") return "Hourly Rate";
         return "General";
     });
 
@@ -79,7 +80,7 @@ export default function EmployeeProfileUnifiedPage() {
     // Handle global Save Profile and Cancel actions from header
     useEffect(() => {
         const handleSave = async () => {
-            if (activeTab === "General" && adminControlsRef.current?.isDirty) {
+            if (activeTab === "Hourly Rate" && adminControlsRef.current?.isDirty) {
                 await adminControlsRef.current.save(Boolean(activeFormId));
             }
             if (activeFormId) {
@@ -126,6 +127,7 @@ export default function EmployeeProfileUnifiedPage() {
         { name: "My Job" as TabType, icon: Briefcase },
         { name: "Marketplace Preferences" as TabType, icon: Navigation },
         { name: "Availability" as TabType, icon: CalendarDays },
+        { name: "Hourly Rate" as TabType, icon: Briefcase }, // Can use DollarSign if imported, falling back to Briefcase
     ];
 
     return (
@@ -199,20 +201,7 @@ export default function EmployeeProfileUnifiedPage() {
                             lng: employee.lng,
                             languages: employee.languages || [{ name: "English", proficiency: "Fluent / Professional" }],
                         }}
-                    >
-                        <AdminRateControlsCard
-                            ref={adminControlsRef}
-                            workerId={userId}
-                            initialRole={canonicalRole}
-                            initialBasePay={employee.base_pay_rate}
-                            initialLaborBurden={employee.labor_burden_rate}
-                            initialMarkup={employee.markup_rate}
-                            initialHourlyRate={employee.hourly_rate}
-                            initialLongTermEligible={employee.long_term_eligible}
-                            initialMinShiftLength={employee.minimum_shift_length_hours?.toString()}
-                            onDirtyChange={setIsAdminControlsDirty}
-                        />
-                    </GeneralProfileTab>
+                    />
                 </div>
             )}
 
@@ -253,6 +242,24 @@ export default function EmployeeProfileUnifiedPage() {
             {activeTab === "Availability" && (
                 <div className="space-y-6">
                     <WorkerAvailabilityCalendar workerId={userId} />
+                </div>
+            )}
+
+            {/* ─── TAB 5: Hourly Rate ─── */}
+            {activeTab === "Hourly Rate" && (
+                <div className="space-y-6">
+                    <AdminRateControlsCard
+                        ref={adminControlsRef}
+                        workerId={userId}
+                        initialRole={canonicalRole}
+                        initialBasePay={employee.base_pay_rate}
+                        initialLaborBurden={employee.labor_burden_rate}
+                        initialMarkup={employee.markup_rate}
+                        initialHourlyRate={employee.hourly_rate}
+                        initialLongTermEligible={employee.long_term_eligible}
+                        initialMinShiftLength={employee.minimum_shift_length_hours?.toString()}
+                        onDirtyChange={setIsAdminControlsDirty}
+                    />
                 </div>
             )}
         </motion.div>

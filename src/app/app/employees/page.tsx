@@ -454,7 +454,15 @@ export default function EmployeesPage() {
                             <div className={`flex items-start gap-3 mb-2.5 pr-6 ${selectionMode ? 'pl-8' : ''}`}>
                                 <div className="h-10 w-10 rounded-full bg-gray-900 overflow-hidden flex items-center justify-center flex-shrink-0">
                                     {employee.photo_url ? (
-                                        <img src={employee.photo_url} alt={employee.name} className="h-full w-full object-cover" />
+                                        <img 
+                                            src={employee.photo_url} 
+                                            alt={employee.name} 
+                                            className="h-full w-full object-cover" 
+                                            onError={(e) => {
+                                                e.currentTarget.onerror = null;
+                                                e.currentTarget.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(employee.name)}&background=1f2937&color=fff&bold=true`;
+                                            }}
+                                        />
                                     ) : (
                                         <span className="font-bold text-white text-sm">{getInitials(employee.name)}</span>
                                     )}
@@ -705,7 +713,15 @@ export default function EmployeesPage() {
                                             <div className="flex items-center space-x-3">
                                                 <div className="h-9 w-9 rounded-full bg-gray-800 text-white border-2 border-white shadow-sm flex items-center justify-center font-bold text-sm overflow-hidden shrink-0">
                                                     {employee.photo_url ? (
-                                                        <img src={employee.photo_url} alt={employee.name} className="h-full w-full object-cover" />
+                                                        <img 
+                                                            src={employee.photo_url} 
+                                                            alt={employee.name} 
+                                                            className="h-full w-full object-cover" 
+                                                            onError={(e) => {
+                                                                e.currentTarget.onerror = null;
+                                                                e.currentTarget.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(employee.name)}&background=1f2937&color=fff&bold=true`;
+                                                            }}
+                                                        />
                                                     ) : (
                                                         getInitials(employee.name)
                                                     )}
