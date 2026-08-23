@@ -36,7 +36,6 @@ export async function POST(request: NextRequest) {
             .select('company_id')
             .eq('user_id', worker_id)
             .eq('status', 'Active')
-            .eq('is_primary_company', true)
             .maybeSingle();
         resolvedRecipientCompanyId = workerMember?.company_id || null;
     }

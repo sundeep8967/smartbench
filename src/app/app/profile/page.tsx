@@ -55,7 +55,7 @@ export default function ProfilePage() {
             (supabase.from("users") as any).select("id, email, full_name, mobile_number, avatar_url, user_state").eq("id", user.id).maybeSingle(),
             supabase.from("worker_profiles").select("*").eq("user_id", user.id).maybeSingle(),
             supabase.from("user_preferences").select("*").eq("user_id", user.id).maybeSingle(),
-            supabase.from("company_members").select("roles, status, company_id").eq("user_id", user.id).eq("status", "Active").order("is_primary_company", { ascending: false }).limit(1).maybeSingle(),
+            supabase.from("company_members").select("roles, status, company_id").eq("user_id", user.id).eq("status", "Active").maybeSingle(),
             supabase.from("worker_roles").select("id, trade_id, role_id, years_of_experience, role_type").eq("worker_id", user.id),
             (supabase.from("notifications") as any).select("message, created_at").eq("user_id", user.id).eq("title", "Profile Needs Revision").order("created_at", { ascending: false }).limit(1).maybeSingle(),
         ]);

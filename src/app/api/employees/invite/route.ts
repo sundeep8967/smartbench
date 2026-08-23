@@ -71,6 +71,19 @@ export async function POST(request: NextRequest) {
                     .maybeSingle();
 
                 if (existingUser) {
+                    // Check if user already has an active membership (single-company policy)
+                    const { data: existingMembership } = await adminSupabase
+                        .from('company_members')
+                        .select('company_id')
+                        .eq('user_id', existingUser.id)
+                        .eq('status', 'Active')
+                        .maybeSingle();
+
+                    if (existingMembership) {
+                        results.push({ email, success: false, error: 'User already belongs to a company' });
+                        continue;
+                    }
+
                     // User exists: Add to company_members
                     const { error: memberError } = await adminSupabase
                         .from('company_members')

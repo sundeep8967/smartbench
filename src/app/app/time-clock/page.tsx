@@ -13,7 +13,7 @@ export default async function TimeClockPage() {
         .select('company_id')
         .eq('user_id', user.id)
         .eq('status', 'Active')
-        .single();
+        .maybeSingle();
 
     if (!member) {
         return (

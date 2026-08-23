@@ -47,7 +47,6 @@ export async function onboardCompany(
         .select('company_id')
         .eq('user_id', userId)
         .eq('status', 'Active')
-        .eq('is_primary_company', true)
         .maybeSingle()
 
     let companyId: string
@@ -125,7 +124,6 @@ export async function onboardCompany(
                 user_id: userId,
                 roles: ['admin'],
                 status: 'Active',
-                is_primary_company: true,
             })
 
         if (memberError) throw new Error(`Failed to link user to company: ${memberError.message}`)

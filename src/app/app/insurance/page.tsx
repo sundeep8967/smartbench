@@ -105,7 +105,6 @@ export default function InsurancePage() {
                 .select('company_id')
                 .eq('user_id', user.id)
                 .eq('status', 'Active')
-                .eq('is_primary_company', true)
                 .maybeSingle();
             if (!member) throw new Error("No active company found");
 
