@@ -354,20 +354,18 @@ export function GeneralProfileTab({ initialData, targetUserId, onDirtyChange, on
                             <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5 pb-6 border-b border-gray-100">
                                 <div className="relative group">
                                     {/* Always render the colored-initial fallback circle underneath */}
-                                    <div className="h-24 w-24 rounded-full overflow-hidden border-2 border-gray-200 shadow-md flex items-center justify-center bg-primary text-white text-2xl font-bold select-none">
-                                        {hasRealPhoto ? (
+                                    <div className="relative h-24 w-24 rounded-full overflow-hidden border-2 border-gray-200 shadow-md flex items-center justify-center bg-primary text-white text-2xl font-bold select-none">
+                                        <span>{initials}</span>
+                                        {hasRealPhoto && (
                                             <img
                                                 src={avatarUrl}
                                                 alt={displayName}
-                                                className="h-full w-full object-cover"
+                                                className="absolute inset-0 h-full w-full object-cover"
                                                 onError={(e) => {
-                                                    // Only fire once — remove handler then clear src so the fallback circle shows
                                                     (e.target as HTMLImageElement).onerror = null;
                                                     (e.target as HTMLImageElement).style.display = 'none';
                                                 }}
                                             />
-                                        ) : (
-                                            <span>{initials}</span>
                                         )}
                                     </div>
                                     <button

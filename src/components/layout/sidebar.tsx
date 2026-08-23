@@ -318,23 +318,22 @@ export function Sidebar() {
                         <DropdownMenuTrigger asChild>
                             <div className="flex items-center justify-between p-2 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer group">
                                 <div className="flex items-center min-w-0">
-                                    <div className="h-9 w-9 rounded-full ring-2 ring-gray-200 shadow-sm flex-shrink-0 overflow-hidden bg-primary flex items-center justify-center">
-                                        {avatarUrl ? (
+                                    <div className="relative h-9 w-9 rounded-full ring-2 ring-gray-200 shadow-sm flex-shrink-0 overflow-hidden bg-primary flex items-center justify-center">
+                                        <span className="text-xs font-bold text-white">
+                                            {(user?.user_metadata?.full_name || user?.email || 'U')
+                                                .trim().split(/\s+/).map((w: string) => w[0]?.toUpperCase() || '').slice(0, 2).join('')}
+                                        </span>
+                                        {avatarUrl && (
                                             <img
                                                 src={avatarUrl}
                                                 alt={user?.user_metadata?.full_name || "User"}
-                                                className="h-full w-full object-cover"
+                                                className="absolute inset-0 h-full w-full object-cover"
                                                 onError={(e) => {
                                                     // Fire once — hide the broken img, the circle bg shows through
                                                     (e.target as HTMLImageElement).onerror = null;
                                                     (e.target as HTMLImageElement).style.display = 'none';
                                                 }}
                                             />
-                                        ) : (
-                                            <span className="text-xs font-bold text-white">
-                                                {(user?.user_metadata?.full_name || user?.email || 'U')
-                                                    .trim().split(/\s+/).map((w: string) => w[0]?.toUpperCase() || '').slice(0, 2).join('')}
-                                            </span>
                                         )}
                                     </div>
                                     <div className="ml-3 overflow-hidden">
