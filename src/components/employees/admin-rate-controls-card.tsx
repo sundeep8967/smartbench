@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { mutate } from "swr";
+import { useToast } from "@/components/ui/use-toast";
 
 export interface AdminRateControlsRef {
     save: (suppressToast?: boolean) => Promise<boolean>;
@@ -40,6 +41,7 @@ export const AdminRateControlsCard = forwardRef<AdminRateControlsRef, AdminRateC
     },
     ref
 ) {
+    const { toast } = useToast();
     const canonicalInitialRole = initialRole.toLowerCase();
     const [selectedRole, setSelectedRole] = useState(canonicalInitialRole);
     const [basePay, setBasePay] = useState(initialBasePay ? String(initialBasePay) : "");
@@ -129,9 +131,15 @@ export const AdminRateControlsCard = forwardRef<AdminRateControlsRef, AdminRateC
             }
 
             await mutate(`/api/employees/${workerId}`);
+            if (!suppressToast) {
+                toast({ title: "Success", description: "Financial settings updated successfully" });
+            }
             return true;
         } catch (err: any) {
             console.error("Failed to save admin settings:", err);
+            if (!suppressToast) {
+                toast({ title: "Error", description: err.message || "Failed to update financial settings", variant: "destructive" });
+            }
             return false;
         } finally {
             setSaving(false);

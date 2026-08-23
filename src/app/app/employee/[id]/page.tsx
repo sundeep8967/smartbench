@@ -88,6 +88,9 @@ export default function EmployeeProfileUnifiedPage() {
                 if (activeForm) {
                     activeForm.requestSubmit();
                 }
+            } else {
+                window.dispatchEvent(new CustomEvent("employeeProfileSaveStatus", { detail: { isSaving: false } }));
+                window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: false } }));
             }
         };
 
