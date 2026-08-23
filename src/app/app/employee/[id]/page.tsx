@@ -3,8 +3,12 @@
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { ChevronLeft, UserCircle, Briefcase, Navigation, CalendarDays } from "lucide-react";
+import { ChevronLeft, UserCircle, Briefcase, Navigation, CalendarDays, CheckCircle2, XCircle, AlertCircle, Loader2, DollarSign } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { useToast } from "@/components/ui/use-toast";
 import { GeneralProfileTab } from "@/components/profile/general-profile-tab";
 import { JobProfileTab } from "@/components/profile/job-profile-tab";
 import { MarketplacePreferencesTab } from "@/components/profile/marketplace-preferences-tab";
@@ -22,6 +26,7 @@ export default function EmployeeProfileUnifiedPage() {
     const params = useParams();
     const searchParams = useSearchParams();
     const userId = (params?.id as string) || "";
+    const { toast } = useToast();
 
     const tabParam = searchParams.get("tab");
     const [activeTab, setActiveTab] = useState<TabType>(() => {
@@ -35,6 +40,10 @@ export default function EmployeeProfileUnifiedPage() {
     const adminControlsRef = useRef<AdminRateControlsRef>(null);
     const [isTabDirty, setIsTabDirty] = useState(false);
     const [isAdminControlsDirty, setIsAdminControlsDirty] = useState(false);
+    const [isApproving, setIsApproving] = useState(false);
+    const [isRejecting, setIsRejecting] = useState(false);
+    const [rejectDialogOpen, setRejectDialogOpen] = useState(false);
+    const [rejectNote, setRejectNote] = useState("");
 
     // Fetch employee data
     const { data, error, isLoading } = useSWR(
@@ -106,6 +115,94 @@ export default function EmployeeProfileUnifiedPage() {
         };
     }, [activeFormId, activeTab, router]);
 
+    const handleApprove = async () => {
+        setIsApproving(true);
+        try {
+            // Save any active dirty forms / rate controls first
+            if (activeTab === "Hourly Rate" && adminControlsRef.current?.isDirty) {
+                await adminControlsRef.current.save(true);
+            }
+            if (activeFormId) {
+                const activeForm = document.getElementById(activeFormId) as HTMLFormElement;
+                if (activeForm) {
+                    activeForm.requestSubmit();
+                }
+            }
+
+            const res = await fetch("/api/employees/edit", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    workerId: userId,
+                    approve: true,
+                }),
+            });
+
+            const resData = await res.json();
+            if (!res.ok) {
+                throw new Error(resData.error || "Failed to approve profile");
+            }
+
+            toast({
+                title: "Profile Approved",
+                description: `${employee.name}'s profile has been approved and marked as complete.`,
+                variant: "success",
+            });
+
+            await mutate(`/api/employees/${userId}`);
+            await mutate("/api/employees");
+            router.refresh();
+        } catch (err: any) {
+            toast({
+                title: "Approval Failed",
+                description: err.message || "Failed to approve profile.",
+                variant: "destructive",
+            });
+        } finally {
+            setIsApproving(false);
+        }
+    };
+
+    const handleReject = async () => {
+        setIsRejecting(true);
+        try {
+            const res = await fetch("/api/employees/edit", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    workerId: userId,
+                    reject: true,
+                    rejectNote: rejectNote.trim() || undefined,
+                }),
+            });
+
+            const resData = await res.json();
+            if (!res.ok) {
+                throw new Error(resData.error || "Failed to reject profile");
+            }
+
+            toast({
+                title: "Profile Rejected",
+                description: `${employee.name} has been notified to revise their profile.`,
+                variant: "success",
+            });
+
+            setRejectDialogOpen(false);
+            setRejectNote("");
+            await mutate(`/api/employees/${userId}`);
+            await mutate("/api/employees");
+            router.refresh();
+        } catch (err: any) {
+            toast({
+                title: "Rejection Failed",
+                description: err.message || "Failed to reject profile.",
+                variant: "destructive",
+            });
+        } finally {
+            setIsRejecting(false);
+        }
+    };
+
     if (isLoading) {
         return <WorkerProfileLoading />;
     }
@@ -122,6 +219,7 @@ export default function EmployeeProfileUnifiedPage() {
     }
 
     const isListed = employee.deployment_status === "Listed";
+    const isPendingApproval = employee.user_state === "Pending_Review" || employee.deployment_status === "Pending Approval";
     const currentRoles = Array.isArray(employee.roles) ? employee.roles : [];
     const canonicalRole = currentRoles.find((r: string) => ['admin', 'manager', 'supervisor', 'worker'].includes(r.toLowerCase())) || 'worker';
 
@@ -130,7 +228,7 @@ export default function EmployeeProfileUnifiedPage() {
         { name: "My Job" as TabType, icon: Briefcase },
         { name: "Marketplace Preferences" as TabType, icon: Navigation },
         { name: "Availability" as TabType, icon: CalendarDays },
-        { name: "Hourly Rate" as TabType, icon: Briefcase }, // Can use DollarSign if imported, falling back to Briefcase
+        { name: "Hourly Rate" as TabType, icon: DollarSign },
     ];
 
     return (
@@ -152,14 +250,105 @@ export default function EmployeeProfileUnifiedPage() {
                 </Link>
 
                 <div className="flex items-center gap-2">
-                    <Badge variant="outline" className={`text-xs ${isListed ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-gray-100 text-gray-600 border-gray-200'}`}>
-                        {isListed ? 'Listed on Marketplace' : 'Unlisted'}
+                    <Badge variant="outline" className={`text-xs ${
+                        isListed 
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200' 
+                            : isPendingApproval
+                                ? 'bg-amber-50 text-amber-800 border-amber-300'
+                                : 'bg-gray-100 text-gray-600 border-gray-200'
+                    }`}>
+                        {isListed ? 'Listed on Marketplace' : isPendingApproval ? 'Pending Approval' : 'Unlisted'}
                     </Badge>
                     <Badge variant="outline" className="text-xs capitalize bg-blue-50 text-blue-700 border-blue-200">
                         {canonicalRole} Role
                     </Badge>
                 </div>
             </div>
+
+            {/* Pending Approval Admin Banner */}
+            {isPendingApproval && (
+                <div className="bg-amber-50/90 border border-amber-200/90 rounded-2xl p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div className="flex items-start gap-3.5">
+                        <div className="h-10 w-10 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-700 shrink-0 mt-0.5">
+                            <AlertCircle className="h-5 w-5" />
+                        </div>
+                        <div>
+                            <div className="flex items-center gap-2">
+                                <h3 className="font-bold text-gray-900 text-base">Pending Profile Approval</h3>
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
+                                    Review Required
+                                </span>
+                            </div>
+                            <p className="text-xs text-text-secondary mt-1 max-w-xl leading-relaxed">
+                                This employee has submitted their profile for admin review. Verify their details, set their marketplace rates, and click <strong>Approve Profile</strong> to mark them ready.
+                            </p>
+                        </div>
+                    </div>
+                    <div className="flex items-center gap-2.5 shrink-0">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setRejectDialogOpen(true)}
+                            disabled={isApproving || isRejecting}
+                            className="border-red-200 text-red-600 hover:bg-red-50 font-semibold h-9 px-3.5 cursor-pointer"
+                        >
+                            <XCircle size={15} className="mr-1.5" /> Reject
+                        </Button>
+                        <Button
+                            size="sm"
+                            onClick={handleApprove}
+                            disabled={isApproving || isRejecting}
+                            className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-9 px-4 shadow-sm cursor-pointer"
+                        >
+                            {isApproving ? <Loader2 size={15} className="mr-1.5 animate-spin" /> : <CheckCircle2 size={15} className="mr-1.5" />}
+                            Approve Profile
+                        </Button>
+                    </div>
+                </div>
+            )}
+
+            {/* Reject Profile Feedback Modal */}
+            <Dialog open={rejectDialogOpen} onOpenChange={setRejectDialogOpen}>
+                <DialogContent className="max-w-md">
+                    <DialogHeader>
+                        <DialogTitle className="text-lg font-bold text-gray-900 flex items-center gap-2 text-red-600">
+                            <XCircle className="h-5 w-5" /> Reject Profile Revision
+                        </DialogTitle>
+                        <DialogDescription className="text-xs text-text-secondary">
+                            Provide optional feedback to {employee?.name} on what needs to be changed before their profile can be approved.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-3 py-2">
+                        <Textarea
+                            placeholder="e.g. Please update your home zip code and select a primary trade..."
+                            value={rejectNote}
+                            onChange={(e) => setRejectNote(e.target.value)}
+                            rows={4}
+                            className="text-sm"
+                        />
+                    </div>
+                    <DialogFooter className="gap-2 sm:gap-0">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setRejectDialogOpen(false)}
+                            disabled={isRejecting}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            variant="destructive"
+                            size="sm"
+                            onClick={handleReject}
+                            disabled={isRejecting}
+                            className="bg-red-600 hover:bg-red-700 text-white font-bold"
+                        >
+                            {isRejecting ? <Loader2 size={14} className="mr-1.5 animate-spin" /> : null}
+                            Confirm Rejection
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
 
             {/* Tab Navigation (Segmented Control matching My Profile) */}
             <div className="flex items-center p-1 bg-gray-100 rounded-xl w-full sm:w-fit border border-gray-200/80 overflow-x-auto">
