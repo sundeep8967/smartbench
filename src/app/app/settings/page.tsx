@@ -112,8 +112,6 @@ export default function SettingsPage() {
             .select("companies(*)")
             .eq("user_id", user.id)
             .eq("status", "Active")
-            .order("is_primary_company", { ascending: false })
-            .limit(1)
             .maybeSingle();
 
         if (memberRes.data?.companies) {

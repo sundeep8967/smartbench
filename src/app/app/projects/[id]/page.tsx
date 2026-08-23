@@ -26,7 +26,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
         .select('company_id')
         .eq('user_id', user.id)
         .eq('status', 'Active')
-        .single();
+        .maybeSingle();
 
     if (!member) {
         return <div className="p-8">Unauthorized. No active company.</div>;

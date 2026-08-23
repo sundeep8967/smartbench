@@ -210,7 +210,15 @@ export function EditEmployeeDialog({
                             <div className="flex items-center gap-3">
                                 <div className="h-12 w-12 rounded-full overflow-hidden bg-gray-100 border border-card-border flex items-center justify-center shrink-0">
                                     {photoUrl ? (
-                                        <img src={photoUrl} alt={employeeName} className="h-full w-full object-cover" />
+                                        <img 
+                                            src={photoUrl} 
+                                            alt={employeeName} 
+                                            className="h-full w-full object-cover" 
+                                            onError={(e) => {
+                                                e.currentTarget.onerror = null;
+                                                e.currentTarget.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(employeeName)}&background=1f2937&color=fff&bold=true`;
+                                            }}
+                                        />
                                     ) : (
                                         <User className="h-6 w-6 text-text-tertiary" />
                                     )}

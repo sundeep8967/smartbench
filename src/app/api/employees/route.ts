@@ -16,8 +16,7 @@ export async function GET(request: NextRequest) {
 
     if (!member) return NextResponse.json({ error: "No active company" }, { status: 403 });
 
-    // Get all company members (the employees) — status is always 'Active' now.
-    // Workers who also own their own company have is_primary_company=false but status='Active'.
+    // Get all company members (the employees)
     const { data: members, error } = await supabase
         .from('company_members')
         .select(`
