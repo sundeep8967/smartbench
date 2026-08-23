@@ -381,9 +381,9 @@ export default function ProfilePage() {
                 <div className="space-y-6">
                     <MarketplacePreferencesTab
                         initialData={{
-                            travel_radius_miles: workerProfile?.travel_radius_miles || 50,
-                            earliest_start_time: workerProfile?.earliest_start_time || "06:00",
-                            latest_end_time: workerProfile?.latest_end_time || "17:00",
+                            travel_radius_miles: workerProfile?.travel_radius_miles ?? null,
+                            earliest_start_time: workerProfile?.earliest_start_time ?? null,
+                            latest_end_time: workerProfile?.latest_end_time ?? null,
                             tools_equipment: workerProfile?.tools_equipment || "",
                         }}
                     />
