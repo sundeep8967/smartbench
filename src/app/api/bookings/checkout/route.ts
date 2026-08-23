@@ -39,7 +39,6 @@ export async function POST(request: NextRequest) {
         `)
         .eq('user_id', user.id)
         .eq('status', 'Active')
-        .eq('is_primary_company', true)
         .maybeSingle();
 
     if (!member) return NextResponse.json({ error: "No active company" }, { status: 403 });

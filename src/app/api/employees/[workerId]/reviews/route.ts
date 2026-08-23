@@ -36,7 +36,6 @@ export async function POST(
             .select('company_id')
             .eq('user_id', user.id)
             .eq('status', 'Active')
-            .eq('is_primary_company', true)
             .maybeSingle();
 
         if (!companyUser) {

@@ -34,7 +34,7 @@ export default async function DashboardPage() {
         .select('company_id, roles')
         .eq('user_id', user.id)
         .eq('status', 'Active')
-        .single();
+        .maybeSingle();
 
     const rawRoles = (member?.roles as string[]) || [];
     const lowerRoles = rawRoles.map(r => r.toLowerCase());

@@ -22,6 +22,7 @@ interface MarketplacePreferencesTabProps {
         tools_equipment?: string | null;
     };
     onDirtyChange?: (isDirty: boolean) => void;
+    children?: React.ReactNode;
 }
 
 function InfoTooltip({ text, side = "top" }: { text: string; side?: "top" | "bottom" | "left" | "right" }) {
@@ -65,24 +66,25 @@ function formatTimeDisplay12h(num: number): string {
     return `${hours12}:${minutes.toString().padStart(2, "0")} ${period}`;
 }
 
-export function MarketplacePreferencesTab({ initialData, targetUserId, onDirtyChange }: MarketplacePreferencesTabProps) {
+export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyChange, children }: MarketplacePreferencesTabProps) {
     const { toast } = useToast();
     const [loading, setLoading] = useState(false);
 
     const [savedData, setSavedData] = useState({
-        travelRadius: initialData.travel_radius_miles || 50,
-        earliestStartTime: initialData.earliest_start_time || "06:00",
-        latestEndTime: initialData.latest_end_time || "17:00",
+        travelRadius: initialData.travel_radius_miles ?? null,
+        earliestStartTime: initialData.earliest_start_time ?? null,
+        latestEndTime: initialData.latest_end_time ?? null,
         toolsEquipment: initialData.tools_equipment || ""
     });
 
-    const [travelRadius, setTravelRadius] = useState<number>(savedData.travelRadius);
-    const [earliestStartTime, setEarliestStartTime] = useState<string>(savedData.earliestStartTime);
-    const [latestEndTime, setLatestEndTime] = useState<string>(savedData.latestEndTime);
+    const [travelRadius, setTravelRadius] = useState<number | null>(savedData.travelRadius);
+    const [earliestStartTime, setEarliestStartTime] = useState<string | null>(savedData.earliestStartTime);
+    const [latestEndTime, setLatestEndTime] = useState<string | null>(savedData.latestEndTime);
     const [toolsEquipment, setToolsEquipment] = useState<string>(savedData.toolsEquipment);
  
-    const startVal = timeStringToNumber(earliestStartTime);
-    const endVal = timeStringToNumber(latestEndTime);
+    const hasTimesSet = Boolean(earliestStartTime && latestEndTime);
+    const startVal = earliestStartTime ? timeStringToNumber(earliestStartTime) : 6;
+    const endVal = latestEndTime ? timeStringToNumber(latestEndTime) : 17;
  
     const handleSliderChange = (values: number[]) => {
         if (values.length === 2) {
@@ -110,6 +112,27 @@ export function MarketplacePreferencesTab({ initialData, targetUserId, onDirtyCh
         if (typeof window !== "undefined") {
             window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: true } }));
         }
+
+        if (travelRadius === null || travelRadius === undefined || travelRadius <= 0) {
+            toast({ title: "Travel Radius required", description: "Please enter a valid travel radius in miles.", variant: "destructive" });
+            setLoading(false);
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: false } }));
+                window.dispatchEvent(new CustomEvent("employeeProfileSaveStatus", { detail: { isSaving: false } }));
+            }
+            return;
+        }
+
+        if (!earliestStartTime || !latestEndTime) {
+            toast({ title: "Availability Window required", description: "Please set both an earliest start time and a latest end time.", variant: "destructive" });
+            setLoading(false);
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: false } }));
+                window.dispatchEvent(new CustomEvent("employeeProfileSaveStatus", { detail: { isSaving: false } }));
+            }
+            return;
+        }
+
         try {
             await updateMarketplacePreferencesAction({
                 worker_id: targetUserId,
@@ -146,10 +169,17 @@ export function MarketplacePreferencesTab({ initialData, targetUserId, onDirtyCh
             {/* Travel Radius Card */}
             <Card className="border border-card-border shadow-sm">
                 <CardHeader>
-                    <CardTitle className="text-lg font-bold text-gray-900 flex items-center gap-2">
-                        <Navigation className="h-5 w-5 text-primary" />
-                        Travel Radius
-                        <InfoTooltip text="Set the maximum distance you are willing to travel from your home location for job bookings." />
+                    <CardTitle className="text-lg font-bold text-gray-900 flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                            <Navigation className="h-5 w-5 text-primary" />
+                            <span>Travel Radius <span className="text-red-500">*</span></span>
+                            <InfoTooltip text="Set the maximum distance you are willing to travel from your home location for job bookings." />
+                        </div>
+                        {travelRadius === null && (
+                            <span className="text-xs font-semibold px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
+                                Required
+                            </span>
+                        )}
                     </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
@@ -160,7 +190,7 @@ export function MarketplacePreferencesTab({ initialData, targetUserId, onDirtyCh
                                 min="5"
                                 max="150"
                                 step="5"
-                                value={travelRadius}
+                                value={travelRadius ?? 0}
                                 onChange={(e) => setTravelRadius(Number(e.target.value))}
                                 className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-primary"
                             />
@@ -172,45 +202,96 @@ export function MarketplacePreferencesTab({ initialData, targetUserId, onDirtyCh
                             </div>
                         </div>
 
-                        <div className="w-24 shrink-0 flex items-center gap-1.5">
+                        <div className="w-28 shrink-0 flex items-center gap-1.5">
                             <Input
                                 type="number"
                                 min="1"
                                 max="250"
-                                value={travelRadius}
-                                onChange={(e) => setTravelRadius(Number(e.target.value))}
+                                placeholder="e.g. 50"
+                                value={travelRadius !== null ? travelRadius : ""}
+                                onChange={(e) => {
+                                    const val = e.target.value;
+                                    setTravelRadius(val === "" ? null : Number(val));
+                                }}
                                 className="text-center font-bold text-base"
+                                required
                             />
                             <span className="text-xs text-text-secondary font-medium">mi</span>
                         </div>
                     </div>
+                    {travelRadius === null && (
+                        <p className="text-xs text-amber-600 font-medium">Please enter or slide to set your travel radius.</p>
+                    )}
                 </CardContent>
             </Card>
 
             {/* Shift & Work Hours Card */}
             <Card className="border border-card-border shadow-sm">
                 <CardHeader>
-                    <CardTitle className="text-lg font-bold text-gray-900 flex items-center gap-2">
-                        <Clock className="h-5 w-5 text-primary" />
-                        Start &amp; End Times
-                        <InfoTooltip text="Define your standard availability window for daily shifts and booking requests." />
+                    <CardTitle className="text-lg font-bold text-gray-900 flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                            <Clock className="h-5 w-5 text-primary" />
+                            <span>Start &amp; End Times <span className="text-red-500">*</span></span>
+                            <InfoTooltip text="Define your standard availability window for daily shifts and booking requests." />
+                        </div>
+                        {!hasTimesSet && (
+                            <span className="text-xs font-semibold px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
+                                Required
+                            </span>
+                        )}
                     </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-6">
+                    {/* Time Input Selectors */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="space-y-1.5">
+                            <Label htmlFor="earliest_start_time" className="text-xs font-bold text-gray-700">
+                                Earliest Start Time <span className="text-red-500">*</span>
+                            </Label>
+                            <Input
+                                id="earliest_start_time"
+                                type="time"
+                                value={earliestStartTime || ""}
+                                onChange={(e) => setEarliestStartTime(e.target.value || null)}
+                                required
+                                className="font-semibold text-sm"
+                            />
+                        </div>
+                        <div className="space-y-1.5">
+                            <Label htmlFor="latest_end_time" className="text-xs font-bold text-gray-700">
+                                Latest End Time <span className="text-red-500">*</span>
+                            </Label>
+                            <Input
+                                id="latest_end_time"
+                                type="time"
+                                value={latestEndTime || ""}
+                                onChange={(e) => setLatestEndTime(e.target.value || null)}
+                                required
+                                className="font-semibold text-sm"
+                            />
+                        </div>
+                    </div>
+
                     <div className="space-y-6 pt-2">
                         {/* Time display in 12h format */}
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gray-50/50 p-4 rounded-xl border border-gray-100">
                             <div>
                                 <Label className="text-xs font-bold text-gray-500 uppercase tracking-wider">Availability Window</Label>
                                 <div className="text-xl font-extrabold text-gray-900 tracking-tight mt-0.5">
-                                    {formatTimeDisplay12h(startVal)} – {formatTimeDisplay12h(endVal)}
+                                    {hasTimesSet ? (
+                                        `${formatTimeDisplay12h(startVal)} – ${formatTimeDisplay12h(endVal)}`
+                                    ) : (
+                                        <span className="text-gray-400 text-base font-medium">Not configured</span>
+                                    )}
                                 </div>
                             </div>
-                            <div>
-                                <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-primary/10 text-primary border border-primary/20">
-                                    {Math.round((endVal - startVal) * 10) / 10} hours total
-                                </span>
-                            </div>
+                            {hasTimesSet && (
+                                <div>
+                                    <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-primary/10 text-primary border border-primary/20">
+                                        {Math.round((endVal - startVal) * 10) / 10} hours total
+                                    </span>
+                                </div>
+                            )}
                         </div>
 
                         {/* Interactive Slider */}
@@ -224,7 +305,7 @@ export function MarketplacePreferencesTab({ initialData, targetUserId, onDirtyCh
                                 className="relative flex w-full touch-none select-none items-center h-5 cursor-pointer"
                             >
                                 <SliderPrimitive.Track className="relative h-2.5 w-full grow overflow-hidden rounded-full bg-gray-200">
-                                    <SliderPrimitive.Range className="absolute h-full bg-primary rounded-full transition-all" />
+                                    <SliderPrimitive.Range className={`absolute h-full rounded-full transition-all ${hasTimesSet ? 'bg-primary' : 'bg-gray-300'}`} />
                                 </SliderPrimitive.Track>
                                 <SliderPrimitive.Thumb className="block h-5 w-5 rounded-full border-2 border-primary bg-white shadow-md ring-offset-white transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2" />
                                 <SliderPrimitive.Thumb className="block h-5 w-5 rounded-full border-2 border-primary bg-white shadow-md ring-offset-white transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2" />
@@ -268,6 +349,8 @@ export function MarketplacePreferencesTab({ initialData, targetUserId, onDirtyCh
                     </div>
                 </CardContent>
             </Card>
+
+            {children}
         </form>
     );
 }

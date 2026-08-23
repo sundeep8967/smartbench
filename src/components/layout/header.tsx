@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Plus, Download, Upload, ShoppingCart, Bookmark, UserPlus, Menu, ChevronRight, Loader2, ShieldCheck, ChevronDown, Search, Save, X, CheckCheck, PenSquare, Trash2, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { useSidebar } from "@/lib/contexts/SidebarContext";
 import { CreateProjectDialog } from "@/components/projects/create-project-dialog";
 import { EditProjectDialog } from "@/components/projects/edit-project-dialog";
 import { DeleteProjectButton } from "@/components/projects/delete-project-button";
+import { DeleteEmployeeButton } from "@/components/employees/delete-employee-button";
 import { createClient } from "@/lib/supabase/client";
 import { BulkInviteEmployeeDialog } from "@/components/employees/bulk-invite-employee-dialog";
 import { InviteEmployeeDialog } from "@/components/employees/invite-employee-dialog";
@@ -37,6 +38,7 @@ const routeConfig: Record<string, { section: string; page: string }> = {
 };
 
 export function Header() {
+  const router = useRouter();
   const pathname = usePathname() || "";
   let config = routeConfig[pathname] || { section: "Dashboard", page: "Overview" };
 
@@ -74,7 +76,15 @@ export function Header() {
   );
 
   const isEmployees = pathname.includes("/employees");
-  const isEmployeeProfile = !!pathname.match(/^\/app\/employee\/[a-zA-Z0-9-]+$/);
+  const employeeMatch = pathname.match(/^\/app\/employee\/([a-zA-Z0-9-]+)$/);
+  const targetEmployeeId = employeeMatch ? employeeMatch[1] : null;
+  const isEmployeeProfile = Boolean(targetEmployeeId);
+  const { data: employeeData } = useSWR(
+    targetEmployeeId ? `/api/employees/${targetEmployeeId}` : null,
+    (url) => fetch(url).then(res => res.json())
+  );
+  const targetEmployee = employeeData?.employee || employeeData;
+
   const searchParams = useSearchParams();
   const settingsTab = searchParams?.get("tab")?.toLowerCase().replace(/[-_]/g, " ");
   const isTeamMembersTab = pathname === "/app/settings" && (settingsTab === "team members" || settingsTab === "team");
@@ -86,6 +96,31 @@ export function Header() {
   const [isEmployeeProfileDirty, setIsEmployeeProfileDirty] = useState(false);
   const [isProfileSaving, setIsProfileSaving] = useState(false);
   const [isProfileDirty, setIsProfileDirty] = useState(false);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [isCurrentAdmin, setIsCurrentAdmin] = useState(false);
+
+  useEffect(() => {
+    const fetchCurrentViewer = async () => {
+      const supabase = createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      setCurrentUserId(user.id);
+
+      const { data: member } = await supabase
+        .from("company_members")
+        .select("roles")
+        .eq("user_id", user.id)
+        .eq("status", "Active")
+        .maybeSingle();
+
+      const roles: string[] = Array.isArray(member?.roles)
+        ? member.roles.map((r: any) => String(r).toLowerCase())
+        : [];
+
+      setIsCurrentAdmin(roles.some((r) => ["admin", "manager", "superadmin"].includes(r)));
+    };
+    fetchCurrentViewer();
+  }, []);
 
   useEffect(() => {
     const handleSaveStatus = (e: any) => {
@@ -226,6 +261,24 @@ export function Header() {
           </>
         ) : isEmployeeProfile ? (
           <>
+            {isCurrentAdmin && currentUserId && targetEmployeeId && currentUserId !== targetEmployeeId && (
+              <DeleteEmployeeButton
+                employeeId={targetEmployeeId}
+                employeeName={targetEmployee?.name || "Employee"}
+                onDeleted={() => {
+                  router.push("/app/employees");
+                }}
+                trigger={
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="flex items-center h-9 px-3 text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700 font-medium cursor-pointer"
+                  >
+                    <Trash2 size={16} className="mr-1.5" /> Remove Employee
+                  </Button>
+                }
+              />
+            )}
             <Button variant="outline" size="sm" className="hidden md:flex items-center h-9 px-3" onClick={() => {
                 if (typeof window !== 'undefined') {
                   window.dispatchEvent(new Event('triggerEmployeeProfileCancel'));

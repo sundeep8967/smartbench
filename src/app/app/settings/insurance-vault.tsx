@@ -81,8 +81,6 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                     .select('company_id')
                     .eq('user_id', user.id)
                     .eq('status', 'Active')
-                    .order('is_primary_company', { ascending: false })
-                    .limit(1)
                     .maybeSingle();
                 if (member?.company_id) {
                     activeCompanyId = member.company_id;

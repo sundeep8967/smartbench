@@ -178,6 +178,18 @@ export async function DELETE(request: NextRequest) {
             return NextResponse.json({ error: "Failed to update availability" }, { status: 500 });
         }
 
+        // Remove worker from the company (set status to Inactive)
+        const { error: memberError } = await supabase
+            .from('company_members')
+            .update({ status: 'Inactive' })
+            .eq('user_id', workerId)
+            .eq('company_id', companyMember.company_id);
+
+        if (memberError) {
+            console.error("Error setting worker inactive:", memberError);
+            return NextResponse.json({ error: "Failed to remove worker from company" }, { status: 500 });
+        }
+
         // Revert user state back to Profile_Complete
         const { error: userStateError } = await supabase
             .from('users')

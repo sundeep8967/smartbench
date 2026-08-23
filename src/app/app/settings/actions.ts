@@ -633,6 +633,13 @@ export async function removeTeamMemberAction(memberId: string) {
 
     if (updateError) throw new Error(updateError.message);
 
+    // Also clear their availability to be safe
+    await supabase
+        .from('worker_availability')
+        .update({ is_active: false })
+        .eq('worker_id', targetMember.user_id)
+        .eq('company_id', targetMember.company_id);
+
     revalidatePath("/app/settings");
     return { success: true };
 }
