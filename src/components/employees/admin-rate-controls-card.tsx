@@ -132,7 +132,7 @@ export const AdminRateControlsCard = forwardRef<AdminRateControlsRef, AdminRateC
 
             await mutate(`/api/employees/${workerId}`);
             if (!suppressToast) {
-                toast({ title: "Success", description: "Financial settings updated successfully" });
+                toast({ title: "Success", description: "Financial settings updated successfully", variant: "success" });
             }
             return true;
         } catch (err: any) {
