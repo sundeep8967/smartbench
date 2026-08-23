@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { ChevronLeft, UserCircle, Briefcase, Navigation, CalendarDays, CheckCircle2, XCircle, AlertCircle, Loader2, DollarSign } from "lucide-react";
+import { ChevronLeft, UserCircle, Briefcase, Navigation, CalendarDays, CheckCircle2, XCircle, AlertCircle, Loader2, DollarSign, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -15,6 +15,8 @@ import { MarketplacePreferencesTab } from "@/components/profile/marketplace-pref
 import WorkerAvailabilityCalendar from "@/app/app/settings/worker-availability-calendar";
 import WorkerProfileLoading from "./loading";
 import { AdminRateControlsCard, AdminRateControlsRef } from "@/components/employees/admin-rate-controls-card";
+import { DeleteEmployeeButton } from "@/components/employees/delete-employee-button";
+import { createClient } from "@/lib/supabase/client";
 import useSWR, { mutate } from "swr";
 import { motion } from "framer-motion";
 import { fetcher } from "@/lib/swr-fetcher";
@@ -27,6 +29,32 @@ export default function EmployeeProfileUnifiedPage() {
     const searchParams = useSearchParams();
     const userId = (params?.id as string) || "";
     const { toast } = useToast();
+
+    const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+    const [isCurrentAdmin, setIsCurrentAdmin] = useState(false);
+
+    useEffect(() => {
+        const fetchCurrentViewer = async () => {
+            const supabase = createClient();
+            const { data: { user } } = await supabase.auth.getUser();
+            if (!user) return;
+            setCurrentUserId(user.id);
+
+            const { data: member } = await supabase
+                .from("company_members")
+                .select("roles")
+                .eq("user_id", user.id)
+                .eq("status", "Active")
+                .maybeSingle();
+
+            const roles: string[] = Array.isArray(member?.roles)
+                ? member.roles.map((r: any) => String(r).toLowerCase())
+                : [];
+
+            setIsCurrentAdmin(roles.some((r) => ["admin", "manager", "superadmin"].includes(r)));
+        };
+        fetchCurrentViewer();
+    }, []);
 
     const tabParam = searchParams.get("tab");
     const [activeTab, setActiveTab] = useState<TabType>(() => {

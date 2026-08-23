@@ -12,9 +12,10 @@ interface DeleteEmployeeButtonProps {
     employeeId: string;
     employeeName: string;
     trigger?: React.ReactNode;
+    onDeleted?: () => void;
 }
 
-export function DeleteEmployeeButton({ employeeId, employeeName, trigger }: DeleteEmployeeButtonProps) {
+export function DeleteEmployeeButton({ employeeId, employeeName, trigger, onDeleted }: DeleteEmployeeButtonProps) {
     const [isOpen, setIsOpen] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
     const { mutate } = useSWRConfig();
@@ -31,6 +32,9 @@ export function DeleteEmployeeButton({ employeeId, employeeName, trigger }: Dele
             });
             mutate("/api/employees");
             setIsOpen(false);
+            if (onDeleted) {
+                onDeleted();
+            }
         } catch (error: any) {
             console.error("Failed to delete employee", error);
             toast({

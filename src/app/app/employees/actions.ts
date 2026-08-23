@@ -18,21 +18,39 @@ export async function deleteEmployeeAction(userId: string) {
 
     // Check Role
     const roles = (member.roles as string[]).map(r => r.toLowerCase());
-    if (!roles.includes('admin') && !roles.includes('manager')) {
+    if (!roles.includes('admin') && !roles.includes('manager') && !roles.includes('superadmin')) {
         throw new Error("You must be an admin or manager to remove employees.");
     }
 
+    if (userId === user.id) {
+        throw new Error("You cannot remove yourself from your company.");
+    }
+
     // Remove from company
-        const adminSupabase = await createAdminClient();
-        const { error } = await adminSupabase
-            .from('company_members')
+    const adminSupabase = await createAdminClient();
+    const { error } = await adminSupabase
+        .from('company_members')
+        .delete()
+        .eq('user_id', userId)
+        .eq('company_id', member.company_id);
+
+    if (error) throw new Error(error.message);
+
+    // Clean up worker company associations (rates and availability for this company)
+    await Promise.all([
+        adminSupabase
+            .from('worker_rates')
             .delete()
-            .eq('user_id', userId)
-            .eq('company_id', member.company_id);
+            .eq('worker_id', userId)
+            .eq('company_id', member.company_id),
+        adminSupabase
+            .from('worker_availability')
+            .delete()
+            .eq('worker_id', userId)
+            .eq('company_id', member.company_id)
+    ]);
 
-        if (error) throw new Error(error.message);
-
-        return { success: true };
+    return { success: true };
     } catch (error: any) {
         console.error("deleteEmployeeAction error:", error);
         return { error: error.message || "Failed to delete employee" };
