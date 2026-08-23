@@ -408,33 +408,11 @@ export default function EmployeesPage() {
                                             </>
                                         ) : (
                                             <>
-                                                <EditEmployeeDialog
-                                                    employeeId={employee.user_id}
-                                                    employeeName={employee.name}
-                                                    trade={employee.trade}
-                                                    currentRate={employee.hourly_rate}
-                                                    basePayRate={employee.base_pay_rate}
-                                                    laborBurdenRate={employee.labor_burden_rate}
-                                                    markupRate={employee.markup_rate}
-                                                    currentRole={employee.roles && employee.roles.length > 0 ? employee.roles[0] : "worker"}
-                                                    photoUrl={employee.photo_url}
-                                                    email={employee.email}
-                                                    primaryRole={employee.primary_role}
-                                                    secondaryRoles={employee.secondary_roles}
-                                                    skills={employee.skills}
-                                                    certifications={employee.certifications}
-                                                    toolsEquipment={employee.tools_equipment}
-                                                    homeZipCode={employee.home_zip_code}
-                                                    maxTravelDistance={employee.max_travel_distance_miles}
-                                                    userState={employee.user_state}
-                                                    isListed={employee.deployment_status === "Listed"}
-                                                    onEditSuccess={handleListSuccess}
-                                                    trigger={
-                                                        <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="cursor-pointer">
-                                                            <PenSquare className="mr-2 h-4 w-4" /> Edit
-                                                        </DropdownMenuItem>
-                                                    }
-                                                />
+                                                <DropdownMenuItem asChild>
+                                                    <Link href={`/app/employee/${employee.user_id}`} className="cursor-pointer flex items-center w-full">
+                                                        <PenSquare className="mr-2 h-4 w-4" /> Edit
+                                                    </Link>
+                                                </DropdownMenuItem>
                                                 <DeleteEmployeeButton
                                                     employeeId={employee.user_id}
                                                     employeeName={employee.name}
@@ -877,33 +855,11 @@ export default function EmployeesPage() {
                                                             </>
                                                         ) : (
                                                             <>
-                                                                <EditEmployeeDialog
-                                                                    employeeId={employee.user_id}
-                                                                    employeeName={employee.name}
-                                                                    trade={employee.trade}
-                                                                    currentRate={employee.hourly_rate}
-                                                                    basePayRate={employee.base_pay_rate}
-                                                                    laborBurdenRate={employee.labor_burden_rate}
-                                                                    markupRate={employee.markup_rate}
-                                                                    currentRole={employee.roles && employee.roles.length > 0 ? employee.roles[0] : "worker"}
-                                                                    photoUrl={employee.photo_url}
-                                                                    email={employee.email}
-                                                                    primaryRole={employee.primary_role}
-                                                                    secondaryRoles={employee.secondary_roles}
-                                                                    skills={employee.skills}
-                                                                    certifications={employee.certifications}
-                                                                    toolsEquipment={employee.tools_equipment}
-                                                                    homeZipCode={employee.home_zip_code}
-                                                                    maxTravelDistance={employee.max_travel_distance_miles}
-                                                                    userState={employee.user_state}
-                                                                    isListed={employee.deployment_status === "Listed"}
-                                                                    onEditSuccess={handleListSuccess}
-                                                                    trigger={
-                                                                        <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="cursor-pointer">
-                                                                            <PenSquare className="mr-2 h-4 w-4" /> Edit
-                                                                        </DropdownMenuItem>
-                                                                    }
-                                                                />
+                                                                <DropdownMenuItem asChild>
+                                                                    <Link href={`/app/employee/${employee.user_id}`} className="cursor-pointer flex items-center w-full">
+                                                                        <PenSquare className="mr-2 h-4 w-4" /> Edit
+                                                                    </Link>
+                                                                </DropdownMenuItem>
                                                                 <DeleteEmployeeButton
                                                                     employeeId={employee.user_id}
                                                                     employeeName={employee.name}
