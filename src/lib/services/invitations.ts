@@ -31,7 +31,20 @@ export async function acceptInvite(userId: string, email: string) {
         .maybeSingle();
 
     if (existingMembership) {
-        console.log(`User ${userId} already belongs to company ${existingMembership.company_id}. Skipping invite acceptance (single-company policy).`);
+        // Same company: user was re-invited. Just mark the invite accepted and move on.
+        // The user_state reset on removal (deleteEmployeeAction) already handled the re-onboard gate.
+        const isSameCompany = (invitations && invitations.length > 0 && invitations[0].company_id === existingMembership.company_id)
+            || (invitedMemberships && invitedMemberships.length > 0 && invitedMemberships[0].company_id === existingMembership.company_id);
+
+        if (!isSameCompany) {
+            console.log(`User ${userId} already belongs to company ${existingMembership.company_id}. Skipping invite acceptance (single-company policy).`);
+            return;
+        }
+        // Same company re-invite: just mark invitation as accepted, do not downgrade the membership.
+        if (invitations && invitations.length > 0) {
+            await adminSupabase.from('company_invitations').update({ status: 'accepted' }).eq('id', invitations[0].id);
+        }
+        console.log(`User ${userId} re-accepted invite for same company ${existingMembership.company_id}.`);
         return;
     }
 

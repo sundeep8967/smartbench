@@ -83,6 +83,17 @@ export default function ProfilePage() {
         if (prefsRes.data) setUserPrefs(prefsRes.data);
         if (rejectionRes.data?.message) setRejectionNote(rejectionRes.data.message);
         setLoadingPage(false);
+
+        // Broadcast user_state and role info to the global header
+        // so it can show/hide the Submit/Resubmit buttons without its own stale fetch
+        if (typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("profileWorkerState", {
+                detail: {
+                    userState: mergedUser.user_state,
+                    isWorkerOnly: !mergedUser.isManagerOrAdmin && mergedUser.roles.length > 0
+                }
+            }));
+        }
     };
 
     useEffect(() => {
@@ -92,7 +103,11 @@ export default function ProfilePage() {
             if (document.visibilityState === "visible") fetchAll();
         };
         document.addEventListener("visibilitychange", handleVisibility);
-        return () => document.removeEventListener("visibilitychange", handleVisibility);
+        return () => {
+            document.removeEventListener("visibilitychange", handleVisibility);
+            // Clear header approval buttons when leaving this page
+            window.dispatchEvent(new CustomEvent("profileWorkerState", { detail: { userState: null, isWorkerOnly: false } }));
+        };
     }, []);
 
     // Sync tab from URL on browser navigation

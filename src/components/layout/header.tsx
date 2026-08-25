@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
 import { Plus, Download, Upload, ShoppingCart, Bookmark, UserPlus, Menu, ChevronRight, Loader2, ShieldCheck, ChevronDown, Search, Save, X, CheckCheck, PenSquare, Trash2, ArrowRight, BadgeCheck, CheckCircle2, XCircle } from "lucide-react";
+import { useEffect, useState, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { useCart } from "@/lib/contexts/CartContext";
 import { useSidebar } from "@/lib/contexts/SidebarContext";
@@ -104,6 +104,9 @@ export function Header() {
   const [isPendingEmployeeApproval, setIsPendingEmployeeApproval] = useState(false);
   const [isApprovingEmployee, setIsApprovingEmployee] = useState(false);
   const [isRejectingEmployee, setIsRejectingEmployee] = useState(false);
+  // Ref so event listener closures can read current approval state without going stale
+  const isApprovingEmployeeRef = useRef(false);
+  const isRejectingEmployeeRef = useRef(false);
 
   useEffect(() => {
     const fetchCurrentViewer = async () => {
@@ -137,8 +140,13 @@ export function Header() {
     fetchCurrentViewer();
   }, []);
 
+  useEffect(() => { isApprovingEmployeeRef.current = isApprovingEmployee; }, [isApprovingEmployee]);
+  useEffect(() => { isRejectingEmployeeRef.current = isRejectingEmployee; }, [isRejectingEmployee]);
+
   useEffect(() => {
     const handleSaveStatus = (e: any) => {
+      // Don't let a form-submit triggered by Approve/Reject bleed into the Save Profile spinner
+      if (isApprovingEmployeeRef.current || isRejectingEmployeeRef.current) return;
       setIsEmployeeProfileSaving(e.detail?.isSaving || false);
     };
     const handleDirtyStatus = (e: any) => {
@@ -198,6 +206,17 @@ export function Header() {
     };
     window.addEventListener("employeePendingApproval", handlePendingApproval);
     return () => window.removeEventListener("employeePendingApproval", handlePendingApproval);
+  }, []);
+
+  // Listen for userState + isWorkerOnly broadcast from the profile page
+  // This is more reliable than the one-time mount fetch
+  useEffect(() => {
+    const handleWorkerState = (e: any) => {
+      if (e.detail?.userState !== undefined) setUserState(e.detail.userState);
+      if (e.detail?.isWorkerOnly !== undefined) setIsWorkerOnly(Boolean(e.detail.isWorkerOnly));
+    };
+    window.addEventListener("profileWorkerState", handleWorkerState);
+    return () => window.removeEventListener("profileWorkerState", handleWorkerState);
   }, []);
 
   return (
