@@ -140,8 +140,6 @@ export function Header() {
     fetchCurrentViewer();
   }, []);
 
-  useEffect(() => { isApprovingEmployeeRef.current = isApprovingEmployee; }, [isApprovingEmployee]);
-  useEffect(() => { isRejectingEmployeeRef.current = isRejectingEmployee; }, [isRejectingEmployee]);
 
   useEffect(() => {
     const handleSaveStatus = (e: any) => {
@@ -198,8 +196,10 @@ export function Header() {
   useEffect(() => {
     const handlePendingApproval = (e: any) => {
       setIsPendingEmployeeApproval(Boolean(e.detail?.isPending));
-      // Reset spinners when approval status changes (e.g. after approve/reject)
+      // Reset spinners AND refs when approval status changes (e.g. after approve/reject)
       if (!e.detail?.isPending) {
+        isApprovingEmployeeRef.current = false;
+        isRejectingEmployeeRef.current = false;
         setIsApprovingEmployee(false);
         setIsRejectingEmployee(false);
       }
@@ -348,6 +348,9 @@ export function Header() {
                   className="flex items-center h-9 px-3.5 text-red-600 border-red-200 hover:bg-red-50 font-semibold cursor-pointer"
                   onClick={() => {
                     if (typeof window !== 'undefined') {
+                      // Set ref SYNCHRONOUSLY before dispatch so the save-status guard
+                      // in handleSaveStatus sees it before the form-submit event fires
+                      isRejectingEmployeeRef.current = true;
                       setIsRejectingEmployee(true);
                       window.dispatchEvent(new Event('triggerEmployeeReject'));
                     }
@@ -362,6 +365,9 @@ export function Header() {
                   className="flex items-center h-9 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-sm cursor-pointer"
                   onClick={() => {
                     if (typeof window !== 'undefined') {
+                      // Set ref SYNCHRONOUSLY before dispatch so the save-status guard
+                      // in handleSaveStatus sees it before the form-submit event fires
+                      isApprovingEmployeeRef.current = true;
                       setIsApprovingEmployee(true);
                       window.dispatchEvent(new Event('triggerEmployeeApprove'));
                     }

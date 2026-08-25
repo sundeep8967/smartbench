@@ -28,6 +28,7 @@ export function DeleteInviteButton({ inviteId, email, trigger }: DeleteInviteBut
             toast({
                 title: "Invite Cancelled",
                 description: `Cancelled the invitation for ${email}.`,
+                variant: "success",
             });
             mutate("/api/employees");
             setIsOpen(false);
