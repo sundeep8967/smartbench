@@ -73,6 +73,7 @@ export default function ProfilePage() {
             phone: (userRes.data as any)?.phone || (userRes.data as any)?.mobile_number || user.user_metadata?.phone || "",
             avatar_url: currentAvatar,
             roles: memberRoles,
+            hasCompany: Boolean(memberRes.data?.company_id),
             user_state: (userRes.data as any)?.user_state || "Pending_Profile",
             isManagerOrAdmin: memberRoles.some((r: string) => ['superadmin', 'admin', 'manager', 'supervisor'].includes(r)),
             hasPrimaryRole: (rolesRes.data || []).some((r: any) => r.role_type === "primary" && r.trade_id && r.role_id),
@@ -266,12 +267,21 @@ export default function ProfilePage() {
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                             <div className="space-y-1.5">
                                 {isProfileComplete ? (
-                                    <div className="flex items-center gap-2">
-                                        <h2 className="text-sm font-bold text-gray-900">
-                                            {userData?.isManagerOrAdmin 
-                                                ? "Your Profile is Complete." 
-                                                : "Your Profile is Complete. Please Submit for Approval."}
-                                        </h2>
+                                    <div className="space-y-1">
+                                        <div className="flex items-center gap-2">
+                                            <h2 className="text-sm font-bold text-gray-900">
+                                                {userData?.isManagerOrAdmin 
+                                                    ? "Your Profile is Complete." 
+                                                    : !userData?.hasCompany
+                                                    ? "Your Profile is Complete."
+                                                    : "Your Profile is Complete. Please Submit for Approval."}
+                                            </h2>
+                                        </div>
+                                        {!userData?.hasCompany && (
+                                            <p className="text-xs text-text-secondary">
+                                                You are not currently part of a company. When you accept an invitation to join a team, you can submit your profile for approval.
+                                            </p>
+                                        )}
                                     </div>
                                 ) : (
                                     <>
