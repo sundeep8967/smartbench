@@ -169,16 +169,10 @@ export default function EmployeeProfileUnifiedPage() {
     const handleApprove = async () => {
         setIsApproving(true);
         try {
-            // Save any active dirty forms / rate controls first
-            if (activeTab === "Hourly Rate" && adminControlsRef.current?.isDirty) {
-                await adminControlsRef.current.save(true);
-            }
-            if (activeFormId) {
-                const activeForm = document.getElementById(activeFormId) as HTMLFormElement;
-                if (activeForm) {
-                    activeForm.requestSubmit();
-                }
-            }
+            // NOTE: Intentionally do NOT call requestSubmit() here.
+            // Approval is a pure state transition (Pending_Review → Profile_Complete).
+            // Auto-saving the active form tab would dispatch profileSaveStatus events
+            // that bleed into the Save Profile spinner. Admin must save manually first.
 
             const res = await fetch("/api/employees/edit", {
                 method: "POST",
@@ -211,6 +205,9 @@ export default function EmployeeProfileUnifiedPage() {
             });
         } finally {
             setIsApproving(false);
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("employeeApprovalActionDone"));
+            }
         }
     };
 
@@ -251,6 +248,9 @@ export default function EmployeeProfileUnifiedPage() {
             });
         } finally {
             setIsRejecting(false);
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("employeeApprovalActionDone"));
+            }
         }
     };
 

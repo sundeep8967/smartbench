@@ -151,6 +151,7 @@ export function Header() {
       setIsEmployeeProfileDirty(e.detail?.isDirty || false);
     };
     const handleProfileSave = (e: any) => {
+      if (isApprovingEmployeeRef.current || isRejectingEmployeeRef.current) return;
       const isSaving = Boolean(e.detail?.isSaving);
       setIsProfileSaving(isSaving);
       setIsEmployeeProfileSaving(isSaving);
@@ -202,10 +203,24 @@ export function Header() {
         isRejectingEmployeeRef.current = false;
         setIsApprovingEmployee(false);
         setIsRejectingEmployee(false);
+        setIsEmployeeProfileSaving(false);
       }
     };
+
+    const handleApprovalActionDone = () => {
+      isApprovingEmployeeRef.current = false;
+      isRejectingEmployeeRef.current = false;
+      setIsApprovingEmployee(false);
+      setIsRejectingEmployee(false);
+      setIsEmployeeProfileSaving(false);
+    };
+
     window.addEventListener("employeePendingApproval", handlePendingApproval);
-    return () => window.removeEventListener("employeePendingApproval", handlePendingApproval);
+    window.addEventListener("employeeApprovalActionDone", handleApprovalActionDone);
+    return () => {
+      window.removeEventListener("employeePendingApproval", handlePendingApproval);
+      window.removeEventListener("employeeApprovalActionDone", handleApprovalActionDone);
+    };
   }, []);
 
   // Listen for userState + isWorkerOnly broadcast from the profile page
