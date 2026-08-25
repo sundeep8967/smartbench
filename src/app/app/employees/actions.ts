@@ -36,6 +36,30 @@ export async function deleteEmployeeAction(userId: string) {
 
     if (error) throw new Error(error.message);
 
+    // Reset user_state back to Pending_Profile so if they are re-invited,
+    // they must complete and re-submit their profile for approval again.
+    // Only reset non-admin/non-manager/non-supervisor workers.
+    await adminSupabase
+        .from('users')
+        .update({ user_state: 'Pending_Profile', updated_at: new Date().toISOString() })
+        .eq('id', userId)
+        .not('user_state', 'is', null);
+
+    // Also cancel any pending invitations for this user in this company
+    const { data: removedUser } = await adminSupabase
+        .from('users')
+        .select('email')
+        .eq('id', userId)
+        .maybeSingle();
+    if (removedUser?.email) {
+        await adminSupabase
+            .from('company_invitations')
+            .update({ status: 'expired' })
+            .ilike('email', removedUser.email.trim())
+            .eq('company_id', member.company_id)
+            .eq('status', 'pending');
+    }
+
     // Clean up worker company associations (rates and availability for this company)
     await Promise.all([
         adminSupabase
@@ -150,6 +174,22 @@ export async function deleteInviteAction(inviteId: string) {
             .eq('id', inviteId);
 
         if (error) throw new Error(error.message);
+
+        // Also clean up any 'Invited' company_members record for this user
+        const { data: inviteUser } = await adminSupabase
+            .from('users')
+            .select('id')
+            .ilike('email', invite.email.trim())
+            .maybeSingle();
+
+        if (inviteUser) {
+            await adminSupabase
+                .from('company_members')
+                .delete()
+                .eq('user_id', inviteUser.id)
+                .eq('company_id', invite.company_id)
+                .eq('status', 'Invited');
+        }
 
         // Send cancellation email
         const companyData = Array.isArray(member.companies) ? member.companies[0] : member.companies;

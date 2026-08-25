@@ -20,5 +20,10 @@ export async function getTenantContext(
         .eq("user_id", userId)
         .eq("status", "Active")
         .maybeSingle();
-    return (data as TenantContext) ?? null;
+
+    if (data) {
+        return data as TenantContext;
+    }
+
+    return null;
 }

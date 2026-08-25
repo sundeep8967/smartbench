@@ -63,11 +63,12 @@ export async function POST(request: NextRequest) {
         // 3. Process each email
         for (const email of emails) {
             try {
+                const normalizedEmail = email.toLowerCase().trim();
                 // Check if user exists
                 const { data: existingUser } = await adminSupabase
                     .from('users')
                     .select('id')
-                    .eq('email', email)
+                    .ilike('email', normalizedEmail)
                     .maybeSingle();
 
                 if (existingUser) {
@@ -84,7 +85,7 @@ export async function POST(request: NextRequest) {
                         continue;
                     }
 
-                    // User exists: Add to company_members
+                    // User exists: Add to company_members in 'Invited' state
                     const { error: memberError } = await adminSupabase
                         .from('company_members')
                         .upsert({
@@ -96,22 +97,32 @@ export async function POST(request: NextRequest) {
 
                     if (memberError) throw memberError;
 
-                    // Clean up any lingering pending invite for this email in this company
-                    await adminSupabase
-                        .from('company_invitations')
-                        .update({ status: 'accepted' })
-                        .eq('company_id', companyId)
-                        .eq('email', email.toLowerCase());
-                } else {
-                    // User does not exist: Add to company_invitations
+                    // Ensure pending invitation record exists; always refresh expires_at on re-invite
+                    const newExpiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
                     const { error: inviteError } = await adminSupabase
                         .from('company_invitations')
                         .upsert({
                             company_id: companyId,
-                            email,
+                            email: normalizedEmail,
                             role: normalizedRoleToAssign,
                             status: 'pending',
-                            invited_by: user.id
+                            invited_by: user.id,
+                            expires_at: newExpiresAt
+                        }, { onConflict: 'company_id, email' });
+
+                    if (inviteError) throw inviteError;
+                } else {
+                    // User does not exist: Add to company_invitations with fresh expiry
+                    const newExpiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+                    const { error: inviteError } = await adminSupabase
+                        .from('company_invitations')
+                        .upsert({
+                            company_id: companyId,
+                            email: normalizedEmail,
+                            role: normalizedRoleToAssign,
+                            status: 'pending',
+                            invited_by: user.id,
+                            expires_at: newExpiresAt
                         }, { onConflict: 'company_id, email' });
 
                     if (inviteError) throw inviteError;

@@ -263,7 +263,7 @@ export function Sidebar() {
                         </div>
                     ) : (
                         <nav className="space-y-1">
-                            {(isWorker ? workerNav : (isSupervisor && !isManager && !isAdmin && !isSuperAdmin ? supervisorNav : mainNav)).map((item) => {
+                            {((isSuperAdmin || isAdmin || isManager) ? mainNav : (isSupervisor ? supervisorNav : workerNav)).map((item) => {
                             if (item.name === "Super Admin" && !isSuperAdmin) {
                                 return null;
                             }
