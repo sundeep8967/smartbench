@@ -179,10 +179,7 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
         );
         if (linkedCertIds.size === 0) { setBannerSuggestions([]); return; }
 
-        const alreadyAddedNames = new Set(certifications.map((c) => c.name.toLowerCase()));
-        const suggestions = systemCerts.filter(
-            (sc) => linkedCertIds.has(sc.id) && !alreadyAddedNames.has(sc.name.toLowerCase())
-        );
+        const suggestions = systemCerts.filter((sc) => linkedCertIds.has(sc.id));
         setBannerSuggestions(suggestions);
     }, [savedPrimaryRole.role_id, isLoaded, roleCertifications, systemCerts, certifications]);
 
