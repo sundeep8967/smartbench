@@ -108,6 +108,20 @@ export default function EmployeeProfileUnifiedPage() {
         }
     }, [isOverallDirty, employee]);
 
+    // Tell header whether this employee has a pending approval so it can show Reject/Approve buttons
+    useEffect(() => {
+        if (!employee) return;
+        const pending = employee.user_state === "Pending_Review" || employee.deployment_status === "Pending Approval";
+        window.dispatchEvent(new CustomEvent("employeePendingApproval", { detail: { isPending: pending, employeeId: userId } }));
+    }, [employee, userId]);
+
+    // Cleanup on unmount — hide approval buttons in header
+    useEffect(() => {
+        return () => {
+            window.dispatchEvent(new CustomEvent("employeePendingApproval", { detail: { isPending: false, employeeId: null } }));
+        };
+    }, []);
+
     const activeFormId = 
         activeTab === "General" ? "profile-general-form" :
         activeTab === "My Job" ? "profile-job-form" :
@@ -137,9 +151,18 @@ export default function EmployeeProfileUnifiedPage() {
 
         window.addEventListener("triggerEmployeeProfileSave", handleSave);
         window.addEventListener("triggerEmployeeProfileCancel", handleCancel);
+
+        // Header approval action events
+        const handleHeaderApprove = () => handleApprove();
+        const handleHeaderReject = () => setRejectDialogOpen(true);
+        window.addEventListener("triggerEmployeeApprove", handleHeaderApprove);
+        window.addEventListener("triggerEmployeeReject", handleHeaderReject);
+
         return () => {
             window.removeEventListener("triggerEmployeeProfileSave", handleSave);
             window.removeEventListener("triggerEmployeeProfileCancel", handleCancel);
+            window.removeEventListener("triggerEmployeeApprove", handleHeaderApprove);
+            window.removeEventListener("triggerEmployeeReject", handleHeaderReject);
         };
     }, [activeFormId, activeTab, router]);
 
@@ -293,7 +316,7 @@ export default function EmployeeProfileUnifiedPage() {
                 </div>
             </div>
 
-            {/* Pending Approval Admin Banner */}
+            {/* Pending Approval Admin Banner — buttons moved to global header */}
             {isPendingApproval && (
                 <div className="bg-amber-50/90 border border-amber-200/90 rounded-2xl p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div className="flex items-start gap-3.5">
@@ -311,26 +334,6 @@ export default function EmployeeProfileUnifiedPage() {
                                 This employee has submitted their profile for admin review. Verify their details, set their marketplace rates, and click <strong>Approve Profile</strong> to mark them ready.
                             </p>
                         </div>
-                    </div>
-                    <div className="flex items-center gap-2.5 shrink-0">
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setRejectDialogOpen(true)}
-                            disabled={isApproving || isRejecting}
-                            className="border-red-200 text-red-600 hover:bg-red-50 font-semibold h-9 px-3.5 cursor-pointer"
-                        >
-                            <XCircle size={15} className="mr-1.5" /> Reject
-                        </Button>
-                        <Button
-                            size="sm"
-                            onClick={handleApprove}
-                            disabled={isApproving || isRejecting}
-                            className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-9 px-4 shadow-sm cursor-pointer"
-                        >
-                            {isApproving ? <Loader2 size={15} className="mr-1.5 animate-spin" /> : <CheckCircle2 size={15} className="mr-1.5" />}
-                            Approve Profile
-                        </Button>
                     </div>
                 </div>
             )}

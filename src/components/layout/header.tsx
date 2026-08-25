@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Plus, Download, Upload, ShoppingCart, Bookmark, UserPlus, Menu, ChevronRight, Loader2, ShieldCheck, ChevronDown, Search, Save, X, CheckCheck, PenSquare, Trash2, ArrowRight, BadgeCheck } from "lucide-react";
+import { Plus, Download, Upload, ShoppingCart, Bookmark, UserPlus, Menu, ChevronRight, Loader2, ShieldCheck, ChevronDown, Search, Save, X, CheckCheck, PenSquare, Trash2, ArrowRight, BadgeCheck, CheckCircle2, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCart } from "@/lib/contexts/CartContext";
 import { useSidebar } from "@/lib/contexts/SidebarContext";
@@ -101,6 +101,9 @@ export function Header() {
   const [userState, setUserState] = useState<string | null>(null);
   const [isWorkerOnly, setIsWorkerOnly] = useState(false);
   const [isSubmittingApproval, setIsSubmittingApproval] = useState(false);
+  const [isPendingEmployeeApproval, setIsPendingEmployeeApproval] = useState(false);
+  const [isApprovingEmployee, setIsApprovingEmployee] = useState(false);
+  const [isRejectingEmployee, setIsRejectingEmployee] = useState(false);
 
   useEffect(() => {
     const fetchCurrentViewer = async () => {
@@ -171,6 +174,9 @@ export function Header() {
     setIsEmployeeProfileSaving(false);
     setIsProfileSaving(false);
     setIsSubmittingApproval(false);
+    setIsPendingEmployeeApproval(false);
+    setIsApprovingEmployee(false);
+    setIsRejectingEmployee(false);
   }, [pathname]);
 
   // Listen for profile approval submission results to reset spinner
@@ -178,6 +184,20 @@ export function Header() {
     const handleApprovalDone = () => setIsSubmittingApproval(false);
     window.addEventListener("approvalSubmitDone", handleApprovalDone);
     return () => window.removeEventListener("approvalSubmitDone", handleApprovalDone);
+  }, []);
+
+  // Listen for employee pending approval state from the employee profile page
+  useEffect(() => {
+    const handlePendingApproval = (e: any) => {
+      setIsPendingEmployeeApproval(Boolean(e.detail?.isPending));
+      // Reset spinners when approval status changes (e.g. after approve/reject)
+      if (!e.detail?.isPending) {
+        setIsApprovingEmployee(false);
+        setIsRejectingEmployee(false);
+      }
+    };
+    window.addEventListener("employeePendingApproval", handlePendingApproval);
+    return () => window.removeEventListener("employeePendingApproval", handlePendingApproval);
   }, []);
 
   return (
@@ -298,6 +318,40 @@ export function Header() {
                   </Button>
                 }
               />
+            )}
+            {/* Reject / Approve Profile buttons — shown when worker has submitted for approval */}
+            {isCurrentAdmin && isPendingEmployeeApproval && (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={isRejectingEmployee || isApprovingEmployee}
+                  className="flex items-center h-9 px-3.5 text-red-600 border-red-200 hover:bg-red-50 font-semibold cursor-pointer"
+                  onClick={() => {
+                    if (typeof window !== 'undefined') {
+                      setIsRejectingEmployee(true);
+                      window.dispatchEvent(new Event('triggerEmployeeReject'));
+                    }
+                  }}
+                >
+                  {isRejectingEmployee ? <Loader2 size={15} className="mr-1.5 animate-spin" /> : <XCircle size={15} className="mr-1.5" />}
+                  Reject
+                </Button>
+                <Button
+                  size="sm"
+                  disabled={isApprovingEmployee || isRejectingEmployee}
+                  className="flex items-center h-9 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-sm cursor-pointer"
+                  onClick={() => {
+                    if (typeof window !== 'undefined') {
+                      setIsApprovingEmployee(true);
+                      window.dispatchEvent(new Event('triggerEmployeeApprove'));
+                    }
+                  }}
+                >
+                  {isApprovingEmployee ? <Loader2 size={15} className="mr-1.5 animate-spin" /> : <CheckCircle2 size={15} className="mr-1.5" />}
+                  Approve Profile
+                </Button>
+              </>
             )}
             <Button variant="outline" size="sm" className="hidden md:flex items-center h-9 px-3" onClick={() => {
                 if (typeof window !== 'undefined') {
