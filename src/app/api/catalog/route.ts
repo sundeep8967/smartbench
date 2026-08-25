@@ -40,11 +40,22 @@ export async function GET() {
             .eq('is_active', true)
             .order('name', { ascending: true });
 
+        if (certErr) throw certErr;
+
+        // Fetch role→certification mappings so the frontend can suggest credentials
+        // based on the worker's selected Primary Role (no tier column — all linked certs are equal weight)
+        const { data: roleCertifications, error: rcErr } = await adminSupabase
+            .from('role_certifications')
+            .select('role_id, system_certification_id');
+
+        if (rcErr) throw rcErr;
+
         return NextResponse.json({ 
             trades: trades || [],
             roles: roles || [],
             specialties: specialties || [],
-            certifications: certifications || []
+            certifications: certifications || [],
+            roleCertifications: roleCertifications || [],
         });
     } catch (error: any) {
         console.error("Error fetching catalog:", error);

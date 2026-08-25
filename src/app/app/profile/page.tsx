@@ -1,10 +1,11 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Loader2, UserCircle, Briefcase, Navigation, Bell, X } from "lucide-react";
+import { Loader2, UserCircle, Briefcase, Award, Navigation, Bell, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GeneralProfileTab } from "@/components/profile/general-profile-tab";
 import { JobProfileTab } from "@/components/profile/job-profile-tab";
+import { CredentialsProfileTab } from "@/components/profile/credentials-profile-tab";
 import { MarketplacePreferencesTab } from "@/components/profile/marketplace-preferences-tab";
 import { NotificationPreferencesForm } from "@/app/app/settings/notification-preferences";
 import WorkerAvailabilityCalendar from "@/app/app/settings/worker-availability-calendar";
@@ -32,6 +33,7 @@ export default function ProfilePage() {
     const tabs = [
         { name: "General", icon: UserCircle },
         { name: "My Job", icon: Briefcase },
+        { name: "Credentials", icon: Award },
         { name: "Marketplace Preferences", icon: Navigation },
         { name: "Notifications", icon: Bell },
     ];
@@ -132,6 +134,7 @@ export default function ProfilePage() {
     const activeFormId = 
         (activeTab === "General" || activeTab === "My Profile") ? "profile-general-form" :
         activeTab === "My Job" ? "profile-job-form" :
+        activeTab === "Credentials" ? "profile-credentials-form" :
         (activeTab === "Marketplace Preferences" || activeTab === "Work Preferences") ? "profile-preferences-form" :
         "profile-notifications-form";
 
@@ -351,13 +354,18 @@ export default function ProfilePage() {
                     userId={userData?.id || ""}
                     initialData={{
                         trade: workerProfile?.trade || "",
-                        // skills is no longer passed — loaded internally via getWorkerRolesAction
-                        // certifications are loaded internally via getWorkerRolesAction (from worker_certifications table)
                     }}
                 />
             )}
 
-            {/* ─── TAB 3: Marketplace Preferences ─── */}
+            {/* ─── TAB 3: Credentials ─── */}
+            {activeTab === "Credentials" && (
+                <CredentialsProfileTab
+                    onSaveSuccess={fetchAll}
+                />
+            )}
+
+            {/* ─── TAB 4: Marketplace Preferences ─── */}
             {(activeTab === "Marketplace Preferences" || activeTab === "Work Preferences") && (
                 <div className="space-y-6">
                     <MarketplacePreferencesTab
@@ -371,7 +379,7 @@ export default function ProfilePage() {
                 </div>
             )}
 
-            {/* ─── TAB 4: Notifications ─── */}
+            {/* ─── TAB 5: Notifications ─── */}
             {activeTab === "Notifications" && (
                 <NotificationPreferencesForm initialData={userPrefs} />
             )}

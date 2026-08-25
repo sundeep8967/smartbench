@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { ChevronLeft, UserCircle, Briefcase, Navigation, CalendarDays, CheckCircle2, XCircle, AlertCircle, Loader2, DollarSign, Trash2 } from "lucide-react";
+import { ChevronLeft, UserCircle, Briefcase, Award, Navigation, CalendarDays, CheckCircle2, XCircle, AlertCircle, Loader2, DollarSign, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { useToast } from "@/components/ui/use-toast";
 import { GeneralProfileTab } from "@/components/profile/general-profile-tab";
 import { JobProfileTab } from "@/components/profile/job-profile-tab";
+import { CredentialsProfileTab } from "@/components/profile/credentials-profile-tab";
 import { MarketplacePreferencesTab } from "@/components/profile/marketplace-preferences-tab";
 import WorkerAvailabilityCalendar from "@/app/app/settings/worker-availability-calendar";
 import WorkerProfileLoading from "./loading";
@@ -21,7 +22,7 @@ import useSWR, { mutate } from "swr";
 import { motion } from "framer-motion";
 import { fetcher } from "@/lib/swr-fetcher";
 
-type TabType = "General" | "My Job" | "Marketplace Preferences" | "Availability" | "Hourly Rate";
+type TabType = "General" | "My Job" | "Credentials" | "Marketplace Preferences" | "Availability" | "Hourly Rate";
 
 export default function EmployeeProfileUnifiedPage() {
     const router = useRouter();
@@ -125,6 +126,7 @@ export default function EmployeeProfileUnifiedPage() {
     const activeFormId = 
         activeTab === "General" ? "profile-general-form" :
         activeTab === "My Job" ? "profile-job-form" :
+        activeTab === "Credentials" ? "profile-credentials-form" :
         activeTab === "Marketplace Preferences" ? "profile-preferences-form" :
         "";
 
@@ -277,6 +279,7 @@ export default function EmployeeProfileUnifiedPage() {
     const tabs = [
         { name: "General" as TabType, icon: UserCircle },
         { name: "My Job" as TabType, icon: Briefcase },
+        { name: "Credentials" as TabType, icon: Award },
         { name: "Marketplace Preferences" as TabType, icon: Navigation },
         { name: "Availability" as TabType, icon: CalendarDays },
         { name: "Hourly Rate" as TabType, icon: DollarSign },
@@ -437,8 +440,18 @@ export default function EmployeeProfileUnifiedPage() {
                         onSaveSuccess={() => mutate(`/api/employees/${userId}`)}
                         initialData={{
                             trade: employee.trade || "",
-                            certifications: employee.certifications || [],
                         }}
+                    />
+                </div>
+            )}
+
+            {/* ─── TAB 3: Credentials ─── */}
+            {activeTab === "Credentials" && (
+                <div className="space-y-6">
+                    <CredentialsProfileTab
+                        targetUserId={userId}
+                        onDirtyChange={setIsTabDirty}
+                        onSaveSuccess={() => mutate(`/api/employees/${userId}`)}
                     />
                 </div>
             )}
