@@ -14,6 +14,7 @@ import {
     Download, ArrowLeft, ArrowRight, Layers
 } from "lucide-react";
 import Papa from "papaparse";
+import * as XLSX from "xlsx";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
@@ -243,23 +244,37 @@ export function TradesManagement() {
         });
     };
 
-    // Export entire catalog to CSV
-    const handleExportCSV = () => {
-        const rows: any[] = [];
+    // Export entire catalog to Multi-Tab Excel Workbook (.xlsx) or CSV
+    const handleExportExcel = () => {
+        const wb = XLSX.utils.book_new();
+
+        // Tab 1: Overview (Combined Master View)
+        const overviewRows: any[] = [];
+        // Tab 2: Trades
+        const tradesRows = trades.map((t: any) => ({ "Trade Name": t.name }));
+        // Tab 3: Roles
+        const rolesRows: any[] = [];
+        // Tab 4: Specialties (1 row per specialty - NO PIPES)
+        const specialtiesRows: any[] = [];
+        // Tab 5: Credentials (1 row per credential - NO PIPES)
+        const credentialsRows: any[] = [];
+
         trades.forEach((t: any) => {
             const tradeRoles = roles.filter((r: any) => r.trade_id === t.id);
             if (!tradeRoles.length) {
-                rows.push({
+                overviewRows.push({
                     Trade: t.name, Role: "", Specialties: "",
                     Licenses: "", Trade_Certifications: "", Training_Certificates: "",
                     Equipment_Experience: "", Employer_Designations: "",
                 });
             } else {
                 tradeRoles.forEach((r: any) => {
-                    const rSpecs = specialties
-                        .filter((s: any) => s.role_id === r.id || (s.trade_id === t.id && !s.role_id))
-                        .map((s: any) => s.name)
-                        .join("|");
+                    rolesRows.push({ Trade: t.name, "Role Title": r.name });
+
+                    const rSpecs = specialties.filter((s: any) => s.role_id === r.id || (s.trade_id === t.id && !s.role_id));
+                    rSpecs.forEach((s: any) => {
+                        specialtiesRows.push({ Trade: t.name, Role: r.name, Specialty: s.name });
+                    });
 
                     const linkedCertIds = new Set(
                         roleCertLinks
@@ -268,13 +283,22 @@ export function TradesManagement() {
                     );
                     const roleCerts = certs.filter((c: any) => linkedCertIds.has(c.id) || c.role_id === r.id);
 
-                    const certsOfType = (type: string) =>
-                        roleCerts.filter((c: any) => (c.credential_type || 'training_cert') === type).map((c: any) => c.name).join("|");
+                    roleCerts.forEach((c: any) => {
+                        credentialsRows.push({
+                            Trade: t.name,
+                            Role: r.name,
+                            "Credential Name": c.name,
+                            "Credential Type": c.credential_type || "training_cert",
+                        });
+                    });
 
-                    rows.push({
+                    const certsOfType = (type: string) =>
+                        roleCerts.filter((c: any) => (c.credential_type || 'training_cert') === type).map((c: any) => c.name).join(", ");
+
+                    overviewRows.push({
                         Trade: t.name,
                         Role: r.name,
-                        Specialties: rSpecs,
+                        Specialties: rSpecs.map((s: any) => s.name).join(", "),
                         Licenses: certsOfType('license'),
                         Trade_Certifications: certsOfType('trade_cert'),
                         Training_Certificates: certsOfType('training_cert'),
@@ -285,23 +309,137 @@ export function TradesManagement() {
             }
         });
 
-        const csvString = Papa.unparse(rows);
-        const blob = new Blob([csvString], { type: "text/csv;charset=utf-8;" });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.setAttribute("href", url);
-        link.setAttribute("download", `SmartBench_Trades_Catalog_${new Date().toISOString().split("T")[0]}.csv`);
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
+        // Add Sheets
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(overviewRows), "Master Catalog");
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(tradesRows), "Trades");
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rolesRows), "Roles");
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(specialtiesRows), "Specialties (Row by Row)");
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(credentialsRows), "Credentials (Row by Row)");
+
+        const dateStr = new Date().toISOString().split("T")[0];
+        XLSX.writeFile(wb, `SmartBench_Catalog_MultiTab_${dateStr}.xlsx`);
+        toast({
+            title: "Excel Export Complete",
+            description: "Downloaded multi-tab workbook with separate sheets for Trades, Roles, Specialties, and Credentials.",
+            variant: "success" as any,
+        });
     };
 
-    // CSV Import handlers
-    const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    // File Upload Handler (supports .xlsx, .xls, and .csv)
+    const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file) return;
         setImportFile(file);
-        Papa.parse(file, { header: true, skipEmptyLines: true, complete: handleParseResult });
+
+        const isExcel = file.name.endsWith(".xlsx") || file.name.endsWith(".xls");
+        if (isExcel) {
+            try {
+                const arrayBuffer = await file.arrayBuffer();
+                const wb = XLSX.read(arrayBuffer, { type: "array" });
+
+                // Check if it's a multi-tab workbook (like Salesforce) or a single-sheet Excel
+                const sheetNames = wb.SheetNames;
+                const hasMultiTabs = sheetNames.some(s => ["trades", "roles", "specialties", "credentials"].includes(s.toLowerCase().trim()));
+
+                if (hasMultiTabs) {
+                    // Normalized multi-tab merge: assemble unified rows from separate sheets
+                    const rolesSheetName = sheetNames.find(s => s.toLowerCase().includes("role")) || sheetNames[0];
+                    const specsSheetName = sheetNames.find(s => s.toLowerCase().includes("specialt"));
+                    const credsSheetName = sheetNames.find(s => s.toLowerCase().includes("cred") || s.toLowerCase().includes("cert"));
+
+                    const rawRoles: any[] = XLSX.utils.sheet_to_json(wb.Sheets[rolesSheetName]);
+                    const rawSpecs: any[] = specsSheetName ? XLSX.utils.sheet_to_json(wb.Sheets[specsSheetName]) : [];
+                    const rawCreds: any[] = credsSheetName ? XLSX.utils.sheet_to_json(wb.Sheets[credsSheetName]) : [];
+
+                    // Group specialties by Trade+Role
+                    const specMap = new Map<string, string[]>();
+                    rawSpecs.forEach((row: any) => {
+                        const trade = (row.Trade || row.trade || "").trim();
+                        const role = (row.Role || row.role || row["Role Title"] || "").trim();
+                        const spec = (row.Specialty || row.specialty || row["Specialty Name"] || "").trim();
+                        if (role && spec) {
+                            const key = `${trade.toLowerCase()}::${role.toLowerCase()}`;
+                            if (!specMap.has(key)) specMap.set(key, []);
+                            specMap.get(key)!.push(spec);
+                        }
+                    });
+
+                    // Group credentials by Trade+Role and Type
+                    const credMap = new Map<string, Record<string, string[]>>();
+                    rawCreds.forEach((row: any) => {
+                        const trade = (row.Trade || row.trade || "").trim();
+                        const role = (row.Role || row.role || row["Role Title"] || "").trim();
+                        const credName = (row["Credential Name"] || row.Credential || row.Name || row.name || "").trim();
+                        const rawType = (row["Credential Type"] || row.Type || row.type || "training_cert").toLowerCase();
+                        
+                        let typeKey = "training_cert";
+                        if (rawType.includes("license")) typeKey = "license";
+                        else if (rawType.includes("trade")) typeKey = "trade_cert";
+                        else if (rawType.includes("equip")) typeKey = "equipment";
+                        else if (rawType.includes("designat")) typeKey = "designation";
+
+                        if (role && credName) {
+                            const key = `${trade.toLowerCase()}::${role.toLowerCase()}`;
+                            if (!credMap.has(key)) credMap.set(key, { license: [], trade_cert: [], training_cert: [], equipment: [], designation: [] });
+                            credMap.get(key)![typeKey].push(credName);
+                        }
+                    });
+
+                    // Assemble composite data rows
+                    const consolidatedRows = rawRoles.map((r: any) => {
+                        const trade = (r.Trade || r.trade || "").trim();
+                        const role = (r.Role || r.role || r["Role Title"] || "").trim();
+                        const key = `${trade.toLowerCase()}::${role.toLowerCase()}`;
+                        const specs = (specMap.get(key) || []).join(", ");
+                        const creds = credMap.get(key) || { license: [], trade_cert: [], training_cert: [], equipment: [], designation: [] };
+
+                        return {
+                            Trade: trade,
+                            Role: role,
+                            Specialties: specs,
+                            Licenses: creds.license.join(", "),
+                            Trade_Certifications: creds.trade_cert.join(", "),
+                            Training_Certificates: creds.training_cert.join(", "),
+                            Equipment_Experience: creds.equipment.join(", "),
+                            Employer_Designations: creds.designation.join(", "),
+                        };
+                    });
+
+                    const headers = ["Trade", "Role", "Specialties", "Licenses", "Trade_Certifications", "Training_Certificates", "Equipment_Experience", "Employer_Designations"];
+                    setCsvHeaders(headers);
+                    setCsvData(consolidatedRows);
+                    setMapping({
+                        trade: "Trade",
+                        role: "Role",
+                        specialty: "Specialties",
+                        license: "Licenses",
+                        trade_cert: "Trade_Certifications",
+                        training_cert: "Training_Certificates",
+                        equipment: "Equipment_Experience",
+                        designation: "Employer_Designations",
+                    });
+                    toast({
+                        title: "Multi-Tab Excel Detected",
+                        description: `Successfully parsed and consolidated ${consolidatedRows.length} roles from ${sheetNames.length} tabs!`,
+                        variant: "success" as any,
+                    });
+                    return;
+                }
+
+                // Single sheet Excel file
+                const firstSheet = wb.Sheets[wb.SheetNames[0]];
+                const jsonData: any[] = XLSX.utils.sheet_to_json(firstSheet, { defval: "" });
+                if (jsonData.length > 0) {
+                    const headers = Object.keys(jsonData[0]);
+                    handleParseResult({ meta: { fields: headers }, data: jsonData });
+                }
+            } catch (err: any) {
+                toast({ title: "Excel Parse Error", description: err.message || "Failed to parse Excel file", variant: "destructive" });
+            }
+        } else {
+            // CSV Fallback
+            Papa.parse(file, { header: true, skipEmptyLines: true, complete: handleParseResult });
+        }
     };
 
     const handleParseResult = (results: any) => {
@@ -411,11 +549,11 @@ export function TradesManagement() {
                     <Button
                         variant="outline"
                         size="sm"
-                        onClick={handleExportCSV}
+                        onClick={handleExportExcel}
                         className="text-xs gap-1.5 h-8 bg-white"
                     >
                         <Download size={13} />
-                        Export CSV
+                        Export Excel / CSV
                     </Button>
                     <Button
                         variant="outline"
@@ -424,7 +562,7 @@ export function TradesManagement() {
                         className="text-xs gap-1.5 h-8 bg-white"
                     >
                         <UploadCloud size={13} />
-                        Import CSV
+                        Import Excel / CSV
                     </Button>
                 </div>
             </div>
@@ -968,27 +1106,27 @@ export function TradesManagement() {
                 </DialogContent>
             </Dialog>
 
-            {/* ── CSV IMPORT MODAL ── */}
+            {/* ── CSV / EXCEL IMPORT MODAL ── */}
             <Dialog open={showImportModal} onOpenChange={setShowImportModal}>
                 <DialogContent className="max-w-lg bg-white">
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2 text-base font-bold text-gray-900">
                             <UploadCloud size={16} className="text-primary" />
-                            Import Catalog CSV
+                            Import Catalog (Excel / CSV)
                         </DialogTitle>
                         <DialogDescription className="text-xs text-text-secondary">
-                            Upload a CSV with columns: Trade, Role, Specialties (pipe-separated |), and one column per credential type.<br />
-                            Use the template from Export CSV for the correct format.
+                            Upload a Multi-Tab Excel Workbook (<strong>.xlsx</strong>) or CSV.<br />
+                            Supports individual rows per specialty / credential across tabs or single sheet files with comma-separated values.
                         </DialogDescription>
                     </DialogHeader>
 
                     {!csvHeaders.length ? (
                         <div className="space-y-4 pt-2">
                             <div>
-                                <label className="block text-xs font-semibold text-gray-700 mb-2">Select CSV File</label>
+                                <label className="block text-xs font-semibold text-gray-700 mb-2">Select Excel (.xlsx) or CSV File</label>
                                 <input
                                     type="file"
-                                    accept=".csv"
+                                    accept=".xlsx,.xls,.csv"
                                     onChange={handleFileUpload}
                                     className="block w-full text-xs text-gray-500 file:mr-3 file:py-2 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20 cursor-pointer"
                                 />
