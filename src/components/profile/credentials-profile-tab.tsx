@@ -319,11 +319,8 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
             {savedPrimaryRole.role_id && !bannerDismissed && bannerSuggestions.length > 0 && (
                 <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 flex gap-3">
                     <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-blue-900 mb-1">
+                        <p className="text-sm font-semibold text-blue-900 mb-2.5">
                             💡 Recommended &amp; Required for <span className="font-bold">{roleName}</span>
-                        </p>
-                        <p className="text-xs text-blue-700 mb-3">
-                            Workers in this role typically hold these credentials. Click <strong>[ + Add ]</strong> to attach them directly to your profile.
                         </p>
                         <div className="flex flex-wrap gap-2.5">
                             {bannerSuggestions.map((cert) => {
