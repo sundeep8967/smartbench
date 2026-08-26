@@ -45,7 +45,7 @@ export async function deleteEmployeeAction(userId: string) {
         .eq('id', userId)
         .not('user_state', 'is', null);
 
-    // Also cancel any pending invitations for this user in this company
+    // Also purge all pending invitations for this user in this company
     const { data: removedUser } = await adminSupabase
         .from('users')
         .select('email')
@@ -54,10 +54,9 @@ export async function deleteEmployeeAction(userId: string) {
     if (removedUser?.email) {
         await adminSupabase
             .from('company_invitations')
-            .update({ status: 'expired' })
+            .delete()
             .ilike('email', removedUser.email.trim())
-            .eq('company_id', member.company_id)
-            .eq('status', 'pending');
+            .eq('company_id', member.company_id);
     }
 
     // Clean up worker company associations (rates and availability for this company)

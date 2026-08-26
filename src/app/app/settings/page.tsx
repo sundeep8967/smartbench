@@ -124,8 +124,15 @@ export default function SettingsPage() {
                     .from("company_members")
                     .select("id, user_id, roles, status, users(full_name, email, mobile_number)")
                     .eq("company_id", companiesData.id)
+                    .neq("status", "Inactive")
                     .order("created_at", { ascending: true });
-                setTeamMembers((members as any[]) || []);
+                
+                // Filter out any orphaned rows where users record is missing
+                const validMembers = ((members as any[]) || []).filter(m => {
+                    const u = Array.isArray(m.users) ? m.users[0] : m.users;
+                    return Boolean(u?.email || u?.full_name);
+                });
+                setTeamMembers(validMembers);
 
                 if (companiesData.stripe_account_id) {
                     try {
