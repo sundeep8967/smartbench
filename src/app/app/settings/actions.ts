@@ -608,12 +608,13 @@ export async function updateTeamMemberRoleAction(memberId: string, newRole: stri
 
 export async function removeTeamMemberAction(memberId: string) {
     const supabase = await createClient();
+    const adminSupabase = await createAdminClient();
     const { data: { user } } = await supabase.auth.getUser();
 
     if (!user) throw new Error("Unauthorized");
 
     // Fetch the target member
-    const { data: targetMember, error: targetError } = await supabase
+    const { data: targetMember, error: targetError } = await adminSupabase
         .from('company_members')
         .select('company_id, user_id')
         .eq('id', memberId)
@@ -641,22 +642,48 @@ export async function removeTeamMemberAction(memberId: string) {
         throw new Error("Only an Admin can remove team members");
     }
 
-    const { error: updateError } = await supabase
+    // 1. Completely hard delete from company_members
+    const { error: deleteError } = await adminSupabase
         .from('company_members')
-        .update({
-            status: 'Inactive',
-            updated_at: new Date().toISOString()
-        })
+        .delete()
         .eq('id', memberId);
 
-    if (updateError) throw new Error(updateError.message);
+    if (deleteError) throw new Error(deleteError.message);
 
-    // Also clear their availability to be safe
-    await supabase
-        .from('worker_availability')
-        .update({ is_active: false })
-        .eq('worker_id', targetMember.user_id)
-        .eq('company_id', targetMember.company_id);
+    // 2. Look up target user's email to purge any related company invitations
+    const { data: targetUser } = await adminSupabase
+        .from('users')
+        .select('email')
+        .eq('id', targetMember.user_id)
+        .maybeSingle();
+
+    if (targetUser?.email) {
+        await adminSupabase
+            .from('company_invitations')
+            .delete()
+            .ilike('email', targetUser.email.trim())
+            .eq('company_id', targetMember.company_id);
+    }
+
+    // 3. Clear worker availability and company-specific rates
+    await Promise.all([
+        adminSupabase
+            .from('worker_availability')
+            .delete()
+            .eq('worker_id', targetMember.user_id)
+            .eq('company_id', targetMember.company_id),
+        adminSupabase
+            .from('worker_rates')
+            .delete()
+            .eq('worker_id', targetMember.user_id)
+            .eq('company_id', targetMember.company_id)
+    ]);
+
+    // 4. Reset user_state back to Pending_Profile
+    await adminSupabase
+        .from('users')
+        .update({ user_state: 'Pending_Profile', updated_at: new Date().toISOString() })
+        .eq('id', targetMember.user_id);
 
     revalidatePath("/app/settings");
     return { success: true };
