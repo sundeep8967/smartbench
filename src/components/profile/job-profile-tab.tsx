@@ -461,6 +461,10 @@ export function JobProfileTab({ userId, initialData, onDirtyChange, onSaveSucces
             if (typeof window !== "undefined") {
                 window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty: false } }));
                 window.dispatchEvent(new CustomEvent("employeeProfileDirtyStatus", { detail: { isDirty: false } }));
+                // Clear the credential banner dismiss so it reappears after a job profile change
+                if (primaryRole.role_id) {
+                    localStorage.removeItem(`cred_banner_dismissed_${primaryRole.role_id}`);
+                }
             }
             toast({
                 title: "Job Profile Updated",
