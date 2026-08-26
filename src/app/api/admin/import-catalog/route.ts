@@ -19,10 +19,12 @@ async function verifySuperAdmin() {
     return { user };
 }
 
-/** Split a pipe-separated cell value, trimming whitespace and ignoring empty entries. */
-function splitPipe(raw: string | undefined): string[] {
+/** Split a cell value by pipe (|), comma (,), semicolon (;), or newline (\n), trimming whitespace and ignoring empty entries. */
+function splitDelimited(raw: string | undefined): string[] {
     if (!raw) return [];
-    return raw.split("|").map((s) => s.trim()).filter(Boolean);
+    // If it contains pipe, prioritize pipe; else split by comma/semicolon/newline
+    const delimiter = raw.includes("|") ? "|" : raw.includes(";") ? ";" : raw.includes("\n") ? "\n" : ",";
+    return raw.split(delimiter).map((s) => s.trim()).filter(Boolean);
 }
 
 export async function POST(request: NextRequest) {
@@ -104,10 +106,10 @@ export async function POST(request: NextRequest) {
             }
         }
 
-        // ── 3. Specialties (pipe-separated) ─────────────────────────────────────
+        // ── 3. Specialties ─────────────────────────────────────────────────────
         // Each specialty is inserted as role-specific (role_id + trade_id).
         if (roleId && tradeId && mapping.specialty) {
-            const specNames = splitPipe(row[mapping.specialty]);
+            const specNames = splitDelimited(row[mapping.specialty]);
             for (const specName of specNames) {
                 const sKey = `${roleId}::${specName.toLowerCase()}`;
                 if (!specsMap.has(sKey)) {
@@ -125,8 +127,8 @@ export async function POST(request: NextRequest) {
         }
 
         // ── 4. Credentials — one pass per credential type ───────────────────────
-        // Each typed column is pipe-separated. We upsert the global catalog entry
-        // (system_certifications) with the correct credential_type, then link it to the role.
+        // We upsert the global catalog entry (system_certifications) with the correct
+        // credential_type, then link it to the role.
         const CRED_COLUMNS: Array<{ key: string; type: string }> = [
             { key: 'license',       type: 'license' },
             { key: 'trade_cert',    type: 'trade_cert' },
@@ -139,7 +141,7 @@ export async function POST(request: NextRequest) {
             const colHeader = (mapping as any)[key];
             if (!roleId || !colHeader) continue;
 
-            const certNames = splitPipe(row[colHeader]);
+            const certNames = splitDelimited(row[colHeader]);
             for (const certName of certNames) {
                 const cKey = certName.toLowerCase();
 

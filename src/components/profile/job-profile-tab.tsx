@@ -451,6 +451,7 @@ export function JobProfileTab({ userId, initialData, onDirtyChange, onSaveSucces
         }
         try {
             await saveWorkerRolesAction({
+                targetUserId: userId,
                 primaryRole,
                 secondaryRoles,
                 // certifications intentionally omitted — action skips cert sync when undefined
@@ -464,6 +465,8 @@ export function JobProfileTab({ userId, initialData, onDirtyChange, onSaveSucces
                 // Clear the credential banner dismiss so it reappears after a job profile change
                 if (primaryRole.role_id) {
                     localStorage.removeItem(`cred_banner_dismissed_${primaryRole.role_id}`);
+                    // Also notify the Credentials tab if it's already mounted
+                    window.dispatchEvent(new CustomEvent("jobProfileSaved", { detail: { role_id: primaryRole.role_id } }));
                 }
             }
             toast({
