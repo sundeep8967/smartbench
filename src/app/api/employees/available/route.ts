@@ -34,7 +34,9 @@ export async function GET(request: NextRequest) {
     const projectId = searchParams.get("projectId") || "";
     const shiftHoursParam = searchParams.get("shift_hours");
     const requestedShiftHours = shiftHoursParam ? parseInt(shiftHoursParam) : null;
-    const sortBy = searchParams.get("sort") || "best_match"; // best_match | top_rated | lowest_price | experience
+    const sortBy = searchParams.get("sort") || "best_match";
+    const sectorsParam = searchParams.get("sectors") || "";       // comma-separated
+    const projectTypesParam = searchParams.get("project_types") || ""; // comma-separated
 
     // New date and time filters
     const startDateSearch = searchParams.get("start_date");
@@ -157,6 +159,8 @@ export async function GET(request: NextRequest) {
             average_rating,
             trade_id,
             role_id,
+            sectors,
+            project_types,
             trades!inner(id, name),
             roles!inner(id, name),
             worker_role_specialties(
@@ -264,6 +268,28 @@ export async function GET(request: NextRequest) {
                 return certIdsArray.some((id: string) => certs.some((c: any) => c.system_certification_id === id));
             });
         }
+    }
+
+    // Filter by sectors (comma-separated; worker must have at least one matching sector across any role)
+    if (sectorsParam) {
+        const requestedSectors = sectorsParam.split(",").filter(Boolean);
+        filteredWorkers = filteredWorkers.filter((w: any) => {
+            const roles = rolesByWorker.get(w.user_id) || [];
+            return roles.some((r: any) =>
+                (r.sectors || []).some((s: string) => requestedSectors.includes(s))
+            );
+        });
+    }
+
+    // Filter by project_types (comma-separated; worker must have at least one matching type across any role)
+    if (projectTypesParam) {
+        const requestedTypes = projectTypesParam.split(",").filter(Boolean);
+        filteredWorkers = filteredWorkers.filter((w: any) => {
+            const roles = rolesByWorker.get(w.user_id) || [];
+            return roles.some((r: any) =>
+                (r.project_types || []).some((pt: string) => requestedTypes.includes(pt))
+            );
+        });
     }
 
     // Filter by min shift length

@@ -152,6 +152,8 @@ export async function getWorkerRolesAction(targetUserId?: string) {
             years_of_experience,
             trade_id,
             role_id,
+            sectors,
+            project_types,
             trades(id, name),
             roles(id, name)
         `)
@@ -224,6 +226,8 @@ export async function saveWorkerRolesAction(data: {
         role_id: string;
         years_of_experience: number;
         specialty_ids: string[];
+        sectors: string[];
+        project_types: string[];
     };
     secondaryRoles: Array<{
         id?: string;
@@ -231,6 +235,8 @@ export async function saveWorkerRolesAction(data: {
         role_id: string;
         years_of_experience: number;
         specialty_ids: string[];
+        sectors: string[];
+        project_types: string[];
     }>;
     /** When omitted (undefined), the certifications sync is skipped entirely.
      *  Pass an array only from CredentialsProfileTab — never from JobProfileTab. */
@@ -273,6 +279,8 @@ export async function saveWorkerRolesAction(data: {
                     trade_id: data.primaryRole.trade_id,
                     role_id: data.primaryRole.role_id,
                     years_of_experience: data.primaryRole.years_of_experience || 0,
+                    sectors: data.primaryRole.sectors || [],
+                    project_types: data.primaryRole.project_types || [],
                     updated_at: new Date().toISOString()
                 })
                 .eq('id', primaryRoleId);
@@ -284,7 +292,9 @@ export async function saveWorkerRolesAction(data: {
                     trade_id: data.primaryRole.trade_id,
                     role_id: data.primaryRole.role_id,
                     role_type: 'primary',
-                    years_of_experience: data.primaryRole.years_of_experience || 0
+                    years_of_experience: data.primaryRole.years_of_experience || 0,
+                    sectors: data.primaryRole.sectors || [],
+                    project_types: data.primaryRole.project_types || [],
                 })
                 .select()
                 .single();
@@ -325,6 +335,8 @@ export async function saveWorkerRolesAction(data: {
                     trade_id: sr.trade_id,
                     role_id: sr.role_id,
                     years_of_experience: sr.years_of_experience || 0,
+                    sectors: sr.sectors || [],
+                    project_types: sr.project_types || [],
                     updated_at: new Date().toISOString()
                 })
                 .eq('id', secRoleId);
@@ -336,7 +348,9 @@ export async function saveWorkerRolesAction(data: {
                     trade_id: sr.trade_id,
                     role_id: sr.role_id,
                     role_type: 'secondary',
-                    years_of_experience: sr.years_of_experience || 0
+                    years_of_experience: sr.years_of_experience || 0,
+                    sectors: sr.sectors || [],
+                    project_types: sr.project_types || [],
                 })
                 .select()
                 .single();

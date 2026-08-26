@@ -124,25 +124,31 @@ export async function POST(request: NextRequest) {
             }
         }
 
-        // ── 4. Certifications (pipe-separated) ──────────────────────────────────
-        // Architecture:
-        //   a) system_certifications — global catalog entry, UNIQUE(name). Insert once; reuse if exists.
-        //   b) role_certifications   — junction: role_id → system_certification_id. Insert per role.
-        //
-        // The CSV column maps a credential name to a role. The same credential name
-        // (e.g. "OSHA 10") will appear for many roles — we upsert the catalog entry
-        // once and create a new role_certifications link for each role.
-        if (roleId && mapping.certification) {
-            const certNames = splitPipe(row[mapping.certification]);
+        // ── 4. Credentials — one pass per credential type ───────────────────────
+        // Each typed column is pipe-separated. We upsert the global catalog entry
+        // (system_certifications) with the correct credential_type, then link it to the role.
+        const CRED_COLUMNS: Array<{ key: string; type: string }> = [
+            { key: 'license',       type: 'license' },
+            { key: 'trade_cert',    type: 'trade_cert' },
+            { key: 'training_cert', type: 'training_cert' },
+            { key: 'equipment',     type: 'equipment' },
+            { key: 'designation',   type: 'designation' },
+        ];
+
+        for (const { key, type } of CRED_COLUMNS) {
+            const colHeader = (mapping as any)[key];
+            if (!roleId || !colHeader) continue;
+
+            const certNames = splitPipe(row[colHeader]);
             for (const certName of certNames) {
                 const cKey = certName.toLowerCase();
 
-                // 4a. Ensure the global catalog entry exists
+                // 4a. Ensure the global catalog entry exists with the correct type
                 let certId: string | null = certsMap.get(cKey) || null;
                 if (!certId) {
                     const { data: newCert } = await adminSupabase
                         .from('system_certifications')
-                        .insert({ name: certName, credential_type: 'training_cert' })
+                        .insert({ name: certName, credential_type: type })
                         .select('id')
                         .single();
                     if (newCert) {

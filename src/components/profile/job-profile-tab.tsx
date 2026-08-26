@@ -52,6 +52,8 @@ interface WorkerRoleState {
     role_id: string;
     years_of_experience: number;
     specialty_ids: string[];
+    sectors: string[];
+    project_types: string[];
 }
 
 interface JobProfileTabProps {
@@ -87,6 +89,19 @@ function RoleEditorCard({
     showDelete?: boolean;
     isRequired?: boolean;
 }) {
+    const SECTORS = [
+        { value: 'commercial',   label: '🏗️ Commercial' },
+        { value: 'residential',  label: '🏠 Residential' },
+        { value: 'industrial',   label: '🏭 Industrial' },
+    ];
+    const PROJECT_TYPES = [
+        { value: 'new_construction', label: '🏗️ New Construction' },
+        { value: 'renovation',       label: '🔨 Renovation / Remodel' },
+        { value: 'service_repair',   label: '🔧 Service & Repair' },
+    ];
+
+    const toggleValue = (arr: string[], val: string) =>
+        arr.includes(val) ? arr.filter((v) => v !== val) : [...arr, val];
     const availableRoles = rolesForTrade(role.trade_id);
     const availableSpecialties = specialtiesForRole(role.trade_id, role.role_id);
 
@@ -231,6 +246,65 @@ function RoleEditorCard({
                         </div>
                     </div>
                 )}
+
+                {/* ── Sector & Project Type ──────────────────────────────────── */}
+                {role.role_id && (
+                    <div className="pt-3 border-t border-gray-100 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        {/* Sector */}
+                        <div className="space-y-2">
+                            <Label className="text-xs font-bold text-gray-700 flex items-center gap-1">
+                                Sector
+                                <InfoTooltip text="Select all sectors where you have experience in this role." />
+                            </Label>
+                            <div className="flex flex-wrap gap-1.5">
+                                {SECTORS.map(({ value, label }) => {
+                                    const active = (role.sectors || []).includes(value);
+                                    return (
+                                        <button
+                                            key={value}
+                                            type="button"
+                                            onClick={() => onChange({ ...role, sectors: toggleValue(role.sectors || [], value) })}
+                                            className={`text-xs font-semibold px-3 py-1.5 rounded-full border transition-colors cursor-pointer ${
+                                                active
+                                                    ? 'bg-primary text-white border-primary shadow-sm'
+                                                    : 'bg-white text-gray-600 border-gray-300 hover:border-primary hover:text-primary'
+                                            }`}
+                                        >
+                                            {label}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+
+                        {/* Project Type */}
+                        <div className="space-y-2">
+                            <Label className="text-xs font-bold text-gray-700 flex items-center gap-1">
+                                Project Type
+                                <InfoTooltip text="Select all project types you have experience with in this role." />
+                            </Label>
+                            <div className="flex flex-wrap gap-1.5">
+                                {PROJECT_TYPES.map(({ value, label }) => {
+                                    const active = (role.project_types || []).includes(value);
+                                    return (
+                                        <button
+                                            key={value}
+                                            type="button"
+                                            onClick={() => onChange({ ...role, project_types: toggleValue(role.project_types || [], value) })}
+                                            className={`text-xs font-semibold px-3 py-1.5 rounded-full border transition-colors cursor-pointer ${
+                                                active
+                                                    ? 'bg-primary text-white border-primary shadow-sm'
+                                                    : 'bg-white text-gray-600 border-gray-300 hover:border-primary hover:text-primary'
+                                            }`}
+                                        >
+                                            {label}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    </div>
+                )}
             </CardContent>
         </Card>
     );
@@ -250,6 +324,8 @@ export function JobProfileTab({ userId, initialData, onDirtyChange, onSaveSucces
         role_id: "",
         years_of_experience: 0,
         specialty_ids: [],
+        sectors: [],
+        project_types: [],
     });
     const [secondaryRoles, setSecondaryRoles] = useState<WorkerRoleState[]>([]);
     const [initialSnapshot, setInitialSnapshot] = useState("");
@@ -287,6 +363,8 @@ export function JobProfileTab({ userId, initialData, onDirtyChange, onSaveSucces
                     role_id: "",
                     years_of_experience: 0,
                     specialty_ids: [],
+                    sectors: [],
+                    project_types: [],
                 };
 
                 if (rolesRes.primaryRole) {
@@ -296,6 +374,8 @@ export function JobProfileTab({ userId, initialData, onDirtyChange, onSaveSucces
                         role_id: rolesRes.primaryRole.role_id || "",
                         years_of_experience: rolesRes.primaryRole.years_of_experience || 0,
                         specialty_ids: (rolesRes.primaryRole.specialties || []).map((s: any) => s.id || s.specialty_id || s),
+                        sectors: rolesRes.primaryRole.sectors || [],
+                        project_types: rolesRes.primaryRole.project_types || [],
                     };
                 } else if (initialData.trade && loadedTrades.length > 0) {
                     const matchedTrade = loadedTrades.find(
@@ -312,6 +392,8 @@ export function JobProfileTab({ userId, initialData, onDirtyChange, onSaveSucces
                     role_id: r.role_id || "",
                     years_of_experience: r.years_of_experience || 0,
                     specialty_ids: (r.specialties || []).map((s: any) => s.id || s.specialty_id || s),
+                    sectors: r.sectors || [],
+                    project_types: r.project_types || [],
                 }));
 
 
@@ -351,7 +433,7 @@ export function JobProfileTab({ userId, initialData, onDirtyChange, onSaveSucces
         }
         setSecondaryRoles((prev) => [
             ...prev,
-            { trade_id: "", role_id: "", years_of_experience: 0, specialty_ids: [] },
+            { trade_id: "", role_id: "", years_of_experience: 0, specialty_ids: [], sectors: [], project_types: [] },
         ]);
     };
 
@@ -379,6 +461,10 @@ export function JobProfileTab({ userId, initialData, onDirtyChange, onSaveSucces
             if (typeof window !== "undefined") {
                 window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty: false } }));
                 window.dispatchEvent(new CustomEvent("employeeProfileDirtyStatus", { detail: { isDirty: false } }));
+                // Clear the credential banner dismiss so it reappears after a job profile change
+                if (primaryRole.role_id) {
+                    localStorage.removeItem(`cred_banner_dismissed_${primaryRole.role_id}`);
+                }
             }
             toast({
                 title: "Job Profile Updated",
