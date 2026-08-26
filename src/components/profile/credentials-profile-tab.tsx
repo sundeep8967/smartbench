@@ -320,7 +320,7 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
                 <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 flex gap-3">
                     <div className="flex-1 min-w-0">
                         <p className="text-sm font-semibold text-blue-900 mb-2.5">
-                            💡 Recommended &amp; Required for <span className="font-bold">{roleName}</span>
+                            💡 Credentials commonly held by <span className="font-bold">{roleName}</span>
                         </p>
                         <div className="flex flex-wrap gap-2.5">
                             {bannerSuggestions.map((cert) => {
