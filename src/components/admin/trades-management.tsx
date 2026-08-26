@@ -11,7 +11,7 @@ import { useToast } from "@/components/ui/use-toast";
 import {
     Plus, Trash2, Loader2, ChevronRight, Award, Briefcase, Tag, ShieldCheck,
     UploadCloud, Star, GripVertical, Search, Pencil, Check, X, Settings2,
-    Download, ArrowLeft, ArrowRight, Layers
+    Download, ArrowLeft, ArrowRight, Layers, Eye, FileSpreadsheet
 } from "lucide-react";
 import Papa from "papaparse";
 import * as XLSX from "xlsx";
@@ -55,9 +55,11 @@ export function TradesManagement() {
     const [editingRoleTitle, setEditingRoleTitle] = useState("");
     const [editingRoleTradeId, setEditingRoleTradeId] = useState("");
 
-    // Global tag manager & CSV import modals
+    // Global tag manager & Import/Export modals
     const [showGlobalTagsModal, setShowGlobalTagsModal] = useState(false);
     const [showImportModal, setShowImportModal] = useState(false);
+    const [showExportModal, setShowExportModal] = useState(false);
+    const [activeExportTab, setActiveExportTab] = useState<"master" | "trades" | "roles" | "specialties" | "credentials">("master");
 
     // Drag state
     const [draggedTradeId, setDraggedTradeId] = useState<string | null>(null);
@@ -244,19 +246,12 @@ export function TradesManagement() {
         });
     };
 
-    // Export entire catalog to Multi-Tab Excel Workbook (.xlsx) or CSV
-    const handleExportExcel = () => {
-        const wb = XLSX.utils.book_new();
-
-        // Tab 1: Overview (Combined Master View)
+    // Build structured datasets for Multi-Tab Excel Export & Preview
+    const exportDataset = useMemo(() => {
         const overviewRows: any[] = [];
-        // Tab 2: Trades
         const tradesRows = trades.map((t: any) => ({ "Trade Name": t.name }));
-        // Tab 3: Roles
         const rolesRows: any[] = [];
-        // Tab 4: Specialties (1 row per specialty - NO PIPES)
         const specialtiesRows: any[] = [];
-        // Tab 5: Credentials (1 row per credential - NO PIPES)
         const credentialsRows: any[] = [];
 
         trades.forEach((t: any) => {
@@ -309,18 +304,48 @@ export function TradesManagement() {
             }
         });
 
-        // Add Sheets
-        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(overviewRows), "Master Catalog");
-        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(tradesRows), "Trades");
-        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rolesRows), "Roles");
-        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(specialtiesRows), "Specialties");
-        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(credentialsRows), "Credentials");
+        return {
+            master: overviewRows,
+            trades: tradesRows,
+            roles: rolesRows,
+            specialties: specialtiesRows,
+            credentials: credentialsRows,
+        };
+    }, [trades, roles, specialties, certs, roleCertLinks]);
+
+    // Download Multi-Tab Excel Workbook (.xlsx)
+    const handleDownloadExcel = () => {
+        const wb = XLSX.utils.book_new();
+
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(exportDataset.master), "Master Catalog");
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(exportDataset.trades), "Trades");
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(exportDataset.roles), "Roles");
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(exportDataset.specialties), "Specialties");
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(exportDataset.credentials), "Credentials");
 
         const dateStr = new Date().toISOString().split("T")[0];
         XLSX.writeFile(wb, `SmartBench_Catalog_MultiTab_${dateStr}.xlsx`);
         toast({
             title: "Excel Export Complete",
             description: "Downloaded multi-tab workbook with separate sheets for Trades, Roles, Specialties, and Credentials.",
+            variant: "success" as any,
+        });
+    };
+
+    // Download Single-Sheet CSV
+    const handleDownloadCSV = () => {
+        const csvString = Papa.unparse(exportDataset.master);
+        const blob = new Blob([csvString], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.setAttribute("href", url);
+        link.setAttribute("download", `SmartBench_Catalog_${new Date().toISOString().split("T")[0]}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        toast({
+            title: "CSV Export Complete",
+            description: "Downloaded single-sheet CSV catalog.",
             variant: "success" as any,
         });
     };
@@ -549,11 +574,11 @@ export function TradesManagement() {
                     <Button
                         variant="outline"
                         size="sm"
-                        onClick={handleExportExcel}
+                        onClick={() => setShowExportModal(true)}
                         className="text-xs gap-1.5 h-8 bg-white"
                     >
-                        <Download size={13} />
-                        Export Excel / CSV
+                        <FileSpreadsheet size={13} className="text-emerald-600" />
+                        Export Excel
                     </Button>
                     <Button
                         variant="outline"
@@ -562,7 +587,7 @@ export function TradesManagement() {
                         className="text-xs gap-1.5 h-8 bg-white"
                     >
                         <UploadCloud size={13} />
-                        Import Excel / CSV
+                        Import Excel
                     </Button>
                 </div>
             </div>
@@ -1106,50 +1131,61 @@ export function TradesManagement() {
                 </DialogContent>
             </Dialog>
 
-            {/* ── CSV / EXCEL IMPORT MODAL ── */}
+            {/* ── EXCEL IMPORT MODAL WITH PREVIEW ── */}
             <Dialog open={showImportModal} onOpenChange={setShowImportModal}>
-                <DialogContent className="max-w-lg bg-white">
+                <DialogContent className="max-w-3xl bg-white max-h-[90vh] flex flex-col">
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2 text-base font-bold text-gray-900">
                             <UploadCloud size={16} className="text-primary" />
-                            Import Catalog (Excel / CSV)
+                            Import Catalog (Excel)
                         </DialogTitle>
                         <DialogDescription className="text-xs text-text-secondary">
-                            Upload a Multi-Tab Excel Workbook (<strong>.xlsx</strong>) or CSV.<br />
-                            Supports individual rows per specialty / credential across tabs or single sheet files with comma-separated values.
+                            Upload a Multi-Tab Excel Workbook (<strong>.xlsx</strong>) with individual rows per item across tabs.
                         </DialogDescription>
                     </DialogHeader>
 
                     {!csvHeaders.length ? (
                         <div className="space-y-4 pt-2">
-                            <div>
-                                <label className="block text-xs font-semibold text-gray-700 mb-2">Select Excel (.xlsx) or CSV File</label>
-                                <input
-                                    type="file"
-                                    accept=".xlsx,.xls,.csv"
-                                    onChange={handleFileUpload}
-                                    className="block w-full text-xs text-gray-500 file:mr-3 file:py-2 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20 cursor-pointer"
-                                />
+                            <div className="border-2 border-dashed border-gray-200 rounded-xl p-8 text-center hover:border-primary/50 transition-colors bg-gray-50/50">
+                                <FileSpreadsheet className="mx-auto h-10 w-10 text-primary/70 mb-2" />
+                                <label className="block text-sm font-semibold text-gray-800 mb-1 cursor-pointer">
+                                    Choose Excel (.xlsx) file
+                                    <input
+                                        type="file"
+                                        accept=".xlsx,.xls,.csv"
+                                        onChange={handleFileUpload}
+                                        className="hidden"
+                                    />
+                                </label>
+                                <p className="text-xs text-gray-400">Click to browse your computer</p>
                             </div>
                         </div>
                     ) : (
-                        <div className="space-y-3 pt-2">
-                            <p className="text-xs text-text-secondary font-medium">{csvData.length} rows detected. Confirm column mapping:</p>
-                            <div className="grid grid-cols-2 gap-2.5">
+                        <div className="space-y-3 pt-1 flex-1 overflow-y-auto pr-1">
+                            <div className="flex items-center justify-between bg-blue-50/70 border border-blue-100 px-3 py-2 rounded-lg">
+                                <span className="text-xs font-semibold text-blue-900 flex items-center gap-1.5">
+                                    <Eye size={13} className="text-blue-600" />
+                                    {csvData.length} records ready to import
+                                </span>
+                                <span className="text-[11px] text-blue-700">Confirm column mapping below</span>
+                            </div>
+
+                            {/* Column Mapping Selectors */}
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-gray-50/80 p-3 rounded-lg border border-gray-100">
                                 {([
                                     { field: 'trade',         label: 'Trade' },
                                     { field: 'role',          label: 'Role' },
                                     { field: 'specialty',     label: 'Specialties' },
                                     { field: 'license',       label: '🏛️ Licenses' },
-                                    { field: 'trade_cert',    label: '📜 Trade Certifications' },
-                                    { field: 'training_cert', label: '🎓 Training Certificates' },
-                                    { field: 'equipment',     label: '🚜 Equipment Experience' },
-                                    { field: 'designation',   label: '🛡️ Employer Designations' },
+                                    { field: 'trade_cert',    label: '📜 Trade Certs' },
+                                    { field: 'training_cert', label: '🎓 Training Certs' },
+                                    { field: 'equipment',     label: '🚜 Equipment' },
+                                    { field: 'designation',   label: '🛡️ Designations' },
                                 ] as const).map(({ field, label }) => (
                                     <div key={field}>
-                                        <label className="block text-[10px] font-bold text-text-secondary uppercase tracking-wide mb-1">{label}</label>
+                                        <label className="block text-[10px] font-bold text-gray-600 uppercase tracking-wide mb-1">{label}</label>
                                         <Select value={(mapping as any)[field]} onValueChange={v => setMapping((m: any) => ({ ...m, [field]: v }))}>
-                                            <SelectTrigger className="h-8 text-xs bg-white"><SelectValue placeholder="— skip —" /></SelectTrigger>
+                                            <SelectTrigger className="h-7 text-xs bg-white"><SelectValue placeholder="— skip —" /></SelectTrigger>
                                             <SelectContent>
                                                 <SelectItem value="">— skip —</SelectItem>
                                                 {csvHeaders.map(h => <SelectItem key={h} value={h}>{h}</SelectItem>)}
@@ -1158,17 +1194,145 @@ export function TradesManagement() {
                                     </div>
                                 ))}
                             </div>
+
+                            {/* Live Import Data Preview Table */}
+                            <div className="space-y-1.5">
+                                <h5 className="text-xs font-bold text-gray-800 flex items-center justify-between">
+                                    <span>Data Preview (First 5 Rows)</span>
+                                    <span className="text-[10px] text-gray-400 font-normal">Total {csvData.length} rows</span>
+                                </h5>
+                                <div className="border border-gray-200 rounded-lg overflow-x-auto max-h-[220px]">
+                                    <table className="min-w-full divide-y divide-gray-200 text-xs text-left">
+                                        <thead className="bg-gray-50 text-gray-700 font-semibold sticky top-0">
+                                            <tr>
+                                                <th className="px-2.5 py-1.5">#</th>
+                                                <th className="px-2.5 py-1.5">Trade</th>
+                                                <th className="px-2.5 py-1.5">Role</th>
+                                                <th className="px-2.5 py-1.5">Specialties</th>
+                                                <th className="px-2.5 py-1.5">Credentials</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-gray-100 bg-white">
+                                            {csvData.slice(0, 5).map((row: any, i: number) => (
+                                                <tr key={i} className="hover:bg-gray-50/80">
+                                                    <td className="px-2.5 py-1 text-gray-400 font-mono text-[10px]">{i + 1}</td>
+                                                    <td className="px-2.5 py-1 font-medium text-gray-900">{mapping.trade ? row[mapping.trade] : "—"}</td>
+                                                    <td className="px-2.5 py-1 text-gray-800">{mapping.role ? row[mapping.role] : "—"}</td>
+                                                    <td className="px-2.5 py-1 text-gray-600 max-w-[200px] truncate" title={mapping.specialty ? row[mapping.specialty] : ""}>
+                                                        {mapping.specialty ? row[mapping.specialty] : "—"}
+                                                    </td>
+                                                    <td className="px-2.5 py-1 text-gray-600 max-w-[200px] truncate">
+                                                        {[
+                                                            mapping.license && row[mapping.license],
+                                                            mapping.trade_cert && row[mapping.trade_cert],
+                                                            mapping.training_cert && row[mapping.training_cert],
+                                                            mapping.equipment && row[mapping.equipment],
+                                                            mapping.designation && row[mapping.designation],
+                                                        ].filter(Boolean).join(", ") || "—"}
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+
                             <div className="flex justify-end gap-2 pt-3 border-t border-gray-100">
                                 <Button variant="outline" size="sm" onClick={() => { setCsvHeaders([]); setCsvData([]); setImportFile(null); }}>
                                     Reset
                                 </Button>
                                 <Button size="sm" onClick={handleImport} disabled={importing} className="bg-primary hover:bg-primary/90 text-xs font-semibold">
                                     {importing ? <Loader2 size={13} className="animate-spin mr-1.5" /> : <UploadCloud size={13} className="mr-1.5" />}
-                                    Run Import
+                                    Import {csvData.length} Records
                                 </Button>
                             </div>
                         </div>
                     )}
+                </DialogContent>
+            </Dialog>
+
+            {/* ── EXCEL EXPORT PREVIEW MODAL ── */}
+            <Dialog open={showExportModal} onOpenChange={setShowExportModal}>
+                <DialogContent className="max-w-4xl bg-white max-h-[90vh] flex flex-col">
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2 text-base font-bold text-gray-900">
+                            <FileSpreadsheet size={16} className="text-emerald-600" />
+                            Export Catalog (Excel)
+                        </DialogTitle>
+                        <DialogDescription className="text-xs text-text-secondary">
+                            Preview the exact data sheets before downloading your Multi-Tab Excel (.xlsx) workbook.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    {/* Preview Tabs Selector */}
+                    <div className="flex items-center justify-between gap-2 border-b border-gray-200 pb-2">
+                        <div className="flex items-center gap-1.5 overflow-x-auto">
+                            {([
+                                { id: 'master',      label: 'Master Catalog', count: exportDataset.master.length },
+                                { id: 'trades',      label: 'Trades',         count: exportDataset.trades.length },
+                                { id: 'roles',       label: 'Roles',          count: exportDataset.roles.length },
+                                { id: 'specialties', label: 'Specialties',    count: exportDataset.specialties.length },
+                                { id: 'credentials', label: 'Credentials',    count: exportDataset.credentials.length },
+                            ] as const).map(({ id, label, count }) => (
+                                <button
+                                    key={id}
+                                    onClick={() => setActiveExportTab(id)}
+                                    className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5 ${
+                                        activeExportTab === id
+                                            ? 'bg-primary text-white shadow-xs'
+                                            : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                                    }`}
+                                >
+                                    <span>{label}</span>
+                                    <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${
+                                        activeExportTab === id ? 'bg-white/20 text-white' : 'bg-gray-200 text-gray-700'
+                                    }`}>
+                                        {count}
+                                    </span>
+                                </button>
+                            ))}
+                        </div>
+
+                        {/* Download action buttons */}
+                        <div className="flex items-center gap-2 shrink-0">
+                            <Button
+                                size="sm"
+                                onClick={handleDownloadExcel}
+                                className="h-8 text-xs font-semibold gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
+                            >
+                                <FileSpreadsheet size={13} />
+                                Download Excel (.xlsx)
+                            </Button>
+                        </div>
+                    </div>
+
+                    {/* Preview Table for Active Tab */}
+                    <div className="flex-1 overflow-auto border border-gray-200 rounded-lg max-h-[420px]">
+                        <table className="min-w-full divide-y divide-gray-200 text-xs text-left">
+                            <thead className="bg-gray-50 text-gray-700 font-semibold sticky top-0 shadow-2xs">
+                                <tr>
+                                    <th className="px-3 py-2 font-mono text-[10px] text-gray-400">#</th>
+                                    {exportDataset[activeExportTab][0] && Object.keys(exportDataset[activeExportTab][0]).map((col) => (
+                                        <th key={col} className="px-3 py-2 uppercase text-[10px] tracking-wider text-gray-600 font-bold whitespace-nowrap">
+                                            {col.replace(/_/g, ' ')}
+                                        </th>
+                                    ))}
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-100 bg-white">
+                                {exportDataset[activeExportTab].map((row: any, i: number) => (
+                                    <tr key={i} className="hover:bg-gray-50/80 transition-colors">
+                                        <td className="px-3 py-1.5 text-gray-400 font-mono text-[10px]">{i + 1}</td>
+                                        {Object.values(row).map((val: any, j: number) => (
+                                            <td key={j} className="px-3 py-1.5 text-gray-800 max-w-[320px] truncate" title={String(val || '')}>
+                                                {val ? String(val) : <span className="text-gray-300 italic">—</span>}
+                                            </td>
+                                        ))}
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
                 </DialogContent>
             </Dialog>
         </div>
