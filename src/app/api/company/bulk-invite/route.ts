@@ -71,11 +71,12 @@ export async function POST(request: Request) {
 
                 const companyName = inviterCompanyName;
 
+                const normalizedEmail = (invite.email || '').toLowerCase().trim();
                 // Check if user exists
                 const { data: existingUser } = await supabaseAdmin
                     .from('users')
                     .select('id')
-                    .eq('email', invite.email)
+                    .ilike('email', normalizedEmail)
                     .maybeSingle();
 
                 const rawRole = (invite.role || 'worker').toLowerCase();
@@ -99,7 +100,7 @@ export async function POST(request: Request) {
                         continue;
                     }
 
-                    // User exists: Add to company_members
+                    // User exists: Add to company_members in 'Invited' state
                     const { error: memberError } = await supabaseAdmin
                         .from('company_members')
                         .upsert({
@@ -111,19 +112,25 @@ export async function POST(request: Request) {
 
                     if (memberError) throw memberError;
 
-                    // Clean up any lingering pending invite for this email in this company
-                    await supabaseAdmin
+                    // Ensure pending invitation record exists for tracking and cancellation/resend
+                    const { error: inviteError } = await supabaseAdmin
                         .from('company_invitations')
-                        .update({ status: 'accepted' })
-                        .eq('company_id', companyId)
-                        .eq('email', invite.email.toLowerCase());
+                        .upsert({
+                            company_id: companyId,
+                            email: normalizedEmail,
+                            role: roleToAssign,
+                            status: 'pending',
+                            invited_by: user.id
+                        }, { onConflict: 'company_id, email' });
+
+                    if (inviteError) throw inviteError;
                 } else {
                     // User does not exist: Add to company_invitations
                     const { error: inviteError } = await supabaseAdmin
                         .from('company_invitations')
                         .upsert({
                             company_id: companyId,
-                            email: invite.email.toLowerCase(),
+                            email: normalizedEmail,
                             role: roleToAssign,
                             status: 'pending',
                             invited_by: user.id

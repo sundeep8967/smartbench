@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { ChevronLeft, UserCircle, Briefcase, Navigation, CalendarDays, CheckCircle2, XCircle, AlertCircle, Loader2, DollarSign, Trash2 } from "lucide-react";
+import { ChevronLeft, UserCircle, Briefcase, Award, Navigation, CalendarDays, CheckCircle2, XCircle, AlertCircle, Loader2, DollarSign, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { useToast } from "@/components/ui/use-toast";
 import { GeneralProfileTab } from "@/components/profile/general-profile-tab";
 import { JobProfileTab } from "@/components/profile/job-profile-tab";
+import { CredentialsProfileTab } from "@/components/profile/credentials-profile-tab";
 import { MarketplacePreferencesTab } from "@/components/profile/marketplace-preferences-tab";
 import WorkerAvailabilityCalendar from "@/app/app/settings/worker-availability-calendar";
 import WorkerProfileLoading from "./loading";
@@ -21,7 +22,7 @@ import useSWR, { mutate } from "swr";
 import { motion } from "framer-motion";
 import { fetcher } from "@/lib/swr-fetcher";
 
-type TabType = "General" | "My Job" | "Marketplace Preferences" | "Availability" | "Hourly Rate";
+type TabType = "General" | "My Job" | "Credentials" | "Marketplace Preferences" | "Availability" | "Hourly Rate";
 
 export default function EmployeeProfileUnifiedPage() {
     const router = useRouter();
@@ -108,9 +109,24 @@ export default function EmployeeProfileUnifiedPage() {
         }
     }, [isOverallDirty, employee]);
 
+    // Tell header whether this employee has a pending approval so it can show Reject/Approve buttons
+    useEffect(() => {
+        if (!employee) return;
+        const pending = employee.user_state === "Pending_Review" || employee.deployment_status === "Pending Approval";
+        window.dispatchEvent(new CustomEvent("employeePendingApproval", { detail: { isPending: pending, employeeId: userId } }));
+    }, [employee, userId]);
+
+    // Cleanup on unmount — hide approval buttons in header
+    useEffect(() => {
+        return () => {
+            window.dispatchEvent(new CustomEvent("employeePendingApproval", { detail: { isPending: false, employeeId: null } }));
+        };
+    }, []);
+
     const activeFormId = 
         activeTab === "General" ? "profile-general-form" :
         activeTab === "My Job" ? "profile-job-form" :
+        activeTab === "Credentials" ? "profile-credentials-form" :
         activeTab === "Marketplace Preferences" ? "profile-preferences-form" :
         "";
 
@@ -137,25 +153,28 @@ export default function EmployeeProfileUnifiedPage() {
 
         window.addEventListener("triggerEmployeeProfileSave", handleSave);
         window.addEventListener("triggerEmployeeProfileCancel", handleCancel);
+
+        // Header approval action events
+        const handleHeaderApprove = () => handleApprove();
+        const handleHeaderReject = () => setRejectDialogOpen(true);
+        window.addEventListener("triggerEmployeeApprove", handleHeaderApprove);
+        window.addEventListener("triggerEmployeeReject", handleHeaderReject);
+
         return () => {
             window.removeEventListener("triggerEmployeeProfileSave", handleSave);
             window.removeEventListener("triggerEmployeeProfileCancel", handleCancel);
+            window.removeEventListener("triggerEmployeeApprove", handleHeaderApprove);
+            window.removeEventListener("triggerEmployeeReject", handleHeaderReject);
         };
     }, [activeFormId, activeTab, router]);
 
     const handleApprove = async () => {
         setIsApproving(true);
         try {
-            // Save any active dirty forms / rate controls first
-            if (activeTab === "Hourly Rate" && adminControlsRef.current?.isDirty) {
-                await adminControlsRef.current.save(true);
-            }
-            if (activeFormId) {
-                const activeForm = document.getElementById(activeFormId) as HTMLFormElement;
-                if (activeForm) {
-                    activeForm.requestSubmit();
-                }
-            }
+            // NOTE: Intentionally do NOT call requestSubmit() here.
+            // Approval is a pure state transition (Pending_Review → Profile_Complete).
+            // Auto-saving the active form tab would dispatch profileSaveStatus events
+            // that bleed into the Save Profile spinner. Admin must save manually first.
 
             const res = await fetch("/api/employees/edit", {
                 method: "POST",
@@ -188,6 +207,9 @@ export default function EmployeeProfileUnifiedPage() {
             });
         } finally {
             setIsApproving(false);
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("employeeApprovalActionDone"));
+            }
         }
     };
 
@@ -228,6 +250,9 @@ export default function EmployeeProfileUnifiedPage() {
             });
         } finally {
             setIsRejecting(false);
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("employeeApprovalActionDone"));
+            }
         }
     };
 
@@ -254,6 +279,7 @@ export default function EmployeeProfileUnifiedPage() {
     const tabs = [
         { name: "General" as TabType, icon: UserCircle },
         { name: "My Job" as TabType, icon: Briefcase },
+        { name: "Credentials" as TabType, icon: Award },
         { name: "Marketplace Preferences" as TabType, icon: Navigation },
         { name: "Availability" as TabType, icon: CalendarDays },
         { name: "Hourly Rate" as TabType, icon: DollarSign },
@@ -293,7 +319,7 @@ export default function EmployeeProfileUnifiedPage() {
                 </div>
             </div>
 
-            {/* Pending Approval Admin Banner */}
+            {/* Pending Approval Admin Banner — buttons moved to global header */}
             {isPendingApproval && (
                 <div className="bg-amber-50/90 border border-amber-200/90 rounded-2xl p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div className="flex items-start gap-3.5">
@@ -311,26 +337,6 @@ export default function EmployeeProfileUnifiedPage() {
                                 This employee has submitted their profile for admin review. Verify their details, set their marketplace rates, and click <strong>Approve Profile</strong> to mark them ready.
                             </p>
                         </div>
-                    </div>
-                    <div className="flex items-center gap-2.5 shrink-0">
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setRejectDialogOpen(true)}
-                            disabled={isApproving || isRejecting}
-                            className="border-red-200 text-red-600 hover:bg-red-50 font-semibold h-9 px-3.5 cursor-pointer"
-                        >
-                            <XCircle size={15} className="mr-1.5" /> Reject
-                        </Button>
-                        <Button
-                            size="sm"
-                            onClick={handleApprove}
-                            disabled={isApproving || isRejecting}
-                            className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-9 px-4 shadow-sm cursor-pointer"
-                        >
-                            {isApproving ? <Loader2 size={15} className="mr-1.5 animate-spin" /> : <CheckCircle2 size={15} className="mr-1.5" />}
-                            Approve Profile
-                        </Button>
                     </div>
                 </div>
             )}
@@ -434,8 +440,18 @@ export default function EmployeeProfileUnifiedPage() {
                         onSaveSuccess={() => mutate(`/api/employees/${userId}`)}
                         initialData={{
                             trade: employee.trade || "",
-                            certifications: employee.certifications || [],
                         }}
+                    />
+                </div>
+            )}
+
+            {/* ─── TAB 3: Credentials ─── */}
+            {activeTab === "Credentials" && (
+                <div className="space-y-6">
+                    <CredentialsProfileTab
+                        targetUserId={userId}
+                        onDirtyChange={setIsTabDirty}
+                        onSaveSuccess={() => mutate(`/api/employees/${userId}`)}
                     />
                 </div>
             )}

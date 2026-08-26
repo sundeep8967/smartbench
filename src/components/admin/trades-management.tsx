@@ -78,6 +78,27 @@ export function TradesManagement() {
     const certs = useMemo(() => data?.certifications?.filter((c: any) => c.is_active !== false) || [], [data]);
     const roleCertLinks = useMemo(() => data?.roleCertLinks || [], [data]);
 
+    // De-duplicated views for the Global Library modal (unique by name, case-insensitive)
+    const uniqueSpecialties = useMemo(() => {
+        const seen = new Set<string>();
+        return specialties.filter((s: any) => {
+            const key = s.name.toLowerCase();
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+        });
+    }, [specialties]);
+
+    const uniqueCerts = useMemo(() => {
+        const seen = new Set<string>();
+        return certs.filter((c: any) => {
+            const key = c.name.toLowerCase();
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+        });
+    }, [certs]);
+
     // Auto-select first trade if none selected
     const activeTrade = useMemo(() => {
         if (!trades.length) return null;
@@ -221,22 +242,26 @@ export function TradesManagement() {
         trades.forEach((t: any) => {
             const tradeRoles = roles.filter((r: any) => r.trade_id === t.id);
             if (!tradeRoles.length) {
-                rows.push({
-                    Trade: t.name,
-                    Role: "",
-                    Specialties: "",
-                    Certifications: ""
-                });
+                rows.push({ Trade: t.name, Role: "", Specialties: "", Certifications: "" });
             } else {
                 tradeRoles.forEach((r: any) => {
-                    const rSpecs = specialties.filter((s: any) => s.role_id === r.id || (s.trade_id === t.id && !s.role_id)).map((s: any) => s.name).join("|");
-                    const rCerts = certs.filter((c: any) => c.role_id === r.id || (c.trade_id === t.id && !c.role_id)).map((c: any) => c.name).join("|");
-                    rows.push({
-                        Trade: t.name,
-                        Role: r.name,
-                        Specialties: rSpecs,
-                        Certifications: rCerts
-                    });
+                    const rSpecs = specialties
+                        .filter((s: any) => s.role_id === r.id || (s.trade_id === t.id && !s.role_id))
+                        .map((s: any) => s.name)
+                        .join("|");
+
+                    // Use role_certifications junction (same source as the suggestion banner)
+                    const linkedCertIds = new Set(
+                        roleCertLinks
+                            .filter((l: any) => l.role_id === r.id)
+                            .map((l: any) => l.system_certification_id)
+                    );
+                    const rCerts = certs
+                        .filter((c: any) => linkedCertIds.has(c.id) || c.role_id === r.id)
+                        .map((c: any) => c.name)
+                        .join("|");
+
+                    rows.push({ Trade: t.name, Role: r.name, Specialties: rSpecs, Certifications: rCerts });
                 });
             }
         });
@@ -820,10 +845,10 @@ export function TradesManagement() {
                         {/* Specialties Library */}
                         <div className="space-y-2 border border-gray-100 rounded-lg p-3 bg-gray-50/50">
                             <h4 className="text-xs font-bold text-gray-900 flex items-center justify-between">
-                                <span>Global Specialties ({specialties.length})</span>
+                                <span>Global Specialties ({uniqueSpecialties.length} unique)</span>
                             </h4>
                             <div className="space-y-1 max-h-[300px] overflow-y-auto">
-                                {specialties.map((s: any) => (
+                                {uniqueSpecialties.map((s: any) => (
                                     <div key={s.id} className="flex items-center justify-between bg-white px-2.5 py-1.5 rounded border border-gray-200 text-xs">
                                         <span className="truncate">{s.name}</span>
                                         <Button
@@ -842,22 +867,36 @@ export function TradesManagement() {
                         {/* Certifications Library */}
                         <div className="space-y-2 border border-gray-100 rounded-lg p-3 bg-gray-50/50">
                             <h4 className="text-xs font-bold text-gray-900 flex items-center justify-between">
-                                <span>Global Certifications ({certs.length})</span>
+                                <span>Global Certifications ({uniqueCerts.length} unique)</span>
                             </h4>
                             <div className="space-y-1 max-h-[300px] overflow-y-auto">
-                                {certs.map((c: any) => (
-                                    <div key={c.id} className="flex items-center justify-between bg-white px-2.5 py-1.5 rounded border border-gray-200 text-xs">
-                                        <span className="truncate">{c.name}</span>
-                                        <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            onClick={() => apiCall("delete", "certification", { id: c.id })}
-                                            className="h-6 w-6 p-0 text-red-500 hover:bg-red-50"
-                                        >
-                                            <Trash2 size={12} />
-                                        </Button>
-                                    </div>
-                                ))}
+                                {uniqueCerts.map((c: any) => {
+                                    const typeLabel: Record<string, string> = {
+                                        license: "Lic",
+                                        trade_cert: "Trade",
+                                        training_cert: "Training",
+                                        equipment: "Equip",
+                                        designation: "Desig",
+                                    };
+                                    return (
+                                        <div key={c.id} className="flex items-center justify-between bg-white px-2.5 py-1.5 rounded border border-gray-200 text-xs gap-2">
+                                            <span className="truncate flex-1">{c.name}</span>
+                                            {c.credential_type && (
+                                                <span className="shrink-0 text-[9px] font-semibold px-1.5 py-0.5 rounded bg-blue-50 text-blue-600 border border-blue-200">
+                                                    {typeLabel[c.credential_type] || c.credential_type}
+                                                </span>
+                                            )}
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                onClick={() => apiCall("delete", "certification", { id: c.id })}
+                                                className="h-6 w-6 p-0 text-red-500 hover:bg-red-50 shrink-0"
+                                            >
+                                                <Trash2 size={12} />
+                                            </Button>
+                                        </div>
+                                    );
+                                })}
                             </div>
                         </div>
                     </div>

@@ -117,12 +117,25 @@ export async function GET(request: NextRequest) {
 
     const listedWorkerIds = new Set((availability || []).map(a => a.worker_id));
 
-    // Get pending invitations
-    const { data: invitations } = await supabase
+    // Get pending invitations using adminSupabase (bypasses RLS issues)
+    const { data: invitations } = await adminSupabase
         .from('company_invitations')
         .select('id, email, role, status, created_at')
         .eq('company_id', member.company_id)
         .eq('status', 'pending');
+
+    // Get any invited company_members
+    const { data: invitedMembers } = await adminSupabase
+        .from('company_members')
+        .select(`
+            id,
+            user_id,
+            roles,
+            status,
+            user:users!inner(full_name, email, user_state)
+        `)
+        .eq('company_id', member.company_id)
+        .eq('status', 'Invited');
 
     // Get company settings
     const { data: companyDetails } = await supabase
@@ -206,16 +219,44 @@ export async function GET(request: NextRequest) {
     });
 
     const memberEmails = new Set((members || []).map(m => (m.user as any)?.email?.toLowerCase()).filter(Boolean));
+    const processedInviteEmails = new Set<string>();
 
     const inviteEmployees = (invitations || [])
         .filter(inv => inv.email && !memberEmails.has(inv.email.toLowerCase()))
-        .map(inv => ({
-            id: inv.id,
-            user_id: inv.id,
-            name: inv.email.split('@')[0],
-            email: inv.email,
+        .map(inv => {
+            processedInviteEmails.add(inv.email.toLowerCase());
+            return {
+                id: inv.id,
+                user_id: inv.id,
+                name: inv.email.split('@')[0],
+                email: inv.email,
+                user_state: 'Invited',
+                roles: [inv.role],
+                primary_role: null,
+                secondary_roles: [],
+                status: 'Invite Sent',
+                deployment_status: 'Invite Sent',
+                trade: null,
+                skills: [],
+                photo_url: null,
+                hourly_rate: null,
+                home_zip_code: null,
+                is_invitation: true
+            };
+        });
+
+    const pendingMemberEmployees = (invitedMembers || [])
+        .filter(m => {
+            const email = (m.user as any)?.email?.toLowerCase();
+            return email && !memberEmails.has(email) && !processedInviteEmails.has(email);
+        })
+        .map(m => ({
+            id: m.id,
+            user_id: m.user_id,
+            name: (m.user as any)?.full_name || (m.user as any)?.email?.split('@')[0] || 'Invited User',
+            email: (m.user as any)?.email || '',
             user_state: 'Invited',
-            roles: [inv.role],
+            roles: m.roles,
             primary_role: null,
             secondary_roles: [],
             status: 'Invite Sent',
@@ -228,7 +269,7 @@ export async function GET(request: NextRequest) {
             is_invitation: true
         }));
 
-    const allEmployees = [...employees, ...inviteEmployees];
+    const allEmployees = [...employees, ...inviteEmployees, ...pendingMemberEmployees];
 
     // Compute metrics
     const totalEmployees = employees.length;

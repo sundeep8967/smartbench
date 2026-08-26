@@ -29,6 +29,7 @@ export function DeleteEmployeeButton({ employeeId, employeeName, trigger, onDele
             toast({
                 title: "Employee Removed",
                 description: `${employeeName} was successfully removed.`,
+                variant: "success",
             });
             mutate("/api/employees");
             setIsOpen(false);

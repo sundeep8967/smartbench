@@ -232,7 +232,9 @@ export async function saveWorkerRolesAction(data: {
         years_of_experience: number;
         specialty_ids: string[];
     }>;
-    certifications: Array<{
+    /** When omitted (undefined), the certifications sync is skipped entirely.
+     *  Pass an array only from CredentialsProfileTab — never from JobProfileTab. */
+    certifications?: Array<{
         id?: string;
         name: string;
         system_certification_id?: string | null;
@@ -245,7 +247,7 @@ export async function saveWorkerRolesAction(data: {
         document_url?: string;
         years_experience?: number | null;
         appointing_employer?: string;
-    }>;
+    }> | null;
 }) {
     const supabase = await createClient();
     const adminSupabase = await createAdminClient();
@@ -362,25 +364,41 @@ export async function saveWorkerRolesAction(data: {
         primaryTradeName = tradeObj?.name || "";
     }
 
-    // 4. Sync 5-section certifications relationally
-    const { data: currentCerts } = await adminSupabase
-        .from('worker_certifications')
-        .select('id')
-        .eq('worker_id', effectiveUserId);
+    // 4. Sync 5-section certifications relationally.
+    // IMPORTANT: Only run if certifications were explicitly provided (non-null).
+    // JobProfileTab passes undefined — we must NOT touch certifications in that case.
+    if (data.certifications != null) {
+        const { data: currentCerts } = await adminSupabase
+            .from('worker_certifications')
+            .select('id')
+            .eq('worker_id', effectiveUserId);
 
-    const incomingCertIds = data.certifications.map(c => c.id).filter(Boolean);
-    const certsToDelete = (currentCerts || []).filter((c: any) => !incomingCertIds.includes(c.id)).map((c: any) => c.id);
+        const incomingCertIds = data.certifications.map(c => c.id).filter(Boolean);
+        const certsToDelete = (currentCerts || []).filter((c: any) => !incomingCertIds.includes(c.id)).map((c: any) => c.id);
 
-    if (certsToDelete.length > 0) {
-        await adminSupabase.from('worker_certifications').delete().in('id', certsToDelete);
-    }
+        if (certsToDelete.length > 0) {
+            await adminSupabase.from('worker_certifications').delete().in('id', certsToDelete);
+        }
 
-    for (const cert of data.certifications) {
-        if (cert.id) {
-            // Update existing record
-            await adminSupabase
-                .from('worker_certifications')
-                .update({
+        for (const cert of data.certifications) {
+            if (cert.id) {
+                await adminSupabase
+                    .from('worker_certifications')
+                    .update({
+                        cert_number: cert.cert_number || null,
+                        issuing_org: cert.issuing_org || null,
+                        issue_date: cert.issue_date || null,
+                        expiration_date: cert.expiration_date || null,
+                        document_url: cert.document_url || null,
+                        years_experience: cert.years_experience !== undefined ? cert.years_experience : null,
+                        appointing_employer: cert.appointing_employer || null,
+                    })
+                    .eq('id', cert.id);
+            } else {
+                await adminSupabase.from('worker_certifications').insert({
+                    worker_id: effectiveUserId,
+                    system_certification_id: cert.system_certification_id || null,
+                    credential_type: (cert.credential_type as any) || 'training_cert',
                     cert_number: cert.cert_number || null,
                     issuing_org: cert.issuing_org || null,
                     issue_date: cert.issue_date || null,
@@ -388,22 +406,8 @@ export async function saveWorkerRolesAction(data: {
                     document_url: cert.document_url || null,
                     years_experience: cert.years_experience !== undefined ? cert.years_experience : null,
                     appointing_employer: cert.appointing_employer || null,
-                })
-                .eq('id', cert.id);
-        } else {
-            // Insert new record
-            await adminSupabase.from('worker_certifications').insert({
-                worker_id: effectiveUserId,
-                system_certification_id: cert.system_certification_id || null,
-                credential_type: (cert.credential_type as any) || 'training_cert',
-                cert_number: cert.cert_number || null,
-                issuing_org: cert.issuing_org || null,
-                issue_date: cert.issue_date || null,
-                expiration_date: cert.expiration_date || null,
-                document_url: cert.document_url || null,
-                years_experience: cert.years_experience !== undefined ? cert.years_experience : null,
-                appointing_employer: cert.appointing_employer || null,
-            });
+                });
+            }
         }
     }
 

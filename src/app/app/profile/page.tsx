@@ -1,10 +1,11 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Loader2, UserCircle, Briefcase, Navigation, Bell, X, Save, BadgeCheck } from "lucide-react";
+import { Loader2, UserCircle, Briefcase, Award, Navigation, Bell, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GeneralProfileTab } from "@/components/profile/general-profile-tab";
 import { JobProfileTab } from "@/components/profile/job-profile-tab";
+import { CredentialsProfileTab } from "@/components/profile/credentials-profile-tab";
 import { MarketplacePreferencesTab } from "@/components/profile/marketplace-preferences-tab";
 import { NotificationPreferencesForm } from "@/app/app/settings/notification-preferences";
 import WorkerAvailabilityCalendar from "@/app/app/settings/worker-availability-calendar";
@@ -32,6 +33,7 @@ export default function ProfilePage() {
     const tabs = [
         { name: "General", icon: UserCircle },
         { name: "My Job", icon: Briefcase },
+        { name: "Credentials", icon: Award },
         { name: "Marketplace Preferences", icon: Navigation },
         { name: "Notifications", icon: Bell },
     ];
@@ -73,6 +75,7 @@ export default function ProfilePage() {
             phone: (userRes.data as any)?.phone || (userRes.data as any)?.mobile_number || user.user_metadata?.phone || "",
             avatar_url: currentAvatar,
             roles: memberRoles,
+            hasCompany: Boolean(memberRes.data?.company_id),
             user_state: (userRes.data as any)?.user_state || "Pending_Profile",
             isManagerOrAdmin: memberRoles.some((r: string) => ['superadmin', 'admin', 'manager', 'supervisor'].includes(r)),
             hasPrimaryRole: (rolesRes.data || []).some((r: any) => r.role_type === "primary" && r.trade_id && r.role_id),
@@ -83,6 +86,17 @@ export default function ProfilePage() {
         if (prefsRes.data) setUserPrefs(prefsRes.data);
         if (rejectionRes.data?.message) setRejectionNote(rejectionRes.data.message);
         setLoadingPage(false);
+
+        // Broadcast user_state and role info to the global header
+        // so it can show/hide the Submit/Resubmit buttons without its own stale fetch
+        if (typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("profileWorkerState", {
+                detail: {
+                    userState: mergedUser.user_state,
+                    isWorkerOnly: !mergedUser.isManagerOrAdmin && mergedUser.roles.length > 0
+                }
+            }));
+        }
     };
 
     useEffect(() => {
@@ -92,7 +106,11 @@ export default function ProfilePage() {
             if (document.visibilityState === "visible") fetchAll();
         };
         document.addEventListener("visibilitychange", handleVisibility);
-        return () => document.removeEventListener("visibilitychange", handleVisibility);
+        return () => {
+            document.removeEventListener("visibilitychange", handleVisibility);
+            // Clear header approval buttons when leaving this page
+            window.dispatchEvent(new CustomEvent("profileWorkerState", { detail: { userState: null, isWorkerOnly: false } }));
+        };
     }, []);
 
     // Sync tab from URL on browser navigation
@@ -116,6 +134,7 @@ export default function ProfilePage() {
     const activeFormId = 
         (activeTab === "General" || activeTab === "My Profile") ? "profile-general-form" :
         activeTab === "My Job" ? "profile-job-form" :
+        activeTab === "Credentials" ? "profile-credentials-form" :
         (activeTab === "Marketplace Preferences" || activeTab === "Work Preferences") ? "profile-preferences-form" :
         "profile-notifications-form";
 
@@ -133,6 +152,14 @@ export default function ProfilePage() {
 
     const [submittingOnboarding, setSubmittingOnboarding] = useState(false);
 
+    // Listen for header button click to trigger approval submission
+    useEffect(() => {
+        const handleTrigger = () => handleSubmitOnboarding();
+        window.addEventListener('triggerApprovalSubmit', handleTrigger);
+        return () => window.removeEventListener('triggerApprovalSubmit', handleTrigger);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isProfileComplete]);
+
     const handleSubmitOnboarding = async () => {
         if (!isProfileComplete) return;
         setSubmittingOnboarding(true);
@@ -145,6 +172,7 @@ export default function ProfilePage() {
                     description: res.error,
                     variant: "destructive"
                 });
+                window.dispatchEvent(new Event('approvalSubmitDone'));
                 return;
             }
             setUserData((prev: any) => ({ ...prev, user_state: "Pending_Review" }));
@@ -161,6 +189,7 @@ export default function ProfilePage() {
             });
         } finally {
             setSubmittingOnboarding(false);
+            window.dispatchEvent(new Event('approvalSubmitDone'));
         }
     };
 
@@ -199,23 +228,6 @@ export default function ProfilePage() {
                                 </p>
                             )}
                         </div>
-                        <Button
-                            size="sm"
-                            onClick={handleSubmitOnboarding}
-                            disabled={submittingOnboarding || !isProfileComplete}
-                            className={`font-bold shadow-xs shrink-0 ${
-                                isProfileComplete
-                                    ? "bg-primary text-white hover:bg-primary/90 cursor-pointer"
-                                    : "bg-gray-200 text-gray-400 cursor-not-allowed hover:bg-gray-200"
-                            }`}
-                        >
-                            {submittingOnboarding ? (
-                                <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
-                            ) : (
-                                <Save className="h-4 w-4 mr-1.5" />
-                            )}
-                            Resubmit for Approval
-                        </Button>
                     </div>
                 </div>
             )}
@@ -258,12 +270,21 @@ export default function ProfilePage() {
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                             <div className="space-y-1.5">
                                 {isProfileComplete ? (
-                                    <div className="flex items-center gap-2">
-                                        <h2 className="text-sm font-bold text-gray-900">
-                                            {userData?.isManagerOrAdmin 
-                                                ? "Your Profile is Complete." 
-                                                : "Your Profile is Complete. Please Submit for Approval."}
-                                        </h2>
+                                    <div className="space-y-1">
+                                        <div className="flex items-center gap-2">
+                                            <h2 className="text-sm font-bold text-gray-900">
+                                                {userData?.isManagerOrAdmin 
+                                                    ? "Your Profile is Complete." 
+                                                    : !userData?.hasCompany
+                                                    ? "Your Profile is Complete."
+                                                    : "Your Profile is Complete. Please Submit for Approval."}
+                                            </h2>
+                                        </div>
+                                        {!userData?.hasCompany && (
+                                            <p className="text-xs text-text-secondary">
+                                                You are not currently part of a company. When you accept an invitation to join a team, you can submit your profile for approval.
+                                            </p>
+                                        )}
                                     </div>
                                 ) : (
                                     <>
@@ -279,43 +300,6 @@ export default function ProfilePage() {
                                     </>
                                 )}
                             </div>
-                            {userData?.isManagerOrAdmin ? (
-                                <Button
-                                    size="sm"
-                                    onClick={handleSubmitOnboarding}
-                                    disabled={submittingOnboarding || !isProfileComplete}
-                                    className={`font-bold shadow-xs shrink-0 ${
-                                        isProfileComplete 
-                                            ? "bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer" 
-                                            : "bg-gray-200 text-gray-400 cursor-not-allowed hover:bg-gray-200"
-                                    }`}
-                                >
-                                    {submittingOnboarding ? (
-                                        <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
-                                    ) : (
-                                        <BadgeCheck className="h-4 w-4 mr-1.5" />
-                                    )}
-                                    Approve
-                                </Button>
-                            ) : (
-                                <Button
-                                    size="sm"
-                                    onClick={handleSubmitOnboarding}
-                                    disabled={submittingOnboarding || !isProfileComplete}
-                                    className={`font-bold shadow-xs shrink-0 ${
-                                        isProfileComplete 
-                                            ? "bg-primary text-white hover:bg-primary/90 cursor-pointer" 
-                                            : "bg-gray-200 text-gray-400 cursor-not-allowed hover:bg-gray-200"
-                                    }`}
-                                >
-                                    {submittingOnboarding ? (
-                                        <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
-                                    ) : (
-                                        <Save className="h-4 w-4 mr-1.5" />
-                                    )}
-                                    Submit for Approval
-                                </Button>
-                            )}
                         </div>
                     )}
                 </div>
@@ -370,13 +354,18 @@ export default function ProfilePage() {
                     userId={userData?.id || ""}
                     initialData={{
                         trade: workerProfile?.trade || "",
-                        // skills is no longer passed — loaded internally via getWorkerRolesAction
-                        // certifications are loaded internally via getWorkerRolesAction (from worker_certifications table)
                     }}
                 />
             )}
 
-            {/* ─── TAB 3: Marketplace Preferences ─── */}
+            {/* ─── TAB 3: Credentials ─── */}
+            {activeTab === "Credentials" && (
+                <CredentialsProfileTab
+                    onSaveSuccess={fetchAll}
+                />
+            )}
+
+            {/* ─── TAB 4: Marketplace Preferences ─── */}
             {(activeTab === "Marketplace Preferences" || activeTab === "Work Preferences") && (
                 <div className="space-y-6">
                     <MarketplacePreferencesTab
@@ -390,7 +379,7 @@ export default function ProfilePage() {
                 </div>
             )}
 
-            {/* ─── TAB 4: Notifications ─── */}
+            {/* ─── TAB 5: Notifications ─── */}
             {activeTab === "Notifications" && (
                 <NotificationPreferencesForm initialData={userPrefs} />
             )}
