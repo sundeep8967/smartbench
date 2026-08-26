@@ -15,6 +15,8 @@ interface WorkerRoleState {
     role_id: string;
     years_of_experience: number;
     specialty_ids: string[];
+    sectors: string[];
+    project_types: string[];
 }
 
 interface Certification {
@@ -86,7 +88,7 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
 
     // Stored primary + secondary roles (read-only here — needed to pass back on save without clobbering)
     const [savedPrimaryRole, setSavedPrimaryRole] = useState<WorkerRoleState>({
-        trade_id: "", role_id: "", years_of_experience: 0, specialty_ids: [],
+        trade_id: "", role_id: "", years_of_experience: 0, specialty_ids: [], sectors: [], project_types: [],
     });
     const [savedSecondaryRoles, setSavedSecondaryRoles] = useState<WorkerRoleState[]>([]);
 
@@ -131,8 +133,10 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
                           role_id: rolesRes.primaryRole.role_id || "",
                           years_of_experience: rolesRes.primaryRole.years_of_experience || 0,
                           specialty_ids: (rolesRes.primaryRole.specialties || []).map((s: any) => s.id || s.specialty_id || s),
+                          sectors: rolesRes.primaryRole.sectors || [],
+                          project_types: rolesRes.primaryRole.project_types || [],
                       }
-                    : { trade_id: "", role_id: "", years_of_experience: 0, specialty_ids: [] };
+                    : { trade_id: "", role_id: "", years_of_experience: 0, specialty_ids: [], sectors: [], project_types: [] };
 
                 const secRoles: WorkerRoleState[] = (rolesRes.secondaryRoles || []).map((r: any) => ({
                     id: r.id,
@@ -140,6 +144,8 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
                     role_id: r.role_id || "",
                     years_of_experience: r.years_of_experience || 0,
                     specialty_ids: (r.specialties || []).map((s: any) => s.id || s.specialty_id || s),
+                    sectors: r.sectors || [],
+                    project_types: r.project_types || [],
                 }));
 
                 const loadedCerts: Certification[] = rolesRes.certifications || [];
@@ -301,43 +307,38 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
             {savedPrimaryRole.role_id && !bannerDismissed && bannerSuggestions.length > 0 && (
                 <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 flex gap-3">
                     <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-blue-900 mb-2">
-                            💡 Based on your role as <span className="font-bold">{roleName}</span>, workers typically hold the following credentials. Would you like to add them now?
+                        <p className="text-sm font-semibold text-blue-900 mb-1">
+                            💡 Recommended for <span className="font-bold">{roleName}</span>
                         </p>
-                        <ul className="space-y-1.5">
+                        <p className="text-xs text-blue-700 mb-3">
+                            Workers in this role typically hold these credentials. Search for them in the sections below to add them to your profile.
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
                             {bannerSuggestions.map((cert) => {
                                 const alreadyAdded = certifications.some(
                                     (c) => c.name.toLowerCase() === cert.name.toLowerCase()
                                 );
                                 return (
-                                    <li key={cert.id} className="flex items-center justify-between gap-3">
-                                        <span className="text-sm text-blue-800 min-w-0 truncate">
-                                            {cert.name}
-                                            <span className="ml-1.5 text-[10px] font-medium px-1.5 py-0.5 rounded bg-blue-100 text-blue-600">
-                                                {TYPE_LABELS[cert.credential_type] || cert.credential_type}
-                                            </span>
+                                    <span
+                                        key={cert.id}
+                                        className={`inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full border ${
+                                            alreadyAdded
+                                                ? "bg-emerald-50 border-emerald-200 text-emerald-700"
+                                                : "bg-white border-blue-200 text-blue-800"
+                                        }`}
+                                        title={alreadyAdded ? "Already in your profile" : TYPE_LABELS[cert.credential_type] || cert.credential_type}
+                                    >
+                                        {alreadyAdded && <span className="text-emerald-600" aria-hidden>✓</span>}
+                                        {cert.name}
+                                        <span className={`text-[9px] font-semibold uppercase tracking-wide px-1 py-0.5 rounded ${
+                                            alreadyAdded ? "bg-emerald-100 text-emerald-600" : "bg-blue-100 text-blue-500"
+                                        }`}>
+                                            {TYPE_LABELS[cert.credential_type] || cert.credential_type}
                                         </span>
-                                        {alreadyAdded ? (
-                                            <span className="shrink-0 text-xs text-emerald-600 font-semibold">
-                                                ✓ Added
-                                            </span>
-                                        ) : (
-                                            <button
-                                                type="button"
-                                                onClick={() => handleAddCredential({
-                                                    name: cert.name,
-                                                    system_certification_id: cert.id,
-                                                    credential_type: cert.credential_type,
-                                                })}
-                                                className="shrink-0 text-xs font-semibold text-blue-700 hover:text-blue-900 border border-blue-300 hover:border-blue-500 rounded-md px-2 py-0.5 bg-white hover:bg-blue-50 transition-colors cursor-pointer"
-                                            >
-                                                + Add
-                                            </button>
-                                        )}
-                                    </li>
+                                    </span>
                                 );
                             })}
-                        </ul>
+                        </div>
                     </div>
                     <button
                         type="button"

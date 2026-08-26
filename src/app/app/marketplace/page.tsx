@@ -264,6 +264,8 @@ export default function MarketplacePage() {
     const [filterStartDate, setFilterStartDate] = useState<Date | undefined>(undefined);
     const [filterEndDate, setFilterEndDate] = useState<Date | undefined>(undefined);
     const [sortBy, setSortBy] = useState("top_rated");
+    const [selectedSectors, setSelectedSectors] = useState<string[]>([]);
+    const [selectedProjectTypes, setSelectedProjectTypes] = useState<string[]>([]);
 
     // Booking
     const [employeeToBook, setEmployeeToBook] = useState<WorkerData | null>(null);
@@ -303,6 +305,8 @@ export default function MarketplacePage() {
     if (startTimes.length > 0 && !startTimes.includes("Any")) draftParams.set("start_time", startTimes.join(","));
     if (filterStartDate) draftParams.set("start_date", filterStartDate.toISOString());
     if (filterEndDate) draftParams.set("end_date", filterEndDate.toISOString());
+    if (selectedSectors.length > 0) draftParams.set("sectors", selectedSectors.join(","));
+    if (selectedProjectTypes.length > 0) draftParams.set("project_types", selectedProjectTypes.join(","));
     draftParams.set("sort", sortBy);
 
     const [appliedQueryParams, setAppliedQueryParams] = useState(draftParams.toString());
@@ -653,6 +657,8 @@ export default function MarketplacePage() {
                                         setFilterStartDate(undefined);
                                         setFilterEndDate(undefined);
                                         setZipInputValue("");
+                                        setSelectedSectors([]);
+                                        setSelectedProjectTypes([]);
                                     }}
                                     className="text-xs font-semibold text-primary hover:text-primary transition-colors"
                                 >
@@ -1062,6 +1068,85 @@ export default function MarketplacePage() {
                                         </AccordionContent>
                                     </AccordionItem>
                                 </Accordion>
+                            </div>
+
+                            {/* ── SECTOR & PROJECT TYPE ── */}
+                            <div className="space-y-3 mt-4">
+                                <div className="w-full h-px bg-gray-100" />
+
+                                {/* Sector */}
+                                <div className="space-y-2">
+                                    <div className="flex items-center justify-between">
+                                        <Label className="text-[11px] font-bold text-text-secondary tracking-wide">Sector</Label>
+                                        {selectedSectors.length > 0 && (
+                                            <button onClick={() => setSelectedSectors([])} className="text-[10px] font-bold text-primary hover:underline">
+                                                Reset ({selectedSectors.length})
+                                            </button>
+                                        )}
+                                    </div>
+                                    <div className="flex flex-wrap gap-1.5">
+                                        {([
+                                            { value: 'commercial',  label: '🏗️ Commercial' },
+                                            { value: 'residential', label: '🏠 Residential' },
+                                            { value: 'industrial',  label: '🏭 Industrial' },
+                                        ]).map(({ value, label }) => {
+                                            const active = selectedSectors.includes(value);
+                                            return (
+                                                <button
+                                                    key={value}
+                                                    type="button"
+                                                    onClick={() => setSelectedSectors(prev =>
+                                                        prev.includes(value) ? prev.filter(v => v !== value) : [...prev, value]
+                                                    )}
+                                                    className={`text-xs font-semibold px-3 py-1.5 rounded-full border transition-colors cursor-pointer ${
+                                                        active
+                                                            ? 'bg-primary text-white border-primary shadow-sm'
+                                                            : 'bg-white text-gray-600 border-gray-300 hover:border-primary hover:text-primary'
+                                                    }`}
+                                                >
+                                                    {label}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+
+                                {/* Project Type */}
+                                <div className="space-y-2">
+                                    <div className="flex items-center justify-between">
+                                        <Label className="text-[11px] font-bold text-text-secondary tracking-wide">Project Type</Label>
+                                        {selectedProjectTypes.length > 0 && (
+                                            <button onClick={() => setSelectedProjectTypes([])} className="text-[10px] font-bold text-primary hover:underline">
+                                                Reset ({selectedProjectTypes.length})
+                                            </button>
+                                        )}
+                                    </div>
+                                    <div className="flex flex-wrap gap-1.5">
+                                        {([
+                                            { value: 'new_construction', label: '🏗️ New Construction' },
+                                            { value: 'renovation',       label: '🔨 Renovation' },
+                                            { value: 'service_repair',   label: '🔧 Service & Repair' },
+                                        ]).map(({ value, label }) => {
+                                            const active = selectedProjectTypes.includes(value);
+                                            return (
+                                                <button
+                                                    key={value}
+                                                    type="button"
+                                                    onClick={() => setSelectedProjectTypes(prev =>
+                                                        prev.includes(value) ? prev.filter(v => v !== value) : [...prev, value]
+                                                    )}
+                                                    className={`text-xs font-semibold px-3 py-1.5 rounded-full border transition-colors cursor-pointer ${
+                                                        active
+                                                            ? 'bg-primary text-white border-primary shadow-sm'
+                                                            : 'bg-white text-gray-600 border-gray-300 hover:border-primary hover:text-primary'
+                                                    }`}
+                                                >
+                                                    {label}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
                             </div>
 
                             <div className="w-full h-px bg-gray-100 my-4" />

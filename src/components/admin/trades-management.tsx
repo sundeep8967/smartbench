@@ -45,7 +45,10 @@ export function TradesManagement() {
     const [newTradeName, setNewTradeName] = useState("");
     const [newRoleName, setNewRoleName] = useState("");
     const [newSpecInput, setNewSpecInput] = useState("");
-    const [newCertInput, setNewCertInput] = useState("");
+    // One input state per credential type
+    const [newCertInputs, setNewCertInputs] = useState<Record<string, string>>({
+        license: "", trade_cert: "", training_cert: "", equipment: "", designation: "",
+    });
 
     // Role Details Edit state in Pane 3
     const [editingRoleTitle, setEditingRoleTitle] = useState("");
@@ -69,7 +72,10 @@ export function TradesManagement() {
     const [importFile, setImportFile] = useState<File | null>(null);
     const [csvHeaders, setCsvHeaders] = useState<string[]>([]);
     const [csvData, setCsvData] = useState<any[]>([]);
-    const [mapping, setMapping] = useState({ trade: "", role: "", specialty: "", certification: "" });
+    const [mapping, setMapping] = useState({
+        trade: "", role: "", specialty: "",
+        license: "", trade_cert: "", training_cert: "", equipment: "", designation: "",
+    });
     const [importing, setImporting] = useState(false);
 
     const trades = useMemo(() => data?.trades?.filter((t: any) => t.is_active !== false) || [], [data]);
@@ -210,8 +216,8 @@ export function TradesManagement() {
         setNewSpecInput("");
     };
 
-    // Add certification to active role
-    const handleAddCertToRole = async (certName: string) => {
+    // Add certification with explicit type to active role
+    const handleAddCertToRole = async (certName: string, credentialType: string) => {
         if (!certName.trim() || !activeTrade || !activeRole) return;
         const exists = roleCertifications.some((c: any) => c.name.toLowerCase() === certName.trim().toLowerCase());
         if (exists) {
@@ -221,9 +227,10 @@ export function TradesManagement() {
         await apiCall("create", "certification", {
             name: certName.trim(),
             trade_id: activeTrade.id,
-            role_id: activeRole.id
+            role_id: activeRole.id,
+            credential_type: credentialType,
         });
-        setNewCertInput("");
+        setNewCertInputs((prev) => ({ ...prev, [credentialType]: "" }));
     };
 
     // Save edited role details
@@ -242,7 +249,11 @@ export function TradesManagement() {
         trades.forEach((t: any) => {
             const tradeRoles = roles.filter((r: any) => r.trade_id === t.id);
             if (!tradeRoles.length) {
-                rows.push({ Trade: t.name, Role: "", Specialties: "", Certifications: "" });
+                rows.push({
+                    Trade: t.name, Role: "", Specialties: "",
+                    Licenses: "", Trade_Certifications: "", Training_Certificates: "",
+                    Equipment_Experience: "", Employer_Designations: "",
+                });
             } else {
                 tradeRoles.forEach((r: any) => {
                     const rSpecs = specialties
@@ -250,18 +261,26 @@ export function TradesManagement() {
                         .map((s: any) => s.name)
                         .join("|");
 
-                    // Use role_certifications junction (same source as the suggestion banner)
                     const linkedCertIds = new Set(
                         roleCertLinks
                             .filter((l: any) => l.role_id === r.id)
                             .map((l: any) => l.system_certification_id)
                     );
-                    const rCerts = certs
-                        .filter((c: any) => linkedCertIds.has(c.id) || c.role_id === r.id)
-                        .map((c: any) => c.name)
-                        .join("|");
+                    const roleCerts = certs.filter((c: any) => linkedCertIds.has(c.id) || c.role_id === r.id);
 
-                    rows.push({ Trade: t.name, Role: r.name, Specialties: rSpecs, Certifications: rCerts });
+                    const certsOfType = (type: string) =>
+                        roleCerts.filter((c: any) => (c.credential_type || 'training_cert') === type).map((c: any) => c.name).join("|");
+
+                    rows.push({
+                        Trade: t.name,
+                        Role: r.name,
+                        Specialties: rSpecs,
+                        Licenses: certsOfType('license'),
+                        Trade_Certifications: certsOfType('trade_cert'),
+                        Training_Certificates: certsOfType('training_cert'),
+                        Equipment_Experience: certsOfType('equipment'),
+                        Employer_Designations: certsOfType('designation'),
+                    });
                 });
             }
         });
@@ -290,19 +309,25 @@ export function TradesManagement() {
         if (headers.length === 0) { toast({ title: "Invalid Data", description: "Could not parse headers.", variant: "destructive" }); return; }
         setCsvHeaders(headers);
         setCsvData(results.data);
-        const newMapping = { trade: "", role: "", specialty: "", certification: "" };
+        const newMapping = { trade: "", role: "", specialty: "", license: "", trade_cert: "", training_cert: "", equipment: "", designation: "" };
         headers.forEach((h: string) => {
-            const lower = h.toLowerCase();
-            if (!newMapping.trade && (lower === "trade" || lower.includes("trade"))) newMapping.trade = h;
-            else if (!newMapping.role && (lower === "role" || lower.includes("role") || lower.includes("title"))) newMapping.role = h;
-            else if (!newMapping.specialty && (lower === "specialty" || lower.includes("special") || lower.includes("skill"))) newMapping.specialty = h;
-            else if (!newMapping.certification && (lower === "certification" || lower.includes("cert") || lower.includes("license"))) newMapping.certification = h;
+            const lower = h.toLowerCase().replace(/\s/g, '_');
+            if (!newMapping.trade         && (lower === 'trade'))                                   newMapping.trade         = h;
+            else if (!newMapping.role     && (lower === 'role' || lower.includes('title')))         newMapping.role          = h;
+            else if (!newMapping.specialty && (lower.includes('special') || lower.includes('skill'))) newMapping.specialty   = h;
+            else if (!newMapping.license  && (lower === 'licenses' || lower.includes('license')))  newMapping.license       = h;
+            else if (!newMapping.trade_cert && lower === 'trade_certifications')                    newMapping.trade_cert    = h;
+            else if (!newMapping.training_cert && lower === 'training_certificates')                newMapping.training_cert = h;
+            else if (!newMapping.equipment && lower === 'equipment_experience')                     newMapping.equipment     = h;
+            else if (!newMapping.designation && lower === 'employer_designations')                  newMapping.designation   = h;
+            // Legacy fallback: single 'certifications' column → map to training_cert
+            else if (!newMapping.training_cert && lower.includes('cert'))                           newMapping.training_cert = h;
         });
         setMapping(newMapping);
     };
 
     const handleImport = async () => {
-        if (!mapping.trade && !mapping.role && !mapping.specialty && !mapping.certification) {
+        if (!mapping.trade && !mapping.role && !mapping.specialty && !mapping.license && !mapping.trade_cert && !mapping.training_cert && !mapping.equipment && !mapping.designation) {
             toast({ title: "Mapping Required", description: "Please map at least one column.", variant: "destructive" });
             return;
         }
@@ -350,11 +375,13 @@ export function TradesManagement() {
             !roleSpecialties.some((rs: any) => rs.name.toLowerCase() === name.toLowerCase())
         );
 
-    // Global list of unique cert names for autocomplete
-    const globalCertSuggestions: string[] = (Array.from(new Set(certs.map((c: any) => c.name))) as string[])
-        .filter((name: string) =>
+    // Global list of unique cert names for autocomplete — filtered per type
+    const globalCertSuggestionsFor = (credType: string, inputVal: string): string[] =>
+        (Array.from(new Set(
+            certs.filter((c: any) => c.credential_type === credType).map((c: any) => c.name)
+        )) as string[]).filter((name: string) =>
             Boolean(name) &&
-            name.toLowerCase().includes(newCertInput.toLowerCase()) &&
+            name.toLowerCase().includes(inputVal.toLowerCase()) &&
             !roleCertifications.some((rc: any) => rc.name.toLowerCase() === name.toLowerCase())
         );
 
@@ -712,95 +739,127 @@ export function TradesManagement() {
                                     </div>
                                 </div>
 
-                                {/* ── SECTION B: CERTIFICATIONS (TAG INPUT) ── */}
-                                <div className="space-y-2.5">
-                                    <div className="flex items-center justify-between">
-                                        <div className="flex items-center gap-1.5">
-                                            <ShieldCheck size={13} className="text-amber-600" />
-                                            <span className="text-xs font-bold text-gray-900">
-                                                Certifications & Licenses ({roleCertifications.length})
-                                            </span>
-                                        </div>
-                                        <span className="text-[10px] text-text-tertiary">Type to search existing or add custom</span>
-                                    </div>
-
-                                    {/* Tag Input for Certifications */}
-                                    <div className="relative">
-                                        <div className="flex gap-1.5">
-                                            <Input
-                                                placeholder="Type to search or add cert (e.g. OSHA 10, EPA 608, Journeyman License)..."
-                                                value={newCertInput}
-                                                onChange={(e) => setNewCertInput(e.target.value)}
-                                                onKeyDown={(e) => {
-                                                    if (e.key === "Enter" && newCertInput.trim()) {
-                                                        e.preventDefault();
-                                                        handleAddCertToRole(newCertInput.trim());
-                                                    }
-                                                }}
-                                                className="h-8 text-xs bg-white"
-                                            />
-                                            <Button
-                                                size="sm"
-                                                onClick={() => handleAddCertToRole(newCertInput.trim())}
-                                                disabled={!newCertInput.trim()}
-                                                className="h-8 px-3 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shrink-0"
-                                            >
-                                                <Plus size={12} className="mr-1" />
-                                                Add
-                                            </Button>
-                                        </div>
-
-                                        {/* Autocomplete Dropdown Suggestions */}
-                                        {newCertInput.trim() && globalCertSuggestions.length > 0 && (
-                                            <div className="absolute top-9 left-0 z-20 w-full bg-white border border-gray-200 rounded-lg shadow-lg max-h-36 overflow-y-auto p-1 space-y-0.5">
-                                                {globalCertSuggestions.slice(0, 5).map((suggestion: string) => (
-                                                    <div
-                                                        key={suggestion}
-                                                        onClick={() => handleAddCertToRole(suggestion)}
-                                                        className="px-2.5 py-1.5 text-xs text-gray-700 hover:bg-amber-50 hover:text-amber-800 rounded cursor-pointer flex items-center justify-between"
-                                                    >
-                                                        <span>{suggestion}</span>
-                                                        <span className="text-[10px] text-amber-600 font-semibold">+ Link from library</span>
-                                                    </div>
-                                                ))}
+                                {/* ── SECTION B: CREDENTIALS (5 TYPED SUB-SECTIONS) ── */}
+                                {([
+                                    { type: 'license',       label: 'State & Municipal Licenses',  color: 'blue',   icon: '🏛️', hint: 'e.g. Journeyman Electrician License, Master Plumber...' },
+                                    { type: 'trade_cert',   label: 'Trade Certifications',         color: 'violet', icon: '📜', hint: 'e.g. NABCEP, NATE, AWS Certified Welder...' },
+                                    { type: 'training_cert',label: 'Training Certificates',        color: 'amber',  icon: '🎓', hint: 'e.g. OSHA 10, OSHA 30, First Aid/CPR, Flagger...' },
+                                    { type: 'equipment',    label: 'Equipment Experience',         color: 'orange', icon: '🚜', hint: 'e.g. Forklift, Scissor Lift, Excavator...' },
+                                    { type: 'designation',  label: 'Employer Designations',        color: 'rose',   icon: '🛡️', hint: 'e.g. Competent Person, Site Safety Officer...' },
+                                ] as const).map(({ type, label, color, icon, hint }) => {
+                                    const sectionCerts = roleCertifications.filter((c: any) => (c.credential_type || 'training_cert') === type);
+                                    const inputVal = newCertInputs[type] || "";
+                                    const suggestions = globalCertSuggestionsFor(type, inputVal);
+                                    const colorMap: Record<string, string> = {
+                                        blue:   'bg-blue-50 text-blue-900 border-blue-200',
+                                        violet: 'bg-violet-50 text-violet-900 border-violet-200',
+                                        amber:  'bg-amber-50 text-amber-900 border-amber-200',
+                                        orange: 'bg-orange-50 text-orange-900 border-orange-200',
+                                        rose:   'bg-rose-50 text-rose-900 border-rose-200',
+                                    };
+                                    const btnColorMap: Record<string, string> = {
+                                        blue:   'bg-blue-600 hover:bg-blue-700',
+                                        violet: 'bg-violet-600 hover:bg-violet-700',
+                                        amber:  'bg-amber-600 hover:bg-amber-700',
+                                        orange: 'bg-orange-600 hover:bg-orange-700',
+                                        rose:   'bg-rose-600 hover:bg-rose-700',
+                                    };
+                                    const xColorMap: Record<string, string> = {
+                                        blue:   'text-blue-400 hover:text-red-600',
+                                        violet: 'text-violet-400 hover:text-red-600',
+                                        amber:  'text-amber-500 hover:text-red-600',
+                                        orange: 'text-orange-400 hover:text-red-600',
+                                        rose:   'text-rose-400 hover:text-red-600',
+                                    };
+                                    return (
+                                        <div key={type} className="space-y-2">
+                                            <div className="flex items-center justify-between">
+                                                <div className="flex items-center gap-1.5">
+                                                    <span className="text-sm">{icon}</span>
+                                                    <span className="text-xs font-bold text-gray-900">
+                                                        {label} ({sectionCerts.length})
+                                                    </span>
+                                                </div>
+                                                <span className="text-[10px] text-text-tertiary">Search existing or add custom</span>
                                             </div>
-                                        )}
-                                    </div>
 
-                                    {/* Certification Chips */}
-                                    <div className="flex flex-wrap gap-1.5 min-h-[32px] p-2.5 bg-gray-50/60 rounded-lg border border-gray-100">
-                                        {roleCertifications.length === 0 ? (
-                                            <span className="text-xs text-text-tertiary italic">
-                                                No certifications mapped to this role yet.
-                                            </span>
-                                        ) : (
-                                            roleCertifications.map((c: any) => (
-                                                <Badge
-                                                    key={c.id}
-                                                    variant="secondary"
-                                                    className="text-xs py-1 px-2.5 bg-amber-50 text-amber-900 border border-amber-200 flex items-center gap-1.5 rounded-md font-medium"
-                                                >
-                                                    <span>{c.name}</span>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => {
-                                                            if (activeRole) {
-                                                                apiCall("unlink_role_certification", "certification", {
-                                                                    role_id: activeRole.id,
-                                                                    system_certification_id: c.id
-                                                                });
+                                            {/* Input + Add Button */}
+                                            <div className="relative">
+                                                <div className="flex gap-1.5">
+                                                    <Input
+                                                        placeholder={hint}
+                                                        value={inputVal}
+                                                        onChange={(e) => setNewCertInputs((prev) => ({ ...prev, [type]: e.target.value }))}
+                                                        onKeyDown={(e) => {
+                                                            if (e.key === "Enter" && inputVal.trim()) {
+                                                                e.preventDefault();
+                                                                handleAddCertToRole(inputVal.trim(), type);
                                                             }
                                                         }}
-                                                        className="text-amber-500 hover:text-red-600 transition-colors p-0.5 rounded-full cursor-pointer"
-                                                        title="Remove certification from this role"
+                                                        className="h-8 text-xs bg-white"
+                                                    />
+                                                    <Button
+                                                        size="sm"
+                                                        onClick={() => handleAddCertToRole(inputVal.trim(), type)}
+                                                        disabled={!inputVal.trim()}
+                                                        className={`h-8 px-3 text-white text-xs font-semibold shrink-0 ${btnColorMap[color]}`}
                                                     >
-                                                        <X size={12} />
-                                                    </button>
-                                                </Badge>
-                                            ))
-                                        )}
-                                    </div>
-                                </div>
+                                                        <Plus size={12} className="mr-1" />
+                                                        Add
+                                                    </Button>
+                                                </div>
+
+                                                {/* Autocomplete Dropdown */}
+                                                {inputVal.trim() && suggestions.length > 0 && (
+                                                    <div className="absolute top-9 left-0 z-20 w-full bg-white border border-gray-200 rounded-lg shadow-lg max-h-36 overflow-y-auto p-1 space-y-0.5">
+                                                        {suggestions.slice(0, 5).map((suggestion: string) => (
+                                                            <div
+                                                                key={suggestion}
+                                                                onClick={() => handleAddCertToRole(suggestion, type)}
+                                                                className="px-2.5 py-1.5 text-xs text-gray-700 hover:bg-amber-50 hover:text-amber-800 rounded cursor-pointer flex items-center justify-between"
+                                                            >
+                                                                <span>{suggestion}</span>
+                                                                <span className="text-[10px] text-amber-600 font-semibold">+ Link from library</span>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                )}
+                                            </div>
+
+                                            {/* Chips */}
+                                            <div className="flex flex-wrap gap-1.5 min-h-[28px] p-2.5 bg-gray-50/60 rounded-lg border border-gray-100">
+                                                {sectionCerts.length === 0 ? (
+                                                    <span className="text-xs text-text-tertiary italic">None mapped yet.</span>
+                                                ) : (
+                                                    sectionCerts.map((c: any) => (
+                                                        <Badge
+                                                            key={c.id}
+                                                            variant="secondary"
+                                                            className={`text-xs py-0.5 px-2 border flex items-center gap-1 rounded-md font-medium ${colorMap[color]}`}
+                                                        >
+                                                            <span>{c.name}</span>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    if (activeRole) {
+                                                                        apiCall("unlink_role_certification", "certification", {
+                                                                            role_id: activeRole.id,
+                                                                            system_certification_id: c.id,
+                                                                        });
+                                                                    }
+                                                                }}
+                                                                className={`transition-colors p-0.5 rounded-full cursor-pointer ${xColorMap[color]}`}
+                                                                title="Remove from this role"
+                                                            >
+                                                                <X size={11} />
+                                                            </button>
+                                                        </Badge>
+                                                    ))
+                                                )}
+                                            </div>
+                                        </div>
+                                    );
+                                })}
                             </div>
 
                             {/* Sticky Footer Save Button */}
@@ -864,40 +923,44 @@ export function TradesManagement() {
                             </div>
                         </div>
 
-                        {/* Certifications Library */}
-                        <div className="space-y-2 border border-gray-100 rounded-lg p-3 bg-gray-50/50">
-                            <h4 className="text-xs font-bold text-gray-900 flex items-center justify-between">
-                                <span>Global Certifications ({uniqueCerts.length} unique)</span>
+                        {/* Certifications Library — grouped by type */}
+                        <div className="space-y-3 border border-gray-100 rounded-lg p-3 bg-gray-50/50">
+                            <h4 className="text-xs font-bold text-gray-900">
+                                Global Credentials ({uniqueCerts.length} unique)
                             </h4>
-                            <div className="space-y-1 max-h-[300px] overflow-y-auto">
-                                {uniqueCerts.map((c: any) => {
-                                    const typeLabel: Record<string, string> = {
-                                        license: "Lic",
-                                        trade_cert: "Trade",
-                                        training_cert: "Training",
-                                        equipment: "Equip",
-                                        designation: "Desig",
-                                    };
-                                    return (
-                                        <div key={c.id} className="flex items-center justify-between bg-white px-2.5 py-1.5 rounded border border-gray-200 text-xs gap-2">
-                                            <span className="truncate flex-1">{c.name}</span>
-                                            {c.credential_type && (
-                                                <span className="shrink-0 text-[9px] font-semibold px-1.5 py-0.5 rounded bg-blue-50 text-blue-600 border border-blue-200">
-                                                    {typeLabel[c.credential_type] || c.credential_type}
-                                                </span>
-                                            )}
-                                            <Button
-                                                variant="ghost"
-                                                size="sm"
-                                                onClick={() => apiCall("delete", "certification", { id: c.id })}
-                                                className="h-6 w-6 p-0 text-red-500 hover:bg-red-50 shrink-0"
-                                            >
-                                                <Trash2 size={12} />
-                                            </Button>
-                                        </div>
-                                    );
-                                })}
-                            </div>
+                            {([
+                                { type: 'license',       label: '🏛️ State & Municipal Licenses', color: 'blue' },
+                                { type: 'trade_cert',   label: '📜 Trade Certifications',        color: 'violet' },
+                                { type: 'training_cert',label: '🎓 Training Certificates',       color: 'amber' },
+                                { type: 'equipment',    label: '🚜 Equipment Experience',        color: 'orange' },
+                                { type: 'designation',  label: '🛡️ Employer Designations',       color: 'rose' },
+                            ] as const).map(({ type, label }) => {
+                                const group = uniqueCerts.filter((c: any) => (c.credential_type || 'training_cert') === type);
+                                if (group.length === 0) return null;
+                                return (
+                                    <div key={type} className="space-y-1">
+                                        <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wide">
+                                            {label} ({group.length})
+                                        </p>
+                                        {group.map((c: any) => (
+                                            <div key={c.id} className="flex items-center justify-between bg-white px-2.5 py-1.5 rounded border border-gray-200 text-xs gap-2">
+                                                <span className="truncate flex-1">{c.name}</span>
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    onClick={() => apiCall("delete", "certification", { id: c.id })}
+                                                    className="h-6 w-6 p-0 text-red-500 hover:bg-red-50 shrink-0"
+                                                >
+                                                    <Trash2 size={12} />
+                                                </Button>
+                                            </div>
+                                        ))}
+                                    </div>
+                                );
+                            })}
+                            {uniqueCerts.length === 0 && (
+                                <p className="text-xs text-text-tertiary italic">No credentials in the library yet.</p>
+                            )}
                         </div>
                     </div>
                 </DialogContent>
@@ -912,7 +975,8 @@ export function TradesManagement() {
                             Import Catalog CSV
                         </DialogTitle>
                         <DialogDescription className="text-xs text-text-secondary">
-                            Upload a CSV with columns for Trade, Role, Specialties (pipe-separated |), and Certifications (pipe-separated |).
+                            Upload a CSV with columns: Trade, Role, Specialties (pipe-separated |), and one column per credential type.<br />
+                            Use the template from Export CSV for the correct format.
                         </DialogDescription>
                     </DialogHeader>
 
@@ -932,10 +996,19 @@ export function TradesManagement() {
                         <div className="space-y-3 pt-2">
                             <p className="text-xs text-text-secondary font-medium">{csvData.length} rows detected. Confirm column mapping:</p>
                             <div className="grid grid-cols-2 gap-2.5">
-                                {(["trade", "role", "specialty", "certification"] as const).map(field => (
+                                {([
+                                    { field: 'trade',         label: 'Trade' },
+                                    { field: 'role',          label: 'Role' },
+                                    { field: 'specialty',     label: 'Specialties' },
+                                    { field: 'license',       label: '🏛️ Licenses' },
+                                    { field: 'trade_cert',    label: '📜 Trade Certifications' },
+                                    { field: 'training_cert', label: '🎓 Training Certificates' },
+                                    { field: 'equipment',     label: '🚜 Equipment Experience' },
+                                    { field: 'designation',   label: '🛡️ Employer Designations' },
+                                ] as const).map(({ field, label }) => (
                                     <div key={field}>
-                                        <label className="block text-[10px] font-bold text-text-secondary uppercase tracking-wide mb-1">{field}</label>
-                                        <Select value={mapping[field]} onValueChange={v => setMapping(m => ({ ...m, [field]: v }))}>
+                                        <label className="block text-[10px] font-bold text-text-secondary uppercase tracking-wide mb-1">{label}</label>
+                                        <Select value={(mapping as any)[field]} onValueChange={v => setMapping((m: any) => ({ ...m, [field]: v }))}>
                                             <SelectTrigger className="h-8 text-xs bg-white"><SelectValue placeholder="— skip —" /></SelectTrigger>
                                             <SelectContent>
                                                 <SelectItem value="">— skip —</SelectItem>
