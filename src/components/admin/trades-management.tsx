@@ -1184,10 +1184,13 @@ export function TradesManagement() {
                                 ] as const).map(({ field, label }) => (
                                     <div key={field}>
                                         <label className="block text-[10px] font-bold text-gray-600 uppercase tracking-wide mb-1">{label}</label>
-                                        <Select value={(mapping as any)[field]} onValueChange={v => setMapping((m: any) => ({ ...m, [field]: v }))}>
+                                        <Select
+                                            value={(mapping as any)[field] || "__skip__"}
+                                            onValueChange={v => setMapping((m: any) => ({ ...m, [field]: v === "__skip__" ? "" : v }))}
+                                        >
                                             <SelectTrigger className="h-7 text-xs bg-white"><SelectValue placeholder="— skip —" /></SelectTrigger>
                                             <SelectContent>
-                                                <SelectItem value="">— skip —</SelectItem>
+                                                <SelectItem value="__skip__">— skip —</SelectItem>
                                                 {csvHeaders.map(h => <SelectItem key={h} value={h}>{h}</SelectItem>)}
                                             </SelectContent>
                                         </Select>
