@@ -900,13 +900,13 @@ export function TradesManagement() {
                         </DialogDescription>
                     </DialogHeader>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 max-h-[400px] overflow-y-auto">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
                         {/* Specialties Library */}
-                        <div className="space-y-2 border border-gray-100 rounded-lg p-3 bg-gray-50/50">
-                            <h4 className="text-xs font-bold text-gray-900 flex items-center justify-between">
-                                <span>Global Specialties ({uniqueSpecialties.length} unique)</span>
+                        <div className="flex flex-col border border-gray-200 rounded-lg p-3 bg-gray-50/50">
+                            <h4 className="text-xs font-bold text-gray-900 mb-2 shrink-0">
+                                Global Specialties ({uniqueSpecialties.length} unique)
                             </h4>
-                            <div className="space-y-1 max-h-[300px] overflow-y-auto">
+                            <div className="space-y-1 max-h-[380px] overflow-y-scroll pr-1.5 [scrollbar-width:thin] [scrollbar-color:#94a3b8_#f1f5f9] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-gray-100 [&::-webkit-scrollbar-thumb]:bg-gray-400 [&::-webkit-scrollbar-thumb]:rounded-full">
                                 {uniqueSpecialties.map((s: any) => (
                                     <div key={s.id} className="flex items-center justify-between bg-white px-2.5 py-1.5 rounded border border-gray-200 text-xs">
                                         <span className="truncate">{s.name}</span>
@@ -924,43 +924,45 @@ export function TradesManagement() {
                         </div>
 
                         {/* Certifications Library — grouped by type */}
-                        <div className="space-y-3 border border-gray-100 rounded-lg p-3 bg-gray-50/50">
-                            <h4 className="text-xs font-bold text-gray-900">
+                        <div className="flex flex-col border border-gray-200 rounded-lg p-3 bg-gray-50/50">
+                            <h4 className="text-xs font-bold text-gray-900 mb-2 shrink-0">
                                 Global Credentials ({uniqueCerts.length} unique)
                             </h4>
-                            {([
-                                { type: 'license',       label: '🏛️ State & Municipal Licenses', color: 'blue' },
-                                { type: 'trade_cert',   label: '📜 Trade Certifications',        color: 'violet' },
-                                { type: 'training_cert',label: '🎓 Training Certificates',       color: 'amber' },
-                                { type: 'equipment',    label: '🚜 Equipment Experience',        color: 'orange' },
-                                { type: 'designation',  label: '🛡️ Employer Designations',       color: 'rose' },
-                            ] as const).map(({ type, label }) => {
-                                const group = uniqueCerts.filter((c: any) => (c.credential_type || 'training_cert') === type);
-                                if (group.length === 0) return null;
-                                return (
-                                    <div key={type} className="space-y-1">
-                                        <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wide">
-                                            {label} ({group.length})
-                                        </p>
-                                        {group.map((c: any) => (
-                                            <div key={c.id} className="flex items-center justify-between bg-white px-2.5 py-1.5 rounded border border-gray-200 text-xs gap-2">
-                                                <span className="truncate flex-1">{c.name}</span>
-                                                <Button
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    onClick={() => apiCall("delete", "certification", { id: c.id })}
-                                                    className="h-6 w-6 p-0 text-red-500 hover:bg-red-50 shrink-0"
-                                                >
-                                                    <Trash2 size={12} />
-                                                </Button>
-                                            </div>
-                                        ))}
-                                    </div>
-                                );
-                            })}
-                            {uniqueCerts.length === 0 && (
-                                <p className="text-xs text-text-tertiary italic">No credentials in the library yet.</p>
-                            )}
+                            <div className="space-y-3 max-h-[380px] overflow-y-scroll pr-1.5 [scrollbar-width:thin] [scrollbar-color:#94a3b8_#f1f5f9] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-gray-100 [&::-webkit-scrollbar-thumb]:bg-gray-400 [&::-webkit-scrollbar-thumb]:rounded-full">
+                                {([
+                                    { type: 'license',       label: '🏛️ STATE & MUNICIPAL LICENSES', color: 'blue' },
+                                    { type: 'trade_cert',   label: '📜 TRADE CERTIFICATIONS',        color: 'violet' },
+                                    { type: 'training_cert',label: '🎓 TRAINING CERTIFICATES',       color: 'amber' },
+                                    { type: 'equipment',    label: '🚜 EQUIPMENT EXPERIENCE',        color: 'orange' },
+                                    { type: 'designation',  label: '🛡️ EMPLOYER DESIGNATIONS',       color: 'rose' },
+                                ] as const).map(({ type, label }) => {
+                                    const group = uniqueCerts.filter((c: any) => (c.credential_type || 'training_cert') === type);
+                                    if (group.length === 0) return null;
+                                    return (
+                                        <div key={type} className="space-y-1">
+                                            <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wide">
+                                                {label} ({group.length})
+                                            </p>
+                                            {group.map((c: any) => (
+                                                <div key={c.id} className="flex items-center justify-between bg-white px-2.5 py-1.5 rounded border border-gray-200 text-xs gap-2">
+                                                    <span className="truncate flex-1">{c.name}</span>
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        onClick={() => apiCall("delete", "certification", { id: c.id })}
+                                                        className="h-6 w-6 p-0 text-red-500 hover:bg-red-50 shrink-0"
+                                                    >
+                                                        <Trash2 size={12} />
+                                                    </Button>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    );
+                                })}
+                                {uniqueCerts.length === 0 && (
+                                    <p className="text-xs text-text-tertiary italic">No credentials in the library yet.</p>
+                                )}
+                            </div>
                         </div>
                     </div>
                 </DialogContent>
