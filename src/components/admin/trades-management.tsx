@@ -313,8 +313,8 @@ export function TradesManagement() {
         XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(overviewRows), "Master Catalog");
         XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(tradesRows), "Trades");
         XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rolesRows), "Roles");
-        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(specialtiesRows), "Specialties (Row by Row)");
-        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(credentialsRows), "Credentials (Row by Row)");
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(specialtiesRows), "Specialties");
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(credentialsRows), "Credentials");
 
         const dateStr = new Date().toISOString().split("T")[0];
         XLSX.writeFile(wb, `SmartBench_Catalog_MultiTab_${dateStr}.xlsx`);
