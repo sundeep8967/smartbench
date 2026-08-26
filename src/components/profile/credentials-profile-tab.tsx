@@ -3,7 +3,8 @@
 import { useState, useEffect, useRef } from "react";
 import { useToast } from "@/components/ui/use-toast";
 import { getWorkerRolesAction, saveWorkerRolesAction } from "@/app/app/settings/actions";
-import { Award, Landmark, ScrollText, GraduationCap, Tractor, ShieldAlert, Loader2, X, Info } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Award, Landmark, ScrollText, GraduationCap, Tractor, ShieldAlert, Loader2, X, Info, Plus } from "lucide-react";
 import { CredentialSection } from "./credential-section";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -170,13 +171,11 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
             return;
         }
 
-        // Re-check localStorage if role changed
-        if (savedPrimaryRole.role_id !== lastBannerRoleId) {
-            const key = `cred_banner_dismissed_${savedPrimaryRole.role_id}`;
-            const wasDismissed = typeof window !== "undefined" && localStorage.getItem(key) === "true";
-            setBannerDismissed(wasDismissed);
-            setLastBannerRoleId(savedPrimaryRole.role_id);
-        }
+        // Always re-read localStorage so clearing it (on job-profile save) is picked up
+        const key = `cred_banner_dismissed_${savedPrimaryRole.role_id}`;
+        const wasDismissed = typeof window !== "undefined" && localStorage.getItem(key) === "true";
+        setBannerDismissed(wasDismissed);
+        setLastBannerRoleId(savedPrimaryRole.role_id);
 
         const linkedCertIds = new Set(
             roleCertifications
@@ -188,6 +187,19 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
         const suggestions = systemCerts.filter((sc) => linkedCertIds.has(sc.id));
         setBannerSuggestions(suggestions);
     }, [savedPrimaryRole.role_id, isLoaded, roleCertifications, systemCerts, certifications]);
+
+    // ── Listen for job profile saved event (resets banner even if tab is already mounted) ──
+    useEffect(() => {
+        if (typeof window === "undefined") return;
+        const handler = (e: Event) => {
+            const roleId = (e as CustomEvent).detail?.role_id;
+            if (roleId && roleId === savedPrimaryRole.role_id) {
+                setBannerDismissed(false);
+            }
+        };
+        window.addEventListener("jobProfileSaved", handler);
+        return () => window.removeEventListener("jobProfileSaved", handler);
+    }, [savedPrimaryRole.role_id]);
 
     // ── Dirty-state tracking ─────────────────────────────────────────────────
     const currentSnapshot = JSON.stringify(certifications);
@@ -308,34 +320,68 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
                 <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 flex gap-3">
                     <div className="flex-1 min-w-0">
                         <p className="text-sm font-semibold text-blue-900 mb-1">
-                            💡 Recommended for <span className="font-bold">{roleName}</span>
+                            💡 Recommended &amp; Required for <span className="font-bold">{roleName}</span>
                         </p>
                         <p className="text-xs text-blue-700 mb-3">
-                            Workers in this role typically hold these credentials. Search for them in the sections below to add them to your profile.
+                            Workers in this role typically hold these credentials. Click <strong>[ + Add ]</strong> to attach them directly to your profile.
                         </p>
-                        <div className="flex flex-wrap gap-1.5">
+                        <div className="flex flex-wrap gap-2.5">
                             {bannerSuggestions.map((cert) => {
                                 const alreadyAdded = certifications.some(
                                     (c) => c.name.toLowerCase() === cert.name.toLowerCase()
                                 );
                                 return (
-                                    <span
+                                    <div
                                         key={cert.id}
-                                        className={`inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full border ${
+                                        className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs transition-all shadow-xs ${
                                             alreadyAdded
-                                                ? "bg-emerald-50 border-emerald-200 text-emerald-700"
-                                                : "bg-white border-blue-200 text-blue-800"
+                                                ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                                                : "bg-white border-blue-200 text-gray-900"
                                         }`}
-                                        title={alreadyAdded ? "Already in your profile" : TYPE_LABELS[cert.credential_type] || cert.credential_type}
                                     >
-                                        {alreadyAdded && <span className="text-emerald-600" aria-hidden>✓</span>}
-                                        {cert.name}
-                                        <span className={`text-[9px] font-semibold uppercase tracking-wide px-1 py-0.5 rounded ${
-                                            alreadyAdded ? "bg-emerald-100 text-emerald-600" : "bg-blue-100 text-blue-500"
-                                        }`}>
-                                            {TYPE_LABELS[cert.credential_type] || cert.credential_type}
-                                        </span>
-                                    </span>
+                                        <div className="flex items-center gap-1.5">
+                                            <span className="font-semibold">{cert.name}</span>
+                                            <span className={`text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded ${
+                                                alreadyAdded ? "bg-emerald-100 text-emerald-700" : "bg-blue-100 text-blue-700"
+                                            }`}>
+                                                {TYPE_LABELS[cert.credential_type] || cert.credential_type}
+                                            </span>
+                                        </div>
+
+                                        {alreadyAdded ? (
+                                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-md">
+                                                <span aria-hidden>✓</span> Added
+                                            </span>
+                                        ) : (
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                onClick={() => {
+                                                    handleAddCredential({
+                                                        name: cert.name,
+                                                        system_certification_id: cert.id,
+                                                        credential_type: cert.credential_type,
+                                                        cert_number: "",
+                                                        issuing_org: "",
+                                                        issue_date: "",
+                                                        expiration_date: "",
+                                                        document_url: "",
+                                                        years_experience: cert.credential_type === "equipment" ? 1 : null,
+                                                        appointing_employer: "",
+                                                    });
+                                                    toast({
+                                                        title: "Credential Added",
+                                                        description: `Added "${cert.name}" to your credentials. Fill in details below.`,
+                                                        variant: "success" as any,
+                                                    });
+                                                }}
+                                                className="h-6 px-2.5 text-[11px] font-semibold flex items-center gap-1 shadow-xs cursor-pointer"
+                                            >
+                                                <Plus size={12} strokeWidth={2.5} />
+                                                Add
+                                            </Button>
+                                        )}
+                                    </div>
                                 );
                             })}
                         </div>
