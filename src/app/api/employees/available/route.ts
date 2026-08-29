@@ -73,7 +73,7 @@ export async function GET(request: NextRequest) {
             start_date,
             end_date,
             blocked_dates,
-            companies(id, name, break_policy_type, lunch_policy_type, is_shadow_banned)
+            companies(id, name, break_policy_type, lunch_policy_type, is_shadow_banned, city, state)
         `)
         .eq('is_active', true)
         .neq('company_id', member.company_id);
@@ -96,6 +96,8 @@ export async function GET(request: NextRequest) {
         break_policy: string | null;
         lunch_policy: string | null;
         insurances: any;
+        city: string | null;
+        state: string | null;
         start_date: string | null;
         end_date: string | null;
         blocked_dates: string[] | null;
@@ -107,6 +109,8 @@ export async function GET(request: NextRequest) {
             break_policy: a.companies?.break_policy_type || null,
             lunch_policy: a.companies?.lunch_policy_type || null,
             insurances: null,
+            city: a.companies?.city || null,
+            state: a.companies?.state || null,
             start_date: a.start_date,
             end_date: a.end_date,
             blocked_dates: a.blocked_dates,
@@ -487,14 +491,20 @@ export async function GET(request: NextRequest) {
                 role_name: primaryRole.roles?.name || "",
                 years_of_experience: primaryRole.years_of_experience || 0,
                 average_rating: primaryRole.average_rating,
+                sectors: primaryRole.sectors || [],
+                project_types: primaryRole.project_types || [],
                 specialties: primaryRole.specialties || [],
             } : null,
             secondary_roles: secondaryRoles.map((r: any) => ({
                 id: r.id,
+                trade_id: r.trade_id,
                 trade_name: r.trades?.name || "",
+                role_id: r.role_id,
                 role_name: r.roles?.name || "",
                 years_of_experience: r.years_of_experience || 0,
                 average_rating: r.average_rating,
+                sectors: r.sectors || [],
+                project_types: r.project_types || [],
                 specialties: r.specialties || [],
             })),
 
@@ -535,6 +545,8 @@ export async function GET(request: NextRequest) {
 
             // Lender company — MASKED: only show after checkout/approval
             lender_company_id: avail?.company_id ?? null,
+            lender_city: avail?.city ?? w.home_city ?? null,
+            lender_state: avail?.state ?? w.home_state ?? null,
             // NOTE: lender_company_name is intentionally WITHHELD until booking is confirmed
             lender_break_policy: avail?.break_policy ?? null,
             lender_lunch_policy: avail?.lunch_policy ?? null,

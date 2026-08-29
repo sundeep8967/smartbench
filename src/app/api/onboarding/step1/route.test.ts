@@ -5,12 +5,13 @@ import { createClient } from '@/lib/supabase/server';
 
 vi.mock('@/lib/supabase/server', () => ({
     createClient: vi.fn(),
+    createAdminClient: vi.fn(),
 }));
 
 describe('/api/onboarding/step1', () => {
     let mockSupabase: any;
 
-    beforeEach(() => {
+    beforeEach(async () => {
         vi.clearAllMocks();
 
         mockSupabase = {
@@ -19,13 +20,17 @@ describe('/api/onboarding/step1', () => {
             },
             from: vi.fn().mockReturnThis(),
             insert: vi.fn().mockReturnThis(),
+            update: vi.fn().mockReturnThis(),
             select: vi.fn().mockReturnThis(),
             eq: vi.fn().mockReturnThis(),
+            ilike: vi.fn().mockReturnThis(),
             single: vi.fn().mockResolvedValue({ data: { id: 'comp_1' }, error: null }),
             maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
         };
 
         (createClient as any).mockResolvedValue(mockSupabase);
+        const { createAdminClient } = await import('@/lib/supabase/server');
+        (createAdminClient as any).mockResolvedValue(mockSupabase);
     });
 
     it('should return 401 if unauthorized', async () => {
@@ -96,7 +101,11 @@ describe('/api/onboarding/step1', () => {
             if (table === 'users') {
                 return {
                     update: () => ({
-                        eq: () => Promise.resolve({ error: null })
+                        eq: () => ({
+                            select: () => ({
+                                single: async () => ({ data: { email: 'test@example.com', full_name: 'Test User' }, error: null })
+                            })
+                        })
                     })
                 };
             }

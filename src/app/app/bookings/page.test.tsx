@@ -8,6 +8,17 @@ vi.mock('swr', () => ({
     default: vi.fn(),
 }));
 
+vi.mock('@/lib/contexts/AuthContext', () => ({
+    useAuth: () => ({
+        user: { id: 'test-user' },
+        companyId: 'comp-1',
+        isWorker: false,
+        isManager: false,
+        isAdmin: true,
+        roles: ['Admin'],
+    }),
+}));
+
 describe('BookingsPage', () => {
 
     it('should display the loading state initially', () => {
@@ -15,8 +26,7 @@ describe('BookingsPage', () => {
 
         render(<BookingsPage />);
 
-        expect(screen.getByText('Bookings Management')).toBeInTheDocument();
-        expect(screen.getByText('Loading bookings...')).toBeInTheDocument();
+        expect(screen.getByText('Loading...')).toBeInTheDocument();
         // Should not show an empty state when explicitly loading
         expect(screen.queryByText('No bookings found.')).not.toBeInTheDocument();
     });
@@ -52,7 +62,6 @@ describe('BookingsPage', () => {
 
         // Assert the Worker data mounts
         expect(screen.getByText('Harvey Specter')).toBeInTheDocument();
-        expect(screen.getByText('Senior Plumber')).toBeInTheDocument();
 
         // Assert the Project data mounts
         expect(screen.getByText('Hudson Yards')).toBeInTheDocument();

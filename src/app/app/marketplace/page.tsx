@@ -41,6 +41,8 @@ import { Slider } from "@/components/ui/slider";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { PixelatedImage } from "@/components/ui/pixelated-image";
+import { MarketplaceWorkerCard, WorkerData as ModularWorkerData, WorkerRole as ModularWorkerRole } from "@/components/marketplace/marketplace-worker-card";
+import { WorkerProfileModal } from "@/components/marketplace/worker-profile-modal";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 interface WorkerRole {
@@ -1378,19 +1380,21 @@ export default function MarketplacePage() {
 
                         {/* ── Card View ── */}
                         {!isLoading && displayedWorkers.length > 0 && (view === "card" || typeof window !== 'undefined' && window.innerWidth < 1024) && (
-                            <div className="grid gap-dynamic grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 relative mt-dynamic">
-                                {displayedWorkers.map((worker, index) => (
-                                    <WorkerCard
+                            <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 relative mt-4">
+                                {displayedWorkers.map((worker) => (
+                                    <MarketplaceWorkerCard
                                         key={worker.user_id}
-                                        worker={worker}
+                                        worker={worker as any}
                                         isFav={favorites.has(worker.user_id)}
                                         isInCart={isInCart(worker.user_id)}
-                                        isAdding={addingToCart === worker.user_id}
-                                        onOpen={() => router.push(`/app/marketplace/worker/${worker.user_id}`)}
-                                        onFavorite={e => toggleFavorite(worker.user_id, e)}
-                                        onDm={e => { e.stopPropagation(); setDmTarget(worker); }}
-                                        onAddToCart={e => { e.stopPropagation(); handleAddToCartClick(worker); }}
-                                        onViewProfile={e => { e.stopPropagation(); router.push(`/app/marketplace/worker/${worker.user_id}`); }}
+                                        searchQuery={searchTerm}
+                                        selectedSectors={selectedSectors}
+                                        selectedProjectTypes={selectedProjectTypes}
+                                        selectedSpecialties={selectedSpecialtyId !== "All" ? [selectedSpecialtyId] : []}
+                                        selectedCertifications={selectedCertIds.length > 0 ? selectedCertIds : selectedCertId !== "All" ? [selectedCertId] : []}
+                                        onFavorite={(e) => toggleFavorite(worker.user_id, e)}
+                                        onDm={(e) => { e.stopPropagation(); setDmTarget(worker as any); }}
+                                        onViewProfile={(e) => { e.stopPropagation(); setSelectedWorker(worker as any); }}
                                     />
                                 ))}
                             </div>
@@ -1639,6 +1643,19 @@ export default function MarketplacePage() {
                     })}
                 </div>
             )}
+
+            {/* Split-Pane Worker Profile & Dynamic Booking Modal (§5.3 / §5.4) */}
+            <WorkerProfileModal
+                worker={selectedWorker as any}
+                isOpen={Boolean(selectedWorker)}
+                onClose={() => setSelectedWorker(null)}
+                onDm={(w) => {
+                    setSelectedWorker(null);
+                    setDmTarget(w as any);
+                }}
+                onFavorite={(w) => toggleFavorite(w.user_id)}
+                isFavorite={selectedWorker ? favorites.has(selectedWorker.user_id) : false}
+            />
         </div>
     );
 }

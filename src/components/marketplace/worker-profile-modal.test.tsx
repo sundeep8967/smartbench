@@ -1,0 +1,108 @@
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/react';
+import React from 'react';
+import { WorkerProfileModal } from './worker-profile-modal';
+import { WorkerData } from './marketplace-worker-card';
+
+// Mock CartContext and Toast
+vi.mock('@/lib/contexts/CartContext', () => ({
+    useCart: () => ({
+        cartItems: [],
+        refreshCart: vi.fn(),
+    }),
+}));
+
+vi.mock('next/navigation', () => ({
+    useRouter: () => ({
+        push: vi.fn(),
+    }),
+}));
+
+const mockWorker: WorkerData = {
+    id: 'w-1',
+    user_id: 'u-1',
+    display_name: 'Jane Smith',
+    photo_url: null,
+    home_zip_code: '55401',
+    lender_city: 'Saint Paul',
+    lender_state: 'MN',
+    primary_role: {
+        id: 'r-1',
+        trade_name: 'Plumbing',
+        role_name: 'Master Plumber',
+        years_of_experience: 8,
+        average_rating: 4.9,
+        sectors: ['Commercial', 'Industrial'],
+        project_types: ['Remodeling/Retrofit'],
+        specialties: [{ id: 's-1', name: 'Pipe Fitting' }],
+    },
+    secondary_roles: [],
+    certifications: [
+        { id: 'c-1', name: 'Master Plumbing License', credential_type: 'license', expiration_date: '2029-01-01', document_url: null }
+    ],
+    trade: 'Plumbing',
+    skills: ['Pipes'],
+    tools_equipment: 'Wrench',
+    languages: [],
+    hourly_rate: 60.00,
+    shifts_worked: 30,
+    on_time_pct: 98,
+    overall_rating: '4.9',
+    review_count: 24,
+    long_term_eligible: true,
+    same_day_opt_in: true,
+    reliability_score: 99,
+    avg_response_time_minutes: 10,
+    minimum_shift_length_hours: 6,
+    start_date: null,
+    end_date: null,
+    distance: null,
+    lender_company_id: 'comp-1',
+    lender_break_policy: 'standard',
+    lender_lunch_policy: 'unpaid_30',
+    lender_insurances: null,
+    fulfillment_score: 100,
+    reliable_partner: true,
+};
+
+describe('WorkerProfileModal Component', () => {
+    it('renders split pane with vetting tabs and sticky booking rail', () => {
+        render(
+            <WorkerProfileModal
+                worker={mockWorker}
+                isOpen={true}
+                onClose={vi.fn()}
+            />
+        );
+
+        // Left Pane: Name and Vetting Tabs
+        expect(screen.getByText('Jane S.')).toBeDefined();
+        expect(screen.getByText('Roles & Specialties')).toBeDefined();
+        expect(screen.getByText('Credentials (1)')).toBeDefined();
+        expect(screen.getByText('Reviews')).toBeDefined();
+
+        // Right Pane: All-Inclusive Rate ($60 * 1.30 = $78.00)
+        expect(screen.getByText('$78.00')).toBeDefined();
+        expect(screen.getAllByText(/All-Inclusive/).length).toBeGreaterThan(0);
+
+        // Booking Controls
+        expect(screen.getByText('1. Select Booking Role')).toBeDefined();
+        expect(screen.getByText('Add to Booking Cart')).toBeDefined();
+    });
+
+    it('switches between vetting tabs', () => {
+        render(
+            <WorkerProfileModal
+                worker={mockWorker}
+                isOpen={true}
+                onClose={vi.fn()}
+            />
+        );
+
+        const credsTab = screen.getByText('Credentials (1)');
+        fireEvent.click(credsTab);
+
+        expect(screen.getByText('Master Plumbing License')).toBeDefined();
+        expect(screen.getByText('Verified')).toBeDefined();
+    });
+});
