@@ -84,7 +84,7 @@ describe('TimeClockClient', () => {
             />
         );
         expect(screen.getByText('Ready to Start?')).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /clock in/i })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /take photo & clock in/i })).toBeInTheDocument();
     });
 
     it('should render Active Shift state if initialized with one', () => {
@@ -112,6 +112,6 @@ describe('TimeClockClient', () => {
                 breakPolicy={null}
             />
         );
-        expect(screen.getByText('Downtown Highrise')).toBeInTheDocument();
+        expect(screen.getAllByText('Downtown Highrise')[0]).toBeInTheDocument();
     });
 });

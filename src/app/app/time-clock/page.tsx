@@ -124,6 +124,8 @@ export default async function TimeClockPage() {
 
     // Compute access window at the top level for the component (null = no window = full-day access)
     let accessWindow: { open: string; close: string } | null = null;
+    let safetyOrientationConfirmed = false;
+    
     if (bookingRes.data) {
         const b = bookingRes.data as any;
         if (b.shift_start_time && b.shift_end_time) {
@@ -137,6 +139,18 @@ export default async function TimeClockPage() {
             close.setMinutes(close.getMinutes() + 240);
             accessWindow = { open: open.toISOString(), close: close.toISOString() };
         }
+
+        // Check if the worker completed the safety orientation for this booking
+        if (activeShiftRes.data) {
+            const { data: agreement } = await supabase
+                .from('user_agreements')
+                .select('id')
+                .eq('user_id', user.id)
+                .eq('agreement_type', `Safety_Orientation_Booking_${b.id}_Worker`)
+                .limit(1)
+                .maybeSingle();
+            if (agreement) safetyOrientationConfirmed = true;
+        }
     }
 
     return (
@@ -147,6 +161,7 @@ export default async function TimeClockPage() {
                 ...(bookingRes.data as any),
                 lender_company_name: lenderCompanyName,
                 access_window: accessWindow,
+                safety_orientation_confirmed: safetyOrientationConfirmed
             } : null}
             todayTimeEntry={(todayTimeEntry as any) || null}
             breakPolicy={(breakPolicy as any) || null}

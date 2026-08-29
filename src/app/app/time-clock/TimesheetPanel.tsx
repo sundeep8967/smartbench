@@ -41,6 +41,7 @@ export interface ActiveBooking {
     lender_company_name: string | null;
     project: { id: string; name: string; address: string } | null;
     access_window: { open: string; close: string } | null;
+    safety_orientation_confirmed?: boolean;
 }
 
 interface TimesheetPanelProps {

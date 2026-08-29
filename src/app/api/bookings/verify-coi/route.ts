@@ -12,8 +12,7 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
  *
  * v3.0 Spec §6.2 — COI (Certificate of Insurance) Verification
  *
- * Called when the lender's Owner, Manager (or delegated worker via
- * delegate_employee_insurance_verification) completes the 4-field
+ * Called when the lender's Owner, Manager, or Designated Representative completes the 4-field
  * insurance checklist and clicks "Verify & Accept Dispatch".
  *
  * Actions performed:
@@ -50,7 +49,7 @@ export async function POST(request: NextRequest) {
         .select(`
             *,
             lender_company:companies!bookings_lender_company_id_fkey(
-                id, name, manager_delegation_id, delegate_employee_insurance_verification,
+                id, name, company_rep_delegation_id,
                 timezone, business_hours_start, business_hours_end, quiet_hours_start, quiet_hours_end
             )
         `)
@@ -70,10 +69,10 @@ export async function POST(request: NextRequest) {
     const lenderCompany = (booking as any).lender_company;
 
     // ── Authorization check ─────────────────────────────────────────────────
-    // Allowed: lender admin/manager/superadmin, OR worker (if delegate_employee_insurance_verification = true)
+    // Allowed: lender admin/manager/superadmin, designated representative
     const { data: callerMembership } = await adminSupabase
         .from('company_members')
-        .select('roles, user_id')
+        .select('id, roles, user_id')
         .eq('user_id', user.id)
         .eq('company_id', (booking as any).lender_company_id ?? booking.lender_company_id)
         .eq('status', 'Active')
@@ -81,15 +80,13 @@ export async function POST(request: NextRequest) {
 
     const callerRoles = ((callerMembership?.roles as string[]) || []).map(r => r.toLowerCase());
     const isLenderAdmin = callerRoles.some(r => ['admin', 'superadmin', 'manager'].includes(r));
+    const isRepDelegate = Boolean(
+        callerMembership?.id && callerMembership.id === lenderCompany?.company_rep_delegation_id
+    );
 
-    // Check if caller is the worker and COI delegation is enabled
-    const isWorker = booking.worker_id === user.id;
-    const delegationEnabled = lenderCompany?.delegate_employee_insurance_verification === true;
-    const isAuthorizedWorker = isWorker && delegationEnabled;
-
-    if (!isLenderAdmin && !isAuthorizedWorker) {
+    if (!isLenderAdmin && !isRepDelegate) {
         return NextResponse.json({
-            error: "Forbidden: Only the lending company's admin/manager or the delegated worker can verify insurance"
+            error: "Forbidden: Only the lending company's admin/manager or designated representative can verify insurance"
         }, { status: 403 });
     }
 

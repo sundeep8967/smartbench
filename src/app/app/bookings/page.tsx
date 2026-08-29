@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
     Calendar, Search, MapPin, LayoutGrid,
-    List, X, AlertTriangle, Loader2, Star, ChevronDown
+    List, X, AlertTriangle, Loader2, Star, ChevronDown, CloudRain
 } from "lucide-react";
 import useSWR from "swr";
 import { fetcher } from "@/lib/swr-fetcher";
@@ -143,6 +143,9 @@ export default function BookingsPage() {
     const [cancelTarget, setCancelTarget] = useState<any | null>(null);
     const [reviewTarget, setReviewTarget] = useState<any | null>(null);
     const [endBookingTarget, setEndBookingTarget] = useState<any | null>(null);
+    const [weatherDelayTarget, setWeatherDelayTarget] = useState<any | null>(null);
+    const [weatherDelayReason, setWeatherDelayReason] = useState("");
+    const [weatherDelayLoading, setWeatherDelayLoading] = useState(false);
     const [cancelLoading, setCancelLoading] = useState(false);
     const [approveTarget, setApproveTarget] = useState<any | null>(null);
     const [coiTarget, setCoiTarget] = useState<any | null>(null);
@@ -275,6 +278,31 @@ export default function BookingsPage() {
         setActionLoading(false);
     };
 
+    const handleWeatherDelay = async () => {
+        if (!weatherDelayTarget) return;
+        setWeatherDelayLoading(true);
+        try {
+            const res = await fetch("/api/bookings/weather-delay", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    bookingId: weatherDelayTarget.id,
+                    reason: weatherDelayReason
+                }),
+            });
+            const result = await res.json();
+            if (!res.ok) throw new Error(result.error || "Failed to record weather delay");
+            toast({ title: "Weather Delay Recorded", description: "Lending company has been notified.", variant: "success" });
+            setWeatherDelayTarget(null);
+            setWeatherDelayReason("");
+            await mutate();
+        } catch (err: any) {
+            toast({ title: "Error", description: err.message, variant: "destructive" });
+        } finally {
+            setWeatherDelayLoading(false);
+        }
+    };
+
     const statusBadgeClass = (status: string) => {
         switch (status?.toLowerCase()) {
             case "confirmed":
@@ -335,9 +363,7 @@ export default function BookingsPage() {
                         sla_deadline_at: coiTarget.sla_deadline_at || new Date(Date.now() + 60 * 60 * 1000).toISOString(),
                         borrower_insurance_url: coiTarget.borrower_insurance_url || null,
                         borrower_company_name: coiTarget.borrower_company?.name || coiTarget.borrower_company_name,
-                        lender_company: coiTarget.lender_company,
                     }}
-                    callerIsWorker={isWorkerOnly}
                     onVerified={() => {
                         setCoiTarget(null);
                         mutate();
@@ -377,6 +403,45 @@ export default function BookingsPage() {
                             <Button className="flex-1 bg-red-600 hover:bg-red-700 " onClick={handleReject} disabled={actionLoading}>
                                 {actionLoading ? <Loader2 className="animate-spin w-4 h-4 mr-2" /> : <X className="w-4 h-4 mr-2" />}
                                 Reject
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Weather Delay Modal — Legal.md §7 */}
+            {weatherDelayTarget && (
+                <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+                    <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-6 space-y-4">
+                        <div className="flex items-center gap-2.5">
+                            <div className="h-9 w-9 rounded-full bg-blue-100 flex items-center justify-center text-blue-600">
+                                <CloudRain size={18} />
+                            </div>
+                            <div>
+                                <h3 className="text-base font-bold text-gray-900">Report Weather Delay</h3>
+                                <p className="text-xs text-text-secondary">Booking #{weatherDelayTarget.id.slice(0, 8)}</p>
+                            </div>
+                        </div>
+                        <p className="text-xs text-text-secondary">
+                            Reporting a weather delay notifies the Lending Company that work is paused due to unsafe or inclement weather conditions.
+                        </p>
+                        <div className="space-y-1.5">
+                            <label className="text-xs font-semibold text-gray-700">Reason / Notes (optional)</label>
+                            <input
+                                type="text"
+                                placeholder="e.g. Heavy rain, site inaccessible, lightning risk"
+                                value={weatherDelayReason}
+                                onChange={(e) => setWeatherDelayReason(e.target.value)}
+                                className="w-full h-9 px-3 rounded-lg border border-card-border text-xs bg-white focus:outline-none focus:ring-2 focus:ring-primary/20"
+                            />
+                        </div>
+                        <div className="flex gap-3 pt-2">
+                            <Button variant="outline" className="flex-1 text-xs" onClick={() => { setWeatherDelayTarget(null); setWeatherDelayReason(""); }} disabled={weatherDelayLoading}>
+                                Cancel
+                            </Button>
+                            <Button className="flex-1 bg-blue-600 hover:bg-blue-700 text-xs text-white" onClick={handleWeatherDelay} disabled={weatherDelayLoading}>
+                                {weatherDelayLoading ? <Loader2 className="animate-spin w-3.5 h-3.5 mr-1.5" /> : <CloudRain className="w-3.5 h-3.5 mr-1.5" />}
+                                Submit Weather Delay
                             </Button>
                         </div>
                     </div>
@@ -531,12 +596,23 @@ export default function BookingsPage() {
                                         <span className="font-bold text-gray-900">${(booking.total_amount / 100).toFixed(2)}</span>
                                     )}
                                     {!isWorkerOnly && booking.status === "Active" && (
-                                        <button
-                                            onClick={() => setEndBookingTarget(booking)}
-                                            className="text-xs text-orange-600 hover:text-orange-800 font-medium flex items-center gap-1 bg-orange-50 px-2 py-1 rounded"
-                                        >
-                                            <AlertTriangle size={12} /> End Booking
-                                        </button>
+                                        <div className="flex items-center gap-1.5">
+                                            {!booking.is_lender && (
+                                                <button
+                                                    onClick={() => setWeatherDelayTarget(booking)}
+                                                    className="text-xs text-blue-600 hover:text-blue-800 font-medium flex items-center gap-1 bg-blue-50 px-2 py-1 rounded"
+                                                    title="Report weather delay for this booking"
+                                                >
+                                                    <CloudRain size={12} /> Weather Delay
+                                                </button>
+                                            )}
+                                            <button
+                                                onClick={() => setEndBookingTarget(booking)}
+                                                className="text-xs text-orange-600 hover:text-orange-800 font-medium flex items-center gap-1 bg-orange-50 px-2 py-1 rounded"
+                                            >
+                                                <AlertTriangle size={12} /> End Booking
+                                            </button>
+                                        </div>
                                     )}
 
                                     {!isWorkerOnly && booking.status === "Pending" && booking.is_lender && (

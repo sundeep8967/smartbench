@@ -49,6 +49,9 @@ export async function POST(request: NextRequest) {
         if (body.no_show_fee_hours !== undefined) updates.no_show_fee_hours = body.no_show_fee_hours;
         if (body.long_term_recall_notice_days !== undefined) updates.long_term_recall_notice_days = body.long_term_recall_notice_days;
         if (body.minimum_shift_length_hours !== undefined) updates.minimum_shift_length_hours = Number(body.minimum_shift_length_hours);
+        // Legal.md §5: Insurance fallback policy toggle
+        if (body.allow_fallback_borrower_extra_time !== undefined) updates.allow_fallback_borrower_extra_time = Boolean(body.allow_fallback_borrower_extra_time);
+
 
         // Update Company Table
         const { error: updateError } = await supabase

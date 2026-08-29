@@ -60,7 +60,7 @@ export async function GET(req: NextRequest) {
             sla_timed_out,
             created_at,
             lender_company:companies!bookings_lender_company_id_fkey(
-                id, name, strikes, manager_delegation_id
+                id, name, strikes, company_rep_delegation_id
             ),
             worker:users!bookings_worker_id_fkey(full_name)
         `)
@@ -86,13 +86,14 @@ export async function GET(req: NextRequest) {
             const lenderCompany = (booking as any).lender_company;
             const workerName = (booking as any).worker?.full_name || 'Your worker';
 
-            // ── Resolve notification recipient (manager delegate → admin) ────
+            // ── Resolve notification recipient (designated rep → admin) ────
             let recipientUserId: string | null = null;
-            if (lenderCompany?.manager_delegation_id) {
+            const delegateId = lenderCompany?.company_rep_delegation_id;
+            if (delegateId) {
                 const { data: delegate } = await adminDb
                     .from('company_members')
                     .select('user_id')
-                    .eq('id', lenderCompany.manager_delegation_id)
+                    .eq('id', delegateId)
                     .eq('status', 'Active')
                     .maybeSingle();
                 if (delegate) recipientUserId = delegate.user_id;

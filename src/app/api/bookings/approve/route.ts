@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
             .select(`
                 *,
                 lender_company:companies!bookings_lender_company_id_fkey(
-                    id, name, manager_delegation_id, delegate_employee_insurance_verification,
+                    id, name, company_rep_delegation_id,
                     timezone, business_hours_start, business_hours_end, quiet_hours_start, quiet_hours_end
                 )
             `)
@@ -45,8 +45,7 @@ export async function POST(request: NextRequest) {
         const lenderCompany = (booking as any).lender_company;
 
         // Verify authorization:
-        // Allowed: active lender admin/manager/superadmin, OR the manager delegate,
-        // OR the worker themselves if delegate_employee_insurance_verification is enabled.
+        // Allowed: active lender admin/manager/superadmin, OR the designated company representative.
         const { data: membership } = await supabase
             .from('company_members')
             .select('id, roles, status')
@@ -60,17 +59,14 @@ export async function POST(request: NextRequest) {
         const isLenderAdmin = membership?.status === 'Active' &&
             (rolesArray.includes('admin') || rolesArray.includes('superadmin') || rolesArray.includes('manager'));
 
-        // Check if caller is the designated manager delegate
-        const isManagerDelegate = lenderCompany?.manager_delegation_id &&
-            membership?.id === lenderCompany.manager_delegation_id;
+        // Check if caller is the designated company representative (Legal.md §4)
+        const delegateId = lenderCompany?.company_rep_delegation_id;
+        const isCompanyDelegate = Boolean(delegateId && membership?.id === delegateId);
 
-        // Check if caller is the worker and COI delegation is enabled
         const isWorker = booking.worker_id === user.id;
-        const delegationEnabled = lenderCompany?.delegate_employee_insurance_verification === true;
-        const isAuthorizedWorker = isWorker && delegationEnabled;
 
-        if (!isLenderAdmin && !isManagerDelegate && !isAuthorizedWorker) {
-            return NextResponse.json({ error: "Forbidden: Only active Lender Admins, the designated manager delegate, or the authorized worker can approve bookings" }, { status: 403 });
+        if (!isLenderAdmin && !isCompanyDelegate) {
+            return NextResponse.json({ error: "Forbidden: Only active Lender Admins or the Designated Company Representative can approve bookings" }, { status: 403 });
         }
 
         // Capture Stripe Payment if exists
@@ -126,6 +122,54 @@ export async function POST(request: NextRequest) {
             }
         } catch (statsErr) {
             console.error('Failed to update worker response stats:', statsErr);
+        }
+
+        // --- Legal.md §1 Matrix: Rows 9 and 10 (Approvals) ---
+        const ipAddress = request.headers.get("x-forwarded-for") || (request as any).ip || "unknown";
+        const userAgent = request.headers.get("user-agent") || "unknown";
+        const agreementLogs = [];
+
+        if (isLenderAdmin || isCompanyDelegate) {
+            agreementLogs.push({
+                user_id: user.id,
+                agreement_type: `SWO_Lender_Approval_Booking_${bookingId}`,
+                ip_address: ipAddress,
+                user_agent: userAgent,
+            });
+        }
+        
+        if (isWorker) {
+            agreementLogs.push({
+                user_id: user.id,
+                agreement_type: `SWO_Worker_Acceptance_Booking_${bookingId}`,
+                ip_address: ipAddress,
+                user_agent: userAgent,
+            });
+
+            // Legal.md §1.A Matrix Row 3: Worker's first dispatch to a new Borrowing Company
+            // Reaffirms WToU §2A Special Employer clause (once per Lender -> Worker -> Borrower relationship)
+            const { data: priorBookings } = await (adminSupabase
+                .from('bookings') as any)
+                .select('id')
+                .eq('worker_id', user.id)
+                .eq('borrower_company_id', booking.borrower_company_id)
+                .in('status', ['Confirmed', 'Active', 'Completed'])
+                .neq('id', bookingId)
+                .limit(1);
+
+            if (!priorBookings || priorBookings.length === 0) {
+                agreementLogs.push({
+                    user_id: user.id,
+                    agreement_type: `WToU_Special_Employer_Reaffirmation_Borrower_${booking.borrower_company_id}`,
+                    ip_address: ipAddress,
+                    user_agent: userAgent,
+                });
+            }
+        }
+
+        if (agreementLogs.length > 0) {
+            const { error: logErr } = await adminSupabase.from('user_agreements').insert(agreementLogs);
+            if (logErr) console.error("Failed to log Legal.md agreements:", logErr);
         }
 
         // Insert Audit Log

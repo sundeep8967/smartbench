@@ -474,6 +474,30 @@ export async function updateMarketplacePreferencesAction(data: {
 
     if (error) throw new Error(`Failed to update marketplace preferences: ${error.message}`);
 
+    // --- Legal.md §1 Matrix: Rows 4 & 5 (Worker SLA Opt-ins) ---
+    try {
+        const { headers } = await import("next/headers");
+        const headersList = await headers();
+        const ipAddress = headersList.get("x-forwarded-for") || "unknown";
+        const userAgent = headersList.get("user-agent") || "unknown";
+        
+        const logs = [];
+        if (data.same_day_opt_in) {
+            logs.push({ user_id: effectiveUserId, agreement_type: 'SLA_SameDay_Worker', ip_address: ipAddress, user_agent: userAgent });
+        }
+        if (data.long_term_eligible) {
+            logs.push({ user_id: effectiveUserId, agreement_type: 'SLA_LongTerm_Worker', ip_address: ipAddress, user_agent: userAgent });
+        }
+        
+        if (logs.length > 0) {
+            const { error: logErr } = await adminSupabase.from('user_agreements').insert(logs);
+            if (logErr) console.error("Failed to log worker SLA opt-ins:", logErr);
+        }
+    } catch (err) {
+        console.error("Failed to extract headers for logging:", err);
+    }
+    // -----------------------------------------------------------
+
     revalidatePath("/app/profile");
     revalidatePath(`/app/employee/${effectiveUserId}`);
     revalidatePath("/app/employees");

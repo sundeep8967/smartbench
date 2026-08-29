@@ -14,11 +14,7 @@ interface CoiVerificationModalProps {
         sla_deadline_at: string; // ISO timestamp
         borrower_insurance_url?: string | null;
         borrower_company_name?: string;
-        lender_company?: {
-            delegate_employee_insurance_verification?: boolean;
-        };
     };
-    callerIsWorker?: boolean;
     onVerified?: () => void;
     onClose?: () => void;
 }
@@ -74,7 +70,7 @@ function useCountdown(deadlineISO: string) {
     return { mins, secs, isExpired, isUrgent, remaining };
 }
 
-export function CoiVerificationModal({ booking, callerIsWorker = false, onVerified, onClose }: CoiVerificationModalProps) {
+export function CoiVerificationModal({ booking, onVerified, onClose }: CoiVerificationModalProps) {
     const { toast } = useToast();
     const [checks, setChecks] = useState<Record<CheckKey, boolean>>({
         policyActive: false,
@@ -176,11 +172,6 @@ export function CoiVerificationModal({ booking, callerIsWorker = false, onVerifi
                     <div className="text-xs text-gray-500 bg-gray-50 rounded-xl px-4 py-3 border border-gray-100">
                         <p className="font-semibold text-gray-700 mb-1">How to verify:</p>
                         Open the ACORD 25 PDF above and confirm each of the 4 items below by checking the box. All 4 must be checked before you can confirm dispatch.
-                        {callerIsWorker && (
-                            <p className="mt-1.5 text-emerald-700 font-medium">
-                                ✅ You are authorized to perform this check on behalf of your employer (COI delegation is enabled for this company).
-                            </p>
-                        )}
                     </div>
 
                     {/* 4-Field Checklist */}

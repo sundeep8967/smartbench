@@ -79,6 +79,7 @@ export default function SettingsPage() {
     const [currentUserId, setCurrentUserId] = useState<string | null>(null);
     const [loadingPage, setLoadingPage] = useState(true);
     const [updatingMemberId, setUpdatingMemberId] = useState<string | null>(null);
+    const [companyRepDelegationId, setCompanyRepDelegationId] = useState<string | null>(null);
 
     // Invite Modal State
     const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
@@ -122,6 +123,8 @@ export default function SettingsPage() {
             if (companiesData) {
                 setCompany(companiesData);
                 setStripeAccountId(companiesData.stripe_account_id);
+                // Track current company rep delegation — Legal.md §4
+                setCompanyRepDelegationId(companiesData.company_rep_delegation_id || null);
 
                 const { data: members } = await supabase
                     .from("company_members")
@@ -231,6 +234,31 @@ export default function SettingsPage() {
             toast({ title: "Member Deactivated", description: "Team member access has been removed.", variant: "success" });
         } catch (err: any) {
             toast({ title: "Failed to Remove", description: err.message, variant: "destructive" });
+        }
+    };
+
+    const handleDesignateRep = async (memberId: string, typedName?: string) => {
+        if (!company?.id) return;
+        try {
+            const supabase = createClient();
+            const { error } = await supabase
+                .from("companies")
+                .update({ company_rep_delegation_id: memberId, updated_at: new Date().toISOString() })
+                .eq("id", company.id);
+            if (error) throw error;
+            setCompanyRepDelegationId(memberId);
+            // Log this agreement to user_agreements for legal audit trail (Legal.md §4)
+            const { data: { user } } = await supabase.auth.getUser();
+            if (user) {
+                await supabase.from("user_agreements").insert({
+                    user_id: user.id,
+                    agreement_type: `CToU_PoA_Delegation_${memberId}`,
+                    user_agent: typeof navigator !== "undefined" ? navigator.userAgent : "browser",
+                });
+            }
+            toast({ title: "Company Representative Updated ✓", description: `Delegation of Authority recorded for ${typedName || "representative"}.`, variant: "success" });
+        } catch (err: any) {
+            toast({ title: "Designation Failed", description: err.message, variant: "destructive" });
         }
     };
 
@@ -356,9 +384,11 @@ export default function SettingsPage() {
                 <TeamMembersTab
                     teamMembers={teamMembers}
                     currentUserId={currentUserId}
+                    currentRepDelegationId={companyRepDelegationId}
                     updatingMemberId={updatingMemberId}
                     onRoleChange={handleRoleChange}
                     onRemoveMember={handleRemoveMember}
+                    onDesignateRep={handleDesignateRep}
                 />
             )}
 

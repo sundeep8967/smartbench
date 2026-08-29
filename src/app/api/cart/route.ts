@@ -78,11 +78,75 @@ export async function GET(request: NextRequest) {
             certsMap.set(c.worker_id, arr);
         });
 
+        // Fetch worker roles, trades, specialties, sectors, and project types (Legal.md §6)
+        const { data: workerRolesData } = await supabase
+            .from('worker_roles')
+            .select(`
+                id,
+                worker_id,
+                role_type,
+                years_of_experience,
+                trade_id,
+                role_id,
+                sectors,
+                project_types,
+                trades(id, name),
+                roles(id, name)
+            `)
+            .in('worker_id', employeeIds);
+
+        const workerRoleIds = (workerRolesData || []).map((r: any) => r.id);
+        let workerSpecialties: any[] = [];
+        if (workerRoleIds.length > 0) {
+            const { data: specs } = await supabase
+                .from('worker_role_specialties')
+                .select(`
+                    worker_role_id,
+                    specialty_id,
+                    specialties(id, name)
+                `)
+                .in('worker_role_id', workerRoleIds);
+            workerSpecialties = specs || [];
+        }
+
+        const workerRolesMap = new Map<string, any[]>();
+        (workerRolesData || []).forEach((role: any) => {
+            const specs = (workerSpecialties || [])
+                .filter((s: any) => s.worker_role_id === role.id)
+                .map((s: any) => s.specialties?.name || '');
+            const arr = workerRolesMap.get(role.worker_id) || [];
+            arr.push({
+                ...role,
+                trade_name: role.trades?.name || '',
+                role_name: role.roles?.name || '',
+                specialties: specs.filter(Boolean),
+                sectors: role.sectors || [],
+                project_types: role.project_types || [],
+            });
+            workerRolesMap.set(role.worker_id, arr);
+        });
+
+        // Fetch lender company settings (business hours, timezone) (Legal.md §2)
+        const { data: lenderMembers } = await supabase
+            .from('company_members')
+            .select('user_id, company_id, companies(id, name, timezone, business_hours_start, business_hours_end, quiet_hours_start, quiet_hours_end)')
+            .in('user_id', employeeIds)
+            .eq('status', 'Active');
+
+        const lenderCompanyMap = new Map<string, any>();
+        (lenderMembers || []).forEach((lm: any) => {
+            if (lm.companies) {
+                lenderCompanyMap.set(lm.user_id, lm.companies);
+            }
+        });
+
         // Map for frontend consistency
         const responseData = cartItems.map(item => ({
             ...item,
             employee_id: item.worker_id,
             employee_profile: item.employee_profile,
+            employee_roles: workerRolesMap.get(item.worker_id) || [],
+            lender_company: lenderCompanyMap.get(item.worker_id) || null,
             certifications: certsMap.get(item.worker_id) || [],
             employee_user: {
                 full_name: namesMap.get(item.worker_id) || null,

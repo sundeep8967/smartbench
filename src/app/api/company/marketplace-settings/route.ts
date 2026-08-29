@@ -28,24 +28,25 @@ export async function POST(request: NextRequest) {
             quiet_hours_start,
             quiet_hours_end,
             timezone,
-            manager_delegation_id,
-            delegate_employee_insurance_verification,
+            company_rep_delegation_id,
         } = body;
 
         if (!companyId || companyId !== member.company_id) {
             return NextResponse.json({ error: "Company mismatch" }, { status: 400 });
         }
 
-        // If a manager_delegation_id is provided, verify it belongs to this company
-        if (manager_delegation_id) {
+        const effectiveDelegationId = company_rep_delegation_id || null;
+
+        // If a delegation ID is provided, verify it belongs to this company
+        if (effectiveDelegationId) {
             const { data: memberCheck } = await adminSupabase
                 .from("company_members")
                 .select("id")
-                .eq("id", manager_delegation_id)
+                .eq("id", effectiveDelegationId)
                 .eq("company_id", companyId)
                 .single();
             if (!memberCheck) {
-                return NextResponse.json({ error: "Invalid manager delegation ID" }, { status: 400 });
+                return NextResponse.json({ error: "Invalid delegation ID" }, { status: 400 });
             }
         }
 
@@ -59,13 +60,30 @@ export async function POST(request: NextRequest) {
                 quiet_hours_start,
                 quiet_hours_end,
                 timezone: timezone || "America/Chicago",
-                manager_delegation_id: manager_delegation_id || null,
-                delegate_employee_insurance_verification: delegate_employee_insurance_verification ?? false,
+                company_rep_delegation_id: effectiveDelegationId,
                 updated_at: new Date().toISOString(),
             })
             .eq("id", companyId);
 
         if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+        // --- Legal.md §1 Matrix: Rows 6 & 7 (Company SLA Opt-ins) ---
+        const ipAddress = request.headers.get("x-forwarded-for") || (request as any).ip || "unknown";
+        const userAgent = request.headers.get("user-agent") || "unknown";
+        
+        const logs = [];
+        if (same_day_opt_in) {
+            logs.push({ user_id: user.id, agreement_type: 'SLA_SameDay_Company', ip_address: ipAddress, user_agent: userAgent });
+        }
+        if (long_term_opt_in) {
+            logs.push({ user_id: user.id, agreement_type: 'SLA_LongTerm_Company', ip_address: ipAddress, user_agent: userAgent });
+        }
+        
+        if (logs.length > 0) {
+            const { error: logErr } = await adminSupabase.from('user_agreements').insert(logs);
+            if (logErr) console.error("Failed to log company SLA opt-ins:", logErr);
+        }
+        // -----------------------------------------------------------
 
         return NextResponse.json({ success: true });
     } catch (err: any) {

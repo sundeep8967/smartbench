@@ -20,7 +20,8 @@ import {
     DialogTitle,
 } from "@/components/ui/dialog";
 import { TablePagination } from "@/components/ui/table-pagination";
-import { Search, Info, Trash2 } from "lucide-react";
+import { Search, Info, Trash2, Crown } from "lucide-react";
+import { DelegationModal } from "./delegation-modal";
 
 export interface TeamMember {
     id: string;
@@ -41,9 +42,11 @@ export interface TeamMember {
 interface TeamMembersTabProps {
     teamMembers: TeamMember[];
     currentUserId: string | null;
+    currentRepDelegationId: string | null;  // company_rep_delegation_id
     updatingMemberId: string | null;
     onRoleChange: (memberId: string, newRole: string) => Promise<void>;
     onRemoveMember: (memberId: string) => Promise<void>;
+    onDesignateRep: (memberId: string, typedName: string) => Promise<void>;
 }
 
 const ROLE_MAP: Record<string, { label: string; value: string; color: string }> = {
@@ -58,15 +61,18 @@ const ROLE_MAP: Record<string, { label: string; value: string; color: string }> 
 export function TeamMembersTab({
     teamMembers,
     currentUserId,
+    currentRepDelegationId,
     updatingMemberId,
     onRoleChange,
     onRemoveMember,
+    onDesignateRep,
 }: TeamMembersTabProps) {
     const [teamSearch, setTeamSearch] = useState("");
     const [teamRoleFilter, setTeamRoleFilter] = useState("All");
     const [teamStatusFilter, setTeamStatusFilter] = useState("All");
     const [teamCurrentPage, setTeamCurrentPage] = useState(1);
     const [showRoleGuideModal, setShowRoleGuideModal] = useState(false);
+    const [delegationTarget, setDelegationTarget] = useState<TeamMember | null>(null);
     const teamItemsPerPage = 10;
 
     const filteredMembers = teamMembers.filter((member) => {
@@ -259,19 +265,40 @@ export function TeamMembersTab({
 
                                         {/* Actions */}
                                         <td className="px-6 py-3.5 text-right">
-                                            {!isCurrentUser ? (
-                                                <Button
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    onClick={() => onRemoveMember(member.id)}
-                                                    className="h-8 w-8 p-0 text-gray-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
-                                                    title="Deactivate Member"
-                                                >
-                                                    <Trash2 size={14} />
-                                                </Button>
-                                            ) : (
-                                                <div className="w-8" />
-                                            )}
+                                            <div className="flex items-center justify-end gap-1">
+                                                {/* Crown icon: current company rep */}
+                                                {currentRepDelegationId === member.id && (
+                                                    <span title="Current Company Representative" className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-[10px] font-semibold mr-1">
+                                                        <Crown size={10} className="shrink-0" /> Rep
+                                                    </span>
+                                                )}
+                                                {/* Designate as Rep — visible to admins for any non-current-user */}
+                                                {!isCurrentUser && (
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        onClick={() => setDelegationTarget(member)}
+                                                        title="Designate as Company Representative"
+                                                        className="h-8 px-2 text-[11px] text-gray-500 hover:text-primary hover:bg-blue-50 cursor-pointer"
+                                                    >
+                                                        <Crown size={13} className="mr-1" />
+                                                        {currentRepDelegationId === member.id ? "Reassign" : "Designate"}
+                                                    </Button>
+                                                )}
+                                                {!isCurrentUser ? (
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        onClick={() => onRemoveMember(member.id)}
+                                                        className="h-8 w-8 p-0 text-gray-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                                                        title="Deactivate Member"
+                                                    >
+                                                        <Trash2 size={14} />
+                                                    </Button>
+                                                ) : (
+                                                    <div className="w-8" />
+                                                )}
+                                            </div>
                                         </td>
                                     </tr>
                                 );
@@ -298,6 +325,26 @@ export function TeamMembersTab({
                 itemLabel="members"
                 onPageChange={setTeamCurrentPage}
             />
+
+            {/* Delegation of Authority Modal — Legal.md §4 */}
+            {delegationTarget && (() => {
+                const user = Array.isArray(delegationTarget.users) ? delegationTarget.users[0] : delegationTarget.users;
+                const name = user?.full_name || "this member";
+                const rawRoles = Array.isArray(delegationTarget.roles) ? delegationTarget.roles : [delegationTarget.roles];
+                const isAlsoWorker = rawRoles.some(r => String(r).toLowerCase() === "worker");
+                return (
+                    <DelegationModal
+                        open={!!delegationTarget}
+                        onOpenChange={(open) => { if (!open) setDelegationTarget(null); }}
+                        designeeName={name}
+                        designeeIsAlsoWorker={isAlsoWorker}
+                        onConfirm={async (typedName: string) => {
+                            await onDesignateRep(delegationTarget.id, typedName);
+                            setDelegationTarget(null);
+                        }}
+                    />
+                );
+            })()}
 
             {/* Role Guide Modal */}
             <Dialog open={showRoleGuideModal} onOpenChange={setShowRoleGuideModal}>
