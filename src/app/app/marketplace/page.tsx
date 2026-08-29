@@ -73,6 +73,10 @@ interface WorkerData {
     overall_rating: string | null;
     review_count: number;
     long_term_eligible: boolean;
+    same_day_opt_in: boolean;
+    reliability_score: number;
+    avg_response_time_minutes: number | null;
+    conflict_dates: string[];  // pre-booked dates for long-term workers (v3.0 spec §6.1)
     minimum_shift_length_hours: number | null;
     start_date: string | null;
     end_date: string | null;
@@ -1446,7 +1450,16 @@ export default function MarketplacePage() {
                                                         <p className="font-bold text-gray-900">{formatRate(worker.hourly_rate)}</p>
                                                     </td>
                                                     <td className="px-dynamic py-3 text-center">
-                                                        <span className="font-semibold text-gray-800 text-sm">{worker.shifts_worked}</span>
+                                                        <div className="flex flex-col items-center gap-0.5">
+                                                            <span className="font-semibold text-gray-800 text-sm">{worker.shifts_worked}</span>
+                                                            {worker.reliability_score < 100 && (
+                                                                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
+                                                                    worker.reliability_score >= 90 ? "bg-green-50 text-green-700" :
+                                                                    worker.reliability_score >= 75 ? "bg-yellow-50 text-yellow-700" :
+                                                                    "bg-red-50 text-red-700"
+                                                                }`}>{worker.reliability_score.toFixed(0)}% reliable</span>
+                                                            )}
+                                                        </div>
                                                     </td>
                                                     <td className="px-dynamic py-3 text-center">
                                                         <div className="flex items-center justify-center gap-2">
@@ -1710,6 +1723,26 @@ const WorkerCard = forwardRef<HTMLDivElement, {
                     <VerifiedCredentialsRow certs={worker.certifications} maxVisible={3} />
                 </div>
             )}
+
+            {/* Schedule Commitment Warning — v3.0 spec §6.1 */}
+            {worker.long_term_eligible && worker.conflict_dates && worker.conflict_dates.length > 0 && (
+                <div className="border-t border-amber-100 pt-2 mt-2">
+                    <div className="flex items-start gap-2 px-3 py-2.5 bg-amber-50 rounded-lg border border-amber-200">
+                        <span className="text-amber-500 text-sm mt-0.5 flex-shrink-0">📅</span>
+                        <div>
+                            <p className="text-[10px] font-bold text-amber-800 tracking-wide">SCHEDULE COMMITMENT NOTICE</p>
+                            <p className="text-[10px] text-amber-700 mt-0.5">
+                                This worker has existing confirmed bookings on {worker.conflict_dates.length} date{worker.conflict_dates.length !== 1 ? 's' : ''}.
+                                Verify availability before placing a long-term booking.
+                            </p>
+                            <p className="text-[10px] text-amber-600 mt-1 font-medium">
+                                Booked: {worker.conflict_dates.slice(0, 5).join(', ')}{worker.conflict_dates.length > 5 ? ` +${worker.conflict_dates.length - 5} more` : ''}
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            )}
+
             {/* Metrics row */}
             <div className="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-gray-100 items-start">
                 <div>
@@ -1737,6 +1770,21 @@ const WorkerCard = forwardRef<HTMLDivElement, {
                         ) : (
                             <span className="text-text-tertiary font-medium">New</span>
                         )}
+                    </p>
+                </div>
+                <div>
+                    <p className="text-[9px] tracking-wider font-bold text-text-tertiary mb-1">🎯 Reliability</p>
+                    <p className={`font-bold text-base leading-none ${
+                        worker.reliability_score >= 90 ? "text-green-600" :
+                        worker.reliability_score >= 75 ? "text-amber-500" : "text-red-500"
+                    }`}>{worker.reliability_score.toFixed(0)}%</p>
+                </div>
+                <div>
+                    <p className="text-[9px] tracking-wider font-bold text-text-tertiary mb-1">⚡ Avg Response</p>
+                    <p className="font-bold text-gray-900 text-base leading-none">
+                        {worker.avg_response_time_minutes != null
+                            ? `${worker.avg_response_time_minutes.toFixed(0)} min`
+                            : <span className="text-text-tertiary font-medium text-sm">New</span>}
                     </p>
                 </div>
             </div>

@@ -1,0 +1,197 @@
+/**
+ * sla.ts — SLA classification and deadline computation for SmartBench v3.0
+ *
+ * STANDARD_PLANNED  → booked DURING lender's business hours for a future date
+ *   SLA = 60 min: notify T+0, T+30, T+50; timeout at T+60
+ *
+ * SAME_DAY_EMERGENCY → booked AFTER business_hours_end OR for today's date
+ *   SLA = 30 min: notify T+0, T+10, T+20; timeout at T+30
+ *
+ * Quiet Hours: SLA clock pauses during lender's quiet hours window.
+ * If a booking lands in quiet hours, the clock doesn't start until business_hours_start.
+ */
+
+export type SlaType = 'STANDARD_PLANNED' | 'SAME_DAY_EMERGENCY';
+
+export interface SlaConfig {
+    businessHoursStart: string; // "HH:MM" in lender's timezone
+    businessHoursEnd:   string; // "HH:MM" in lender's timezone
+    quietHoursStart:    string; // "HH:MM"
+    quietHoursEnd:      string; // "HH:MM"
+    timezone:           string; // e.g. "America/Chicago"
+}
+
+/**
+ * Parse "HH:MM" time string into fractional hours (e.g. "16:00" → 16.0)
+ */
+function parseHHMM(t: string): number {
+    const [h, m] = t.split(':').map(Number);
+    return h + (m || 0) / 60;
+}
+
+/**
+ * Get the current fractional hour in the lender's timezone.
+ */
+function localHour(tz: string, now: Date): number {
+    const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: tz,
+        hour: 'numeric',
+        minute: 'numeric',
+        hour12: false,
+    }).formatToParts(now);
+    const h = Number(parts.find(p => p.type === 'hour')?.value ?? 0);
+    const m = Number(parts.find(p => p.type === 'minute')?.value ?? 0);
+    return h + m / 60;
+}
+
+/**
+ * Get the local date string "YYYY-MM-DD" in the lender's timezone.
+ */
+function localDateStr(tz: string, now: Date): string {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(now); // en-CA gives YYYY-MM-DD
+}
+
+/**
+ * Returns true if the current local time is inside quiet hours.
+ * Handles overnight quiet hours (e.g. 20:00 → 05:00).
+ */
+function isDuringQuietHours(cfg: SlaConfig, now: Date): boolean {
+    const currentH = localHour(cfg.timezone, now);
+    const qStart = parseHHMM(cfg.quietHoursStart);
+    const qEnd   = parseHHMM(cfg.quietHoursEnd);
+
+    if (qStart > qEnd) {
+        // overnight: e.g. 20:00 → 05:00
+        return currentH >= qStart || currentH < qEnd;
+    }
+    return currentH >= qStart && currentH < qEnd;
+}
+
+/**
+ * Compute the effective SLA clock start.
+ * If we're in quiet hours, the clock starts at the next business_hours_start.
+ */
+function computeClockStart(cfg: SlaConfig, now: Date): Date {
+    if (!isDuringQuietHours(cfg, now)) return now;
+
+    // Find next business_hours_start in the lender's timezone
+    const bhStart = parseHHMM(cfg.businessHoursStart);
+    const todayStr = localDateStr(cfg.timezone, now);
+
+    // Try today's business_hours_start first; if already past, use tomorrow's
+    const [y, mo, d] = todayStr.split('-').map(Number);
+
+    const candidate = new Date(Date.UTC(y, mo - 1, d));
+    // Offset candidate to lender timezone midnight, then add bhStart hours
+    // Simple approach: use Intl to find UTC equivalent of today's BH start in lender tz
+    const hhStr = String(Math.floor(bhStart)).padStart(2, '0');
+    const mmStr = String(Math.round((bhStart % 1) * 60)).padStart(2, '0');
+    const candidateLocal = new Date(`${todayStr}T${hhStr}:${mmStr}:00`);
+    const tzOffsetMs = candidateLocal.getTime() - new Date(new Intl.DateTimeFormat('en-CA', { timeZone: cfg.timezone, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(candidateLocal) + 'Z').getTime();
+
+    // Use a timezone-aware construction via explicit UTC calculation
+    const bhStartUTC = getUTCForLocalTime(cfg.timezone, todayStr, hhStr, mmStr);
+    if (bhStartUTC > now) return bhStartUTC;
+
+    // Tomorrow
+    const tomorrow = new Date(now);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const tomorrowStr = localDateStr(cfg.timezone, tomorrow);
+    return getUTCForLocalTime(cfg.timezone, tomorrowStr, hhStr, mmStr);
+}
+
+/**
+ * Convert a local date + time in a given timezone to a UTC Date.
+ */
+function getUTCForLocalTime(tz: string, dateStr: string, hh: string, mm: string): Date {
+    // Use Temporal-style trick: create ISO string and interpret via formatter offset
+    const isoApprox = `${dateStr}T${hh}:${mm}:00`;
+    // Build a Date assuming it's in the target tz by checking the tz offset at that moment
+    const guessUTC = new Date(isoApprox + 'Z');
+    const localStr = new Intl.DateTimeFormat('en-CA', {
+        timeZone: tz,
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
+    }).format(guessUTC);
+    // localStr is "YYYY-MM-DD, HH:MM:SS"
+    const [datePart, timePart] = localStr.replace(', ', 'T').split('T');
+    const guessedLocal = new Date(datePart + 'T' + timePart + 'Z');
+    const offsetMs = guessUTC.getTime() - guessedLocal.getTime();
+    return new Date(new Date(isoApprox + 'Z').getTime() + offsetMs);
+}
+
+
+/**
+ * Main function: classify SLA type and compute deadline.
+ *
+ * @param cfg         Lender company settings
+ * @param bookingStart The requested start date (YYYY-MM-DD) from the booking
+ * @param now         Current UTC time
+ * @returns { slaType, slaDeadlineAt, clockStart }
+ */
+export function classifyAndComputeSla(
+    cfg: SlaConfig,
+    bookingStart: string,   // "YYYY-MM-DD"
+    now: Date = new Date()
+): { slaType: SlaType; slaDeadlineAt: Date; clockStart: Date } {
+    const currentH   = localHour(cfg.timezone, now);
+    const bhEnd      = parseHHMM(cfg.businessHoursEnd);
+    const todayLocal = localDateStr(cfg.timezone, now);
+
+    // Determine SLA type:
+    // → SAME_DAY_EMERGENCY if booking start is today, OR if current time >= business_hours_end
+    const isSameDay  = bookingStart === todayLocal;
+    const isAfterBiz = currentH >= bhEnd;
+
+    const slaType: SlaType = (isSameDay || isAfterBiz)
+        ? 'SAME_DAY_EMERGENCY'
+        : 'STANDARD_PLANNED';
+
+    // Compute effective clock start (pauses through quiet hours)
+    const clockStart = computeClockStart(cfg, now);
+
+    // Add SLA window: 60 min for Standard, 30 min for Same-Day
+    const slaMinutes = slaType === 'SAME_DAY_EMERGENCY' ? 30 : 60;
+    const slaDeadlineAt = new Date(clockStart.getTime() + slaMinutes * 60 * 1000);
+
+    return { slaType, slaDeadlineAt, clockStart };
+}
+
+/**
+ * SLA notification thresholds (minutes after clockStart to send each escalation)
+ */
+export const SLA_NOTIF_THRESHOLDS = {
+    STANDARD_PLANNED: {
+        notif1: 30,  // T+30: 2nd push+SMS
+        notif2: 50,  // T+50: IVR call
+        timeout: 60, // T+60: auto-cancel
+    },
+    SAME_DAY_EMERGENCY: {
+        notif1: 10,  // T+10: 2nd push+SMS
+        notif2: 20,  // T+20: IVR call
+        timeout: 30, // T+30: auto-cancel
+    },
+} as const;
+
+/**
+ * Spec §4.1 — Quiet-Hours-Aware ART helper.
+ *
+ * If the booking was created during quiet hours the effective response
+ * clock didn't start until business_hours_start, so we subtract the
+ * silent period from the raw wall-clock elapsed time.
+ *
+ * @param cfg         Lender company SLA config
+ * @param createdAt   booking.created_at (UTC Date)
+ * @param approvedAt  The moment the booking was approved / COI verified (UTC Date)
+ * @returns Response time in minutes (fair, quiet-hours-aware)
+ */
+export function computeArtMinutes(
+    cfg: SlaConfig,
+    createdAt: Date,
+    approvedAt: Date,
+): number {
+    // Effective clock start: if created during quiet hours, shift to next BH open
+    const effectiveStart = computeClockStart(cfg, createdAt);
+    const rawMinutes = (approvedAt.getTime() - effectiveStart.getTime()) / 60_000;
+    return Math.max(0, rawMinutes);
+}

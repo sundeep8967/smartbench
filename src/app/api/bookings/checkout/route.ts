@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { calculateServiceFee } from "@/lib/services/billing";
 import { sendBookingApprovalRequestEmail } from "@/lib/services/mail";
+import { classifyAndComputeSla } from "@/lib/services/sla";
 import Stripe from "stripe";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
@@ -124,7 +125,29 @@ export async function POST(request: NextRequest) {
             }
         }
 
+        // ── Fetch lender company SLA settings (timezone, business hours, quiet hours) ──
+        // We'll use the first lender company's settings (all in same region typically)
+        // For multi-lender carts, we use the most restrictive (shortest) deadline
+        const lenderCompanySettingsMap = new Map<string, any>();
+        if (lenderCompanyIds.length > 0) {
+            const { data: lenderCompanies } = await adminSupabase
+                .from('companies')
+                .select('id, timezone, business_hours_start, business_hours_end, quiet_hours_start, quiet_hours_end, manager_delegation_id, delegate_employee_insurance_verification, minimum_shift_length_hours')
+                .in('id', lenderCompanyIds);
+            lenderCompanies?.forEach((c: any) => lenderCompanySettingsMap.set(c.id, c));
+        }
+
+        // Fetch worker profiles for same_day_notice_hours (commute buffer) — Spec §2.B / §3.2
+        const { data: workerProfilesRaw } = await adminSupabase
+            .from('worker_profiles')
+            .select('user_id, same_day_notice_hours')
+            .in('user_id', employeeIds);
+        const workerProfileMap = new Map<string, any>();
+        (workerProfilesRaw || []).forEach((wp: any) => workerProfileMap.set(wp.user_id, wp));
+
         const skippedEmployees: string[] = [];
+        const now = new Date();
+
         for (const item of cartItems) {
             const lenderCompanyId = workerCompanyMap.get(item.worker_id);
             if (!lenderCompanyId) {
@@ -134,10 +157,16 @@ export async function POST(request: NextRequest) {
             }
 
             const start = new Date(item.start_date);
-            const end = new Date(item.end_date);
+            const end   = new Date(item.end_date);
             const diffTime = Math.abs(end.getTime() - start.getTime());
-            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
-            const estimatedHours = diffDays * 8;
+            const diffDays  = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+
+            // Spec §2.A — enforce lender's minimum_shift_length_hours billing floor
+            const lenderSettings = lenderCompanySettingsMap.get(lenderCompanyId);
+            const minimumBillableHoursPerDay = Number(lenderSettings?.minimum_shift_length_hours ?? 8);
+            const rawHoursPerDay = 8; // standard shift
+            const billableHoursPerDay = Math.max(rawHoursPerDay, minimumBillableHoursPerDay);
+            const estimatedHours = diffDays * billableHoursPerDay;
 
             const totalAmountCents = Math.round(item.hourly_rate * 100 * estimatedHours);
             const fees = calculateServiceFee(totalAmountCents);
@@ -150,6 +179,30 @@ export async function POST(request: NextRequest) {
                 ot_rule_weekend: (member as any).company?.ot_rule_weekend || false,
                 ot_rule_weekly: (member as any).company?.ot_rule_weekly !== false, // default true
             };
+
+            // ── SLA Classification (v3.0 spec) ──────────────────────────────────
+            const slaConfig = {
+                businessHoursStart: lenderSettings?.business_hours_start?.slice(0,5) ?? '05:00',
+                businessHoursEnd:   lenderSettings?.business_hours_end?.slice(0,5)   ?? '16:00',
+                quietHoursStart:    lenderSettings?.quiet_hours_start?.slice(0,5)    ?? '20:00',
+                quietHoursEnd:      lenderSettings?.quiet_hours_end?.slice(0,5)      ?? '05:00',
+                timezone:           lenderSettings?.timezone ?? 'America/Chicago',
+            };
+
+            const { slaType, slaDeadlineAt, clockStart } = classifyAndComputeSla(
+                slaConfig,
+                item.start_date,
+                now
+            );
+
+            // Spec §3.2 — Earliest Start Time = clockStart + SLA window + same_day_notice_hours
+            const workerProfile = workerProfileMap.get(item.worker_id);
+            const noticeHours   = Number(workerProfile?.same_day_notice_hours ?? 1.5);
+            const slaMinutes    = slaType === 'SAME_DAY_EMERGENCY' ? 30 : 60;
+            const earliestStartAt = new Date(
+                clockStart.getTime() + slaMinutes * 60_000 + noticeHours * 3_600_000
+            );
+            // ────────────────────────────────────────────────────────────────────
 
             const booking: any = {
                 project_id: item.project_id || projectId,
@@ -166,12 +219,15 @@ export async function POST(request: NextRequest) {
                 worker_payout_amount: fees.workerPayout,
                 booking_type: bookingType,
                 ot_terms_snapshot: otTermsSnapshot,
+                sla_type: slaType,
+                sla_deadline_at: slaDeadlineAt.toISOString(),
+                earliest_start_at: earliestStartAt.toISOString(), // Spec §3.2
                 // Shift times — copied from cart item if borrower set them during cart review
                 ...((item as any).shift_start_time ? { shift_start_time: (item as any).shift_start_time } : {}),
                 ...((item as any).shift_end_time ? { shift_end_time: (item as any).shift_end_time } : {}),
             };
 
-            bookingsToInsert.push(booking);
+            bookingsToInsert.push({ booking, lenderSettings, slaType });
         }
 
         if (bookingsToInsert.length === 0) {
@@ -201,23 +257,25 @@ export async function POST(request: NextRequest) {
             confirm: true,
             capture_method: 'manual', // Hold Escrow
             description: `SmartBench Escrow for ${bookingsToInsert.length} booking(s)`,
-            return_url: `${process.env.NEXT_PUBLIC_SITE_URL}/app/bookings`, // Unused since off_session
-            off_session: true, // We have the card on file and user is present but elements auth was via SetupIntent earlier or directly. Wait, if we use setupintent, off_session is true. If they just entered it, confirm: true might require redirect unless off_session. We'll use off_session: true to force MIT flow. 
+            return_url: `${process.env.NEXT_PUBLIC_SITE_URL}/app/bookings`,
+            off_session: true,
         });
 
-        // 6. Append payment intent to all bookings
-        bookingsToInsert.forEach(b => {
-            b.stripe_payment_intent_id = paymentIntent.id;
-        });
+        // 6. Append payment intent to all bookings and insert
+        const rowsToInsert = bookingsToInsert.map(b => ({
+            ...b.booking,
+            stripe_payment_intent_id: paymentIntent.id,
+        }));
 
-        // 6. Insert Bookings
-        const { error: insertError } = await adminSupabase
+        const { data: insertedBookingsRaw, error: insertError } = await (adminSupabase as any)
             .from('bookings')
-            .insert(bookingsToInsert);
+            .insert(rowsToInsert)
+            .select('id, lender_company_id, worker_id, sla_type, sla_deadline_at, start_date');
 
+        const insertedBookings = (insertedBookingsRaw || []) as any[];
         if (insertError) throw insertError;
 
-        // 8. Clear Cart
+        // 7. Clear Cart
         const { error: clearError } = await supabase
             .from('cart_items')
             .delete()
@@ -227,52 +285,93 @@ export async function POST(request: NextRequest) {
             console.error("Failed to clear cart after booking:", clearError);
         }
 
-        // 9. Notify Lender Admins
+        // 8. T+0 Concurrent Notifications — Company Rep (or Manager Delegate) AND Worker
         try {
             const borrowerName = (member as any).company?.name || 'A company';
-            const { data: lenderAdmins } = await adminSupabase
-                .from('company_members')
-                .select(`
-                    company_id,
-                    roles,
-                    user:users!user_id(email, full_name, id)
-                `)
-                .in('company_id', lenderCompanyIds)
-                .eq('status', 'Active');
 
-            for (const lenderId of lenderCompanyIds) {
-                const lenderBookings = bookingsToInsert.filter(b => b.lender_company_id === lenderId);
-                if (lenderBookings.length === 0) continue;
-                
-                const admins = lenderAdmins?.filter(a => a.company_id === lenderId && (a.roles as string[])?.map(r => r.toLowerCase()).includes('admin')) || [];
-                for (const admin of admins) {
-                    const adminUser = (admin as any).user;
+            for (const inserted of (insertedBookings || [])) {
+                const lenderSettings = lenderCompanySettingsMap.get(inserted.lender_company_id);
+                const isSameDay = inserted.sla_type === 'SAME_DAY_EMERGENCY';
+                const slaMinutes = isSameDay ? 30 : 60;
+                const deadlineStr = inserted.sla_deadline_at
+                    ? new Date(inserted.sla_deadline_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })
+                    : `${slaMinutes} minutes`;
+                const urgencyLabel = isSameDay ? '🚨 SAME-DAY URGENT' : '📋 New Booking Request';
 
-                    // In-app Notification
-                    if (adminUser?.id) {
-                        await adminSupabase.from('notifications').insert({
-                            user_id: adminUser.id,
-                            title: 'New Booking Request',
-                            message: `${borrowerName} has requested to book ${lenderBookings.length} of your employee(s).`,
-                            type: 'info',
-                            read: false,
-                            action_url: '/app/bookings'
-                        });
-                    }
+                // ── Find notification recipient: manager delegate → owner/admin ──
+                let recipientUserId: string | null = null;
+                let recipientEmail: string | null = null;
+                let recipientName: string | null = null;
 
-                    // Email Notification
-                    if (adminUser?.email) {
-                        await sendBookingApprovalRequestEmail({
-                            adminEmail: adminUser.email,
-                            adminName: adminUser.full_name || 'Admin',
-                            borrowerCompanyName: borrowerName,
-                            workerCount: lenderBookings.length,
-                        });
+                if (lenderSettings?.manager_delegation_id) {
+                    // Fetch the delegated manager
+                    const { data: delegate } = await adminSupabase
+                        .from('company_members')
+                        .select('user_id, users(full_name, email)')
+                        .eq('id', lenderSettings.manager_delegation_id)
+                        .eq('status', 'Active')
+                        .maybeSingle();
+                    if (delegate) {
+                        recipientUserId = delegate.user_id;
+                        recipientEmail = (delegate as any).users?.email;
+                        recipientName = (delegate as any).users?.full_name;
                     }
                 }
+
+                // Fall back to all active admins of lender company
+                if (!recipientUserId) {
+                    const { data: lenderAdmins } = await adminSupabase
+                        .from('company_members')
+                        .select('user_id, users(full_name, email)')
+                        .eq('company_id', inserted.lender_company_id)
+                        .eq('status', 'Active');
+
+                    const admin = (lenderAdmins || []).find((a: any) =>
+                        (a.roles as string[])?.map((r: string) => r.toLowerCase()).some(r =>
+                            ['admin', 'superadmin', 'manager'].includes(r)
+                        )
+                    );
+                    if (admin) {
+                        recipientUserId = admin.user_id;
+                        recipientEmail = (admin as any).users?.email;
+                        recipientName = (admin as any).users?.full_name;
+                    }
+                }
+
+                // In-app notification to Company Rep
+                if (recipientUserId) {
+                    await adminSupabase.from('notifications').insert({
+                        user_id: recipientUserId,
+                        title: `${urgencyLabel}: Action Required`,
+                        message: `${borrowerName} has booked one of your workers for ${inserted.start_date}. You have ${slaMinutes} minutes to approve or the booking auto-cancels (deadline: ${deadlineStr}).`,
+                        type: isSameDay ? 'warning' : 'info',
+                        read: false,
+                        action_url: '/app/bookings',
+                    });
+                }
+
+                // Email to Company Rep
+                if (recipientEmail) {
+                    await sendBookingApprovalRequestEmail({
+                        adminEmail: recipientEmail,
+                        adminName: recipientName || 'Admin',
+                        borrowerCompanyName: borrowerName,
+                        workerCount: 1,
+                    });
+                }
+
+                // ── Also notify the WORKER concurrently (v3.0 spec §2.D) ──────────
+                await adminSupabase.from('notifications').insert({
+                    user_id: inserted.worker_id,
+                    title: `${urgencyLabel}: Shift Booking`,
+                    message: `You have a new shift request from ${borrowerName} for ${inserted.start_date}. Your employer has ${slaMinutes} min to approve. Stand by — you'll be notified as soon as it's confirmed.`,
+                    type: isSameDay ? 'warning' : 'info',
+                    read: false,
+                    action_url: '/app/profile',
+                });
             }
-        } catch (emailErr) {
-            console.error("Failed to send lender approval emails:", emailErr);
+        } catch (notifErr) {
+            console.error("Failed to send T+0 notifications:", notifErr);
         }
 
         return NextResponse.json({ success: true, count: bookingsToInsert.length });

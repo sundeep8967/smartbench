@@ -414,6 +414,40 @@ export async function GET(request: NextRequest) {
         }
     }
 
+    // ── Pre-booked conflict dates for long-term workers (v3.0 spec §6.1) ─────
+    // Query confirmed bookings for listed workers so marketplace can show
+    // "Schedule Commitment" warning when those dates overlap with the search window.
+    const conflictDatesMap = new Map<string, string[]>(); // user_id → ['YYYY-MM-DD', ...]
+    const longTermWorkerIds = filteredWorkers
+        .filter((w: any) => w.long_term_eligible)
+        .map((w: any) => w.user_id);
+
+    if (longTermWorkerIds.length > 0) {
+        try {
+            const { data: existingBookings } = await (db as any)
+                .from('bookings')
+                .select('worker_id, start_date, end_date')
+                .in('worker_id', longTermWorkerIds)
+                .in('status', ['Pending', 'Confirmed'])
+                .not('end_date', 'is', null);
+
+            for (const b of (existingBookings || [])) {
+                const dates = conflictDatesMap.get(b.worker_id) || [];
+                // Expand start_date → end_date into individual date strings
+                const s = new Date(b.start_date);
+                const e = new Date(b.end_date);
+                const cur = new Date(s);
+                while (cur <= e) {
+                    dates.push(cur.toISOString().split('T')[0]);
+                    cur.setDate(cur.getDate() + 1);
+                }
+                conflictDatesMap.set(b.worker_id, dates);
+            }
+        } catch (conflictErr) {
+            console.error('[available] Failed to fetch conflict dates:', conflictErr);
+        }
+    }
+
     // Build final result
     let workersWithData = filteredWorkers.map((w: any) => {
         const rate = ratesMap.get(w.user_id);
@@ -483,6 +517,14 @@ export async function GET(request: NextRequest) {
             overall_rating: overallRating ? Number(overallRating).toFixed(1) : null,
             review_count: reviewCount,
             long_term_eligible: w.long_term_eligible || false,
+            same_day_opt_in: w.same_day_opt_in || false,
+
+            // Gamification (v3.0 spec)
+            reliability_score: w.reliability_score != null ? Number(w.reliability_score) : 100,
+            avg_response_time_minutes: w.avg_response_time_minutes != null ? Number(w.avg_response_time_minutes) : null,
+
+            // Pre-booked dates for calendar conflict warning (v3.0 spec §6.1)
+            conflict_dates: conflictDatesMap.get(w.user_id) || [],
 
             // Availability
             minimum_shift_length_hours: avail?.min_shift ?? null,

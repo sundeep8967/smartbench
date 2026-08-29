@@ -44,8 +44,10 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: "Booking already cancelled" }, { status: 400 });
         }
 
-        // Verify the user belongs to the Borrower company (only Borrower can cancel)
-        const { data: membership } = await supabase
+        // Verify authorization:
+        // - Borrower company members can always cancel (initiating fault = "borrower")
+        // - Lender company admins can cancel Long-Term bookings via the 3-day Recall Right (Spec §1.1)
+        const { data: borrowerMembership } = await supabase
             .from('company_members')
             .select('company_id, roles, status')
             .eq('user_id', user.id)
@@ -53,12 +55,28 @@ export async function POST(req: NextRequest) {
             .eq('status', 'Active')
             .maybeSingle();
 
-        if (!membership) {
+        const { data: lenderMembership } = await supabase
+            .from('company_members')
+            .select('company_id, roles, status')
+            .eq('user_id', user.id)
+            .eq('company_id', booking.lender_company_id)
+            .eq('status', 'Active')
+            .maybeSingle();
+
+        const lenderRoles = ((lenderMembership?.roles as string[]) || []).map((r: string) => r.toLowerCase());
+        const isLenderAdmin = lenderMembership?.status === 'Active' &&
+            lenderRoles.some(r => ['admin', 'superadmin', 'manager'].includes(r));
+
+        // Lenders may only cancel Long-Term bookings via the statutory Recall Right
+        const isLongTerm = booking.booking_type?.toLowerCase().includes('long');
+        if (!borrowerMembership && !(isLenderAdmin && isLongTerm)) {
             return NextResponse.json(
-                { error: "Forbidden: Only the Borrowing Company can cancel a booking. Lenders may Reject a booking while it is Pending." },
+                { error: "Forbidden: Only the Borrowing Company can cancel a booking. Lenders may Reject Pending bookings, or use the 3-day Recall Right for Long-Term placements." },
                 { status: 403 }
             );
         }
+
+        const cancelledByLender = !borrowerMembership && isLenderAdmin;
 
         // Determine refund amount based on fault and notice period
         const now = new Date();
@@ -80,6 +98,56 @@ export async function POST(req: NextRequest) {
                     await stripe.paymentIntents.cancel(booking.stripe_payment_intent_id);
                 } catch (err: any) {
                     console.warn(`Failed to cancel uncaptured payment intent: ${err.message}`);
+                }
+            }
+        } else if (cancelledByLender) {
+            // Spec §1.1 — Statutory 3-Business-Day Recall Right (Lender-initiated on Long-Term booking)
+            // Fetch the lender's recall_notice_days setting
+            const { data: lenderCompanyData } = await supabase
+                .from('companies')
+                .select('long_term_recall_notice_days')
+                .eq('id', booking.lender_company_id)
+                .maybeSingle();
+            const recallDays = Number((lenderCompanyData as any)?.long_term_recall_notice_days ?? 3);
+
+            // Count business days until start (Mon-Fri only)
+            const countBusinessDays = (from: Date, to: Date): number => {
+                let count = 0;
+                const d = new Date(from);
+                while (d < to) {
+                    d.setDate(d.getDate() + 1);
+                    const day = d.getDay();
+                    if (day !== 0 && day !== 6) count++;
+                }
+                return count;
+            };
+            const businessDaysUntilStart = countBusinessDays(now, startDate);
+
+            if (businessDaysUntilStart >= recallDays) {
+                // Within recall window — full refund, no strike
+                refundAmountCents = totalAmountCents;
+                refundReason = `Lender statutory recall (${recallDays}-business-day window) — full refund issued. No strike recorded.`;
+            } else {
+                // Outside recall window — full refund but record 1 strike
+                refundAmountCents = totalAmountCents;
+                refundReason = `Lender recall outside ${recallDays}-business-day window — full refund issued. Strike recorded against lender company.`;
+                // Increment strike
+                const adminSupabaseForStrike = await createAdminClient();
+                const { data: co } = await supabase.from('companies').select('strikes').eq('id', booking.lender_company_id).maybeSingle();
+                await adminSupabaseForStrike.from('companies').update({ strikes: Number((co as any)?.strikes ?? 0) + 1 }).eq('id', booking.lender_company_id);
+            }
+
+            if (booking.stripe_payment_intent_id && refundAmountCents > 0) {
+                try {
+                    const refund = await stripe.refunds.create({
+                        payment_intent: booking.stripe_payment_intent_id,
+                        amount: refundAmountCents,
+                        reason: "requested_by_customer",
+                        metadata: { booking_id, fault: 'lender_recall', reason: reason || "" },
+                    });
+                    stripeRefundId = refund.id;
+                } catch (stripeErr: any) {
+                    console.warn(`Stripe refund failed for recall: ${stripeErr.message}`);
                 }
             }
         } else {

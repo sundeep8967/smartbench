@@ -185,3 +185,45 @@ To prevent breaking changes, data corruption, and production outages, all AI ass
 
 ### 7. Verification Gate
 - **Typecheck:** Every task modifying TypeScript or backend code MUST run `npx tsc --noEmit` and pass with 0 errors before completion.
+
+---
+
+## 🔍 Mandatory Code Audit Protocol (STRICT)
+
+When asked to audit, verify, or validate any feature against a specification document, the AI assistant MUST follow this protocol **without exception**. Failure to do so is a critical error.
+
+### The Golden Rule: No Evidence = Not Implemented
+
+> **If you cannot cite an exact file path and line number proving a spec requirement is met, you MUST report it as a gap — not a pass.**
+
+### Audit Steps (ALL required, in order)
+
+1. **Read the spec first.** Identify every distinct requirement — formulas, field names, time thresholds, edge cases, conditional logic.
+
+2. **For every requirement, grep or read the actual source files.** Use `grep_search` or `view_file` to find the code that fulfils it. Do NOT rely on memory of what was "previously built."
+
+3. **Quote line numbers as evidence.** For every PASS, cite: `file.ts:L123 — code snippet`. If you cannot produce this, it is a FAIL.
+
+4. **Specifically hunt for ignored fields.** For every field name mentioned in the spec (e.g. `same_day_notice_hours`, `minimum_shift_length_hours`), grep the entire codebase to confirm the field is actually READ and USED in business logic — not just stored in the DB or mentioned in a comment.
+
+5. **Verify mathematical formulas exist in code.** If the spec defines a formula (e.g. `Earliest Start Time = clockStart + SLA + notice_buffer`), find the exact lines of code computing that formula. If the formula is absent, report a gap.
+
+6. **Check both the happy path AND edge cases.** The spec's edge-case matrix (§7 or equivalent) lists specific scenarios. For each one, verify there is code handling it — not just that the feature "exists."
+
+### What Counts as a PASS vs FAIL
+
+| Condition | Verdict |
+| :--- | :--- |
+| Spec field is in DB schema but never read by API logic | ❌ FAIL — stored but ignored |
+| Spec formula is described in a comment but not coded | ❌ FAIL — documented but absent |
+| Feature exists but uses hardcoded default instead of DB config | ❌ FAIL — not configurable as required |
+| Code reads the correct field AND uses it in the correct calculation | ✅ PASS |
+| UI shows correct text from spec but has no backend enforcement | ❌ FAIL — cosmetic only |
+
+### Anti-Patterns to Explicitly Avoid
+
+- **Do NOT** read a feature's description or PR title and call it verified.
+- **Do NOT** assume that because a function is imported, it is called with the right arguments.
+- **Do NOT** audit from memory of a previous session — always re-read the live files.
+- **Do NOT** give a summary audit without per-requirement evidence. Each spec requirement gets its own PASS/FAIL with a citation.
+

@@ -13,6 +13,7 @@ import { useAuth } from "@/lib/contexts/AuthContext";
 import { useToast } from "@/components/ui/use-toast";
 import { LeaveReviewDialog } from "@/components/bookings/leave-review-dialog";
 import { EndBookingModal } from "@/components/dashboard/bookings/end-booking-modal";
+import { CoiVerificationModal } from "@/components/bookings/coi-verification-modal";
 import { Check } from "lucide-react";
 import Papa from "papaparse";
 import { TablePagination } from "@/components/ui/table-pagination";
@@ -144,6 +145,7 @@ export default function BookingsPage() {
     const [endBookingTarget, setEndBookingTarget] = useState<any | null>(null);
     const [cancelLoading, setCancelLoading] = useState(false);
     const [approveTarget, setApproveTarget] = useState<any | null>(null);
+    const [coiTarget, setCoiTarget] = useState<any | null>(null);
     const [rejectTarget, setRejectTarget] = useState<any | null>(null);
     const [actionLoading, setActionLoading] = useState(false);
     const { toast } = useToast();
@@ -322,7 +324,29 @@ export default function BookingsPage() {
                 />
             )}
 
-            {/* Approve/Reject Modals */}
+            {/* COI Verification Modal — v3.0 spec */}
+            {coiTarget && (
+                <CoiVerificationModal
+                    booking={{
+                        id: coiTarget.id,
+                        start_date: coiTarget.start_date,
+                        worker_name: coiTarget.worker?.full_name,
+                        sla_type: coiTarget.sla_type || 'STANDARD_PLANNED',
+                        sla_deadline_at: coiTarget.sla_deadline_at || new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+                        borrower_insurance_url: coiTarget.borrower_insurance_url || null,
+                        borrower_company_name: coiTarget.borrower_company?.name || coiTarget.borrower_company_name,
+                        lender_company: coiTarget.lender_company,
+                    }}
+                    callerIsWorker={isWorkerOnly}
+                    onVerified={() => {
+                        setCoiTarget(null);
+                        mutate();
+                    }}
+                    onClose={() => setCoiTarget(null)}
+                />
+            )}
+
+            {/* Simple Approve Confirm — fallback if no SLA deadline (legacy bookings) */}
             {approveTarget && (
                 <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
                     <div className="bg-white rounded-xl shadow-xl w-full max-w-sm p-6 space-y-4">
@@ -524,10 +548,10 @@ export default function BookingsPage() {
                                                 Reject
                                             </button>
                                             <button
-                                                onClick={() => setApproveTarget(booking)}
-                                                className="text-xs text-green-600 hover:text-green-800 font-medium px-2 py-1 rounded bg-green-50"
+                                                onClick={() => booking.sla_deadline_at ? setCoiTarget(booking) : setApproveTarget(booking)}
+                                                className="text-xs text-green-600 hover:text-green-800 font-medium px-2 py-1 rounded bg-green-50 flex items-center gap-1"
                                             >
-                                                Approve
+                                                {booking.sla_deadline_at ? '🛡️ Verify & Approve' : 'Approve'}
                                             </button>
                                         </div>
                                     )}
@@ -629,11 +653,11 @@ export default function BookingsPage() {
                                                 {booking.status?.toLowerCase() === "pending" && booking.is_lender && (
                                                     <div className="flex items-center gap-1">
                                                         <button
-                                                            onClick={() => setApproveTarget(booking)}
+                                                            onClick={() => booking.sla_deadline_at ? setCoiTarget(booking) : setApproveTarget(booking)}
                                                             className="text-green-600 hover:text-green-800 transition-colors p-1 rounded bg-green-50"
-                                                            title="Approve Booking"
+                                                            title={booking.sla_deadline_at ? 'Verify COI & Approve' : 'Approve Booking'}
                                                         >
-                                                            <Check size={16} />
+                                                            {booking.sla_deadline_at ? <span className="text-xs px-1">🛡️</span> : <Check size={16} />}
                                                         </button>
                                                         <button
                                                             onClick={() => setRejectTarget(booking)}
