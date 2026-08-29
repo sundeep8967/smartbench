@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/use-toast";
 import { updateMarketplacePreferencesAction } from "@/app/app/settings/actions";
-import { Navigation, Clock, Wrench, Info, Save, Loader2 } from "lucide-react";
+import { Navigation, Clock, Wrench, Info, Save, Loader2, Zap, CalendarDays } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -20,6 +20,9 @@ interface MarketplacePreferencesTabProps {
         earliest_start_time?: string | null;
         latest_end_time?: string | null;
         tools_equipment?: string | null;
+        same_day_opt_in?: boolean | null;
+        same_day_notice_hours?: number | null;
+        long_term_eligible?: boolean | null;
     };
     onDirtyChange?: (isDirty: boolean) => void;
     children?: React.ReactNode;
@@ -81,6 +84,9 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
     const [earliestStartTime, setEarliestStartTime] = useState<string | null>(savedData.earliestStartTime);
     const [latestEndTime, setLatestEndTime] = useState<string | null>(savedData.latestEndTime);
     const [toolsEquipment, setToolsEquipment] = useState<string>(savedData.toolsEquipment);
+    const [sameDayOptIn, setSameDayOptIn] = useState<boolean>(initialData.same_day_opt_in ?? false);
+    const [sameDayNoticeHours, setSameDayNoticeHours] = useState<number>(initialData.same_day_notice_hours ?? 1.5);
+    const [longTermEligible, setLongTermEligible] = useState<boolean>(initialData.long_term_eligible ?? false);
  
     const hasTimesSet = Boolean(earliestStartTime && latestEndTime);
     const startVal = earliestStartTime ? timeStringToNumber(earliestStartTime) : 6;
@@ -140,6 +146,9 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                 earliest_start_time: earliestStartTime,
                 latest_end_time: latestEndTime,
                 tools_equipment: toolsEquipment.trim(),
+                same_day_opt_in: sameDayOptIn,
+                same_day_notice_hours: sameDayNoticeHours,
+                long_term_eligible: longTermEligible,
             });
             toast({ title: "Preferences updated", description: "Your marketplace preferences have been saved.", variant: "success" });
             setSavedData({
@@ -347,6 +356,98 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                             className="font-medium text-sm leading-relaxed"
                         />
                     </div>
+                </CardContent>
+            </Card>
+
+            {/* Same-Day Opt-In Card */}
+            <Card className="border border-card-border shadow-sm">
+                <CardHeader className="pb-3">
+                    <CardTitle className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                        <Zap className="h-5 w-5 text-orange-500" />
+                        Same-Day Listings
+                    </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                    <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-100">
+                        <div>
+                            <p className="text-sm font-semibold text-gray-900">Opt in to Same-Day Bookings</p>
+                            <p className="text-xs text-text-secondary mt-0.5">
+                                Allow contractors to book you with short notice (after 4 PM for next day, or same day)
+                            </p>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => setSameDayOptIn(v => !v)}
+                            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none cursor-pointer ${
+                                sameDayOptIn ? "bg-orange-500" : "bg-gray-300"
+                            }`}
+                        >
+                            <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                                sameDayOptIn ? "translate-x-6" : "translate-x-1"
+                            }`} />
+                        </button>
+                    </div>
+                    {sameDayOptIn && (
+                        <div className="space-y-1.5">
+                            <Label htmlFor="same_day_notice" className="text-xs font-semibold text-gray-700">
+                                Arrival Notice Needed (hours)
+                            </Label>
+                            <div className="flex items-center gap-2">
+                                <input
+                                    id="same_day_notice"
+                                    type="range"
+                                    min="0.5"
+                                    max="4"
+                                    step="0.5"
+                                    value={sameDayNoticeHours}
+                                    onChange={e => setSameDayNoticeHours(Number(e.target.value))}
+                                    className="flex-1 h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-orange-500"
+                                />
+                                <span className="text-sm font-bold text-gray-900 w-16 text-right">
+                                    {sameDayNoticeHours} hr{sameDayNoticeHours !== 1 ? "s" : ""}
+                                </span>
+                            </div>
+                            <p className="text-xs text-orange-700 bg-orange-50 border border-orange-100 rounded-lg px-3 py-2">
+                                ⚡ You will only appear in searches where the booking time + {sameDayNoticeHours}h ≤ the requested start time.
+                            </p>
+                        </div>
+                    )}
+                </CardContent>
+            </Card>
+
+            {/* Long-Term Eligible Card */}
+            <Card className="border border-card-border shadow-sm">
+                <CardHeader className="pb-3">
+                    <CardTitle className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                        <CalendarDays className="h-5 w-5 text-blue-500" />
+                        Long-Term Placements
+                    </CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-100">
+                        <div>
+                            <p className="text-sm font-semibold text-gray-900">Opt in to Long-Term Bookings</p>
+                            <p className="text-xs text-text-secondary mt-0.5">
+                                Allow contractors to book you for continuous full-time placements (min. 1 week, 40 hrs/week)
+                            </p>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => setLongTermEligible(v => !v)}
+                            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none cursor-pointer ${
+                                longTermEligible ? "bg-blue-500" : "bg-gray-300"
+                            }`}
+                        >
+                            <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                                longTermEligible ? "translate-x-6" : "translate-x-1"
+                            }`} />
+                        </button>
+                    </div>
+                    {longTermEligible && (
+                        <p className="text-xs text-blue-700 bg-blue-50 border border-blue-100 rounded-lg px-3 py-2 mt-3">
+                            📅 Your company retains a 3-business-day recall right. You can be brought back from any placement with 3 business days notice.
+                        </p>
+                    )}
                 </CardContent>
             </Card>
 

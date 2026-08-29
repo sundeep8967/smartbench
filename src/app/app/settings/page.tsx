@@ -10,6 +10,7 @@ import {
     Loader2,
     Coffee,
     ShieldCheck,
+    Store,
 } from "lucide-react";
 import {
     Dialog,
@@ -39,6 +40,7 @@ import { CompanyProfileTab } from "./company-profile-tab";
 import { BankingPayoutsTab } from "./banking-payouts-tab";
 import { TeamMembersTab, TeamMember } from "./team-members-tab";
 import { RolesMatrixTab } from "./roles-matrix-tab";
+import { MarketplaceSettingsTab } from "./marketplace-settings-tab";
 
 import {
     updateCompanyProfileAction,
@@ -90,6 +92,7 @@ export default function SettingsPage() {
         { name: "Policies", icon: FileText },
         { name: "Breaks & Lunch", icon: Coffee },
         { name: "Banking & Payouts", icon: Wallet },
+        { name: "Marketplace", icon: Store },
         { name: "Team Members", icon: Users },
         { name: "Roles", icon: ShieldCheck },
     ];
@@ -357,6 +360,11 @@ export default function SettingsPage() {
                     onRoleChange={handleRoleChange}
                     onRemoveMember={handleRemoveMember}
                 />
+            )}
+
+            {/* ─── Marketplace Settings Tab ─── */}
+            {activeTab === "Marketplace" && (
+                <MarketplaceSettingsTab company={company} onSaved={fetchAll} />
             )}
 
             {/* ─── Roles & Permissions Matrix Tab ─── */}

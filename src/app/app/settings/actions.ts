@@ -446,6 +446,9 @@ export async function updateMarketplacePreferencesAction(data: {
     earliest_start_time: string;
     latest_end_time: string;
     tools_equipment?: string;
+    same_day_opt_in?: boolean;
+    same_day_notice_hours?: number;
+    long_term_eligible?: boolean;
 }) {
     const supabase = await createClient();
     const adminSupabase = await createAdminClient();
@@ -463,6 +466,9 @@ export async function updateMarketplacePreferencesAction(data: {
             earliest_start_time: data.earliest_start_time,
             latest_end_time: data.latest_end_time,
             tools_equipment: data.tools_equipment || null,
+            same_day_opt_in: data.same_day_opt_in ?? false,
+            same_day_notice_hours: data.same_day_notice_hours ?? 1.5,
+            long_term_eligible: data.long_term_eligible ?? false,
             updated_at: new Date().toISOString(),
         }, { onConflict: 'user_id' });
 
