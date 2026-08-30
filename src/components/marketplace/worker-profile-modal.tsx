@@ -571,7 +571,6 @@ export function WorkerProfileModal({
                                 onChange={(d) => {
                                     if (d) {
                                         setStartDate(d);
-                                        // If start date is set after current end date, advance end date
                                         if (endDate < d) {
                                             setEndDate(d);
                                         }
