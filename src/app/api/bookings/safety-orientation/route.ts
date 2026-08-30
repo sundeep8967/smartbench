@@ -16,10 +16,10 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: "Booking ID is required" }, { status: 400 });
         }
 
-        // Verify booking exists and user is involved (either worker or lender admin/supervisor)
+        // Verify booking exists and user is involved (Worker or Host Borrowing Co. Supervisor / Lender)
         const { data: booking, error: bookingErr } = await adminSupabase
             .from('bookings')
-            .select('worker_id, lender_company_id')
+            .select('worker_id, borrower_company_id, lender_company_id, projects(state, address)')
             .eq('id', bookingId)
             .single();
 
@@ -28,22 +28,27 @@ export async function POST(request: NextRequest) {
         }
 
         const isWorker = booking.worker_id === user.id;
-        
-        // If not worker, check if they are from the lender company
-        let isLender = false;
+
+        // Host Borrowing Company on-site supervisor/manager/admin — or lending company admin.
+        // Strictly requires a supervisory role; a worker role on the lender side does NOT qualify.
+        const SUPERVISOR_ROLES = ['admin', 'superadmin', 'manager', 'supervisor'];
+        let isSupervisor = false;
         if (!isWorker) {
             const { data: member } = await adminSupabase
                 .from('company_members')
-                .select('id')
+                .select('id, roles')
                 .eq('user_id', user.id)
-                .eq('company_id', booking.lender_company_id)
+                .in('company_id', [booking.borrower_company_id, booking.lender_company_id])
                 .eq('status', 'Active')
-                .single();
-            if (member) isLender = true;
+                .maybeSingle();
+            if (member) {
+                const roles = ((member.roles as string[]) || []).map(r => r.toLowerCase());
+                isSupervisor = roles.some(r => SUPERVISOR_ROLES.includes(r));
+            }
         }
 
-        if (!isWorker && !isLender) {
-            return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+        if (!isWorker && !isSupervisor) {
+            return NextResponse.json({ error: "Forbidden: Only the dispatched worker or an on-site supervisor/admin can confirm safety orientation" }, { status: 403 });
         }
 
         // --- Legal.md §1 Matrix: Row 11 (Safety Orientation) ---

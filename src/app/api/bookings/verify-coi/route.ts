@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import Stripe from "stripe";
 import { computeArtMinutes, SlaConfig } from "@/lib/services/sla";
+import { getStatutoryRider } from "@/lib/services/agreements";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
     apiVersion: '2023-10-16' as any,
@@ -43,7 +44,7 @@ export async function POST(request: NextRequest) {
 
     const adminSupabase = await createAdminClient();
 
-    // Fetch booking with lender company settings
+    // Fetch booking with lender company settings and project state
     const { data: booking, error: bookingErr } = await adminSupabase
         .from('bookings')
         .select(`
@@ -51,13 +52,18 @@ export async function POST(request: NextRequest) {
             lender_company:companies!bookings_lender_company_id_fkey(
                 id, name, company_rep_delegation_id,
                 timezone, business_hours_start, business_hours_end, quiet_hours_start, quiet_hours_end
-            )
+            ),
+            projects(state)
         `)
         .eq('id', bookingId)
         .single();
 
     if (bookingErr || !booking) {
         return NextResponse.json({ error: "Booking not found" }, { status: 404 });
+    }
+    if (booking.status?.toLowerCase() === 'confirmed') {
+        // Idempotency guard: already confirmed — do not re-capture Stripe or re-write status
+        return NextResponse.json({ error: "Booking is already confirmed" }, { status: 409 });
     }
     if (booking.status?.toLowerCase() !== 'pending') {
         return NextResponse.json({ error: "Booking is no longer pending" }, { status: 400 });
@@ -74,7 +80,7 @@ export async function POST(request: NextRequest) {
         .from('company_members')
         .select('id, roles, user_id')
         .eq('user_id', user.id)
-        .eq('company_id', (booking as any).lender_company_id ?? booking.lender_company_id)
+        .eq('company_id', booking.lender_company_id)
         .eq('status', 'Active')
         .maybeSingle();
 
@@ -115,6 +121,20 @@ export async function POST(request: NextRequest) {
         .eq('id', bookingId);
 
     if (updateErr) return NextResponse.json({ error: updateErr.message }, { status: 500 });
+
+    // --- Legal.md §1 Matrix: Row 9 (Lending Company Approval & COI Verification) ---
+    const ipAddress = request.headers.get("x-forwarded-for") || (request as any).ip || "unknown";
+    const userAgent = request.headers.get("user-agent") || "unknown";
+    const projState = (booking as any).projects?.state;
+    const statutory = getStatutoryRider(projState);
+    const swoPrefix = statutory.stateCode === 'MN' ? 'SWO_MN_Danek' : statutory.stateCode === 'WI' ? 'SWO_WI_Seaman' : 'SWO';
+
+    await adminSupabase.from('user_agreements').insert({
+        user_id: user.id,
+        agreement_type: `${swoPrefix}_Lender_Approval_Booking_${bookingId}`,
+        ip_address: ipAddress,
+        user_agent: userAgent,
+    });
 
     // ── Update worker avg_response_time + total_requests (Spec §4.1 — quiet-hours-aware) ─────────────
     try {

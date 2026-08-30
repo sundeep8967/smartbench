@@ -218,16 +218,16 @@ export const MarketplaceWorkerCard = forwardRef<HTMLDivElement, MarketplaceWorke
             <Card
                 ref={ref}
                 noPadding={true}
-                className="p-4 border-gray-200 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-300 ease-out cursor-pointer hover:border-primary/50 group relative bg-white rounded-2xl flex flex-col justify-between h-[460px]"
+                className="p-5 border-slate-200/80 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-pointer hover:border-blue-500/40 group relative bg-white rounded-2xl flex flex-col justify-between h-full"
                 onClick={onViewProfile}
             >
                 {/* Top-Right Action Menu */}
-                <div className="absolute top-3.5 right-3.5 z-30" onClick={(e) => e.stopPropagation()}>
+                <div className="absolute top-4 right-4 z-30" onClick={(e) => e.stopPropagation()}>
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                             <button
                                 type="button"
-                                className="p-1 rounded-md text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors focus:outline-none cursor-pointer"
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors focus:outline-none cursor-pointer"
                                 aria-label="Worker options"
                             >
                                 <MoreVertical size={16} />
@@ -257,20 +257,20 @@ export const MarketplaceWorkerCard = forwardRef<HTMLDivElement, MarketplaceWorke
                     </DropdownMenu>
                 </div>
 
-                <div className="space-y-2.5">
+                <div className="space-y-3.5">
                     {/* ── ROW 1: Identity & Location ── */}
-                    <div className="flex items-start gap-3 pr-6">
+                    <div className="flex items-start gap-3.5 pr-8">
                         <Avatar photoUrl={worker.photo_url} name={worker.display_name} />
                         <div className="min-w-0 flex-1">
-                            <h3 className="font-bold text-base text-gray-900 group-hover:text-primary transition-colors leading-tight truncate">
+                            <h3 className="font-bold text-base text-slate-900 group-hover:text-blue-600 transition-colors leading-tight truncate">
                                 {formatPrivacyName(worker.display_name)}
                             </h3>
-                            <p className="text-xs font-semibold text-gray-800 mt-0.5 truncate">
+                            <p className="text-xs font-semibold text-slate-700 mt-0.5 truncate">
                                 {displayPrimary?.role_name || worker.trade || "Tradesperson"}
-                                {isSecondaryMatch && <span className="text-[10px] text-gray-500 font-normal ml-1">(2nd)</span>}
+                                {isSecondaryMatch && <span className="text-[10px] text-slate-500 font-normal ml-1">(2nd)</span>}
                                 {displayPrimary?.years_of_experience ? ` • ${displayPrimary.years_of_experience} yrs exp` : ""}
                             </p>
-                            <p className="text-[11px] text-gray-500 mt-0.5 flex items-center gap-1 truncate">
+                            <p className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1 truncate">
                                 <span>📍</span>
                                 <span>{locationStr}</span>
                             </p>
@@ -278,20 +278,24 @@ export const MarketplaceWorkerCard = forwardRef<HTMLDivElement, MarketplaceWorke
                     </div>
 
                     {/* ── ROW 2: Rating, Shifts & Quick Calendar Button ── */}
-                    <div className="flex items-center justify-between border-t border-gray-100 pt-2 text-xs">
-                        <div className="flex items-center gap-1.5 font-medium text-gray-700">
+                    <div className="flex items-center justify-between border-t border-slate-100 pt-2.5 text-xs">
+                        <div className="flex items-center gap-1.5 font-medium text-slate-700">
                             {worker.overall_rating ? (
                                 <>
                                     <Star size={13} className="fill-amber-400 text-amber-400" />
-                                    <span className="font-bold text-gray-900">{worker.overall_rating}</span>
-                                    <span className="text-gray-400 text-[11px]">({worker.review_count})</span>
+                                    <span className="font-bold text-slate-900">{worker.overall_rating}</span>
+                                    <span className="text-slate-400">({worker.review_count})</span>
+                                    <span className="text-slate-300">•</span>
                                 </>
                             ) : (
-                                <span className="text-gray-400 text-[11px]">New Professional</span>
+                                <>
+                                    <span className="text-slate-500 font-medium">New Professional</span>
+                                    <span className="text-slate-300">•</span>
+                                </>
                             )}
-                            <span className="text-gray-300">•</span>
-                            <span className="text-gray-600 font-semibold">{worker.shifts_worked} Shifts</span>
+                            <span className="font-semibold text-slate-800">{worker.shifts_worked || 0} Shifts</span>
                         </div>
+
                         <div onClick={(e) => e.stopPropagation()}>
                             <QuickCalendarPopover
                                 workerName={worker.display_name}
@@ -304,52 +308,56 @@ export const MarketplaceWorkerCard = forwardRef<HTMLDivElement, MarketplaceWorke
                     </div>
 
                     {/* ── ROW 3: Sector & Project Type Pills ── */}
-                    <div className="flex flex-wrap items-center gap-1 text-[10px] text-gray-600 font-medium">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600 font-medium">
                         {sectors.length > 0 ? (
                             sectors.map((sec, idx) => {
                                 const isMatch = searchQuery && sec.toLowerCase().includes(searchQuery.toLowerCase());
                                 return (
                                 <span
                                     key={`sec-${idx}`}
-                                    className={`inline-flex items-center px-1.5 py-0.5 rounded font-semibold ${isMatch ? "bg-amber-100 text-amber-900 border border-amber-300" : "bg-gray-100 text-gray-700"}`}
+                                    className={`inline-flex items-center px-2 py-0.5 rounded-md font-semibold text-[10.5px] ${isMatch ? "bg-amber-100 text-amber-900 border border-amber-300" : "bg-slate-100 text-slate-700"}`}
                                 >
                                     {isMatch ? "★ " : ""}{sec === "Commercial" ? "🏢 Commercial" : sec === "Residential" ? "🏠 Residential" : "🏭 Industrial"}
                                 </span>
                             )})
                         ) : (
-                            <span className="text-gray-400 italic">Sector: Open</span>
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-50 text-slate-500 text-[10.5px] border border-slate-100">
+                                🌐 Open Sector
+                            </span>
                         )}
                         {projectTypes.length > 0 && (() => {
                             const isMatch = searchQuery && projectTypes.some(pt => pt.toLowerCase().includes(searchQuery.toLowerCase()));
                             return (
-                            <span className={`inline-flex items-center px-1.5 py-0.5 rounded font-semibold border ${isMatch ? "bg-amber-100 text-amber-900 border-amber-300" : "bg-blue-50 text-blue-800 border-blue-100"}`}>
+                            <span className={`inline-flex items-center px-2 py-0.5 rounded-md font-semibold text-[10.5px] border ${isMatch ? "bg-amber-100 text-amber-900 border-amber-300" : "bg-blue-50 text-blue-800 border-blue-100"}`}>
                                 {isMatch ? "★ " : ""}🏗️ {projectTypes.join(" / ")}
                             </span>
                         )})()}
                     </div>
 
                     {/* ── ROW 4: Specialties Slot with Overflow ── */}
-                    <div className="space-y-0.5">
-                        <p className="text-[9.5px] font-bold text-gray-400 tracking-wider uppercase">Specialties</p>
-                        <div className="flex flex-wrap gap-1 items-center min-h-[22px]">
+                    <div className="space-y-1">
+                        <p className="text-[10px] font-bold text-slate-400 tracking-wider uppercase">Specialties</p>
+                        <div className="flex flex-wrap gap-1.5 items-center min-h-[22px]">
                             {visibleSpecialties.length > 0 ? (
                                 visibleSpecialties.map((s, idx) => (
                                     <span
                                         key={idx}
-                                        className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200/60"
+                                        className="inline-flex items-center gap-1 text-[10.5px] font-medium px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200/60"
                                     >
                                         <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                                        <span className="truncate max-w-[120px]">{s.name}</span>
+                                        <span className="truncate max-w-[130px]">{s.name}</span>
                                     </span>
                                 ))
                             ) : (
-                                <span className="text-[11px] text-gray-400 italic">Standard scope</span>
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10.5px] text-slate-500 bg-slate-50 border border-slate-100">
+                                    Standard trade scope
+                                </span>
                             )}
                             {hiddenSpecialtiesCount > 0 && (
                                 <TooltipProvider>
                                     <Tooltip delayDuration={200}>
                                         <TooltipTrigger asChild>
-                                            <span className="text-[9.5px] font-bold text-primary bg-primary/5 border border-primary/20 px-1.5 py-0.5 rounded-full cursor-help">
+                                            <span className="text-[10px] font-bold text-blue-600 bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded-full cursor-help">
                                                 +{hiddenSpecialtiesCount} more
                                             </span>
                                         </TooltipTrigger>
@@ -365,29 +373,31 @@ export const MarketplaceWorkerCard = forwardRef<HTMLDivElement, MarketplaceWorke
                     </div>
 
                     {/* ── ROW 5: Matched / Verified Credentials Slot ── */}
-                    <div className="space-y-0.5">
-                        <p className="text-[9.5px] font-bold text-gray-400 tracking-wider uppercase">Credentials</p>
-                        <div className="flex flex-wrap gap-1 items-center min-h-[22px]">
+                    <div className="space-y-1">
+                        <p className="text-[10px] font-bold text-slate-400 tracking-wider uppercase">Credentials</p>
+                        <div className="flex flex-wrap gap-1.5 items-center min-h-[22px]">
                             {visibleCerts.length > 0 ? (
                                 visibleCerts.map((c, idx) => {
                                     const isMatch = searchQuery && c.name.toLowerCase().includes(searchQuery.toLowerCase());
                                     return (
                                     <span
                                         key={idx}
-                                        className={`inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full border ${isMatch ? "bg-amber-100 text-amber-900 border-amber-300" : "bg-blue-50 text-blue-900 border-blue-200/70"}`}
+                                        className={`inline-flex items-center gap-1 text-[10.5px] font-medium px-2.5 py-0.5 rounded-full border ${isMatch ? "bg-amber-100 text-amber-900 border-amber-300" : "bg-blue-50 text-blue-900 border-blue-200/70"}`}
                                     >
                                         <span>{getCredentialIcon(c.credential_type)}</span>
-                                        <span className="truncate max-w-[120px]">{isMatch ? "★ " : ""}{c.name}</span>
+                                        <span className="truncate max-w-[130px]">{isMatch ? "★ " : ""}{c.name}</span>
                                     </span>
                                 )})
                             ) : (
-                                <span className="text-[11px] text-gray-400 italic">Verified ID & Insurance</span>
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-medium text-emerald-800 bg-emerald-50/80 border border-emerald-200/60">
+                                    🛡️ Verified ID & Insurance
+                                </span>
                             )}
                             {hiddenCertsCount > 0 && (
                                 <TooltipProvider>
                                     <Tooltip delayDuration={200}>
                                         <TooltipTrigger asChild>
-                                            <span className="text-[9.5px] font-bold text-primary bg-primary/5 border border-primary/20 px-1.5 py-0.5 rounded-full cursor-help">
+                                            <span className="text-[10px] font-bold text-blue-600 bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded-full cursor-help">
                                                 +{hiddenCertsCount} more
                                             </span>
                                         </TooltipTrigger>
@@ -405,66 +415,62 @@ export const MarketplaceWorkerCard = forwardRef<HTMLDivElement, MarketplaceWorke
                         </div>
                     </div>
 
-                    {/* ── ROW 6: Secondary Roles Fixed-Height Slot ── */}
-                    <div className="border-t border-gray-100 pt-1.5">
-                        <p className="text-[9.5px] font-bold text-gray-400 tracking-wider uppercase mb-0.5">
-                            {isSecondaryMatch ? "Primary Role" : "Secondary Roles"}
-                        </p>
-                        <div className="min-h-[24px] flex flex-col justify-center">
-                            {displaySecondaries.length > 0 ? (
-                                <div className="space-y-0.5">
-                                    {displaySecondaries.slice(0, 1).map((sr, idx) => (
-                                        <p key={idx} className="text-[11px] text-gray-700 font-medium truncate">
-                                            {isSecondaryMatch ? "" : "↳ "}<strong className="text-gray-900 font-semibold">{sr.role_name}</strong> ({sr.trade_name}) • {sr.years_of_experience} yr{sr.years_of_experience !== 1 ? "s" : ""}
-                                            {!isSecondaryMatch && displaySecondaries.length > 1 && <span className="text-primary font-bold ml-1 text-[10px]">(+{displaySecondaries.length - 1} more)</span>}
-                                        </p>
-                                    ))}
-                                </div>
-                            ) : (
-                                <p className="text-[11px] text-gray-400 italic">None</p>
-                            )}
+                    {/* ── ROW 6: Secondary Roles ── */}
+                    {displaySecondaries.length > 0 && (
+                        <div className="border-t border-slate-100 pt-2 space-y-1">
+                            <p className="text-[10px] font-bold text-slate-400 tracking-wider uppercase">
+                                {isSecondaryMatch ? "Primary Role" : "Secondary Roles"}
+                            </p>
+                            <div className="space-y-0.5">
+                                {displaySecondaries.slice(0, 1).map((sr, idx) => (
+                                    <p key={idx} className="text-[11.5px] text-slate-700 font-medium truncate">
+                                        {isSecondaryMatch ? "" : "↳ "}<strong className="text-slate-900 font-semibold">{sr.role_name}</strong> ({sr.trade_name}) • {sr.years_of_experience} yr{sr.years_of_experience !== 1 ? "s" : ""}
+                                        {!isSecondaryMatch && displaySecondaries.length > 1 && <span className="text-blue-600 font-bold ml-1 text-[10px]">(+{displaySecondaries.length - 1} more)</span>}
+                                    </p>
+                                ))}
+                            </div>
                         </div>
-                    </div>
+                    )}
                 </div>
 
                 {/* ── FOOTER CONTAINER (Rows 7 & 8) ── */}
-                <div className="space-y-3 pt-2.5 border-t border-gray-100 mt-auto">
+                <div className="space-y-3 pt-3 border-t border-slate-100 mt-4">
                     {/* ── ROW 7: Model Eligibility Badge Row ── */}
-                    <div className="flex items-center justify-between text-[10.5px] font-semibold">
-                        <span className={worker.same_day_opt_in ? "text-emerald-700 flex items-center gap-0.5" : "text-gray-300 line-through flex items-center gap-0.5"}>
-                            {worker.same_day_opt_in ? <Check size={12} className="text-emerald-600" /> : <X size={12} />}
+                    <div className="flex items-center justify-between text-[11px] font-semibold px-0.5">
+                        <span className={worker.same_day_opt_in ? "text-emerald-700 flex items-center gap-1" : "text-slate-300 line-through flex items-center gap-1"}>
+                            {worker.same_day_opt_in ? <Check size={13} className="text-emerald-600" /> : <X size={13} />}
                             Same-Day
                         </span>
-                        <span className="text-gray-300">•</span>
-                        <span className="text-blue-700 flex items-center gap-0.5">
-                            <Check size={12} className="text-blue-600" />
+                        <span className="text-slate-300">•</span>
+                        <span className="text-blue-700 flex items-center gap-1">
+                            <Check size={13} className="text-blue-600" />
                             Short-Term
                         </span>
-                        <span className="text-gray-300">•</span>
-                        <span className={worker.long_term_eligible ? "text-indigo-700 flex items-center gap-0.5" : "text-gray-300 line-through flex items-center gap-0.5"}>
-                            {worker.long_term_eligible ? <Check size={12} className="text-indigo-600" /> : <X size={12} />}
+                        <span className="text-slate-300">•</span>
+                        <span className={worker.long_term_eligible ? "text-indigo-700 flex items-center gap-1" : "text-slate-300 line-through flex items-center gap-1"}>
+                            {worker.long_term_eligible ? <Check size={13} className="text-indigo-600" /> : <X size={13} />}
                             Long-Term
                         </span>
                     </div>
 
                     {/* ── ROW 8: Rate & Action CTA ── */}
-                    <div className="flex items-center justify-between gap-3 pt-1">
+                    <div className="flex items-center justify-between gap-3 pt-0.5">
                         <div>
-                            <p className="text-lg font-extrabold text-gray-900 leading-none">
+                            <p className="text-xl font-extrabold text-slate-900 leading-none">
                                 {formatRate(worker.hourly_rate)}
-                                <span className="text-xs font-medium text-gray-500 ml-0.5">/hr</span>
+                                <span className="text-xs font-semibold text-slate-500 ml-1">/hr</span>
                             </p>
-                            <p className="text-[10px] text-gray-400 font-medium mt-0.5">All-Inclusive Rate</p>
+                            <p className="text-[10px] text-slate-400 font-medium mt-1">All-Inclusive Rate</p>
                         </div>
                         <Button
                             size="sm"
-                            className="font-semibold text-xs h-9 px-4 rounded-xl shadow-sm flex items-center gap-1.5 cursor-pointer"
+                            className="font-semibold text-xs h-9 px-5 rounded-full shadow-sm bg-primary hover:bg-primary/90 text-primary-foreground flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
                             onClick={(e) => {
                                 e.stopPropagation();
                                 onViewProfile(e);
                             }}
                         >
-                            <User size={13} />
+                            <User size={14} />
                             <span>View Profile</span>
                         </Button>
                     </div>

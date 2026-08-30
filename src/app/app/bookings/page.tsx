@@ -133,11 +133,12 @@ function CancelDialog({
 }
 
 export default function BookingsPage() {
-    const { isWorker, isManager, isAdmin } = useAuth();
+    const { user, isWorker, isManager, isAdmin } = useAuth();
     const isWorkerOnly = isWorker && !isManager && !isAdmin;
 
     const [view, setView] = useState<"card" | "table">("table");
     const [activeTab, setActiveTab] = useState<"borrowing" | "lending">("borrowing");
+    const userId = user?.id;
     const [searchTerm, setSearchTerm] = useState("");
     const [statusFilter, setStatusFilter] = useState("All");
     const [cancelTarget, setCancelTarget] = useState<any | null>(null);
@@ -238,18 +239,18 @@ export default function BookingsPage() {
         setCancelLoading(false);
     };
 
-    const handleApprove = async () => {
+    const handleApprove = async (signatureRole: 'LENDER_ADMIN' | 'WORKER') => {
         if (!approveTarget) return;
         setActionLoading(true);
         try {
             const res = await fetch("/api/bookings/approve", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ bookingId: approveTarget.id }),
+                body: JSON.stringify({ bookingId: approveTarget.id, signatureRole }),
             });
             const result = await res.json();
             if (!res.ok) throw new Error(result.error || "Approval failed");
-            toast({ title: "Booking Approved", description: "Payment has been captured." });
+            toast({ title: "Booking Signed", description: `Signature recorded for ${signatureRole}.` });
             setApproveTarget(null);
             await mutate();
         } catch (err: any) {
@@ -376,20 +377,34 @@ export default function BookingsPage() {
             {approveTarget && (
                 <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
                     <div className="bg-white rounded-xl shadow-xl w-full max-w-sm p-6 space-y-4">
-                        <h3 className="text-lg font-bold text-gray-900">Approve Booking</h3>
+                        <h3 className="text-lg font-bold text-gray-900">Sign &amp; Approve Booking</h3>
                         <p className="text-sm text-text-secondary">
-                            By approving this request for <strong>{approveTarget.worker?.full_name}</strong>, their payment will be captured and the booking confirmed.
+                            By approving this request for <strong>{approveTarget.worker?.full_name}</strong>, you accept the Secondment Work Order.
                         </p>
-                        <div className="flex gap-3 pt-2">
-                            <Button variant="outline" className="flex-1" onClick={() => setApproveTarget(null)} disabled={actionLoading}>Cancel</Button>
-                            <Button className="flex-1 bg-green-600 hover:bg-green-700 " onClick={handleApprove} disabled={actionLoading}>
-                                {actionLoading ? <Loader2 className="animate-spin w-4 h-4 mr-2" /> : <Check className="w-4 h-4 mr-2" />}
-                                Approve
-                            </Button>
+                        
+                        <div className="flex flex-col gap-3 pt-2">
+                            {/* Row 9: Lender Admin signature — only shown to admins/managers */}
+                            {(isAdmin || isManager) && (
+                                <Button className="w-full bg-green-600 hover:bg-green-700 " onClick={() => handleApprove('LENDER_ADMIN')} disabled={actionLoading}>
+                                    {actionLoading ? <Loader2 className="animate-spin w-4 h-4 mr-2" /> : <Check className="w-4 h-4 mr-2" />}
+                                    Sign as Lender Admin
+                                </Button>
+                            )}
+                            
+                            {/* Row 10: Worker dispatch acceptance — only shown to the dispatched worker */}
+                            {userId === approveTarget.worker_id && (
+                                <Button className="w-full bg-blue-600 hover:bg-blue-700" onClick={() => handleApprove('WORKER')} disabled={actionLoading}>
+                                    {actionLoading ? <Loader2 className="animate-spin w-4 h-4 mr-2" /> : <Check className="w-4 h-4 mr-2" />}
+                                    Accept Dispatch as Worker
+                                </Button>
+                            )}
+                            
+                            <Button variant="outline" className="w-full" onClick={() => setApproveTarget(null)} disabled={actionLoading}>Cancel</Button>
                         </div>
                     </div>
                 </div>
             )}
+
             
             {rejectTarget && (
                 <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">

@@ -855,7 +855,31 @@ function CheckoutContent() {
                                 </div>
                             )}
 
-                            <div className="mt-auto pt-6 space-y-4">
+                            {/* Secondment Work Order (SWO) Statutory Addendum Notice (Spec Section 1 & 8) */}
+                            {(() => {
+                                const activeProj = projects.find(p => p.id === selectedProjectId);
+                                const stateUpper = (activeProj?.state || 'MN').trim().toUpperCase();
+                                const isWI = stateUpper === 'WI' || stateUpper === 'WISCONSIN';
+                                return (
+                                    <div className="mt-6 p-4 rounded-lg bg-blue-50/70 border border-blue-200/80 space-y-2">
+                                        <div className="flex items-center justify-between">
+                                            <span className="text-xs font-bold text-blue-900 flex items-center gap-1.5">
+                                                📜 Secondment Work Order (SWO) — {isWI ? 'Wisconsin (WI)' : 'Minnesota (MN)'} Statutory Addendum
+                                            </span>
+                                            <span className="text-[10px] bg-blue-200/70 text-blue-900 font-semibold px-2 py-0.5 rounded-full">
+                                                {isWI ? 'Wis. Stat. § 102.29(7)' : 'Minn. Stat. § 176.061'}
+                                            </span>
+                                        </div>
+                                        <p className="text-[11px] text-blue-800 leading-relaxed italic">
+                                            {isWI
+                                                ? '"This Secondment Addendum is executed pursuant to Wis. Stat. § 102.29(7). The parties expressly agree that: (1) the Dispatched Worker has consented to work for the Borrowing Company; (2) the Dispatched Worker has entered upon the work of the Borrowing Company; (3) the Borrowing Company possesses the exclusive right to direct and control the details of the work; and (4) the work performed is primarily for the benefit of the Borrowing Company. Continuous placements are subject to a 3-business-day recall."'
+                                                : '"This Secondment Addendum is executed pursuant to Minn. Stat. § 176.061 and the Minnesota Loaned Servant Doctrine (Danek v. Meldrum Mfg. Co.). Borrowing Company and Lending Company agree that the Dispatched Worker is in a dual-employment status. To the fullest extent permitted by law, Lending Company and Borrowing Company mutually waive any non-contractual third-party contribution or indemnity claims arising out of employee injury (expressly waiving non-contractual claims under Lambertson v. Cincinnati Corp.). Continuous placements are subject to a 3-business-day recall."'}
+                                        </p>
+                                    </div>
+                                );
+                            })()}
+
+                            <div className="mt-auto pt-4 space-y-4">
                                 <div className="flex items-start space-x-3">
                                     <Checkbox
                                         id="terms"
@@ -865,10 +889,10 @@ function CheckoutContent() {
                                     />
                                     <div className="space-y-1 leading-none">
                                         <label htmlFor="terms" className="text-sm font-medium cursor-pointer text-gray-900">
-                                            I adhere to the Terms & Conditions
+                                            I agree to the Secondment Work Order & Terms
                                         </label>
                                         <p className="text-xs text-text-secondary">
-                                            I agree to the <a href="#" className="underline text-primary hover:text-primary">Master Service Agreement</a> and <a href="#" className="underline text-primary hover:text-primary">Privacy Policy</a>
+                                            By authorizing payment, I execute the <strong>Secondment Work Order (SWO)</strong> including the state statutory rider above, and adhere to the <a href="/terms" target="_blank" className="underline text-primary hover:text-primary">Master Secondment Agreement (CToU)</a> and <a href="/privacy" target="_blank" className="underline text-primary hover:text-primary">Privacy Policy</a>.
                                         </p>
                                     </div>
                                 </div>
