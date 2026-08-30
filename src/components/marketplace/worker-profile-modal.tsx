@@ -15,6 +15,13 @@ import { useToast } from "@/components/ui/use-toast";
 import { ToastAction } from "@/components/ui/toast";
 import { useRouter } from "next/navigation";
 import { useCart } from "@/lib/contexts/CartContext";
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
 
 interface WorkerProfileModalProps {
     worker: WorkerData | null;
@@ -461,49 +468,64 @@ export function WorkerProfileModal({
                     <label className="text-xs font-bold text-gray-800 flex items-center justify-between">
                         <span>1. Select Booking Role</span>
                     </label>
-                    <select
+                    <Select
                         value={selectedRoleType}
-                        onChange={(e) => setSelectedRoleType(e.target.value)}
+                        onValueChange={(val) => setSelectedRoleType(val)}
                         disabled={allRoles.length === 0}
-                        className="w-full text-xs font-semibold border border-gray-300 rounded-lg p-2.5 bg-white text-gray-900 focus:ring-2 focus:ring-primary focus:outline-none cursor-pointer disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed"
                     >
-                        {allRoles.length === 0 ? (
-                            <option value="">No Trade Role Configured</option>
-                        ) : (
-                            allRoles.map((r, idx) => (
-                                <option key={idx} value={r.type}>
-                                    {r.label}
-                                </option>
-                            ))
-                        )}
-                    </select>
+                        <SelectTrigger className="w-full text-xs font-semibold h-10 border-gray-300 rounded-lg px-3 bg-white text-gray-900 focus:ring-2 focus:ring-primary focus:outline-none">
+                            <SelectValue placeholder={allRoles.length === 0 ? "No Trade Role Configured" : "Select Role"} />
+                        </SelectTrigger>
+                        <SelectContent className="z-[1000] bg-white border border-gray-200 shadow-lg rounded-lg">
+                            {allRoles.length === 0 ? (
+                                <SelectItem value="none" disabled className="text-xs text-gray-400">
+                                    No Trade Role Configured
+                                </SelectItem>
+                            ) : (
+                                allRoles.map((r, idx) => (
+                                    <SelectItem key={idx} value={r.type} className="text-xs font-medium cursor-pointer">
+                                        {r.label}
+                                    </SelectItem>
+                                ))
+                            )}
+                        </SelectContent>
+                    </Select>
                 </div>
 
                 {/* Step 2: Shift Details & Min Hours */}
                 <div className="grid grid-cols-2 gap-2.5">
                     <div className="space-y-1.5">
                         <label className="text-xs font-bold text-gray-800">Start Time</label>
-                        <select
-                            value={startTime}
-                            onChange={(e) => setStartTime(e.target.value)}
-                            className="w-full text-xs font-semibold border border-gray-300 rounded-lg p-2.5 bg-white text-gray-900 focus:ring-2 focus:ring-primary focus:outline-none cursor-pointer"
-                        >
-                            {["06:00 AM", "06:30 AM", "07:00 AM", "07:30 AM", "08:00 AM", "08:30 AM", "09:00 AM"].map((t) => (
-                                <option key={t} value={t}>{t}</option>
-                            ))}
-                        </select>
+                        <Select value={startTime} onValueChange={(val) => setStartTime(val)}>
+                            <SelectTrigger className="w-full text-xs font-semibold h-10 border-gray-300 rounded-lg px-3 bg-white text-gray-900 focus:ring-2 focus:ring-primary focus:outline-none">
+                                <SelectValue placeholder="Start Time" />
+                            </SelectTrigger>
+                            <SelectContent className="z-[1000] bg-white border border-gray-200 shadow-lg rounded-lg">
+                                {["06:00 AM", "06:30 AM", "07:00 AM", "07:30 AM", "08:00 AM", "08:30 AM", "09:00 AM"].map((t) => (
+                                    <SelectItem key={t} value={t} className="text-xs font-medium cursor-pointer">
+                                        {t}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
                     </div>
                     <div className="space-y-1.5">
                         <label className="text-xs font-bold text-gray-800">Shift Length</label>
-                        <select
-                            value={shiftLengthHours}
-                            onChange={(e) => setShiftLengthHours(Number(e.target.value))}
-                            className="w-full text-xs font-semibold border border-gray-300 rounded-lg p-2.5 bg-white text-gray-900 focus:ring-2 focus:ring-primary focus:outline-none cursor-pointer"
+                        <Select
+                            value={String(shiftLengthHours)}
+                            onValueChange={(val) => setShiftLengthHours(Number(val))}
                         >
-                            {[4, 5, 6, 7, 8, 9, 10].filter((h) => h >= minHours).map((h) => (
-                                <option key={h} value={h}>{h} Hours</option>
-                            ))}
-                        </select>
+                            <SelectTrigger className="w-full text-xs font-semibold h-10 border-gray-300 rounded-lg px-3 bg-white text-gray-900 focus:ring-2 focus:ring-primary focus:outline-none">
+                                <SelectValue placeholder="Shift Length" />
+                            </SelectTrigger>
+                            <SelectContent className="z-[1000] bg-white border border-gray-200 shadow-lg rounded-lg">
+                                {[4, 5, 6, 7, 8, 9, 10].filter((h) => h >= minHours).map((h) => (
+                                    <SelectItem key={h} value={String(h)} className="text-xs font-medium cursor-pointer">
+                                        {h} Hours
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
                     </div>
                 </div>
 
