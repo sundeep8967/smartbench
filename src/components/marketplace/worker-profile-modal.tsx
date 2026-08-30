@@ -139,6 +139,7 @@ export function WorkerProfileModal({
             toast({
                 title: "Worker Added to Cart",
                 description: `${worker.display_name} has been added for ${bookingType === "short" ? `${dayCount} days` : "Long-Term Placement"}.`,
+                variant: "success",
                 action: (
                     <ToastAction altText="Go to Cart" onClick={() => router.push("/app/cart")}>
                         View Cart
