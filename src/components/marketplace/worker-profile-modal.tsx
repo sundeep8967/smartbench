@@ -548,7 +548,7 @@ export function WorkerProfileModal({
                         disabled={!worker.long_term_eligible}
                         className={`py-2 px-3 rounded-lg border text-xs font-bold transition-all cursor-pointer ${
                             bookingType === "long"
-                                ? "bg-indigo-700 text-white border-indigo-700 shadow-sm"
+                                ? "bg-primary text-white border-primary shadow-sm"
                                 : worker.long_term_eligible
                                 ? "bg-white text-gray-700 border-gray-300 hover:border-gray-400"
                                 : "bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed"
