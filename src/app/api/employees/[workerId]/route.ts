@@ -34,6 +34,9 @@ export async function GET(
 
     if (error || !member) return NextResponse.json({ error: "Employee not found" }, { status: 404 });
 
+    // Supabase returns joined relations as arrays — extract the first element
+    const userRow = Array.isArray(member.user) ? member.user[0] : (member.user as any);
+
     // Get full worker profile using admin client
     const { data: profile } = await adminSupabase
         .from('worker_profiles')
@@ -68,6 +71,9 @@ export async function GET(
     let deploymentStatus = 'Available';
     if (booking) deploymentStatus = 'Hired';
     else if (availability?.is_active) deploymentStatus = 'Listed';
+    // Preserve Pending Approval status for user_state-based check
+    const resolvedUserState = userRow?.user_state || 'Pending_Profile';
+    if (resolvedUserState === 'Pending_Review') deploymentStatus = 'Pending Approval';
 
     // Get worker's structured roles (primary + secondary)
     const { data: workerRoles } = await adminSupabase
@@ -80,8 +86,8 @@ export async function GET(
             review_count,
             trade_id,
             role_id,
-            trades!inner(id, name),
-            roles!inner(id, name)
+            trades(id, name),
+            roles(id, name)
         `)
         .eq('worker_id', workerId)
         .order('role_type');
@@ -95,7 +101,7 @@ export async function GET(
             .select(`
                 worker_role_id,
                 specialty_id,
-                specialties!inner(id, name)
+                specialties(id, name)
             `)
             .in('worker_role_id', roleIds);
         roleSpecialties = specs || [];
@@ -137,10 +143,10 @@ export async function GET(
     const employee = {
         id: member.id,
         user_id: member.user_id,
-        name: (member.user as any)?.full_name || 'Unknown',
-        email: (member.user as any)?.email || '',
-        phone: (member.user as any)?.mobile_number || '',
-        user_state: (member.user as any)?.user_state || 'Pending_Profile',
+        name: userRow?.full_name || 'Unknown',
+        email: userRow?.email || '',
+        phone: userRow?.mobile_number || '',
+        user_state: resolvedUserState,
         roles: member.roles,
         status: member.status,
         deployment_status: deploymentStatus,

@@ -130,44 +130,6 @@ export default function EmployeeProfileUnifiedPage() {
         activeTab === "Marketplace Preferences" ? "profile-preferences-form" :
         "";
 
-    // Handle global Save Profile and Cancel actions from header
-    useEffect(() => {
-        const handleSave = async () => {
-            if (activeTab === "Hourly Rate" && adminControlsRef.current?.isDirty) {
-                await adminControlsRef.current.save(Boolean(activeFormId));
-            }
-            if (activeFormId) {
-                const activeForm = document.getElementById(activeFormId) as HTMLFormElement;
-                if (activeForm) {
-                    activeForm.requestSubmit();
-                }
-            } else {
-                window.dispatchEvent(new CustomEvent("employeeProfileSaveStatus", { detail: { isSaving: false } }));
-                window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: false } }));
-            }
-        };
-
-        const handleCancel = () => {
-            router.push("/app/employees");
-        };
-
-        window.addEventListener("triggerEmployeeProfileSave", handleSave);
-        window.addEventListener("triggerEmployeeProfileCancel", handleCancel);
-
-        // Header approval action events
-        const handleHeaderApprove = () => handleApprove();
-        const handleHeaderReject = () => setRejectDialogOpen(true);
-        window.addEventListener("triggerEmployeeApprove", handleHeaderApprove);
-        window.addEventListener("triggerEmployeeReject", handleHeaderReject);
-
-        return () => {
-            window.removeEventListener("triggerEmployeeProfileSave", handleSave);
-            window.removeEventListener("triggerEmployeeProfileCancel", handleCancel);
-            window.removeEventListener("triggerEmployeeApprove", handleHeaderApprove);
-            window.removeEventListener("triggerEmployeeReject", handleHeaderReject);
-        };
-    }, [activeFormId, activeTab, router]);
-
     const handleApprove = async () => {
         setIsApproving(true);
         try {
@@ -192,7 +154,7 @@ export default function EmployeeProfileUnifiedPage() {
 
             toast({
                 title: "Profile Approved",
-                description: `${employee.name}'s profile has been approved and marked as complete.`,
+                description: `${employee?.name || 'Employee'}'s profile has been approved and marked as complete.`,
                 variant: "success",
             });
 
@@ -233,7 +195,7 @@ export default function EmployeeProfileUnifiedPage() {
 
             toast({
                 title: "Profile Rejected",
-                description: `${employee.name} has been notified to revise their profile.`,
+                description: `${employee?.name || 'Employee'} has been notified to revise their profile.`,
                 variant: "success",
             });
 
@@ -255,6 +217,42 @@ export default function EmployeeProfileUnifiedPage() {
             }
         }
     };
+
+    // Handle global Save Profile and Cancel actions from header
+    useEffect(() => {
+        const handleSave = async () => {
+            if (activeTab === "Hourly Rate" && adminControlsRef.current?.isDirty) {
+                await adminControlsRef.current.save(Boolean(activeFormId));
+            }
+            if (activeFormId) {
+                const activeForm = document.getElementById(activeFormId) as HTMLFormElement;
+                if (activeForm) {
+                    activeForm.requestSubmit();
+                }
+            } else {
+                window.dispatchEvent(new CustomEvent("employeeProfileSaveStatus", { detail: { isSaving: false } }));
+                window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: false } }));
+            }
+        };
+
+        const handleCancel = () => {
+            router.push("/app/employees");
+        };
+
+        window.addEventListener("triggerEmployeeProfileSave", handleSave);
+        window.addEventListener("triggerEmployeeProfileCancel", handleCancel);
+
+        // Header approval action events — use latest handleApprove via direct ref
+        window.addEventListener("triggerEmployeeApprove", handleApprove);
+        window.addEventListener("triggerEmployeeReject", handleReject);
+
+        return () => {
+            window.removeEventListener("triggerEmployeeProfileSave", handleSave);
+            window.removeEventListener("triggerEmployeeProfileCancel", handleCancel);
+            window.removeEventListener("triggerEmployeeApprove", handleApprove);
+            window.removeEventListener("triggerEmployeeReject", handleReject);
+        };
+    }, [activeFormId, activeTab, router, handleApprove, handleReject]);
 
     if (isLoading) {
         return <WorkerProfileLoading />;
