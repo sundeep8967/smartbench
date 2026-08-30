@@ -57,15 +57,21 @@ export default function ProfilePage() {
             (supabase.from("users") as any).select("id, email, full_name, mobile_number, avatar_url, user_state").eq("id", user.id).maybeSingle(),
             supabase.from("worker_profiles").select("*").eq("user_id", user.id).maybeSingle(),
             supabase.from("user_preferences").select("*").eq("user_id", user.id).maybeSingle(),
-            supabase.from("company_members").select("roles, status, company_id").eq("user_id", user.id).eq("status", "Active").maybeSingle(),
+            supabase.from("company_members").select("roles, status, company_id").eq("user_id", user.id).eq("status", "Active"),
             supabase.from("worker_roles").select("id, trade_id, role_id, years_of_experience, role_type").eq("worker_id", user.id),
             (supabase.from("notifications") as any).select("message, created_at").eq("user_id", user.id).eq("title", "Profile Needs Revision").order("created_at", { ascending: false }).limit(1).maybeSingle(),
         ]);
 
         const currentAvatar = profileRes.data?.photo_url || (userRes.data as any)?.avatar_url || user.user_metadata?.avatar_url || user.user_metadata?.picture || "";
 
-        const memberRoles: string[] = Array.isArray(memberRes.data?.roles)
-            ? (memberRes.data.roles as any[]).map((r: any) => String(r).toLowerCase())
+        const membersList = (memberRes.data as any[]) || [];
+        const primaryMember = membersList.find((m: any) => {
+            const r = ((m.roles || []) as string[]).map((x: string) => String(x).toLowerCase());
+            return r.includes('superadmin') || r.includes('admin') || r.includes('manager');
+        }) || membersList[0];
+
+        const memberRoles: string[] = Array.isArray(primaryMember?.roles)
+            ? (primaryMember.roles as any[]).map((r: any) => String(r).toLowerCase())
             : [];
 
         const mergedUser = {
@@ -75,7 +81,7 @@ export default function ProfilePage() {
             phone: (userRes.data as any)?.phone || (userRes.data as any)?.mobile_number || user.user_metadata?.phone || "",
             avatar_url: currentAvatar,
             roles: memberRoles,
-            hasCompany: Boolean(memberRes.data?.company_id),
+            hasCompany: Boolean(primaryMember?.company_id),
             user_state: (userRes.data as any)?.user_state || "Pending_Profile",
             isManagerOrAdmin: memberRoles.some((r: string) => ['superadmin', 'admin', 'manager', 'supervisor'].includes(r)),
             hasPrimaryRole: (rolesRes.data || []).some((r: any) => r.role_type === "primary" && r.trade_id && r.role_id),

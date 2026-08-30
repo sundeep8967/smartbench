@@ -41,17 +41,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const fetchCompanyData = async (userId: string, userEmail?: string) => {
         try {
-            const { data, error } = await supabase
+            const { data: members, error } = await supabase
                 .from('company_members')
                 .select('company_id, roles')
                 .eq('user_id', userId)
-                .eq('status', 'Active')
-                .maybeSingle();
+                .eq('status', 'Active');
 
-            if (data && !error) {
-                setCompanyId(data.company_id);
-                const rawRoles: string[] = (data as any).roles || [];
-                const lowerRoles = rawRoles.map(r => r.toLowerCase());
+            if (members && members.length > 0 && !error) {
+                // If user has multiple memberships, prioritize admin/manager role
+                const activeMember = members.find(m => {
+                    const r = ((m as any).roles || []).map((x: string) => String(x).toLowerCase());
+                    return r.includes('superadmin') || r.includes('admin') || r.includes('manager');
+                }) || members[0];
+
+                setCompanyId(activeMember.company_id);
+                const rawRoles: string[] = (activeMember as any).roles || [];
+                const lowerRoles = rawRoles.map(r => String(r).toLowerCase());
                 setRoles(lowerRoles);
                 
                 const superAdmin = lowerRoles.some(r => r === "superadmin");

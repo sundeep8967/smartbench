@@ -66,7 +66,7 @@ export function WorkerProfileModal({
             type: "primary",
         });
     }
-    (worker.secondary_roles || []).forEach((sr, idx) => {
+    (worker.secondary_roles || []).forEach((sr) => {
         allRoles.push({
             label: `${sr.role_name} (${sr.trade_name}) — Secondary`,
             role: sr,
@@ -74,7 +74,7 @@ export function WorkerProfileModal({
         });
     });
 
-    const activeRole = allRoles.find((r) => r.type === selectedRoleType)?.role || worker.primary_role;
+    const activeRole = allRoles.find((r) => r.type === selectedRoleType)?.role || allRoles[0]?.role || null;
 
     // Minimum billable hours constraint
     const minHours = worker.minimum_shift_length_hours || 4;
