@@ -224,3 +224,139 @@ describe('Micro-Suite 7: SLA Notification Escalations', () => {
         expect(SLA_NOTIF_THRESHOLDS.SAME_DAY_EMERGENCY.timeout).toBe(30);
     });
 });
+
+// ============================================================================
+// MICRO-TEST SUITE 8: Booking & SLA Timers.md Verification (Tables 1, 2, 3)
+// ============================================================================
+import { computeEarliestPossibleArrival, computeDropDeadDeadline } from './sla';
+
+describe('Micro-Suite 8: Booking & SLA Timers.md Specifications', () => {
+    const tableConfig: SlaConfig = {
+        businessHoursStart: '07:00',
+        businessHoursEnd: '17:00',
+        quietHoursStart: '20:00',
+        quietHoursEnd: '05:00',
+        timezone: 'America/Chicago',
+    };
+
+    // ------------------------------------------------------------------------
+    // TABLE 1: Standard Same-Day Logic (During Business Hours)
+    // ------------------------------------------------------------------------
+    describe('Table 1: Standard Same-Day Logic (During Business Hours)', () => {
+        const sameDayNoticeHours = 2.0; // 2 Hours
+
+        it('Row 1: Search at Monday 7:00 AM for 10:00 AM shift -> Earliest Arrival 9:30 AM (Show: YES)', () => {
+            // Monday 7:00 AM Chicago (12:00 UTC)
+            const searchTime = new Date('2026-10-19T12:00:00Z');
+            const arrival = computeEarliestPossibleArrival(tableConfig, sameDayNoticeHours, searchTime);
+
+            // 7:00 AM + 30m SLA + 2h Notice = 9:30 AM (14:30 UTC)
+            expect(arrival.toISOString()).toBe('2026-10-19T14:30:00.000Z');
+
+            const shiftStart = new Date('2026-10-19T15:00:00Z'); // 10:00 AM Chicago
+            const showWorker = arrival.getTime() <= shiftStart.getTime();
+            expect(showWorker).toBe(true);
+        });
+
+        it('Row 2: Search at Monday 7:30 AM for 10:00 AM shift -> Earliest Arrival 10:00 AM (Show: YES)', () => {
+            // Monday 7:30 AM Chicago (12:30 UTC)
+            const searchTime = new Date('2026-10-19T12:30:00Z');
+            const arrival = computeEarliestPossibleArrival(tableConfig, sameDayNoticeHours, searchTime);
+
+            // 7:30 AM + 30m SLA + 2h Notice = 10:00 AM (15:00 UTC)
+            expect(arrival.toISOString()).toBe('2026-10-19T15:00:00.000Z');
+
+            const shiftStart = new Date('2026-10-19T15:00:00Z'); // 10:00 AM Chicago
+            const showWorker = arrival.getTime() <= shiftStart.getTime();
+            expect(showWorker).toBe(true);
+        });
+
+        it('Row 3: Search at Monday 8:00 AM for 10:00 AM shift -> Earliest Arrival 10:30 AM (Show: NO)', () => {
+            // Monday 8:00 AM Chicago (13:00 UTC)
+            const searchTime = new Date('2026-10-19T13:00:00Z');
+            const arrival = computeEarliestPossibleArrival(tableConfig, sameDayNoticeHours, searchTime);
+
+            // 8:00 AM + 30m SLA + 2h Notice = 10:30 AM (15:30 UTC)
+            expect(arrival.toISOString()).toBe('2026-10-19T15:30:00.000Z');
+
+            const shiftStart = new Date('2026-10-19T15:00:00Z'); // 10:00 AM Chicago
+            const showWorker = arrival.getTime() <= shiftStart.getTime();
+            expect(showWorker).toBe(false);
+        });
+
+        it('Row 4: Search at Monday 1:00 PM for 3:00 PM shift -> Earliest Arrival 3:30 PM (Show: NO)', () => {
+            // Monday 1:00 PM Chicago (18:00 UTC)
+            const searchTime = new Date('2026-10-19T18:00:00Z');
+            const arrival = computeEarliestPossibleArrival(tableConfig, sameDayNoticeHours, searchTime);
+
+            // 1:00 PM + 30m SLA + 2h Notice = 3:30 PM (20:30 UTC)
+            expect(arrival.toISOString()).toBe('2026-10-19T20:30:00.000Z');
+
+            const shiftStart = new Date('2026-10-19T20:00:00Z'); // 3:00 PM Chicago
+            const showWorker = arrival.getTime() <= shiftStart.getTime();
+            expect(showWorker).toBe(false);
+        });
+    });
+
+    // ------------------------------------------------------------------------
+    // TABLE 2: Out of Business Hours (Quiet Hours Supremacy)
+    // ------------------------------------------------------------------------
+    describe('Table 2: Out of Business Hours (Quiet Hours Supremacy)', () => {
+        const sameDayNoticeHours = 2.0; // 2 Hours
+
+        it('Row 1: Search at Tuesday 4:00 AM for 9:00 AM shift -> Earliest Arrival 9:30 AM (Show: NO)', () => {
+            // Tuesday 4:00 AM Chicago (09:00 UTC)
+            const searchTime = new Date('2026-10-20T09:00:00Z');
+            const arrival = computeEarliestPossibleArrival(tableConfig, sameDayNoticeHours, searchTime);
+
+            // Pauses until 7:00 AM + 30m SLA + 2h Notice = 9:30 AM (14:30 UTC)
+            expect(arrival.toISOString()).toBe('2026-10-20T14:30:00.000Z');
+
+            const shiftStart = new Date('2026-10-20T14:00:00Z'); // 9:00 AM Chicago
+            const showWorker = arrival.getTime() <= shiftStart.getTime();
+            expect(showWorker).toBe(false);
+        });
+
+        it('Row 2: Search at Tuesday 5:00 AM for 9:30 AM shift -> Earliest Arrival 9:30 AM (Show: YES)', () => {
+            // Tuesday 5:00 AM Chicago (10:00 UTC)
+            const searchTime = new Date('2026-10-20T10:00:00Z');
+            const arrival = computeEarliestPossibleArrival(tableConfig, sameDayNoticeHours, searchTime);
+
+            // Pauses until 7:00 AM + 30m SLA + 2h Notice = 9:30 AM (14:30 UTC)
+            expect(arrival.toISOString()).toBe('2026-10-20T14:30:00.000Z');
+
+            const shiftStart = new Date('2026-10-20T14:30:00Z'); // 9:30 AM Chicago
+            const showWorker = arrival.getTime() <= shiftStart.getTime();
+            expect(showWorker).toBe(true);
+        });
+
+        it('Row 3: Search at Tuesday 6:30 AM for 10:00 AM shift -> Earliest Arrival 9:30 AM (Show: YES)', () => {
+            // Tuesday 6:30 AM Chicago (11:30 UTC)
+            const searchTime = new Date('2026-10-20T11:30:00Z');
+            const arrival = computeEarliestPossibleArrival(tableConfig, sameDayNoticeHours, searchTime);
+
+            // Pauses until 7:00 AM + 30m SLA + 2h Notice = 9:30 AM (14:30 UTC)
+            expect(arrival.toISOString()).toBe('2026-10-20T14:30:00.000Z');
+
+            const shiftStart = new Date('2026-10-20T15:00:00Z'); // 10:00 AM Chicago
+            const showWorker = arrival.getTime() <= shiftStart.getTime();
+            expect(showWorker).toBe(true);
+        });
+    });
+
+    // ------------------------------------------------------------------------
+    // TABLE 3: Fallback Mode & Insurance Drop-Dead Timers
+    // ------------------------------------------------------------------------
+    describe('Table 3: Fallback Mode & Insurance Drop-Dead Timers', () => {
+        it('Computes exact Drop-Dead Deadline = Shift Start - Worker Notice Requirement', () => {
+            // Requested Shift Start: 9:00 AM Chicago (14:00 UTC)
+            const shiftStart = new Date('2026-10-20T14:00:00Z');
+            const sameDayNoticeHours = 0.5; // 30 minutes
+
+            const deadline = computeDropDeadDeadline(shiftStart, sameDayNoticeHours);
+
+            // 9:00 AM - 30 mins = 8:30 AM Chicago (13:30 UTC)
+            expect(deadline.toISOString()).toBe('2026-10-20T13:30:00.000Z');
+        });
+    });
+});

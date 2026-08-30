@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { getTenantContext } from "@/lib/auth/get-tenant-context";
+import { computeEarliestPossibleArrival } from "@/lib/services/sla";
 
 function calculateDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
     const R = 3958.8;
@@ -73,7 +74,7 @@ export async function GET(request: NextRequest) {
             start_date,
             end_date,
             blocked_dates,
-            companies(id, name, break_policy_type, lunch_policy_type, is_shadow_banned, city, state)
+            companies(id, name, break_policy_type, lunch_policy_type, is_shadow_banned, city, state, business_hours_start, business_hours_end, quiet_hours_start, quiet_hours_end, timezone)
         `)
         .eq('is_active', true)
         .neq('company_id', member.company_id);
@@ -101,6 +102,13 @@ export async function GET(request: NextRequest) {
         start_date: string | null;
         end_date: string | null;
         blocked_dates: string[] | null;
+        sla_config: {
+            businessHoursStart: string;
+            businessHoursEnd: string;
+            quietHoursStart: string;
+            quietHoursEnd: string;
+            timezone: string;
+        };
     }>(
         (filteredAvailability).map((a: any) => [a.worker_id, {
             min_shift: a.minimum_shift_length_hours,
@@ -114,6 +122,13 @@ export async function GET(request: NextRequest) {
             start_date: a.start_date,
             end_date: a.end_date,
             blocked_dates: a.blocked_dates,
+            sla_config: {
+                businessHoursStart: a.companies?.business_hours_start || "07:00",
+                businessHoursEnd: a.companies?.business_hours_end || "17:00",
+                quietHoursStart: a.companies?.quiet_hours_start || "20:00",
+                quietHoursEnd: a.companies?.quiet_hours_end || "05:00",
+                timezone: a.companies?.timezone || "America/Chicago",
+            },
         }])
     );
 
@@ -340,6 +355,40 @@ export async function GET(request: NextRequest) {
                 const earliest = w.earliest_start_time?.slice(0, 5) || "00:00";
                 const latest = w.latest_end_time?.slice(0, 5) || "23:59";
                 if (requestedStartTimeStr < earliest || requestedStartTimeStr > latest) return false;
+
+                // Spec: Booking & SLA Timers.md — Part 1: The Search Visibility Formula
+                // Earliest Possible Arrival = MAX(Search Time, Business Hours Start) + SLA Timer (30m) + Same-Day Notice Requirement
+                // If requestedStart is today's local date (or search is same-day):
+                const now = new Date();
+                const tz = avail.sla_config.timezone || "America/Chicago";
+                const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(now);
+                const searchDateStr = startDateSearch || todayStr;
+
+                if (searchDateStr === todayStr) {
+                    const noticeHours = Number(w.same_day_notice_hours ?? 1.5);
+                    const earliestArrival = computeEarliestPossibleArrival(avail.sla_config, noticeHours, now);
+
+                    // Parse requested shift start time on search date into Date
+                    const [reqH, reqM] = requestedStartTimeStr.split(':').map(Number);
+                    const reqShiftTimeStr = `${String(reqH).padStart(2, '0')}:${String(reqM || 0).padStart(2, '0')}:00`;
+                    
+                    // Format earliestArrival to local time string "HH:MM" in lender's timezone
+                    const earliestArrivalLocalParts = new Intl.DateTimeFormat('en-US', {
+                        timeZone: tz,
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        hour12: false,
+                    }).formatToParts(earliestArrival);
+                    const arrH = Number(earliestArrivalLocalParts.find(p => p.type === 'hour')?.value ?? 0);
+                    const arrM = Number(earliestArrivalLocalParts.find(p => p.type === 'minute')?.value ?? 0);
+                    const earliestArrivalMinutes = arrH * 60 + arrM;
+                    const requestedShiftMinutes = reqH * 60 + (reqM || 0);
+
+                    // If Earliest Possible Arrival > Shift Start Time, hide the worker
+                    if (earliestArrivalMinutes > requestedShiftMinutes) {
+                        return false;
+                    }
+                }
             }
 
             return true;
