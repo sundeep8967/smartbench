@@ -23,6 +23,7 @@ interface WorkerProfileModalProps {
     onDm?: (worker: WorkerData) => void;
     onFavorite?: (worker: WorkerData) => void;
     isFavorite?: boolean;
+    searchQuery?: string;
 }
 
 export function WorkerProfileModal({
@@ -32,6 +33,7 @@ export function WorkerProfileModal({
     onDm,
     onFavorite,
     isFavorite = false,
+    searchQuery = "",
 }: WorkerProfileModalProps) {
     const { toast } = useToast();
     const router = useRouter();
@@ -39,6 +41,7 @@ export function WorkerProfileModal({
 
     const [activeTab, setActiveTab] = useState<"roles" | "credentials" | "reviews">("roles");
     const [isMobileTrayOpen, setIsMobileTrayOpen] = useState(false);
+    const [expandedSecondaryIdx, setExpandedSecondaryIdx] = useState<number | null>(null);
 
     // Dynamic Booking Rail State (§5.3 Right 40% & §5.4 Mobile Tray)
     const [selectedRoleType, setSelectedRoleType] = useState<string>("primary");
@@ -252,58 +255,133 @@ export function WorkerProfileModal({
 
                                 {/* Sectors & Project Types */}
                                 <div className="flex flex-wrap gap-1.5 pt-1">
-                                    {(worker.primary_role.sectors || []).map((sec, idx) => (
-                                        <span key={idx} className="text-[10px] font-bold px-2 py-0.5 rounded bg-white text-gray-800 border border-gray-200">
-                                            {sec}
-                                        </span>
-                                    ))}
-                                    {(worker.primary_role.project_types || []).map((pt, idx) => (
-                                        <span key={idx} className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-900 border border-blue-200">
-                                            {pt}
-                                        </span>
-                                    ))}
+                                    {(() => {
+                                        let sectors = worker.primary_role.sectors ? [...worker.primary_role.sectors] : [];
+                                        let projectTypes = worker.primary_role.project_types ? [...worker.primary_role.project_types] : [];
+                                        
+                                        if (searchQuery) {
+                                            const sq = searchQuery.toLowerCase();
+                                            sectors.sort((a, b) => {
+                                                const aMatch = a.toLowerCase().includes(sq);
+                                                const bMatch = b.toLowerCase().includes(sq);
+                                                return aMatch === bMatch ? 0 : aMatch ? -1 : 1;
+                                            });
+                                            projectTypes.sort((a, b) => {
+                                                const aMatch = a.toLowerCase().includes(sq);
+                                                const bMatch = b.toLowerCase().includes(sq);
+                                                return aMatch === bMatch ? 0 : aMatch ? -1 : 1;
+                                            });
+                                        }
+
+                                        return (
+                                            <>
+                                                {sectors.map((sec, idx) => {
+                                                    const isMatch = searchQuery && sec.toLowerCase().includes(searchQuery.toLowerCase());
+                                                    return (
+                                                    <span key={`sec-${idx}`} className={`text-[10px] font-bold px-2 py-0.5 rounded border ${isMatch ? "bg-amber-100 text-amber-900 border-amber-300" : "bg-white text-gray-800 border-gray-200"}`}>
+                                                        {isMatch ? "★ " : ""}{sec}
+                                                    </span>
+                                                )})}
+                                                {projectTypes.map((pt, idx) => {
+                                                    const isMatch = searchQuery && pt.toLowerCase().includes(searchQuery.toLowerCase());
+                                                    return (
+                                                    <span key={`pt-${idx}`} className={`text-[10px] font-bold px-2 py-0.5 rounded border ${isMatch ? "bg-amber-100 text-amber-900 border-amber-300" : "bg-blue-100 text-blue-900 border-blue-200"}`}>
+                                                        {isMatch ? "★ " : ""}{pt}
+                                                    </span>
+                                                )})}
+                                            </>
+                                        );
+                                    })()}
                                 </div>
 
-                                {/* Specialties */}
+                                {/* Specialties with experience display */}
                                 {worker.primary_role.specialties && worker.primary_role.specialties.length > 0 && (
                                     <div className="pt-2 border-t border-blue-100/70">
                                         <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1.5">Specialties & Skills</p>
                                         <div className="flex flex-wrap gap-1.5">
-                                            {worker.primary_role.specialties.map((s, idx) => (
-                                                <span key={idx} className="text-xs font-medium px-2.5 py-1 rounded-md bg-white text-emerald-800 border border-emerald-200">
-                                                    ✓ {s.name}
-                                                </span>
-                                            ))}
+                                            {(() => {
+                                                const specs = [...worker.primary_role.specialties];
+                                                if (searchQuery) {
+                                                    const sq = searchQuery.toLowerCase();
+                                                    specs.sort((a, b) => {
+                                                        const aMatch = a.name.toLowerCase().includes(sq);
+                                                        const bMatch = b.name.toLowerCase().includes(sq);
+                                                        return aMatch === bMatch ? 0 : aMatch ? -1 : 1;
+                                                    });
+                                                }
+                                                return specs.map((s, idx) => {
+                                                    const isMatch = searchQuery && s.name.toLowerCase().includes(searchQuery.toLowerCase());
+                                                    return (
+                                                    <span key={idx} className={`text-xs font-medium px-2.5 py-1 rounded-md border ${isMatch ? "bg-amber-100 text-amber-900 border-amber-300" : "bg-white text-emerald-800 border-emerald-200"}`}>
+                                                        {isMatch ? "★ " : "✓ "}{s.name} {worker.primary_role?.years_of_experience ? `(${worker.primary_role.years_of_experience})` : ""}
+                                                    </span>
+                                                )});
+                                            })()}
                                         </div>
                                     </div>
                                 )}
                             </div>
                         )}
 
-                        {/* Secondary Roles List */}
+                        {/* Secondary Roles Accordion List */}
                         {worker.secondary_roles && worker.secondary_roles.length > 0 && (
                             <div className="space-y-3">
                                 <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500">Secondary Roles</h4>
-                                {worker.secondary_roles.map((sr, idx) => (
-                                    <div key={idx} className="bg-gray-50 border border-gray-200 rounded-xl p-3.5 space-y-2">
-                                        <div className="flex items-center justify-between">
-                                            <span className="text-[10px] font-bold uppercase tracking-widest text-gray-600 bg-gray-200 px-2 py-0.5 rounded">
-                                                {sr.trade_name}
-                                            </span>
-                                            <span className="text-xs font-semibold text-gray-600">{sr.years_of_experience} yrs exp</span>
+                                {worker.secondary_roles.map((sr, idx) => {
+                                    const isExpanded = expandedSecondaryIdx === idx;
+                                    return (
+                                        <div key={idx} className="bg-gray-50 border border-gray-200 rounded-xl overflow-hidden transition-all">
+                                            <button
+                                                type="button"
+                                                onClick={() => setExpandedSecondaryIdx(isExpanded ? null : idx)}
+                                                className="w-full p-3.5 flex items-center justify-between hover:bg-gray-100/70 transition-colors text-left cursor-pointer"
+                                            >
+                                                <div className="flex items-center gap-2">
+                                                    <ChevronRight size={16} className={`text-gray-500 transition-transform ${isExpanded ? "rotate-90 text-primary" : ""}`} />
+                                                    <div>
+                                                        <p className="text-sm font-bold text-gray-900">{sr.role_name}</p>
+                                                        <p className="text-xs text-gray-500">{sr.trade_name}</p>
+                                                    </div>
+                                                </div>
+                                                <span className="text-xs font-semibold text-gray-600 bg-white px-2 py-0.5 rounded border border-gray-200">
+                                                    {sr.years_of_experience} yrs exp
+                                                </span>
+                                            </button>
+
+                                            {isExpanded && (
+                                                <div className="p-3.5 pt-0 border-t border-gray-200/60 bg-white/60 space-y-2 mt-2">
+                                                    {/* Sectors & Project types */}
+                                                    <div className="flex flex-wrap gap-1.5 pt-1">
+                                                        {(sr.sectors || []).map((sec, sIdx) => (
+                                                            <span key={sIdx} className="text-[10px] font-bold px-2 py-0.5 rounded bg-gray-100 text-gray-800 border border-gray-200">
+                                                                {sec}
+                                                            </span>
+                                                        ))}
+                                                        {(sr.project_types || []).map((pt, pIdx) => (
+                                                            <span key={pIdx} className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-900 border border-blue-200">
+                                                                {pt}
+                                                            </span>
+                                                        ))}
+                                                    </div>
+
+                                                    {/* Specialties */}
+                                                    {sr.specialties && sr.specialties.length > 0 && (
+                                                        <div className="pt-1.5">
+                                                            <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Specialties</p>
+                                                            <div className="flex flex-wrap gap-1">
+                                                                {sr.specialties.map((s, sIdx) => (
+                                                                    <span key={sIdx} className="text-[11px] font-medium px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">
+                                                                        ✓ {s.name} ({sr.years_of_experience})
+                                                                    </span>
+                                                                ))}
+                                                            </div>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            )}
                                         </div>
-                                        <p className="text-sm font-bold text-gray-900">{sr.role_name}</p>
-                                        {sr.specialties && sr.specialties.length > 0 && (
-                                            <div className="flex flex-wrap gap-1 pt-1">
-                                                {sr.specialties.map((s, sIdx) => (
-                                                    <span key={sIdx} className="text-[10.5px] font-medium px-2 py-0.5 rounded bg-white text-gray-700 border border-gray-200">
-                                                        {s.name}
-                                                    </span>
-                                                ))}
-                                            </div>
-                                        )}
-                                    </div>
-                                ))}
+                                    );
+                                })}
                             </div>
                         )}
                     </div>
@@ -312,20 +390,33 @@ export function WorkerProfileModal({
                 {activeTab === "credentials" && (
                     <div className="space-y-3">
                         {worker.certifications && worker.certifications.length > 0 ? (
-                            worker.certifications.map((c, idx) => (
-                                <div key={idx} className="flex items-start justify-between p-3.5 rounded-xl border border-gray-100 bg-gray-50">
-                                    <div className="flex items-start gap-2.5">
-                                        <Shield className="w-5 h-5 text-primary shrink-0 mt-0.5" />
-                                        <div>
-                                            <p className="text-sm font-bold text-gray-900">{c.name}</p>
-                                            <p className="text-xs text-gray-500 capitalize">{c.credential_type?.replace(/_/g, " ") || "Certification"}</p>
+                            (() => {
+                                const certs = [...worker.certifications];
+                                if (searchQuery) {
+                                    const sq = searchQuery.toLowerCase();
+                                    certs.sort((a, b) => {
+                                        const aMatch = a.name.toLowerCase().includes(sq);
+                                        const bMatch = b.name.toLowerCase().includes(sq);
+                                        return aMatch === bMatch ? 0 : aMatch ? -1 : 1;
+                                    });
+                                }
+                                return certs.map((c, idx) => {
+                                    const isMatch = searchQuery && c.name.toLowerCase().includes(searchQuery.toLowerCase());
+                                    return (
+                                    <div key={idx} className={`flex items-start justify-between p-3.5 rounded-xl border ${isMatch ? "border-amber-300 bg-amber-50" : "border-gray-100 bg-gray-50"}`}>
+                                        <div className="flex items-start gap-2.5">
+                                            <Shield className={`w-5 h-5 shrink-0 mt-0.5 ${isMatch ? "text-amber-600" : "text-primary"}`} />
+                                            <div>
+                                                <p className={`text-sm font-bold ${isMatch ? "text-amber-900" : "text-gray-900"}`}>{isMatch ? "★ " : ""}{c.name}</p>
+                                                <p className={`text-xs capitalize ${isMatch ? "text-amber-700" : "text-gray-500"}`}>{c.credential_type?.replace(/_/g, " ") || "Certification"}</p>
+                                            </div>
                                         </div>
+                                        <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 border border-emerald-200 px-2 py-0.5 rounded-full">
+                                            Verified
+                                        </span>
                                     </div>
-                                    <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 border border-emerald-200 px-2 py-0.5 rounded-full">
-                                        Verified
-                                    </span>
-                                </div>
-                            ))
+                                )});
+                            })()
                         ) : (
                             <p className="text-xs text-gray-400 italic py-4">No special certifications on file.</p>
                         )}

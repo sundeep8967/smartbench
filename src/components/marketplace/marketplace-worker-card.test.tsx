@@ -103,6 +103,6 @@ describe('MarketplaceWorkerCard Component', () => {
 
         // Drywall Hanger swapped to primary position
         expect(screen.getByText(/Drywall Hanger/)).toBeDefined();
-        expect(screen.getByText('(Secondary)')).toBeDefined();
+        expect(screen.getByText('(2nd)')).toBeDefined();
     });
 });

@@ -1649,6 +1649,7 @@ export default function MarketplacePage() {
                 worker={selectedWorker as any}
                 isOpen={Boolean(selectedWorker)}
                 onClose={() => setSelectedWorker(null)}
+                searchQuery={debouncedSearch}
                 onDm={(w) => {
                     setSelectedWorker(null);
                     setDmTarget(w as any);
