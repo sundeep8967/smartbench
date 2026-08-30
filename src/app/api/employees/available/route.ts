@@ -180,8 +180,8 @@ export async function GET(request: NextRequest) {
             role_id,
             sectors,
             project_types,
-            trades!inner(id, name),
-            roles!inner(id, name),
+            trades(id, name),
+            roles(id, name),
             worker_role_specialties(
                 specialties(id, name)
             )

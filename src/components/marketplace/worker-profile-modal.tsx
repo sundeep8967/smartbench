@@ -464,13 +464,18 @@ export function WorkerProfileModal({
                     <select
                         value={selectedRoleType}
                         onChange={(e) => setSelectedRoleType(e.target.value)}
-                        className="w-full text-xs font-semibold border border-gray-300 rounded-lg p-2.5 bg-white text-gray-900 focus:ring-2 focus:ring-primary focus:outline-none cursor-pointer"
+                        disabled={allRoles.length === 0}
+                        className="w-full text-xs font-semibold border border-gray-300 rounded-lg p-2.5 bg-white text-gray-900 focus:ring-2 focus:ring-primary focus:outline-none cursor-pointer disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed"
                     >
-                        {allRoles.map((r, idx) => (
-                            <option key={idx} value={r.type}>
-                                {r.label}
-                            </option>
-                        ))}
+                        {allRoles.length === 0 ? (
+                            <option value="">No Trade Role Configured</option>
+                        ) : (
+                            allRoles.map((r, idx) => (
+                                <option key={idx} value={r.type}>
+                                    {r.label}
+                                </option>
+                            ))
+                        )}
                     </select>
                 </div>
 
@@ -579,15 +584,15 @@ export function WorkerProfileModal({
             <div className="pt-4">
                 <Button
                     onClick={handleAddToCart}
-                    disabled={isAdding || isInCart}
-                    className="w-full h-11 text-sm font-bold rounded-xl shadow-md cursor-pointer flex items-center justify-center gap-2"
+                    disabled={isAdding || isInCart || allRoles.length === 0}
+                    className="w-full h-11 text-sm font-bold rounded-xl shadow-md cursor-pointer flex items-center justify-center gap-2 disabled:cursor-not-allowed"
                 >
                     {isAdding ? (
                         <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (
                         <ShoppingCart className="h-4 w-4" />
                     )}
-                    <span>{isInCart ? "Already in Cart" : "Add to Booking Cart"}</span>
+                    <span>{allRoles.length === 0 ? "Role Not Configured" : isInCart ? "Already in Cart" : "Add to Booking Cart"}</span>
                 </Button>
             </div>
         </div>
