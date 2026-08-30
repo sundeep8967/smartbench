@@ -70,8 +70,8 @@ function Calendar({
                     "!bg-primary !text-primary-foreground !font-bold rounded-md shadow-md",
                 today: "text-primary font-bold ring-2 ring-primary ring-offset-2 ring-inset",
                 outside:
-                    "day-outside text-neutral-400 opacity-50 aria-selected:bg-neutral-100/50 aria-selected:text-neutral-500 aria-selected:opacity-30 dark:text-neutral-400 dark:aria-selected:bg-neutral-800/50",
-                disabled: "text-neutral-500 opacity-50 dark:text-neutral-400",
+                    "day-outside text-neutral-400 opacity-60 hover:opacity-100 aria-selected:bg-neutral-100/50 aria-selected:text-neutral-500 aria-selected:opacity-30 dark:text-neutral-400 dark:aria-selected:bg-neutral-800/50",
+                disabled: "text-neutral-300 opacity-40 pointer-events-none cursor-not-allowed dark:text-neutral-600",
                 range_middle:
                     "aria-selected:bg-neutral-100 aria-selected:text-neutral-900 dark:aria-selected:bg-neutral-800 dark:aria-selected:text-neutral-50",
                 hidden: "invisible",

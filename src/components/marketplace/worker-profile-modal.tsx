@@ -94,6 +94,21 @@ export function WorkerProfileModal({
         ? dayCount * shiftLengthHours * allInclusiveRate
         : 40 * allInclusiveRate; // Long-term 40h guarantee
 
+    // Check if current short-term selection overlaps with worker conflict dates
+    const conflictingSelectedDates = bookingType === "short" && worker.conflict_dates
+        ? worker.conflict_dates.filter((ds) => {
+            const [y, m, day] = ds.split("-").map(Number);
+            const d = new Date(y, m - 1, day);
+            // Normalise time to compare calendar dates
+            const checkTime = new Date(y, m - 1, day).setHours(0, 0, 0, 0);
+            const sTime = new Date(startDate).setHours(0, 0, 0, 0);
+            const eTime = new Date(endDate).setHours(0, 0, 0, 0);
+            return checkTime >= sTime && checkTime <= eTime;
+        })
+        : [];
+
+    const isConflictBlocked = bookingType === "short" && conflictingSelectedDates.length > 0;
+
     const isInCart = cartItems.some((item) => item.employee_id === worker.user_id);
 
     const handleAddToCart = async () => {
@@ -593,12 +608,28 @@ export function WorkerProfileModal({
                 </div>
 
                 {/* Conflict Notice */}
-                {worker.conflict_dates && worker.conflict_dates.length > 0 && (
-                    <div className="flex items-start gap-2 p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-800">
-                        <AlertTriangle size={14} className="text-amber-600 shrink-0 mt-0.5" />
-                        <span>Worker has confirmed commitments on {worker.conflict_dates.length} upcoming date(s).</span>
-                    </div>
-                )}
+                {(() => {
+                    if (bookingType === "long" && worker.conflict_dates && worker.conflict_dates.length > 0) {
+                        return (
+                            <div className="flex items-start gap-2 p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-800">
+                                <AlertTriangle size={14} className="text-amber-600 shrink-0 mt-0.5" />
+                                <span>Worker has {worker.conflict_dates.length} pre-booked single date(s) during long-term placement you must accommodate.</span>
+                            </div>
+                        );
+                    }
+                    if (isConflictBlocked) {
+                        return (
+                            <div className="flex items-start gap-2 p-2.5 rounded-lg bg-red-50 border border-red-200 text-[11px] text-red-800">
+                                <AlertTriangle size={14} className="text-red-600 shrink-0 mt-0.5" />
+                                <div>
+                                    <p className="font-bold text-red-900">Unavailable on Selected Dates</p>
+                                    <p className="mt-0.5 text-[10.5px]">Worker has {conflictingSelectedDates.length} confirmed commitment(s) in this range. Please adjust dates.</p>
+                                </div>
+                            </div>
+                        );
+                    }
+                    return null;
+                })()}
 
                 {/* Step 4: Summary Calculation */}
                 <div className="bg-white rounded-xl p-3 border border-gray-200 space-y-1.5 text-xs">
@@ -621,15 +652,30 @@ export function WorkerProfileModal({
             <div className="pt-4">
                 <Button
                     onClick={handleAddToCart}
-                    disabled={isAdding || isInCart || allRoles.length === 0}
+                    disabled={isAdding || isInCart || allRoles.length === 0 || isConflictBlocked}
                     className="w-full h-11 text-sm font-bold rounded-xl shadow-md cursor-pointer flex items-center justify-center gap-2 disabled:cursor-not-allowed"
                 >
                     {isAdding ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <>
+                            <Loader2 size={16} className="animate-spin" />
+                            <span>Adding to Cart...</span>
+                        </>
+                    ) : isConflictBlocked ? (
+                        <>
+                            <AlertTriangle size={16} />
+                            <span>Unavailable on Selected Dates</span>
+                        </>
+                    ) : isInCart ? (
+                        <>
+                            <CheckCircle2 size={16} />
+                            <span>Already in Cart</span>
+                        </>
                     ) : (
-                        <ShoppingCart className="h-4 w-4" />
+                        <>
+                            <ShoppingCart size={16} />
+                            <span>Add to Booking Cart</span>
+                        </>
                     )}
-                    <span>{allRoles.length === 0 ? "Role Not Configured" : isInCart ? "Already in Cart" : "Add to Booking Cart"}</span>
                 </Button>
             </div>
         </div>
