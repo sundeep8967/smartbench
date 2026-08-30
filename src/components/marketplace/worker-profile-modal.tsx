@@ -566,12 +566,28 @@ export function WorkerProfileModal({
                     <div className="grid grid-cols-2 gap-2">
                         <div>
                             <span className="text-[10px] text-gray-500 block mb-1">Start Date</span>
-                            <DatePicker value={startDate} onChange={(d) => d && setStartDate(d)} />
+                            <DatePicker
+                                value={startDate}
+                                onChange={(d) => {
+                                    if (d) {
+                                        setStartDate(d);
+                                        // If start date is set after current end date, advance end date
+                                        if (endDate < d) {
+                                            setEndDate(d);
+                                        }
+                                    }
+                                }}
+                                disabled={{ before: new Date(new Date().setHours(0, 0, 0, 0)) }}
+                            />
                         </div>
                         {bookingType === "short" && (
                             <div>
                                 <span className="text-[10px] text-gray-500 block mb-1">End Date</span>
-                                <DatePicker value={endDate} onChange={(d) => d && setEndDate(d)} />
+                                <DatePicker
+                                    value={endDate}
+                                    onChange={(d) => d && setEndDate(d)}
+                                    disabled={{ before: startDate }}
+                                />
                             </div>
                         )}
                     </div>
