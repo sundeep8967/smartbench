@@ -36,6 +36,7 @@ export function UnlistEmployeeButton({ employeeId, employeeName, onUnlistSuccess
             toast({
                 title: "Employee Unlisted",
                 description: `${employeeName} has been removed from the marketplace.`,
+                variant: "success",
             });
 
             if (onUnlistSuccess) {

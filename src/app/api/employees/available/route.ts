@@ -159,7 +159,11 @@ export async function GET(request: NextRequest) {
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
     // Filter shadow-banned users in JS (PostgREST dot-notation filter causes 400)
-    const workers = (workersRaw || []).filter((w: any) => w.user?.is_shadow_banned !== true);
+    // Supabase returns joined user relation as array — extract first element
+    const workers = (workersRaw || []).map((w: any) => ({
+        ...w,
+        user: Array.isArray(w.user) ? w.user[0] : w.user,
+    })).filter((w: any) => w.user?.is_shadow_banned !== true);
 
     // Get rates
     const { data: rates } = await db
@@ -525,7 +529,9 @@ export async function GET(request: NextRequest) {
             user_id: w.user_id,
             // Only first name + last initial for privacy
             display_name: (() => {
-                const nameParts = (w.user?.full_name || "Worker").split(" ");
+                const fullName = w.user?.full_name || "";
+                if (!fullName) return "Worker";
+                const nameParts = fullName.trim().split(" ");
                 return nameParts[0] + (nameParts[1] ? ` ${nameParts[1][0]}.` : "");
             })(),
             photo_url: w.photo_url,
