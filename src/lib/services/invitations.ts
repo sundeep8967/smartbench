@@ -1,6 +1,6 @@
 import { createAdminClient } from '@/lib/supabase/server';
 
-export async function acceptInvite(userId: string, email: string) {
+export async function acceptInvite(userId: string, email: string, ipAddress?: string | null, userAgent?: string | null) {
     const adminSupabase = await createAdminClient();
     const normalizedEmail = (email || '').toLowerCase().trim();
 
@@ -111,7 +111,39 @@ export async function acceptInvite(userId: string, email: string) {
         console.warn("Could not update user metadata during invite acceptance:", metaErr);
     }
 
-    // c. Mark invite as accepted in company_invitations
+    // c. Log Legal.md Matrix Row 2 Agreement Acceptances (PP, CoC, WToU)
+    const clientIp = ipAddress || 'unknown';
+    const clientAgent = userAgent || 'unknown';
+    const workerAgreementLogs = [
+        {
+            user_id: userId,
+            agreement_type: 'WToU_Worker_Terms_of_Use',
+            ip_address: clientIp,
+            user_agent: clientAgent,
+        },
+        {
+            user_id: userId,
+            agreement_type: 'Privacy_Policy',
+            ip_address: clientIp,
+            user_agent: clientAgent,
+        },
+        {
+            user_id: userId,
+            agreement_type: 'Code_of_Conduct_AUP',
+            ip_address: clientIp,
+            user_agent: clientAgent,
+        },
+    ];
+
+    const { error: agreementError } = await adminSupabase
+        .from('user_agreements')
+        .insert(workerAgreementLogs);
+
+    if (agreementError) {
+        console.error('Failed to log Row 2 worker agreements to user_agreements:', agreementError);
+    }
+
+    // d. Mark invite as accepted in company_invitations
     if (inviteIdToAccept) {
         await adminSupabase
             .from('company_invitations')
@@ -128,7 +160,7 @@ export async function acceptInvite(userId: string, email: string) {
 
     console.log(`User ${userId} accepted invite for company ${targetCompanyId} as ${canonicalRole}`);
 
-    // d. Notify the joining user
+    // e. Notify the joining user
     await adminSupabase.from('notifications').insert({
         user_id: userId,
         title: 'Welcome to the Team!',

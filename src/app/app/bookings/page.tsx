@@ -373,14 +373,51 @@ export default function BookingsPage() {
                 />
             )}
 
-            {/* Simple Approve Confirm — fallback if no SLA deadline (legacy bookings) */}
+            {/* Approve Confirm Dialog (Rows 9 & 10, plus Row 3 Reaffirmation) */}
             {approveTarget && (
                 <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-                    <div className="bg-white rounded-xl shadow-xl w-full max-w-sm p-6 space-y-4">
-                        <h3 className="text-lg font-bold text-gray-900">Sign &amp; Approve Booking</h3>
-                        <p className="text-sm text-text-secondary">
-                            By approving this request for <strong>{approveTarget.worker?.full_name}</strong>, you accept the Secondment Work Order.
-                        </p>
+                    <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-6 space-y-4">
+                        <h3 className="text-lg font-bold text-gray-900">
+                            {userId === approveTarget.worker_id ? "Accept Dispatch Order" : "Sign & Approve Booking"}
+                        </h3>
+                        
+                        {userId === approveTarget.worker_id ? (
+                            <div className="space-y-3">
+                                <div className="bg-gray-50 border border-card-border rounded-lg p-3 space-y-1.5 text-xs text-gray-800">
+                                    <div className="flex justify-between">
+                                        <span className="text-text-tertiary">Host Borrower:</span>
+                                        <span className="font-semibold text-gray-900">{approveTarget.borrower_company?.name || "Client Company"}</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span className="text-text-tertiary">Dates:</span>
+                                        <span className="font-medium text-gray-900">
+                                            {new Date(approveTarget.start_date).toLocaleDateString()} – {new Date(approveTarget.end_date).toLocaleDateString()}
+                                        </span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span className="text-text-tertiary">Worksite:</span>
+                                        <span className="font-medium text-gray-900">{approveTarget.project?.address || "Designated Project Site"}</span>
+                                    </div>
+                                </div>
+
+                                {/* Row 3: Worker First Dispatch to New Borrower Reaffirmation */}
+                                <div className="bg-blue-50/80 border border-blue-200 rounded-lg p-3 space-y-1 text-xs text-blue-900">
+                                    <p className="font-bold flex items-center gap-1.5">
+                                        <span>📜</span> Special Employer Consent (WToU §2A)
+                                    </p>
+                                    <p className="text-blue-800 text-[11px] leading-relaxed">
+                                        By accepting this dispatch to <strong>{approveTarget.borrower_company?.name || "the Borrowing Company"}</strong>, you reaffirm under <em>Worker Terms of Use §2A</em> that you consent to temporary secondment under the on-site supervision and direction of the host borrower.
+                                    </p>
+                                </div>
+                                <p className="text-[11px] text-text-tertiary italic">
+                                    Note: Your wages are paid directly by your primary W-2 employer pursuant to standard payroll.
+                                </p>
+                            </div>
+                        ) : (
+                            <p className="text-sm text-text-secondary">
+                                By approving this request for <strong>{approveTarget.worker?.full_name}</strong>, you accept the Secondment Work Order on behalf of the company.
+                            </p>
+                        )}
                         
                         <div className="flex flex-col gap-3 pt-2">
                             {/* Row 9: Lender Admin signature — only shown to admins/managers */}
