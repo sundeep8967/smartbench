@@ -14,6 +14,7 @@ interface CoiVerificationModalProps {
         sla_deadline_at: string; // ISO timestamp
         borrower_insurance_url?: string | null;
         borrower_company_name?: string;
+        project_state?: string | null;
     };
     onVerified?: () => void;
     onClose?: () => void;
@@ -206,6 +207,29 @@ export function CoiVerificationModal({ booking, onVerified, onClose }: CoiVerifi
                         })}
                     </div>
 
+                    {/* Statutory Secondment Addendum (MN / WI Doc §8) */}
+                    <div className="bg-amber-50/70 border border-amber-200/80 rounded-xl p-4 space-y-2">
+                        <div className="flex items-center gap-2">
+                            <ShieldCheck size={16} className="text-amber-800 shrink-0" />
+                            <span className="text-xs font-bold text-amber-900 uppercase tracking-wide">
+                                {booking.project_state === 'WI' || booking.project_state === 'Wisconsin'
+                                    ? 'Wisconsin Statutory Secondment Addendum (Wis. Stat. § 102.29(7))'
+                                    : 'Minnesota Statutory Secondment Addendum (Minn. Stat. § 176.061)'}
+                            </span>
+                        </div>
+                        <p className="text-[11.5px] leading-relaxed text-amber-900 font-serif italic bg-white/70 p-3 rounded-lg border border-amber-200/50">
+                            {booking.project_state === 'WI' || booking.project_state === 'Wisconsin' ? (
+                                <>
+                                    &ldquo;This Secondment Addendum is executed pursuant to Wis. Stat. § 102.29(7). The parties expressly agree that: (1) the Dispatched Worker has consented to work for the Borrowing Company; (2) the Dispatched Worker has entered upon the work of the Borrowing Company; (3) the Borrowing Company possesses the exclusive right to direct and control the details of the work; and (4) the work performed is primarily for the benefit of the Borrowing Company. Continuous placements are subject to a 3-business-day recall.&rdquo;
+                                </>
+                            ) : (
+                                <>
+                                    &ldquo;This Secondment Addendum is executed pursuant to Minn. Stat. § 176.061 and the Minnesota Loaned Servant Doctrine (Danek v. Meldrum Mfg. Co.). Borrowing Company and Lending Company agree that the Dispatched Worker is in a dual-employment status. To the fullest extent permitted by law, Lending Company and Borrowing Company mutually waive any non-contractual third-party contribution or indemnity claims arising out of employee injury (expressly waiving non-contractual claims under Lambertson v. Cincinnati Corp.). Continuous placements are subject to a 3-business-day recall.&rdquo;
+                                </>
+                            )}
+                        </p>
+                    </div>
+
                     {/* Final Confirmation */}
                     {allChecked && (
                         <button
@@ -221,7 +245,7 @@ export function CoiVerificationModal({ booking, onVerified, onClose }: CoiVerifi
                                 {confirmed && <CheckCircle2 size={12} className="text-white" />}
                             </div>
                             <p className="text-sm font-semibold text-gray-800 text-left">
-                                I confirm that I have reviewed the borrower's insurance certificate against all 4 items above and the policies are valid and in compliance.
+                                I confirm that I have reviewed the borrower&apos;s insurance certificate against all 4 items above and execute the statutory Secondment Addendum on behalf of my company.
                             </p>
                         </button>
                     )}
