@@ -789,6 +789,8 @@ CREATE TABLE IF NOT EXISTS public.worker_profiles (
     home_city                      VARCHAR,
     home_state                     VARCHAR,
     home_timezone                  VARCHAR,
+    same_day_opt_in                boolean              DEFAULT false,
+    same_day_notice_hours          numeric              DEFAULT 1.5,
     long_term_eligible             boolean              DEFAULT false,
     shifts_worked                  integer              DEFAULT 0,
     on_time_rating                 numeric,
