@@ -820,4 +820,160 @@ export async function submitWorkerOnboardingAction() {
     return { success: true };
 }
 
+export async function designateCompanyRepresentativeAction(data: {
+    memberId: string;
+    typedName: string;
+    designeeIsAlsoWorker?: boolean;
+}) {
+    const supabase = await createClient();
+    const adminSupabase = await createAdminClient();
+    const { data: { user } } = await supabase.auth.getUser();
+
+    if (!user) throw new Error("Unauthorized");
+
+    // Verify caller is an active Company Admin
+    const { data: callerMember } = await adminSupabase
+        .from('company_members')
+        .select('id, company_id, roles, status')
+        .eq('user_id', user.id)
+        .eq('status', 'Active')
+        .single();
+
+    if (!callerMember) throw new Error("Company membership not found or inactive");
+
+    const callerRoles = Array.isArray(callerMember.roles)
+        ? callerMember.roles.map((r: any) => String(r).toLowerCase())
+        : [];
+    if (!callerRoles.some((r: string) => ['admin', 'superadmin', 'manager'].includes(r))) {
+        throw new Error("Forbidden: Only active Company Admins can designate representatives");
+    }
+
+    // Verify designee belongs to the same company
+    const { data: designeeMember } = await adminSupabase
+        .from('company_members')
+        .select('id, user_id, company_id')
+        .eq('id', data.memberId)
+        .eq('company_id', callerMember.company_id)
+        .single();
+
+    if (!designeeMember) throw new Error("Designee not found in your company");
+
+    // Update company representative delegation ID
+    const { error: updateError } = await adminSupabase
+        .from('companies')
+        .update({
+            company_rep_delegation_id: data.memberId,
+            updated_at: new Date().toISOString()
+        })
+        .eq('id', callerMember.company_id);
+
+    if (updateError) throw new Error(`Failed to update company representative: ${updateError.message}`);
+
+    // Log legal e-signature to user_agreements (Legal.md §4 / combined.md §3.1)
+    try {
+        const { headers } = await import("next/headers");
+        const headersList = await headers();
+        const ipAddress = headersList.get("x-forwarded-for") || "unknown";
+        const userAgent = headersList.get("user-agent") || "unknown";
+
+        const logs = [
+            {
+                user_id: user.id,
+                agreement_type: `CToU_PoA_Delegation_${data.memberId}`,
+                ip_address: ipAddress,
+                user_agent: userAgent,
+            }
+        ];
+
+        if (data.designeeIsAlsoWorker) {
+            logs.push({
+                user_id: user.id,
+                agreement_type: `CToU_Dual_Capacity_Delegation_${data.memberId}`,
+                ip_address: ipAddress,
+                user_agent: userAgent,
+            });
+        }
+
+        await adminSupabase.from('user_agreements').insert(logs);
+    } catch (logErr) {
+        console.error("Failed to log delegation e-signature:", logErr);
+    }
+
+    revalidatePath("/app/settings");
+    revalidatePath("/app/settings/team");
+    return { success: true };
+}
+
+export async function fetchCompanySettingsDataAction() {
+    const supabase = await createClient();
+    const adminSupabase = await createAdminClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return { company: null, members: [], currentUserId: null };
+
+    const { data: callerMember } = await adminSupabase
+        .from('company_members')
+        .select('company_id, status')
+        .eq('user_id', user.id)
+        .eq('status', 'Active')
+        .maybeSingle();
+
+    if (!callerMember?.company_id) return { company: null, members: [], currentUserId: user.id };
+
+    const { data: companyData } = await adminSupabase
+        .from('companies')
+        .select('*')
+        .eq('id', callerMember.company_id)
+        .single();
+
+    const { data: members, error } = await adminSupabase
+        .from('company_members')
+        .select('id, user_id, roles, status')
+        .eq('company_id', callerMember.company_id)
+        .neq('status', 'Inactive')
+        .order('created_at', { ascending: true });
+
+    if (error || !members || members.length === 0) {
+        return { company: companyData || null, members: [], currentUserId: user.id };
+    }
+
+    const userIds = members.map(m => m.user_id);
+    const { data: userRecords } = userIds.length > 0
+        ? await adminSupabase
+            .from('users')
+            .select('id, full_name, email, mobile_number')
+            .in('id', userIds)
+        : { data: [] };
+
+    const userMap = new Map((userRecords || []).map(u => [u.id, u]));
+
+    const validMembers = members.map(m => {
+        const u = userMap.get(m.user_id);
+        const rawRoles: string[] = Array.isArray(m.roles) 
+            ? (m.roles as string[]) 
+            : (typeof m.roles === "string" ? [m.roles] : []);
+        return {
+            id: m.id,
+            user_id: m.user_id,
+            roles: rawRoles,
+            status: m.status,
+            users: {
+                full_name: u?.full_name || "Team Member",
+                email: u?.email || "",
+                mobile_number: u?.mobile_number || null,
+            }
+        };
+    });
+
+    return { company: companyData || null, members: validMembers, currentUserId: user.id };
+}
+
+export async function fetchTeamMembersAction() {
+    const res = await fetchCompanySettingsDataAction();
+    return { members: res.members };
+}
+
+
+
+
+
 

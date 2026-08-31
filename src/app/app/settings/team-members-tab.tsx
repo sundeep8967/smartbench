@@ -46,7 +46,7 @@ interface TeamMembersTabProps {
     updatingMemberId: string | null;
     onRoleChange: (memberId: string, newRole: string) => Promise<void>;
     onRemoveMember: (memberId: string) => Promise<void>;
-    onDesignateRep: (memberId: string, typedName: string) => Promise<void>;
+    onDesignateRep: (memberId: string, typedName: string, isWorker?: boolean) => Promise<void>;
 }
 
 const ROLE_MAP: Record<string, { label: string; value: string; color: string }> = {
@@ -339,7 +339,7 @@ export function TeamMembersTab({
                         designeeName={name}
                         designeeIsAlsoWorker={isAlsoWorker}
                         onConfirm={async (typedName: string) => {
-                            await onDesignateRep(delegationTarget.id, typedName);
+                            await onDesignateRep(delegationTarget.id, typedName, isAlsoWorker);
                             setDelegationTarget(null);
                         }}
                     />
