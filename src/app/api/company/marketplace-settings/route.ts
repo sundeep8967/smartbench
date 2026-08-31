@@ -29,6 +29,8 @@ export async function POST(request: NextRequest) {
             quiet_hours_end,
             timezone,
             company_rep_delegation_id,
+            min_billable_hours,
+            fallback_grace_period_enabled,
         } = body;
 
         if (!companyId || companyId !== member.company_id) {
@@ -50,19 +52,25 @@ export async function POST(request: NextRequest) {
             }
         }
 
+        const updatePayload: any = {
+            same_day_opt_in,
+            long_term_opt_in,
+            business_hours_start,
+            business_hours_end,
+            quiet_hours_start,
+            quiet_hours_end,
+            timezone: timezone || "America/Chicago",
+            company_rep_delegation_id: effectiveDelegationId,
+            updated_at: new Date().toISOString(),
+        };
+
+        if (min_billable_hours !== undefined) {
+            updatePayload.min_billable_hours = Number(min_billable_hours) || 4;
+        }
+
         const { error } = await adminSupabase
             .from("companies")
-            .update({
-                same_day_opt_in,
-                long_term_opt_in,
-                business_hours_start,
-                business_hours_end,
-                quiet_hours_start,
-                quiet_hours_end,
-                timezone: timezone || "America/Chicago",
-                company_rep_delegation_id: effectiveDelegationId,
-                updated_at: new Date().toISOString(),
-            })
+            .update(updatePayload)
             .eq("id", companyId);
 
         if (error) return NextResponse.json({ error: error.message }, { status: 500 });
