@@ -267,7 +267,7 @@ export const MarketplaceWorkerCard = forwardRef<HTMLDivElement, MarketplaceWorke
                             </h3>
                             <p className="text-xs font-semibold text-slate-700 mt-1 truncate">
                                 {displayPrimary?.role_name || worker.trade || "Tradesperson"}
-                                {isSecondaryMatch && <span className="text-[10px] text-slate-500 font-normal ml-1">(2nd)</span>}
+                                {isSecondaryMatch && <span className="text-[10.5px] text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.2 rounded font-medium ml-1.5">(Secondary)</span>}
                                 {displayPrimary?.years_of_experience ? (
                                     <span className="text-slate-500 font-normal">
                                         {" "}• {displayPrimary.years_of_experience} {displayPrimary.years_of_experience === 1 ? "yr" : "yrs"} exp
@@ -340,18 +340,24 @@ export const MarketplaceWorkerCard = forwardRef<HTMLDivElement, MarketplaceWorke
 
                     {/* ── ROW 4: Specialties Slot with Overflow ── */}
                     <div className="space-y-1">
-                        <p className="text-[10px] font-bold text-slate-400 tracking-wider uppercase">Specialties</p>
+                        <p className="text-[10px] font-bold text-slate-400 tracking-wider uppercase">
+                            {searchQuery && specialties.some(s => s.name.toLowerCase().includes(searchQuery.toLowerCase()))
+                                ? "Matched Specialties (Front-Loaded)"
+                                : "Specialties"}
+                        </p>
                         <div className="flex flex-wrap gap-1.5 items-center min-h-[22px]">
                             {visibleSpecialties.length > 0 ? (
-                                visibleSpecialties.map((s, idx) => (
+                                visibleSpecialties.map((s, idx) => {
+                                    const isMatch = searchQuery && s.name.toLowerCase().includes(searchQuery.toLowerCase());
+                                    return (
                                     <span
                                         key={idx}
-                                        className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-emerald-50/80 text-emerald-800 border border-emerald-200/60"
+                                        className={`inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-full border ${isMatch ? "bg-amber-50 text-amber-900 border-amber-300 font-semibold" : "bg-emerald-50/80 text-emerald-800 border-emerald-200/60"}`}
                                     >
-                                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                                        <span className="truncate max-w-[140px]">{s.name}</span>
+                                        <span className={`h-1.5 w-1.5 rounded-full ${isMatch ? "bg-amber-500" : "bg-emerald-500"}`} />
+                                        <span className="truncate max-w-[140px]">{isMatch ? "★ " : ""}{s.name}</span>
                                     </span>
-                                ))
+                                )})
                             ) : (
                                 <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium text-slate-500 bg-slate-100/60 border border-slate-200/50">
                                     Standard trade scope
@@ -378,7 +384,13 @@ export const MarketplaceWorkerCard = forwardRef<HTMLDivElement, MarketplaceWorke
 
                     {/* ── ROW 5: Matched / Verified Credentials Slot ── */}
                     <div className="space-y-1">
-                        <p className="text-[10px] font-bold text-slate-400 tracking-wider uppercase">Credentials</p>
+                        <p className="text-[10px] font-bold text-slate-400 tracking-wider uppercase">
+                            {isSecondaryMatch
+                                ? "Matched Credentials (Secondary Role)"
+                                : searchQuery && certs.some(c => c.name.toLowerCase().includes(searchQuery.toLowerCase()))
+                                ? "Matched Credentials (Front-Loaded)"
+                                : "Credentials"}
+                        </p>
                         <div className="flex flex-wrap gap-1.5 items-center min-h-[22px]">
                             {visibleCerts.length > 0 ? (
                                 visibleCerts.map((c, idx) => {
@@ -388,7 +400,7 @@ export const MarketplaceWorkerCard = forwardRef<HTMLDivElement, MarketplaceWorke
                                         key={idx}
                                         className={`inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-full border ${isMatch ? "bg-amber-50 text-amber-900 border-amber-300 font-semibold" : "bg-blue-50/70 text-blue-800 border-blue-200/60"}`}
                                     >
-                                        <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />
+                                        <span className={`h-1.5 w-1.5 rounded-full ${isMatch ? "bg-amber-500" : "bg-blue-500"}`} />
                                         <span className="truncate max-w-[140px]">{isMatch ? "★ " : ""}{c.name}</span>
                                     </span>
                                 )})
@@ -421,17 +433,25 @@ export const MarketplaceWorkerCard = forwardRef<HTMLDivElement, MarketplaceWorke
                     </div>
 
                     {/* ── ROW 6: Secondary Roles (Fixed height container for alignment) ── */}
-                    <div className="border-t border-slate-100 pt-2 min-h-[38px] flex flex-col justify-center">
+                    <div className="border-t border-slate-100 pt-2 min-h-[44px] flex flex-col justify-center">
                         <p className="text-[10px] font-bold text-slate-400 tracking-wider uppercase mb-0.5">
                             {isSecondaryMatch ? "Primary Role" : "Secondary Roles"}
                         </p>
                         {displaySecondaries.length > 0 ? (
-                            displaySecondaries.slice(0, 1).map((sr, idx) => (
-                                <p key={idx} className="text-[11.5px] text-slate-700 font-medium truncate">
-                                    <strong className="text-slate-900 font-semibold">{sr.role_name}</strong> ({sr.trade_name}) • {sr.years_of_experience} {sr.years_of_experience === 1 ? "yr" : "yrs"}
-                                    {!isSecondaryMatch && displaySecondaries.length > 1 && <span className="text-blue-600 font-semibold ml-1 text-[10px]">(+{displaySecondaries.length - 1} more)</span>}
-                                </p>
-                            ))
+                            <div className="space-y-0.5">
+                                {displaySecondaries.slice(0, 2).map((sr, idx) => (
+                                    <p key={idx} className="text-[11.5px] text-slate-700 font-medium truncate flex items-center gap-1">
+                                        <span className="text-slate-400 font-normal">↳</span>
+                                        <strong className="text-slate-900 font-semibold">{sr.role_name}</strong>
+                                        <span className="text-slate-600">({sr.trade_name}) • {sr.years_of_experience} {sr.years_of_experience === 1 ? "yr" : "yrs"}</span>
+                                        {idx === 1 && displaySecondaries.length > 2 && (
+                                            <span className="text-blue-600 font-semibold ml-1 text-[10px]">
+                                                (+{displaySecondaries.length - 2} more)
+                                            </span>
+                                        )}
+                                    </p>
+                                ))}
+                            </div>
                         ) : (
                             <p className="text-[11.5px] text-slate-400 font-medium">None</p>
                         )}
