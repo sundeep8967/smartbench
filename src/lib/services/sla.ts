@@ -195,3 +195,64 @@ export function computeArtMinutes(
     const rawMinutes = (approvedAt.getTime() - effectiveStart.getTime()) / 60_000;
     return Math.max(0, rawMinutes);
 }
+
+/**
+ * Spec: Booking & SLA Timers.md — Part 1: Search Visibility Formula
+ *
+ * Earliest Possible Arrival = MAX(Search Time, Business Hours Start) + SLA Timer + Same-Day Notice Requirement
+ *
+ * - MAX(Search Time, Business Hours Start): If outside of business hours, the clock does not start until the Lending Company opens.
+ * - SLA Timer: Always 30 minutes for Same-Day bookings.
+ * - Same-Day Notice Requirement: The worker's required commute/prep time (in hours).
+ *
+ * @param cfg               Lender company SLA configuration (business hours, timezone)
+ * @param sameDayNoticeHours Worker's commute/prep time notice requirement (hours)
+ * @param searchTime        Timestamp when borrower is performing search (UTC Date)
+ * @returns UTC Date of the Earliest Possible Arrival
+ */
+export function computeEarliestPossibleArrival(
+    cfg: SlaConfig,
+    sameDayNoticeHours: number,
+    searchTime: Date = new Date()
+): Date {
+    const currentH = localHour(cfg.timezone, searchTime);
+    const bhStart = parseHHMM(cfg.businessHoursStart);
+    const todayStr = localDateStr(cfg.timezone, searchTime);
+
+    let effectiveClockStart: Date;
+
+    if (currentH < bhStart) {
+        // Search is before business hours start: clock is paused until business_hours_start
+        const hhStr = String(Math.floor(bhStart)).padStart(2, '0');
+        const mmStr = String(Math.round((bhStart % 1) * 60)).padStart(2, '0');
+        effectiveClockStart = getUTCForLocalTime(cfg.timezone, todayStr, hhStr, mmStr);
+    } else {
+        // Search is during or after business hours start: if during quiet hours overnight, shift via computeClockStart
+        effectiveClockStart = computeClockStart(cfg, searchTime);
+    }
+
+    // 2. SLA Timer: 30 minutes for Same-Day
+    const slaMs = 30 * 60 * 1000;
+
+    // 3. Same-Day Notice Requirement (hours -> ms)
+    const noticeMs = (Number(sameDayNoticeHours) || 0) * 3600 * 1000;
+
+    return new Date(effectiveClockStart.getTime() + slaMs + noticeMs);
+}
+
+/**
+ * Spec: Booking & SLA Timers.md — Part 2: Fallback Mode Insurance Drop-Dead Deadline
+ *
+ * Drop-Dead Deadline = Shift Start Time - Worker Same-Day Notice Requirement
+ *
+ * @param shiftStartTime     Scheduled start time of the shift (UTC Date)
+ * @param sameDayNoticeHours Worker's commute/prep time notice requirement (hours)
+ * @returns UTC Date of the Drop-Dead Deadline
+ */
+export function computeDropDeadDeadline(
+    shiftStartTime: Date,
+    sameDayNoticeHours: number
+): Date {
+    const noticeMs = (Number(sameDayNoticeHours) || 0) * 3600 * 1000;
+    return new Date(shiftStartTime.getTime() - noticeMs);
+}

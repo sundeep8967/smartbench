@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import Stripe from "stripe";
 import { computeArtMinutes, SlaConfig } from "@/lib/services/sla";
+import { getStatutoryRider } from "@/lib/services/agreements";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
     apiVersion: '2023-10-16' as any,
@@ -16,20 +17,24 @@ export async function POST(request: NextRequest) {
     }
 
     try {
-        const { bookingId } = await request.json();
+        const { bookingId, signatureRole } = await request.json();
         if (!bookingId) {
             return NextResponse.json({ error: "Booking ID is required" }, { status: 400 });
         }
+        if (!signatureRole || (signatureRole !== 'LENDER_ADMIN' && signatureRole !== 'WORKER')) {
+            return NextResponse.json({ error: "signatureRole (LENDER_ADMIN or WORKER) is required to separate signatures" }, { status: 400 });
+        }
 
-        // Fetch booking with lender company settings
+        // Fetch booking with lender company settings and project state
         const { data: booking, error: bookingErr } = await supabase
             .from('bookings')
             .select(`
                 *,
                 lender_company:companies!bookings_lender_company_id_fkey(
-                    id, name, manager_delegation_id, delegate_employee_insurance_verification,
+                    id, name, company_rep_delegation_id,
                     timezone, business_hours_start, business_hours_end, quiet_hours_start, quiet_hours_end
-                )
+                ),
+                projects(state)
             `)
             .eq('id', bookingId)
             .single();
@@ -38,15 +43,31 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: "Booking not found" }, { status: 404 });
         }
 
-        if (booking.status?.toLowerCase() !== 'pending') {
-            return NextResponse.json({ error: "Only Pending bookings can be approved" }, { status: 400 });
+        const currentStatus = booking.status?.toLowerCase();
+
+        // Issue 2 fix: Role-specific status gates
+        if (signatureRole === 'LENDER_ADMIN') {
+            // Lender Admin (Row 9) must act on a Pending booking
+            if (currentStatus !== 'pending') {
+                return NextResponse.json(
+                    { error: currentStatus === 'confirmed' ? "Booking is already confirmed" : "Only Pending bookings can be approved by the Lender" },
+                    { status: currentStatus === 'confirmed' ? 409 : 400 }
+                );
+            }
+        } else if (signatureRole === 'WORKER') {
+            // Worker (Row 10) can only sign after Lender Admin has already confirmed the booking
+            if (currentStatus !== 'confirmed') {
+                return NextResponse.json(
+                    { error: currentStatus === 'pending' ? "Lender Admin must approve the booking before you can sign your dispatch acceptance" : "Booking is not in a signable state" },
+                    { status: 400 }
+                );
+            }
         }
 
         const lenderCompany = (booking as any).lender_company;
 
         // Verify authorization:
-        // Allowed: active lender admin/manager/superadmin, OR the manager delegate,
-        // OR the worker themselves if delegate_employee_insurance_verification is enabled.
+        // Allowed: active lender admin/manager/superadmin, OR the designated company representative.
         const { data: membership } = await supabase
             .from('company_members')
             .select('id, roles, status')
@@ -60,114 +81,176 @@ export async function POST(request: NextRequest) {
         const isLenderAdmin = membership?.status === 'Active' &&
             (rolesArray.includes('admin') || rolesArray.includes('superadmin') || rolesArray.includes('manager'));
 
-        // Check if caller is the designated manager delegate
-        const isManagerDelegate = lenderCompany?.manager_delegation_id &&
-            membership?.id === lenderCompany.manager_delegation_id;
+        // Check if caller is the designated company representative (Legal.md §4)
+        const delegateId = lenderCompany?.company_rep_delegation_id;
+        const isCompanyDelegate = Boolean(delegateId && membership?.id === delegateId);
 
-        // Check if caller is the worker and COI delegation is enabled
         const isWorker = booking.worker_id === user.id;
-        const delegationEnabled = lenderCompany?.delegate_employee_insurance_verification === true;
-        const isAuthorizedWorker = isWorker && delegationEnabled;
 
-        if (!isLenderAdmin && !isManagerDelegate && !isAuthorizedWorker) {
-            return NextResponse.json({ error: "Forbidden: Only active Lender Admins, the designated manager delegate, or the authorized worker can approve bookings" }, { status: 403 });
+        if (signatureRole === 'LENDER_ADMIN' && !isLenderAdmin && !isCompanyDelegate) {
+            return NextResponse.json({ error: "Forbidden: Only active Lender Admins or the Designated Company Representative can approve bookings" }, { status: 403 });
+        }
+        if (signatureRole === 'WORKER' && !isWorker) {
+            return NextResponse.json({ error: "Forbidden: Only the dispatched worker can sign the worker acceptance" }, { status: 403 });
         }
 
-        // Capture Stripe Payment if exists
-        if (booking.stripe_payment_intent_id) {
-            try {
-                await stripe.paymentIntents.capture(booking.stripe_payment_intent_id);
-            } catch (stripeErr: any) {
-                console.error("Stripe capture error:", stripeErr);
-                return NextResponse.json({ error: `Failed to capture payment: ${stripeErr.message}` }, { status: 400 });
-            }
-        }
-
-        // Update Booking Status
         const adminSupabase = await createAdminClient();
         const now = new Date();
-        const { error: updateErr } = await adminSupabase
-            .from('bookings')
-            .update({ status: 'Confirmed', updated_at: now.toISOString() })
-            .eq('id', bookingId);
 
-        if (updateErr) throw updateErr;
-
-        // Update worker avg_response_time_minutes + total_requests (Spec §4.1 — quiet-hours-aware)
-        try {
-            const createdAt = new Date(booking.created_at ?? Date.now());
-            const lc = (booking as any).lender_company;
-            const slaConfig: SlaConfig = {
-                businessHoursStart: lc?.business_hours_start?.slice(0,5) ?? '05:00',
-                businessHoursEnd:   lc?.business_hours_end?.slice(0,5)   ?? '16:00',
-                quietHoursStart:    lc?.quiet_hours_start?.slice(0,5)    ?? '20:00',
-                quietHoursEnd:      lc?.quiet_hours_end?.slice(0,5)      ?? '05:00',
-                timezone:           lc?.timezone ?? 'America/Chicago',
-            };
-            const responseMinutes = computeArtMinutes(slaConfig, createdAt, now);
-            const { data: workerStats } = await (adminSupabase as any)
-                .from('worker_profiles')
-                .select('total_requests, avg_response_time_minutes')
-                .eq('user_id', booking.worker_id)
-                .maybeSingle();
-            if (workerStats) {
-                const ws = workerStats as any;
-                const oldTotal = ws.total_requests || 0;
-                const oldAvg = ws.avg_response_time_minutes;
-                const newTotal = oldTotal + 1;
-                const newAvg = oldAvg != null
-                    ? ((oldAvg * oldTotal) + responseMinutes) / newTotal
-                    : responseMinutes;
-                // @ts-ignore: new columns not yet in generated types
-                await (adminSupabase.from('worker_profiles') as any).update({
-                    total_requests: newTotal,
-                    avg_response_time_minutes: newAvg.toFixed(1),
-                }).eq('user_id', booking.worker_id);
+        // --- LENDER ADMIN PATH (Row 9): Capture Stripe escrow + mark Confirmed ---
+        if (signatureRole === 'LENDER_ADMIN') {
+            // Capture Stripe Payment Intent (release escrow)
+            if (booking.stripe_payment_intent_id) {
+                try {
+                    await stripe.paymentIntents.capture(booking.stripe_payment_intent_id);
+                } catch (stripeErr: any) {
+                    // Already captured is fine (race condition)
+                    if (!stripeErr.message?.includes('already captured')) {
+                        console.error("Stripe capture error:", stripeErr);
+                        return NextResponse.json({ error: `Failed to capture payment: ${stripeErr.message}` }, { status: 400 });
+                    }
+                }
             }
-        } catch (statsErr) {
-            console.error('Failed to update worker response stats:', statsErr);
+
+            // Confirm booking
+            const { error: updateErr } = await adminSupabase
+                .from('bookings')
+                .update({ status: 'Confirmed', updated_at: now.toISOString() })
+                .eq('id', bookingId);
+            if (updateErr) throw updateErr;
+
+            // Update worker avg_response_time_minutes + total_requests (Spec §4.1 — quiet-hours-aware)
+            try {
+                const createdAt = new Date(booking.created_at ?? Date.now());
+                const lc = (booking as any).lender_company;
+                const slaConfig: SlaConfig = {
+                    businessHoursStart: lc?.business_hours_start?.slice(0,5) ?? '05:00',
+                    businessHoursEnd:   lc?.business_hours_end?.slice(0,5)   ?? '16:00',
+                    quietHoursStart:    lc?.quiet_hours_start?.slice(0,5)    ?? '20:00',
+                    quietHoursEnd:      lc?.quiet_hours_end?.slice(0,5)      ?? '05:00',
+                    timezone:           lc?.timezone ?? 'America/Chicago',
+                };
+                const responseMinutes = computeArtMinutes(slaConfig, createdAt, now);
+                const { data: workerStats } = await (adminSupabase as any)
+                    .from('worker_profiles')
+                    .select('total_requests, avg_response_time_minutes')
+                    .eq('user_id', booking.worker_id)
+                    .maybeSingle();
+                if (workerStats) {
+                    const ws = workerStats as any;
+                    const oldTotal = ws.total_requests || 0;
+                    const oldAvg = ws.avg_response_time_minutes;
+                    const newTotal = oldTotal + 1;
+                    const newAvg = oldAvg != null
+                        ? ((oldAvg * oldTotal) + responseMinutes) / newTotal
+                        : responseMinutes;
+                    await (adminSupabase.from('worker_profiles') as any).update({
+                        total_requests: newTotal,
+                        avg_response_time_minutes: newAvg.toFixed(1),
+                    }).eq('user_id', booking.worker_id);
+                }
+            } catch (statsErr) {
+                console.error('Failed to update worker response stats:', statsErr);
+            }
         }
 
-        // Insert Audit Log
-        // @ts-ignore: audit_logs might not be in database.types.ts yet
-        await adminSupabase.from('audit_logs').insert({
-            user_id: user.id,
-            action: 'BOOKING_LENDER_APPROVED',
-            entity_type: 'booking',
-            entity_id: bookingId,
-            details: { previous_status: 'Pending', new_status: 'Confirmed' }
-        });
+        // --- Legal.md §1 Matrix: Rows 9 and 10 (Approvals) ---
+        const ipAddress = request.headers.get("x-forwarded-for") || (request as any).ip || "unknown";
+        const userAgent = request.headers.get("user-agent") || "unknown";
+        const agreementLogs: { user_id: string; agreement_type: string; ip_address: string; user_agent: string }[] = [];
 
-        // Notify Borrower Company Admins
-        try {
-            const { data: lenderCompany } = await adminSupabase
-                .from('companies')
-                .select('name')
-                .eq('id', booking.lender_company_id)
-                .maybeSingle();
+        // Determine state-specific addendum prefix (Danek vs Seaman)
+        const projState = (booking as any).projects?.state;
+        const statutory = getStatutoryRider(projState);
+        const swoPrefix = statutory.stateCode === 'MN' ? 'SWO_MN_Danek' : statutory.stateCode === 'WI' ? 'SWO_WI_Seaman' : 'SWO';
 
-            const { data: borrowerAdmins } = await adminSupabase
-                .from('company_members')
-                .select('user_id, roles')
-                .eq('company_id', booking.borrower_company_id)
-                .eq('status', 'Active');
+        if (signatureRole === 'LENDER_ADMIN' && (isLenderAdmin || isCompanyDelegate)) {
+            // Row 9: Lending Company Approval — full commercial SWO accepted
+            agreementLogs.push({
+                user_id: user.id,
+                agreement_type: `${swoPrefix}_Lender_Approval_Booking_${bookingId}`,
+                ip_address: ipAddress,
+                user_agent: userAgent,
+            });
+        }
+        
+        if (signatureRole === 'WORKER' && isWorker) {
+            // Row 10: Worker Dispatch Acceptance — operational-only subset (NO financial data)
+            agreementLogs.push({
+                user_id: user.id,
+                agreement_type: `${swoPrefix}_Worker_Acceptance_Booking_${bookingId}`,
+                ip_address: ipAddress,
+                user_agent: userAgent,
+            });
 
-            const admins = (borrowerAdmins || []).filter(
-                (m: any) => (m.roles as string[]).map((r: string) => r.toLowerCase()).includes('admin')
-            );
+            // Row 3: Worker's first dispatch to a new Borrowing Company
+            // Reaffirms WToU §2A Special Employer clause (once per Lender→Worker→Borrower relationship)
+            const { data: priorBookings } = await (adminSupabase
+                .from('bookings') as any)
+                .select('id')
+                .eq('worker_id', user.id)
+                .eq('borrower_company_id', booking.borrower_company_id)
+                .in('status', ['Confirmed', 'Active', 'Completed'])
+                .neq('id', bookingId)
+                .limit(1);
 
-            for (const admin of admins) {
-                await adminSupabase.from('notifications').insert({
-                    user_id: admin.user_id,
-                    title: 'Booking Approved! ✅',
-                    message: `${lenderCompany?.name || 'The lending company'} has approved your booking request.`,
-                    type: 'success',
-                    read: false,
-                    action_url: '/app/bookings'
+            if (!priorBookings || priorBookings.length === 0) {
+                agreementLogs.push({
+                    user_id: user.id,
+                    agreement_type: `WToU_Special_Employer_Reaffirmation_Borrower_${booking.borrower_company_id}`,
+                    ip_address: ipAddress,
+                    user_agent: userAgent,
                 });
             }
-        } catch (notifErr) {
-            console.error('Failed to send booking approval notification:', notifErr);
+        }
+
+        if (agreementLogs.length > 0) {
+            const { error: logErr } = await adminSupabase.from('user_agreements').insert(agreementLogs);
+            if (logErr) console.error("Failed to log Legal.md agreements:", logErr);
+        }
+
+        // Insert Audit Log (only for Lender Admin approval — that's the Confirmed state transition)
+        if (signatureRole === 'LENDER_ADMIN') {
+            // @ts-ignore: audit_logs might not be in database.types.ts yet
+            await adminSupabase.from('audit_logs').insert({
+                user_id: user.id,
+                action: 'BOOKING_LENDER_APPROVED',
+                entity_type: 'booking',
+                entity_id: bookingId,
+                details: { previous_status: 'Pending', new_status: 'Confirmed' }
+            });
+
+            // Notify Borrower Company Admins
+            try {
+                const { data: lenderCompanyData } = await adminSupabase
+                    .from('companies')
+                    .select('name')
+                    .eq('id', booking.lender_company_id)
+                    .maybeSingle();
+
+                const { data: borrowerAdmins } = await adminSupabase
+                    .from('company_members')
+                    .select('user_id, roles')
+                    .eq('company_id', booking.borrower_company_id)
+                    .eq('status', 'Active');
+
+                const admins = (borrowerAdmins || []).filter(
+                    (m: any) => (m.roles as string[]).map((r: string) => r.toLowerCase()).includes('admin')
+                );
+
+                for (const admin of admins) {
+                    await adminSupabase.from('notifications').insert({
+                        user_id: admin.user_id,
+                        title: 'Booking Approved! ✅',
+                        message: `${lenderCompanyData?.name || 'The lending company'} has approved your booking request.`,
+                        type: 'success',
+                        read: false,
+                        action_url: '/app/bookings'
+                    });
+                }
+            } catch (notifErr) {
+                console.error('Failed to send booking approval notification:', notifErr);
+            }
         }
 
         return NextResponse.json({ success: true, bookingId });

@@ -153,6 +153,18 @@ export async function POST(
             );
         }
 
+        // Section B Acknowledgment: Secondary-role Workers' Comp classification attestation (CToU §14)
+        if (role_type === 'secondary' || !role_type) {
+            const ipAddress = request.headers.get("x-forwarded-for")?.split(',')[0].trim() || "unknown";
+            const userAgent = request.headers.get("user-agent") || "unknown";
+            await adminSupabase.from('user_agreements').insert({
+                user_id: user.id,
+                agreement_type: `CToU_Secondary_Role_WC_Attestation_Worker_${workerId}_Role_${role_id}`,
+                ip_address: ipAddress,
+                user_agent: userAgent,
+            });
+        }
+
         return NextResponse.json({ success: true, id: newRole.id });
     }
 

@@ -1,0 +1,156 @@
+"use client";
+
+import { useState } from "react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar, ChevronLeft, ChevronRight, X } from "lucide-react";
+
+interface QuickCalendarPopoverProps {
+    workerName: string;
+    blockedDates?: string[] | null;
+    conflictDates?: string[];
+    startDate?: string | null;
+    endDate?: string | null;
+}
+
+export function QuickCalendarPopover({
+    workerName,
+    blockedDates = [],
+    conflictDates = [],
+    startDate,
+    endDate,
+}: QuickCalendarPopoverProps) {
+    const [open, setOpen] = useState(false);
+    const [viewDate, setViewDate] = useState(() => new Date());
+
+    const year = viewDate.getFullYear();
+    const month = viewDate.getMonth();
+
+    const monthName = viewDate.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+
+    // Days in current month
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    // First day of month (0 = Sunday, 1 = Monday, ..., 6 = Saturday)
+    // Convert so Monday = 0, Sunday = 6
+    const firstDayRaw = new Date(year, month, 1).getDay();
+    const firstDayOffset = (firstDayRaw + 6) % 7; // Monday = 0
+
+    const prevMonth = (e: React.MouseEvent) => {
+        e.stopPropagation();
+        setViewDate(new Date(year, month - 1, 1));
+    };
+
+    const nextMonth = (e: React.MouseEvent) => {
+        e.stopPropagation();
+        setViewDate(new Date(year, month + 1, 1));
+    };
+
+    // Formatted date string for lookup: YYYY-MM-DD
+    const isDateBlocked = (day: number) => {
+        const dStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+        if (blockedDates && blockedDates.includes(dStr)) return true;
+        if (conflictDates && conflictDates.includes(dStr)) return true;
+        return false;
+    };
+
+    const days = Array.from({ length: daysInMonth }, (_, i) => i + 1);
+    const blanks = Array.from({ length: firstDayOffset }, (_, i) => i);
+
+    return (
+        <Popover open={open} onOpenChange={setOpen}>
+            <PopoverTrigger asChild>
+                <button
+                    type="button"
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        setOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:text-primary-hover bg-primary/5 hover:bg-primary/10 border border-primary/20 px-2 py-0.5 rounded-md transition-colors cursor-pointer"
+                >
+                    <Calendar size={12} className="text-primary" />
+                    <span>View Calendar</span>
+                </button>
+            </PopoverTrigger>
+            <PopoverContent
+                className="w-72 p-3 bg-white shadow-xl border border-gray-200 rounded-xl z-50"
+                align="end"
+                side="bottom"
+                onClick={(e) => e.stopPropagation()}
+            >
+                {/* Header */}
+                <div className="flex items-center justify-between border-b border-gray-100 pb-2 mb-2">
+                    <button
+                        type="button"
+                        onClick={prevMonth}
+                        className="p-1 rounded-md text-gray-500 hover:bg-gray-100 transition-colors cursor-pointer"
+                        aria-label="Previous month"
+                    >
+                        <ChevronLeft size={16} />
+                    </button>
+                    <span className="text-xs font-bold text-gray-900">{monthName}</span>
+                    <div className="flex items-center gap-1">
+                        <button
+                            type="button"
+                            onClick={nextMonth}
+                            className="p-1 rounded-md text-gray-500 hover:bg-gray-100 transition-colors cursor-pointer"
+                            aria-label="Next month"
+                        >
+                            <ChevronRight size={16} />
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setOpen(false)}
+                            className="p-1 rounded-md text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors ml-1 cursor-pointer"
+                            aria-label="Close"
+                        >
+                            <X size={14} />
+                        </button>
+                    </div>
+                </div>
+
+                {/* Weekday headers (Mo Tu We Th Fr Sa Su) */}
+                <div className="grid grid-cols-7 gap-1 text-center mb-1">
+                    {["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((wd) => (
+                        <span key={wd} className="text-[10px] font-bold text-gray-400">
+                            {wd}
+                        </span>
+                    ))}
+                </div>
+
+                {/* Days grid */}
+                <div className="grid grid-cols-7 gap-1 text-center">
+                    {blanks.map((b) => (
+                        <div key={`blank-${b}`} className="h-6 w-6" />
+                    ))}
+                    {days.map((day) => {
+                        const blocked = isDateBlocked(day);
+                        return (
+                            <div
+                                key={day}
+                                className={`h-6 w-6 mx-auto flex items-center justify-center rounded-md text-[11px] font-medium transition-colors ${
+                                    blocked
+                                        ? "bg-red-50 text-red-600 border border-red-200 line-through"
+                                        : "bg-emerald-50 text-emerald-800 border border-emerald-200/60 font-semibold hover:bg-emerald-100"
+                                }`}
+                                title={blocked ? `${monthName} ${day}: Booked / Unavailable` : `${monthName} ${day}: Available`}
+                            >
+                                {day}
+                            </div>
+                        );
+                    })}
+                </div>
+
+                {/* Legend */}
+                <div className="flex items-center justify-between border-t border-gray-100 pt-2.5 mt-2.5 text-[10px] text-gray-500 font-medium">
+                    <span className="flex items-center gap-1">
+                        <span className="inline-block h-2 w-2 rounded-full bg-emerald-500" />
+                        Available
+                    </span>
+                    <span className="flex items-center gap-1">
+                        <span className="inline-block h-2 w-2 rounded-full bg-red-500" />
+                        Booked / Off
+                    </span>
+                </div>
+            </PopoverContent>
+        </Popover>
+    );
+}

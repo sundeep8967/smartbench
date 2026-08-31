@@ -5,8 +5,7 @@ function evaluateApprovalPermissions(params: {
     user: { id: string };
     booking: { worker_id: string; lender_company_id: string };
     lenderCompany: {
-        manager_delegation_id?: string | null;
-        delegate_employee_insurance_verification?: boolean;
+        company_rep_delegation_id?: string | null;
     };
     membership?: {
         id: string;
@@ -21,16 +20,12 @@ function evaluateApprovalPermissions(params: {
     const isLenderAdmin = membership?.status === 'Active' &&
         (rolesArray.includes('admin') || rolesArray.includes('superadmin') || rolesArray.includes('manager'));
 
-    const isManagerDelegate = Boolean(
-        lenderCompany?.manager_delegation_id &&
-        membership?.id === lenderCompany.manager_delegation_id
+    const isCompanyDelegate = Boolean(
+        lenderCompany?.company_rep_delegation_id &&
+        membership?.id === lenderCompany.company_rep_delegation_id
     );
 
-    const isWorker = booking.worker_id === user.id;
-    const delegationEnabled = lenderCompany?.delegate_employee_insurance_verification === true;
-    const isAuthorizedWorker = isWorker && delegationEnabled;
-
-    if (!isLenderAdmin && !isManagerDelegate && !isAuthorizedWorker) {
+    if (!isLenderAdmin && !isCompanyDelegate) {
         return { allowed: false, status: 403, error: 'Forbidden' };
     }
 
@@ -45,8 +40,7 @@ describe('Multi-Role Persona Testing (Approval & Cancellation Security Matrix)',
     };
 
     const companyConfig = {
-        manager_delegation_id: 'member_manager_sarah',
-        delegate_employee_insurance_verification: true,
+        company_rep_delegation_id: 'member_manager_sarah',
     };
 
     it('Role 1: Lender Admin (Owner) -> ALLOWED to approve', () => {
@@ -64,7 +58,7 @@ describe('Multi-Role Persona Testing (Approval & Cancellation Security Matrix)',
         expect(res.allowed).toBe(true);
     });
 
-    it('Role 2: Delegated Manager (Sarah) -> ALLOWED to approve via manager_delegation_id', () => {
+    it('Role 2: Designated Company Rep (Sarah) -> ALLOWED to approve via company_rep_delegation_id', () => {
         const res = evaluateApprovalPermissions({
             user: { id: 'user_manager_sarah' },
             booking,
@@ -79,11 +73,11 @@ describe('Multi-Role Persona Testing (Approval & Cancellation Security Matrix)',
         expect(res.allowed).toBe(true);
     });
 
-    it('Role 3: Dispatched Worker (Marcus) with COI Delegation ENABLED -> ALLOWED to approve', () => {
+    it('Role 3: Worker (Marcus) designated as Company Rep (Dual-Capacity) -> ALLOWED to approve', () => {
         const res = evaluateApprovalPermissions({
             user: { id: 'user_worker_marcus' },
             booking,
-            lenderCompany: companyConfig,
+            lenderCompany: { company_rep_delegation_id: 'member_worker_marcus' },
             membership: {
                 id: 'member_worker_marcus',
                 roles: ['Worker'],
@@ -94,14 +88,11 @@ describe('Multi-Role Persona Testing (Approval & Cancellation Security Matrix)',
         expect(res.allowed).toBe(true);
     });
 
-    it('Role 4: Dispatched Worker with COI Delegation DISABLED -> BLOCKED (403 Forbidden)', () => {
+    it('Role 4: Dispatched Worker NOT designated as Company Rep -> BLOCKED (403 Forbidden)', () => {
         const res = evaluateApprovalPermissions({
             user: { id: 'user_worker_marcus' },
             booking,
-            lenderCompany: {
-                ...companyConfig,
-                delegate_employee_insurance_verification: false, // Turned OFF
-            },
+            lenderCompany: companyConfig, // 'member_manager_sarah' is the rep
             membership: {
                 id: 'member_worker_marcus',
                 roles: ['Worker'],

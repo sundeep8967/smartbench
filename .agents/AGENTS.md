@@ -166,7 +166,9 @@ To prevent breaking changes, data corruption, and production outages, all AI ass
 - **Check Real Env Files:** NEVER guess environment variable names or add speculative `||` fallbacks. Check `.env.production` / `.env.local` directly.
 - **Cron Secret:** All cron jobs in `src/app/api/cron/` MUST strictly check `process.env.VERCEL_CRON_SECRET`.
 
-### 4. Webhooks & Cron Job Security
+### 4. Webhooks & Cron Job Architecture
+- **Mandatory Supabase `pg_cron` for Scheduled Jobs:** Due to Vercel Hobby plan limitations (1 daily cron max, rejects `*/5 * * * *`), all recurring scheduled tasks, sub-daily cron jobs, and high-frequency background runners MUST be configured via Supabase Postgres (`pg_cron` + `pg_net`) rather than `vercel.json`.
+- **Cron Security:** All cron route endpoints in `src/app/api/cron/` MUST strictly verify the authorization header against `process.env.VERCEL_CRON_SECRET`.
 - **Webhooks:** Stripe webhooks MUST use `createAdminClient()` (service role). The standard client has no session cookies and will be blocked by RLS.
 - **Multi-Tenant Safety:** Every query for tenant data MUST filter by `company_id` matching the authenticated user's active company membership.
 

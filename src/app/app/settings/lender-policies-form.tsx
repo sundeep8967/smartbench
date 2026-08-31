@@ -27,6 +27,8 @@ interface PolicyData {
     no_show_fee_hours: number;
     long_term_recall_notice_days: number;
     minimum_shift_length_hours: number;
+    // Legal.md §5: Insurance fallback policy toggle
+    allow_fallback_borrower_extra_time: boolean;
 }
 
 interface LenderPoliciesFormProps {
@@ -55,6 +57,7 @@ export function LenderPoliciesForm({ initialData, companyId }: LenderPoliciesFor
         no_show_fee_hours: initialData?.no_show_fee_hours ?? 4.0,
         long_term_recall_notice_days: (initialData as any)?.long_term_recall_notice_days ?? 3,
         minimum_shift_length_hours: (initialData as any)?.minimum_shift_length_hours ?? 8,
+        allow_fallback_borrower_extra_time: (initialData as any)?.allow_fallback_borrower_extra_time ?? false,
     });
 
     const handleChange = (field: keyof PolicyData, value: any) => {
@@ -206,6 +209,48 @@ export function LenderPoliciesForm({ initialData, companyId }: LenderPoliciesFor
                 </CardContent>
             </Card>
 
+            {/* Insurance Fallback Policy — Legal.md §5 */}
+            <Card className="shadow-sm border-card-border">
+                <CardHeader className="border-b border-card-border bg-gray-50/50 pb-3">
+                    <CardTitle className="text-base font-bold text-gray-900">Insurance Coverage Policy</CardTitle>
+                    <CardDescription>Configure how your company handles bookings with counterparties that use per-booking (Fallback Mode) insurance certificates instead of blanket coverage.</CardDescription>
+                </CardHeader>
+                <CardContent className="p-5">
+                    <div className="flex items-start justify-between gap-4">
+                        <div className="space-y-1 flex-1">
+                            <Label className="text-sm font-semibold text-gray-900">Allow Borrowing Companies that do not have blanket insurance coverage additional time to get their insurance documents after checkout, but before the start of the Booking.</Label>
+                            <p className="text-xs text-text-secondary mt-1">
+                                <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">✓ Recommended:</span>{" "}
+                                Allowing extra time increases your pool of eligible Borrowers. Bookings will still require the certificate before the worker can clock in.
+                            </p>
+                            {formData.allow_fallback_borrower_extra_time === false && (
+                                <p className="text-xs text-amber-700 mt-1">
+                                    ⚠ When set to No, your company will only work with Borrowers who have blanket insurance coverage, which may reduce your available search results.
+                                </p>
+                            )}
+                        </div>
+                        <div className="flex items-center gap-3 shrink-0">
+                            <span className={`text-xs font-semibold ${formData.allow_fallback_borrower_extra_time ? 'text-emerald-700' : 'text-gray-500'}`}>
+                                {formData.allow_fallback_borrower_extra_time ? 'Yes' : 'No'}
+                            </span>
+                            <button
+                                type="button"
+                                role="switch"
+                                aria-checked={formData.allow_fallback_borrower_extra_time}
+                                onClick={() => handleChange('allow_fallback_borrower_extra_time', !formData.allow_fallback_borrower_extra_time)}
+                                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-primary/50 cursor-pointer ${
+                                    formData.allow_fallback_borrower_extra_time ? 'bg-emerald-500' : 'bg-gray-300'
+                                }`}
+                            >
+                                <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                                    formData.allow_fallback_borrower_extra_time ? 'translate-x-6' : 'translate-x-1'
+                                }`} />
+                            </button>
+                        </div>
+                    </div>
+                </CardContent>
+            </Card>
+
             {/* Labor Law Self-Attestation */}
             <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 space-y-3">
                 <p className="text-sm font-semibold text-amber-800 flex items-center gap-2">
@@ -235,3 +280,5 @@ export function LenderPoliciesForm({ initialData, companyId }: LenderPoliciesFor
         </form>
     );
 }
+
+

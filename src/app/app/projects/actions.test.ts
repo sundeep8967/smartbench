@@ -49,6 +49,7 @@ describe('Projects Server Actions', () => {
         const selectMock = vi.fn().mockReturnValue({
             eq: eqMock,
             single: singleMock,
+            maybeSingle: singleMock,
         });
 
         const insertMock = vi.fn().mockReturnValue({

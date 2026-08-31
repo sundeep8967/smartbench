@@ -46,6 +46,8 @@ import {
     updateCompanyProfileAction,
     updateTeamMemberRoleAction,
     removeTeamMemberAction,
+    designateCompanyRepresentativeAction,
+    fetchCompanySettingsDataAction,
 } from "./actions";
 
 export default function SettingsPage() {
@@ -79,6 +81,7 @@ export default function SettingsPage() {
     const [currentUserId, setCurrentUserId] = useState<string | null>(null);
     const [loadingPage, setLoadingPage] = useState(true);
     const [updatingMemberId, setUpdatingMemberId] = useState<string | null>(null);
+    const [companyRepDelegationId, setCompanyRepDelegationId] = useState<string | null>(null);
 
     // Invite Modal State
     const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
@@ -105,39 +108,16 @@ export default function SettingsPage() {
     };
 
     const fetchAll = async () => {
-        const supabase = createClient();
-        const { data: { user } } = await supabase.auth.getUser();
-        if (!user) { setLoadingPage(false); return; }
-        setCurrentUserId(user.id);
+        try {
+            const data = await fetchCompanySettingsDataAction();
+            if (data.currentUserId) setCurrentUserId(data.currentUserId);
+            if (data.company) {
+                setCompany(data.company);
+                setStripeAccountId(data.company.stripe_account_id);
+                setCompanyRepDelegationId((data.company as any)?.company_rep_delegation_id || null);
+                setTeamMembers(data.members || []);
 
-        const memberRes = await supabase
-            .from("company_members")
-            .select("companies(*)")
-            .eq("user_id", user.id)
-            .eq("status", "Active")
-            .maybeSingle();
-
-        if (memberRes.data?.companies) {
-            const companiesData = Array.isArray(memberRes.data.companies) ? memberRes.data.companies[0] : memberRes.data.companies;
-            if (companiesData) {
-                setCompany(companiesData);
-                setStripeAccountId(companiesData.stripe_account_id);
-
-                const { data: members } = await supabase
-                    .from("company_members")
-                    .select("id, user_id, roles, status, users(full_name, email, mobile_number)")
-                    .eq("company_id", companiesData.id)
-                    .neq("status", "Inactive")
-                    .order("created_at", { ascending: true });
-                
-                // Filter out any orphaned rows where users record is missing
-                const validMembers = ((members as any[]) || []).filter(m => {
-                    const u = Array.isArray(m.users) ? m.users[0] : m.users;
-                    return Boolean(u?.email || u?.full_name);
-                });
-                setTeamMembers(validMembers);
-
-                if (companiesData.stripe_account_id) {
+                if (data.company.stripe_account_id) {
                     try {
                         const statusRes = await fetch("/api/stripe/status");
                         if (statusRes.ok) {
@@ -151,9 +131,12 @@ export default function SettingsPage() {
                     } catch { /* ignore */ }
                 }
             }
+        } catch (err) {
+            console.error("Error in fetchAll:", err);
+        } finally {
+            setIsLoadingStripe(false);
+            setLoadingPage(false);
         }
-        setIsLoadingStripe(false);
-        setLoadingPage(false);
     };
 
     useEffect(() => {
@@ -170,8 +153,11 @@ export default function SettingsPage() {
     }, []);
 
     useEffect(() => {
-        if (tabParam && tabParam !== activeTab) {
-            setActiveTab(tabParam);
+        if (tabParam) {
+            const normalized = getInitialTab(tabParam);
+            if (normalized !== activeTab) {
+                setActiveTab(normalized);
+            }
         }
     }, [tabParam]);
 
@@ -231,6 +217,21 @@ export default function SettingsPage() {
             toast({ title: "Member Deactivated", description: "Team member access has been removed.", variant: "success" });
         } catch (err: any) {
             toast({ title: "Failed to Remove", description: err.message, variant: "destructive" });
+        }
+    };
+
+    const handleDesignateRep = async (memberId: string, typedName?: string, isWorker?: boolean) => {
+        if (!company?.id) return;
+        try {
+            await designateCompanyRepresentativeAction({
+                memberId,
+                typedName: typedName || "representative",
+                designeeIsAlsoWorker: isWorker ?? false,
+            });
+            setCompanyRepDelegationId(memberId);
+            toast({ title: "Company Representative Updated ✓", description: `Delegation of Authority recorded for ${typedName || "representative"}.`, variant: "success" });
+        } catch (err: any) {
+            toast({ title: "Designation Failed", description: err.message, variant: "destructive" });
         }
     };
 
@@ -356,9 +357,11 @@ export default function SettingsPage() {
                 <TeamMembersTab
                     teamMembers={teamMembers}
                     currentUserId={currentUserId}
+                    currentRepDelegationId={companyRepDelegationId}
                     updatingMemberId={updatingMemberId}
                     onRoleChange={handleRoleChange}
                     onRemoveMember={handleRemoveMember}
+                    onDesignateRep={handleDesignateRep}
                 />
             )}
 

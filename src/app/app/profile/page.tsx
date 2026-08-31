@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Loader2, UserCircle, Briefcase, Award, Navigation, Bell, X } from "lucide-react";
+import { Loader2, UserCircle, Briefcase, Award, Navigation, Bell, X, Crown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GeneralProfileTab } from "@/components/profile/general-profile-tab";
 import { JobProfileTab } from "@/components/profile/job-profile-tab";
@@ -12,6 +12,7 @@ import WorkerAvailabilityCalendar from "@/app/app/settings/worker-availability-c
 import { createClient } from "@/lib/supabase/client";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useToast } from "@/components/ui/use-toast";
+import { checkWorkerDelegateStatusAction, acknowledgeWorkerDelegateAction } from "@/app/app/settings/actions";
 
 export default function ProfilePage() {
     const searchParams = useSearchParams();
@@ -29,6 +30,9 @@ export default function ProfilePage() {
         return localStorage.getItem("approval_banner_dismissed") === "true";
     });
     const [rejectionNote, setRejectionNote] = useState<string | null>(null);
+    const [isDelegate, setIsDelegate] = useState(false);
+    const [hasAcknowledgedDelegate, setHasAcknowledgedDelegate] = useState(false);
+    const [acknowledgingDelegate, setAcknowledgingDelegate] = useState(false);
 
     const tabs = [
         { name: "General", icon: UserCircle },
@@ -57,15 +61,21 @@ export default function ProfilePage() {
             (supabase.from("users") as any).select("id, email, full_name, mobile_number, avatar_url, user_state").eq("id", user.id).maybeSingle(),
             supabase.from("worker_profiles").select("*").eq("user_id", user.id).maybeSingle(),
             supabase.from("user_preferences").select("*").eq("user_id", user.id).maybeSingle(),
-            supabase.from("company_members").select("roles, status, company_id").eq("user_id", user.id).eq("status", "Active").maybeSingle(),
+            supabase.from("company_members").select("roles, status, company_id").eq("user_id", user.id).eq("status", "Active"),
             supabase.from("worker_roles").select("id, trade_id, role_id, years_of_experience, role_type").eq("worker_id", user.id),
             (supabase.from("notifications") as any).select("message, created_at").eq("user_id", user.id).eq("title", "Profile Needs Revision").order("created_at", { ascending: false }).limit(1).maybeSingle(),
         ]);
 
         const currentAvatar = profileRes.data?.photo_url || (userRes.data as any)?.avatar_url || user.user_metadata?.avatar_url || user.user_metadata?.picture || "";
 
-        const memberRoles: string[] = Array.isArray(memberRes.data?.roles)
-            ? (memberRes.data.roles as any[]).map((r: any) => String(r).toLowerCase())
+        const membersList = (memberRes.data as any[]) || [];
+        const primaryMember = membersList.find((m: any) => {
+            const r = ((m.roles || []) as string[]).map((x: string) => String(x).toLowerCase());
+            return r.includes('superadmin') || r.includes('admin') || r.includes('manager');
+        }) || membersList[0];
+
+        const memberRoles: string[] = Array.isArray(primaryMember?.roles)
+            ? (primaryMember.roles as any[]).map((r: any) => String(r).toLowerCase())
             : [];
 
         const mergedUser = {
@@ -75,7 +85,7 @@ export default function ProfilePage() {
             phone: (userRes.data as any)?.phone || (userRes.data as any)?.mobile_number || user.user_metadata?.phone || "",
             avatar_url: currentAvatar,
             roles: memberRoles,
-            hasCompany: Boolean(memberRes.data?.company_id),
+            hasCompany: Boolean(primaryMember?.company_id),
             user_state: (userRes.data as any)?.user_state || "Pending_Profile",
             isManagerOrAdmin: memberRoles.some((r: string) => ['superadmin', 'admin', 'manager', 'supervisor'].includes(r)),
             hasPrimaryRole: (rolesRes.data || []).some((r: any) => r.role_type === "primary" && r.trade_id && r.role_id),
@@ -85,6 +95,16 @@ export default function ProfilePage() {
         if (profileRes.data) setWorkerProfile(profileRes.data);
         if (prefsRes.data) setUserPrefs(prefsRes.data);
         if (rejectionRes.data?.message) setRejectionNote(rejectionRes.data.message);
+
+        // Check if user is a designated representative and needs to acknowledge
+        try {
+            const delegateStatus = await checkWorkerDelegateStatusAction();
+            setIsDelegate(delegateStatus.isDelegate);
+            setHasAcknowledgedDelegate(delegateStatus.hasAcknowledged);
+        } catch (err) {
+            console.error("Failed to check delegate status:", err);
+        }
+
         setLoadingPage(false);
 
         // Broadcast user_state and role info to the global header
@@ -96,6 +116,27 @@ export default function ProfilePage() {
                     isWorkerOnly: !mergedUser.isManagerOrAdmin && mergedUser.roles.length > 0
                 }
             }));
+        }
+    };
+
+    const handleAcknowledgeDelegate = async () => {
+        setAcknowledgingDelegate(true);
+        try {
+            await acknowledgeWorkerDelegateAction();
+            setHasAcknowledgedDelegate(true);
+            toast({
+                title: "Acknowledgment Recorded ✓",
+                description: "Your Company Representative authorization acknowledgment has been recorded.",
+                variant: "success"
+            });
+        } catch (err: any) {
+            toast({
+                title: "Failed to Save Acknowledgment",
+                description: err.message,
+                variant: "destructive"
+            });
+        } finally {
+            setAcknowledgingDelegate(false);
         }
     };
 
@@ -204,6 +245,36 @@ export default function ProfilePage() {
 
     return (
         <div className="w-full space-y-6 pt-2 max-w-4xl mx-auto pb-16">
+            {/* Worker Delegate Acknowledgment Banner (Section 3.1 Item 3) */}
+            {isDelegate && !hasAcknowledgedDelegate && (
+                <div className="rounded-xl border border-blue-200 bg-blue-50/80 p-4.5 shadow-xs space-y-3">
+                    <div className="flex items-start gap-3">
+                        <div className="p-2 rounded-lg bg-blue-100 text-blue-700 shrink-0 mt-0.5">
+                            <Crown size={20} />
+                        </div>
+                        <div className="space-y-1 flex-1">
+                            <h3 className="text-sm font-bold text-blue-900">
+                                Designated Company Representative Notice
+                            </h3>
+                            <p className="text-xs text-blue-800 leading-relaxed italic">
+                                &ldquo;Your company has authorized you to review and confirm bookings on their behalf. Please make sure to ask for training and instruction on what to look for at each booking.&rdquo;
+                            </p>
+                        </div>
+                    </div>
+                    <div className="flex justify-end pt-1">
+                        <Button
+                            type="button"
+                            size="sm"
+                            disabled={acknowledgingDelegate}
+                            onClick={handleAcknowledgeDelegate}
+                            className="bg-blue-600 hover:bg-blue-700 text-white text-xs cursor-pointer font-semibold shadow-xs"
+                        >
+                            {acknowledgingDelegate ? "Saving..." : "I Understand & Acknowledge"}
+                        </Button>
+                    </div>
+                </div>
+            )}
+
             {/* Rejection banner — always shown when rejected, even for admin/manager dual-role users */}
             {userData?.user_state === "Profile_Rejected" && (
                 <div className="rounded-xl border p-4 bg-white shadow-xs">

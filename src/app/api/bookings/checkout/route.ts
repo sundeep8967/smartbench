@@ -4,6 +4,7 @@ import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { calculateServiceFee } from "@/lib/services/billing";
 import { sendBookingApprovalRequestEmail } from "@/lib/services/mail";
 import { classifyAndComputeSla } from "@/lib/services/sla";
+import { getStatutoryRider } from "@/lib/services/agreements";
 import Stripe from "stripe";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
@@ -15,7 +16,7 @@ export async function POST(request: NextRequest) {
     const { data: { user } } = await supabase.auth.getUser();
 
     const body = await request.json();
-    const { paymentMethodId, bookingType = 'Short-Term', projectId } = body;
+    const { paymentMethodId, bookingType = 'Short-Term', projectId, roleTitle, sector, projectType } = body;
 
     if (!paymentMethodId) {
         return NextResponse.json({ error: "paymentMethodId is required" }, { status: 400 });
@@ -43,6 +44,14 @@ export async function POST(request: NextRequest) {
         .maybeSingle();
 
     if (!member) return NextResponse.json({ error: "No active company" }, { status: 403 });
+
+    // Fetch Project State for State-Specific Secondment Addendum (MN vs WI)
+    let projectState: string | null = null;
+    if (projectId) {
+        const adminSupabase = await createAdminClient();
+        const { data: projData } = await adminSupabase.from('projects').select('state').eq('id', projectId).maybeSingle();
+        projectState = projData?.state || null;
+    }
 
 
     try {
@@ -132,7 +141,7 @@ export async function POST(request: NextRequest) {
         if (lenderCompanyIds.length > 0) {
             const { data: lenderCompanies } = await adminSupabase
                 .from('companies')
-                .select('id, timezone, business_hours_start, business_hours_end, quiet_hours_start, quiet_hours_end, manager_delegation_id, delegate_employee_insurance_verification, minimum_shift_length_hours')
+                .select('id, timezone, business_hours_start, business_hours_end, quiet_hours_start, quiet_hours_end, company_rep_delegation_id, minimum_shift_length_hours')
                 .in('id', lenderCompanyIds);
             lenderCompanies?.forEach((c: any) => lenderCompanySettingsMap.set(c.id, c));
         }
@@ -222,6 +231,10 @@ export async function POST(request: NextRequest) {
                 sla_type: slaType,
                 sla_deadline_at: slaDeadlineAt.toISOString(),
                 earliest_start_at: earliestStartAt.toISOString(), // Spec §3.2
+                // Scope of work designations (Legal.md §6 & §7)
+                ...(roleTitle ? { job_title: roleTitle } : {}),
+                ...(sector ? { sector } : {}),
+                ...(projectType ? { project_type: projectType } : {}),
                 // Shift times — copied from cart item if borrower set them during cart review
                 ...((item as any).shift_start_time ? { shift_start_time: (item as any).shift_start_time } : {}),
                 ...((item as any).shift_end_time ? { shift_end_time: (item as any).shift_end_time } : {}),
@@ -285,6 +298,28 @@ export async function POST(request: NextRequest) {
             console.error("Failed to clear cart after booking:", clearError);
         }
 
+        // --- Legal.md §1 Matrix: Row 8 (Borrower Checkout SWO Acceptance) ---
+        const ipAddress = request.headers.get("x-forwarded-for") || (request as any).ip || "unknown";
+        const userAgent = request.headers.get("user-agent") || "unknown";
+        
+        // Determine state-specific addendum prefix (Danek vs Seaman)
+        const statutory = getStatutoryRider(projectState);
+        const swoPrefix = statutory.stateCode === 'MN' ? 'SWO_MN_Danek' : statutory.stateCode === 'WI' ? 'SWO_WI_Seaman' : 'SWO';
+
+        const agreementLogs = insertedBookings.map(b => ({
+            user_id: user.id,
+            agreement_type: `${swoPrefix}_Borrower_Checkout_Booking_${b.id}`,
+            ip_address: ipAddress,
+            user_agent: userAgent,
+        }));
+        if (agreementLogs.length > 0) {
+            const { error: logError } = await adminSupabase.from('user_agreements').insert(agreementLogs);
+            if (logError) {
+                console.error("Failed to log Borrower SWO acceptance:", logError);
+            }
+        }
+        // --------------------------------------------------------------------
+
         // 8. T+0 Concurrent Notifications — Company Rep (or Manager Delegate) AND Worker
         try {
             const borrowerName = (member as any).company?.name || 'A company';
@@ -303,12 +338,13 @@ export async function POST(request: NextRequest) {
                 let recipientEmail: string | null = null;
                 let recipientName: string | null = null;
 
-                if (lenderSettings?.manager_delegation_id) {
-                    // Fetch the delegated manager
+                const delegateId = lenderSettings?.company_rep_delegation_id;
+                if (delegateId) {
+                    // Fetch the designated company representative
                     const { data: delegate } = await adminSupabase
                         .from('company_members')
                         .select('user_id, users(full_name, email)')
-                        .eq('id', lenderSettings.manager_delegation_id)
+                        .eq('id', delegateId)
                         .eq('status', 'Active')
                         .maybeSingle();
                     if (delegate) {

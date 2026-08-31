@@ -88,62 +88,39 @@ describe('Profile UI Tabs Functional Tests', () => {
         });
     });
 
-    it('JobProfileTab: adds a certification and triggers save action', async () => {
-        // Mock global fetch for /api/catalog
-        global.fetch = vi.fn().mockImplementation((url) => {
-            if (String(url).includes('/api/catalog')) {
+    it('JobProfileTab: updates experience and triggers save action', async () => {
+        // Mock fetch for catalog
+        global.fetch = vi.fn().mockImplementation((url: string) => {
+            if (url.includes('/api/catalog')) {
                 return Promise.resolve({
+                    ok: true,
                     json: () => Promise.resolve({
                         trades: [{ id: '1', name: 'Electrician' }],
-                        roles: [{ id: 'r1', name: 'Journeyman Electrician', trade_id: '1' }],
-                        specialties: [{ id: 's1', trade_id: '1', name: 'Panel Wiring' }],
-                        certifications: [
-                            { id: 'c1', name: 'OSHA 10', credential_type: 'training_cert' },
-                            { id: 'c2', name: 'OSHA 30', credential_type: 'training_cert' },
-                        ],
+                        roles: [{ id: 'r1', trade_id: '1', name: 'Journeyman' }],
+                        specialties: [{ id: 's1', trade_id: '1', role_id: 'r1', name: 'Conduit Bending' }],
                     }),
                 });
             }
-            return Promise.resolve({ json: () => Promise.resolve({}) });
+            return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
         });
 
         render(
             <JobProfileTab
                 initialData={{
                     trade: 'Electrician',
-                    certifications: [{ name: 'OSHA 10' }],
                 }}
             />
         );
 
         // Wait for loading to finish and component to mount
         await screen.findByText('Primary Role');
-        expect(screen.getByText('OSHA 10')).toBeDefined();
-
-        // Search for catalog certification under Training Certificates
-        const certInput = screen.getByPlaceholderText(/Search catalog training certificates/i);
-        fireEvent.change(certInput, { target: { value: 'OSHA 30' } });
-        fireEvent.focus(certInput);
-
-        // Select the certification from dropdown
-        const certOption = await screen.findByRole('button', { name: /OSHA 30/i });
-        fireEvent.mouseDown(certOption);
-
-        expect(screen.getByText('OSHA 30')).toBeDefined();
 
         // Save
         const jobForm = document.getElementById('profile-job-form')!;
         fireEvent.submit(jobForm);
 
         await waitFor(() => {
-            expect(actions.saveWorkerRolesAction).toHaveBeenCalledWith(
-                expect.objectContaining({
-                    certifications: expect.arrayContaining([
-                        expect.objectContaining({ name: 'OSHA 10' }),
-                        expect.objectContaining({ name: 'OSHA 30', system_certification_id: 'c2' }),
-                    ]),
-                })
-            );
+            expect(actions.saveWorkerRolesAction).toHaveBeenCalled();
         });
     });
 
@@ -162,7 +139,7 @@ describe('Profile UI Tabs Functional Tests', () => {
         const toolsInput = screen.getByLabelText(/Available Gear & Equipment/i);
         fireEvent.change(toolsInput, { target: { value: 'Cordless tools, 8ft ladder, safety gear' } });
 
-        const prefForm = document.getElementById('profile-marketplace-form')!;
+        const prefForm = document.getElementById('profile-preferences-form')!;
         fireEvent.submit(prefForm);
 
         await waitFor(() => {

@@ -30,6 +30,7 @@ import { EmailProviderManager } from "@/components/admin/email-provider-manager"
 import { SmsProviderManager } from "@/components/admin/sms-provider-manager";
 import { BetaAccessManager } from "@/components/admin/beta-access-manager";
 import { CredentialVerification } from "@/components/admin/credential-verification";
+import { AgreementsManagement } from "@/components/admin/agreements-management";
 import { Layers } from "lucide-react";
 
 function StatCard({
@@ -118,6 +119,7 @@ export default function SuperAdminPage() {
                     <TabsTrigger value="beta">🔒 Beta Access</TabsTrigger>
                     <TabsTrigger value="email">📧 Email</TabsTrigger>
                     <TabsTrigger value="sms">📱 SMS</TabsTrigger>
+                    <TabsTrigger value="agreements">📄 Agreements</TabsTrigger>
                 </TabsList>
 
                 <TabsContent value="overview" forceMount className="space-y-8 data-[state=inactive]:hidden">
@@ -413,6 +415,11 @@ export default function SuperAdminPage() {
 
                 <TabsContent value="sms" forceMount className="data-[state=inactive]:hidden">
                     <SmsProviderManager />
+                </TabsContent>
+
+                {/* Legal.md §1D — Super Admin Agreements Editor */}
+                <TabsContent value="agreements" forceMount className="data-[state=inactive]:hidden">
+                    <AgreementsManagement />
                 </TabsContent>
             </Tabs>
         </div>

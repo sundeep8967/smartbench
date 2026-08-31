@@ -260,7 +260,23 @@ export default function Step1Info() {
                         className="mt-0.5 data-[state=checked]:bg-primary data-[state=checked]:border-primary"
                     />
                     <label htmlFor="terms" className="text-sm font-medium leading-tight text-text-secondary cursor-pointer">
-                        I have read and agree to the <Link href="/terms" onClick={(e) => e.stopPropagation()} className="text-primary hover:text-primary hover:underline" target="_blank">Terms of Service</Link> and <Link href="/privacy" onClick={(e) => e.stopPropagation()} className="text-primary hover:text-primary hover:underline" target="_blank">Privacy Policy</Link>.
+                        I agree to the{" "}
+                        <Link href="/terms#ctou" onClick={(e) => e.stopPropagation()} className="text-primary hover:underline font-semibold" target="_blank">
+                            Company Terms of Use (Master Secondment Agreement)
+                        </Link>
+                        ,{" "}
+                        <Link href="/privacy" onClick={(e) => e.stopPropagation()} className="text-primary hover:underline font-semibold" target="_blank">
+                            Privacy Policy
+                        </Link>
+                        ,{" "}
+                        <Link href="/terms#dpa" onClick={(e) => e.stopPropagation()} className="text-primary hover:underline font-semibold" target="_blank">
+                            Data Processing Agreement
+                        </Link>
+                        , and{" "}
+                        <Link href="/terms#coc" onClick={(e) => e.stopPropagation()} className="text-primary hover:underline font-semibold" target="_blank">
+                            Code of Conduct &amp; AUP
+                        </Link>
+                        .
                     </label>
                 </div>
             </div>

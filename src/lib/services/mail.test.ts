@@ -37,8 +37,8 @@ describe('mail service', () => {
             });
 
             // Assert
-            expect(consoleWarnSpy).toHaveBeenCalledWith('SendGrid not configured. Mocking email send.');
-            expect(consoleLogSpy).toHaveBeenCalledWith('[Mock Email] To: test@example.com, Link: http://example.com/invite');
+            expect(consoleWarnSpy).toHaveBeenCalledWith('[Mail] SendGrid API key not configured. Mocking email.');
+            expect(consoleLogSpy).toHaveBeenCalledWith('[Mock Email via SendGrid] To: test@example.com | Subject: John Doe invited you to join Test Company on SmartBench');
             expect(sgMail.send).not.toHaveBeenCalled();
 
             // Cleanup

@@ -1,0 +1,220 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { POST } from './route';
+import { NextRequest } from 'next/server';
+import { createClient, createAdminClient } from '@/lib/supabase/server';
+import Stripe from 'stripe';
+
+vi.mock('@/lib/supabase/server', () => ({
+    createClient: vi.fn(),
+    createAdminClient: vi.fn(),
+}));
+
+vi.mock('stripe', () => {
+    return {
+        default: class {
+            paymentIntents = {
+                create: vi.fn().mockResolvedValue({ id: 'pi_test_123' }),
+            };
+        },
+    };
+});
+
+vi.mock('@/lib/services/mail', () => ({
+    sendBookingApprovalRequestEmail: vi.fn().mockResolvedValue(undefined),
+}));
+
+describe('/api/bookings/checkout', () => {
+    let mockClient: any;
+    let mockAdmin: any;
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+
+        mockClient = {
+            auth: {
+                getUser: vi.fn().mockResolvedValue({ data: { user: { id: 'borrower_user_1' } }, error: null }),
+            },
+            from: vi.fn((table: string) => {
+                if (table === 'company_members') {
+                    return {
+                        select: vi.fn().mockReturnValue({
+                            eq: vi.fn().mockReturnValue({
+                                eq: vi.fn().mockReturnValue({
+                                    maybeSingle: vi.fn().mockResolvedValue({
+                                        data: {
+                                            company_id: 'comp_borrower_1',
+                                            company: { name: 'Acme Builders', ot_rate_type: '1.5x' },
+                                        },
+                                        error: null,
+                                    }),
+                                }),
+                            }),
+                        }),
+                    };
+                }
+                if (table === 'cart_items') {
+                    return {
+                        select: vi.fn().mockReturnValue({
+                            eq: vi.fn().mockResolvedValue({
+                                data: [{
+                                    id: 'cart_item_1',
+                                    worker_id: 'worker_1',
+                                    hourly_rate: 50,
+                                    start_date: '2026-09-01',
+                                    end_date: '2026-09-05',
+                                }],
+                                error: null,
+                            }),
+                        }),
+                        delete: vi.fn().mockReturnValue({
+                            eq: vi.fn().mockResolvedValue({ error: null }),
+                        }),
+                    };
+                }
+                if (table === 'companies') {
+                    return {
+                        select: vi.fn().mockReturnValue({
+                            eq: vi.fn().mockReturnValue({
+                                single: vi.fn().mockResolvedValue({
+                                    data: { stripe_customer_id: 'cus_test_borrower' },
+                                    error: null,
+                                }),
+                            }),
+                        }),
+                    };
+                }
+                return mockClient;
+            }),
+        };
+
+        mockAdmin = {
+            from: vi.fn((table: string) => {
+                if (table === 'worker_availability') {
+                    return {
+                        select: vi.fn().mockReturnValue({
+                            in: vi.fn().mockReturnValue({
+                                eq: vi.fn().mockResolvedValue({
+                                    data: [{ worker_id: 'worker_1', company_id: 'comp_lender_1' }],
+                                    error: null,
+                                }),
+                            }),
+                        }),
+                    };
+                }
+                if (table === 'insurance_policies') {
+                    return {
+                        select: vi.fn().mockReturnValue({
+                            in: vi.fn().mockReturnValue({
+                                eq: vi.fn().mockResolvedValue({
+                                    data: [
+                                        { company_id: 'comp_lender_1', insurance_type: 'General_Liability', expiration_date: '2029-12-31' },
+                                        { company_id: 'comp_lender_1', insurance_type: 'Workers_Compensation', is_self_certified_by_lender: true, expiration_date: '2029-12-31' },
+                                        { company_id: 'comp_borrower_1', insurance_type: 'General_Liability', expiration_date: '2029-12-31' },
+                                        { company_id: 'comp_borrower_1', insurance_type: 'Workers_Compensation', is_self_certified_by_lender: true, expiration_date: '2029-12-31' },
+                                    ],
+                                    error: null,
+                                }),
+                            }),
+                        }),
+                    };
+                }
+                if (table === 'companies') {
+                    return {
+                        select: vi.fn().mockReturnValue({
+                            in: vi.fn().mockResolvedValue({
+                                data: [{
+                                    id: 'comp_lender_1',
+                                    timezone: 'America/Chicago',
+                                    business_hours_start: '05:00',
+                                    business_hours_end: '16:00',
+                                    quiet_hours_start: '20:00',
+                                    quiet_hours_end: '05:00',
+                                    company_rep_delegation_id: null,
+                                    minimum_shift_length_hours: 8,
+                                }],
+                                error: null,
+                            }),
+                        }),
+                    };
+                }
+                if (table === 'worker_profiles') {
+                    return {
+                        select: vi.fn().mockReturnValue({
+                            in: vi.fn().mockResolvedValue({
+                                data: [{ user_id: 'worker_1', same_day_notice_hours: 1.5 }],
+                                error: null,
+                            }),
+                        }),
+                    };
+                }
+                if (table === 'bookings') {
+                    return {
+                        insert: vi.fn().mockReturnValue({
+                            select: vi.fn().mockResolvedValue({
+                                data: [{
+                                    id: 'booking_new_1',
+                                    lender_company_id: 'comp_lender_1',
+                                    worker_id: 'worker_1',
+                                    sla_type: 'STANDARD_PLANNED',
+                                    sla_deadline_at: '2026-09-01T10:00:00Z',
+                                    start_date: '2026-09-01',
+                                }],
+                                error: null,
+                            }),
+                        }),
+                    };
+                }
+                if (table === 'user_agreements' || table === 'notifications') {
+                    return {
+                        insert: vi.fn().mockResolvedValue({ data: {}, error: null }),
+                    };
+                }
+                if (table === 'company_members') {
+                    return {
+                        select: vi.fn().mockReturnValue({
+                            eq: vi.fn().mockReturnValue({
+                                eq: vi.fn().mockResolvedValue({
+                                    data: [{ user_id: 'admin_lender_1', users: { email: 'admin@lender.com', full_name: 'Lender Admin' } }],
+                                    error: null,
+                                }),
+                            }),
+                        }),
+                    };
+                }
+                return mockAdmin;
+            }),
+        };
+
+        (createClient as any).mockResolvedValue(mockClient);
+        (createAdminClient as any).mockResolvedValue(mockAdmin);
+    });
+
+    it('returns 400 if paymentMethodId is missing', async () => {
+        const req = new NextRequest('http://localhost/api/bookings/checkout', {
+            method: 'POST',
+            body: JSON.stringify({}),
+        });
+        const res = await POST(req);
+        expect(res.status).toBe(400);
+    });
+
+    it('processes checkout and puts funds in escrow successfully', async () => {
+        const req = new NextRequest('http://localhost/api/bookings/checkout', {
+            method: 'POST',
+            body: JSON.stringify({
+                paymentMethodId: 'pm_card_visa',
+                bookingType: 'Short-Term',
+                sector: 'Commercial',
+                projectType: 'New Construction',
+                roleTitle: 'Journeyman Electrician',
+            }),
+        });
+
+        const res = await POST(req);
+        const json = await res.json();
+
+        expect(res.status).toBe(200);
+        expect(json.success).toBe(true);
+        expect(json.count).toBe(1);
+    });
+});

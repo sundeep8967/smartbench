@@ -175,6 +175,14 @@ function CheckoutContent() {
     const [bookingType, setBookingType] = useState('Short-Term');
     const [agreedToTerms, setAgreedToTerms] = useState(false);
 
+    // Scope of Work State (Legal.md §6 & §7)
+    const [selectedRole, setSelectedRole] = useState<string>('');
+    const [selectedSector, setSelectedSector] = useState<string>('');
+    const [selectedProjectType, setSelectedProjectType] = useState<string>('');
+    const [availableRoles, setAvailableRoles] = useState<string[]>([]);
+    const [availableSectors, setAvailableSectors] = useState<string[]>([]);
+    const [availableProjectTypes, setAvailableProjectTypes] = useState<string[]>([]);
+
     // Insurance review state
     const [lenderInsurance, setLenderInsurance] = useState<any[]>([]);
     const [insuranceLoading, setInsuranceLoading] = useState(false);
@@ -235,6 +243,45 @@ function CheckoutContent() {
                     const diffDays = Math.ceil(Math.abs(end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1;
                     setBookingType(diffDays >= 28 ? 'Long-Term' : 'Short-Term');
                 }
+
+                // Extract verified roles, sectors, and project types from worker profile (Legal.md §6)
+                const allRoles: string[] = [];
+                const allSectors: string[] = [];
+                const allProjectTypes: string[] = [];
+
+                data.forEach((item: any) => {
+                    (item.employee_roles || []).forEach((r: any) => {
+                        const roleLabel = r.role_name ? (r.trade_name ? `${r.role_name} (${r.trade_name})` : r.role_name) : (r.trade_name || 'Worker');
+                        if (!allRoles.includes(roleLabel)) allRoles.push(roleLabel);
+                        (r.specialties || []).forEach((spec: string) => {
+                            const specLabel = `${roleLabel} - ${spec}`;
+                            if (!allRoles.includes(specLabel)) allRoles.push(specLabel);
+                        });
+                        (r.sectors || []).forEach((sec: string) => {
+                            const normalized = sec.charAt(0).toUpperCase() + sec.slice(1);
+                            if (!allSectors.includes(normalized)) allSectors.push(normalized);
+                        });
+                        (r.project_types || []).forEach((pt: string) => {
+                            const formatted = pt.split('_').map((w: string) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+                            if (!allProjectTypes.includes(formatted)) allProjectTypes.push(formatted);
+                        });
+                    });
+                    if (allRoles.length === 0 && item.employee_profile?.trade) {
+                        allRoles.push(item.employee_profile.trade);
+                    }
+                });
+
+                const finalRoles = allRoles.length > 0 ? allRoles : ['Journeyman Electrician', 'Apprentice Electrician', 'General Construction Worker'];
+                const finalSectors = allSectors.length > 0 ? allSectors : ['Commercial', 'Residential', 'Industrial'];
+                const finalProjectTypes = allProjectTypes.length > 0 ? allProjectTypes : ['New Construction', 'Remodeling (Retrofit)', 'Service & Repair'];
+
+                setAvailableRoles(finalRoles);
+                setAvailableSectors(finalSectors);
+                setAvailableProjectTypes(finalProjectTypes);
+
+                setSelectedRole(prev => prev || finalRoles[0]);
+                setSelectedSector(prev => prev || finalSectors[0]);
+                setSelectedProjectType(prev => prev || finalProjectTypes[0]);
 
                 if (data.length > 0) {
                     await fetchProjects((data[0] as any).borrower_company_id);
@@ -327,7 +374,14 @@ function CheckoutContent() {
             const res = await fetch("/api/bookings/checkout", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ paymentMethodId, bookingType, projectId: selectedProjectId })
+                body: JSON.stringify({
+                    paymentMethodId,
+                    bookingType,
+                    projectId: selectedProjectId,
+                    roleTitle: selectedRole || null,
+                    sector: selectedSector || null,
+                    projectType: selectedProjectType || null,
+                })
             });
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || "Checkout failed");
@@ -501,6 +555,107 @@ function CheckoutContent() {
                                         <span className="text-[10px] font-bold tracking-wider bg-primary text-primary-foreground px-2 py-1 rounded">Auto-Assigned</span>
                                     </div>
                                 </div>
+
+                                {/* Scope of Work Selection — Legal.md §6 & §7 */}
+                                <div className="border border-card-border rounded-lg p-4 space-y-3 bg-white">
+                                    <h4 className="text-xs font-bold text-gray-900 uppercase tracking-wider">Scope of Work Designation</h4>
+                                    <p className="text-xs text-text-tertiary">Select the project scope details to be recorded in the Secondment Work Order agreement (restricted to verified worker profile selections).</p>
+                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                        <div className="space-y-1">
+                                            <Label className="text-xs font-semibold text-gray-700">Role / Specialty</Label>
+                                            <Select value={selectedRole} onValueChange={setSelectedRole}>
+                                                <SelectTrigger className="w-full h-8 text-xs bg-white border-card-border">
+                                                    <SelectValue placeholder="Select verified role" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {availableRoles.map(r => (
+                                                        <SelectItem key={r} value={r} className="text-xs">{r}</SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-xs font-semibold text-gray-700">Sector</Label>
+                                            <Select value={selectedSector} onValueChange={setSelectedSector}>
+                                                <SelectTrigger className="w-full h-8 text-xs bg-white border-card-border">
+                                                    <SelectValue placeholder="Select sector" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {availableSectors.map(s => (
+                                                        <SelectItem key={s} value={s} className="text-xs">{s}</SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-xs font-semibold text-gray-700">Project Type</Label>
+                                            <Select value={selectedProjectType} onValueChange={setSelectedProjectType}>
+                                                <SelectTrigger className="w-full h-8 text-xs bg-white border-card-border">
+                                                    <SelectValue placeholder="Select project type" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {availableProjectTypes.map(pt => (
+                                                        <SelectItem key={pt} value={pt} className="text-xs">{pt}</SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Dynamic Business Hours & SLA Callout — Legal.md §2 */}
+                                {(() => {
+                                    const lender = (cartItems[0] as any)?.lender_company;
+                                    const tz = lender?.timezone || 'America/Chicago';
+                                    const bStart = lender?.business_hours_start?.slice(0, 5) || '05:00';
+                                    const bEnd = lender?.business_hours_end?.slice(0, 5) || '16:00';
+                                    
+                                    const now = new Date();
+                                    const formatter = new Intl.DateTimeFormat('en-US', {
+                                        timeZone: tz,
+                                        hour: 'numeric',
+                                        minute: 'numeric',
+                                        hour12: false,
+                                    });
+                                    const timeStr = formatter.format(now);
+                                    const parts = timeStr.split(':');
+                                    const currentHour = parseInt(parts[0], 10) || 0;
+                                    const currentMinute = parseInt(parts[1], 10) || 0;
+                                    const currentTimeVal = currentHour * 60 + currentMinute;
+                                    
+                                    const [startH, startM] = bStart.split(':').map((n: string) => parseInt(n, 10) || 0);
+                                    const [endH, endM] = bEnd.split(':').map((n: string) => parseInt(n, 10) || 0);
+                                    const startTimeVal = startH * 60 + startM;
+                                    const endTimeVal = endH * 60 + endM;
+                                    
+                                    const isWithinHours = currentTimeVal >= startTimeVal && currentTimeVal < endTimeVal;
+                                    const slaDurationMins = bookingType === 'SAME_DAY_EMERGENCY' ? 30 : 60;
+                                    
+                                    return (
+                                        <div className={`p-3.5 rounded-lg space-y-1.5 border ${isWithinHours ? 'bg-blue-50/70 border-blue-200' : 'bg-amber-50/70 border-amber-200'}`}>
+                                            <div className={`flex items-center gap-1.5 text-xs font-bold ${isWithinHours ? 'text-blue-900' : 'text-amber-900'}`}>
+                                                {isWithinHours ? (
+                                                    <>
+                                                        <ShieldCheck size={14} className="shrink-0 text-blue-700" />
+                                                        Lender Business Hours Active — {bStart} to {bEnd} ({tz})
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <AlertTriangle size={14} className="shrink-0 text-amber-700" />
+                                                        After-Hours Booking Notice — Lender Business Hours: {bStart} to {bEnd} ({tz})
+                                                    </>
+                                                )}
+                                            </div>
+                                            <p className={`text-xs leading-relaxed ${isWithinHours ? 'text-blue-800' : 'text-amber-800'}`}>
+                                                {isWithinHours ? (
+                                                    <>Lender is currently within operating hours ({bStart} – {bEnd} {tz}). SLA response countdown is active with an expected decision within <strong>{slaDurationMins} minutes</strong> of submission.</>
+                                                ) : (
+                                                    <>Booking requests submitted outside standard business hours pause the lender's response countdown until the next business morning opening at <strong>{bStart} ({tz})</strong>. Expected SLA approval deadline is <strong>{bStart} + {slaDurationMins}m</strong> on the next business day.</>
+                                                )}
+                                            </p>
+                                        </div>
+                                    );
+                                })()}
                             </div>
                             <div className="mt-auto pt-6 flex justify-end">
                                 <Button  onClick={proceedToInsuranceReview}>
@@ -700,7 +855,31 @@ function CheckoutContent() {
                                 </div>
                             )}
 
-                            <div className="mt-auto pt-6 space-y-4">
+                            {/* Secondment Work Order (SWO) Statutory Addendum Notice (Spec Section 1 & 8) */}
+                            {(() => {
+                                const activeProj = projects.find(p => p.id === selectedProjectId);
+                                const stateUpper = (activeProj?.state || 'MN').trim().toUpperCase();
+                                const isWI = stateUpper === 'WI' || stateUpper === 'WISCONSIN';
+                                return (
+                                    <div className="mt-6 p-4 rounded-lg bg-blue-50/70 border border-blue-200/80 space-y-2">
+                                        <div className="flex items-center justify-between">
+                                            <span className="text-xs font-bold text-blue-900 flex items-center gap-1.5">
+                                                📜 Secondment Work Order (SWO) — {isWI ? 'Wisconsin (WI)' : 'Minnesota (MN)'} Statutory Addendum
+                                            </span>
+                                            <span className="text-[10px] bg-blue-200/70 text-blue-900 font-semibold px-2 py-0.5 rounded-full">
+                                                {isWI ? 'Wis. Stat. § 102.29(7)' : 'Minn. Stat. § 176.061'}
+                                            </span>
+                                        </div>
+                                        <p className="text-[11px] text-blue-800 leading-relaxed italic">
+                                            {isWI
+                                                ? '"This Secondment Addendum is executed pursuant to Wis. Stat. § 102.29(7). The parties expressly agree that: (1) the Dispatched Worker has consented to work for the Borrowing Company; (2) the Dispatched Worker has entered upon the work of the Borrowing Company; (3) the Borrowing Company possesses the exclusive right to direct and control the details of the work; and (4) the work performed is primarily for the benefit of the Borrowing Company. Continuous placements are subject to a 3-business-day recall."'
+                                                : '"This Secondment Addendum is executed pursuant to Minn. Stat. § 176.061 and the Minnesota Loaned Servant Doctrine (Danek v. Meldrum Mfg. Co.). Borrowing Company and Lending Company agree that the Dispatched Worker is in a dual-employment status. To the fullest extent permitted by law, Lending Company and Borrowing Company mutually waive any non-contractual third-party contribution or indemnity claims arising out of employee injury (expressly waiving non-contractual claims under Lambertson v. Cincinnati Corp.). Continuous placements are subject to a 3-business-day recall."'}
+                                        </p>
+                                    </div>
+                                );
+                            })()}
+
+                            <div className="mt-auto pt-4 space-y-4">
                                 <div className="flex items-start space-x-3">
                                     <Checkbox
                                         id="terms"
@@ -710,10 +889,10 @@ function CheckoutContent() {
                                     />
                                     <div className="space-y-1 leading-none">
                                         <label htmlFor="terms" className="text-sm font-medium cursor-pointer text-gray-900">
-                                            I adhere to the Terms & Conditions
+                                            I agree to the Secondment Work Order & Terms
                                         </label>
                                         <p className="text-xs text-text-secondary">
-                                            I agree to the <a href="#" className="underline text-primary hover:text-primary">Master Service Agreement</a> and <a href="#" className="underline text-primary hover:text-primary">Privacy Policy</a>
+                                            By authorizing payment, I execute the <strong>Secondment Work Order (SWO)</strong> including the state statutory rider above, and adhere to the <a href="/terms" target="_blank" className="underline text-primary hover:text-primary">Master Secondment Agreement (CToU)</a> and <a href="/privacy" target="_blank" className="underline text-primary hover:text-primary">Privacy Policy</a>.
                                         </p>
                                     </div>
                                 </div>
