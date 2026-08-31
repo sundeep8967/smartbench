@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Loader2, UserCircle, Briefcase, Award, Navigation, Bell, X } from "lucide-react";
+import { Loader2, UserCircle, Briefcase, Award, Navigation, Bell, X, Crown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GeneralProfileTab } from "@/components/profile/general-profile-tab";
 import { JobProfileTab } from "@/components/profile/job-profile-tab";
@@ -12,6 +12,7 @@ import WorkerAvailabilityCalendar from "@/app/app/settings/worker-availability-c
 import { createClient } from "@/lib/supabase/client";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useToast } from "@/components/ui/use-toast";
+import { checkWorkerDelegateStatusAction, acknowledgeWorkerDelegateAction } from "@/app/app/settings/actions";
 
 export default function ProfilePage() {
     const searchParams = useSearchParams();
@@ -29,6 +30,9 @@ export default function ProfilePage() {
         return localStorage.getItem("approval_banner_dismissed") === "true";
     });
     const [rejectionNote, setRejectionNote] = useState<string | null>(null);
+    const [isDelegate, setIsDelegate] = useState(false);
+    const [hasAcknowledgedDelegate, setHasAcknowledgedDelegate] = useState(false);
+    const [acknowledgingDelegate, setAcknowledgingDelegate] = useState(false);
 
     const tabs = [
         { name: "General", icon: UserCircle },
@@ -91,6 +95,16 @@ export default function ProfilePage() {
         if (profileRes.data) setWorkerProfile(profileRes.data);
         if (prefsRes.data) setUserPrefs(prefsRes.data);
         if (rejectionRes.data?.message) setRejectionNote(rejectionRes.data.message);
+
+        // Check if user is a designated representative and needs to acknowledge
+        try {
+            const delegateStatus = await checkWorkerDelegateStatusAction();
+            setIsDelegate(delegateStatus.isDelegate);
+            setHasAcknowledgedDelegate(delegateStatus.hasAcknowledged);
+        } catch (err) {
+            console.error("Failed to check delegate status:", err);
+        }
+
         setLoadingPage(false);
 
         // Broadcast user_state and role info to the global header
@@ -102,6 +116,27 @@ export default function ProfilePage() {
                     isWorkerOnly: !mergedUser.isManagerOrAdmin && mergedUser.roles.length > 0
                 }
             }));
+        }
+    };
+
+    const handleAcknowledgeDelegate = async () => {
+        setAcknowledgingDelegate(true);
+        try {
+            await acknowledgeWorkerDelegateAction();
+            setHasAcknowledgedDelegate(true);
+            toast({
+                title: "Acknowledgment Recorded ✓",
+                description: "Your Company Representative authorization acknowledgment has been recorded.",
+                variant: "success"
+            });
+        } catch (err: any) {
+            toast({
+                title: "Failed to Save Acknowledgment",
+                description: err.message,
+                variant: "destructive"
+            });
+        } finally {
+            setAcknowledgingDelegate(false);
         }
     };
 
@@ -210,6 +245,36 @@ export default function ProfilePage() {
 
     return (
         <div className="w-full space-y-6 pt-2 max-w-4xl mx-auto pb-16">
+            {/* Worker Delegate Acknowledgment Banner (Section 3.1 Item 3) */}
+            {isDelegate && !hasAcknowledgedDelegate && (
+                <div className="rounded-xl border border-blue-200 bg-blue-50/80 p-4.5 shadow-xs space-y-3">
+                    <div className="flex items-start gap-3">
+                        <div className="p-2 rounded-lg bg-blue-100 text-blue-700 shrink-0 mt-0.5">
+                            <Crown size={20} />
+                        </div>
+                        <div className="space-y-1 flex-1">
+                            <h3 className="text-sm font-bold text-blue-900">
+                                Designated Company Representative Notice
+                            </h3>
+                            <p className="text-xs text-blue-800 leading-relaxed italic">
+                                &ldquo;Your company has authorized you to review and confirm bookings on their behalf. Please make sure to ask for training and instruction on what to look for at each booking.&rdquo;
+                            </p>
+                        </div>
+                    </div>
+                    <div className="flex justify-end pt-1">
+                        <Button
+                            type="button"
+                            size="sm"
+                            disabled={acknowledgingDelegate}
+                            onClick={handleAcknowledgeDelegate}
+                            className="bg-blue-600 hover:bg-blue-700 text-white text-xs cursor-pointer font-semibold shadow-xs"
+                        >
+                            {acknowledgingDelegate ? "Saving..." : "I Understand & Acknowledge"}
+                        </Button>
+                    </div>
+                </div>
+            )}
+
             {/* Rejection banner — always shown when rejected, even for admin/manager dual-role users */}
             {userData?.user_state === "Profile_Rejected" && (
                 <div className="rounded-xl border p-4 bg-white shadow-xs">

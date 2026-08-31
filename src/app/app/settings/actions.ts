@@ -972,6 +972,74 @@ export async function fetchTeamMembersAction() {
     return { members: res.members };
 }
 
+export async function checkWorkerDelegateStatusAction() {
+    const supabase = await createClient();
+    const adminSupabase = await createAdminClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return { isDelegate: false, hasAcknowledged: false };
+
+    // Check if user is a member of any company
+    const { data: member } = await adminSupabase
+        .from('company_members')
+        .select('id, company_id, roles')
+        .eq('user_id', user.id)
+        .eq('status', 'Active')
+        .maybeSingle();
+
+    if (!member) return { isDelegate: false, hasAcknowledged: false };
+
+    // Check if company's representative delegation matches this member
+    const { data: company } = await (adminSupabase
+        .from('companies') as any)
+        .select('company_rep_delegation_id')
+        .eq('id', member.company_id)
+        .maybeSingle();
+
+    const isDelegate = Boolean(company?.company_rep_delegation_id && company.company_rep_delegation_id === member.id);
+    if (!isDelegate) return { isDelegate: false, hasAcknowledged: false };
+
+    // Check if user has already acknowledged
+    const { data: agreement } = await adminSupabase
+        .from('user_agreements')
+        .select('id')
+        .eq('user_id', user.id)
+        .eq('agreement_type', 'CToU_Worker_Representative_Notice')
+        .maybeSingle();
+
+    return {
+        isDelegate: true,
+        hasAcknowledged: Boolean(agreement),
+    };
+}
+
+export async function acknowledgeWorkerDelegateAction() {
+    const supabase = await createClient();
+    const adminSupabase = await createAdminClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) throw new Error("Unauthorized");
+
+    try {
+        const { headers } = await import("next/headers");
+        const headersList = await headers();
+        const ipAddress = headersList.get("x-forwarded-for") || "unknown";
+        const userAgent = headersList.get("user-agent") || "unknown";
+
+        await adminSupabase.from('user_agreements').insert({
+            user_id: user.id,
+            agreement_type: 'CToU_Worker_Representative_Notice',
+            ip_address: ipAddress,
+            user_agent: userAgent,
+        });
+    } catch (err) {
+        console.error("Failed to log worker delegate acknowledgment:", err);
+    }
+
+    revalidatePath("/app/profile");
+    revalidatePath("/app/bookings");
+    return { success: true };
+}
+
+
 
 
 
