@@ -174,7 +174,29 @@ export async function POST(request: NextRequest) {
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const body = await request.json();
-    const { employee_id, hourly_rate, start_date, end_date, shift_start_time, shift_end_time } = body;
+    const { employee_id, hourly_rate, start_date, end_date } = body;
+    let shift_start_time = body.shift_start_time || body.start_time || null;
+    let shift_end_time = body.shift_end_time || body.end_time || null;
+
+    if (shift_start_time && typeof shift_start_time === "string" && shift_start_time.includes(" ")) {
+        const match = shift_start_time.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+        if (match) {
+            let hours = parseInt(match[1], 10);
+            const minutes = match[2];
+            const ampm = match[3].toUpperCase();
+            if (ampm === "PM" && hours < 12) hours += 12;
+            if (ampm === "AM" && hours === 12) hours = 0;
+            shift_start_time = `${String(hours).padStart(2, "0")}:${minutes}`;
+        }
+    }
+
+    if (shift_start_time && !shift_end_time && body.shift_hours) {
+        const [sh, sm] = shift_start_time.split(":").map(Number);
+        const totalMin = (sh || 0) * 60 + (sm || 0) + Number(body.shift_hours) * 60;
+        const endH = Math.floor(totalMin / 60) % 24;
+        const endM = totalMin % 60;
+        shift_end_time = `${String(endH).padStart(2, "0")}:${String(endM).padStart(2, "0")}`;
+    }
 
     // Get Company
     const member = await getTenantContext(supabase, user.id);
