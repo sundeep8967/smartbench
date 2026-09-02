@@ -9,7 +9,6 @@ interface CreateCompanyParams {
     city?: string | null
     state?: string | null
     zipCode?: string | null
-    ein?: string | null
     contactPhone?: string | null
     type?: string | null
     lat?: number | null
@@ -42,7 +41,7 @@ export async function onboardCompany(
     // (User is not yet a member, so returning clause would fail)
     const supabaseAdmin = await createAdminClient()
 
-    const { companyName, address, city, state, zipCode, ein, contactPhone, type, lat, lng, ipAddress, userAgent } = params
+    const { companyName, address, city, state, zipCode, contactPhone, type, lat, lng, ipAddress, userAgent } = params
 
     // 1. Check for existing membership (retry/resume flow)
     const { data: existingMember } = await supabase
@@ -77,7 +76,6 @@ export async function onboardCompany(
                 city: city ?? null,
                 state: state ?? null,
                 zip_code: zipCode ?? null,
-                ein: ein ?? null,
                 contact_phone: contactPhone ?? null,
                 lat: lat ?? null,
                 lng: lng ?? null,
@@ -107,7 +105,6 @@ export async function onboardCompany(
                 city: city ?? null,
                 state: state ?? null,
                 zip_code: zipCode ?? null,
-                ein: ein ?? null,
                 contact_phone: contactPhone ?? null,
                 kyb_status: 'pending',
                 type: type ?? null,

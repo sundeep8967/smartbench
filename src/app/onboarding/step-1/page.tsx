@@ -18,7 +18,6 @@ export default function Step1Info() {
         city: "",
         state: "",
         zipCode: "",
-        ein: "",
         contactPhone: "",
         lat: undefined as number | undefined,
         lng: undefined as number | undefined,
@@ -28,11 +27,6 @@ export default function Step1Info() {
         let value = e.target.value;
         if (e.target.name === 'zipCode') {
             value = value.replace(/\D/g, '').slice(0, 5); // Digits only, max 5
-        } else if (e.target.name === 'ein') {
-            value = value.replace(/\D/g, '').slice(0, 9);
-            if (value.length > 2) {
-                value = `${value.slice(0, 2)}-${value.slice(2)}`;
-            }
         } else if (e.target.name === 'contactPhone') {
             value = value.replace(/\D/g, '').slice(0, 10);
             if (value.length > 6) {

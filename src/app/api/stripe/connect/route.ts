@@ -32,7 +32,6 @@ export async function POST(req: Request) {
 
                 const result = await onboardCompany(user.id, {
                     companyName: body.businessName || 'Unnamed Company',
-                    ein: body.ein || null,
                     address: body.address || null,
                     type: body.type || null,
                     ipAddress,
