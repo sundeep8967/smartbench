@@ -183,7 +183,6 @@ export default function SettingsPage() {
             const formData = new FormData(e.currentTarget);
             await updateCompanyProfileAction(company.id, {
                 name: formData.get("name") as string,
-                ein: formData.get("ein") as string,
                 website: formData.get("website") as string,
                 contact_phone: formData.get("contact_phone") as string,
             });

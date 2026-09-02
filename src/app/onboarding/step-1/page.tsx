@@ -215,20 +215,16 @@ export default function Step1Info() {
                 </div>
             </div>
 
-            <div>
-                <Label htmlFor="ein">EIN (Tax ID)</Label>
-                <Input
-                    id="ein"
-                    name="ein"
-                    required
-                    value={formData.ein}
-                    onChange={handleChange}
-                    className="mt-1"
-                    placeholder="12-3456789"
-                    maxLength={10}
-                    pattern="\d{2}-\d{7}"
-                    title="Expected format: 12-3456789"
-                />
+            <div className="rounded-lg border border-blue-100 bg-blue-50/60 p-3.5 flex items-start gap-3">
+                <div className="h-6 w-6 rounded-full bg-blue-100 flex items-center justify-center shrink-0 mt-0.5">
+                    <span className="text-xs font-bold text-blue-700">✓</span>
+                </div>
+                <div>
+                    <p className="text-xs font-bold text-blue-900">Tax ID &amp; Legal Verification</p>
+                    <p className="text-[11px] text-blue-700 mt-0.5 leading-relaxed">
+                        Tax reporting (1099-K) and KYB entity verification are handled securely through Stripe Connect during banking activation. No sensitive EIN numbers are stored on SmartBench.
+                    </p>
+                </div>
             </div>
 
             <div>
