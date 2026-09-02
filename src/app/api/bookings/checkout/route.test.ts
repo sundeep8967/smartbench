@@ -109,8 +109,10 @@ describe('/api/bookings/checkout', () => {
                                     data: [
                                         { company_id: 'comp_lender_1', insurance_type: 'General_Liability', expiration_date: '2029-12-31' },
                                         { company_id: 'comp_lender_1', insurance_type: 'Workers_Compensation', is_self_certified_by_lender: true, expiration_date: '2029-12-31' },
+                                        { company_id: 'comp_lender_1', insurance_type: 'Automobile_Liability', expiration_date: '2029-12-31' },
                                         { company_id: 'comp_borrower_1', insurance_type: 'General_Liability', expiration_date: '2029-12-31' },
                                         { company_id: 'comp_borrower_1', insurance_type: 'Workers_Compensation', is_self_certified_by_lender: true, expiration_date: '2029-12-31' },
+                                        { company_id: 'comp_borrower_1', insurance_type: 'Automobile_Liability', expiration_date: '2029-12-31' },
                                     ],
                                     error: null,
                                 }),
