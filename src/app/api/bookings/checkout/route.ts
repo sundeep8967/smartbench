@@ -27,11 +27,11 @@ export async function POST(request: NextRequest) {
     }
 
     // 1. Get Borrower Company & OT Terms
-    const { data: member } = await supabase
+    const { data: member, error: memberErr } = await supabase
         .from('company_members')
         .select(`
             company_id,
-            company:companies(
+            company:companies!company_members_company_id_fkey(
                 name,
                 ot_rate_type,
                 ot_rule_daily,
@@ -43,7 +43,10 @@ export async function POST(request: NextRequest) {
         .eq('status', 'Active')
         .maybeSingle();
 
-    if (!member) return NextResponse.json({ error: "No active company" }, { status: 403 });
+    if (memberErr || !member) {
+        console.error("Checkout member lookup failed:", memberErr);
+        return NextResponse.json({ error: "No active company found for your account. Please ensure your company is registered." }, { status: 403 });
+    }
 
     // Fetch Project State for State-Specific Secondment Addendum (MN vs WI)
     let projectState: string | null = null;
@@ -119,7 +122,7 @@ export async function POST(request: NextRequest) {
             const policies = insurancePolicies?.filter(p => p.company_id === companyId) || [];
             const hasGL = policies.some(p => (p.insurance_type === 'General_Liability' || p.insurance_type === 'General Liability') && new Date(p.expiration_date) > requiredValidUntil);
             const hasWC = policies.some(p => (p.insurance_type === 'Workers_Compensation' || p.insurance_type === 'Workers Compensation') && (p.is_self_certified_by_lender || new Date(p.expiration_date) > requiredValidUntil));
-            const hasAuto = policies.some(p => (p.insurance_type === 'Automobile_Liability' || p.insurance_type === 'Automobile Liability') && new Date(p.expiration_date) > requiredValidUntil);
+            const hasAuto = policies.some(p => (p.insurance_type === 'Automobile_Liability' || p.insurance_type === 'Automobile Liability' || p.insurance_type === 'Commercial_Auto' || p.insurance_type === 'Commercial Auto' || p.insurance_type === 'Auto_Liability') && new Date(p.expiration_date) > requiredValidUntil);
 
             if (!hasGL || !hasWC || !hasAuto) {
                 console.log("Validation Failed:", { companyId, isBorrower: companyId === member.company_id, policies, requiredValidUntil });

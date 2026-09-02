@@ -71,14 +71,14 @@ export function WorkerProfileModal({
     const allRoles: { label: string; role: WorkerRole; type: "primary" | "secondary" }[] = [];
     if (worker.primary_role) {
         allRoles.push({
-            label: `${worker.primary_role.role_name} (${worker.primary_role.trade_name}) — Primary`,
+            label: `${worker.primary_role.role_name} (Primary)`,
             role: worker.primary_role,
             type: "primary",
         });
     }
     (worker.secondary_roles || []).forEach((sr) => {
         allRoles.push({
-            label: `${sr.role_name} (${sr.trade_name}) — Secondary`,
+            label: `${sr.role_name} (Secondary)`,
             role: sr,
             type: "secondary",
         });
