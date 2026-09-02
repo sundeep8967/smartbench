@@ -99,6 +99,36 @@ export async function POST(request: NextRequest) {
 
         // --- LENDER ADMIN PATH (Row 9): Capture Stripe escrow + mark Confirmed ---
         if (signatureRole === 'LENDER_ADMIN') {
+            // General Compliance: 3-Day Expiration Block on Booking Approval / Confirmation
+            const { data: lenderPolicies } = await adminSupabase
+                .from('insurance_policies')
+                .select('insurance_type, expiration_date, is_self_certified_by_lender')
+                .eq('company_id', booking.lender_company_id)
+                .eq('is_active', true);
+
+            const minValidDate = new Date();
+            minValidDate.setDate(minValidDate.getDate() + 3);
+            const minValidDateStr = minValidDate.toISOString().split('T')[0];
+
+            const hasValidGL = lenderPolicies?.some(p =>
+                (p.insurance_type === 'General Liability' || p.insurance_type === 'General_Liability') &&
+                p.expiration_date > minValidDateStr
+            );
+            const hasValidWC = lenderPolicies?.some(p =>
+                (p.insurance_type === 'Workers Compensation' || p.insurance_type === 'Workers_Compensation') &&
+                (p.is_self_certified_by_lender || p.expiration_date > minValidDateStr)
+            );
+            const hasValidAuto = lenderPolicies?.some(p =>
+                (p.insurance_type === 'Automobile Liability' || p.insurance_type === 'Automobile_Liability') &&
+                p.expiration_date > minValidDateStr
+            );
+
+            if (!hasValidGL || !hasValidWC || !hasValidAuto) {
+                return NextResponse.json({
+                    error: "Cannot approve booking: Lender company must maintain active General Liability, Workers' Compensation, and Automobile Liability insurance policies valid for at least 3 days in the future."
+                }, { status: 403 });
+            }
+
             // Capture Stripe Payment Intent (release escrow)
             if (booking.stripe_payment_intent_id) {
                 try {

@@ -114,22 +114,27 @@ export async function POST(request: NextRequest) {
         const requiredValidUntil = new Date(maxEndDate);
         requiredValidUntil.setDate(requiredValidUntil.getDate() + 3);
 
-        // Validate Insurance for Borrower and Lenders
+        // Validate Insurance for Borrower and Lenders (GL, WC, Auto Liability)
         for (const companyId of allCompaniesToCheck) {
             const policies = insurancePolicies?.filter(p => p.company_id === companyId) || [];
             const hasGL = policies.some(p => (p.insurance_type === 'General_Liability' || p.insurance_type === 'General Liability') && new Date(p.expiration_date) > requiredValidUntil);
             const hasWC = policies.some(p => (p.insurance_type === 'Workers_Compensation' || p.insurance_type === 'Workers Compensation') && (p.is_self_certified_by_lender || new Date(p.expiration_date) > requiredValidUntil));
+            const hasAuto = policies.some(p => (p.insurance_type === 'Automobile_Liability' || p.insurance_type === 'Automobile Liability') && new Date(p.expiration_date) > requiredValidUntil);
 
-            if (!hasGL || !hasWC) {
+            if (!hasGL || !hasWC || !hasAuto) {
                 console.log("Validation Failed:", { companyId, isBorrower: companyId === member.company_id, policies, requiredValidUntil });
                 const isBorrower = companyId === member.company_id;
-                const missingType = !hasGL ? 'General Liability' : 'Workers\' Compensation';
+                const missingTypes = [];
+                if (!hasGL) missingTypes.push('General Liability');
+                if (!hasWC) missingTypes.push('Workers\' Compensation');
+                if (!hasAuto) missingTypes.push('Automobile Liability');
+                const missingTypeStr = missingTypes.join(' and ');
                 const dateStr = requiredValidUntil.toLocaleDateString();
                 
                 return NextResponse.json({
                     error: isBorrower 
-                        ? `Your company must have an active ${missingType} policy valid through the end of this booking (until ${dateStr}). Please update your insurance settings.`
-                        : `Your booking cannot proceed because a lending company's ${missingType} policy lacks coverage through the required booking period (validity required until ${dateStr}). Please contact them or try a different employee.`
+                        ? `Your company must have active ${missingTypeStr} policy coverage valid through the end of this booking (until ${dateStr}). Please update your insurance settings.`
+                        : `Your booking cannot proceed because a lending company lacks active ${missingTypeStr} coverage through the required booking period (validity required until ${dateStr}). Please contact them or try a different employee.`
                 }, { status: 400 });
             }
         }

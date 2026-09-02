@@ -47,7 +47,20 @@ export async function timeClockAction(
                 .is('clock_out', null)
                 .maybeSingle();
 
-            if (existing) throw new Error("Already clocked in");
+            // Section 7.4: Gated Clock-In — secondary insurance approval must be complete
+            if (projectId) {
+                const { data: pendingInsuranceBooking } = await supabase
+                    .from('bookings')
+                    .select('id, insurance_status')
+                    .eq('worker_id', user.id)
+                    .eq('project_id', projectId)
+                    .eq('insurance_status', 'Pending_Verification')
+                    .maybeSingle();
+
+                if (pendingInsuranceBooking) {
+                    throw new Error("Cannot clock in: Secondary insurance verification is pending lender approval.");
+                }
+            }
 
             const clockInTime = new Date().toISOString();
 

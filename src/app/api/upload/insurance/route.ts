@@ -204,6 +204,63 @@ export async function POST(req: NextRequest) {
             .from('companies') as any)
             .update({ insurance_compliance_status: complianceStatus })
             .eq('id', member.company_id);
+
+        // Section 7.4: Secondary Approval Workflow Trigger
+        // If this company has fallback bookings awaiting secondary insurance verification, notify lender admins/delegates
+        try {
+            const { data: pendingBookings } = await adminSupabase
+                .from('bookings')
+                .select(`
+                    id,
+                    lender_company_id,
+                    start_date,
+                    worker:users!bookings_worker_id_fkey(full_name),
+                    lender_company:companies!bookings_lender_company_id_fkey(name, company_rep_delegation_id)
+                `)
+                .eq('borrower_company_id', member.company_id)
+                .eq('insurance_status', 'Pending_Verification');
+
+            for (const b of (pendingBookings || [])) {
+                const lender = (b as any).lender_company;
+                let recipientId: string | null = null;
+
+                if (lender?.company_rep_delegation_id) {
+                    const { data: delegate } = await adminSupabase
+                        .from('company_members')
+                        .select('user_id')
+                        .eq('id', lender.company_rep_delegation_id)
+                        .eq('status', 'Active')
+                        .maybeSingle();
+                    if (delegate) recipientId = delegate.user_id;
+                }
+
+                if (!recipientId) {
+                    const { data: admins } = await adminSupabase
+                        .from('company_members')
+                        .select('user_id, roles')
+                        .eq('company_id', b.lender_company_id)
+                        .eq('status', 'Active');
+                    const admin = (admins || []).find((a: any) =>
+                        (a.roles as string[])?.map((r: string) => r.toLowerCase())
+                            .some(r => ['admin', 'superadmin', 'manager'].includes(r))
+                    );
+                    if (admin) recipientId = admin.user_id;
+                }
+
+                if (recipientId) {
+                    await adminSupabase.from('notifications').insert({
+                        user_id: recipientId,
+                        title: '📋 Secondary Insurance Verification Required',
+                        message: `Borrower has uploaded required insurance documents for booking #${b.id.slice(0, 8)} (${(b as any).worker?.full_name || 'Worker'}, ${b.start_date}). Please verify and approve before the shift starts to permit clock-in.`,
+                        type: 'info',
+                        read: false,
+                        action_url: '/app/bookings',
+                    });
+                }
+            }
+        } catch (notifErr) {
+            console.error('[Insurance Upload] Failed to trigger secondary approval notifications:', notifErr);
+        }
         // ------------------------------------------
 
         return NextResponse.json({ success: true, policy: inserted });

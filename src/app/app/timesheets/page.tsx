@@ -82,7 +82,7 @@ export default function TimesheetsPage() {
     const totalPages = Math.ceil(entries.length / itemsPerPage);
     const currentEntries = entries.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
-    const handleAction = async (entryId: string, action: "approve" | "dispute") => {
+    const handleAction = async (entryId: string, action: "approve" | "dispute" | "no_show") => {
         setActionLoading(entryId);
         try {
             const res = await fetch("/api/timesheets", {
@@ -96,12 +96,14 @@ export default function TimesheetsPage() {
             }
             const result = await res.json();
             toast({
-                title: action === "approve" ? "✅ Approved" : "⚠️ Disputed",
+                title: action === "approve" ? "✅ Approved" : action === "no_show" ? "🚫 Marked as No-Show" : "⚠️ Disputed",
                 description: action === "approve"
                     ? result.payout_status === "released"
                         ? `Timesheet verified & $${((result.payout_amount_cents || 0) / 100).toFixed(2)} payout released!`
                         : "Timesheet verified! (Payout pending — lender may need Stripe setup)"
-                    : "Timesheet marked as disputed.",
+                    : action === "no_show"
+                        ? "Worker marked as no-show. 40-hour guarantee will be reduced accordingly."
+                        : "Timesheet marked as disputed.",
             });
             await mutate();
         } catch (error: any) {
@@ -366,6 +368,9 @@ export default function TimesheetsPage() {
                                                     <div className="flex items-center justify-end gap-2">
                                                         {activeTab === "Pending_Verification" && (
                                                             <>
+                                                                <Button variant="outline" size="sm" className="h-8 font-medium text-xs text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200" onClick={() => handleAction(item.id, "no_show")} disabled={actionLoading === item.id}>
+                                                                    No-Show
+                                                                </Button>
                                                                 <Button variant="outline" size="sm" className="h-8 font-medium text-xs" onClick={() => handleAction(item.id, "dispute")} disabled={actionLoading === item.id}>
                                                                     Dispute
                                                                 </Button>

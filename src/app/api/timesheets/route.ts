@@ -146,6 +146,22 @@ export async function PATCH(request: NextRequest) {
             stripe_transfer_id: payoutResult.transferId,
         });
 
+    } else if (action === "no_show") {
+        const { data, error } = await supabase
+            .from('time_entries')
+            .update({
+                status: 'No_Show',
+                notes: `[Marked No-Show by Supervisor] Worker failed to attend scheduled shift.`,
+                updated_at: now,
+            })
+            .eq('id', time_entry_id)
+            .eq('company_id', member.company_id)
+            .select()
+            .single();
+
+        if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+        return NextResponse.json({ success: true, ...data });
+
     } else if (action === "dispute") {
         const { data, error } = await supabase
             .from('time_entries')

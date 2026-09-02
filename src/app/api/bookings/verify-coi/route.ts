@@ -32,14 +32,14 @@ export async function POST(request: NextRequest) {
     const { bookingId, coiChecks } = await request.json();
     if (!bookingId) return NextResponse.json({ error: "bookingId required" }, { status: 400 });
 
-    // coiChecks must have all 4 true
-    const requiredChecks = ['policyActive', 'glLimits', 'workersComp', 'blanketAee'];
-    for (const check of requiredChecks) {
-        if (!coiChecks?.[check]) {
-            return NextResponse.json({
-                error: `All 4 insurance checks must be confirmed before verifying. Missing: ${check}`
-            }, { status: 400 });
-        }
+    // Support 3-policy check (cgl, workersComp, autoLiability) or legacy 4-check (policyActive, glLimits, workersComp, blanketAee)
+    const is3PolicyCheck = coiChecks?.cgl && coiChecks?.workersComp && coiChecks?.autoLiability;
+    const isLegacy4Check = coiChecks?.policyActive && coiChecks?.glLimits && coiChecks?.workersComp && coiChecks?.blanketAee;
+
+    if (!is3PolicyCheck && !isLegacy4Check) {
+        return NextResponse.json({
+            error: "All required insurance checks (CGL, Workers' Comp, Auto Liability) must be verified before proceeding."
+        }, { status: 400 });
     }
 
     const adminSupabase = await createAdminClient();
@@ -115,6 +115,7 @@ export async function POST(request: NextRequest) {
         .from('bookings')
         .update({
             status: 'Confirmed',
+            insurance_status: 'Verified',
             coi_verified_at: now.toISOString(),
             coi_verified_by_user_id: user.id,
         })

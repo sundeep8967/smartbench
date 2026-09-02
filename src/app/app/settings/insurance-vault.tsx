@@ -148,7 +148,7 @@ function getPolicyStatus(expirationDate: string) {
 const POLICY_META: Record<PolicyType, { label: string; short: string; icon: React.ElementType; color: string }> = {
     General_Liability: { label: "Commercial General Liability", short: "CGL", icon: Shield, color: "text-blue-600" },
     Workers_Compensation: { label: "Workers' Compensation & Employer's Liability", short: "WC", icon: Shield, color: "text-purple-600" },
-    Automobile_Liability: { label: "Commercial Automobile Liability", short: "Auto", icon: Car, color: "text-emerald-600" },
+    Automobile_Liability: { label: "Automobile Liability", short: "Auto", icon: Car, color: "text-emerald-600" },
 };
 
 const ALL_TYPES: PolicyType[] = ["General_Liability", "Workers_Compensation", "Automobile_Liability"];
@@ -210,13 +210,13 @@ function CGLFields({ form, setForm }: { form: PolicyFormState; setForm: (f: Poli
                 <Select value={form.additional_insured_type} onValueChange={v => setForm({ ...form, additional_insured_type: v })}>
                     <SelectTrigger className="h-8 text-xs bg-white"><SelectValue placeholder="Select..." /></SelectTrigger>
                     <SelectContent>
-                        <SelectItem value="blanket">Blanket Additional Insured (ISO CG 20 10 / CG 20 37 — Grants Unrestricted Booking)</SelectItem>
-                        <SelectItem value="per_booking_fallback">Per-Booking Fallback (requires individual certificates)</SelectItem>
-                        <SelectItem value="none">None / Not Included</SelectItem>
+                        <SelectItem value="blanket">Blanket Additional Insured (ISO CG 20 10 / CG 20 37 or equivalent — Grants Unrestricted Booking)</SelectItem>
+                        <SelectItem value="per_booking_fallback">Per-Booking Fallback (Carrier requires individual certificates naming each specific counterparty)</SelectItem>
+                        <SelectItem value="none">None / Not Included (Validation Error: Cannot participate on platform without AI)</SelectItem>
                     </SelectContent>
                 </Select>
                 {form.additional_insured_type === "none" && (
-                    <p className="text-[10px] text-red-600 font-semibold">⚠ Cannot participate on platform without AI coverage.</p>
+                    <p className="text-[10px] text-red-600 font-semibold">⚠ Validation Error: Cannot participate on platform without AI.</p>
                 )}
             </div>
             <div className="flex items-center gap-2">
@@ -277,13 +277,13 @@ function WCFields({ form, setForm }: { form: PolicyFormState; setForm: (f: Polic
                 <Select value={form.aee_coverage_type} onValueChange={v => setForm({ ...form, aee_coverage_type: v })}>
                     <SelectTrigger className="h-8 text-xs bg-white"><SelectValue placeholder="Select..." /></SelectTrigger>
                     <SelectContent>
-                        <SelectItem value="blanket">Blanket AEE (NCCI WC 00 03 01 A — Grants Unrestricted Lending)</SelectItem>
-                        <SelectItem value="per_booking_fallback">Per-Booking Fallback (requires individual certificate per Borrower)</SelectItem>
-                        <SelectItem value="none">None / Not Included</SelectItem>
+                        <SelectItem value="blanket">Blanket Alternate Employer Endorsement (NCCI WC 00 03 01 A or equivalent — Grants Unrestricted Lending)</SelectItem>
+                        <SelectItem value="per_booking_fallback">Per-Booking Fallback (Carrier requires individual certificate naming the specific Borrowing Company)</SelectItem>
+                        <SelectItem value="none">None / Not Included (Validation Error: Cannot list or lend workers on platform)</SelectItem>
                     </SelectContent>
                 </Select>
                 {form.aee_coverage_type === "none" && (
-                    <p className="text-[10px] text-red-600 font-semibold">⚠ Cannot list or lend workers on platform without AEE coverage.</p>
+                    <p className="text-[10px] text-red-600 font-semibold">⚠ Validation Error: Cannot list or lend workers on platform.</p>
                 )}
             </div>
             <div className="flex items-center gap-2">
@@ -527,8 +527,18 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
         if (!selfCertified) { toast({ title: "Self-Certification Required", variant: "destructive" }); return; }
         for (const type of selectedTypes) {
             const f = forms[type];
+            if (!f.carrier_name) { toast({ title: `Carrier name required for ${POLICY_META[type].short}`, variant: "destructive" }); return; }
+            if (!f.policy_number) { toast({ title: `Policy number required for ${POLICY_META[type].short}`, variant: "destructive" }); return; }
             if (!f.expiration_date) { toast({ title: `Expiration date required for ${POLICY_META[type].short}`, variant: "destructive" }); return; }
             if (!validateExpiry(f.expiration_date)) { toast({ title: "Expiration date must be more than 3 days in the future", description: `${POLICY_META[type].short} policy expires too soon.`, variant: "destructive" }); return; }
+            if (type === "Automobile_Liability") {
+                const autos = f.auto_covered_autos;
+                const autoValid = autos.includes("any_auto") || (autos.includes("hired") && autos.includes("non_owned"));
+                if (!autoValid) {
+                    toast({ title: "Invalid Covered Autos Selection", description: 'Must select "Any Auto" OR both "Hired Autos" AND "Non-Owned Autos".', variant: "destructive" });
+                    return;
+                }
+            }
         }
         setSaving(true);
         try {

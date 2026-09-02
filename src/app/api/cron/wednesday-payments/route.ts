@@ -110,6 +110,19 @@ export async function GET(req: NextRequest) {
             const weatherDelayDays = weatherAgreements ? weatherAgreements.length : 0;
             const weatherDeductionHours = weatherDelayDays * 8;
 
+            // Section 9.3.D: Employee Inefficiencies (Reported Sick / No-Show Deductions)
+            const { data: missedEntries } = await adminDb
+                .from('time_entries')
+                .select('id, status')
+                .eq('worker_id', booking.worker_id)
+                .eq('company_id', booking.borrower_company_id)
+                .in('status', ['Reported_Sick', 'No_Show'])
+                .gte('clock_in', monday.toISOString())
+                .lte('clock_in', sunday.toISOString());
+
+            const missedShiftCount = (missedEntries || []).length;
+            const employeeInefficiencyDeductionHours = missedShiftCount * 8;
+
             // Fetch marketplace hourly rate for this worker
             const { data: rateRecord } = await adminDb
                 .from('worker_rates')
@@ -125,9 +138,9 @@ export async function GET(req: NextRequest) {
             }
             if (hourlyRate <= 0) hourlyRate = 50; // Fallback safety floor
 
-            // Legal.md §7: 40-hour weekly pay floor guarantee
-            // Obligated to pay minimum 40 hours regardless of actual hours worked, minus weather deductions
-            const guaranteedFloorHours = Math.max(0, 40 - weatherDeductionHours);
+            // Section 9.3: 40-hour weekly pay floor guarantee with excusal & inefficiency deductions
+            const totalDeductions = weatherDeductionHours + employeeInefficiencyDeductionHours;
+            const guaranteedFloorHours = Math.max(0, 40 - totalDeductions);
             const billableRegularHours = Math.max(guaranteedFloorHours, Math.min(totalHours, 40));
             const overtimeHours = Math.max(0, totalHours - 40);
 
