@@ -73,8 +73,7 @@ export async function POST(request: NextRequest) {
         const { data: existingRows } = await adminSupabase
             .from('user_agreements')
             .select('signer_role')
-            .eq('booking_id', bookingId)
-            .like('agreement_type', `Safety_Orientation_Booking_${bookingId}_%`);
+            .eq('booking_id', bookingId);
 
         const roles = (existingRows || []).map((r: any) => r.signer_role);
         const bothConfirmed = roles.includes('WORKER_SAFETY') && roles.includes('SUPERVISOR_SAFETY');

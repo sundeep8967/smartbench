@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import { TablePagination } from "@/components/ui/table-pagination";
+import { ReceiptModal } from "@/components/financials/receipt-modal";
+import { FileText } from "lucide-react";
 
 interface Transaction {
     id: string;
@@ -32,6 +34,7 @@ export default function FinancialsPage() {
     const [withdrawing, setWithdrawing] = useState(false);
     const [currentPage, setCurrentPage] = useState(1);
     const [itemsPerPage, setItemsPerPage] = useState(5);
+    const [selectedReceiptBookingId, setSelectedReceiptBookingId] = useState<string | null>(null);
     const tableContainerRef = useRef<HTMLDivElement>(null);
 
 
@@ -282,12 +285,13 @@ export default function FinancialsPage() {
                                     <th className="px-6 py-4 font-bold tracking-wider">Type</th>
                                     <th className="px-6 py-4 font-bold tracking-wider text-right">Amount</th>
                                     <th className="px-6 py-4 font-bold tracking-wider text-center">Status</th>
+                                    <th className="px-6 py-4 font-bold tracking-wider text-center">Receipt</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-table-border bg-white">
                                 {transactions.length === 0 ? (
                                     <tr>
-                                        <td colSpan={5} className="px-6 py-12 text-center text-text-tertiary">
+                                        <td colSpan={6} className="px-6 py-12 text-center text-text-tertiary">
                                             No transactions yet. Financial data will appear once bookings are confirmed.
                                         </td>
                                     </tr>
@@ -320,6 +324,17 @@ export default function FinancialsPage() {
                                                     <span className="font-medium text-text-secondary">{tx.status}</span>
                                                 </div>
                                             </td>
+                                            <td className="px-6 py-4 text-center">
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    className="h-8 px-2.5 text-xs font-semibold gap-1 text-primary border-primary/20 hover:bg-primary/5"
+                                                    onClick={() => setSelectedReceiptBookingId(tx.id)}
+                                                >
+                                                    <FileText size={13} />
+                                                    Receipt
+                                                </Button>
+                                            </td>
                                         </tr>
                                     ))
                                 )}
@@ -340,6 +355,13 @@ export default function FinancialsPage() {
                     )}
                 </Card>
             </div>
+
+            {/* Receipt Modal */}
+            <ReceiptModal
+                bookingId={selectedReceiptBookingId}
+                isOpen={!!selectedReceiptBookingId}
+                onClose={() => setSelectedReceiptBookingId(null)}
+            />
         </div>
     );
 }

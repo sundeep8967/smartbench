@@ -547,7 +547,6 @@ export async function updateWorkerProfileAction(formData: {
 
 export async function updateCompanyProfileAction(companyId: string, data: {
     name?: string;
-    ein?: string;
     website?: string;
     contact_phone?: string;
     minimum_shift_length_hours?: number;
@@ -575,7 +574,6 @@ export async function updateCompanyProfileAction(companyId: string, data: {
 
     const updates: Record<string, any> = { updated_at: new Date().toISOString() };
     if (data.name !== undefined) updates.name = data.name;
-    if (data.ein !== undefined) updates.ein = data.ein;
     if (data.website !== undefined) updates.website = data.website;
     if (data.contact_phone !== undefined) updates.contact_phone = data.contact_phone;
     if (data.minimum_shift_length_hours !== undefined) updates.minimum_shift_length_hours = data.minimum_shift_length_hours;

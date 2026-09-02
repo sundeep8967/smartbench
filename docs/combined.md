@@ -9,10 +9,11 @@
 
 ## 0. NOTES FROM PETER
 
+### 📸 Platform Screenshot — Dashboard
 
+![SmartBench Dashboard — showing Active Bookings, Pending Actions, Total Hours, Total Value, Stripe Balance, and recent bookings table](/Users/apple/.gemini/antigravity-ide/brain/da18ddb2-092f-41fb-a9c6-4660c0843786/homepage_1788343698218.png)
 
-
-
+*Screenshot taken from `http://localhost:3000/app` — SmartBench dashboard showing the three-party platform overview: active bookings, financials, and quick actions.*
 
 ---
 
@@ -44,6 +45,18 @@ SmartBench operates as a technology intermediary facilitating a **Three-Party Se
 Upon verification, a digital addendum is executed based on the job site state:
 *   **Minnesota (Minn. Stat. § 176.061 / *Danek v. Meldrum Mfg.*):** Acknowledges dual-employment and mutually waives non-contractual third-party contribution/indemnification claims (*Lambertson v. Cincinnati Corp.*).
 *   **Wisconsin (Wis. Stat. § 102.29(7)):** Explicitly establishes borrowed-employee tort immunity via the *Seaman* 4-Prong Doctrine.
+
+### 📸 Platform Screenshot — Live Checkout: Secondment Work Order & Minnesota Statutory Addendum (Minn. Stat. § 176.061)
+
+![SmartBench Checkout — Step 5 Payment showing Secondment Work Order (SWO) with Minnesota Statutory Addendum, 3-business-day recall, and digital acceptance checkbox](/Users/apple/.gemini/antigravity-ide/brain/da18ddb2-092f-41fb-a9c6-4660c0843786/checkout_payment_step_1788348443137.png)
+
+*Live screenshot from `http://localhost:3000/app/checkout` (Step 5: Payment) — Showing the dynamic Secondment Work Order (SWO) executing the Minnesota Statutory Addendum (`Minn. Stat. § 176.061` / Danek Loaned Servant Doctrine), 3-day recall clause, and mandatory digital agreement checkbox before Stripe payment authorization.*
+
+### 📸 Platform Screenshot — Super Admin Agreements & Statutory Templates
+
+![SmartBench Super Admin — Agreements Tab showing all 8 statutory agreement templates and policies](/Users/apple/.gemini/antigravity-ide/brain/da18ddb2-092f-41fb-a9c6-4660c0843786/admin_agreements_tab_1788346355705.png)
+
+*Screenshot taken from `http://localhost:3000/app/admin?tab=agreements` — Central statutory agreements management repository showing versioned templates for Company Terms of Use (Master Secondment Agreement), Worker Terms of Use, Privacy Policy, DPA, Code of Conduct, and Booking SLAs.*
 
 ### 1.1 AGREEMENT ACCEPTANCE MATRIX
 
@@ -100,6 +113,12 @@ All per-booking timers/timestamps are recorded in **UTC** (DST-immune), consiste
 Please make a new screen for SUPER ADMIN named "Agreements". I should be able to click into each agreement or related acknowedgement named above, and change the text myself. 
 I should also have access to the use of variables on the right agreements.
 
+### 📸 Platform Screenshot — Super Admin Agreement Editor & Variables
+
+![SmartBench Super Admin — Agreement Editor Modal showing legal text editor, version control, and dynamic variables support](/Users/apple/.gemini/antigravity-ide/brain/da18ddb2-092f-41fb-a9c6-4660c0843786/agreement_editor_modal_1788346412649.png)
+
+*Screenshot taken from `http://localhost:3000/app/admin?tab=agreements` — Interactive Agreement Editor modal allowing Super Admins to edit document copy, increment version numbers (to avoid mutating past audit records), and insert supported variables (e.g. `{{company_name}}`, `{{owner_name}}`, `{{booking_id}}`).*
+
 
 ---
 
@@ -126,6 +145,12 @@ The application serves as a PWA leveraging the Web Push API.
 
 ## 3. SINGLE-TIER DELEGATION OF AUTHORITY
 
+### 📸 Platform Screenshot — Settings → Team Members
+
+![SmartBench Settings — Team Members tab showing the team roster with role assignment dropdowns, status badges, and the Invite Member button](/Users/apple/.gemini/antigravity-ide/brain/da18ddb2-092f-41fb-a9c6-4660c0843786/team_members_tab_1788343720834.png)
+
+*Screenshot taken from `http://localhost:3000/app/settings?tab=Team+Members` — Company Admin can view all members, assign roles (Admin, Office Manager, Field Supervisor, Field Worker), and invite new members. The Designated Company Representative is configured from this screen.*
+
 The platform utilizes a **single delegation tier** (`company_rep_delegation_id`). The Company Admin ("Owner") handles notifications, verifies insurance, and accepts bookings. To prevent SLA bottlenecks, they can delegate this full authority.
 
 *   **Role-Agnostic:** The Admin can designate *any* individual(s) (Admin, Manager, Field Supervisor, or Field Worker). 
@@ -149,6 +174,18 @@ When setting up a delegate in Company Settings > Team Members, specific UI attes
 ---
 
 ## 4. MARKETPLACE TAXONOMY & DATABASE SEED DATA
+
+### 📸 Platform Screenshot — Employees Page
+
+![SmartBench Employees page showing employee roster with Primary Role, Secondary Roles, Status (Listed/Unlisted), Lending Rate, and Availability management](/Users/apple/.gemini/antigravity-ide/brain/da18ddb2-092f-41fb-a9c6-4660c0843786/employees_page_1788343744784.png)
+
+*Screenshot taken from `http://localhost:3000/app/employees` — Company Admin view showing all employees with their Primary Role, Secondary Roles, listing status, hourly rate, and controls to manage availability or unlist.*
+
+### 📸 Platform Screenshot — Worker Profile (My Profile)
+
+![SmartBench My Profile page showing General tab with Personal Details, Profile Photo, Full Name, Phone Number, Email Address, and Home Address fields](/Users/apple/.gemini/antigravity-ide/brain/da18ddb2-092f-41fb-a9c6-4660c0843786/profile_page_1788343770388.png)
+
+*Screenshot taken from `http://localhost:3000/app/profile` — Worker profile with tabs for General, My Job, Credentials, Marketplace Preferences, and Notifications. Workers define their primary/secondary roles, sectors, project types, and SLA preferences here.*
 
 Workers define a **Primary Role** and optional **Secondary Roles**. For every role, they must define the **Sector** (Residential, Commercial, Industrial) and **Project Type** (New Construction, Remodeling/Retrofit).
 
@@ -391,6 +428,12 @@ Mobile splits the process to prevent accidental clicks. The profile opens full-s
 ---
 
 ## 6. INSURANCE & COMPLIANCE ENGINE
+
+### 📸 Platform Screenshot — Settings → Insurance
+
+![SmartBench Settings Insurance tab showing three active insurance policies: CGL (Travelers Group, Active & Verified, Blanket AI), Auto Liability (Midwest Mutual, Active & Verified), and Workers Compensation (Active & Verified) with expiration dates and PDF view links](/Users/apple/.gemini/antigravity-ide/brain/da18ddb2-092f-41fb-a9c6-4660c0843786/insurance_tab_1788343793369.png)
+
+*Screenshot taken from `http://localhost:3000/app/settings?tab=Insurance` — All three required coverages are tracked: Commercial General Liability, Commercial Automobile Liability, and Workers' Compensation. Each shows carrier, policy number, expiration, AI coverage type, and PDF link.*
 
 
 ### Insurance & Compliance Verification

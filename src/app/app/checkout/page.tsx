@@ -482,11 +482,11 @@ function CheckoutContent() {
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                 {/* Left Column */}
-                <div className="lg:col-span-2 h-full">
+                <div className="lg:col-span-2">
 
                     {/* ── STEP 1: Project Details ── */}
                     {step === 1 && (
-                        <Card className="border-none shadow-sm h-full flex flex-col">
+                        <Card className="border border-card-border bg-white rounded-2xl shadow-sm p-6 sm:p-8 flex flex-col">
                             <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center">
                                 <span className="h-6 w-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs mr-2">1</span>
                                 Project Details
@@ -525,7 +525,7 @@ function CheckoutContent() {
                                 </div>
                             </div>
                             <div className="mt-auto pt-6 flex justify-end">
-                                <Button  onClick={() => setStep(2)} disabled={!selectedProjectId}>
+                                <Button onClick={() => setStep(2)} disabled={!selectedProjectId}>
                                     Next: Booking Terms →
                                 </Button>
                             </div>
@@ -534,7 +534,7 @@ function CheckoutContent() {
 
                     {/* ── STEP 2: Booking Terms ── */}
                     {step === 2 && (
-                        <Card className="border-none shadow-sm h-full flex flex-col">
+                        <Card className="border border-card-border bg-white rounded-2xl shadow-sm p-6 sm:p-8 flex flex-col">
                             <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center">
                                 <span className="h-6 w-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs mr-2">2</span>
                                 Booking Terms
@@ -556,7 +556,7 @@ function CheckoutContent() {
                                     </div>
                                 </div>
 
-                                {/* Scope of Work Selection — Legal.md §6 & §7 */}
+                                {/* Scope of Work Designation — Legal.md §6 & §7 */}
                                 <div className="border border-card-border rounded-lg p-4 space-y-3 bg-white">
                                     <h4 className="text-xs font-bold text-gray-900 uppercase tracking-wider">Scope of Work Designation</h4>
                                     <p className="text-xs text-text-tertiary">Select the project scope details to be recorded in the Secondment Work Order agreement (restricted to verified worker profile selections).</p>
@@ -658,7 +658,7 @@ function CheckoutContent() {
                                 })()}
                             </div>
                             <div className="mt-auto pt-6 flex justify-end">
-                                <Button  onClick={proceedToInsuranceReview}>
+                                <Button onClick={proceedToInsuranceReview}>
                                     Next: Review Lender Insurance →
                                 </Button>
                             </div>
@@ -667,7 +667,7 @@ function CheckoutContent() {
 
                     {/* ── STEP 3: Lender Insurance Review ── */}
                     {step === 3 && (
-                        <Card className="border-none shadow-sm h-full flex flex-col">
+                        <Card className="border border-card-border bg-white rounded-2xl shadow-sm p-6 sm:p-8 flex flex-col">
                             <h2 className="text-lg font-bold text-gray-900 mb-1 flex items-center">
                                 <span className="h-6 w-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs mr-2">3</span>
                                 Review Lender's Insurance
@@ -685,7 +685,7 @@ function CheckoutContent() {
                             )}
 
                             <div className="mt-auto pt-6 flex justify-end">
-                                <Button  onClick={proceedToCredentials} disabled={!insuranceApproved || insuranceLoading} >
+                                <Button onClick={proceedToCredentials} disabled={!insuranceApproved || insuranceLoading} >
                                     Next: Verify Worker Credentials →
                                 </Button>
                             </div>
@@ -694,7 +694,7 @@ function CheckoutContent() {
 
                     {/* ── STEP 4: Worker Credentials ── */}
                     {step === 4 && (
-                        <Card className="border-none shadow-sm h-full flex flex-col">
+                        <Card className="border border-card-border bg-white rounded-2xl shadow-sm p-6 sm:p-8 flex flex-col">
                             <h2 className="text-lg font-bold text-gray-900 mb-1 flex items-center">
                                 <span className="h-6 w-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs mr-2">4</span>
                                 Worker Credentials &amp; Company
@@ -763,7 +763,7 @@ function CheckoutContent() {
                             </div>
 
                             <div className="mt-auto pt-6 flex justify-end">
-                                <Button  onClick={proceedToPayment} disabled={!credsApproved} >
+                                <Button onClick={proceedToPayment} disabled={!credsApproved} >
                                     Next: Payment →
                                 </Button>
                             </div>
@@ -772,7 +772,7 @@ function CheckoutContent() {
 
                     {/* ── STEP 5: Payment ── */}
                     {step === 5 && (
-                        <Card className="border-none shadow-sm h-full flex flex-col">
+                        <Card className="border border-card-border bg-white rounded-2xl shadow-sm p-6 sm:p-8 flex flex-col">
                             <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center">
                                 <span className="h-6 w-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs mr-2">5</span>
                                 Payment Method
@@ -879,7 +879,7 @@ function CheckoutContent() {
                                 );
                             })()}
 
-                            <div className="mt-auto pt-4 space-y-4">
+                            <div className="mt-auto pt-6 space-y-4">
                                 <div className="flex items-start space-x-3">
                                     <Checkbox
                                         id="terms"
@@ -902,8 +902,8 @@ function CheckoutContent() {
                 </div>
 
                 {/* Right Column - Order Summary (always visible) */}
-                <div className="h-full">
-                    <div className="h-full flex flex-col p-dynamic">
+                <div className="h-fit">
+                    <Card className="border border-card-border bg-white rounded-2xl shadow-sm p-6 flex flex-col">
                         <h3 className="font-bold text-gray-900 mb-4">Order Summary</h3>
                         <div className="space-y-4 mb-6 pb-6 border-b border-card-border max-h-60 overflow-y-auto">
                             {cartItems.map(item => {
@@ -965,13 +965,13 @@ function CheckoutContent() {
 
                         {step === 5 && (
                             <>
-                                <Button className="w-full mt-6 h-12 text-lg disabled:bg-gray-300 disabled:" onClick={handleConfirm} disabled={processing || !paymentMethodId || !agreedToTerms} >
+                                <Button className="w-full mt-6 h-12 text-lg disabled:bg-gray-300 disabled:cursor-not-allowed" onClick={handleConfirm} disabled={processing || !paymentMethodId || !agreedToTerms} >
                                     {processing ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Processing...</> : "Confirm Booking"}
                                 </Button>
                                 <p className="text-xs text-center text-text-tertiary mt-3">Your card is authorized now. Payment is captured only after Lender approval.</p>
                             </>
                         )}
-                    </div>
+                    </Card>
                 </div>
             </div>
         </div>

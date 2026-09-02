@@ -388,27 +388,29 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                         </button>
                     </div>
                     {sameDayOptIn && (
-                        <div className="space-y-1.5">
-                            <Label htmlFor="same_day_notice" className="text-xs font-semibold text-gray-700">
-                                Arrival Notice Needed (hours)
-                            </Label>
-                            <div className="flex items-center gap-2">
+                        <div className="space-y-2 pt-2 border-t border-gray-100">
+                            <div className="flex items-center justify-between">
+                                <Label htmlFor="same_day_notice" className="text-xs font-bold text-gray-800">
+                                    Same Day Notice Requirement
+                                </Label>
+                                <span className="text-xs font-bold text-orange-600 bg-orange-50 border border-orange-200 rounded px-2 py-0.5">
+                                    {Math.floor(sameDayNoticeHours)} hr {Math.round((sameDayNoticeHours % 1) * 60).toString().padStart(2, "0")} min ({sameDayNoticeHours}h)
+                                </span>
+                            </div>
+                            <div className="flex items-center gap-3">
                                 <input
                                     id="same_day_notice"
                                     type="range"
                                     min="0.5"
-                                    max="4"
+                                    max="6"
                                     step="0.5"
                                     value={sameDayNoticeHours}
                                     onChange={e => setSameDayNoticeHours(Number(e.target.value))}
                                     className="flex-1 h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-orange-500"
                                 />
-                                <span className="text-sm font-bold text-gray-900 w-16 text-right">
-                                    {sameDayNoticeHours} hr{sameDayNoticeHours !== 1 ? "s" : ""}
-                                </span>
                             </div>
-                            <p className="text-xs text-orange-700 bg-orange-50 border border-orange-100 rounded-lg px-3 py-2">
-                                ⚡ You will only appear in searches where the booking time + {sameDayNoticeHours}h ≤ the requested start time.
+                            <p className="text-[11px] text-orange-800 bg-orange-50/80 border border-orange-200/60 rounded-lg px-3 py-2 leading-relaxed">
+                                ⚡ <strong>Notice Window:</strong> You will only appear in searches where <em>Marketplace Search Time + 30m SLA + {sameDayNoticeHours}h notice buffer ≤ Requested Shift Start Time</em>.
                             </p>
                         </div>
                     )}
