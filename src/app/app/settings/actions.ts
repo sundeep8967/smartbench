@@ -976,23 +976,29 @@ export async function fetchCompanySettingsDataAction() {
 
     const userMap = new Map((userRecords || []).map(u => [u.id, u]));
 
-    const validMembers = members.map(m => {
-        const u = userMap.get(m.user_id);
-        const rawRoles: string[] = Array.isArray(m.roles) 
-            ? (m.roles as string[]) 
-            : (typeof m.roles === "string" ? [m.roles] : []);
-        return {
-            id: m.id,
-            user_id: m.user_id,
-            roles: rawRoles,
-            status: m.status,
-            users: {
-                full_name: u?.full_name || "Team Member",
-                email: u?.email || "",
-                mobile_number: u?.mobile_number || null,
-            }
-        };
-    });
+    const validMembers = members
+        .filter(m => {
+            const u = userMap.get(m.user_id);
+            // Skip orphaned rows (no user record) and ghost accounts with no email
+            return u && u.email;
+        })
+        .map(m => {
+            const u = userMap.get(m.user_id)!;
+            const rawRoles: string[] = Array.isArray(m.roles) 
+                ? (m.roles as string[]) 
+                : (typeof m.roles === "string" ? [m.roles] : []);
+            return {
+                id: m.id,
+                user_id: m.user_id,
+                roles: rawRoles,
+                status: m.status,
+                users: {
+                    full_name: u.full_name || "Team Member",
+                    email: u.email || "",
+                    mobile_number: u.mobile_number || null,
+                }
+            };
+        });
 
     return { company: companyData || null, members: validMembers, currentUserId: user.id };
 }
