@@ -912,6 +912,18 @@ export async function designateCompanyRepresentativeAction(data: {
         }
 
         await adminSupabase.from('user_agreements').insert(logs);
+
+        // Legal.md §4 — One-time notice to the designee's notification feed:
+        // "Your company has authorized you to review and confirm bookings on their behalf."
+        // This fires every time the designation is set (covers first-time and re-designation).
+        await adminSupabase.from('notifications').insert({
+            user_id: designeeMember.user_id,
+            title: '📋 You Have Been Designated as Company Representative',
+            message: `Your company has authorized you to review and confirm bookings on their behalf. Please make sure to ask for training and instruction on what to look for at each booking. You will now receive all booking approval notifications in addition to the Company Admin(s).`,
+            type: 'info',
+            read: false,
+            action_url: '/app/bookings',
+        });
     } catch (logErr) {
         console.error("Failed to log delegation e-signature:", logErr);
     }

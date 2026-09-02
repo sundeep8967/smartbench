@@ -235,7 +235,10 @@ export async function POST(request: NextRequest) {
                 ot_terms_snapshot: otTermsSnapshot,
                 sla_type: slaType,
                 sla_deadline_at: slaDeadlineAt.toISOString(),
-                earliest_start_at: earliestStartAt.toISOString(), // Spec §3.2
+                // Spec §3.2 — Earliest Possible Arrival stored at checkout for later reference
+                earliest_start_at: earliestStartAt.toISOString(),
+                // All-inclusive billing rate snapshot — required by fallback cron for accurate penalty calculation
+                marketplace_hourly_rate: item.hourly_rate,
                 // Scope of work designations (Legal.md §6 — required SWO binding fields)
                 ...(roleTitle ? { hired_role: roleTitle } : {}),
                 ...(sector ? { hired_sector: sector } : {}),

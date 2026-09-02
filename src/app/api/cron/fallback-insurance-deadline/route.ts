@@ -51,13 +51,13 @@ export async function GET(req: NextRequest) {
                 lender_company_id,
                 start_date,
                 shift_start_time,
-                hourly_rate,
+                marketplace_hourly_rate,
                 total_amount,
                 stripe_payment_intent_id,
                 status,
                 insurance_status,
-                worker:worker_profiles(same_day_notice_hours, hourly_rate),
-                lender_company:companies!bookings_lender_company_id_fkey(minimum_billable_hours, stripe_account_id)
+                worker:worker_profiles(same_day_notice_hours),
+                lender_company:companies!bookings_lender_company_id_fkey(min_billable_hours, stripe_account_id)
             `)
             .in('status', ['Confirmed', 'Pending'])
             .eq('insurance_status', 'Pending_Verification');
@@ -82,10 +82,15 @@ export async function GET(req: NextRequest) {
                     console.log(`[Fallback Insurance Cron] Booking ${booking.id} hit Drop-Dead Deadline at ${dropDeadDeadline.toISOString()}. Auto-cancelling.`);
 
                     // 1. Calculate Minimum Billable Hours Penalty Amount
-                    const minHours = Number((booking.lender_company as any)?.minimum_billable_hours ?? 4);
-                    const rate = Number(booking.hourly_rate || (booking.worker as any)?.hourly_rate || 45);
-                    const penaltyAmount = Math.round(minHours * rate * 100); // in cents
-                    const totalAmountCents = Math.round(Number(booking.total_amount || 0) * 100);
+                    // Use min_billable_hours (the real DB column name on companies)
+                    const minHours = Number((booking.lender_company as any)?.min_billable_hours ?? 4);
+                    // Use marketplace_hourly_rate stored at checkout — the agreed all-inclusive billing rate
+                    const rate = Number((booking as any).marketplace_hourly_rate ?? 0);
+                    if (rate <= 0) {
+                        console.error(`[Fallback Insurance Cron] Booking ${booking.id} has no marketplace_hourly_rate — cannot compute penalty accurately. Skipping penalty.`);
+                    }
+                    const penaltyAmount = rate > 0 ? Math.round(minHours * rate * 100) : 0; // in cents
+                    const totalAmountCents = Number(booking.total_amount || 0); // already stored in cents (bigint)
 
                     // 2. Stripe: Partial refund (release remaining escrow minus penalty)
                     if (booking.stripe_payment_intent_id) {
