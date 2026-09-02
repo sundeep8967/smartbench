@@ -53,12 +53,13 @@ interface GeneralProfileTabProps {
         lng?: number | null;
         languages?: Language[];
     };
+    hasCompany?: boolean;
     onDirtyChange?: (isDirty: boolean) => void;
     onSaveSuccess?: () => void;
     children?: React.ReactNode;
 }
 
-export function GeneralProfileTab({ initialData, targetUserId, onDirtyChange, onSaveSuccess, children }: GeneralProfileTabProps) {
+export function GeneralProfileTab({ initialData, targetUserId, hasCompany, onDirtyChange, onSaveSuccess, children }: GeneralProfileTabProps) {
     const { toast } = useToast();
     const [loading, setLoading] = useState(false);
     const [uploading, setUploading] = useState(false);
@@ -730,58 +731,60 @@ export function GeneralProfileTab({ initialData, targetUserId, onDirtyChange, on
                 </CardContent>
             </Card>
 
-            {/* ── Company Affiliation & Account Management (Requirement #3) ── */}
-            <Card className="border border-card-border bg-white shadow-xs">
-                <CardHeader className="pb-3 border-b border-card-border/60">
-                    <CardTitle className="text-base font-bold text-gray-900">
-                        Company Affiliation & Account
-                    </CardTitle>
-                    <CardDescription className="text-xs text-text-secondary">
-                        Manage your connection with your current employer. Leaving your company frees your account to join a different contractor.
-                    </CardDescription>
-                </CardHeader>
-                <CardContent className="pt-4 space-y-4">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl bg-gray-50 border border-gray-200">
-                        <div className="space-y-1">
-                            <p className="text-sm font-bold text-gray-900">Leave Current Employer</p>
-                            <p className="text-xs text-text-secondary max-w-md">
-                                Unlink your worker profile from your current company. You will be removed from their team roster and your account will be reset so you can accept an invitation from another company.
-                            </p>
-                        </div>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            onClick={async () => {
-                                if (!confirm("Are you sure you want to leave your current company? You will be removed from their roster and can join a new company.")) {
-                                    return;
-                                }
-                                try {
-                                    const { leaveCompanyAction } = await import("@/app/app/settings/actions");
-                                    const res = await leaveCompanyAction();
-                                    if (res && 'success' in res && res.success) {
-                                        toast({
-                                            title: "Company Affiliation Removed",
-                                            description: "You have unlinked from your employer and are now free to join a new company.",
-                                            variant: "success",
-                                        });
-                                        if (onSaveSuccess) onSaveSuccess();
-                                        window.location.reload();
+            {/* ── Company Affiliation & Account Management — only shown when user has an active company ── */}
+            {hasCompany && (
+                <Card className="border border-card-border bg-white shadow-xs">
+                    <CardHeader className="pb-3 border-b border-card-border/60">
+                        <CardTitle className="text-base font-bold text-gray-900">
+                            Company Affiliation &amp; Account
+                        </CardTitle>
+                        <CardDescription className="text-xs text-text-secondary">
+                            Manage your connection with your current employer. Leaving your company frees your account to join a different contractor.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent className="pt-4 space-y-4">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl bg-gray-50 border border-gray-200">
+                            <div className="space-y-1">
+                                <p className="text-sm font-bold text-gray-900">Leave Current Employer</p>
+                                <p className="text-xs text-text-secondary max-w-md">
+                                    Unlink your worker profile from your current company. You will be removed from their team roster and your account will be reset so you can accept an invitation from another company.
+                                </p>
+                            </div>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={async () => {
+                                    if (!confirm("Are you sure you want to leave your current company? You will be removed from their roster and can join a new company.")) {
+                                        return;
                                     }
-                                } catch (err: any) {
-                                    toast({
-                                        title: "Cannot Leave Company",
-                                        description: err.message || "Failed to leave company",
-                                        variant: "destructive",
-                                    });
-                                }
-                            }}
-                            className="text-xs font-semibold text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700 shrink-0 cursor-pointer h-9 px-4"
-                        >
-                            Leave Company
-                        </Button>
-                    </div>
-                </CardContent>
-            </Card>
+                                    try {
+                                        const { leaveCompanyAction } = await import("@/app/app/settings/actions");
+                                        const res = await leaveCompanyAction();
+                                        if (res && 'success' in res && res.success) {
+                                            toast({
+                                                title: "Company Affiliation Removed",
+                                                description: "You have unlinked from your employer and are now free to join a new company.",
+                                                variant: "success",
+                                            });
+                                            if (onSaveSuccess) onSaveSuccess();
+                                            window.location.reload();
+                                        }
+                                    } catch (err: any) {
+                                        toast({
+                                            title: "Cannot Leave Company",
+                                            description: err.message || "Failed to leave company",
+                                            variant: "destructive",
+                                        });
+                                    }
+                                }}
+                                className="text-xs font-semibold text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700 shrink-0 cursor-pointer h-9 px-4"
+                            >
+                                Leave Company
+                            </Button>
+                        </div>
+                    </CardContent>
+                </Card>
+            )}
 
             {children}
         </form>
