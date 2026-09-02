@@ -876,21 +876,38 @@ export async function designateCompanyRepresentativeAction(data: {
         const ipAddress = headersList.get("x-forwarded-for") || "unknown";
         const userAgent = headersList.get("user-agent") || "unknown";
 
+        // Fetch designee's full name for the audit record (Legal.md §4 — designee_name required)
+        const { data: designeeUser } = await adminSupabase
+            .from('users')
+            .select('full_name')
+            .eq('id', designeeMember.user_id)
+            .maybeSingle();
+        const designeeFullName = (designeeUser as any)?.full_name || data.typedName || 'Unknown';
+
+        const baseLog = {
+            user_id: user.id,
+            ip_address: ipAddress,
+            user_agent: userAgent,
+            company_id: callerMember.company_id,
+            typed_name: data.typedName,
+            designee_name: designeeFullName,
+            signer_role: 'COMPANY_ADMIN_POA',
+            document_version: 'CToU_v1',
+            signature_hash: Buffer.from(`${user.id}:POA:${data.memberId}:${Date.now()}`).toString('base64'),
+        };
+
         const logs = [
             {
-                user_id: user.id,
+                ...baseLog,
                 agreement_type: `CToU_PoA_Delegation_${data.memberId}`,
-                ip_address: ipAddress,
-                user_agent: userAgent,
             }
         ];
 
         if (data.designeeIsAlsoWorker) {
             logs.push({
-                user_id: user.id,
+                ...baseLog,
                 agreement_type: `CToU_Dual_Capacity_Delegation_${data.memberId}`,
-                ip_address: ipAddress,
-                user_agent: userAgent,
+                signature_hash: Buffer.from(`${user.id}:DUAL_CAPACITY:${data.memberId}:${Date.now()}`).toString('base64'),
             });
         }
 
@@ -898,6 +915,7 @@ export async function designateCompanyRepresentativeAction(data: {
     } catch (logErr) {
         console.error("Failed to log delegation e-signature:", logErr);
     }
+
 
     revalidatePath("/app/settings");
     revalidatePath("/app/settings/team");

@@ -187,7 +187,21 @@ export async function POST(request: NextRequest) {
         // --- Legal.md §1 Matrix: Rows 9 and 10 (Approvals) ---
         const ipAddress = request.headers.get("x-forwarded-for") || (request as any).ip || "unknown";
         const userAgent = request.headers.get("user-agent") || "unknown";
-        const agreementLogs: { user_id: string; agreement_type: string; ip_address: string; user_agent: string }[] = [];
+        const agreementLogs: {
+            user_id: string;
+            agreement_type: string;
+            ip_address: string;
+            user_agent: string;
+            booking_id: string;
+            company_id?: string;
+            signer_role?: string;
+            signature_hash?: string;
+            document_version?: string;
+            designee_name?: string;
+        }[] = [];
+
+        // lending_approver_is_dispatched_worker flag (Legal.md §1 Row 9 Note)
+        const lenderApproverIsDispatchedWorker = signatureRole === 'LENDER_ADMIN' && isWorker;
 
         // Determine state-specific addendum prefix (Danek vs Seaman)
         const projState = (booking as any).projects?.state;
@@ -201,6 +215,11 @@ export async function POST(request: NextRequest) {
                 agreement_type: `${swoPrefix}_Lender_Approval_Booking_${bookingId}`,
                 ip_address: ipAddress,
                 user_agent: userAgent,
+                booking_id: bookingId,
+                company_id: booking.lender_company_id,
+                signer_role: lenderApproverIsDispatchedWorker ? 'LENDER_ADMIN_DUAL_CAPACITY' : 'LENDER_ADMIN',
+                signature_hash: Buffer.from(`${user.id}:${bookingId}:LENDER_ADMIN:${Date.now()}`).toString('base64'),
+                document_version: swoPrefix,
             });
         }
         
@@ -211,6 +230,11 @@ export async function POST(request: NextRequest) {
                 agreement_type: `${swoPrefix}_Worker_Acceptance_Booking_${bookingId}`,
                 ip_address: ipAddress,
                 user_agent: userAgent,
+                booking_id: bookingId,
+                company_id: booking.lender_company_id,
+                signer_role: 'WORKER',
+                signature_hash: Buffer.from(`${user.id}:${bookingId}:WORKER:${Date.now()}`).toString('base64'),
+                document_version: swoPrefix,
             });
 
             // Row 3: Worker's first dispatch to a new Borrowing Company
@@ -230,6 +254,10 @@ export async function POST(request: NextRequest) {
                     agreement_type: `WToU_Special_Employer_Reaffirmation_Borrower_${booking.borrower_company_id}`,
                     ip_address: ipAddress,
                     user_agent: userAgent,
+                    booking_id: bookingId,
+                    company_id: booking.lender_company_id,
+                    signer_role: 'WORKER_REAFFIRMATION',
+                    signature_hash: Buffer.from(`${user.id}:${bookingId}:REAFFIRMATION:${Date.now()}`).toString('base64'),
                 });
             }
         }

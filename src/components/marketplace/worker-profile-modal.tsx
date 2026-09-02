@@ -62,6 +62,9 @@ export function WorkerProfileModal({
         return d;
     });
     const [isAdding, setIsAdding] = useState(false);
+    const [selectedSpecialty, setSelectedSpecialty] = useState<string>("all");
+    const [selectedSector, setSelectedSector] = useState<string>("all");
+    const [selectedProjectType, setSelectedProjectType] = useState<string>("all");
 
     if (!worker) return null;
 
@@ -490,10 +493,6 @@ export function WorkerProfileModal({
             </div>
         </div>
     );
-
-    const [selectedSpecialty, setSelectedSpecialty] = useState<string>("all");
-    const [selectedSector, setSelectedSector] = useState<string>("all");
-    const [selectedProjectType, setSelectedProjectType] = useState<string>("all");
 
     const renderBookingRail = (isMobileTray = false) => (
         <div className={`w-full ${isMobileTray ? "p-0" : "lg:w-[380px] bg-gray-50/80 border-t lg:border-t-0 lg:border-l border-gray-200 p-5 lg:p-[25px] shrink-0"} flex flex-col justify-between`}>

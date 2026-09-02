@@ -60,11 +60,33 @@ export async function POST(request: NextRequest) {
             agreement_type: `Safety_Orientation_Booking_${bookingId}_${isWorker ? 'Worker' : 'Supervisor'}`,
             ip_address: ipAddress,
             user_agent: userAgent,
+            booking_id: bookingId,
+            company_id: isWorker ? booking.lender_company_id : booking.borrower_company_id,
+            signer_role: isWorker ? 'WORKER_SAFETY' : 'SUPERVISOR_SAFETY',
+            signature_hash: Buffer.from(`${user.id}:${bookingId}:SAFETY:${Date.now()}`).toString('base64'),
         });
 
         if (logErr) throw new Error(`Failed to log orientation: ${logErr.message}`);
 
-        return NextResponse.json({ success: true });
+        // Mark booking safety orientation confirmed once BOTH parties have signed.
+        // We detect this by checking if both a Worker and a Supervisor row now exist.
+        const { data: existingRows } = await adminSupabase
+            .from('user_agreements')
+            .select('signer_role')
+            .eq('booking_id', bookingId)
+            .like('agreement_type', `Safety_Orientation_Booking_${bookingId}_%`);
+
+        const roles = (existingRows || []).map((r: any) => r.signer_role);
+        const bothConfirmed = roles.includes('WORKER_SAFETY') && roles.includes('SUPERVISOR_SAFETY');
+
+        if (bothConfirmed) {
+            await (adminSupabase
+                .from('bookings') as any)
+                .update({ safety_orientation_confirmed: true })
+                .eq('id', bookingId);
+        }
+
+        return NextResponse.json({ success: true, bothConfirmed });
     } catch (err: any) {
         console.error("Safety orientation logging error:", err);
         return NextResponse.json({ error: err.message || "Internal error" }, { status: 500 });
