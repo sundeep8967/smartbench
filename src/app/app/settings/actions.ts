@@ -1069,6 +1069,93 @@ export async function acknowledgeWorkerDelegateAction() {
     return { success: true };
 }
 
+export async function leaveCompanyAction() {
+    const supabase = await createClient();
+    const adminSupabase = await createAdminClient();
+    const { data: { user } } = await supabase.auth.getUser();
+
+    if (!user) throw new Error("Unauthorized");
+
+    // Fetch the user's active company membership
+    const { data: member, error: memberError } = await adminSupabase
+        .from('company_members')
+        .select('id, company_id, roles')
+        .eq('user_id', user.id)
+        .eq('status', 'Active')
+        .maybeSingle();
+
+    if (memberError || !member) {
+        throw new Error("No active company affiliation found.");
+    }
+
+    const memberRoles = Array.isArray(member.roles)
+        ? member.roles.map((r: any) => String(r).toLowerCase())
+        : [];
+
+    // Sole company admins/superadmins cannot leave their company directly without transferring ownership
+    if (memberRoles.includes('admin') || memberRoles.includes('superadmin')) {
+        const { data: otherAdmins } = await adminSupabase
+            .from('company_members')
+            .select('id')
+            .eq('company_id', member.company_id)
+            .eq('status', 'Active')
+            .neq('user_id', user.id);
+
+        const hasOtherAdmins = (otherAdmins || []).length > 0;
+        if (!hasOtherAdmins) {
+            throw new Error("As the primary Company Admin, you cannot leave the company without transferring administrative ownership.");
+        }
+    }
+
+    // 1. Remove company membership
+    const { error: deleteError } = await adminSupabase
+        .from('company_members')
+        .delete()
+        .eq('id', member.id);
+
+    if (deleteError) throw new Error(`Failed to leave company: ${deleteError.message}`);
+
+    // 2. Clear any pending invitations for this email in this company
+    const { data: targetUser } = await adminSupabase
+        .from('users')
+        .select('email')
+        .eq('id', user.id)
+        .maybeSingle();
+
+    if (targetUser?.email) {
+        await adminSupabase
+            .from('company_invitations')
+            .delete()
+            .ilike('email', targetUser.email.trim())
+            .eq('company_id', member.company_id);
+    }
+
+    // 3. Clear company-specific availability and rates
+    await Promise.all([
+        adminSupabase
+            .from('worker_availability')
+            .delete()
+            .eq('worker_id', user.id)
+            .eq('company_id', member.company_id),
+        adminSupabase
+            .from('worker_rates')
+            .delete()
+            .eq('worker_id', user.id)
+            .eq('company_id', member.company_id),
+    ]);
+
+    // 4. Reset user_state to Pending_Profile so they are clean to join a new company
+    await adminSupabase
+        .from('users')
+        .update({ user_state: 'Pending_Profile', updated_at: new Date().toISOString() })
+        .eq('id', user.id);
+
+    revalidatePath("/app/profile");
+    revalidatePath("/app/settings");
+    revalidatePath("/app/employees");
+    return { success: true };
+}
+
 
 
 
