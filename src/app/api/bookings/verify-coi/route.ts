@@ -135,6 +135,11 @@ export async function POST(request: NextRequest) {
         agreement_type: `${swoPrefix}_Lender_Approval_Booking_${bookingId}`,
         ip_address: ipAddress,
         user_agent: userAgent,
+        booking_id: bookingId,
+        company_id: (booking as any).lender_company_id,
+        signer_role: 'LENDER_ADMIN_COI',
+        signature_hash: Buffer.from(`${user.id}:${bookingId}:COI:${Date.now()}`).toString('base64'),
+        document_version: swoPrefix,
     });
 
     // ── Update worker avg_response_time + total_requests (Spec §4.1 — quiet-hours-aware) ─────────────

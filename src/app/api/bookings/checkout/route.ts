@@ -236,10 +236,10 @@ export async function POST(request: NextRequest) {
                 sla_type: slaType,
                 sla_deadline_at: slaDeadlineAt.toISOString(),
                 earliest_start_at: earliestStartAt.toISOString(), // Spec §3.2
-                // Scope of work designations (Legal.md §6 & §7)
-                ...(roleTitle ? { job_title: roleTitle } : {}),
-                ...(sector ? { sector } : {}),
-                ...(projectType ? { project_type: projectType } : {}),
+                // Scope of work designations (Legal.md §6 — required SWO binding fields)
+                ...(roleTitle ? { hired_role: roleTitle } : {}),
+                ...(sector ? { hired_sector: sector } : {}),
+                ...(projectType ? { hired_project_type: projectType } : {}),
                 // Shift times — copied from cart item if borrower set them during cart review
                 ...((item as any).shift_start_time ? { shift_start_time: (item as any).shift_start_time } : {}),
                 ...((item as any).shift_end_time ? { shift_end_time: (item as any).shift_end_time } : {}),
@@ -316,6 +316,11 @@ export async function POST(request: NextRequest) {
             agreement_type: `${swoPrefix}_Borrower_Checkout_Booking_${b.id}`,
             ip_address: ipAddress,
             user_agent: userAgent,
+            booking_id: b.id,
+            company_id: member.company_id,
+            signer_role: 'BORROWER',
+            signature_hash: Buffer.from(`${user.id}:${b.id}:BORROWER:${Date.now()}`).toString('base64'),
+            document_version: swoPrefix,
         }));
         if (agreementLogs.length > 0) {
             const { error: logError } = await adminSupabase.from('user_agreements').insert(agreementLogs);

@@ -648,15 +648,26 @@ export default function TimeClockClient({
                                     <Clock size={36} className="text-primary" />
                                 </div>
                                 <h2 className="text-xl font-bold text-gray-900 mb-2">Ready to Start?</h2>
-                                <p className="text-text-secondary mb-8 max-w-xs text-sm">
+                                <p className="text-text-secondary mb-6 max-w-xs text-sm">
                                     <span className="font-semibold">{activeBooking.project?.name}</span> shift is active today.
-                                    Take a photo to clock in.
                                 </p>
+
+                                {activeBooking.insurance_status === 'Pending_Verification' && (
+                                    <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-6 max-w-md text-center">
+                                        <p className="text-sm font-semibold text-amber-900">
+                                            Waiting on {(activeBooking as any).lender_company?.name || "Lending Company"} Admin to verify counterparty insurance
+                                        </p>
+                                        <p className="text-xs text-amber-700 mt-1">
+                                            The counterparty uploaded their COI during quiet hours. Clock-in will unlock immediately once approved.
+                                        </p>
+                                    </div>
+                                )}
+
                                 <div className="flex flex-col sm:flex-row items-center gap-3">
                                     <Button
                                         className="h-14 px-8 text-base font-medium shadow-sm transition-all active:scale-95"
                                         onClick={handleClockInClick}
-                                        disabled={uploadingPhoto}
+                                        disabled={uploadingPhoto || activeBooking.insurance_status === 'Pending_Verification'}
                                     >
                                         {uploadingPhoto ? (
                                             <><Loader2 size={20} className="mr-2 animate-spin" /> Uploading...</>
