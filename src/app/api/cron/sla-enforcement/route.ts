@@ -86,8 +86,25 @@ export async function GET(req: NextRequest) {
             const lenderCompany = (booking as any).lender_company;
             const workerName = (booking as any).worker?.full_name || 'Your worker';
 
-            // ── Resolve notification recipient (designated rep → admin) ────
-            let recipientUserId: string | null = null;
+            // ── Resolve notification recipients (Legal.md §4) ────────────────
+            // All Company Admins + the Designated Company Rep MUST all be notified
+            // concurrently. Delegation ADDS a recipient, it does NOT replace admins.
+            const recipientUserIds = new Set<string>();
+
+            // 1. Fetch all active admins/superadmins for the lender company
+            const { data: lenderAdmins } = await adminDb
+                .from('company_members')
+                .select('user_id, roles')
+                .eq('company_id', booking.lender_company_id)
+                .eq('status', 'Active');
+            for (const m of (lenderAdmins || [])) {
+                const roles = ((m.roles || []) as string[]).map((r: string) => r.toLowerCase());
+                if (roles.some(r => ['admin', 'superadmin'].includes(r))) {
+                    recipientUserIds.add(m.user_id);
+                }
+            }
+
+            // 2. Also add the Designated Company Rep (may be any RBAC tier)
             const delegateId = lenderCompany?.company_rep_delegation_id;
             if (delegateId) {
                 const { data: delegate } = await adminDb
@@ -96,20 +113,17 @@ export async function GET(req: NextRequest) {
                     .eq('id', delegateId)
                     .eq('status', 'Active')
                     .maybeSingle();
-                if (delegate) recipientUserId = delegate.user_id;
+                if (delegate?.user_id) recipientUserIds.add(delegate.user_id);
             }
-            if (!recipientUserId) {
-                const { data: admins } = await adminDb
-                    .from('company_members')
-                    .select('user_id, roles')
-                    .eq('company_id', booking.lender_company_id)
-                    .eq('status', 'Active');
-                const admin = (admins || []).find((a: any) =>
-                    (a.roles as string[])?.map((r: string) => r.toLowerCase())
-                        .some(r => ['admin', 'superadmin', 'manager'].includes(r))
-                );
-                if (admin) recipientUserId = admin.user_id;
-            }
+
+            // Helper: fan notification to all lender recipients
+            const notifyLenderRecipients = async (title: string, message: string, type: string, actionUrl: string) => {
+                for (const userId of recipientUserIds) {
+                    await adminDb.from('notifications').insert({
+                        user_id: userId, title, message, type, read: false, action_url: actionUrl,
+                    });
+                }
+            };
 
             const minutesRemaining = (deadline.getTime() - now.getTime()) / 60000;
             const isSameDay = slaType === 'SAME_DAY_EMERGENCY';
@@ -175,17 +189,13 @@ export async function GET(req: NextRequest) {
                     }).eq('user_id', booking.worker_id);
                 }
 
-                // 6. Notify Company Rep of timeout
-                if (recipientUserId) {
-                    await adminDb.from('notifications').insert({
-                        user_id: recipientUserId,
-                        title: '⛔ Booking Auto-Cancelled — SLA Timeout',
-                        message: `The booking for ${workerName} on ${booking.start_date} was auto-cancelled because it was not approved within the ${isSameDay ? '30-minute same-day' : '60-minute standard'} SLA. A full refund has been issued to the borrower. A strike has been recorded against your company (${newStrikes} total).`,
-                        type: 'error',
-                        read: false,
-                        action_url: '/app/bookings',
-                    });
-                }
+                // 6. Notify all lender recipients of timeout
+                await notifyLenderRecipients(
+                    '⛔ Booking Auto-Cancelled — SLA Timeout',
+                    `The booking for ${workerName} on ${booking.start_date} was auto-cancelled because it was not approved within the ${isSameDay ? '30-minute same-day' : '60-minute standard'} SLA. A full refund has been issued to the borrower. A strike has been recorded against your company (${newStrikes} total).`,
+                    'error',
+                    '/app/bookings'
+                );
 
                 // 7. Notify Worker of cancellation
                 await adminDb.from('notifications').insert({
@@ -234,16 +244,12 @@ export async function GET(req: NextRequest) {
 
             // ── NOTIF 1 (T+30 or T+10) ──────────────────────────────────────
             if (!booking.sla_notif_1_sent_at && elapsedMin >= thresholds.notif1) {
-                if (recipientUserId) {
-                    await adminDb.from('notifications').insert({
-                        user_id: recipientUserId,
-                        title: `⚠️ Booking Approval Needed — ${Math.round(minutesRemaining)} min left`,
-                        message: `${workerName}'s booking for ${booking.start_date} still needs approval. ${Math.round(minutesRemaining)} minutes remain before it auto-cancels.`,
-                        type: 'warning',
-                        read: false,
-                        action_url: '/app/bookings',
-                    });
-                }
+                await notifyLenderRecipients(
+                    `⚠️ Booking Approval Needed — ${Math.round(minutesRemaining)} min left`,
+                    `${workerName}'s booking for ${booking.start_date} still needs approval. ${Math.round(minutesRemaining)} minutes remain before it auto-cancels.`,
+                    'warning',
+                    '/app/bookings'
+                );
                 await adminDb.from('notifications').insert({
                     user_id: booking.worker_id,
                     title: `⚠️ Booking Pending — ${Math.round(minutesRemaining)} min left`,
@@ -260,16 +266,12 @@ export async function GET(req: NextRequest) {
 
             // ── NOTIF 2 (T+50 or T+20) ──────────────────────────────────────
             if (booking.sla_notif_1_sent_at && !booking.sla_notif_2_sent_at && elapsedMin >= thresholds.notif2) {
-                if (recipientUserId) {
-                    await adminDb.from('notifications').insert({
-                        user_id: recipientUserId,
-                        title: `🚨 URGENT: Approve Now — ${Math.round(minutesRemaining)} min left`,
-                        message: `FINAL NOTICE: ${workerName}'s booking for ${booking.start_date} auto-cancels in ${Math.round(minutesRemaining)} minutes with a 100% refund to the borrower and a strike against your company.`,
-                        type: 'error',
-                        read: false,
-                        action_url: '/app/bookings',
-                    });
-                }
+                await notifyLenderRecipients(
+                    `🚨 URGENT: Approve Now — ${Math.round(minutesRemaining)} min left`,
+                    `FINAL NOTICE: ${workerName}'s booking for ${booking.start_date} auto-cancels in ${Math.round(minutesRemaining)} minutes with a 100% refund to the borrower and a strike against your company.`,
+                    'error',
+                    '/app/bookings'
+                );
                 await adminDb.from('notifications').insert({
                     user_id: booking.worker_id,
                     title: `🚨 URGENT: Booking About to Cancel`,

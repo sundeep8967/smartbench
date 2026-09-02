@@ -403,6 +403,7 @@ export default function ProfilePage() {
             {(activeTab === "General" || activeTab === "My Profile") && (
                 <GeneralProfileTab
                     onSaveSuccess={fetchAll}
+                    hasCompany={Boolean(userData?.hasCompany)}
                     initialData={{
                         id: userData?.id || "",
                         email: userData?.email || "",

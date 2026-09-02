@@ -642,7 +642,7 @@ function CheckoutContent() {
                                                 ) : (
                                                     <>
                                                         <AlertTriangle size={14} className="shrink-0 text-amber-700" />
-                                                        After-Hours Booking Notice — Lender Business Hours: {bStart} to {bEnd} ({tz})
+                                                        Notice: Lender is currently outside of Business Hours
                                                     </>
                                                 )}
                                             </div>
@@ -650,7 +650,7 @@ function CheckoutContent() {
                                                 {isWithinHours ? (
                                                     <>Lender is currently within operating hours ({bStart} – {bEnd} {tz}). SLA response countdown is active with an expected decision within <strong>{slaDurationMins} minutes</strong> of submission.</>
                                                 ) : (
-                                                    <>Booking requests submitted outside standard business hours pause the lender's response countdown until the next business morning opening at <strong>{bStart} ({tz})</strong>. Expected SLA approval deadline is <strong>{bStart} + {slaDurationMins}m</strong> on the next business day.</>
+                                                    <>Their approval window will begin at <strong>{bStart} ({tz})</strong>. The SLA clock will start at that time, and a decision is expected within <strong>{slaDurationMins} minutes</strong> of opening.</>
                                                 )}
                                             </p>
                                         </div>
