@@ -152,9 +152,22 @@ export async function GET(request: NextRequest) {
         .eq('is_active', true);
 
     const activePolicies = insurancePolicies || [];
-    const hasGL = activePolicies.some(p => p.insurance_type === 'General_Liability' && new Date(p.expiration_date) > new Date());
-    const hasWC = activePolicies.some(p => p.insurance_type === 'Workers_Compensation' && (p.is_self_certified_by_lender || new Date(p.expiration_date) > new Date()));
-    const hasAllInsurance = hasGL && hasWC;
+    const isPolicyValid = (p: any) =>
+        Boolean(p.is_self_certified_by_lender) || (Boolean(p.expiration_date) && new Date(p.expiration_date) > new Date());
+
+    const hasGL = activePolicies.some(p =>
+        (p.insurance_type === 'General_Liability' || p.insurance_type === 'General Liability') &&
+        isPolicyValid(p)
+    );
+    const hasWC = activePolicies.some(p =>
+        (p.insurance_type === 'Workers_Compensation' || p.insurance_type === 'Workers Compensation' || p.insurance_type === "Workers' Compensation" || p.insurance_type === 'Workers Comp') &&
+        isPolicyValid(p)
+    );
+    const hasAuto = activePolicies.some(p =>
+        (p.insurance_type === 'Automobile_Liability' || p.insurance_type === 'Automobile Liability' || p.insurance_type === 'Commercial_Auto' || p.insurance_type === 'Commercial Auto' || p.insurance_type === 'Auto_Liability') &&
+        isPolicyValid(p)
+    );
+    const hasAllInsurance = hasGL && hasWC && hasAuto;
 
     const companySettings = {
         minimum_shift_length_hours: companyDetails?.minimum_shift_length_hours ?? 8,
