@@ -35,7 +35,7 @@ const AGREEMENT_DESCRIPTIONS: Record<string, string> = {
     CToU: "Master Secondment Agreement — accepted by Company owners/admins at onboarding.",
     SWO:  "Secondment Work Order generated per booking. Contains booking variables substituted at runtime.",
     SD:   "Same-Day Booking SLA terms shown during same-day checkout.",
-    LT:   "Long-Term Booking SLA terms shown during long-term booking checkout.",
+    LT:   "Long-Term Booking SLA terms accepted by workers and companies opting into long-term placements.",
 };
 
 export function AgreementsManagement() {
@@ -136,10 +136,10 @@ export function AgreementsManagement() {
                                     <div className="flex-1 min-w-0">
                                         <div className="flex items-center gap-2 flex-wrap">
                                             <p className="text-sm font-bold text-gray-900">{agreement.display_name}</p>
-                                            <Badge className="text-[10px] px-1.5 py-0 bg-gray-100 text-gray-500 border-gray-200 font-mono">
+                                            <Badge variant="outline" className="text-[10px] px-1.5 py-0 bg-gray-100 text-gray-600 border-gray-200 font-mono hover:bg-gray-100">
                                                 {agreement.agreement_key}
                                             </Badge>
-                                            <Badge className="text-[10px] px-1.5 py-0 bg-blue-50 text-blue-700 border-blue-200">
+                                            <Badge variant="outline" className="text-[10px] px-1.5 py-0 bg-blue-50 text-blue-700 border-blue-200 font-mono hover:bg-blue-50">
                                                 v{agreement.version}
                                             </Badge>
                                         </div>
@@ -181,7 +181,7 @@ export function AgreementsManagement() {
                         <DialogTitle className="flex items-center gap-2 text-base font-bold text-gray-900">
                             <Edit2 size={16} className="text-primary" />
                             Edit: {editTarget?.display_name}
-                            <Badge className="ml-1 text-[10px] px-1.5 py-0 bg-gray-100 text-gray-500 border-gray-200 font-mono">{editTarget?.agreement_key}</Badge>
+                            <Badge variant="outline" className="ml-1 text-[10px] px-1.5 py-0 bg-gray-100 text-gray-600 border-gray-200 font-mono hover:bg-gray-100">{editTarget?.agreement_key}</Badge>
                         </DialogTitle>
                         <DialogDescription className="text-xs text-text-secondary">
                             {AGREEMENT_DESCRIPTIONS[editTarget?.agreement_key || ""] || "Edit the text of this agreement."}
@@ -247,8 +247,8 @@ export function AgreementsManagement() {
                         <Button type="button" variant="outline" size="sm" onClick={() => setEditTarget(null)} className="cursor-pointer text-xs">
                             Cancel
                         </Button>
-                        <Button type="button" size="sm" disabled={saving} onClick={handleSave} className="cursor-pointer text-xs">
-                            {saving ? <Loader2 size={13} className="animate-spin mr-1.5" /> : <Save size={13} className="mr-1.5" />}
+                        <Button type="button" size="sm" disabled={saving} onClick={handleSave} className="cursor-pointer text-xs bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-sm">
+                            {saving ? <Loader2 size={13} className="animate-spin mr-1.5" /> : <Save size={14} className="mr-1.5" />}
                             {saving ? "Saving..." : "Save Agreement"}
                         </Button>
                     </div>

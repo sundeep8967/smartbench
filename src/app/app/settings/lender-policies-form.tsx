@@ -25,7 +25,7 @@ interface PolicyData {
     ot_rule_weekend: boolean;
     trial_policy: string;
     no_show_fee_hours: number;
-    long_term_recall_notice_days: number;
+    long_term_recall_notice_days: number | string;
     minimum_shift_length_hours: number;
     // Legal.md §5: Insurance fallback policy toggle
     allow_fallback_borrower_extra_time: boolean;
@@ -66,6 +66,14 @@ export function LenderPoliciesForm({ initialData, companyId }: LenderPoliciesFor
 
     const handleSave = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (formData.long_term_recall_notice_days === "" || Number(formData.long_term_recall_notice_days) < 3) {
+            toast({
+                title: "Invalid Recall Notice",
+                description: "Recall notice cannot be less than 3 days. Minimum allowed is 3 days.",
+                variant: "destructive",
+            });
+            return;
+        }
         if (!selfAttested) {
             toast({ title: "Self-Attestation Required", description: "Please certify that your policies comply with local labor laws.", variant: "destructive" });
             return;
@@ -75,9 +83,16 @@ export function LenderPoliciesForm({ initialData, companyId }: LenderPoliciesFor
             const res = await fetch("/api/company/policies", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ ...formData, companyId }),
+                body: JSON.stringify({
+                    ...formData,
+                    long_term_recall_notice_days: Number(formData.long_term_recall_notice_days),
+                    companyId,
+                }),
             });
-            if (!res.ok) throw new Error("Failed to save policies");
+            if (!res.ok) {
+                const data = await res.json().catch(() => ({}));
+                throw new Error(data.error || "Failed to save policies");
+            }
             toast({ title: "Policies Saved ✓", description: "Your company policies have been updated successfully.", variant: "success" });
             setSelfAttested(false); // Require re-attestation for next update
         } catch (err: any) {
@@ -116,21 +131,34 @@ export function LenderPoliciesForm({ initialData, companyId }: LenderPoliciesFor
                         <div className="space-y-2">
                             <div className="flex items-center justify-between">
                                 <Label className="text-sm font-semibold text-gray-900">Long-Term Recall Notice</Label>
-                                <span className="text-xs text-text-secondary">Default: 3 days</span>
+                                <span className="text-xs text-text-secondary">Default: 3 days (Minimum: 3 days)</span>
                             </div>
                             <p className="text-xs text-text-secondary">Days of notice needed before recalling a long-term worker.</p>
                             <div className="relative flex items-center">
                                 <Input
                                     type="number"
-                                    min={1}
+                                    min={3}
                                     max={30}
                                     value={formData.long_term_recall_notice_days}
-                                    onChange={e => handleChange('long_term_recall_notice_days', parseInt(e.target.value) || 3)}
-                                    className="h-9 text-sm w-full pr-14 bg-white"
+                                    onChange={e => {
+                                        const raw = e.target.value;
+                                        if (raw === "") {
+                                            handleChange('long_term_recall_notice_days', "" as any);
+                                            return;
+                                        }
+                                        const val = parseInt(raw, 10);
+                                        handleChange('long_term_recall_notice_days', isNaN(val) ? ("" as any) : val);
+                                    }}
+                                    className={`h-9 text-sm w-full pr-14 bg-white ${formData.long_term_recall_notice_days !== "" && Number(formData.long_term_recall_notice_days) < 3 ? "border-red-500 focus-visible:ring-red-500 text-red-600" : ""}`}
                                     placeholder="3"
                                 />
                                 <span className="absolute right-3 text-xs text-text-tertiary pointer-events-none">days</span>
                             </div>
+                            {formData.long_term_recall_notice_days !== "" && Number(formData.long_term_recall_notice_days) < 3 && (
+                                <p className="text-xs text-red-600 font-medium">
+                                    ⚠️ Recall notice cannot be less than 3 days.
+                                </p>
+                            )}
                         </div>
                     </div>
                 </CardContent>

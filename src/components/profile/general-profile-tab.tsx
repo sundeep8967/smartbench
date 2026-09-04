@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SelectGr
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/use-toast";
 import { updateGeneralProfileAction } from "@/app/app/settings/actions";
+import { createClient } from "@/lib/supabase/client";
 import { AddressInput } from "@/components/ui/address-input";
 import { Camera, User, Phone, MapPin, Globe, Plus, X, Save, Loader2, Info } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -310,11 +311,26 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, onDir
                 throw new Error(result.error);
             }
 
+            // Sync auth metadata on client if updating own profile
+            try {
+                const supabaseClient = createClient();
+                await supabaseClient.auth.updateUser({
+                    data: {
+                        full_name: fullName.trim(),
+                        name: fullName.trim(),
+                        phone: phone.trim(),
+                    }
+                });
+            } catch (authErr) {
+                console.warn("Client auth metadata update error:", authErr);
+            }
+
             toast({ title: "Profile updated", description: "Your general information has been saved.", variant: "success" });
             lastDispatchedDirty.current = false;
             onDirtyChange?.(false);
             if (typeof window !== "undefined") {
                 window.dispatchEvent(new CustomEvent("profilePhotoUpdated", { detail: { url: avatarUrl } }));
+                window.dispatchEvent(new CustomEvent("profileNameUpdated", { detail: { name: fullName.trim() } }));
                 window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty: false } }));
                 window.dispatchEvent(new CustomEvent("employeeProfileDirtyStatus", { detail: { isDirty: false } }));
             }

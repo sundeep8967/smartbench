@@ -1,3 +1,5 @@
+import { createHash } from "crypto";
+
 /**
  * SmartBench Statutory Framework & Agreement Services (v3.0)
  * 
@@ -209,4 +211,58 @@ export function compileSecondmentWorkOrder(params: SWOCompilationParams): Compil
         },
         markdownText: md,
     };
+}
+
+export const DEFAULT_SAME_DAY_SLA_TEXT = `SAME-DAY BOOKING SERVICE LEVEL AGREEMENT (SLA)
+
+1. Purpose & Scope:
+This Same-Day Booking Service Level Agreement ("SLA") sets forth the operational readiness and response obligations for participation in the SmartBench Same-Day Dispatch Marketplace.
+
+2. Rapid Response Window:
+Upon submission of a same-day booking request, the Lending Company and designated representatives agree to review and respond within the mandatory thirty (30) minute response window. Response timers adhere strictly to configured operating business hours and quiet hour thresholds.
+
+3. Worker Dispatch Readiness & Notice:
+Workers opting into same-day eligibility agree to honor their configured Notice Requirement buffer. Once a booking is confirmed by both employer and worker, the worker must proceed promptly to the designated jobsite to arrive on or before the scheduled shift start time.
+
+4. Host Supervision & Secondment Rider:
+All same-day dispatch operations are executed under the Three-Party Secondment Framework. The Borrowing Company provides host supervision, jobsite safety oversight, and direction of work.
+
+5. Reliability Commitment:
+Late cancellations or unexcused no-shows undermine marketplace trust and may result in reliability score deductions or suspension from same-day dispatch eligibility per platform policy.`;
+
+export const DEFAULT_LONG_TERM_SLA_TEXT = `LONG-TERM BOOKING SERVICE LEVEL AGREEMENT (SLA)
+
+1. Purpose & Scope:
+This Long-Term Booking Service Level Agreement ("SLA") sets forth the operational readiness, multi-week continuous placement terms, and mutual recall rights governing participation in long-term worker secondments on SmartBench.
+
+2. Placement Duration & Terms:
+Long-term bookings apply to continuous secondments exceeding one (1) week in duration. Seconded personnel remain in active placement until formally released by the Borrowing Company or recalled by the Lending Company in accordance with the terms herein.
+
+3. Mandatory Three (3) Business Day Recall Right:
+All long-term placements are subject to an irrevocable recall right of not less than three (3) business days. The Lending Company retains the absolute right to recall its seconded worker from placement by providing at least three (3) business days' prior written notice (or the company's higher configured recall notice period). The Borrowing Company agrees to cooperate in transitioning and releasing the worker at the conclusion of the notice period.
+
+4. Host Supervision & Statutory Secondment Rider:
+The Borrowing Company maintains operational direction, worksite control, and safety supervision throughout the active placement pursuant to the Three-Party Secondment Framework and applicable statutory riders (including Minn. Stat. § 176.061 / Wis. Stat. § 102.29(7)).
+
+5. Payment & Invoicing Floor:
+Invoicing, service fees, and payroll floor commitments proceed continuously on standard weekly cycles throughout the placement until the effective date of release or completed recall.`;
+
+export function computeSignatureHash(payload: {
+    userId: string;
+    agreementType: string;
+    documentVersion: string;
+    typedName: string;
+    timestamp: string;
+}): string {
+    const raw = `${payload.userId}:${payload.agreementType}:${payload.documentVersion}:${payload.typedName.trim()}:${payload.timestamp}`;
+    return createHash("sha256").update(raw, "utf8").digest("hex");
+}
+
+/**
+ * Computes a SHA-256 fingerprint of the exact agreement body text shown to the user.
+ * This is the "WHAT" element of the clickwrap forensic audit trail — proving in court
+ * exactly which version of the legal text the signer saw and accepted.
+ */
+export function computeDocumentHash(bodyText: string): string {
+    return createHash("sha256").update(bodyText.trim(), "utf8").digest("hex");
 }

@@ -1765,6 +1765,9 @@ export type Database = {
           id: string
           labor_burden_rate: number | null
           markup_rate: number | null
+          ot_base_pay_rate: number | null
+          ot_labor_burden_rate: number | null
+          ot_markup_rate: number | null
           overtime_rate: number | null
           updated_at: string | null
           worker_id: string
@@ -1777,6 +1780,9 @@ export type Database = {
           id?: string
           labor_burden_rate?: number | null
           markup_rate?: number | null
+          ot_base_pay_rate?: number | null
+          ot_labor_burden_rate?: number | null
+          ot_markup_rate?: number | null
           overtime_rate?: number | null
           updated_at?: string | null
           worker_id: string
@@ -1789,6 +1795,9 @@ export type Database = {
           id?: string
           labor_burden_rate?: number | null
           markup_rate?: number | null
+          ot_base_pay_rate?: number | null
+          ot_labor_burden_rate?: number | null
+          ot_markup_rate?: number | null
           overtime_rate?: number | null
           updated_at?: string | null
           worker_id?: string

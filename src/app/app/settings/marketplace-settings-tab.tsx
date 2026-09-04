@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/use-toast";
 import { createClient } from "@/lib/supabase/client";
-import { Loader2, Save, Zap, Clock, Moon, CalendarDays, Globe, UserCheck, ShieldCheck } from "lucide-react";
+import { Loader2, Save, Zap, Clock, Moon, CalendarDays, Globe, UserCheck, ShieldCheck, FileText } from "lucide-react";
 import {
     Select,
     SelectContent,
@@ -15,6 +15,9 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
+import { SameDaySlaModal } from "@/components/agreements/same-day-sla-modal";
+import { LongTermSlaModal } from "@/components/agreements/long-term-sla-modal";
+import { getSameDaySlaStatusAction, getLongTermSlaStatusAction } from "./agreements-actions";
 
 const TIMEZONES = [
     { value: "America/New_York",     label: "Eastern Time (ET) — New York" },
@@ -66,10 +69,129 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
     const [minBillableHours, setMinBillableHours]   = useState<number>(Number(company?.min_billable_hours ?? 4));
     const [fallbackGracePeriod, setFallbackGracePeriod] = useState<boolean>(company?.fallback_grace_period_enabled ?? false);
 
+    // SLA Agreement Modal & Status State (Same-Day)
+    const [slaStatus, setSlaStatus] = useState<{
+        accepted: boolean;
+        acceptedAt: string | null;
+        version: string | null;
+        typedName: string | null;
+    }>({
+        accepted: false,
+        acceptedAt: null,
+        version: null,
+        typedName: null,
+    });
+    const [slaModalOpen, setSlaModalOpen] = useState(false);
+    const [slaModalReadOnly, setSlaModalReadOnly] = useState(false);
+    const [sameDayConfirmOff, setSameDayConfirmOff] = useState(false);
+
+    // SLA Agreement Modal & Status State (Long-Term)
+    const [ltSlaStatus, setLtSlaStatus] = useState<{
+        accepted: boolean;
+        acceptedAt: string | null;
+        version: string | null;
+        typedName: string | null;
+    }>({
+        accepted: false,
+        acceptedAt: null,
+        version: null,
+        typedName: null,
+    });
+    const [ltSlaModalOpen, setLtSlaModalOpen] = useState(false);
+    const [ltSlaModalReadOnly, setLtSlaModalReadOnly] = useState(false);
+    const [recallNoticeDays, setRecallNoticeDays] = useState<number | string>(
+        Math.max(3, Number(company?.long_term_recall_notice_days ?? company?.recall_notice_days ?? 3))
+    );
+
+    useEffect(() => {
+        if (!company?.id) return;
+        getSameDaySlaStatusAction(undefined, company.id).then((res) => {
+            if (res.companyAccepted) {
+                setSlaStatus({
+                    accepted: true,
+                    acceptedAt: res.companyAcceptedAt,
+                    version: res.companyVersion,
+                    typedName: res.companyTypedName,
+                });
+            }
+        }).catch((err) => console.error("Error loading company SLA status:", err));
+
+        getLongTermSlaStatusAction(undefined, company.id).then((res) => {
+            if (res.companyAccepted) {
+                setLtSlaStatus({
+                    accepted: true,
+                    acceptedAt: res.companyAcceptedAt,
+                    version: res.companyVersion,
+                    typedName: res.companyTypedName,
+                });
+            }
+        }).catch((err) => console.error("Error loading company LT SLA status:", err));
+    }, [company?.id]);
+
+    const handleToggleSameDay = (checked: boolean) => {
+        if (checked) {
+            if (slaStatus.accepted) {
+                setSameDayOptIn(true);
+            } else {
+                setSlaModalReadOnly(false);
+                setSlaModalOpen(true);
+            }
+        } else {
+            // Show inline confirm — don't turn off immediately
+            setSameDayConfirmOff(true);
+        }
+    };
+
+    const handleSlaAccepted = (data: { version: string; acceptedAt: string; typedName: string }) => {
+        setSlaStatus({
+            accepted: true,
+            acceptedAt: data.acceptedAt,
+            version: data.version,
+            typedName: data.typedName,
+        });
+        setSameDayOptIn(true);
+    };
+
+    const handleToggleLongTerm = (checked: boolean) => {
+        if (checked) {
+            if (ltSlaStatus.accepted) {
+                setLongTermOptIn(true);
+            } else {
+                setLtSlaModalReadOnly(false);
+                setLtSlaModalOpen(true);
+            }
+        } else {
+            setLongTermOptIn(false);
+        }
+    };
+
+    const handleLtSlaAccepted = (data: { version: string; acceptedAt: string; typedName: string; recallDays?: number }) => {
+        setLtSlaStatus({
+            accepted: true,
+            acceptedAt: data.acceptedAt,
+            version: data.version,
+            typedName: data.typedName,
+        });
+        if (data.recallDays !== undefined) {
+            setRecallNoticeDays(Math.max(3, data.recallDays));
+        }
+        setLongTermOptIn(true);
+    };
+
     const handleSave = async () => {
         if (!company?.id) return;
+        if (longTermOptIn && (recallNoticeDays === "" || Number(recallNoticeDays) < 3)) {
+            toast({
+                title: "Invalid Recall Notice",
+                description: "Recall notice cannot be less than 3 days. Minimum allowed is 3 days.",
+                variant: "destructive",
+            });
+            return;
+        }
         setSaving(true);
         try {
+            const finalNotice = Number(recallNoticeDays) || 3;
+            setRecallNoticeDays(finalNotice);
             const res = await fetch("/api/company/marketplace-settings", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -77,6 +199,8 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
                     companyId: company.id,
                     same_day_opt_in: sameDayOptIn,
                     long_term_opt_in: longTermOptIn,
+                    recall_notice_days: finalNotice,
+                    long_term_recall_notice_days: finalNotice,
                     business_hours_start: businessStart + ":00",
                     business_hours_end: businessEnd + ":00",
                     quiet_hours_start: quietStart + ":00",
@@ -135,8 +259,8 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
             <Card className="border border-card-border shadow-sm">
                 <CardHeader className="pb-3">
                     <div className="flex items-center gap-2">
-                        <div className="h-8 w-8 rounded-lg bg-orange-50 flex items-center justify-center">
-                            <Zap className="h-4 w-4 text-orange-500" />
+                        <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center">
+                            <Zap className="h-4 w-4 text-primary" />
                         </div>
                         <div>
                             <CardTitle className="text-sm font-bold text-gray-900">Same-Day Listings</CardTitle>
@@ -147,18 +271,100 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
                     </div>
                 </CardHeader>
                 <CardContent className="pt-0">
-                    <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-100">
-                        <div>
+                    <div className="flex items-center justify-between p-3.5 bg-gray-50 rounded-xl border border-gray-100">
+                        <div className="space-y-1">
                             <p className="text-sm font-semibold text-gray-900">Enable Same-Day Opt-In</p>
-                            <p className="text-xs text-text-secondary mt-0.5">Workers who individually opt-in will appear in same-day marketplace searches</p>
+                            <p className="text-xs text-text-secondary">Workers who individually opt-in will appear in same-day marketplace searches</p>
+                            {slaStatus.accepted ? (
+                                <div className="flex items-center gap-2 pt-0.5">
+                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
+                                        <ShieldCheck className="h-3 w-3 text-emerald-600" />
+                                        Company SLA Accepted ({slaStatus.version ? `v${slaStatus.version}` : 'v1.0'})
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                             setSlaModalReadOnly(true);
+                                            setSlaModalOpen(true);
+                                        }}
+                                        className="text-[11px] text-primary hover:underline font-semibold flex items-center gap-0.5 cursor-pointer"
+                                    >
+                                        <FileText className="h-3 w-3" />
+                                        View Agreement
+                                    </button>
+                                </div>
+                            ) : (
+                                <div className="flex items-center gap-2 pt-0.5">
+                                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md">
+                                        Company SLA Acceptance Required
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setSlaModalReadOnly(false);
+                                            setSlaModalOpen(true);
+                                        }}
+                                        className="text-[11px] text-primary hover:underline font-semibold flex items-center gap-0.5 cursor-pointer"
+                                    >
+                                        <FileText className="h-3 w-3" />
+                                        View &amp; Accept SLA
+                                    </button>
+                                </div>
+                            )}
                         </div>
-                        <Toggle value={sameDayOptIn} onChange={setSameDayOptIn} activeColor="bg-orange-500" />
+                        <Toggle value={sameDayOptIn} onChange={handleToggleSameDay} activeColor="bg-primary" />
                     </div>
-                    {sameDayOptIn && (
-                        <p className="text-xs text-orange-700 bg-orange-50 border border-orange-100 rounded-lg px-3 py-2 mt-3">
+
+                    {/* ── Inline disable-confirm prompt ── */}
+                    {sameDayConfirmOff && (
+                        <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 mt-3">
+                            <span className="font-medium">Disabling will hide you from same-day search results. Confirm?</span>
+                            <div className="flex items-center gap-2 shrink-0">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setSameDayConfirmOff(false);
+                                        setSameDayOptIn(false);
+                                    }}
+                                    className="px-3 py-1 rounded-md bg-red-600 text-white font-semibold hover:bg-red-700 transition-colors cursor-pointer text-xs"
+                                >
+                                    Yes
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setSameDayConfirmOff(false)}
+                                    className="px-3 py-1 rounded-md bg-white border border-gray-300 text-gray-700 font-semibold hover:bg-gray-50 transition-colors cursor-pointer text-xs"
+                                >
+                                    Cancel
+                                </button>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* ── SLA Active confirmation banner ── */}
+                    {sameDayOptIn && slaStatus.accepted && !sameDayConfirmOff && (
+                        <p className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 mt-3 flex items-center gap-1.5 flex-wrap">
+                            <span className="font-semibold">✓ Same-Day SLA Active</span>
+                            <span className="text-emerald-600">·</span>
+                            <span>Accepted on {slaStatus.acceptedAt ? new Date(slaStatus.acceptedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "–"}</span>
+                            <span className="text-emerald-600">·</span>
+                            <a
+                                href="/agreements/same-day-sla"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="font-semibold text-emerald-700 underline hover:text-emerald-900 inline-flex items-center gap-0.5"
+                            >
+                                View SLA ↗
+                            </a>
+                        </p>
+                    )}
+
+                    {sameDayOptIn && !sameDayConfirmOff && !(slaStatus.accepted) && (
+                        <p className="text-xs text-primary bg-primary/5 border border-primary/20 rounded-lg px-3 py-2 mt-3">
                             ⚡ Same-Day is enabled company-wide. Individual workers still need to opt-in on their own profiles and set their arrival notice buffer.
                         </p>
                     )}
+
                 </CardContent>
             </Card>
 
@@ -166,29 +372,120 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
             <Card className="border border-card-border shadow-sm">
                 <CardHeader className="pb-3">
                     <div className="flex items-center gap-2">
-                        <div className="h-8 w-8 rounded-lg bg-blue-50 flex items-center justify-center">
-                            <CalendarDays className="h-4 w-4 text-blue-500" />
+                        <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center">
+                            <CalendarDays className="h-4 w-4 text-primary" />
                         </div>
                         <div>
-                            <CardTitle className="text-sm font-bold text-gray-900">Long-Term Placements</CardTitle>
+                            <CardTitle className="text-sm font-bold text-gray-900">Long-Term Bookings</CardTitle>
                             <CardDescription className="text-xs text-text-secondary mt-0.5">
-                                Allow your workers to be booked for continuous full-time placements (min. 1 week, 40 hrs/week, no set end date)
+                                Allow companies to book you for more than one week, subject to {(() => {
+                                    const days = Number(recallNoticeDays) || 3;
+                                    const article = [8, 11, 18, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89].includes(days) ? "an" : "a";
+                                    return days === 3 ? "a three business day recall." : `${article} ${days} business day recall.`;
+                                })()}
                             </CardDescription>
                         </div>
                     </div>
                 </CardHeader>
                 <CardContent className="pt-0">
-                    <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-100">
-                        <div>
+                    <div className="flex items-center justify-between p-3.5 bg-gray-50 rounded-xl border border-gray-100">
+                        <div className="space-y-1">
                             <p className="text-sm font-semibold text-gray-900">Enable Long-Term Opt-In</p>
-                            <p className="text-xs text-text-secondary mt-0.5">Workers who individually opt-in will appear in long-term placement searches</p>
+                            <p className="text-xs text-text-secondary">
+                                Allow companies to book you for more than one week, subject to {(() => {
+                                    const days = Number(recallNoticeDays) || 3;
+                                    const article = [8, 11, 18, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89].includes(days) ? "an" : "a";
+                                    return days === 3 ? "a three business day recall." : `${article} ${days} business day recall.`;
+                                })()}
+                            </p>
+                            {ltSlaStatus.accepted ? (
+                                <div className="flex items-center gap-2 pt-0.5">
+                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
+                                        <ShieldCheck className="h-3 w-3 text-emerald-600" />
+                                        Company SLA Accepted ({ltSlaStatus.version ? `v${ltSlaStatus.version}` : 'v1.0'})
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setLtSlaModalReadOnly(true);
+                                            setLtSlaModalOpen(true);
+                                        }}
+                                        className="text-[11px] text-primary hover:underline font-semibold flex items-center gap-0.5 cursor-pointer"
+                                    >
+                                        <FileText className="h-3 w-3" />
+                                        View Agreement
+                                    </button>
+                                </div>
+                            ) : (
+                                <div className="flex items-center gap-2 pt-0.5">
+                                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md">
+                                        Company SLA Acceptance Required
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setLtSlaModalReadOnly(false);
+                                            setLtSlaModalOpen(true);
+                                        }}
+                                        className="text-[11px] text-primary hover:underline font-semibold flex items-center gap-0.5 cursor-pointer"
+                                    >
+                                        <FileText className="h-3 w-3" />
+                                        View &amp; Accept SLA
+                                    </button>
+                                </div>
+                            )}
                         </div>
-                        <Toggle value={longTermOptIn} onChange={setLongTermOptIn} activeColor="bg-blue-500" />
+                        <Toggle value={longTermOptIn} onChange={handleToggleLongTerm} activeColor="bg-primary" />
                     </div>
                     {longTermOptIn && (
-                        <p className="text-xs text-blue-700 bg-blue-50 border border-blue-100 rounded-lg px-3 py-2 mt-3">
-                            📅 Long-Term is enabled. You retain a 3-business-day recall right to bring back any worker from a continuous placement at any time.
-                        </p>
+                        <div className="mt-3 space-y-3">
+                            <p className="text-xs text-primary bg-primary/5 border border-primary/20 rounded-lg px-3 py-2">
+                                📅 Long-Term Bookings are enabled. You retain {(() => {
+                                    const days = Number(recallNoticeDays) || 3;
+                                    const article = [8, 11, 18, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89].includes(days) ? "an" : "a";
+                                    return `${article} ${days}-business-day recall right to bring back any worker from a placement.`;
+                                })()}
+                            </p>
+                            <div className="space-y-1.5 p-3.5 bg-gray-50/80 rounded-xl border border-gray-200">
+                                <div className="flex items-center justify-between">
+                                    <Label htmlFor="company_recall_notice" className="text-xs font-semibold text-gray-800 flex items-center gap-1.5">
+                                        <Clock className="h-3.5 w-3.5 text-primary" />
+                                        Recall Notice (days needed to withdraw)
+                                    </Label>
+                                    <span className="text-xs font-bold text-primary bg-primary/10 border border-primary/20 rounded px-2 py-0.5">
+                                        {Number(recallNoticeDays) || 3} day{Number(recallNoticeDays) !== 1 ? "s" : ""}
+                                    </span>
+                                </div>
+                                <div className="flex items-center gap-3">
+                                    <Input
+                                        id="company_recall_notice"
+                                        type="number"
+                                        min={3}
+                                        max={60}
+                                        value={recallNoticeDays}
+                                        onChange={e => {
+                                            const raw = e.target.value;
+                                            if (raw === "") {
+                                                setRecallNoticeDays("");
+                                                return;
+                                            }
+                                            const val = parseInt(raw, 10);
+                                            setRecallNoticeDays(isNaN(val) ? "" : val);
+                                        }}
+                                        className={`h-9 w-28 text-sm bg-white font-medium ${longTermOptIn && recallNoticeDays !== "" && Number(recallNoticeDays) < 3 ? "border-red-500 focus-visible:ring-red-500 text-red-600" : ""}`}
+                                    />
+                                    {longTermOptIn && recallNoticeDays !== "" && Number(recallNoticeDays) < 3 ? (
+                                        <p className="text-xs text-red-600 font-medium">
+                                            ⚠️ Recall notice cannot be less than 3 days.
+                                        </p>
+                                    ) : (
+                                        <p className="text-xs text-text-secondary">
+                                            Minimum: 3 days. You can increase this number, but not make it smaller than 3 days.
+                                        </p>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
                     )}
                 </CardContent>
             </Card>
@@ -316,6 +613,45 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
                     </div>
                 </CardContent>
             </Card>
+
+            {/* Same-Day SLA Agreement Modal */}
+            <SameDaySlaModal
+                open={slaModalOpen}
+                onOpenChange={setSlaModalOpen}
+                role="COMPANY"
+                companyId={company?.id}
+                readOnly={slaModalReadOnly}
+                alreadyAccepted={slaStatus.accepted}
+                acceptedAt={slaStatus.acceptedAt}
+                acceptedVersion={slaStatus.version}
+                acceptedTypedName={slaStatus.typedName}
+                onAccepted={handleSlaAccepted}
+                onDeclined={() => {
+                    if (!slaStatus.accepted) {
+                        setSameDayOptIn(false);
+                    }
+                }}
+            />
+
+            {/* Long-Term SLA Agreement Modal */}
+            <LongTermSlaModal
+                open={ltSlaModalOpen}
+                onOpenChange={setLtSlaModalOpen}
+                role="COMPANY"
+                companyId={company?.id}
+                initialRecallDays={Number(recallNoticeDays) || 3}
+                readOnly={ltSlaModalReadOnly}
+                alreadyAccepted={ltSlaStatus.accepted}
+                acceptedAt={ltSlaStatus.acceptedAt}
+                acceptedVersion={ltSlaStatus.version}
+                acceptedTypedName={ltSlaStatus.typedName}
+                onAccepted={handleLtSlaAccepted}
+                onDeclined={() => {
+                    if (!ltSlaStatus.accepted) {
+                        setLongTermOptIn(false);
+                    }
+                }}
+            />
 
             {/* ─── Save Button ─── */}
             <div className="flex justify-end pt-2">

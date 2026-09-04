@@ -441,13 +441,15 @@ export default function ProfilePage() {
             {(activeTab === "Marketplace Preferences" || activeTab === "Work Preferences") && (
                 <div className="space-y-6">
                     <MarketplacePreferencesTab
+                        targetUserId={userData?.id}
+                        onSaveSuccess={fetchAll}
                         initialData={{
                             travel_radius_miles: workerProfile?.travel_radius_miles ?? null,
                             earliest_start_time: workerProfile?.earliest_start_time ?? null,
                             latest_end_time: workerProfile?.latest_end_time ?? null,
                             tools_equipment: workerProfile?.tools_equipment || "",
                             same_day_opt_in: workerProfile?.same_day_opt_in ?? false,
-                            same_day_notice_hours: workerProfile?.same_day_notice_hours ?? 1.5,
+                            same_day_notice_hours: workerProfile?.same_day_notice_hours ? Number(workerProfile.same_day_notice_hours) : 1.5,
                             long_term_eligible: workerProfile?.long_term_eligible ?? false,
                         }}
                     />

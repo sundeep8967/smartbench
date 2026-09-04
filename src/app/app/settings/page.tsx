@@ -63,6 +63,7 @@ export default function SettingsPage() {
         if (normalized === "policies") return "Policies";
         if (normalized === "breaks & lunch" || normalized === "breaks") return "Breaks & Lunch";
         if (normalized === "banking & payouts" || normalized === "banking" || normalized === "payouts") return "Banking & Payouts";
+        if (normalized === "marketplace" || normalized === "marketplace settings") return "Marketplace";
         if (normalized === "team members" || normalized === "team") return "Team Members";
         if (normalized === "roles" || normalized === "roles & permissions") return "Roles";
         return "Company Profile";

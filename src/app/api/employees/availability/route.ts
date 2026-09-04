@@ -20,10 +20,46 @@ export async function GET(request: NextRequest) {
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-    return NextResponse.json({ availability: availability || [] });
+    const member = await getTenantContext(supabase, user.id);
+    let defaultRecallNoticeDays = 3;
+    if (member?.company_id) {
+        const { data: companyData } = await supabase
+            .from("companies")
+            .select("recall_notice_days")
+            .eq("id", member.company_id)
+            .maybeSingle();
+        if (companyData && companyData.recall_notice_days !== null && companyData.recall_notice_days !== undefined) {
+            defaultRecallNoticeDays = Math.max(3, Number(companyData.recall_notice_days));
+        }
+    }
+
+    // Fetch confirmed/pending bookings for this worker so the calendar can show booked days in blue
+    const { data: bookings } = await supabase
+        .from("bookings")
+        .select("start_date, end_date, status")
+        .eq("worker_id", workerId)
+        .in("status", ["Confirmed", "Pending"]);
+
+    // Expand booking date ranges into individual ISO date strings
+    const bookedDates: string[] = [];
+    for (const booking of bookings || []) {
+        if (!booking.start_date) continue;
+        const cur = new Date(booking.start_date);
+        const end = booking.end_date ? new Date(booking.end_date) : cur;
+        while (cur <= end) {
+            bookedDates.push(cur.toISOString().split("T")[0]);
+            cur.setDate(cur.getDate() + 1);
+        }
+    }
+
+    return NextResponse.json({
+        availability: availability || [],
+        default_recall_notice_days: defaultRecallNoticeDays,
+        booked_dates: Array.from(new Set(bookedDates)),
+    });
 }
 
-// POST /api/workers/availability — Set availability window + blocked dates
+// POST /api/workers/availability — Set available dates
 export async function POST(request: NextRequest) {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
@@ -34,7 +70,7 @@ export async function POST(request: NextRequest) {
     if (!member) return NextResponse.json({ error: "No active company" }, { status: 403 });
 
     const body = await request.json();
-    const { worker_id, availability_mode, start_date, end_date, blocked_dates, recall_notice_days, minimum_shift_length_hours } = body;
+    const { worker_id, available_dates, recall_notice_days, minimum_shift_length_hours } = body;
     const targetWorkerId = worker_id || user.id;
 
     // Only managers, admins, supervisors, and superadmins can list/manage worker availability
@@ -49,8 +85,8 @@ export async function POST(request: NextRequest) {
         }, { status: 403 });
     }
 
-    if (!start_date) {
-        return NextResponse.json({ error: "start_date required" }, { status: 400 });
+    if (recall_notice_days !== undefined && Number(recall_notice_days) < 3) {
+        return NextResponse.json({ error: "Recall notice cannot be less than 3 days" }, { status: 400 });
     }
 
     // Verify the admin has permission to modify this worker's availability
@@ -67,17 +103,22 @@ export async function POST(request: NextRequest) {
         }
     }
 
-    // Upsert availability record (handles update if record already exists for this unique worker/company pair)
+    // Derive start/end from available_dates for backward compat columns
+    const sortedDates = [...(available_dates || [])].sort();
+    const derivedStart = sortedDates[0] || new Date().toISOString().split("T")[0];
+    const derivedEnd = sortedDates[sortedDates.length - 1] || null;
+
     const { data, error } = await supabase
         .from("worker_availability")
         .upsert({
             worker_id: targetWorkerId,
             company_id: member.company_id,
-            availability_mode: availability_mode || "available",
-            start_date,
-            end_date: end_date || null,
-            blocked_dates: blocked_dates || [],
-            recall_notice_days: recall_notice_days || 7,
+            availability_mode: "available",
+            start_date: derivedStart,
+            end_date: derivedEnd,
+            available_dates: available_dates || [],
+            blocked_dates: [],           // legacy field — no longer used
+            recall_notice_days: Math.max(3, Number(recall_notice_days) || 3),
             minimum_shift_length_hours: minimum_shift_length_hours || 4,
             is_active: true,
             updated_at: new Date().toISOString()
@@ -130,7 +171,7 @@ export async function DELETE(request: NextRequest) {
 
     const { error } = await supabase
         .from("worker_availability")
-        .update({ is_active: false })
+        .update({ is_active: false, available_dates: [] })
         .eq("worker_id", targetWorkerId);
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });

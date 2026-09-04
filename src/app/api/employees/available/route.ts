@@ -74,7 +74,7 @@ export async function GET(request: NextRequest) {
             start_date,
             end_date,
             blocked_dates,
-            companies(id, name, break_policy_type, lunch_policy_type, is_shadow_banned, city, state, business_hours_start, business_hours_end, quiet_hours_start, quiet_hours_end, timezone)
+            companies(id, name, break_policy_type, lunch_policy_type, is_shadow_banned, city, state, business_hours_start, business_hours_end, quiet_hours_start, quiet_hours_end, timezone, same_day_opt_in, long_term_opt_in)
         `)
         .eq('is_active', true)
         .neq('company_id', member.company_id);
@@ -102,6 +102,8 @@ export async function GET(request: NextRequest) {
         start_date: string | null;
         end_date: string | null;
         blocked_dates: string[] | null;
+        company_same_day_opt_in: boolean;
+        company_long_term_opt_in: boolean;
         sla_config: {
             businessHoursStart: string;
             businessHoursEnd: string;
@@ -122,6 +124,8 @@ export async function GET(request: NextRequest) {
             start_date: a.start_date,
             end_date: a.end_date,
             blocked_dates: a.blocked_dates,
+            company_same_day_opt_in: a.companies?.same_day_opt_in ?? false,
+            company_long_term_opt_in: a.companies?.long_term_opt_in ?? false,
             sla_config: {
                 businessHoursStart: a.companies?.business_hours_start || "07:00",
                 businessHoursEnd: a.companies?.business_hours_end || "17:00",
@@ -581,8 +585,8 @@ export async function GET(request: NextRequest) {
             on_time_pct: onTimeRating,
             overall_rating: overallRating ? Number(overallRating).toFixed(1) : null,
             review_count: reviewCount,
-            long_term_eligible: w.long_term_eligible || false,
-            same_day_opt_in: w.same_day_opt_in || false,
+            long_term_eligible: Boolean(w.long_term_eligible && (avail ? avail.company_long_term_opt_in : true)),
+            same_day_opt_in: Boolean(w.same_day_opt_in && (avail ? avail.company_same_day_opt_in : true)),
 
             // Gamification (v3.0 spec)
             reliability_score: w.reliability_score != null ? Number(w.reliability_score) : 100,
