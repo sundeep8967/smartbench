@@ -90,14 +90,14 @@ function RoleEditorCard({
     isRequired?: boolean;
 }) {
     const SECTORS = [
-        { value: 'commercial',   label: '🏗️ Commercial' },
-        { value: 'residential',  label: '🏠 Residential' },
-        { value: 'industrial',   label: '🏭 Industrial' },
+        { value: 'commercial',   label: 'Commercial' },
+        { value: 'residential',  label: 'Residential' },
+        { value: 'industrial',   label: 'Industrial' },
     ];
     const PROJECT_TYPES = [
-        { value: 'new_construction', label: '🏗️ New Construction' },
-        { value: 'renovation',       label: '🔨 Renovation / Remodel' },
-        { value: 'service_repair',   label: '🔧 Service & Repair' },
+        { value: 'new_construction', label: 'New Construction' },
+        { value: 'renovation',       label: 'Renovation / Remodel' },
+        { value: 'service_repair',   label: 'Service & Repair' },
     ];
 
     const toggleValue = (arr: string[], val: string) =>
