@@ -178,7 +178,7 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
     const blockedCount = blockedDates.size;
 
     return (
-        <Card className="shadow-sm border-card-border max-w-3xl">
+        <Card className="shadow-sm border-card-border w-full">
             <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4">
                 <div className="flex items-center justify-between">
                     <CardTitle className="text-base font-bold text-gray-900 flex items-center">
