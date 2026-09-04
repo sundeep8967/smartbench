@@ -9,11 +9,29 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SelectGr
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/use-toast";
 import { updateGeneralProfileAction } from "@/app/app/settings/actions";
-import { LocationPickerMap } from "@/components/ui/location-picker-map";
+import { createClient } from "@/lib/supabase/client";
 import { AddressInput } from "@/components/ui/address-input";
-import { Camera, User, Phone, MapPin, Globe, Plus, X, Save, Loader2 } from "lucide-react";
+import { Camera, User, Phone, MapPin, Globe, Plus, X, Save, Loader2, Info } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import tzlookup from "tz-lookup";
 import { FEATURED_LANGUAGES, OTHER_LANGUAGES, PROFICIENCIES } from "@/lib/constants/languages";
+
+function InfoTooltip({ text, side = "top" }: { text: string; side?: "top" | "bottom" | "left" | "right" }) {
+    return (
+        <TooltipProvider delayDuration={100}>
+            <Tooltip>
+                <TooltipTrigger asChild>
+                    <span className="inline-flex items-center justify-center h-4 w-4 rounded-full bg-blue-100 text-blue-600 cursor-default shrink-0" aria-label="More info">
+                        <Info size={10} strokeWidth={2.5} />
+                    </span>
+                </TooltipTrigger>
+                <TooltipContent side={side} className="max-w-xs text-xs leading-relaxed bg-gray-900 text-white px-3 py-2 rounded-lg shadow-xl border-0 font-normal">
+                    {text}
+                </TooltipContent>
+            </Tooltip>
+        </TooltipProvider>
+    );
+}
 
 export function formatPhoneNumber(input: string): string {
     if (!input) return "";
@@ -123,8 +141,6 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, onDir
     const [zipCode, setZipCode] = useState(initialData.home_zip_code || "");
     const [lat, setLat] = useState<number | undefined>(initialData.lat ?? undefined);
     const [lng, setLng] = useState<number | undefined>(initialData.lng ?? undefined);
-    const [isPinMoved, setIsPinMoved] = useState(false);
-    const [isPinConfirmed, setIsPinConfirmed] = useState(false);
 
     // Languages state
     const savedLanguages: Language[] = initialData.languages || [];
@@ -228,23 +244,8 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, onDir
             if (components.lat && components.lng) {
                 setLat(components.lat);
                 setLng(components.lng);
-                setIsPinMoved(false);
-                setIsPinConfirmed(true);
             }
         }
-    };
-
-    // Handle pin drag on map
-    const handleLocationChange = (newLat: number, newLng: number, address?: string, components?: any) => {
-        setLat(newLat);
-        setLng(newLng);
-        if (components) {
-            if (components.city) setCity(components.city);
-            if (components.state) setState(components.state);
-            if (components.zipCode) setZipCode(components.zipCode);
-        }
-        setIsPinMoved(true);
-        setIsPinConfirmed(false);
     };
 
     const initialEnglish = (initialData.languages || []).find(l => l.name === "English")?.proficiency || "";
@@ -310,11 +311,26 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, onDir
                 throw new Error(result.error);
             }
 
+            // Sync auth metadata on client if updating own profile
+            try {
+                const supabaseClient = createClient();
+                await supabaseClient.auth.updateUser({
+                    data: {
+                        full_name: fullName.trim(),
+                        name: fullName.trim(),
+                        phone: phone.trim(),
+                    }
+                });
+            } catch (authErr) {
+                console.warn("Client auth metadata update error:", authErr);
+            }
+
             toast({ title: "Profile updated", description: "Your general information has been saved.", variant: "success" });
             lastDispatchedDirty.current = false;
             onDirtyChange?.(false);
             if (typeof window !== "undefined") {
                 window.dispatchEvent(new CustomEvent("profilePhotoUpdated", { detail: { url: avatarUrl } }));
+                window.dispatchEvent(new CustomEvent("profileNameUpdated", { detail: { name: fullName.trim() } }));
                 window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty: false } }));
                 window.dispatchEvent(new CustomEvent("employeeProfileDirtyStatus", { detail: { isDirty: false } }));
             }
@@ -339,9 +355,6 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, onDir
                         <User className="h-5 w-5 text-primary" />
                         Personal Details
                     </CardTitle>
-                    <CardDescription>
-                        Update your photo, name, and direct contact details.
-                    </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
                     {/* Avatar Upload Section */}
@@ -390,7 +403,7 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, onDir
                                 <div className="text-center sm:text-left space-y-1.5 flex-1">
                                     <p className="text-sm font-semibold text-gray-900">Profile Photo</p>
                                     <p className="text-xs text-text-secondary">
-                                        JPG, PNG or WebP (max 5MB). Professional headshot recommended.
+                                        JPG, PNG or WebP (max 5MB).
                                     </p>
                                     <div className="pt-1 flex gap-2 justify-center sm:justify-start">
                                         <Button
@@ -460,12 +473,9 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, onDir
                         </div>
 
                         <div className="space-y-1.5">
-                            <div className="flex items-center justify-between">
-                                <Label htmlFor="phone" className="text-xs font-bold text-gray-700">
-                                    Phone Number <span className="text-red-500">*</span>
-                                </Label>
-                                <span className="text-[11px] text-text-tertiary">10 digits (US)</span>
-                            </div>
+                            <Label htmlFor="phone" className="text-xs font-bold text-gray-700">
+                                Phone Number <span className="text-red-500">*</span>
+                            </Label>
                             <div className="relative">
                                 <Input
                                     id="phone"
@@ -499,7 +509,6 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, onDir
                                 className="bg-slate-50 border-slate-200 text-slate-800 font-medium cursor-not-allowed focus-visible:ring-0 focus-visible:border-slate-200 select-all"
                             />
                         </div>
-                        <p className="text-[11px] text-text-tertiary">Email address is tied to your login account.</p>
                     </div>
                 </CardContent>
             </Card>
@@ -509,11 +518,9 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, onDir
                 <CardHeader>
                     <CardTitle className="text-lg font-bold text-gray-900 flex items-center gap-2">
                         <MapPin className="h-5 w-5 text-primary" />
-                        Home Address & Location
+                        Home Address
+                        <InfoTooltip text="Used to calculate travel radius and job site proximity on the marketplace." />
                     </CardTitle>
-                    <CardDescription>
-                        Used to calculate travel radius and job site proximity on the marketplace.
-                    </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                     <div className="space-y-1.5">
@@ -555,32 +562,6 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, onDir
                             />
                         </div>
                     </div>
-
-                    {/* Location Pin Map */}
-                    {lat && lng && (
-                        <div className="pt-2">
-                            <div className="flex items-center justify-between mb-2">
-                                <Label className="text-xs font-semibold text-gray-700">Refine Location on Map</Label>
-                                {isPinMoved && !isPinConfirmed && (
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        onClick={() => setIsPinConfirmed(true)}
-                                        className="h-8 px-3 text-xs font-bold bg-primary text-white hover:bg-primary/90 shadow-sm cursor-pointer transition-all duration-200"
-                                    >
-                                        Confirm Pin Location
-                                    </Button>
-                                )}
-                            </div>
-                            <div className="h-52 rounded-xl overflow-hidden border border-gray-200">
-                                <LocationPickerMap
-                                    lat={lat}
-                                    lng={lng}
-                                    onChange={handleLocationChange}
-                                />
-                            </div>
-                        </div>
-                    )}
                 </CardContent>
             </Card>
 

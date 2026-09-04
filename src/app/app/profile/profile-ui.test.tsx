@@ -7,6 +7,14 @@ import { MarketplacePreferencesTab } from '@/components/profile/marketplace-pref
 import * as actions from '@/app/app/settings/actions';
 
 // Mock server actions
+vi.mock('@/lib/supabase/client', () => ({
+    createClient: () => ({
+        auth: {
+            updateUser: vi.fn().mockResolvedValue({ data: {}, error: null }),
+        },
+    }),
+}));
+
 vi.mock('@/app/app/settings/actions', () => ({
     updateGeneralProfileAction: vi.fn().mockResolvedValue({ success: true }),
     getWorkerRolesAction: vi.fn().mockResolvedValue({
@@ -18,6 +26,57 @@ vi.mock('@/app/app/settings/actions', () => ({
     removeAvatarAction: vi.fn().mockResolvedValue({ success: true }),
     updateMarketplacePreferencesAction: vi.fn().mockResolvedValue({ success: true }),
     updateWorkerProfileAction: vi.fn().mockResolvedValue({ success: true }),
+}));
+
+vi.mock('@/app/app/settings/agreements-actions', () => ({
+    getSameDaySlaStatusAction: vi.fn().mockResolvedValue({
+        workerAccepted: true,
+        workerAcceptedAt: '2026-09-04T12:00:00Z',
+        workerVersion: '1.0',
+        workerTypedName: 'Test Worker',
+        companyAccepted: true,
+        companyAcceptedAt: '2026-09-04T12:00:00Z',
+        companyVersion: '1.0',
+        companyTypedName: 'Test Company Admin',
+    }),
+    getSameDaySlaTemplateAction: vi.fn().mockResolvedValue({
+        id: 'sd-test',
+        agreement_key: 'SD',
+        display_name: 'Same-Day Booking SLA',
+        body_text: 'Test SLA Body Text',
+        version: '1.0',
+        updated_at: '2026-09-04T12:00:00Z',
+    }),
+    acceptSameDaySlaAction: vi.fn().mockResolvedValue({
+        success: true,
+        version: '1.0',
+        acceptedAt: '2026-09-04T12:00:00Z',
+        typedName: 'Test Worker',
+    }),
+    getLongTermSlaStatusAction: vi.fn().mockResolvedValue({
+        workerAccepted: true,
+        workerAcceptedAt: '2026-09-04T12:00:00Z',
+        workerVersion: '1.0',
+        workerTypedName: 'Test Worker',
+        companyAccepted: true,
+        companyAcceptedAt: '2026-09-04T12:00:00Z',
+        companyVersion: '1.0',
+        companyTypedName: 'Test Company Admin',
+    }),
+    getLongTermSlaTemplateAction: vi.fn().mockResolvedValue({
+        id: 'lt-test',
+        agreement_key: 'LT',
+        display_name: 'Long-Term Booking SLA',
+        body_text: 'Test Long-Term SLA Body Text',
+        version: '1.0',
+        updated_at: '2026-09-04T12:00:00Z',
+    }),
+    acceptLongTermSlaAction: vi.fn().mockResolvedValue({
+        success: true,
+        version: '1.0',
+        acceptedAt: '2026-09-04T12:00:00Z',
+        typedName: 'Test Worker',
+    }),
 }));
 
 global.ResizeObserver = class {

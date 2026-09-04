@@ -6,7 +6,40 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { LucideIcon, Plus, X, ChevronDown, Award, Trash2 } from "lucide-react";
+import {
+    LucideIcon,
+    Plus,
+    X,
+    ChevronDown,
+    Award,
+    Trash2,
+    Info,
+    Upload,
+    FileText,
+    Image as ImageIcon,
+    ExternalLink,
+    Loader2,
+    Paperclip,
+} from "lucide-react";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { useToast } from "@/components/ui/use-toast";
+
+function InfoTooltip({ text, side = "top" }: { text: string; side?: "top" | "bottom" | "left" | "right" }) {
+    return (
+        <TooltipProvider delayDuration={100}>
+            <Tooltip>
+                <TooltipTrigger asChild>
+                    <span className="inline-flex items-center justify-center h-4 w-4 rounded-full bg-blue-100 text-blue-600 cursor-default shrink-0" aria-label="More info">
+                        <Info size={10} strokeWidth={2.5} />
+                    </span>
+                </TooltipTrigger>
+                <TooltipContent side={side} className="max-w-xs text-xs leading-relaxed bg-gray-900 text-white px-3 py-2 rounded-lg shadow-xl border-0 font-normal">
+                    {text}
+                </TooltipContent>
+            </Tooltip>
+        </TooltipProvider>
+    );
+}
 
 export interface CredentialItem {
     id?: string;
@@ -32,6 +65,7 @@ interface CredentialSectionProps {
     disclaimer?: string;
     systemOptions: Array<{ id: string; name: string; credential_type: string }>;
     selectedItems: CredentialItem[];
+    workerId?: string;
     onAddItem: (item: CredentialItem) => void;
     onUpdateItem: (index: number, item: CredentialItem) => void;
     onRemoveItem: (index: number) => void;
@@ -45,14 +79,18 @@ export function CredentialSection({
     disclaimer,
     systemOptions,
     selectedItems,
+    workerId,
     onAddItem,
     onUpdateItem,
     onRemoveItem,
 }: CredentialSectionProps) {
     const [search, setSearch] = useState("");
     const [isOpen, setIsOpen] = useState(false);
+    const [uploadingIdx, setUploadingIdx] = useState<number | null>(null);
     const containerRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
+    const fileInputRefs = useRef<{ [key: number]: HTMLInputElement | null }>({});
+    const { toast } = useToast();
 
     // Filter system options by category and search
     const filteredCatalog = systemOptions.filter(
@@ -91,6 +129,74 @@ export function CredentialSection({
         inputRef.current?.blur();
     };
 
+    const handleFileUpload = async (idx: number, file: File) => {
+        if (!file) return;
+
+        // 10MB size limit
+        if (file.size > 10 * 1024 * 1024) {
+            toast({
+                title: "File too large",
+                description: "Document or card photo must be under 10MB.",
+                variant: "destructive",
+            });
+            return;
+        }
+
+        const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+        const isImage = file.type.startsWith("image/") || /\.(jpg|jpeg|png|webp|gif|heic)$/i.test(file.name);
+
+        if (!isPdf && !isImage) {
+            toast({
+                title: "Unsupported file type",
+                description: "Please upload a PDF document or a card photo (JPG, PNG, WEBP).",
+                variant: "destructive",
+            });
+            return;
+        }
+
+        try {
+            setUploadingIdx(idx);
+            const formData = new FormData();
+            formData.append("file", file);
+            if (workerId) {
+                formData.append("worker_id", workerId);
+            }
+
+            const res = await fetch("/api/upload/certification", {
+                method: "POST",
+                body: formData,
+            });
+
+            const data = await res.json();
+            if (!res.ok) {
+                throw new Error(data.error || "Failed to upload document");
+            }
+
+            onUpdateItem(idx, {
+                ...selectedItems[idx],
+                document_url: data.url,
+            });
+
+            toast({
+                title: "Document attached",
+                description: "Credential card/document was uploaded successfully.",
+                variant: "success" as any,
+            });
+        } catch (err: any) {
+            console.error("Upload error:", err);
+            toast({
+                title: "Upload failed",
+                description: err.message || "Failed to upload document. Please try again.",
+                variant: "destructive",
+            });
+        } finally {
+            setUploadingIdx(null);
+            if (fileInputRefs.current[idx]) {
+                fileInputRefs.current[idx]!.value = "";
+            }
+        }
+    };
+
     return (
         <Card className="border border-card-border shadow-sm">
             <CardHeader className="pb-3">
@@ -98,6 +204,7 @@ export function CredentialSection({
                     <CardTitle className="text-base font-bold text-gray-900 flex items-center gap-2">
                         <Icon className="h-5 w-5 text-primary flex-shrink-0" />
                         {title}
+                        {description && <InfoTooltip text={description} />}
                         {selectedItems.length > 0 && (
                             <Badge variant="secondary" className="text-xs bg-primary/10 text-primary border border-primary/20">
                                 {selectedItems.length}
@@ -105,9 +212,6 @@ export function CredentialSection({
                         )}
                     </CardTitle>
                 </div>
-                <CardDescription className="text-xs text-text-tertiary">
-                    {description}
-                </CardDescription>
                 {disclaimer && (
                     <div className="mt-2 p-2.5 bg-amber-50/80 border border-amber-200 rounded-lg text-xs text-amber-900 flex items-start gap-2">
                         <span className="font-bold flex-shrink-0">⚠️ Notice:</span>
@@ -129,7 +233,7 @@ export function CredentialSection({
                             }}
                             onFocus={() => setIsOpen(true)}
                             onClick={() => setIsOpen(true)}
-                            placeholder={`Search catalog ${title.toLowerCase()}...`}
+                            placeholder="Search"
                             onKeyDown={(e) => {
                                 if (e.key === "Enter") {
                                     e.preventDefault();
@@ -185,10 +289,37 @@ export function CredentialSection({
                                         <span>{opt.name}</span>
                                     </button>
                                 ))}
-                                {filteredCatalog.length === 0 && (
+                                {filteredCatalog.length === 0 && !search.trim() && (
                                     <div className="px-3 py-3 text-xs text-text-tertiary text-center italic">
                                         No matching {title.toLowerCase()} found in catalog.
                                     </div>
+                                )}
+                                {search.trim() && !selectedItems.some((sel) => sel.name.toLowerCase() === search.trim().toLowerCase()) && (
+                                    <button
+                                        type="button"
+                                        onMouseDown={(e) => {
+                                            e.preventDefault();
+                                            onAddItem({
+                                                name: search.trim(),
+                                                system_certification_id: null,
+                                                credential_type: credentialType,
+                                                cert_number: "",
+                                                issuing_org: "",
+                                                issue_date: "",
+                                                expiration_date: "",
+                                                document_url: "",
+                                                years_experience: credentialType === "equipment" ? 1 : null,
+                                                appointing_employer: "",
+                                            });
+                                            setSearch("");
+                                            setIsOpen(false);
+                                            inputRef.current?.blur();
+                                        }}
+                                        className="w-full text-left px-3 py-2 text-sm border-t border-gray-100 bg-gray-50/80 hover:bg-primary/5 hover:text-primary transition-colors flex items-center gap-2 text-primary font-medium cursor-pointer"
+                                    >
+                                        <Plus size={13} strokeWidth={2.5} className="text-primary flex-shrink-0" />
+                                        <span>Add &quot;{search.trim()}&quot; (Custom)</span>
+                                    </button>
                                 )}
                             </div>
                         </div>
@@ -341,6 +472,115 @@ export function CredentialSection({
                                             />
                                         </div>
                                     </>
+                                )}
+                            </div>
+
+                            {/* Optional Card / PDF Attachment */}
+                            <div className="pt-2 border-t border-gray-200/80">
+                                <input
+                                    type="file"
+                                    ref={(el) => {
+                                        fileInputRefs.current[idx] = el;
+                                    }}
+                                    accept="application/pdf,image/*"
+                                    className="hidden"
+                                    onChange={(e) => {
+                                        const file = e.target.files?.[0];
+                                        if (file) {
+                                            handleFileUpload(idx, file);
+                                        }
+                                    }}
+                                />
+
+                                {item.document_url ? (
+                                    <div className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-white border border-gray-200 shadow-2xs">
+                                        <div className="flex items-center gap-2.5 min-w-0">
+                                            <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+                                                {item.document_url.toLowerCase().includes(".pdf") ? (
+                                                    <FileText className="h-4 w-4 text-red-500" />
+                                                ) : (
+                                                    <ImageIcon className="h-4 w-4 text-primary" />
+                                                )}
+                                            </div>
+                                            <div className="min-w-0">
+                                                <div className="flex items-center gap-1.5">
+                                                    <span className="text-xs font-semibold text-gray-900 truncate">
+                                                        Attached Card / Document
+                                                    </span>
+                                                    <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4 bg-emerald-50 text-emerald-700 border-emerald-200">
+                                                        Attached
+                                                    </Badge>
+                                                </div>
+                                                <a
+                                                    href={item.document_url}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline font-medium"
+                                                >
+                                                    <span>View / Download</span>
+                                                    <ExternalLink size={10} />
+                                                </a>
+                                            </div>
+                                        </div>
+
+                                        <div className="flex items-center gap-1.5 shrink-0">
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                disabled={uploadingIdx === idx}
+                                                onClick={() => fileInputRefs.current[idx]?.click()}
+                                                className="h-7 text-xs px-2.5 text-gray-700 hover:text-gray-900 cursor-pointer"
+                                            >
+                                                {uploadingIdx === idx ? (
+                                                    <Loader2 size={12} className="animate-spin text-primary" />
+                                                ) : (
+                                                    "Replace"
+                                                )}
+                                            </Button>
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="sm"
+                                                disabled={uploadingIdx === idx}
+                                                onClick={() => onUpdateItem(idx, { ...item, document_url: "" })}
+                                                className="h-7 text-xs px-2 text-gray-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                                                title="Remove attached document"
+                                            >
+                                                <Trash2 size={13} />
+                                            </Button>
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-lg bg-white border border-dashed border-gray-300">
+                                        <div className="flex items-center gap-2 min-w-0">
+                                            <Paperclip size={14} className="text-gray-400 shrink-0" />
+                                            <div>
+                                                <span className="text-xs font-medium text-gray-700">Credential Card or Certificate</span>
+                                                <span className="text-[11px] text-gray-400 ml-1.5">(Optional • PDF or photo)</span>
+                                            </div>
+                                        </div>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            disabled={uploadingIdx === idx}
+                                            onClick={() => fileInputRefs.current[idx]?.click()}
+                                            className="h-7 text-xs px-2.5 flex items-center gap-1.5 bg-gray-50 hover:bg-gray-100 text-gray-700 cursor-pointer shrink-0"
+                                        >
+                                            {uploadingIdx === idx ? (
+                                                <>
+                                                    <Loader2 size={12} className="animate-spin text-primary" />
+                                                    <span>Uploading...</span>
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <Upload size={12} />
+                                                    <span>Upload PDF / Card Photo</span>
+                                                </>
+                                            )}
+                                        </Button>
+                                    </div>
                                 )}
                             </div>
                         </div>

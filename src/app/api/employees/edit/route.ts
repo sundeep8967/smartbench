@@ -21,10 +21,16 @@ export async function POST(request: NextRequest) {
             base_pay_rate,
             labor_burden_rate,
             markup_rate,
+            overtime_rate,
+            ot_base_pay_rate,
+            ot_labor_burden_rate,
+            ot_markup_rate,
             approve, // boolean flag to approve worker profile and onboarding
             reject, // boolean flag to reject and send worker back to edit their profile
             rejectNote, // optional note from admin explaining what needs to change
             // Profile page fields
+            same_day_opt_in,
+            same_day_notice_hours,
             long_term_eligible,
             home_zip_code,
             max_travel_distance_miles,
@@ -79,6 +85,8 @@ export async function POST(request: NextRequest) {
 
         // Update worker_profiles with any provided fields
         const profileUpdates: Record<string, any> = { updated_at: new Date().toISOString() };
+        if (same_day_opt_in !== undefined) profileUpdates.same_day_opt_in = same_day_opt_in;
+        if (same_day_notice_hours !== undefined) profileUpdates.same_day_notice_hours = same_day_notice_hours;
         if (long_term_eligible !== undefined) profileUpdates.long_term_eligible = long_term_eligible;
         if (home_zip_code !== undefined) profileUpdates.home_zip_code = home_zip_code;
         if (max_travel_distance_miles !== undefined) profileUpdates.max_travel_distance_miles = max_travel_distance_miles;
@@ -163,6 +171,18 @@ export async function POST(request: NextRequest) {
         }
         if (markup_rate !== undefined && markup_rate !== null && !isNaN(Number(markup_rate))) {
             ratePayload.markup_rate = Number(markup_rate);
+        }
+        if (overtime_rate !== undefined && overtime_rate !== null && !isNaN(Number(overtime_rate))) {
+            ratePayload.overtime_rate = Number(overtime_rate);
+        }
+        if (ot_base_pay_rate !== undefined && ot_base_pay_rate !== null && !isNaN(Number(ot_base_pay_rate))) {
+            ratePayload.ot_base_pay_rate = Number(ot_base_pay_rate);
+        }
+        if (ot_labor_burden_rate !== undefined && ot_labor_burden_rate !== null && !isNaN(Number(ot_labor_burden_rate))) {
+            ratePayload.ot_labor_burden_rate = Number(ot_labor_burden_rate);
+        }
+        if (ot_markup_rate !== undefined && ot_markup_rate !== null && !isNaN(Number(ot_markup_rate))) {
+            ratePayload.ot_markup_rate = Number(ot_markup_rate);
         }
 
         if (Object.keys(ratePayload).length > 2) {

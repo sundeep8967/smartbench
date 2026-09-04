@@ -68,6 +68,19 @@ export async function POST(request: NextRequest) {
             updatePayload.min_billable_hours = Number(min_billable_hours) || 4;
         }
 
+        if (fallback_grace_period_enabled !== undefined) {
+            updatePayload.fallback_grace_period_enabled = !!fallback_grace_period_enabled;
+        }
+
+        if (body.recall_notice_days !== undefined || body.long_term_recall_notice_days !== undefined) {
+            const rawNotice = Number(body.long_term_recall_notice_days ?? body.recall_notice_days);
+            if (isNaN(rawNotice) || rawNotice < 3) {
+                return NextResponse.json({ error: "Recall notice cannot be less than 3 days" }, { status: 400 });
+            }
+            updatePayload.recall_notice_days = rawNotice;
+            updatePayload.long_term_recall_notice_days = rawNotice;
+        }
+
         const { error } = await adminSupabase
             .from("companies")
             .update(updatePayload)

@@ -86,4 +86,56 @@ describe('Secondment Framework & Statutory Riders (Spec Section 1 & 8)', () => {
         expect(workerSwo.markdownText).toContain('COMPENSATION NOTICE');
         expect(workerSwo.markdownText).toContain('Commercial billing rates between employers are confidential and excluded from this dispatch order');
     });
+
+    it('contains baseline Same-Day Booking SLA clauses in DEFAULT_SAME_DAY_SLA_TEXT', async () => {
+        const { DEFAULT_SAME_DAY_SLA_TEXT } = await import('./agreements');
+        expect(DEFAULT_SAME_DAY_SLA_TEXT).toContain('SAME-DAY BOOKING SERVICE LEVEL AGREEMENT');
+        expect(DEFAULT_SAME_DAY_SLA_TEXT).toContain('thirty (30) minute response window');
+        expect(DEFAULT_SAME_DAY_SLA_TEXT).toContain('Notice Requirement buffer');
+        expect(DEFAULT_SAME_DAY_SLA_TEXT).toContain('Three-Party Secondment Framework');
+    });
+
+    it('generates consistent deterministic signature hash with computeSignatureHash', async () => {
+        const { computeSignatureHash } = await import('./agreements');
+        const hash1 = computeSignatureHash({
+            userId: 'user-123',
+            agreementType: 'SLA_SameDay_Worker',
+            documentVersion: '1.0',
+            typedName: 'John Doe',
+            timestamp: '2026-09-04T12:00:00Z',
+        });
+        const hash2 = computeSignatureHash({
+            userId: 'user-123',
+            agreementType: 'SLA_SameDay_Worker',
+            documentVersion: '1.0',
+            typedName: 'John Doe',
+            timestamp: '2026-09-04T12:00:00Z',
+        });
+        const hash3 = computeSignatureHash({
+            userId: 'user-123',
+            agreementType: 'SLA_SameDay_Worker',
+            documentVersion: '1.0',
+            typedName: 'Different Name',
+            timestamp: '2026-09-04T12:00:00Z',
+        });
+
+        expect(hash1).toBe(hash2);
+        expect(hash1).not.toBe(hash3);
+        expect(hash1.length).toBeGreaterThan(0);
+        // SHA-256 hex output is always exactly 64 characters
+        expect(hash1).toMatch(/^[0-9a-f]{64}$/);
+    });
+
+    it('generates consistent deterministic document hash with computeDocumentHash', async () => {
+        const { computeDocumentHash } = await import('./agreements');
+        const text = 'SAME-DAY BOOKING SERVICE LEVEL AGREEMENT\n\nTest clause.';
+        const hash1 = computeDocumentHash(text);
+        const hash2 = computeDocumentHash(text);
+        const hashDiff = computeDocumentHash('Different text');
+
+        expect(hash1).toBe(hash2);
+        expect(hash1).not.toBe(hashDiff);
+        // SHA-256 hex output is always exactly 64 characters
+        expect(hash1).toMatch(/^[0-9a-f]{64}$/);
+    });
 });

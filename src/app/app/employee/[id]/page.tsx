@@ -288,7 +288,7 @@ export default function EmployeeProfileUnifiedPage() {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3 }}
-            className="space-y-6 max-w-5xl pb-16"
+            className="w-full space-y-6 max-w-4xl mx-auto pb-16"
         >
             {/* Top Navigation & Status Bar */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -460,6 +460,10 @@ export default function EmployeeProfileUnifiedPage() {
                     <MarketplacePreferencesTab
                         targetUserId={userId}
                         onDirtyChange={setIsTabDirty}
+                        onSaveSuccess={() => {
+                            mutate(`/api/employees/${userId}`);
+                            mutate("/api/employees");
+                        }}
                         initialData={{
                             travel_radius_miles: employee.max_travel_distance_miles ?? employee.travel_radius_miles,
                             earliest_start_time: employee.earliest_start_time,
@@ -467,6 +471,9 @@ export default function EmployeeProfileUnifiedPage() {
                             tools_equipment: Array.isArray(employee.tools_equipment)
                                 ? employee.tools_equipment.join(", ")
                                 : (employee.tools_equipment || ""),
+                            same_day_opt_in: employee.same_day_opt_in ?? false,
+                            same_day_notice_hours: employee.same_day_notice_hours ? Number(employee.same_day_notice_hours) : 1.5,
+                            long_term_eligible: employee.long_term_eligible ?? false,
                         }}
                     />
                 </div>
@@ -490,6 +497,11 @@ export default function EmployeeProfileUnifiedPage() {
                         initialLaborBurden={employee.labor_burden_rate}
                         initialMarkup={employee.markup_rate}
                         initialHourlyRate={employee.hourly_rate}
+                        initialOvertimeRate={employee.overtime_rate}
+                        initialOtBasePay={employee.ot_base_pay_rate}
+                        initialOtLaborBurden={employee.ot_labor_burden_rate}
+                        initialOtMarkup={employee.ot_markup_rate}
+                        companyOtRateType={employee.ot_rate_type}
                         initialLongTermEligible={employee.long_term_eligible}
                         initialMinShiftLength={employee.minimum_shift_length_hours?.toString()}
                         onDirtyChange={setIsAdminControlsDirty}
