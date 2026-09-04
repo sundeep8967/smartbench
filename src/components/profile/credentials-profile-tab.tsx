@@ -404,11 +404,8 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
                 <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
                     <Award className="h-5 w-5 text-primary" />
                     Credentials &amp; Experience
-                    <InfoTooltip side="right" text="List your professional credentials (e.g. OSHA 30, Master Electrician, Forklift Certified). Each section below uses a master catalog — search for your credential or add a custom one if it's not listed." />
+                    <InfoTooltip side="right" text="Manage your state licenses, trade certifications, safety training, machine experience, and employer designations below. You can search for a credential or add a custom one if it's not listed." />
                 </h3>
-                <p className="text-xs text-text-tertiary mt-0.5">
-                    Manage your state licenses, trade certifications, safety training, machine experience, and employer designations.
-                </p>
             </div>
 
             {/* Section 1: State & Municipal Licenses */}
@@ -419,6 +416,7 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
                 credentialType="license"
                 systemOptions={systemCerts}
                 selectedItems={licenses}
+                workerId={targetUserId}
                 onAddItem={handleAddCredential}
                 onUpdateItem={(idx, item) => handleUpdateCredential("license", idx, item)}
                 onRemoveItem={(idx) => handleRemoveCredential("license", idx)}
@@ -432,6 +430,7 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
                 credentialType="trade_cert"
                 systemOptions={systemCerts}
                 selectedItems={tradeCerts}
+                workerId={targetUserId}
                 onAddItem={handleAddCredential}
                 onUpdateItem={(idx, item) => handleUpdateCredential("trade_cert", idx, item)}
                 onRemoveItem={(idx) => handleRemoveCredential("trade_cert", idx)}
@@ -445,6 +444,7 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
                 credentialType="training_cert"
                 systemOptions={systemCerts}
                 selectedItems={trainingCerts}
+                workerId={targetUserId}
                 onAddItem={handleAddCredential}
                 onUpdateItem={(idx, item) => handleUpdateCredential("training_cert", idx, item)}
                 onRemoveItem={(idx) => handleRemoveCredential("training_cert", idx)}
@@ -458,6 +458,7 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
                 credentialType="equipment"
                 systemOptions={systemCerts}
                 selectedItems={equipmentItems}
+                workerId={targetUserId}
                 onAddItem={handleAddCredential}
                 onUpdateItem={(idx, item) => handleUpdateCredential("equipment", idx, item)}
                 onRemoveItem={(idx) => handleRemoveCredential("equipment", idx)}
@@ -472,6 +473,7 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
                 disclaimer="These designations are experience indicators and not portable credentials. Borrowing contractors must re-designate independently."
                 systemOptions={systemCerts}
                 selectedItems={designations}
+                workerId={targetUserId}
                 onAddItem={handleAddCredential}
                 onUpdateItem={(idx, item) => handleUpdateCredential("designation", idx, item)}
                 onRemoveItem={(idx) => handleRemoveCredential("designation", idx)}
