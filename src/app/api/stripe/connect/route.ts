@@ -27,11 +27,15 @@ export async function POST(req: Request) {
                 // Determine user full name from metadata
                 const fullName = user.user_metadata?.full_name || user.user_metadata?.name || null;
 
+                const ipAddress = req.headers.get('x-forwarded-for')?.split(',')[0].trim() || (req as any).ip || 'unknown';
+                const userAgent = req.headers.get('user-agent') || 'unknown';
+
                 const result = await onboardCompany(user.id, {
                     companyName: body.businessName || 'Unnamed Company',
-                    ein: body.ein || null,
                     address: body.address || null,
                     type: body.type || null,
+                    ipAddress,
+                    userAgent,
                 });
 
                 companyId = result.companyId;

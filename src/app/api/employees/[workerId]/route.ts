@@ -34,6 +34,9 @@ export async function GET(
 
     if (error || !member) return NextResponse.json({ error: "Employee not found" }, { status: 404 });
 
+    // Supabase returns joined relations as arrays — extract the first element
+    const userRow = Array.isArray(member.user) ? member.user[0] : (member.user as any);
+
     // Get full worker profile using admin client
     const { data: profile } = await adminSupabase
         .from('worker_profiles')
@@ -41,10 +44,17 @@ export async function GET(
         .eq('user_id', workerId)
         .maybeSingle();
 
-    // Get hourly rate for this company using admin client
+    // Get company overtime policy using admin client
+    const { data: companyData } = await adminSupabase
+        .from('companies')
+        .select('ot_rate_type')
+        .eq('id', requesterMember.company_id)
+        .maybeSingle();
+
+    // Get hourly rate and overtime rate breakdown for this company using admin client
     const { data: rate } = await adminSupabase
         .from('worker_rates')
-        .select('hourly_rate, base_pay_rate, labor_burden_rate, markup_rate')
+        .select('hourly_rate, base_pay_rate, labor_burden_rate, markup_rate, overtime_rate, ot_base_pay_rate, ot_labor_burden_rate, ot_markup_rate')
         .eq('worker_id', workerId)
         .eq('company_id', requesterMember.company_id)
         .maybeSingle();
@@ -68,6 +78,9 @@ export async function GET(
     let deploymentStatus = 'Available';
     if (booking) deploymentStatus = 'Hired';
     else if (availability?.is_active) deploymentStatus = 'Listed';
+    // Preserve Pending Approval status for user_state-based check
+    const resolvedUserState = userRow?.user_state || 'Pending_Profile';
+    if (resolvedUserState === 'Pending_Review') deploymentStatus = 'Pending Approval';
 
     // Get worker's structured roles (primary + secondary)
     const { data: workerRoles } = await adminSupabase
@@ -80,8 +93,8 @@ export async function GET(
             review_count,
             trade_id,
             role_id,
-            trades!inner(id, name),
-            roles!inner(id, name)
+            trades(id, name),
+            roles(id, name)
         `)
         .eq('worker_id', workerId)
         .order('role_type');
@@ -95,7 +108,7 @@ export async function GET(
             .select(`
                 worker_role_id,
                 specialty_id,
-                specialties!inner(id, name)
+                specialties(id, name)
             `)
             .in('worker_role_id', roleIds);
         roleSpecialties = specs || [];
@@ -137,10 +150,10 @@ export async function GET(
     const employee = {
         id: member.id,
         user_id: member.user_id,
-        name: (member.user as any)?.full_name || 'Unknown',
-        email: (member.user as any)?.email || '',
-        phone: (member.user as any)?.mobile_number || '',
-        user_state: (member.user as any)?.user_state || 'Pending_Profile',
+        name: userRow?.full_name || 'Unknown',
+        email: userRow?.email || '',
+        phone: userRow?.mobile_number || '',
+        user_state: resolvedUserState,
         roles: member.roles,
         status: member.status,
         deployment_status: deploymentStatus,
@@ -160,7 +173,9 @@ export async function GET(
         earliest_start_time: profile?.earliest_start_time ?? null,
         latest_end_time: profile?.latest_end_time ?? null,
         tools_equipment: profile?.tools_equipment || '',
-        long_term_eligible: profile?.long_term_eligible || false,
+        same_day_opt_in: (profile as any)?.same_day_opt_in ?? false,
+        same_day_notice_hours: (profile as any)?.same_day_notice_hours ? Number((profile as any).same_day_notice_hours) : 1.5,
+        long_term_eligible: profile?.long_term_eligible ?? false,
         shifts_worked: profile?.shifts_worked || 0,
         on_time_rating: profile?.on_time_rating || null,
         overall_rating: profile?.overall_rating || null,
@@ -169,6 +184,11 @@ export async function GET(
         base_pay_rate: rate?.base_pay_rate || null,
         labor_burden_rate: rate?.labor_burden_rate || null,
         markup_rate: rate?.markup_rate || null,
+        overtime_rate: rate?.overtime_rate || null,
+        ot_base_pay_rate: rate?.ot_base_pay_rate || null,
+        ot_labor_burden_rate: rate?.ot_labor_burden_rate || null,
+        ot_markup_rate: rate?.ot_markup_rate || null,
+        ot_rate_type: companyData?.ot_rate_type || 'No_OT',
         primary_role: primaryRole,
         secondary_roles: secondaryRoles,
         certifications: normalizedCerts,

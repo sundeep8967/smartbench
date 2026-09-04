@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { ChevronLeft, UserCircle, Briefcase, Navigation, CalendarDays, CheckCircle2, XCircle, AlertCircle, Loader2, DollarSign, Trash2 } from "lucide-react";
+import { ChevronLeft, UserCircle, Briefcase, Award, Navigation, CalendarDays, CheckCircle2, XCircle, AlertCircle, Loader2, DollarSign, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { useToast } from "@/components/ui/use-toast";
 import { GeneralProfileTab } from "@/components/profile/general-profile-tab";
 import { JobProfileTab } from "@/components/profile/job-profile-tab";
+import { CredentialsProfileTab } from "@/components/profile/credentials-profile-tab";
 import { MarketplacePreferencesTab } from "@/components/profile/marketplace-preferences-tab";
 import WorkerAvailabilityCalendar from "@/app/app/settings/worker-availability-calendar";
 import WorkerProfileLoading from "./loading";
@@ -21,7 +22,7 @@ import useSWR, { mutate } from "swr";
 import { motion } from "framer-motion";
 import { fetcher } from "@/lib/swr-fetcher";
 
-type TabType = "General" | "My Job" | "Marketplace Preferences" | "Availability" | "Hourly Rate";
+type TabType = "General" | "My Job" | "Credentials" | "Marketplace Preferences" | "Availability" | "Hourly Rate";
 
 export default function EmployeeProfileUnifiedPage() {
     const router = useRouter();
@@ -108,11 +109,114 @@ export default function EmployeeProfileUnifiedPage() {
         }
     }, [isOverallDirty, employee]);
 
+    // Tell header whether this employee has a pending approval so it can show Reject/Approve buttons
+    useEffect(() => {
+        if (!employee) return;
+        const pending = employee.user_state === "Pending_Review" || employee.deployment_status === "Pending Approval";
+        window.dispatchEvent(new CustomEvent("employeePendingApproval", { detail: { isPending: pending, employeeId: userId } }));
+    }, [employee, userId]);
+
+    // Cleanup on unmount — hide approval buttons in header
+    useEffect(() => {
+        return () => {
+            window.dispatchEvent(new CustomEvent("employeePendingApproval", { detail: { isPending: false, employeeId: null } }));
+        };
+    }, []);
+
     const activeFormId = 
         activeTab === "General" ? "profile-general-form" :
         activeTab === "My Job" ? "profile-job-form" :
+        activeTab === "Credentials" ? "profile-credentials-form" :
         activeTab === "Marketplace Preferences" ? "profile-preferences-form" :
         "";
+
+    const handleApprove = async () => {
+        setIsApproving(true);
+        try {
+            // NOTE: Intentionally do NOT call requestSubmit() here.
+            // Approval is a pure state transition (Pending_Review → Profile_Complete).
+            // Auto-saving the active form tab would dispatch profileSaveStatus events
+            // that bleed into the Save Profile spinner. Admin must save manually first.
+
+            const res = await fetch("/api/employees/edit", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    workerId: userId,
+                    approve: true,
+                }),
+            });
+
+            const resData = await res.json();
+            if (!res.ok) {
+                throw new Error(resData.error || "Failed to approve profile");
+            }
+
+            toast({
+                title: "Profile Approved",
+                description: `${employee?.name || 'Employee'}'s profile has been approved and marked as complete.`,
+                variant: "success",
+            });
+
+            await mutate(`/api/employees/${userId}`);
+            await mutate("/api/employees");
+            router.refresh();
+        } catch (err: any) {
+            toast({
+                title: "Approval Failed",
+                description: err.message || "Failed to approve profile.",
+                variant: "destructive",
+            });
+        } finally {
+            setIsApproving(false);
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("employeeApprovalActionDone"));
+            }
+        }
+    };
+
+    const handleReject = async () => {
+        setIsRejecting(true);
+        try {
+            const res = await fetch("/api/employees/edit", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    workerId: userId,
+                    reject: true,
+                    rejectNote: rejectNote.trim() || undefined,
+                }),
+            });
+
+            const resData = await res.json();
+            if (!res.ok) {
+                throw new Error(resData.error || "Failed to reject profile");
+            }
+
+            toast({
+                title: "Profile Rejected",
+                description: `${employee?.name || 'Employee'} has been notified to revise their profile.`,
+                variant: "success",
+            });
+
+            setRejectDialogOpen(false);
+            setRejectNote("");
+            await mutate(`/api/employees/${userId}`);
+            await mutate("/api/employees");
+            router.refresh();
+        } catch (err: any) {
+            toast({
+                title: "Rejection Failed",
+                description: err.message || "Failed to reject profile.",
+                variant: "destructive",
+            });
+        } finally {
+            setIsRejecting(false);
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("employeeApprovalActionDone"));
+            }
+        }
+    };
 
     // Handle global Save Profile and Cancel actions from header
     useEffect(() => {
@@ -137,99 +241,18 @@ export default function EmployeeProfileUnifiedPage() {
 
         window.addEventListener("triggerEmployeeProfileSave", handleSave);
         window.addEventListener("triggerEmployeeProfileCancel", handleCancel);
+
+        // Header approval action events — use latest handleApprove via direct ref
+        window.addEventListener("triggerEmployeeApprove", handleApprove);
+        window.addEventListener("triggerEmployeeReject", handleReject);
+
         return () => {
             window.removeEventListener("triggerEmployeeProfileSave", handleSave);
             window.removeEventListener("triggerEmployeeProfileCancel", handleCancel);
+            window.removeEventListener("triggerEmployeeApprove", handleApprove);
+            window.removeEventListener("triggerEmployeeReject", handleReject);
         };
-    }, [activeFormId, activeTab, router]);
-
-    const handleApprove = async () => {
-        setIsApproving(true);
-        try {
-            // Save any active dirty forms / rate controls first
-            if (activeTab === "Hourly Rate" && adminControlsRef.current?.isDirty) {
-                await adminControlsRef.current.save(true);
-            }
-            if (activeFormId) {
-                const activeForm = document.getElementById(activeFormId) as HTMLFormElement;
-                if (activeForm) {
-                    activeForm.requestSubmit();
-                }
-            }
-
-            const res = await fetch("/api/employees/edit", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    workerId: userId,
-                    approve: true,
-                }),
-            });
-
-            const resData = await res.json();
-            if (!res.ok) {
-                throw new Error(resData.error || "Failed to approve profile");
-            }
-
-            toast({
-                title: "Profile Approved",
-                description: `${employee.name}'s profile has been approved and marked as complete.`,
-                variant: "success",
-            });
-
-            await mutate(`/api/employees/${userId}`);
-            await mutate("/api/employees");
-            router.refresh();
-        } catch (err: any) {
-            toast({
-                title: "Approval Failed",
-                description: err.message || "Failed to approve profile.",
-                variant: "destructive",
-            });
-        } finally {
-            setIsApproving(false);
-        }
-    };
-
-    const handleReject = async () => {
-        setIsRejecting(true);
-        try {
-            const res = await fetch("/api/employees/edit", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    workerId: userId,
-                    reject: true,
-                    rejectNote: rejectNote.trim() || undefined,
-                }),
-            });
-
-            const resData = await res.json();
-            if (!res.ok) {
-                throw new Error(resData.error || "Failed to reject profile");
-            }
-
-            toast({
-                title: "Profile Rejected",
-                description: `${employee.name} has been notified to revise their profile.`,
-                variant: "success",
-            });
-
-            setRejectDialogOpen(false);
-            setRejectNote("");
-            await mutate(`/api/employees/${userId}`);
-            await mutate("/api/employees");
-            router.refresh();
-        } catch (err: any) {
-            toast({
-                title: "Rejection Failed",
-                description: err.message || "Failed to reject profile.",
-                variant: "destructive",
-            });
-        } finally {
-            setIsRejecting(false);
-        }
-    };
+    }, [activeFormId, activeTab, router, handleApprove, handleReject]);
 
     if (isLoading) {
         return <WorkerProfileLoading />;
@@ -254,6 +277,7 @@ export default function EmployeeProfileUnifiedPage() {
     const tabs = [
         { name: "General" as TabType, icon: UserCircle },
         { name: "My Job" as TabType, icon: Briefcase },
+        { name: "Credentials" as TabType, icon: Award },
         { name: "Marketplace Preferences" as TabType, icon: Navigation },
         { name: "Availability" as TabType, icon: CalendarDays },
         { name: "Hourly Rate" as TabType, icon: DollarSign },
@@ -264,7 +288,7 @@ export default function EmployeeProfileUnifiedPage() {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3 }}
-            className="space-y-6 max-w-5xl pb-16"
+            className="w-full space-y-6 max-w-4xl mx-auto pb-16"
         >
             {/* Top Navigation & Status Bar */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -293,7 +317,7 @@ export default function EmployeeProfileUnifiedPage() {
                 </div>
             </div>
 
-            {/* Pending Approval Admin Banner */}
+            {/* Pending Approval Admin Banner — buttons moved to global header */}
             {isPendingApproval && (
                 <div className="bg-amber-50/90 border border-amber-200/90 rounded-2xl p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div className="flex items-start gap-3.5">
@@ -311,26 +335,6 @@ export default function EmployeeProfileUnifiedPage() {
                                 This employee has submitted their profile for admin review. Verify their details, set their marketplace rates, and click <strong>Approve Profile</strong> to mark them ready.
                             </p>
                         </div>
-                    </div>
-                    <div className="flex items-center gap-2.5 shrink-0">
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setRejectDialogOpen(true)}
-                            disabled={isApproving || isRejecting}
-                            className="border-red-200 text-red-600 hover:bg-red-50 font-semibold h-9 px-3.5 cursor-pointer"
-                        >
-                            <XCircle size={15} className="mr-1.5" /> Reject
-                        </Button>
-                        <Button
-                            size="sm"
-                            onClick={handleApprove}
-                            disabled={isApproving || isRejecting}
-                            className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-9 px-4 shadow-sm cursor-pointer"
-                        >
-                            {isApproving ? <Loader2 size={15} className="mr-1.5 animate-spin" /> : <CheckCircle2 size={15} className="mr-1.5" />}
-                            Approve Profile
-                        </Button>
                     </div>
                 </div>
             )}
@@ -434,8 +438,18 @@ export default function EmployeeProfileUnifiedPage() {
                         onSaveSuccess={() => mutate(`/api/employees/${userId}`)}
                         initialData={{
                             trade: employee.trade || "",
-                            certifications: employee.certifications || [],
                         }}
+                    />
+                </div>
+            )}
+
+            {/* ─── TAB 3: Credentials ─── */}
+            {activeTab === "Credentials" && (
+                <div className="space-y-6">
+                    <CredentialsProfileTab
+                        targetUserId={userId}
+                        onDirtyChange={setIsTabDirty}
+                        onSaveSuccess={() => mutate(`/api/employees/${userId}`)}
                     />
                 </div>
             )}
@@ -446,6 +460,10 @@ export default function EmployeeProfileUnifiedPage() {
                     <MarketplacePreferencesTab
                         targetUserId={userId}
                         onDirtyChange={setIsTabDirty}
+                        onSaveSuccess={() => {
+                            mutate(`/api/employees/${userId}`);
+                            mutate("/api/employees");
+                        }}
                         initialData={{
                             travel_radius_miles: employee.max_travel_distance_miles ?? employee.travel_radius_miles,
                             earliest_start_time: employee.earliest_start_time,
@@ -453,6 +471,9 @@ export default function EmployeeProfileUnifiedPage() {
                             tools_equipment: Array.isArray(employee.tools_equipment)
                                 ? employee.tools_equipment.join(", ")
                                 : (employee.tools_equipment || ""),
+                            same_day_opt_in: employee.same_day_opt_in ?? false,
+                            same_day_notice_hours: employee.same_day_notice_hours ? Number(employee.same_day_notice_hours) : 1.5,
+                            long_term_eligible: employee.long_term_eligible ?? false,
                         }}
                     />
                 </div>
@@ -476,6 +497,11 @@ export default function EmployeeProfileUnifiedPage() {
                         initialLaborBurden={employee.labor_burden_rate}
                         initialMarkup={employee.markup_rate}
                         initialHourlyRate={employee.hourly_rate}
+                        initialOvertimeRate={employee.overtime_rate}
+                        initialOtBasePay={employee.ot_base_pay_rate}
+                        initialOtLaborBurden={employee.ot_labor_burden_rate}
+                        initialOtMarkup={employee.ot_markup_rate}
+                        companyOtRateType={employee.ot_rate_type}
                         initialLongTermEligible={employee.long_term_eligible}
                         initialMinShiftLength={employee.minimum_shift_length_hours?.toString()}
                         onDirtyChange={setIsAdminControlsDirty}

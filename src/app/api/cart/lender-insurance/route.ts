@@ -24,45 +24,49 @@ export async function GET(request: NextRequest) {
     // Use admin client for all subsequent queries to bypass RLS for related lender data
     const adminSupabase = await createAdminClient();
 
-    // Get cart items to find which lender companies are involved
-    const { data: cartItems, error: cartError } = await adminSupabase
-        .from('cart_items')
-        .select(`
-            id,
-            worker_id,
-            worker:users!cart_items_worker_id_fkey(
-                full_name,
-                company_members!inner(
-                    company_id,
-                    status,
-                    companies(id, name)
+    try {
+        // Get cart items to find which lender companies are involved
+        const { data: cartItems, error: cartError } = await adminSupabase
+            .from('cart_items')
+            .select(`
+                id,
+                worker_id,
+                worker:users!cart_items_worker_id_fkey(
+                    full_name,
+                    company_members(
+                        company_id,
+                        status,
+                        company:companies!company_members_company_id_fkey(id, name)
+                    )
                 )
-            )
-        `)
-        .eq('borrower_company_id', member.company_id);
+            `)
+            .eq('borrower_company_id', member.company_id);
 
-    if (cartError) return NextResponse.json({ error: cartError.message }, { status: 500 });
-    if (!cartItems || cartItems.length === 0) {
-        return NextResponse.json({ lenderInsurance: [] });
-    }
-
-    // Extract unique lender company IDs
-    const lenderCompanyIds = new Set<string>();
-    const lenderCompanyNames: Record<string, string> = {};
-
-    for (const item of cartItems) {
-        const workerData = item.worker as any;
-        const companyMembers: any[] = workerData?.company_members || [];
-        const companyMember = companyMembers.find((cm: any) => cm.status === 'Active') || companyMembers[0];
-        if (companyMember?.company_id) {
-            lenderCompanyIds.add(companyMember.company_id);
-            lenderCompanyNames[companyMember.company_id] = companyMember.companies?.name || 'Unknown Company';
+        if (cartError) {
+            console.error("[/api/cart/lender-insurance] Cart query error:", cartError);
+            return NextResponse.json({ error: cartError.message }, { status: 500 });
         }
-    }
+        if (!cartItems || cartItems.length === 0) {
+            return NextResponse.json({ lenderInsurance: [] });
+        }
 
-    if (lenderCompanyIds.size === 0) {
-        return NextResponse.json({ lenderInsurance: [] });
-    }
+        // Extract unique lender company IDs
+        const lenderCompanyIds = new Set<string>();
+        const lenderCompanyNames: Record<string, string> = {};
+
+        for (const item of cartItems) {
+            const workerData = item.worker as any;
+            const companyMembers: any[] = workerData?.company_members || [];
+            const companyMember = companyMembers.find((cm: any) => cm.status === 'Active') || companyMembers[0];
+            if (companyMember?.company_id) {
+                lenderCompanyIds.add(companyMember.company_id);
+                lenderCompanyNames[companyMember.company_id] = companyMember.company?.name || 'Lender Partner';
+            }
+        }
+
+        if (lenderCompanyIds.size === 0) {
+            return NextResponse.json({ lenderInsurance: [] });
+        }
 
     // Fetch active insurance policies for each lender company using Admin client to bypass RLS
     const { data: policies, error: policiesError } = await adminSupabase
@@ -102,5 +106,9 @@ export async function GET(request: NextRequest) {
         };
     }
 
-    return NextResponse.json({ lenderInsurance: Object.values(lenderInsurance) });
+        return NextResponse.json({ lenderInsurance: Object.values(lenderInsurance) });
+    } catch (err: any) {
+        console.error("[/api/cart/lender-insurance] Unhandled error:", err);
+        return NextResponse.json({ error: err.message || "Failed to load lender insurance" }, { status: 500 });
+    }
 }

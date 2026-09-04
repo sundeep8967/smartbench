@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
-import { Plus, Download, Upload, ShoppingCart, Bookmark, UserPlus, Menu, ChevronRight, Loader2, ShieldCheck, ChevronDown, Search, Save, X, CheckCheck, PenSquare, Trash2, ArrowRight } from "lucide-react";
+import { Plus, Download, Upload, ShoppingCart, Bookmark, UserPlus, Menu, ChevronRight, Loader2, ShieldCheck, ChevronDown, Search, Save, X, CheckCheck, PenSquare, Trash2, ArrowRight, BadgeCheck, CheckCircle2, XCircle } from "lucide-react";
+import { useEffect, useState, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { useCart } from "@/lib/contexts/CartContext";
 import { useSidebar } from "@/lib/contexts/SidebarContext";
@@ -98,6 +98,15 @@ export function Header() {
   const [isProfileDirty, setIsProfileDirty] = useState(false);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [isCurrentAdmin, setIsCurrentAdmin] = useState(false);
+  const [userState, setUserState] = useState<string | null>(null);
+  const [isWorkerOnly, setIsWorkerOnly] = useState(false);
+  const [isSubmittingApproval, setIsSubmittingApproval] = useState(false);
+  const [isPendingEmployeeApproval, setIsPendingEmployeeApproval] = useState(false);
+  const [isApprovingEmployee, setIsApprovingEmployee] = useState(false);
+  const [isRejectingEmployee, setIsRejectingEmployee] = useState(false);
+  // Ref so event listener closures can read current approval state without going stale
+  const isApprovingEmployeeRef = useRef(false);
+  const isRejectingEmployeeRef = useRef(false);
 
   useEffect(() => {
     const fetchCurrentViewer = async () => {
@@ -118,18 +127,31 @@ export function Header() {
         : [];
 
       setIsCurrentAdmin(roles.some((r) => ["admin", "manager", "superadmin"].includes(r)));
+      const workerOnly = roles.length > 0 && roles.every((r) => r === "worker" || r === "employee");
+      setIsWorkerOnly(workerOnly);
+
+      // Fetch user_state for the Submit for Approval button
+      const { data: userRow } = await (supabase.from("users") as any)
+        .select("user_state")
+        .eq("id", user.id)
+        .maybeSingle();
+      setUserState((userRow as any)?.user_state || null);
     };
     fetchCurrentViewer();
   }, []);
 
+
   useEffect(() => {
     const handleSaveStatus = (e: any) => {
+      // Don't let a form-submit triggered by Approve/Reject bleed into the Save Profile spinner
+      if (isApprovingEmployeeRef.current || isRejectingEmployeeRef.current) return;
       setIsEmployeeProfileSaving(e.detail?.isSaving || false);
     };
     const handleDirtyStatus = (e: any) => {
       setIsEmployeeProfileDirty(e.detail?.isDirty || false);
     };
     const handleProfileSave = (e: any) => {
+      if (isApprovingEmployeeRef.current || isRejectingEmployeeRef.current) return;
       const isSaving = Boolean(e.detail?.isSaving);
       setIsProfileSaving(isSaving);
       setIsEmployeeProfileSaving(isSaving);
@@ -158,7 +180,59 @@ export function Header() {
     setIsProfileDirty(false);
     setIsEmployeeProfileSaving(false);
     setIsProfileSaving(false);
+    setIsSubmittingApproval(false);
+    setIsPendingEmployeeApproval(false);
+    setIsApprovingEmployee(false);
+    setIsRejectingEmployee(false);
   }, [pathname]);
+
+  // Listen for profile approval submission results to reset spinner
+  useEffect(() => {
+    const handleApprovalDone = () => setIsSubmittingApproval(false);
+    window.addEventListener("approvalSubmitDone", handleApprovalDone);
+    return () => window.removeEventListener("approvalSubmitDone", handleApprovalDone);
+  }, []);
+
+  // Listen for employee pending approval state from the employee profile page
+  useEffect(() => {
+    const handlePendingApproval = (e: any) => {
+      setIsPendingEmployeeApproval(Boolean(e.detail?.isPending));
+      // Reset spinners AND refs when approval status changes (e.g. after approve/reject)
+      if (!e.detail?.isPending) {
+        isApprovingEmployeeRef.current = false;
+        isRejectingEmployeeRef.current = false;
+        setIsApprovingEmployee(false);
+        setIsRejectingEmployee(false);
+        setIsEmployeeProfileSaving(false);
+      }
+    };
+
+    const handleApprovalActionDone = () => {
+      isApprovingEmployeeRef.current = false;
+      isRejectingEmployeeRef.current = false;
+      setIsApprovingEmployee(false);
+      setIsRejectingEmployee(false);
+      setIsEmployeeProfileSaving(false);
+    };
+
+    window.addEventListener("employeePendingApproval", handlePendingApproval);
+    window.addEventListener("employeeApprovalActionDone", handleApprovalActionDone);
+    return () => {
+      window.removeEventListener("employeePendingApproval", handlePendingApproval);
+      window.removeEventListener("employeeApprovalActionDone", handleApprovalActionDone);
+    };
+  }, []);
+
+  // Listen for userState + isWorkerOnly broadcast from the profile page
+  // This is more reliable than the one-time mount fetch
+  useEffect(() => {
+    const handleWorkerState = (e: any) => {
+      if (e.detail?.userState !== undefined) setUserState(e.detail.userState);
+      if (e.detail?.isWorkerOnly !== undefined) setIsWorkerOnly(Boolean(e.detail.isWorkerOnly));
+    };
+    window.addEventListener("profileWorkerState", handleWorkerState);
+    return () => window.removeEventListener("profileWorkerState", handleWorkerState);
+  }, []);
 
   return (
     <header className="min-h-[4rem] py-2 bg-white border-b border-card-border flex items-center justify-between px-dynamic sticky top-0 z-40">
@@ -278,6 +352,46 @@ export function Header() {
                   </Button>
                 }
               />
+            )}
+            {/* Reject / Approve Profile buttons — shown when worker has submitted for approval */}
+            {isCurrentAdmin && isPendingEmployeeApproval && (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={isRejectingEmployee || isApprovingEmployee}
+                  className="flex items-center h-9 px-3.5 text-red-600 border-red-200 hover:bg-red-50 font-semibold cursor-pointer"
+                  onClick={() => {
+                    if (typeof window !== 'undefined') {
+                      // Set ref SYNCHRONOUSLY before dispatch so the save-status guard
+                      // in handleSaveStatus sees it before the form-submit event fires
+                      isRejectingEmployeeRef.current = true;
+                      setIsRejectingEmployee(true);
+                      window.dispatchEvent(new Event('triggerEmployeeReject'));
+                    }
+                  }}
+                >
+                  {isRejectingEmployee ? <Loader2 size={15} className="mr-1.5 animate-spin" /> : <XCircle size={15} className="mr-1.5" />}
+                  Reject
+                </Button>
+                <Button
+                  size="sm"
+                  disabled={isApprovingEmployee || isRejectingEmployee}
+                  className="flex items-center h-9 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-sm cursor-pointer"
+                  onClick={() => {
+                    if (typeof window !== 'undefined') {
+                      // Set ref SYNCHRONOUSLY before dispatch so the save-status guard
+                      // in handleSaveStatus sees it before the form-submit event fires
+                      isApprovingEmployeeRef.current = true;
+                      setIsApprovingEmployee(true);
+                      window.dispatchEvent(new Event('triggerEmployeeApprove'));
+                    }
+                  }}
+                >
+                  {isApprovingEmployee ? <Loader2 size={15} className="mr-1.5 animate-spin" /> : <CheckCircle2 size={15} className="mr-1.5" />}
+                  Approve Profile
+                </Button>
+              </>
             )}
             <Button variant="outline" size="sm" className="hidden md:flex items-center h-9 px-3" onClick={() => {
                 if (typeof window !== 'undefined') {
@@ -401,23 +515,66 @@ export function Header() {
             </Button>
           </Link>
         ) : pathname === "/app/profile" ? (
-          <Button
-            size="sm"
-            disabled={isProfileSaving || !isProfileDirty}
-            className="flex items-center shadow-sm h-9 px-4 font-semibold"
-            onClick={() => {
-              if (typeof window !== 'undefined') {
-                window.dispatchEvent(new Event('triggerProfileSave'));
-              }
-            }}
-          >
-            {isProfileSaving ? (
-              <Loader2 size={16} className="mr-2 animate-spin" />
-            ) : (
-              <Save size={16} className="mr-2" />
+          <>
+            {/* Submit / Resubmit for Approval — only shown to workers who haven't been approved yet */}
+            {isWorkerOnly && userState !== "Profile_Complete" && userState !== "Listed" && userState !== "Pending_Review" && userState !== "Profile_Rejected" && (
+              <Button
+                size="sm"
+                disabled={isSubmittingApproval}
+                className="flex items-center shadow-sm h-9 px-4 font-semibold bg-primary text-white hover:bg-primary/90"
+                onClick={() => {
+                  if (typeof window !== 'undefined') {
+                    setIsSubmittingApproval(true);
+                    window.dispatchEvent(new Event('triggerApprovalSubmit'));
+                  }
+                }}
+              >
+                {isSubmittingApproval ? (
+                  <Loader2 size={16} className="mr-2 animate-spin" />
+                ) : (
+                  <BadgeCheck size={16} className="mr-2" />
+                )}
+                Submit for Approval
+              </Button>
             )}
-            Save Changes
-          </Button>
+            {isWorkerOnly && userState === "Profile_Rejected" && (
+              <Button
+                size="sm"
+                disabled={isSubmittingApproval}
+                className="flex items-center shadow-sm h-9 px-4 font-semibold bg-primary text-white hover:bg-primary/90"
+                onClick={() => {
+                  if (typeof window !== 'undefined') {
+                    setIsSubmittingApproval(true);
+                    window.dispatchEvent(new Event('triggerApprovalSubmit'));
+                  }
+                }}
+              >
+                {isSubmittingApproval ? (
+                  <Loader2 size={16} className="mr-2 animate-spin" />
+                ) : (
+                  <Save size={16} className="mr-2" />
+                )}
+                Resubmit for Approval
+              </Button>
+            )}
+            <Button
+              size="sm"
+              disabled={isProfileSaving || !isProfileDirty}
+              className="flex items-center shadow-sm h-9 px-4 font-semibold"
+              onClick={() => {
+                if (typeof window !== 'undefined') {
+                  window.dispatchEvent(new Event('triggerProfileSave'));
+                }
+              }}
+            >
+              {isProfileSaving ? (
+                <Loader2 size={16} className="mr-2 animate-spin" />
+              ) : (
+                <Save size={16} className="mr-2" />
+              )}
+              Save Changes
+            </Button>
+          </>
         ) : isTeamMembersTab ? (
           <Button
             size="sm"

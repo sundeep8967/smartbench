@@ -59,25 +59,38 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: "Cannot list worker: Worker must select a Primary Trade & Role in their profile before listing." }, { status: 400 });
         }
 
-        // Check if company has active GL and WC insurance
+        // Check if company has active GL, WC, and Automobile Liability insurance (with 3-day safety gate)
         const { data: policies } = await supabase
             .from('insurance_policies')
             .select('insurance_type, expiration_date, is_self_certified_by_lender')
             .eq('company_id', companyMember.company_id)
             .eq('is_active', true);
 
-        const todayStr = new Date().toISOString().split('T')[0];
+        const minValidDate = new Date();
+        minValidDate.setDate(minValidDate.getDate() + 3);
+        const minValidDateStr = minValidDate.toISOString().split('T')[0];
+
         const hasValidGL = policies?.some(p =>
             (p.insurance_type === 'General Liability' || p.insurance_type === 'General_Liability') &&
-            p.expiration_date > todayStr  // strictly greater: today = expired
+            p.expiration_date > minValidDateStr
         );
         const hasValidWC = policies?.some(p =>
             (p.insurance_type === 'Workers Compensation' || p.insurance_type === 'Workers_Compensation') &&
-            (p.is_self_certified_by_lender || p.expiration_date > todayStr)  // exempt OR valid future date
+            (p.is_self_certified_by_lender || p.expiration_date > minValidDateStr)
+        );
+        const hasValidAuto = policies?.some(p =>
+            (p.insurance_type === 'Automobile Liability' || p.insurance_type === 'Automobile_Liability') &&
+            p.expiration_date > minValidDateStr
         );
 
-        if (!hasValidGL || !hasValidWC) {
-            return NextResponse.json({ error: "Cannot list worker. Lender company must have valid, active General Liability and Workers Compensation insurance." }, { status: 403 });
+        if (!hasValidGL || !hasValidWC || !hasValidAuto) {
+            const missing = [];
+            if (!hasValidGL) missing.push("General Liability");
+            if (!hasValidWC) missing.push("Workers' Compensation");
+            if (!hasValidAuto) missing.push("Automobile Liability");
+            return NextResponse.json({
+                error: `Cannot list worker. Lender company must have active ${missing.join(", ")} insurance expiring more than 3 days in the future. Please update your insurance settings.`
+            }, { status: 403 });
         }
 
         // Upsert worker availability

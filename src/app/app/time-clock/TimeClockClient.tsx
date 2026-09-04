@@ -9,7 +9,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
     Coffee, LogOut, Clock, Play, Loader2, MapPin, MapPinOff,
-    Building2, Calendar, ChevronRight
+    Building2, Calendar, ChevronRight, AlertCircle, Thermometer
 } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import { useRouter } from "next/navigation";
@@ -98,6 +98,84 @@ export default function TimeClockClient({
     const [draftBreakMins, setDraftBreakMins] = useState<number>(0);
     const [draftTravelMins, setDraftTravelMins] = useState<number>(0);
     const [draftSubmitting, setDraftSubmitting] = useState(false);
+
+    // Sick Report Modal (Legal.md §7)
+    const [isSickModalOpen, setIsSickModalOpen] = useState(false);
+    const [sickReason, setSickReason] = useState("");
+    const [reportingSick, setReportingSick] = useState(false);
+
+    // Safety Orientation Modal (Legal.md §1 Matrix: Row 11)
+    const [isOrientationModalOpen, setIsOrientationModalOpen] = useState(
+        !!(initialActiveShift && activeBooking && !activeBooking.safety_orientation_confirmed)
+    );
+    const [confirmingOrientation, setConfirmingOrientation] = useState(false);
+
+    const handleConfirmOrientation = async () => {
+        if (!activeBooking?.id) return;
+        setConfirmingOrientation(true);
+        try {
+            const res = await fetch("/api/bookings/safety-orientation", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ bookingId: activeBooking.id }),
+            });
+            if (!res.ok) {
+                const data = await res.json();
+                throw new Error(data.error || "Failed to confirm safety orientation");
+            }
+            toast({
+                title: "Orientation Confirmed",
+                description: "Safety orientation has been logged.",
+                variant: "success",
+            });
+            setIsOrientationModalOpen(false);
+            router.refresh();
+        } catch (err: any) {
+            toast({
+                title: "Error",
+                description: err.message,
+                variant: "destructive",
+            });
+        } finally {
+            setConfirmingOrientation(false);
+        }
+    };
+
+    const handleReportSick = async () => {
+        if (!activeBooking?.id) return;
+        setReportingSick(true);
+        try {
+            const supabase = createClient();
+            const todayDateStr = new Date().toISOString().split("T")[0];
+            const { error } = await supabase.from("time_entries").insert({
+                booking_id: activeBooking.id,
+                project_id: activeBooking.project?.id || null,
+                clock_in: new Date().toISOString(),
+                clock_out: new Date().toISOString(),
+                status: "Reported_Sick",
+                notes: `[Reported Sick - ${todayDateStr}] ${sickReason || "Worker reported unavailable due to illness."}`,
+            } as any);
+
+            if (error) throw error;
+
+            toast({
+                title: "Absence Reported",
+                description: "Your lending company and supervisor have been notified.",
+                variant: "success"
+            });
+            setIsSickModalOpen(false);
+            setSickReason("");
+            router.refresh();
+        } catch (err: any) {
+            toast({
+                title: "Failed to report",
+                description: err.message,
+                variant: "destructive"
+            });
+        } finally {
+            setReportingSick(false);
+        }
+    };
 
     // Offline Sync
     const [isOnline, setIsOnline] = useState(true);
@@ -235,6 +313,10 @@ export default function TimeClockClient({
                     end_travel: "Travel time ended.",
                 };
                 toast({ title: "Success", description: messages[action] });
+                
+                if (action === "clock_in" && activeBooking && !activeBooking.safety_orientation_confirmed) {
+                    setIsOrientationModalOpen(true);
+                }
             } catch (error: any) {
                 toast({ title: "Error", description: error.message, variant: "destructive" });
             } finally {
@@ -566,21 +648,43 @@ export default function TimeClockClient({
                                     <Clock size={36} className="text-primary" />
                                 </div>
                                 <h2 className="text-xl font-bold text-gray-900 mb-2">Ready to Start?</h2>
-                                <p className="text-text-secondary mb-8 max-w-xs text-sm">
+                                <p className="text-text-secondary mb-6 max-w-xs text-sm">
                                     <span className="font-semibold">{activeBooking.project?.name}</span> shift is active today.
-                                    Take a photo to clock in.
                                 </p>
-                                <Button
-                                    className="h-14 px-10 text-base font-medium shadow-sm transition-all active:scale-95"
-                                    onClick={handleClockInClick}
-                                    disabled={uploadingPhoto}
-                                >
-                                    {uploadingPhoto ? (
-                                        <><Loader2 size={20} className="mr-2 animate-spin" /> Uploading...</>
-                                    ) : (
-                                        <><Play size={20} className="mr-2" /> Take Photo &amp; Clock In</>
-                                    )}
-                                </Button>
+
+                                {activeBooking.insurance_status === 'Pending_Verification' && (
+                                    <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-6 max-w-md text-center">
+                                        <p className="text-sm font-semibold text-amber-900">
+                                            Waiting on {(activeBooking as any).lender_company?.name || "Lending Company"} Admin to verify counterparty insurance
+                                        </p>
+                                        <p className="text-xs text-amber-700 mt-1">
+                                            The counterparty uploaded their COI during quiet hours. Clock-in will unlock immediately once approved.
+                                        </p>
+                                    </div>
+                                )}
+
+                                <div className="flex flex-col sm:flex-row items-center gap-3">
+                                    <Button
+                                        className="h-14 px-8 text-base font-medium shadow-sm transition-all active:scale-95"
+                                        onClick={handleClockInClick}
+                                        disabled={uploadingPhoto || activeBooking.insurance_status === 'Pending_Verification'}
+                                    >
+                                        {uploadingPhoto ? (
+                                            <><Loader2 size={20} className="mr-2 animate-spin" /> Uploading...</>
+                                        ) : (
+                                            <><Play size={20} className="mr-2" /> Take Photo &amp; Clock In</>
+                                        )}
+                                    </Button>
+
+                                    <Button
+                                        variant="outline"
+                                        className="h-14 px-6 text-sm font-medium border-amber-200 text-amber-800 bg-amber-50 hover:bg-amber-100 shadow-sm"
+                                        onClick={() => setIsSickModalOpen(true)}
+                                    >
+                                        <Thermometer size={18} className="mr-2 text-amber-600" />
+                                        Report As Sick
+                                    </Button>
+                                </div>
                                 <input
                                     type="file"
                                     accept="image/*"
@@ -589,6 +693,76 @@ export default function TimeClockClient({
                                     onChange={handleFileChange}
                                     className="hidden"
                                 />
+
+                                {/* Safety Orientation Modal — Legal.md §1 Matrix: Row 11 */}
+                                <Dialog open={isOrientationModalOpen} onOpenChange={() => {}}>
+                                    <DialogContent className="sm:max-w-[425px]" onPointerDownOutside={(e) => e.preventDefault()} onEscapeKeyDown={(e) => e.preventDefault()}>
+                                        <DialogHeader>
+                                            <DialogTitle className="flex items-center gap-2 text-base font-bold text-gray-900">
+                                                <AlertCircle className="h-5 w-5 text-red-600" />
+                                                Safety Orientation Required
+                                            </DialogTitle>
+                                        </DialogHeader>
+                                        <div className="space-y-4 py-3">
+                                            <p className="text-sm text-gray-700">
+                                                Before commencing work, you must confirm that you have received a site-specific safety orientation for this project.
+                                            </p>
+                                        </div>
+                                        <DialogFooter>
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                disabled={confirmingOrientation}
+                                                onClick={handleConfirmOrientation}
+                                                className="bg-primary hover:bg-primary/90 text-white w-full"
+                                            >
+                                                {confirmingOrientation ? <Loader2 size={14} className="animate-spin mr-1.5" /> : null}
+                                                I Confirm I Received Safety Orientation
+                                            </Button>
+                                        </DialogFooter>
+                                    </DialogContent>
+                                </Dialog>
+
+                                {/* Sick Report Modal Dialog — Legal.md §7 */}
+                                <Dialog open={isSickModalOpen} onOpenChange={setIsSickModalOpen}>
+                                    <DialogContent className="sm:max-w-[425px]">
+                                        <DialogHeader>
+                                            <DialogTitle className="flex items-center gap-2 text-base font-bold text-gray-900">
+                                                <Thermometer className="h-5 w-5 text-amber-600" />
+                                                Report Absence / Illness
+                                            </DialogTitle>
+                                        </DialogHeader>
+                                        <div className="space-y-4 py-3">
+                                            <p className="text-xs text-text-secondary">
+                                                Reporting sick logs your absence for today's shift. Your lending employer and project supervisor will receive immediate notice.
+                                            </p>
+                                            <div className="space-y-1.5">
+                                                <Label className="text-xs font-semibold text-gray-700">Optional Notes / Reason</Label>
+                                                <Input
+                                                    placeholder="e.g., Flu / Medical appointment"
+                                                    value={sickReason}
+                                                    onChange={(e) => setSickReason(e.target.value)}
+                                                    className="h-9 text-xs"
+                                                />
+                                            </div>
+                                        </div>
+                                        <DialogFooter>
+                                            <Button type="button" variant="outline" size="sm" onClick={() => setIsSickModalOpen(false)}>
+                                                Cancel
+                                            </Button>
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                disabled={reportingSick}
+                                                onClick={handleReportSick}
+                                                className="bg-amber-600 hover:bg-amber-700 text-white"
+                                            >
+                                                {reportingSick ? <Loader2 size={14} className="animate-spin mr-1.5" /> : null}
+                                                Confirm &amp; Report Sick
+                                            </Button>
+                                        </DialogFooter>
+                                    </DialogContent>
+                                </Dialog>
                             </div>
                         ) : (
                             /* ── NO ACTIVE BOOKING ── */

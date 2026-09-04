@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { getTenantContext } from "@/lib/auth/get-tenant-context";
+import { computeEarliestPossibleArrival } from "@/lib/services/sla";
 
 function calculateDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
     const R = 3958.8;
@@ -34,7 +35,9 @@ export async function GET(request: NextRequest) {
     const projectId = searchParams.get("projectId") || "";
     const shiftHoursParam = searchParams.get("shift_hours");
     const requestedShiftHours = shiftHoursParam ? parseInt(shiftHoursParam) : null;
-    const sortBy = searchParams.get("sort") || "best_match"; // best_match | top_rated | lowest_price | experience
+    const sortBy = searchParams.get("sort") || "best_match";
+    const sectorsParam = searchParams.get("sectors") || "";       // comma-separated
+    const projectTypesParam = searchParams.get("project_types") || ""; // comma-separated
 
     // New date and time filters
     const startDateSearch = searchParams.get("start_date");
@@ -71,7 +74,7 @@ export async function GET(request: NextRequest) {
             start_date,
             end_date,
             blocked_dates,
-            companies(id, name, break_policy_type, lunch_policy_type, is_shadow_banned)
+            companies(id, name, break_policy_type, lunch_policy_type, is_shadow_banned, city, state, business_hours_start, business_hours_end, quiet_hours_start, quiet_hours_end, timezone, same_day_opt_in, long_term_opt_in)
         `)
         .eq('is_active', true)
         .neq('company_id', member.company_id);
@@ -94,9 +97,20 @@ export async function GET(request: NextRequest) {
         break_policy: string | null;
         lunch_policy: string | null;
         insurances: any;
+        city: string | null;
+        state: string | null;
         start_date: string | null;
         end_date: string | null;
         blocked_dates: string[] | null;
+        company_same_day_opt_in: boolean;
+        company_long_term_opt_in: boolean;
+        sla_config: {
+            businessHoursStart: string;
+            businessHoursEnd: string;
+            quietHoursStart: string;
+            quietHoursEnd: string;
+            timezone: string;
+        };
     }>(
         (filteredAvailability).map((a: any) => [a.worker_id, {
             min_shift: a.minimum_shift_length_hours,
@@ -105,9 +119,20 @@ export async function GET(request: NextRequest) {
             break_policy: a.companies?.break_policy_type || null,
             lunch_policy: a.companies?.lunch_policy_type || null,
             insurances: null,
+            city: a.companies?.city || null,
+            state: a.companies?.state || null,
             start_date: a.start_date,
             end_date: a.end_date,
             blocked_dates: a.blocked_dates,
+            company_same_day_opt_in: a.companies?.same_day_opt_in ?? false,
+            company_long_term_opt_in: a.companies?.long_term_opt_in ?? false,
+            sla_config: {
+                businessHoursStart: a.companies?.business_hours_start || "07:00",
+                businessHoursEnd: a.companies?.business_hours_end || "17:00",
+                quietHoursStart: a.companies?.quiet_hours_start || "20:00",
+                quietHoursEnd: a.companies?.quiet_hours_end || "05:00",
+                timezone: a.companies?.timezone || "America/Chicago",
+            },
         }])
     );
 
@@ -138,7 +163,11 @@ export async function GET(request: NextRequest) {
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
     // Filter shadow-banned users in JS (PostgREST dot-notation filter causes 400)
-    const workers = (workersRaw || []).filter((w: any) => w.user?.is_shadow_banned !== true);
+    // Supabase returns joined user relation as array — extract first element
+    const workers = (workersRaw || []).map((w: any) => ({
+        ...w,
+        user: Array.isArray(w.user) ? w.user[0] : w.user,
+    })).filter((w: any) => w.user?.is_shadow_banned !== true);
 
     // Get rates
     const { data: rates } = await db
@@ -157,8 +186,10 @@ export async function GET(request: NextRequest) {
             average_rating,
             trade_id,
             role_id,
-            trades!inner(id, name),
-            roles!inner(id, name),
+            sectors,
+            project_types,
+            trades(id, name),
+            roles(id, name),
             worker_role_specialties(
                 specialties(id, name)
             )
@@ -266,6 +297,28 @@ export async function GET(request: NextRequest) {
         }
     }
 
+    // Filter by sectors (comma-separated; worker must have at least one matching sector across any role)
+    if (sectorsParam) {
+        const requestedSectors = sectorsParam.split(",").filter(Boolean);
+        filteredWorkers = filteredWorkers.filter((w: any) => {
+            const roles = rolesByWorker.get(w.user_id) || [];
+            return roles.some((r: any) =>
+                (r.sectors || []).some((s: string) => requestedSectors.includes(s))
+            );
+        });
+    }
+
+    // Filter by project_types (comma-separated; worker must have at least one matching type across any role)
+    if (projectTypesParam) {
+        const requestedTypes = projectTypesParam.split(",").filter(Boolean);
+        filteredWorkers = filteredWorkers.filter((w: any) => {
+            const roles = rolesByWorker.get(w.user_id) || [];
+            return roles.some((r: any) =>
+                (r.project_types || []).some((pt: string) => requestedTypes.includes(pt))
+            );
+        });
+    }
+
     // Filter by min shift length
     if (requestedShiftHours !== null) {
         filteredWorkers = filteredWorkers.filter((w: any) => {
@@ -310,6 +363,40 @@ export async function GET(request: NextRequest) {
                 const earliest = w.earliest_start_time?.slice(0, 5) || "00:00";
                 const latest = w.latest_end_time?.slice(0, 5) || "23:59";
                 if (requestedStartTimeStr < earliest || requestedStartTimeStr > latest) return false;
+
+                // Spec: Booking & SLA Timers.md — Part 1: The Search Visibility Formula
+                // Earliest Possible Arrival = MAX(Search Time, Business Hours Start) + SLA Timer (30m) + Same-Day Notice Requirement
+                // If requestedStart is today's local date (or search is same-day):
+                const now = new Date();
+                const tz = avail.sla_config.timezone || "America/Chicago";
+                const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(now);
+                const searchDateStr = startDateSearch || todayStr;
+
+                if (searchDateStr === todayStr) {
+                    const noticeHours = Number(w.same_day_notice_hours ?? 1.5);
+                    const earliestArrival = computeEarliestPossibleArrival(avail.sla_config, noticeHours, now);
+
+                    // Parse requested shift start time on search date into Date
+                    const [reqH, reqM] = requestedStartTimeStr.split(':').map(Number);
+                    const reqShiftTimeStr = `${String(reqH).padStart(2, '0')}:${String(reqM || 0).padStart(2, '0')}:00`;
+                    
+                    // Format earliestArrival to local time string "HH:MM" in lender's timezone
+                    const earliestArrivalLocalParts = new Intl.DateTimeFormat('en-US', {
+                        timeZone: tz,
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        hour12: false,
+                    }).formatToParts(earliestArrival);
+                    const arrH = Number(earliestArrivalLocalParts.find(p => p.type === 'hour')?.value ?? 0);
+                    const arrM = Number(earliestArrivalLocalParts.find(p => p.type === 'minute')?.value ?? 0);
+                    const earliestArrivalMinutes = arrH * 60 + arrM;
+                    const requestedShiftMinutes = reqH * 60 + (reqM || 0);
+
+                    // If Earliest Possible Arrival > Shift Start Time, hide the worker
+                    if (earliestArrivalMinutes > requestedShiftMinutes) {
+                        return false;
+                    }
+                }
             }
 
             return true;
@@ -388,6 +475,40 @@ export async function GET(request: NextRequest) {
         }
     }
 
+    // ── Pre-booked conflict dates for long-term workers (v3.0 spec §6.1) ─────
+    // Query confirmed bookings for listed workers so marketplace can show
+    // "Schedule Commitment" warning when those dates overlap with the search window.
+    const conflictDatesMap = new Map<string, string[]>(); // user_id → ['YYYY-MM-DD', ...]
+    const longTermWorkerIds = filteredWorkers
+        .filter((w: any) => w.long_term_eligible)
+        .map((w: any) => w.user_id);
+
+    if (longTermWorkerIds.length > 0) {
+        try {
+            const { data: existingBookings } = await (db as any)
+                .from('bookings')
+                .select('worker_id, start_date, end_date')
+                .in('worker_id', longTermWorkerIds)
+                .in('status', ['Pending', 'Confirmed'])
+                .not('end_date', 'is', null);
+
+            for (const b of (existingBookings || [])) {
+                const dates = conflictDatesMap.get(b.worker_id) || [];
+                // Expand start_date → end_date into individual date strings
+                const s = new Date(b.start_date);
+                const e = new Date(b.end_date);
+                const cur = new Date(s);
+                while (cur <= e) {
+                    dates.push(cur.toISOString().split('T')[0]);
+                    cur.setDate(cur.getDate() + 1);
+                }
+                conflictDatesMap.set(b.worker_id, dates);
+            }
+        } catch (conflictErr) {
+            console.error('[available] Failed to fetch conflict dates:', conflictErr);
+        }
+    }
+
     // Build final result
     let workersWithData = filteredWorkers.map((w: any) => {
         const rate = ratesMap.get(w.user_id);
@@ -412,7 +533,9 @@ export async function GET(request: NextRequest) {
             user_id: w.user_id,
             // Only first name + last initial for privacy
             display_name: (() => {
-                const nameParts = (w.user?.full_name || "Worker").split(" ");
+                const fullName = w.user?.full_name || "";
+                if (!fullName) return "Worker";
+                const nameParts = fullName.trim().split(" ");
                 return nameParts[0] + (nameParts[1] ? ` ${nameParts[1][0]}.` : "");
             })(),
             photo_url: w.photo_url,
@@ -427,14 +550,20 @@ export async function GET(request: NextRequest) {
                 role_name: primaryRole.roles?.name || "",
                 years_of_experience: primaryRole.years_of_experience || 0,
                 average_rating: primaryRole.average_rating,
+                sectors: primaryRole.sectors || [],
+                project_types: primaryRole.project_types || [],
                 specialties: primaryRole.specialties || [],
             } : null,
             secondary_roles: secondaryRoles.map((r: any) => ({
                 id: r.id,
+                trade_id: r.trade_id,
                 trade_name: r.trades?.name || "",
+                role_id: r.role_id,
                 role_name: r.roles?.name || "",
                 years_of_experience: r.years_of_experience || 0,
                 average_rating: r.average_rating,
+                sectors: r.sectors || [],
+                project_types: r.project_types || [],
                 specialties: r.specialties || [],
             })),
 
@@ -456,7 +585,15 @@ export async function GET(request: NextRequest) {
             on_time_pct: onTimeRating,
             overall_rating: overallRating ? Number(overallRating).toFixed(1) : null,
             review_count: reviewCount,
-            long_term_eligible: w.long_term_eligible || false,
+            long_term_eligible: Boolean(w.long_term_eligible && (avail ? avail.company_long_term_opt_in : true)),
+            same_day_opt_in: Boolean(w.same_day_opt_in && (avail ? avail.company_same_day_opt_in : true)),
+
+            // Gamification (v3.0 spec)
+            reliability_score: w.reliability_score != null ? Number(w.reliability_score) : 100,
+            avg_response_time_minutes: w.avg_response_time_minutes != null ? Number(w.avg_response_time_minutes) : null,
+
+            // Pre-booked dates for calendar conflict warning (v3.0 spec §6.1)
+            conflict_dates: conflictDatesMap.get(w.user_id) || [],
 
             // Availability
             minimum_shift_length_hours: avail?.min_shift ?? null,
@@ -467,6 +604,8 @@ export async function GET(request: NextRequest) {
 
             // Lender company — MASKED: only show after checkout/approval
             lender_company_id: avail?.company_id ?? null,
+            lender_city: avail?.city ?? w.home_city ?? null,
+            lender_state: avail?.state ?? w.home_state ?? null,
             // NOTE: lender_company_name is intentionally WITHHELD until booking is confirmed
             lender_break_policy: avail?.break_policy ?? null,
             lender_lunch_policy: avail?.lunch_policy ?? null,

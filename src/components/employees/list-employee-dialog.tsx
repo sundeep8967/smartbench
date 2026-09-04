@@ -61,6 +61,7 @@ export function ListEmployeeDialog({ employeeId, employeeName, trade, rate, home
             toast({
                 title: "Employee Listed",
                 description: `${employeeName} is now active on the marketplace.`,
+                variant: "success",
             });
 
             setOpen(false);

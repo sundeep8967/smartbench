@@ -117,12 +117,25 @@ export async function GET(request: NextRequest) {
 
     const listedWorkerIds = new Set((availability || []).map(a => a.worker_id));
 
-    // Get pending invitations
-    const { data: invitations } = await supabase
+    // Get pending invitations using adminSupabase (bypasses RLS issues)
+    const { data: invitations } = await adminSupabase
         .from('company_invitations')
         .select('id, email, role, status, created_at')
         .eq('company_id', member.company_id)
         .eq('status', 'pending');
+
+    // Get any invited company_members
+    const { data: invitedMembers } = await adminSupabase
+        .from('company_members')
+        .select(`
+            id,
+            user_id,
+            roles,
+            status,
+            user:users!inner(full_name, email, user_state)
+        `)
+        .eq('company_id', member.company_id)
+        .eq('status', 'Invited');
 
     // Get company settings
     const { data: companyDetails } = await supabase
@@ -150,6 +163,8 @@ export async function GET(request: NextRequest) {
 
     // Build employee items
     const employees = (members || []).map(m => {
+        // Supabase returns aliased joins as arrays — normalize to single object
+        const userRow = Array.isArray(m.user) ? m.user[0] : (m.user as any);
         const isDeployed = deployedWorkerIds.has(m.user_id);
         const isListed = listedWorkerIds.has(m.user_id);
         const workerProfile = profilesMap.get(m.user_id);
@@ -161,23 +176,23 @@ export async function GET(request: NextRequest) {
         let deploymentStatus = 'Available';
         if (isDeployed) deploymentStatus = 'Hired';
         else if (isListed) deploymentStatus = 'Listed';
-        else if ((m.user as any)?.user_state === 'Pending_Review') deploymentStatus = 'Pending Approval';
-        else if ((m.user as any)?.user_state === 'Pending_Profile') {
+        else if (userRow?.user_state === 'Pending_Review') deploymentStatus = 'Pending Approval';
+        else if (userRow?.user_state === 'Pending_Profile') {
             const isProfileReady = Boolean(
                 primaryRole?.role_name &&
                 workerProfile?.home_zip_code?.trim() &&
-                (m.user as any)?.full_name?.trim()
+                userRow?.full_name?.trim()
             );
             deploymentStatus = isProfileReady ? 'Not Submitted' : 'Profile Incomplete';
         }
-        else if ((m.user as any)?.user_state === 'Profile_Rejected') deploymentStatus = 'Profile Rejected';
+        else if (userRow?.user_state === 'Profile_Rejected') deploymentStatus = 'Profile Rejected';
 
         return {
             id: m.id,
             user_id: m.user_id,
-            name: (m.user as any)?.full_name || 'Unknown',
-            email: (m.user as any)?.email || '',
-            user_state: (m.user as any)?.user_state || 'Pending_Profile',
+            name: userRow?.full_name || 'Unknown',
+            email: userRow?.email || '',
+            user_state: userRow?.user_state || 'Pending_Profile',
             roles: m.roles,
             primary_role: primaryRole ? {
                 role_name: primaryRole.role_name,
@@ -205,30 +220,65 @@ export async function GET(request: NextRequest) {
         };
     });
 
-    const memberEmails = new Set((members || []).map(m => (m.user as any)?.email?.toLowerCase()).filter(Boolean));
+    const memberEmails = new Set((members || []).map(m => {
+        const u = Array.isArray(m.user) ? m.user[0] : (m.user as any);
+        return u?.email?.toLowerCase();
+    }).filter(Boolean));
+    const processedInviteEmails = new Set<string>();
 
     const inviteEmployees = (invitations || [])
         .filter(inv => inv.email && !memberEmails.has(inv.email.toLowerCase()))
-        .map(inv => ({
-            id: inv.id,
-            user_id: inv.id,
-            name: inv.email.split('@')[0],
-            email: inv.email,
-            user_state: 'Invited',
-            roles: [inv.role],
-            primary_role: null,
-            secondary_roles: [],
-            status: 'Invite Sent',
-            deployment_status: 'Invite Sent',
-            trade: null,
-            skills: [],
-            photo_url: null,
-            hourly_rate: null,
-            home_zip_code: null,
-            is_invitation: true
-        }));
+        .map(inv => {
+            processedInviteEmails.add(inv.email.toLowerCase());
+            return {
+                id: inv.id,
+                user_id: inv.id,
+                name: inv.email.split('@')[0],
+                email: inv.email,
+                user_state: 'Invited',
+                roles: [inv.role],
+                primary_role: null,
+                secondary_roles: [],
+                status: 'Invite Sent',
+                deployment_status: 'Invite Sent',
+                trade: null,
+                skills: [],
+                photo_url: null,
+                hourly_rate: null,
+                home_zip_code: null,
+                is_invitation: true
+            };
+        });
 
-    const allEmployees = [...employees, ...inviteEmployees];
+    const pendingMemberEmployees = (invitedMembers || [])
+        .filter(m => {
+            const u = Array.isArray(m.user) ? m.user[0] : (m.user as any);
+            const email = u?.email?.toLowerCase();
+            return email && !memberEmails.has(email) && !processedInviteEmails.has(email);
+        })
+        .map(m => {
+            const u = Array.isArray(m.user) ? m.user[0] : (m.user as any);
+            return {
+                id: m.id,
+                user_id: m.user_id,
+                name: u?.full_name || u?.email?.split('@')[0] || 'Invited User',
+                email: u?.email || '',
+                user_state: 'Invited',
+                roles: m.roles,
+                primary_role: null,
+                secondary_roles: [],
+                status: 'Invite Sent',
+                deployment_status: 'Invite Sent',
+                trade: null,
+                skills: [],
+                photo_url: null,
+                hourly_rate: null,
+                home_zip_code: null,
+                is_invitation: true
+            };
+        });
+
+    const allEmployees = [...employees, ...inviteEmployees, ...pendingMemberEmployees];
 
     // Compute metrics
     const totalEmployees = employees.length;

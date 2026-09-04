@@ -41,6 +41,8 @@ import { Slider } from "@/components/ui/slider";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { PixelatedImage } from "@/components/ui/pixelated-image";
+import { MarketplaceWorkerCard, WorkerData as ModularWorkerData, WorkerRole as ModularWorkerRole } from "@/components/marketplace/marketplace-worker-card";
+import { WorkerProfileModal } from "@/components/marketplace/worker-profile-modal";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 interface WorkerRole {
@@ -73,6 +75,10 @@ interface WorkerData {
     overall_rating: string | null;
     review_count: number;
     long_term_eligible: boolean;
+    same_day_opt_in: boolean;
+    reliability_score: number;
+    avg_response_time_minutes: number | null;
+    conflict_dates: string[];  // pre-booked dates for long-term workers (v3.0 spec §6.1)
     minimum_shift_length_hours: number | null;
     start_date: string | null;
     end_date: string | null;
@@ -264,6 +270,8 @@ export default function MarketplacePage() {
     const [filterStartDate, setFilterStartDate] = useState<Date | undefined>(undefined);
     const [filterEndDate, setFilterEndDate] = useState<Date | undefined>(undefined);
     const [sortBy, setSortBy] = useState("top_rated");
+    const [selectedSectors, setSelectedSectors] = useState<string[]>([]);
+    const [selectedProjectTypes, setSelectedProjectTypes] = useState<string[]>([]);
 
     // Booking
     const [employeeToBook, setEmployeeToBook] = useState<WorkerData | null>(null);
@@ -303,6 +311,8 @@ export default function MarketplacePage() {
     if (startTimes.length > 0 && !startTimes.includes("Any")) draftParams.set("start_time", startTimes.join(","));
     if (filterStartDate) draftParams.set("start_date", filterStartDate.toISOString());
     if (filterEndDate) draftParams.set("end_date", filterEndDate.toISOString());
+    if (selectedSectors.length > 0) draftParams.set("sectors", selectedSectors.join(","));
+    if (selectedProjectTypes.length > 0) draftParams.set("project_types", selectedProjectTypes.join(","));
     draftParams.set("sort", sortBy);
 
     const [appliedQueryParams, setAppliedQueryParams] = useState(draftParams.toString());
@@ -614,19 +624,7 @@ export default function MarketplacePage() {
                 </Dialog>
             )}
 
-            {/* Worker Profile Drawer */}
-            {selectedWorker && (
-                <WorkerDrawer
-                    worker={selectedWorker}
-                    isFav={favorites.has(selectedWorker.user_id)}
-                    isInCart={isInCart(selectedWorker.user_id)}
-                    onClose={() => setSelectedWorker(null)}
-                    onFavorite={e => toggleFavorite(selectedWorker.user_id, e)}
-                    onDm={() => { setSelectedWorker(null); setDmTarget(selectedWorker); }}
-                    onAddToCart={() => { setSelectedWorker(null); handleAddToCartClick(selectedWorker); }}
-                    onViewReviews={() => { setSelectedWorker(null); setReviewTarget(selectedWorker); }}
-                />
-            )}
+
 
 
             {/* Filter Drawer */}
@@ -653,6 +651,8 @@ export default function MarketplacePage() {
                                         setFilterStartDate(undefined);
                                         setFilterEndDate(undefined);
                                         setZipInputValue("");
+                                        setSelectedSectors([]);
+                                        setSelectedProjectTypes([]);
                                     }}
                                     className="text-xs font-semibold text-primary hover:text-primary transition-colors"
                                 >
@@ -1064,6 +1064,85 @@ export default function MarketplacePage() {
                                 </Accordion>
                             </div>
 
+                            {/* ── SECTOR & PROJECT TYPE ── */}
+                            <div className="space-y-3 mt-4">
+                                <div className="w-full h-px bg-gray-100" />
+
+                                {/* Sector */}
+                                <div className="space-y-2">
+                                    <div className="flex items-center justify-between">
+                                        <Label className="text-[11px] font-bold text-text-secondary tracking-wide">Sector</Label>
+                                        {selectedSectors.length > 0 && (
+                                            <button onClick={() => setSelectedSectors([])} className="text-[10px] font-bold text-primary hover:underline">
+                                                Reset ({selectedSectors.length})
+                                            </button>
+                                        )}
+                                    </div>
+                                    <div className="flex flex-wrap gap-1.5">
+                                        {([
+                                            { value: 'commercial',  label: '🏗️ Commercial' },
+                                            { value: 'residential', label: '🏠 Residential' },
+                                            { value: 'industrial',  label: '🏭 Industrial' },
+                                        ]).map(({ value, label }) => {
+                                            const active = selectedSectors.includes(value);
+                                            return (
+                                                <button
+                                                    key={value}
+                                                    type="button"
+                                                    onClick={() => setSelectedSectors(prev =>
+                                                        prev.includes(value) ? prev.filter(v => v !== value) : [...prev, value]
+                                                    )}
+                                                    className={`text-xs font-semibold px-3 py-1.5 rounded-full border transition-colors cursor-pointer ${
+                                                        active
+                                                            ? 'bg-primary text-white border-primary shadow-sm'
+                                                            : 'bg-white text-gray-600 border-gray-300 hover:border-primary hover:text-primary'
+                                                    }`}
+                                                >
+                                                    {label}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+
+                                {/* Project Type */}
+                                <div className="space-y-2">
+                                    <div className="flex items-center justify-between">
+                                        <Label className="text-[11px] font-bold text-text-secondary tracking-wide">Project Type</Label>
+                                        {selectedProjectTypes.length > 0 && (
+                                            <button onClick={() => setSelectedProjectTypes([])} className="text-[10px] font-bold text-primary hover:underline">
+                                                Reset ({selectedProjectTypes.length})
+                                            </button>
+                                        )}
+                                    </div>
+                                    <div className="flex flex-wrap gap-1.5">
+                                        {([
+                                            { value: 'new_construction', label: '🏗️ New Construction' },
+                                            { value: 'renovation',       label: '🔨 Renovation' },
+                                            { value: 'service_repair',   label: '🔧 Service & Repair' },
+                                        ]).map(({ value, label }) => {
+                                            const active = selectedProjectTypes.includes(value);
+                                            return (
+                                                <button
+                                                    key={value}
+                                                    type="button"
+                                                    onClick={() => setSelectedProjectTypes(prev =>
+                                                        prev.includes(value) ? prev.filter(v => v !== value) : [...prev, value]
+                                                    )}
+                                                    className={`text-xs font-semibold px-3 py-1.5 rounded-full border transition-colors cursor-pointer ${
+                                                        active
+                                                            ? 'bg-primary text-white border-primary shadow-sm'
+                                                            : 'bg-white text-gray-600 border-gray-300 hover:border-primary hover:text-primary'
+                                                    }`}
+                                                >
+                                                    {label}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            </div>
+
                             <div className="w-full h-px bg-gray-100 my-4" />
                             <Label className="text-[11px] font-bold text-text-secondary tracking-wide mb-2 block">Schedule Constraints</Label>
 
@@ -1289,19 +1368,21 @@ export default function MarketplacePage() {
 
                         {/* ── Card View ── */}
                         {!isLoading && displayedWorkers.length > 0 && (view === "card" || typeof window !== 'undefined' && window.innerWidth < 1024) && (
-                            <div className="grid gap-dynamic grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 relative mt-dynamic">
-                                {displayedWorkers.map((worker, index) => (
-                                    <WorkerCard
+                            <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 relative mt-4">
+                                {displayedWorkers.map((worker) => (
+                                    <MarketplaceWorkerCard
                                         key={worker.user_id}
-                                        worker={worker}
+                                        worker={worker as any}
                                         isFav={favorites.has(worker.user_id)}
                                         isInCart={isInCart(worker.user_id)}
-                                        isAdding={addingToCart === worker.user_id}
-                                        onOpen={() => router.push(`/app/marketplace/worker/${worker.user_id}`)}
-                                        onFavorite={e => toggleFavorite(worker.user_id, e)}
-                                        onDm={e => { e.stopPropagation(); setDmTarget(worker); }}
-                                        onAddToCart={e => { e.stopPropagation(); handleAddToCartClick(worker); }}
-                                        onViewProfile={e => { e.stopPropagation(); router.push(`/app/marketplace/worker/${worker.user_id}`); }}
+                                        searchQuery={searchTerm}
+                                        selectedSectors={selectedSectors}
+                                        selectedProjectTypes={selectedProjectTypes}
+                                        selectedSpecialties={selectedSpecialtyId !== "All" ? [selectedSpecialtyId] : []}
+                                        selectedCertifications={selectedCertIds.length > 0 ? selectedCertIds : selectedCertId !== "All" ? [selectedCertId] : []}
+                                        onFavorite={(e) => toggleFavorite(worker.user_id, e)}
+                                        onDm={(e) => { e.stopPropagation(); setDmTarget(worker as any); }}
+                                        onViewProfile={(e) => { e.stopPropagation(); setSelectedWorker(worker as any); }}
                                     />
                                 ))}
                             </div>
@@ -1361,7 +1442,16 @@ export default function MarketplacePage() {
                                                         <p className="font-bold text-gray-900">{formatRate(worker.hourly_rate)}</p>
                                                     </td>
                                                     <td className="px-dynamic py-3 text-center">
-                                                        <span className="font-semibold text-gray-800 text-sm">{worker.shifts_worked}</span>
+                                                        <div className="flex flex-col items-center gap-0.5">
+                                                            <span className="font-semibold text-gray-800 text-sm">{worker.shifts_worked}</span>
+                                                            {worker.reliability_score < 100 && (
+                                                                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
+                                                                    worker.reliability_score >= 90 ? "bg-green-50 text-green-700" :
+                                                                    worker.reliability_score >= 75 ? "bg-yellow-50 text-yellow-700" :
+                                                                    "bg-red-50 text-red-700"
+                                                                }`}>{worker.reliability_score.toFixed(0)}% reliable</span>
+                                                            )}
+                                                        </div>
                                                     </td>
                                                     <td className="px-dynamic py-3 text-center">
                                                         <div className="flex items-center justify-center gap-2">
@@ -1541,6 +1631,20 @@ export default function MarketplacePage() {
                     })}
                 </div>
             )}
+
+            {/* Split-Pane Worker Profile & Dynamic Booking Modal (§5.3 / §5.4) */}
+            <WorkerProfileModal
+                worker={selectedWorker as any}
+                isOpen={Boolean(selectedWorker)}
+                onClose={() => setSelectedWorker(null)}
+                searchQuery={debouncedSearch}
+                onDm={(w) => {
+                    setSelectedWorker(null);
+                    setDmTarget(w as any);
+                }}
+                onFavorite={(w) => toggleFavorite(w.user_id)}
+                isFavorite={selectedWorker ? favorites.has(selectedWorker.user_id) : false}
+            />
         </div>
     );
 }
@@ -1625,6 +1729,26 @@ const WorkerCard = forwardRef<HTMLDivElement, {
                     <VerifiedCredentialsRow certs={worker.certifications} maxVisible={3} />
                 </div>
             )}
+
+            {/* Schedule Commitment Warning — v3.0 spec §6.1 */}
+            {worker.long_term_eligible && worker.conflict_dates && worker.conflict_dates.length > 0 && (
+                <div className="border-t border-amber-100 pt-2 mt-2">
+                    <div className="flex items-start gap-2 px-3 py-2.5 bg-amber-50 rounded-lg border border-amber-200">
+                        <span className="text-amber-500 text-sm mt-0.5 flex-shrink-0">📅</span>
+                        <div>
+                            <p className="text-[10px] font-bold text-amber-800 tracking-wide">SCHEDULE COMMITMENT NOTICE</p>
+                            <p className="text-[10px] text-amber-700 mt-0.5">
+                                This worker has existing confirmed bookings on {worker.conflict_dates.length} date{worker.conflict_dates.length !== 1 ? 's' : ''}.
+                                Verify availability before placing a long-term booking.
+                            </p>
+                            <p className="text-[10px] text-amber-600 mt-1 font-medium">
+                                Booked: {worker.conflict_dates.slice(0, 5).join(', ')}{worker.conflict_dates.length > 5 ? ` +${worker.conflict_dates.length - 5} more` : ''}
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            )}
+
             {/* Metrics row */}
             <div className="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-gray-100 items-start">
                 <div>
@@ -1654,6 +1778,21 @@ const WorkerCard = forwardRef<HTMLDivElement, {
                         )}
                     </p>
                 </div>
+                <div>
+                    <p className="text-[9px] tracking-wider font-bold text-text-tertiary mb-1">🎯 Reliability</p>
+                    <p className={`font-bold text-base leading-none ${
+                        worker.reliability_score >= 90 ? "text-green-600" :
+                        worker.reliability_score >= 75 ? "text-amber-500" : "text-red-500"
+                    }`}>{worker.reliability_score.toFixed(0)}%</p>
+                </div>
+                <div>
+                    <p className="text-[9px] tracking-wider font-bold text-text-tertiary mb-1">⚡ Avg Response</p>
+                    <p className="font-bold text-gray-900 text-base leading-none">
+                        {worker.avg_response_time_minutes != null
+                            ? `${worker.avg_response_time_minutes.toFixed(0)} min`
+                            : <span className="text-text-tertiary font-medium text-sm">New</span>}
+                    </p>
+                </div>
             </div>
 
             {/* CTA row */}
@@ -1675,244 +1814,3 @@ const WorkerCard = forwardRef<HTMLDivElement, {
 });
 WorkerCard.displayName = "WorkerCard";
 
-// ─── Worker Drawer ────────────────────────────────────────────────────────────
-function WorkerDrawer({ worker, isFav, isInCart, onClose, onFavorite, onDm, onAddToCart, onViewReviews }: {
-    worker: WorkerData; isFav: boolean; isInCart: boolean;
-    onClose: () => void; onFavorite: (e: React.MouseEvent) => void;
-    onDm: () => void; onAddToCart: () => void; onViewReviews: () => void;
-}) {
-    return (
-        <div className="fixed inset-0 z-50 flex">
-            <div className="flex-1 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-            <div className="w-full max-w-sm bg-white shadow-2xl flex flex-col overflow-y-auto">
-                {/* Header */}
-                <div className="flex items-center justify-between p-dynamic border-b border-card-border sticky top-0 bg-white z-10">
-                    <button onClick={onClose} className="text-text-tertiary hover:text-text-secondary transition-colors p-1">
-                        <X size={20} />
-                    </button>
-                    <div className="flex items-center gap-2">
-                        <button onClick={onDm} className="p-2 rounded-lg text-text-secondary hover:text-primary hover:bg-primary/5 transition-colors">
-                            <MessageSquare size={18} />
-                        </button>
-                        <button onClick={onFavorite} className={`p-2 rounded-lg transition-colors ${isFav ? "text-red-500" : "text-gray-300 hover:text-red-400"}`}>
-                            <Heart size={18} className={isFav ? "fill-red-500" : ""} />
-                        </button>
-                    </div>
-                </div>
-
-                {/* Body */}
-                <div className="flex-1 overflow-y-auto">
-                    {/* Identity + Quick Stats */}
-                    <div className="p-dynamic border-b border-card-border">
-                        <div className="flex items-start justify-between mb-3">
-                            <div className="flex items-center gap-3">
-                                <Avatar photoUrl={worker.photo_url} name={worker.display_name} size="lg" />
-                                <div>
-                                    <h2 className="text-xl font-bold text-gray-900">{formatPrivacyName(worker.display_name)}</h2>
-                                    <p className="text-sm text-text-secondary">Hourly Rate</p>
-                                    <p className="text-2xl font-bold text-primary">{formatRate(worker.hourly_rate)}<span className="text-sm font-normal text-text-secondary">/hr</span></p>
-                                </div>
-                            </div>
-                            <div className="text-right">
-                                <p className="text-xs text-text-tertiary tracking-wide">Total Shifts</p>
-                                <p className="text-2xl font-bold text-gray-900">{worker.shifts_worked}</p>
-                                <p className="text-xs text-text-tertiary tracking-wide mt-1">On-Time</p>
-                                <OnTimeBadge pct={worker.on_time_pct} />
-                            </div>
-                        </div>
-                        {worker.long_term_eligible && (
-                            <span className="inline-flex items-center gap-1 px-3 py-1 bg-green-100 text-green-700 text-xs font-bold rounded-full">
-                                <Zap size={11} /> Long-Term Eligible
-                            </span>
-                        )}
-                        <Button className="w-full mt-3 h-10" onClick={onAddToCart} disabled={isInCart}>
-                            {isInCart ? <><BadgeCheck size={15} className="mr-2" />Already in Cart</> : <><ShoppingCart size={16} className="mr-2" />Add to Cart</>}
-                        </Button>
-                    </div>
-
-                    {/* Primary Role */}
-                    {worker.primary_role && (
-                        <div className="p-dynamic border-b border-card-border">
-                            <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
-                                <div className="flex items-start justify-between">
-                                    <div>
-                                        <p className="text-base font-bold text-gray-900">{worker.primary_role.role_name}</p>
-                                        {worker.primary_role.specialties && worker.primary_role.specialties.length > 0 && (
-                                            <p className="text-sm text-text-secondary">{worker.primary_role.specialties.map(s => s.name).join(", ")}</p>
-                                        )}
-                                        <p className="text-xs text-text-tertiary mt-1">{worker.primary_role.years_of_experience} Years Experience</p>
-                                    </div>
-                                    {worker.primary_role.average_rating && (
-                                        <div className="text-right">
-                                            <p className="text-xs text-text-tertiary">User Rating:</p>
-                                            <p className="font-bold text-gray-900">{Number(worker.primary_role.average_rating).toFixed(1)}</p>
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-                        </div>
-                    )}
-
-                    {/* Secondary Roles */}
-                    {worker.secondary_roles.length > 0 && (
-                        <div className="p-dynamic border-b border-card-border">
-                            <p className="text-xs font-semibold text-text-tertiary tracking-wide mb-3">Secondary Roles</p>
-                            <div className="space-y-2">
-                                {worker.secondary_roles.map((role, i) => (
-                                    <div key={i} className="flex items-center justify-between py-2 border-b border-gray-50 last:border-0">
-                                        <div>
-                                            <p className="text-sm font-semibold text-gray-800">{role.role_name}</p>
-                                            {role.specialties && role.specialties.length > 0 && (
-                                                <p className="text-[11px] text-text-secondary">{role.specialties.map(s => s.name).join(", ")}</p>
-                                            )}
-                                            <p className="text-xs text-text-tertiary mt-0.5">{role.years_of_experience} Years Experience</p>
-                                        </div>
-                                        {role.average_rating && (
-                                            <div className="text-right">
-                                                <p className="text-[10px] text-text-tertiary">User Rating:</p>
-                                                <p className="text-sm font-bold text-gray-800">{Number(role.average_rating).toFixed(1)}</p>
-                                            </div>
-                                        )}
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-                    )}
-
-                    {/* Verified Credentials (5-Section Taxonomy) */}
-                    {worker.certifications && worker.certifications.length > 0 && (
-                        <div className="p-dynamic border-b border-card-border">
-                            <p className="text-xs font-semibold text-text-tertiary tracking-wide mb-3">Verified Credentials</p>
-                            <div className="space-y-2">
-                                {worker.certifications.map((cert, i) => {
-                                    const isExpired = cert.expiration_date && new Date(cert.expiration_date) < new Date();
-                                    const isDesignation = (cert as any).credential_type === "designation";
-                                    const getIcon = (type?: string) => {
-                                        switch (type) {
-                                            case "license": return "🏛️";
-                                            case "trade_cert": return "📜";
-                                            case "training_cert": return "🎓";
-                                            case "equipment": return "🚜";
-                                            case "designation": return "🔰";
-                                            default: return "🛡️";
-                                        }
-                                    };
-                                    return (
-                                        <div key={i} className="flex flex-col gap-1 p-2.5 rounded-lg border border-gray-100 bg-gray-50/60">
-                                            <div className="flex items-center justify-between">
-                                                <div className="flex items-center gap-1.5 text-xs font-bold text-gray-900">
-                                                    <span>{getIcon((cert as any).credential_type)}</span>
-                                                    <span>{cert.name}</span>
-                                                    {isDesignation && <span className="text-amber-500 font-bold">⚠️</span>}
-                                                </div>
-                                                {isExpired ? (
-                                                    <span className="text-[10px] text-red-600 bg-red-50 border border-red-200 px-2 py-0.5 rounded-full font-bold">Expired</span>
-                                                ) : cert.expiration_date ? (
-                                                    <span className="text-[10px] text-text-tertiary">Exp: {new Date(cert.expiration_date).toLocaleDateString()}</span>
-                                                ) : (
-                                                    <span className="text-[10px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full font-bold">Verified</span>
-                                                )}
-                                            </div>
-                                            {isDesignation && (
-                                                <p className="text-[10px] text-amber-700 bg-amber-50/80 p-1.5 rounded border border-amber-200/60 mt-1">
-                                                    ⚠️ <strong>Employer Designation:</strong> Non-portable. Re-authorization by borrowing employer required upon assignment.
-                                                </p>
-                                            )}
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        </div>
-                    )}
-
-                    {/* Tools */}
-                    {worker.tools_equipment && (
-                        <div className="p-dynamic border-b border-card-border">
-                            <p className="text-xs font-semibold text-text-tertiary tracking-wide mb-2">Tools</p>
-                            <p className="text-sm text-text-secondary bg-gray-50 p-3 rounded-lg border border-gray-100">{worker.tools_equipment}</p>
-                        </div>
-                    )}
-
-                    {/* Distance + Rating */}
-                    <div className="p-dynamic border-b border-card-border">
-                        <div className="flex gap-3">
-                            {worker.distance != null && (
-                                <div className="flex-1 bg-gray-50 rounded-xl p-3 border border-gray-100 text-center">
-                                    <MapPin size={14} className="mx-auto text-text-tertiary mb-1" />
-                                    <p className="text-sm font-bold text-gray-800">{worker.distance} mi</p>
-                                    <p className="text-[10px] text-text-tertiary">from site</p>
-                                </div>
-                            )}
-                            {worker.overall_rating && (
-                                <button onClick={onViewReviews} className="flex-1 bg-yellow-50 border border-yellow-200 rounded-xl p-3 text-center hover:bg-yellow-100 transition-colors">
-                                    <Star size={14} className="mx-auto text-yellow-500 fill-yellow-400 mb-1" />
-                                    <p className="text-sm font-bold text-yellow-800">{worker.overall_rating}</p>
-                                    <p className="text-[10px] text-yellow-600">{worker.review_count} reviews</p>
-                                </button>
-                            )}
-                        </div>
-                    </div>
-
-                    {/* Lender Company Card (company name shown since borrower is booking) */}
-                    <div className="p-dynamic">
-                        <div className="bg-primary rounded-2xl p-dynamic text-primary-foreground">
-                            <p className="text-xs text-primary-foreground/60 tracking-widest mb-1">Lending Company</p>
-                            <div className="flex items-center justify-between mb-4">
-                                <p className="text-xl font-bold flex items-center gap-2 flex-wrap">
-                                    <Building2 size={18} className="text-primary-foreground/60 shrink-0" />
-                                    <span style={{ filter: 'blur(6px)', userSelect: 'none', pointerEvents: 'none' }} title="Company name revealed at checkout">Verified Company</span>
-                                    <span className="text-[10px] font-normal text-primary-foreground/60 bg-black/20 px-2 py-0.5 rounded-full normal-case tracking-normal" style={{ filter: 'none' }}>🔒 Revealed at checkout</span>
-                                </p>
-                                <div className="h-10 w-10 rounded-xl bg-black/20 flex items-center justify-center">
-                                    <Building2 size={16} className="text-primary-foreground/60" />
-                                </div>
-                            </div>
-                            {worker.lender_break_policy && (
-                                <div className="mb-3">
-                                    <p className="text-xs text-text-tertiary tracking-wide mb-1 flex items-center gap-1">
-                                        <Clock size={10} /> Break Policy
-                                    </p>
-                                    <p className="text-sm text-gray-200">{worker.lender_break_policy}</p>
-                                </div>
-                            )}
-                            {worker.lender_lunch_policy && (
-                                <div className="mb-3">
-                                    <p className="text-xs text-text-tertiary tracking-wide mb-1">Lunch Policy</p>
-                                    <p className="text-sm text-gray-200">{worker.lender_lunch_policy}</p>
-                                </div>
-                            )}
-                            {/* Insurance Compliance */}
-                            {worker.lender_insurances && Array.isArray(worker.lender_insurances) && worker.lender_insurances.length > 0 && (
-                                <div className="mt-4 border-t border-gray-700 pt-4">
-                                    <p className="text-xs text-text-tertiary tracking-wide mb-2">Insurance Compliance</p>
-                                    <div className="space-y-2">
-                                        {worker.lender_insurances.map((ins: any, i: number) => (
-                                            <div key={i} className="flex items-center justify-between">
-                                                <div className="flex items-center gap-2">
-                                                    <CheckCircle2 size={13} className="text-green-400 shrink-0" />
-                                                    <span className="text-sm text-gray-200">{ins.name || ins.type || "Insurance"}</span>
-                                                </div>
-                                                <div className="text-right">
-                                                    {ins.self_insured ? (
-                                                        <span className="text-xs bg-gray-700 text-gray-300 px-2 py-0.5 rounded font-medium">Self-Insured</span>
-                                                    ) : ins.expiration_date ? (
-                                                        <span className="text-xs text-text-tertiary">Exp: {new Date(ins.expiration_date).toLocaleDateString("en-US", { month: "numeric", day: "numeric", year: "numeric" })}</span>
-                                                    ) : null}
-                                                </div>
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-                            )}
-                            {worker.reliable_partner && (
-                                <div className="flex items-center gap-1.5 mt-3 text-amber-400 text-xs font-bold">
-                                    <Shield size={12} className="fill-amber-400" /> Reliable Partner
-                                </div>
-                            )}
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    );
-}

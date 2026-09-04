@@ -11,9 +11,10 @@ import { useToast } from "@/components/ui/use-toast";
 import {
     Plus, Trash2, Loader2, ChevronRight, Award, Briefcase, Tag, ShieldCheck,
     UploadCloud, Star, GripVertical, Search, Pencil, Check, X, Settings2,
-    Download, ArrowLeft, ArrowRight, Layers
+    Download, ArrowLeft, ArrowRight, Layers, Eye, FileSpreadsheet
 } from "lucide-react";
 import Papa from "papaparse";
+import * as XLSX from "xlsx";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
@@ -45,15 +46,20 @@ export function TradesManagement() {
     const [newTradeName, setNewTradeName] = useState("");
     const [newRoleName, setNewRoleName] = useState("");
     const [newSpecInput, setNewSpecInput] = useState("");
-    const [newCertInput, setNewCertInput] = useState("");
+    // One input state per credential type
+    const [newCertInputs, setNewCertInputs] = useState<Record<string, string>>({
+        license: "", trade_cert: "", training_cert: "", equipment: "", designation: "",
+    });
 
     // Role Details Edit state in Pane 3
     const [editingRoleTitle, setEditingRoleTitle] = useState("");
     const [editingRoleTradeId, setEditingRoleTradeId] = useState("");
 
-    // Global tag manager & CSV import modals
+    // Global tag manager & Import/Export modals
     const [showGlobalTagsModal, setShowGlobalTagsModal] = useState(false);
     const [showImportModal, setShowImportModal] = useState(false);
+    const [showExportModal, setShowExportModal] = useState(false);
+    const [activeExportTab, setActiveExportTab] = useState<"master" | "trades" | "roles" | "specialties" | "credentials">("master");
 
     // Drag state
     const [draggedTradeId, setDraggedTradeId] = useState<string | null>(null);
@@ -69,7 +75,10 @@ export function TradesManagement() {
     const [importFile, setImportFile] = useState<File | null>(null);
     const [csvHeaders, setCsvHeaders] = useState<string[]>([]);
     const [csvData, setCsvData] = useState<any[]>([]);
-    const [mapping, setMapping] = useState({ trade: "", role: "", specialty: "", certification: "" });
+    const [mapping, setMapping] = useState({
+        trade: "", role: "", specialty: "",
+        license: "", trade_cert: "", training_cert: "", equipment: "", designation: "",
+    });
     const [importing, setImporting] = useState(false);
 
     const trades = useMemo(() => data?.trades?.filter((t: any) => t.is_active !== false) || [], [data]);
@@ -77,6 +86,27 @@ export function TradesManagement() {
     const specialties = useMemo(() => data?.specialties?.filter((s: any) => s.is_active !== false) || [], [data]);
     const certs = useMemo(() => data?.certifications?.filter((c: any) => c.is_active !== false) || [], [data]);
     const roleCertLinks = useMemo(() => data?.roleCertLinks || [], [data]);
+
+    // De-duplicated views for the Global Library modal (unique by name, case-insensitive)
+    const uniqueSpecialties = useMemo(() => {
+        const seen = new Set<string>();
+        return specialties.filter((s: any) => {
+            const key = s.name.toLowerCase();
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+        });
+    }, [specialties]);
+
+    const uniqueCerts = useMemo(() => {
+        const seen = new Set<string>();
+        return certs.filter((c: any) => {
+            const key = c.name.toLowerCase();
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+        });
+    }, [certs]);
 
     // Auto-select first trade if none selected
     const activeTrade = useMemo(() => {
@@ -189,8 +219,8 @@ export function TradesManagement() {
         setNewSpecInput("");
     };
 
-    // Add certification to active role
-    const handleAddCertToRole = async (certName: string) => {
+    // Add certification with explicit type to active role
+    const handleAddCertToRole = async (certName: string, credentialType: string) => {
         if (!certName.trim() || !activeTrade || !activeRole) return;
         const exists = roleCertifications.some((c: any) => c.name.toLowerCase() === certName.trim().toLowerCase());
         if (exists) {
@@ -200,9 +230,10 @@ export function TradesManagement() {
         await apiCall("create", "certification", {
             name: certName.trim(),
             trade_id: activeTrade.id,
-            role_id: activeRole.id
+            role_id: activeRole.id,
+            credential_type: credentialType,
         });
-        setNewCertInput("");
+        setNewCertInputs((prev) => ({ ...prev, [credentialType]: "" }));
     };
 
     // Save edited role details
@@ -215,49 +246,225 @@ export function TradesManagement() {
         });
     };
 
-    // Export entire catalog to CSV
-    const handleExportCSV = () => {
-        const rows: any[] = [];
+    // Build structured datasets for Multi-Tab Excel Export & Preview
+    const exportDataset = useMemo(() => {
+        const overviewRows: any[] = [];
+        const tradesRows = trades.map((t: any) => ({ "Trade Name": t.name }));
+        const rolesRows: any[] = [];
+        const specialtiesRows: any[] = [];
+        const credentialsRows: any[] = [];
+
         trades.forEach((t: any) => {
             const tradeRoles = roles.filter((r: any) => r.trade_id === t.id);
             if (!tradeRoles.length) {
-                rows.push({
-                    Trade: t.name,
-                    Role: "",
-                    Specialties: "",
-                    Certifications: ""
+                overviewRows.push({
+                    Trade: t.name, Role: "", Specialties: "",
+                    Licenses: "", Trade_Certifications: "", Training_Certificates: "",
+                    Equipment_Experience: "", Employer_Designations: "",
                 });
             } else {
                 tradeRoles.forEach((r: any) => {
-                    const rSpecs = specialties.filter((s: any) => s.role_id === r.id || (s.trade_id === t.id && !s.role_id)).map((s: any) => s.name).join("|");
-                    const rCerts = certs.filter((c: any) => c.role_id === r.id || (c.trade_id === t.id && !c.role_id)).map((c: any) => c.name).join("|");
-                    rows.push({
+                    rolesRows.push({ Trade: t.name, "Role Title": r.name });
+
+                    const rSpecs = specialties.filter((s: any) => s.role_id === r.id || (s.trade_id === t.id && !s.role_id));
+                    rSpecs.forEach((s: any) => {
+                        specialtiesRows.push({ Trade: t.name, Role: r.name, Specialty: s.name });
+                    });
+
+                    const linkedCertIds = new Set(
+                        roleCertLinks
+                            .filter((l: any) => l.role_id === r.id)
+                            .map((l: any) => l.system_certification_id)
+                    );
+                    const roleCerts = certs.filter((c: any) => linkedCertIds.has(c.id) || c.role_id === r.id);
+
+                    roleCerts.forEach((c: any) => {
+                        credentialsRows.push({
+                            Trade: t.name,
+                            Role: r.name,
+                            "Credential Name": c.name,
+                            "Credential Type": c.credential_type || "training_cert",
+                        });
+                    });
+
+                    const certsOfType = (type: string) =>
+                        roleCerts.filter((c: any) => (c.credential_type || 'training_cert') === type).map((c: any) => c.name).join(", ");
+
+                    overviewRows.push({
                         Trade: t.name,
                         Role: r.name,
-                        Specialties: rSpecs,
-                        Certifications: rCerts
+                        Specialties: rSpecs.map((s: any) => s.name).join(", "),
+                        Licenses: certsOfType('license'),
+                        Trade_Certifications: certsOfType('trade_cert'),
+                        Training_Certificates: certsOfType('training_cert'),
+                        Equipment_Experience: certsOfType('equipment'),
+                        Employer_Designations: certsOfType('designation'),
                     });
                 });
             }
         });
 
-        const csvString = Papa.unparse(rows);
+        return {
+            master: overviewRows,
+            trades: tradesRows,
+            roles: rolesRows,
+            specialties: specialtiesRows,
+            credentials: credentialsRows,
+        };
+    }, [trades, roles, specialties, certs, roleCertLinks]);
+
+    // Download Multi-Tab Excel Workbook (.xlsx)
+    const handleDownloadExcel = () => {
+        const wb = XLSX.utils.book_new();
+
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(exportDataset.master), "Master Catalog");
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(exportDataset.trades), "Trades");
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(exportDataset.roles), "Roles");
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(exportDataset.specialties), "Specialties");
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(exportDataset.credentials), "Credentials");
+
+        const dateStr = new Date().toISOString().split("T")[0];
+        XLSX.writeFile(wb, `SmartBench_Catalog_MultiTab_${dateStr}.xlsx`);
+        toast({
+            title: "Excel Export Complete",
+            description: "Downloaded multi-tab workbook with separate sheets for Trades, Roles, Specialties, and Credentials.",
+            variant: "success" as any,
+        });
+    };
+
+    // Download Single-Sheet CSV
+    const handleDownloadCSV = () => {
+        const csvString = Papa.unparse(exportDataset.master);
         const blob = new Blob([csvString], { type: "text/csv;charset=utf-8;" });
         const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
         link.setAttribute("href", url);
-        link.setAttribute("download", `SmartBench_Trades_Catalog_${new Date().toISOString().split("T")[0]}.csv`);
+        link.setAttribute("download", `SmartBench_Catalog_${new Date().toISOString().split("T")[0]}.csv`);
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
+        toast({
+            title: "CSV Export Complete",
+            description: "Downloaded single-sheet CSV catalog.",
+            variant: "success" as any,
+        });
     };
 
-    // CSV Import handlers
-    const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    // File Upload Handler (supports .xlsx, .xls, and .csv)
+    const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file) return;
         setImportFile(file);
-        Papa.parse(file, { header: true, skipEmptyLines: true, complete: handleParseResult });
+
+        const isExcel = file.name.endsWith(".xlsx") || file.name.endsWith(".xls");
+        if (isExcel) {
+            try {
+                const arrayBuffer = await file.arrayBuffer();
+                const wb = XLSX.read(arrayBuffer, { type: "array" });
+
+                // Check if it's a multi-tab workbook (like Salesforce) or a single-sheet Excel
+                const sheetNames = wb.SheetNames;
+                const hasMultiTabs = sheetNames.some(s => ["trades", "roles", "specialties", "credentials"].includes(s.toLowerCase().trim()));
+
+                if (hasMultiTabs) {
+                    // Normalized multi-tab merge: assemble unified rows from separate sheets
+                    const rolesSheetName = sheetNames.find(s => s.toLowerCase().includes("role")) || sheetNames[0];
+                    const specsSheetName = sheetNames.find(s => s.toLowerCase().includes("specialt"));
+                    const credsSheetName = sheetNames.find(s => s.toLowerCase().includes("cred") || s.toLowerCase().includes("cert"));
+
+                    const rawRoles: any[] = XLSX.utils.sheet_to_json(wb.Sheets[rolesSheetName]);
+                    const rawSpecs: any[] = specsSheetName ? XLSX.utils.sheet_to_json(wb.Sheets[specsSheetName]) : [];
+                    const rawCreds: any[] = credsSheetName ? XLSX.utils.sheet_to_json(wb.Sheets[credsSheetName]) : [];
+
+                    // Group specialties by Trade+Role
+                    const specMap = new Map<string, string[]>();
+                    rawSpecs.forEach((row: any) => {
+                        const trade = (row.Trade || row.trade || "").trim();
+                        const role = (row.Role || row.role || row["Role Title"] || "").trim();
+                        const spec = (row.Specialty || row.specialty || row["Specialty Name"] || "").trim();
+                        if (role && spec) {
+                            const key = `${trade.toLowerCase()}::${role.toLowerCase()}`;
+                            if (!specMap.has(key)) specMap.set(key, []);
+                            specMap.get(key)!.push(spec);
+                        }
+                    });
+
+                    // Group credentials by Trade+Role and Type
+                    const credMap = new Map<string, Record<string, string[]>>();
+                    rawCreds.forEach((row: any) => {
+                        const trade = (row.Trade || row.trade || "").trim();
+                        const role = (row.Role || row.role || row["Role Title"] || "").trim();
+                        const credName = (row["Credential Name"] || row.Credential || row.Name || row.name || "").trim();
+                        const rawType = (row["Credential Type"] || row.Type || row.type || "training_cert").toLowerCase();
+                        
+                        let typeKey = "training_cert";
+                        if (rawType.includes("license")) typeKey = "license";
+                        else if (rawType.includes("trade")) typeKey = "trade_cert";
+                        else if (rawType.includes("equip")) typeKey = "equipment";
+                        else if (rawType.includes("designat")) typeKey = "designation";
+
+                        if (role && credName) {
+                            const key = `${trade.toLowerCase()}::${role.toLowerCase()}`;
+                            if (!credMap.has(key)) credMap.set(key, { license: [], trade_cert: [], training_cert: [], equipment: [], designation: [] });
+                            credMap.get(key)![typeKey].push(credName);
+                        }
+                    });
+
+                    // Assemble composite data rows
+                    const consolidatedRows = rawRoles.map((r: any) => {
+                        const trade = (r.Trade || r.trade || "").trim();
+                        const role = (r.Role || r.role || r["Role Title"] || "").trim();
+                        const key = `${trade.toLowerCase()}::${role.toLowerCase()}`;
+                        const specs = (specMap.get(key) || []).join(", ");
+                        const creds = credMap.get(key) || { license: [], trade_cert: [], training_cert: [], equipment: [], designation: [] };
+
+                        return {
+                            Trade: trade,
+                            Role: role,
+                            Specialties: specs,
+                            Licenses: creds.license.join(", "),
+                            Trade_Certifications: creds.trade_cert.join(", "),
+                            Training_Certificates: creds.training_cert.join(", "),
+                            Equipment_Experience: creds.equipment.join(", "),
+                            Employer_Designations: creds.designation.join(", "),
+                        };
+                    });
+
+                    const headers = ["Trade", "Role", "Specialties", "Licenses", "Trade_Certifications", "Training_Certificates", "Equipment_Experience", "Employer_Designations"];
+                    setCsvHeaders(headers);
+                    setCsvData(consolidatedRows);
+                    setMapping({
+                        trade: "Trade",
+                        role: "Role",
+                        specialty: "Specialties",
+                        license: "Licenses",
+                        trade_cert: "Trade_Certifications",
+                        training_cert: "Training_Certificates",
+                        equipment: "Equipment_Experience",
+                        designation: "Employer_Designations",
+                    });
+                    toast({
+                        title: "Multi-Tab Excel Detected",
+                        description: `Successfully parsed and consolidated ${consolidatedRows.length} roles from ${sheetNames.length} tabs!`,
+                        variant: "success" as any,
+                    });
+                    return;
+                }
+
+                // Single sheet Excel file
+                const firstSheet = wb.Sheets[wb.SheetNames[0]];
+                const jsonData: any[] = XLSX.utils.sheet_to_json(firstSheet, { defval: "" });
+                if (jsonData.length > 0) {
+                    const headers = Object.keys(jsonData[0]);
+                    handleParseResult({ meta: { fields: headers }, data: jsonData });
+                }
+            } catch (err: any) {
+                toast({ title: "Excel Parse Error", description: err.message || "Failed to parse Excel file", variant: "destructive" });
+            }
+        } else {
+            // CSV Fallback
+            Papa.parse(file, { header: true, skipEmptyLines: true, complete: handleParseResult });
+        }
     };
 
     const handleParseResult = (results: any) => {
@@ -265,19 +472,25 @@ export function TradesManagement() {
         if (headers.length === 0) { toast({ title: "Invalid Data", description: "Could not parse headers.", variant: "destructive" }); return; }
         setCsvHeaders(headers);
         setCsvData(results.data);
-        const newMapping = { trade: "", role: "", specialty: "", certification: "" };
+        const newMapping = { trade: "", role: "", specialty: "", license: "", trade_cert: "", training_cert: "", equipment: "", designation: "" };
         headers.forEach((h: string) => {
-            const lower = h.toLowerCase();
-            if (!newMapping.trade && (lower === "trade" || lower.includes("trade"))) newMapping.trade = h;
-            else if (!newMapping.role && (lower === "role" || lower.includes("role") || lower.includes("title"))) newMapping.role = h;
-            else if (!newMapping.specialty && (lower === "specialty" || lower.includes("special") || lower.includes("skill"))) newMapping.specialty = h;
-            else if (!newMapping.certification && (lower === "certification" || lower.includes("cert") || lower.includes("license"))) newMapping.certification = h;
+            const lower = h.toLowerCase().replace(/\s/g, '_');
+            if (!newMapping.trade         && (lower === 'trade'))                                   newMapping.trade         = h;
+            else if (!newMapping.role     && (lower === 'role' || lower.includes('title')))         newMapping.role          = h;
+            else if (!newMapping.specialty && (lower.includes('special') || lower.includes('skill'))) newMapping.specialty   = h;
+            else if (!newMapping.license  && (lower === 'licenses' || lower.includes('license')))  newMapping.license       = h;
+            else if (!newMapping.trade_cert && lower === 'trade_certifications')                    newMapping.trade_cert    = h;
+            else if (!newMapping.training_cert && lower === 'training_certificates')                newMapping.training_cert = h;
+            else if (!newMapping.equipment && lower === 'equipment_experience')                     newMapping.equipment     = h;
+            else if (!newMapping.designation && lower === 'employer_designations')                  newMapping.designation   = h;
+            // Legacy fallback: single 'certifications' column → map to training_cert
+            else if (!newMapping.training_cert && lower.includes('cert'))                           newMapping.training_cert = h;
         });
         setMapping(newMapping);
     };
 
     const handleImport = async () => {
-        if (!mapping.trade && !mapping.role && !mapping.specialty && !mapping.certification) {
+        if (!mapping.trade && !mapping.role && !mapping.specialty && !mapping.license && !mapping.trade_cert && !mapping.training_cert && !mapping.equipment && !mapping.designation) {
             toast({ title: "Mapping Required", description: "Please map at least one column.", variant: "destructive" });
             return;
         }
@@ -325,11 +538,13 @@ export function TradesManagement() {
             !roleSpecialties.some((rs: any) => rs.name.toLowerCase() === name.toLowerCase())
         );
 
-    // Global list of unique cert names for autocomplete
-    const globalCertSuggestions: string[] = (Array.from(new Set(certs.map((c: any) => c.name))) as string[])
-        .filter((name: string) =>
+    // Global list of unique cert names for autocomplete — filtered per type
+    const globalCertSuggestionsFor = (credType: string, inputVal: string): string[] =>
+        (Array.from(new Set(
+            certs.filter((c: any) => c.credential_type === credType).map((c: any) => c.name)
+        )) as string[]).filter((name: string) =>
             Boolean(name) &&
-            name.toLowerCase().includes(newCertInput.toLowerCase()) &&
+            name.toLowerCase().includes(inputVal.toLowerCase()) &&
             !roleCertifications.some((rc: any) => rc.name.toLowerCase() === name.toLowerCase())
         );
 
@@ -359,11 +574,11 @@ export function TradesManagement() {
                     <Button
                         variant="outline"
                         size="sm"
-                        onClick={handleExportCSV}
+                        onClick={() => setShowExportModal(true)}
                         className="text-xs gap-1.5 h-8 bg-white"
                     >
-                        <Download size={13} />
-                        Export CSV
+                        <FileSpreadsheet size={13} className="text-emerald-600" />
+                        Export Excel
                     </Button>
                     <Button
                         variant="outline"
@@ -372,7 +587,7 @@ export function TradesManagement() {
                         className="text-xs gap-1.5 h-8 bg-white"
                     >
                         <UploadCloud size={13} />
-                        Import CSV
+                        Import Excel
                     </Button>
                 </div>
             </div>
@@ -687,95 +902,127 @@ export function TradesManagement() {
                                     </div>
                                 </div>
 
-                                {/* ── SECTION B: CERTIFICATIONS (TAG INPUT) ── */}
-                                <div className="space-y-2.5">
-                                    <div className="flex items-center justify-between">
-                                        <div className="flex items-center gap-1.5">
-                                            <ShieldCheck size={13} className="text-amber-600" />
-                                            <span className="text-xs font-bold text-gray-900">
-                                                Certifications & Licenses ({roleCertifications.length})
-                                            </span>
-                                        </div>
-                                        <span className="text-[10px] text-text-tertiary">Type to search existing or add custom</span>
-                                    </div>
-
-                                    {/* Tag Input for Certifications */}
-                                    <div className="relative">
-                                        <div className="flex gap-1.5">
-                                            <Input
-                                                placeholder="Type to search or add cert (e.g. OSHA 10, EPA 608, Journeyman License)..."
-                                                value={newCertInput}
-                                                onChange={(e) => setNewCertInput(e.target.value)}
-                                                onKeyDown={(e) => {
-                                                    if (e.key === "Enter" && newCertInput.trim()) {
-                                                        e.preventDefault();
-                                                        handleAddCertToRole(newCertInput.trim());
-                                                    }
-                                                }}
-                                                className="h-8 text-xs bg-white"
-                                            />
-                                            <Button
-                                                size="sm"
-                                                onClick={() => handleAddCertToRole(newCertInput.trim())}
-                                                disabled={!newCertInput.trim()}
-                                                className="h-8 px-3 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shrink-0"
-                                            >
-                                                <Plus size={12} className="mr-1" />
-                                                Add
-                                            </Button>
-                                        </div>
-
-                                        {/* Autocomplete Dropdown Suggestions */}
-                                        {newCertInput.trim() && globalCertSuggestions.length > 0 && (
-                                            <div className="absolute top-9 left-0 z-20 w-full bg-white border border-gray-200 rounded-lg shadow-lg max-h-36 overflow-y-auto p-1 space-y-0.5">
-                                                {globalCertSuggestions.slice(0, 5).map((suggestion: string) => (
-                                                    <div
-                                                        key={suggestion}
-                                                        onClick={() => handleAddCertToRole(suggestion)}
-                                                        className="px-2.5 py-1.5 text-xs text-gray-700 hover:bg-amber-50 hover:text-amber-800 rounded cursor-pointer flex items-center justify-between"
-                                                    >
-                                                        <span>{suggestion}</span>
-                                                        <span className="text-[10px] text-amber-600 font-semibold">+ Link from library</span>
-                                                    </div>
-                                                ))}
+                                {/* ── SECTION B: CREDENTIALS (5 TYPED SUB-SECTIONS) ── */}
+                                {([
+                                    { type: 'license',       label: 'State & Municipal Licenses',  color: 'blue',   icon: '🏛️', hint: 'e.g. Journeyman Electrician License, Master Plumber...' },
+                                    { type: 'trade_cert',   label: 'Trade Certifications',         color: 'violet', icon: '📜', hint: 'e.g. NABCEP, NATE, AWS Certified Welder...' },
+                                    { type: 'training_cert',label: 'Training Certificates',        color: 'amber',  icon: '🎓', hint: 'e.g. OSHA 10, OSHA 30, First Aid/CPR, Flagger...' },
+                                    { type: 'equipment',    label: 'Equipment Experience',         color: 'orange', icon: '🚜', hint: 'e.g. Forklift, Scissor Lift, Excavator...' },
+                                    { type: 'designation',  label: 'Employer Designations',        color: 'rose',   icon: '🛡️', hint: 'e.g. Competent Person, Site Safety Officer...' },
+                                ] as const).map(({ type, label, color, icon, hint }) => {
+                                    const sectionCerts = roleCertifications.filter((c: any) => (c.credential_type || 'training_cert') === type);
+                                    const inputVal = newCertInputs[type] || "";
+                                    const suggestions = globalCertSuggestionsFor(type, inputVal);
+                                    const colorMap: Record<string, string> = {
+                                        blue:   'bg-blue-50 text-blue-900 border-blue-200',
+                                        violet: 'bg-violet-50 text-violet-900 border-violet-200',
+                                        amber:  'bg-amber-50 text-amber-900 border-amber-200',
+                                        orange: 'bg-orange-50 text-orange-900 border-orange-200',
+                                        rose:   'bg-rose-50 text-rose-900 border-rose-200',
+                                    };
+                                    const btnColorMap: Record<string, string> = {
+                                        blue:   'bg-blue-600 hover:bg-blue-700',
+                                        violet: 'bg-violet-600 hover:bg-violet-700',
+                                        amber:  'bg-amber-600 hover:bg-amber-700',
+                                        orange: 'bg-orange-600 hover:bg-orange-700',
+                                        rose:   'bg-rose-600 hover:bg-rose-700',
+                                    };
+                                    const xColorMap: Record<string, string> = {
+                                        blue:   'text-blue-400 hover:text-red-600',
+                                        violet: 'text-violet-400 hover:text-red-600',
+                                        amber:  'text-amber-500 hover:text-red-600',
+                                        orange: 'text-orange-400 hover:text-red-600',
+                                        rose:   'text-rose-400 hover:text-red-600',
+                                    };
+                                    return (
+                                        <div key={type} className="space-y-2">
+                                            <div className="flex items-center justify-between">
+                                                <div className="flex items-center gap-1.5">
+                                                    <span className="text-sm">{icon}</span>
+                                                    <span className="text-xs font-bold text-gray-900">
+                                                        {label} ({sectionCerts.length})
+                                                    </span>
+                                                </div>
+                                                <span className="text-[10px] text-text-tertiary">Search existing or add custom</span>
                                             </div>
-                                        )}
-                                    </div>
 
-                                    {/* Certification Chips */}
-                                    <div className="flex flex-wrap gap-1.5 min-h-[32px] p-2.5 bg-gray-50/60 rounded-lg border border-gray-100">
-                                        {roleCertifications.length === 0 ? (
-                                            <span className="text-xs text-text-tertiary italic">
-                                                No certifications mapped to this role yet.
-                                            </span>
-                                        ) : (
-                                            roleCertifications.map((c: any) => (
-                                                <Badge
-                                                    key={c.id}
-                                                    variant="secondary"
-                                                    className="text-xs py-1 px-2.5 bg-amber-50 text-amber-900 border border-amber-200 flex items-center gap-1.5 rounded-md font-medium"
-                                                >
-                                                    <span>{c.name}</span>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => {
-                                                            if (activeRole) {
-                                                                apiCall("unlink_role_certification", "certification", {
-                                                                    role_id: activeRole.id,
-                                                                    system_certification_id: c.id
-                                                                });
+                                            {/* Input + Add Button */}
+                                            <div className="relative">
+                                                <div className="flex gap-1.5">
+                                                    <Input
+                                                        placeholder={hint}
+                                                        value={inputVal}
+                                                        onChange={(e) => setNewCertInputs((prev) => ({ ...prev, [type]: e.target.value }))}
+                                                        onKeyDown={(e) => {
+                                                            if (e.key === "Enter" && inputVal.trim()) {
+                                                                e.preventDefault();
+                                                                handleAddCertToRole(inputVal.trim(), type);
                                                             }
                                                         }}
-                                                        className="text-amber-500 hover:text-red-600 transition-colors p-0.5 rounded-full cursor-pointer"
-                                                        title="Remove certification from this role"
+                                                        className="h-8 text-xs bg-white"
+                                                    />
+                                                    <Button
+                                                        size="sm"
+                                                        onClick={() => handleAddCertToRole(inputVal.trim(), type)}
+                                                        disabled={!inputVal.trim()}
+                                                        className={`h-8 px-3 text-white text-xs font-semibold shrink-0 ${btnColorMap[color]}`}
                                                     >
-                                                        <X size={12} />
-                                                    </button>
-                                                </Badge>
-                                            ))
-                                        )}
-                                    </div>
-                                </div>
+                                                        <Plus size={12} className="mr-1" />
+                                                        Add
+                                                    </Button>
+                                                </div>
+
+                                                {/* Autocomplete Dropdown */}
+                                                {inputVal.trim() && suggestions.length > 0 && (
+                                                    <div className="absolute top-9 left-0 z-20 w-full bg-white border border-gray-200 rounded-lg shadow-lg max-h-36 overflow-y-auto p-1 space-y-0.5">
+                                                        {suggestions.slice(0, 5).map((suggestion: string) => (
+                                                            <div
+                                                                key={suggestion}
+                                                                onClick={() => handleAddCertToRole(suggestion, type)}
+                                                                className="px-2.5 py-1.5 text-xs text-gray-700 hover:bg-amber-50 hover:text-amber-800 rounded cursor-pointer flex items-center justify-between"
+                                                            >
+                                                                <span>{suggestion}</span>
+                                                                <span className="text-[10px] text-amber-600 font-semibold">+ Link from library</span>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                )}
+                                            </div>
+
+                                            {/* Chips */}
+                                            <div className="flex flex-wrap gap-1.5 min-h-[28px] p-2.5 bg-gray-50/60 rounded-lg border border-gray-100">
+                                                {sectionCerts.length === 0 ? (
+                                                    <span className="text-xs text-text-tertiary italic">None mapped yet.</span>
+                                                ) : (
+                                                    sectionCerts.map((c: any) => (
+                                                        <Badge
+                                                            key={c.id}
+                                                            variant="secondary"
+                                                            className={`text-xs py-0.5 px-2 border flex items-center gap-1 rounded-md font-medium ${colorMap[color]}`}
+                                                        >
+                                                            <span>{c.name}</span>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    if (activeRole) {
+                                                                        apiCall("unlink_role_certification", "certification", {
+                                                                            role_id: activeRole.id,
+                                                                            system_certification_id: c.id,
+                                                                        });
+                                                                    }
+                                                                }}
+                                                                className={`transition-colors p-0.5 rounded-full cursor-pointer ${xColorMap[color]}`}
+                                                                title="Remove from this role"
+                                                            >
+                                                                <X size={11} />
+                                                            </button>
+                                                        </Badge>
+                                                    ))
+                                                )}
+                                            </div>
+                                        </div>
+                                    );
+                                })}
                             </div>
 
                             {/* Sticky Footer Save Button */}
@@ -816,14 +1063,14 @@ export function TradesManagement() {
                         </DialogDescription>
                     </DialogHeader>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 max-h-[400px] overflow-y-auto">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
                         {/* Specialties Library */}
-                        <div className="space-y-2 border border-gray-100 rounded-lg p-3 bg-gray-50/50">
-                            <h4 className="text-xs font-bold text-gray-900 flex items-center justify-between">
-                                <span>Global Specialties ({specialties.length})</span>
+                        <div className="flex flex-col border border-gray-200 rounded-lg p-3 bg-gray-50/50">
+                            <h4 className="text-xs font-bold text-gray-900 mb-2 shrink-0">
+                                Global Specialties ({uniqueSpecialties.length} unique)
                             </h4>
-                            <div className="space-y-1 max-h-[300px] overflow-y-auto">
-                                {specialties.map((s: any) => (
+                            <div className="space-y-1 max-h-[380px] overflow-y-scroll pr-1.5 [scrollbar-width:thin] [scrollbar-color:#94a3b8_#f1f5f9] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-gray-100 [&::-webkit-scrollbar-thumb]:bg-gray-400 [&::-webkit-scrollbar-thumb]:rounded-full">
+                                {uniqueSpecialties.map((s: any) => (
                                     <div key={s.id} className="flex items-center justify-between bg-white px-2.5 py-1.5 rounded border border-gray-200 text-xs">
                                         <span className="truncate">{s.name}</span>
                                         <Button
@@ -839,84 +1086,256 @@ export function TradesManagement() {
                             </div>
                         </div>
 
-                        {/* Certifications Library */}
-                        <div className="space-y-2 border border-gray-100 rounded-lg p-3 bg-gray-50/50">
-                            <h4 className="text-xs font-bold text-gray-900 flex items-center justify-between">
-                                <span>Global Certifications ({certs.length})</span>
+                        {/* Certifications Library — grouped by type */}
+                        <div className="flex flex-col border border-gray-200 rounded-lg p-3 bg-gray-50/50">
+                            <h4 className="text-xs font-bold text-gray-900 mb-2 shrink-0">
+                                Global Credentials ({uniqueCerts.length} unique)
                             </h4>
-                            <div className="space-y-1 max-h-[300px] overflow-y-auto">
-                                {certs.map((c: any) => (
-                                    <div key={c.id} className="flex items-center justify-between bg-white px-2.5 py-1.5 rounded border border-gray-200 text-xs">
-                                        <span className="truncate">{c.name}</span>
-                                        <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            onClick={() => apiCall("delete", "certification", { id: c.id })}
-                                            className="h-6 w-6 p-0 text-red-500 hover:bg-red-50"
-                                        >
-                                            <Trash2 size={12} />
-                                        </Button>
-                                    </div>
-                                ))}
+                            <div className="space-y-3 max-h-[380px] overflow-y-scroll pr-1.5 [scrollbar-width:thin] [scrollbar-color:#94a3b8_#f1f5f9] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-gray-100 [&::-webkit-scrollbar-thumb]:bg-gray-400 [&::-webkit-scrollbar-thumb]:rounded-full">
+                                {([
+                                    { type: 'license',       label: '🏛️ STATE & MUNICIPAL LICENSES', color: 'blue' },
+                                    { type: 'trade_cert',   label: '📜 TRADE CERTIFICATIONS',        color: 'violet' },
+                                    { type: 'training_cert',label: '🎓 TRAINING CERTIFICATES',       color: 'amber' },
+                                    { type: 'equipment',    label: '🚜 EQUIPMENT EXPERIENCE',        color: 'orange' },
+                                    { type: 'designation',  label: '🛡️ EMPLOYER DESIGNATIONS',       color: 'rose' },
+                                ] as const).map(({ type, label }) => {
+                                    const group = uniqueCerts.filter((c: any) => (c.credential_type || 'training_cert') === type);
+                                    if (group.length === 0) return null;
+                                    return (
+                                        <div key={type} className="space-y-1">
+                                            <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wide">
+                                                {label} ({group.length})
+                                            </p>
+                                            {group.map((c: any) => (
+                                                <div key={c.id} className="flex items-center justify-between bg-white px-2.5 py-1.5 rounded border border-gray-200 text-xs gap-2">
+                                                    <span className="truncate flex-1">{c.name}</span>
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        onClick={() => apiCall("delete", "certification", { id: c.id })}
+                                                        className="h-6 w-6 p-0 text-red-500 hover:bg-red-50 shrink-0"
+                                                    >
+                                                        <Trash2 size={12} />
+                                                    </Button>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    );
+                                })}
+                                {uniqueCerts.length === 0 && (
+                                    <p className="text-xs text-text-tertiary italic">No credentials in the library yet.</p>
+                                )}
                             </div>
                         </div>
                     </div>
                 </DialogContent>
             </Dialog>
 
-            {/* ── CSV IMPORT MODAL ── */}
+            {/* ── EXCEL IMPORT MODAL WITH PREVIEW ── */}
             <Dialog open={showImportModal} onOpenChange={setShowImportModal}>
-                <DialogContent className="max-w-lg bg-white">
+                <DialogContent className="max-w-3xl bg-white max-h-[90vh] flex flex-col">
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2 text-base font-bold text-gray-900">
                             <UploadCloud size={16} className="text-primary" />
-                            Import Catalog CSV
+                            Import Catalog (Excel)
                         </DialogTitle>
                         <DialogDescription className="text-xs text-text-secondary">
-                            Upload a CSV with columns for Trade, Role, Specialties (pipe-separated |), and Certifications (pipe-separated |).
+                            Upload a Multi-Tab Excel Workbook (<strong>.xlsx</strong>) with individual rows per item across tabs.
                         </DialogDescription>
                     </DialogHeader>
 
                     {!csvHeaders.length ? (
                         <div className="space-y-4 pt-2">
-                            <div>
-                                <label className="block text-xs font-semibold text-gray-700 mb-2">Select CSV File</label>
-                                <input
-                                    type="file"
-                                    accept=".csv"
-                                    onChange={handleFileUpload}
-                                    className="block w-full text-xs text-gray-500 file:mr-3 file:py-2 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20 cursor-pointer"
-                                />
+                            <div className="border-2 border-dashed border-gray-200 rounded-xl p-8 text-center hover:border-primary/50 transition-colors bg-gray-50/50">
+                                <FileSpreadsheet className="mx-auto h-10 w-10 text-primary/70 mb-2" />
+                                <label className="block text-sm font-semibold text-gray-800 mb-1 cursor-pointer">
+                                    Choose Excel (.xlsx) file
+                                    <input
+                                        type="file"
+                                        accept=".xlsx,.xls,.csv"
+                                        onChange={handleFileUpload}
+                                        className="hidden"
+                                    />
+                                </label>
+                                <p className="text-xs text-gray-400">Click to browse your computer</p>
                             </div>
                         </div>
                     ) : (
-                        <div className="space-y-3 pt-2">
-                            <p className="text-xs text-text-secondary font-medium">{csvData.length} rows detected. Confirm column mapping:</p>
-                            <div className="grid grid-cols-2 gap-2.5">
-                                {(["trade", "role", "specialty", "certification"] as const).map(field => (
+                        <div className="space-y-3 pt-1 flex-1 overflow-y-auto pr-1">
+                            <div className="flex items-center justify-between bg-blue-50/70 border border-blue-100 px-3 py-2 rounded-lg">
+                                <span className="text-xs font-semibold text-blue-900 flex items-center gap-1.5">
+                                    <Eye size={13} className="text-blue-600" />
+                                    {csvData.length} records ready to import
+                                </span>
+                                <span className="text-[11px] text-blue-700">Confirm column mapping below</span>
+                            </div>
+
+                            {/* Column Mapping Selectors */}
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-gray-50/80 p-3 rounded-lg border border-gray-100">
+                                {([
+                                    { field: 'trade',         label: 'Trade' },
+                                    { field: 'role',          label: 'Role' },
+                                    { field: 'specialty',     label: 'Specialties' },
+                                    { field: 'license',       label: '🏛️ Licenses' },
+                                    { field: 'trade_cert',    label: '📜 Trade Certs' },
+                                    { field: 'training_cert', label: '🎓 Training Certs' },
+                                    { field: 'equipment',     label: '🚜 Equipment' },
+                                    { field: 'designation',   label: '🛡️ Designations' },
+                                ] as const).map(({ field, label }) => (
                                     <div key={field}>
-                                        <label className="block text-[10px] font-bold text-text-secondary uppercase tracking-wide mb-1">{field}</label>
-                                        <Select value={mapping[field]} onValueChange={v => setMapping(m => ({ ...m, [field]: v }))}>
-                                            <SelectTrigger className="h-8 text-xs bg-white"><SelectValue placeholder="— skip —" /></SelectTrigger>
+                                        <label className="block text-[10px] font-bold text-gray-600 uppercase tracking-wide mb-1">{label}</label>
+                                        <Select
+                                            value={(mapping as any)[field] || "__skip__"}
+                                            onValueChange={v => setMapping((m: any) => ({ ...m, [field]: v === "__skip__" ? "" : v }))}
+                                        >
+                                            <SelectTrigger className="h-7 text-xs bg-white"><SelectValue placeholder="— skip —" /></SelectTrigger>
                                             <SelectContent>
-                                                <SelectItem value="">— skip —</SelectItem>
+                                                <SelectItem value="__skip__">— skip —</SelectItem>
                                                 {csvHeaders.map(h => <SelectItem key={h} value={h}>{h}</SelectItem>)}
                                             </SelectContent>
                                         </Select>
                                     </div>
                                 ))}
                             </div>
+
+                            {/* Live Import Data Preview Table */}
+                            <div className="space-y-1.5">
+                                <h5 className="text-xs font-bold text-gray-800 flex items-center justify-between">
+                                    <span>Data Preview (First 5 Rows)</span>
+                                    <span className="text-[10px] text-gray-400 font-normal">Total {csvData.length} rows</span>
+                                </h5>
+                                <div className="border border-gray-200 rounded-lg overflow-x-auto max-h-[220px]">
+                                    <table className="min-w-full divide-y divide-gray-200 text-xs text-left">
+                                        <thead className="bg-gray-50 text-gray-700 font-semibold sticky top-0">
+                                            <tr>
+                                                <th className="px-2.5 py-1.5">#</th>
+                                                <th className="px-2.5 py-1.5">Trade</th>
+                                                <th className="px-2.5 py-1.5">Role</th>
+                                                <th className="px-2.5 py-1.5">Specialties</th>
+                                                <th className="px-2.5 py-1.5">Credentials</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-gray-100 bg-white">
+                                            {csvData.slice(0, 5).map((row: any, i: number) => (
+                                                <tr key={i} className="hover:bg-gray-50/80">
+                                                    <td className="px-2.5 py-1 text-gray-400 font-mono text-[10px]">{i + 1}</td>
+                                                    <td className="px-2.5 py-1 font-medium text-gray-900">{mapping.trade ? row[mapping.trade] : "—"}</td>
+                                                    <td className="px-2.5 py-1 text-gray-800">{mapping.role ? row[mapping.role] : "—"}</td>
+                                                    <td className="px-2.5 py-1 text-gray-600 max-w-[200px] truncate" title={mapping.specialty ? row[mapping.specialty] : ""}>
+                                                        {mapping.specialty ? row[mapping.specialty] : "—"}
+                                                    </td>
+                                                    <td className="px-2.5 py-1 text-gray-600 max-w-[200px] truncate">
+                                                        {[
+                                                            mapping.license && row[mapping.license],
+                                                            mapping.trade_cert && row[mapping.trade_cert],
+                                                            mapping.training_cert && row[mapping.training_cert],
+                                                            mapping.equipment && row[mapping.equipment],
+                                                            mapping.designation && row[mapping.designation],
+                                                        ].filter(Boolean).join(", ") || "—"}
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+
                             <div className="flex justify-end gap-2 pt-3 border-t border-gray-100">
                                 <Button variant="outline" size="sm" onClick={() => { setCsvHeaders([]); setCsvData([]); setImportFile(null); }}>
                                     Reset
                                 </Button>
                                 <Button size="sm" onClick={handleImport} disabled={importing} className="bg-primary hover:bg-primary/90 text-xs font-semibold">
                                     {importing ? <Loader2 size={13} className="animate-spin mr-1.5" /> : <UploadCloud size={13} className="mr-1.5" />}
-                                    Run Import
+                                    Import {csvData.length} Records
                                 </Button>
                             </div>
                         </div>
                     )}
+                </DialogContent>
+            </Dialog>
+
+            {/* ── EXCEL EXPORT PREVIEW MODAL ── */}
+            <Dialog open={showExportModal} onOpenChange={setShowExportModal}>
+                <DialogContent className="max-w-4xl bg-white max-h-[90vh] flex flex-col">
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2 text-base font-bold text-gray-900">
+                            <FileSpreadsheet size={16} className="text-emerald-600" />
+                            Export Catalog (Excel)
+                        </DialogTitle>
+                        <DialogDescription className="text-xs text-text-secondary">
+                            Preview the exact data sheets before downloading your Multi-Tab Excel (.xlsx) workbook.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    {/* Preview Tabs Selector */}
+                    <div className="flex items-center justify-between gap-2 border-b border-gray-200 pb-2">
+                        <div className="flex items-center gap-1.5 overflow-x-auto">
+                            {([
+                                { id: 'master',      label: 'Master Catalog', count: exportDataset.master.length },
+                                { id: 'trades',      label: 'Trades',         count: exportDataset.trades.length },
+                                { id: 'roles',       label: 'Roles',          count: exportDataset.roles.length },
+                                { id: 'specialties', label: 'Specialties',    count: exportDataset.specialties.length },
+                                { id: 'credentials', label: 'Credentials',    count: exportDataset.credentials.length },
+                            ] as const).map(({ id, label, count }) => (
+                                <button
+                                    key={id}
+                                    onClick={() => setActiveExportTab(id)}
+                                    className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5 ${
+                                        activeExportTab === id
+                                            ? 'bg-primary text-white shadow-xs'
+                                            : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                                    }`}
+                                >
+                                    <span>{label}</span>
+                                    <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${
+                                        activeExportTab === id ? 'bg-white/20 text-white' : 'bg-gray-200 text-gray-700'
+                                    }`}>
+                                        {count}
+                                    </span>
+                                </button>
+                            ))}
+                        </div>
+
+                        {/* Download action buttons */}
+                        <div className="flex items-center gap-2 shrink-0">
+                            <Button
+                                size="sm"
+                                onClick={handleDownloadExcel}
+                                className="h-8 text-xs font-semibold gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
+                            >
+                                <FileSpreadsheet size={13} />
+                                Download Excel (.xlsx)
+                            </Button>
+                        </div>
+                    </div>
+
+                    {/* Preview Table for Active Tab */}
+                    <div className="flex-1 overflow-auto border border-gray-200 rounded-lg max-h-[420px]">
+                        <table className="min-w-full divide-y divide-gray-200 text-xs text-left">
+                            <thead className="bg-gray-50 text-gray-700 font-semibold sticky top-0 shadow-2xs">
+                                <tr>
+                                    <th className="px-3 py-2 font-mono text-[10px] text-gray-400">#</th>
+                                    {exportDataset[activeExportTab][0] && Object.keys(exportDataset[activeExportTab][0]).map((col) => (
+                                        <th key={col} className="px-3 py-2 uppercase text-[10px] tracking-wider text-gray-600 font-bold whitespace-nowrap">
+                                            {col.replace(/_/g, ' ')}
+                                        </th>
+                                    ))}
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-100 bg-white">
+                                {exportDataset[activeExportTab].map((row: any, i: number) => (
+                                    <tr key={i} className="hover:bg-gray-50/80 transition-colors">
+                                        <td className="px-3 py-1.5 text-gray-400 font-mono text-[10px]">{i + 1}</td>
+                                        {Object.values(row).map((val: any, j: number) => (
+                                            <td key={j} className="px-3 py-1.5 text-gray-800 max-w-[320px] truncate" title={String(val || '')}>
+                                                {val ? String(val) : <span className="text-gray-300 italic">—</span>}
+                                            </td>
+                                        ))}
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
                 </DialogContent>
             </Dialog>
         </div>

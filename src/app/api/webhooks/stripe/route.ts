@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { constructEvent, stripe } from '@/lib/stripe-webhook';
 import { createAdminClient } from '@/lib/supabase/server';
 import { sendVerificationSuccessEmail, sendVerificationFailedEmail } from '@/lib/services/mail';
+import { submitStripeDisputeEvidence } from '@/lib/services/evidence-locker';
 
 async function logSystemEvent(supabase: any, level: 'info' | 'warning' | 'error' | 'critical', service: string, message: string, metadata?: any) {
     try {
@@ -32,8 +33,42 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: `Webhook Error: ${err.message}` }, { status: 400 });
     }
 
-    // Handle the event
-    if (event.type === 'identity.verification_session.verified') {
+    // ─── EVENT HANDLERS ───
+    if (event.type === 'charge.dispute.created' || event.type === 'charge.dispute.updated') {
+        const dispute = event.data.object as any;
+        console.log(`[Stripe Webhook] Dispute event received: ${dispute.id} (Status: ${dispute.status}, Reason: ${dispute.reason})`);
+        await logSystemEvent(supabase, 'warning', 'stripe_chargeback', `Dispute ${dispute.id} received for amount $${(dispute.amount / 100).toFixed(2)}`, {
+            dispute_id: dispute.id,
+            status: dispute.status,
+            reason: dispute.reason,
+            payment_intent: dispute.payment_intent,
+        });
+
+        // Automatically compile & submit Evidence Locker to Stripe
+        if (dispute.status === 'needs_response' || dispute.status === 'warning_needs_response') {
+            const defenseResult = await submitStripeDisputeEvidence(stripe, supabase, dispute);
+            console.log(`[Stripe Webhook] Automated evidence defense result for ${dispute.id}:`, defenseResult);
+        }
+    } else if (event.type === 'account.updated') {
+        const account = event.data.object as any;
+        console.log(`[Stripe Webhook] Connected Account updated: ${account.id}`);
+
+        const isFullyOnboarded = account.charges_enabled && account.payouts_enabled && account.details_submitted && (!account.requirements?.currently_due || account.requirements.currently_due.length === 0);
+
+        if (isFullyOnboarded) {
+            const updates: Record<string, any> = { kyb_status: 'verified' };
+            if (account.business_profile?.name || account.company?.name) {
+                updates.name = account.business_profile?.name || account.company?.name;
+            }
+
+            await supabase
+                .from('companies')
+                .update(updates)
+                .eq('stripe_account_id', account.id);
+
+            await logSystemEvent(supabase, 'info', 'stripe_kyb', `Company updated to verified KYB via account.updated for ${account.id}`, updates);
+        }
+    } else if (event.type === 'identity.verification_session.verified') {
         const session = event.data.object as any;
         console.log(`Verification completed for session: ${session.id}`);
         await logSystemEvent(supabase, 'info', 'stripe_webhook', `identity.verification_session.verified for ${session.id}`);

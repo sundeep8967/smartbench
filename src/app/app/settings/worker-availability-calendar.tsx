@@ -8,7 +8,8 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/components/ui/use-toast";
 import { Calendar, ChevronLeft, ChevronRight, Loader2, Save, X } from "lucide-react";
 
-type DayStatus = "available" | "blocked" | "unset";
+// Day can be: admin toggled it available (green), worker has a booking (blue), or untouched (no color)
+type DayStatus = "available" | "booked" | "unset";
 
 function getMonthDays(year: number, month: number): (Date | null)[] {
     const firstDay = new Date(year, month - 1, 1).getDay(); // 0=Sun
@@ -28,28 +29,23 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
     const today = new Date();
     const [year, setYear] = useState(today.getFullYear());
     const [month, setMonth] = useState(today.getMonth() + 1);
-    const [blockedDates, setBlockedDates] = useState<Set<string>>(new Set());
-    const [startDate, setStartDate] = useState<string>(() => {
-        const d = new Date(); d.setDate(1);
-        return d.toISOString().split("T")[0];
-    });
-    const [endDate, setEndDate] = useState<string>("");
-    const [recallDays, setRecallDays] = useState(7);
+
+    // availableDates: dates the admin has toggled green (admin-marked available for marketplace)
+    const [availableDates, setAvailableDates] = useState<Set<string>>(new Set());
+    // bookedDates: dates with Confirmed/Pending bookings — read-only, shown in blue
+    const [bookedDates, setBookedDates] = useState<Set<string>>(new Set());
+
+    const [recallDays, setRecallDays] = useState<number | string>(3);
     const [saving, setSaving] = useState(false);
     const [loading, setLoading] = useState(false);
-    const [selecting, setSelecting] = useState(false); // drag-select mode
 
-    // Track saved state to determine dirty status
+    const [companyDefaultDays, setCompanyDefaultDays] = useState(3);
     const [savedState, setSavedState] = useState<{
-        startDate: string;
-        endDate: string;
-        blockedDates: string[];
-        recallDays: number;
+        availableDates: string[];
+        recallDays: number | string;
     }>({
-        startDate: "",
-        endDate: "",
-        blockedDates: [],
-        recallDays: 7,
+        availableDates: [],
+        recallDays: 3,
     });
 
     useEffect(() => {
@@ -61,31 +57,29 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
                     : `/api/employees/availability`;
                 const res = await fetch(url);
                 const data = await res.json();
+                const defaultRecall = data.default_recall_notice_days
+                    ? Math.max(3, Number(data.default_recall_notice_days))
+                    : 3;
+                setCompanyDefaultDays(defaultRecall);
+
+                // Load booked dates (read-only blue days)
+                if (data.booked_dates) {
+                    setBookedDates(new Set(data.booked_dates));
+                }
+
                 if (data.availability && data.availability.length > 0) {
                     const avail = data.availability[0];
-                    const initStart = avail.start_date || startDate;
-                    const initEnd = avail.end_date || "";
-                    const initBlocked = avail.blocked_dates || [];
-                    const initRecall = avail.recall_notice_days ?? 7;
+                    const initAvailable: string[] = avail.available_dates || [];
+                    const initRecall = (avail.recall_notice_days !== undefined && avail.recall_notice_days !== null)
+                        ? Math.max(3, avail.recall_notice_days)
+                        : defaultRecall;
 
-                    if (avail.start_date) setStartDate(avail.start_date);
-                    if (avail.end_date) setEndDate(avail.end_date || "");
-                    if (avail.blocked_dates) setBlockedDates(new Set(avail.blocked_dates));
-                    if (avail.recall_notice_days !== undefined) setRecallDays(avail.recall_notice_days);
-
-                    setSavedState({
-                        startDate: initStart,
-                        endDate: initEnd,
-                        blockedDates: initBlocked,
-                        recallDays: initRecall,
-                    });
+                    setAvailableDates(new Set(initAvailable));
+                    setRecallDays(initRecall);
+                    setSavedState({ availableDates: initAvailable, recallDays: initRecall });
                 } else {
-                    setSavedState({
-                        startDate,
-                        endDate,
-                        blockedDates: [],
-                        recallDays,
-                    });
+                    setRecallDays(defaultRecall);
+                    setSavedState({ availableDates: [], recallDays: defaultRecall });
                 }
             } catch (_) { /* silent */ }
             setLoading(false);
@@ -93,22 +87,20 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
         loadAvailability();
     }, [workerId]);
 
-    const currentBlockedArray = Array.from(blockedDates).sort();
-    const savedBlockedArray = [...savedState.blockedDates].sort();
-    const isBlockedDirty = currentBlockedArray.length !== savedBlockedArray.length || 
-        currentBlockedArray.some((d, idx) => d !== savedBlockedArray[idx]);
+    const currentAvailableArray = Array.from(availableDates).sort();
+    const savedAvailableArray = [...savedState.availableDates].sort();
+    const isAvailableDirty =
+        currentAvailableArray.length !== savedAvailableArray.length ||
+        currentAvailableArray.some((d, idx) => d !== savedAvailableArray[idx]);
 
-    const isDirty = (
-        startDate !== savedState.startDate ||
-        endDate !== savedState.endDate ||
-        recallDays !== savedState.recallDays ||
-        isBlockedDirty
-    );
+    const isDirty = recallDays !== savedState.recallDays || isAvailableDirty;
 
     const handleDayClick = (date: Date) => {
         const key = date.toISOString().split("T")[0];
-        if (date < new Date(today.toDateString())) return; // can't block past
-        setBlockedDates(prev => {
+        // Can't modify past days or booked days
+        if (date < new Date(today.toDateString())) return;
+        if (bookedDates.has(key)) return;
+        setAvailableDates(prev => {
             const next = new Set(prev);
             next.has(key) ? next.delete(key) : next.add(key);
             return next;
@@ -118,36 +110,45 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
     const getDayStatus = (date: Date | null): DayStatus => {
         if (!date) return "unset";
         const key = date.toISOString().split("T")[0];
-        if (blockedDates.has(key)) return "blocked";
-        const withinRange = date >= new Date(startDate) && (!endDate || date <= new Date(endDate));
-        return withinRange ? "available" : "unset";
+        if (bookedDates.has(key)) return "booked";
+        if (availableDates.has(key)) return "available";
+        return "unset";
     };
 
     const handleSave = async () => {
+        if (recallDays === "" || Number(recallDays) < 3) {
+            toast({
+                title: "Invalid Recall Notice",
+                description: "Recall notice cannot be less than 3 days. Minimum allowed is 3 days.",
+                variant: "destructive",
+            });
+            return;
+        }
         setSaving(true);
         try {
             const res = await fetch("/api/employees/availability", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    availability_mode: "available",
-                    start_date: startDate,
-                    end_date: endDate || null,
-                    blocked_dates: Array.from(blockedDates),
-                    recall_notice_days: recallDays,
+                    available_dates: Array.from(availableDates),
+                    recall_notice_days: Number(recallDays),
                 }),
             });
             if (!res.ok) {
                 const err = await res.json();
                 throw new Error(err.error || "Failed to save");
             }
+            const finalRecall = Number(recallDays);
+            setRecallDays(finalRecall);
             setSavedState({
-                startDate,
-                endDate,
-                blockedDates: Array.from(blockedDates),
-                recallDays,
+                availableDates: Array.from(availableDates),
+                recallDays: finalRecall,
             });
-            toast({ title: "Availability saved!", description: "Borrowers can now see your available dates.", variant: "success" });
+            toast({
+                title: "Availability saved!",
+                description: `${availableDates.size} day${availableDates.size !== 1 ? "s" : ""} marked available for marketplace listing.`,
+                variant: "success",
+            });
         } catch (err: any) {
             toast({ title: "Error", description: err.message, variant: "destructive" });
         }
@@ -157,11 +158,24 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
     const handleClear = async () => {
         setSaving(true);
         try {
-            await fetch("/api/employees/availability", { method: "DELETE" });
-            setBlockedDates(new Set());
-            setSavedState(prev => ({ ...prev, blockedDates: [] }));
-            toast({ title: "Availability cleared", description: "All blocked dates have been removed.", variant: "success" });
-        } catch (_) { /* silent */ }
+            const res = await fetch("/api/employees/availability", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    available_dates: [],
+                    recall_notice_days: Number(recallDays) || companyDefaultDays,
+                }),
+            });
+            if (!res.ok) {
+                const err = await res.json();
+                throw new Error(err.error || "Failed to clear");
+            }
+            setAvailableDates(new Set());
+            setSavedState(prev => ({ ...prev, availableDates: [] }));
+            toast({ title: "Availability cleared", description: "All available dates have been removed from marketplace listing.", variant: "success" });
+        } catch (err: any) {
+            toast({ title: "Error", description: err.message, variant: "destructive" });
+        }
         setSaving(false);
     };
 
@@ -175,10 +189,11 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
     };
 
     const days = getMonthDays(year, month);
-    const blockedCount = blockedDates.size;
+    const availableCount = availableDates.size;
+    const bookedCount = bookedDates.size;
 
     return (
-        <Card className="shadow-sm border-card-border max-w-3xl">
+        <Card className="shadow-sm border-card-border w-full">
             <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4">
                 <div className="flex items-center justify-between">
                     <CardTitle className="text-base font-bold text-gray-900 flex items-center">
@@ -186,7 +201,7 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
                         Availability Calendar
                     </CardTitle>
                     <div className="flex gap-2">
-                        {blockedCount > 0 && (
+                        {availableCount > 0 && (
                             <Button variant="outline" size="sm" onClick={handleClear} disabled={saving} className="text-xs h-8 cursor-pointer">
                                 <X size={13} className="mr-1" /> Clear All
                             </Button>
@@ -212,18 +227,6 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
                     <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-text-tertiary" /></div>
                 ) : (
                     <>
-                        {/* Date Range */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <div className="space-y-1.5">
-                                <Label className="text-xs text-gray-700 font-semibold">Available From</Label>
-                                <Input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="h-9 text-sm" />
-                            </div>
-                            <div className="space-y-1.5">
-                                <Label className="text-xs text-gray-700 font-semibold">Available Until (optional)</Label>
-                                <Input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} min={startDate} className="h-9 text-sm" />
-                            </div>
-                        </div>
-
                         {/* Calendar Navigation & Grid */}
                         <div className="bg-gray-50/50 p-4 rounded-xl border border-gray-200">
                             <div className="flex items-center justify-between mb-4">
@@ -250,24 +253,31 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
                                     const status = getDayStatus(date);
                                     const isPast = date < new Date(today.toDateString());
                                     const isToday = date.toDateString() === today.toDateString();
+                                    const isBooked = status === "booked";
+                                    const isAvailable = status === "available";
 
                                     return (
                                         <button
                                             key={date.toISOString()}
-                                            onClick={() => !isPast && handleDayClick(date)}
-                                            disabled={isPast}
+                                            onClick={() => !isPast && !isBooked && handleDayClick(date)}
+                                            disabled={isPast || isBooked}
                                             type="button"
-                                            title={status === "blocked" ? "Blocked — click to unblock" : status === "available" ? "Available — click to block" : "Click to block/unblock"}
+                                            title={
+                                                isBooked
+                                                    ? "Worker has a booking on this day"
+                                                    : isAvailable
+                                                        ? "Available — click to remove"
+                                                        : isPast
+                                                            ? ""
+                                                            : "Click to mark available"
+                                            }
                                             className={`
                                                 h-10 sm:h-12 w-full flex items-center justify-center rounded-lg text-sm font-bold transition-all border
-                                                ${isPast ? "bg-gray-100/50 text-gray-400 border-gray-100 cursor-not-allowed" : "cursor-pointer hover:shadow-sm active:scale-95"}
+                                                ${isPast ? "bg-transparent text-gray-300 border-transparent cursor-not-allowed" : ""}
+                                                ${isBooked ? "bg-blue-100 text-blue-800 border-blue-300 cursor-default font-extrabold" : ""}
+                                                ${isAvailable && !isPast ? "bg-green-100 text-green-800 border-green-300 hover:bg-green-200 font-extrabold cursor-pointer active:scale-95" : ""}
+                                                ${!isAvailable && !isBooked && !isPast ? "bg-transparent text-gray-700 border-transparent hover:bg-gray-100 hover:border-gray-200 cursor-pointer active:scale-95" : ""}
                                                 ${isToday ? "ring-2 ring-primary ring-offset-1" : ""}
-                                                ${status === "blocked"
-                                                    ? "bg-red-100 text-red-800 border-red-300 hover:bg-red-200 font-extrabold line-through decoration-red-500"
-                                                    : status === "available"
-                                                        ? "bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100 font-extrabold"
-                                                        : "bg-white text-gray-800 border-gray-200 hover:bg-gray-100"
-                                                }
                                             `}
                                         >
                                             {date.getDate()}
@@ -280,29 +290,63 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
                         {/* Legend + Stats */}
                         <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-100">
                             <div className="flex items-center gap-4 text-xs font-medium text-gray-700">
-                                <span className="flex items-center gap-1.5"><span className="w-3.5 h-3.5 rounded bg-emerald-50 border border-emerald-300" /> Available</span>
-                                <span className="flex items-center gap-1.5"><span className="w-3.5 h-3.5 rounded bg-red-100 border border-red-300" /> Blocked</span>
-                                <span className="flex items-center gap-1.5"><span className="w-3.5 h-3.5 rounded bg-white border border-gray-200" /> Outside range</span>
-                            </div>
-                            {blockedCount > 0 && (
-                                <span className="text-xs font-bold text-red-600 bg-red-50 px-2 py-0.5 rounded-full border border-red-200">
-                                    {blockedCount} day{blockedCount > 1 ? "s" : ""} blocked
+                                <span className="flex items-center gap-1.5">
+                                    <span className="w-3.5 h-3.5 rounded border border-gray-200 bg-transparent" />
+                                    Not available
                                 </span>
-                            )}
+                                <span className="flex items-center gap-1.5">
+                                    <span className="w-3.5 h-3.5 rounded bg-green-100 border border-green-300" />
+                                    Available
+                                </span>
+                                <span className="flex items-center gap-1.5">
+                                    <span className="w-3.5 h-3.5 rounded bg-blue-100 border border-blue-300" />
+                                    Booked
+                                </span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                                {availableCount > 0 && (
+                                    <span className="text-xs font-bold text-green-700 bg-green-50 px-2 py-0.5 rounded-full border border-green-200">
+                                        {availableCount} day{availableCount > 1 ? "s" : ""} available
+                                    </span>
+                                )}
+                                {bookedCount > 0 && (
+                                    <span className="text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200">
+                                        {bookedCount} day{bookedCount > 1 ? "s" : ""} booked
+                                    </span>
+                                )}
+                            </div>
                         </div>
 
                         {/* Recall Notice */}
                         <div className="space-y-1.5 pt-2">
-                            <Label className="text-xs text-gray-700 font-semibold">Recall Notice (days needed to withdraw)</Label>
+                            <div className="flex items-center justify-between">
+                                <Label className="text-xs text-gray-700 font-semibold">Recall Notice (days needed to withdraw)</Label>
+                                <span className="text-[11px] text-text-tertiary">
+                                    Company Policy Default: <strong>{companyDefaultDays} days</strong>
+                                </span>
+                            </div>
                             <Input
                                 type="number"
-                                min={1}
+                                min={3}
                                 max={30}
                                 value={recallDays}
-                                onChange={e => setRecallDays(Number(e.target.value))}
-                                className="h-9 text-sm w-32"
+                                onChange={e => {
+                                    const raw = e.target.value;
+                                    if (raw === "") { setRecallDays(""); return; }
+                                    const val = parseInt(raw, 10);
+                                    setRecallDays(isNaN(val) ? "" : val);
+                                }}
+                                className={`h-9 text-sm w-32 ${recallDays !== "" && Number(recallDays) < 3 ? "border-red-500 focus-visible:ring-red-500 text-red-600" : ""}`}
                             />
-                            <p className="text-xs text-gray-500">Worker requires {recallDays} day{recallDays > 1 ? "s" : ""} notice to cancel availability.</p>
+                            {recallDays !== "" && Number(recallDays) < 3 ? (
+                                <p className="text-xs text-red-600 font-medium">
+                                    ⚠️ Recall notice cannot be less than 3 days.
+                                </p>
+                            ) : (
+                                <p className="text-xs text-gray-500">
+                                    Worker requires at least {Math.max(3, Number(recallDays) || 3)} day{Number(recallDays) !== 1 ? "s" : ""} notice to cancel availability (min. 3 days). Automatically inherits company policy if not customized.
+                                </p>
+                            )}
                         </div>
                     </>
                 )}

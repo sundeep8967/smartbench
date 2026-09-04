@@ -1,20 +1,25 @@
-import { createClient, createAdminClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/server';
 
-export async function acceptInvite(userId: string, email: string) {
-    const supabase = await createClient();
+export async function acceptInvite(userId: string, email: string, ipAddress?: string | null, userAgent?: string | null) {
     const adminSupabase = await createAdminClient();
+    const normalizedEmail = (email || '').toLowerCase().trim();
 
-    // 1. Check for pending invitations for this email
-    const { data: invitations, error } = await supabase
+    if (!userId || !normalizedEmail) return;
+
+    // 1. Check for pending invitations for this email (regardless of expiry —
+    //    expiry is informational; if the user clicked the link, we honour it)
+    const { data: invitations } = await adminSupabase
         .from('company_invitations')
         .select('*')
-        .eq('email', email)
-        .eq('status', 'pending')
-        .gt('expires_at', new Date().toISOString());
+        .ilike('email', normalizedEmail)
+        .eq('status', 'pending');
 
-    if (error || !invitations || invitations.length === 0) {
-        return; // No pending invites
-    }
+    // Also check for any company_members record with status = 'Invited' for this user
+    const { data: invitedMemberships } = await adminSupabase
+        .from('company_members')
+        .select('company_id, roles')
+        .eq('user_id', userId)
+        .eq('status', 'Invited');
 
     // 2. Single-company guard: if user already has an Active membership, skip all invites.
     // A user can only belong to one company.
@@ -26,14 +31,47 @@ export async function acceptInvite(userId: string, email: string) {
         .maybeSingle();
 
     if (existingMembership) {
-        console.log(`User ${userId} already belongs to company ${existingMembership.company_id}. Skipping invite acceptance (single-company policy).`);
+        // Same company: user was re-invited. Just mark the invite accepted and move on.
+        // The user_state reset on removal (deleteEmployeeAction) already handled the re-onboard gate.
+        const isSameCompany = (invitations && invitations.length > 0 && invitations[0].company_id === existingMembership.company_id)
+            || (invitedMemberships && invitedMemberships.length > 0 && invitedMemberships[0].company_id === existingMembership.company_id);
+
+        if (!isSameCompany) {
+            console.log(`User ${userId} already belongs to company ${existingMembership.company_id}. Skipping invite acceptance (single-company policy).`);
+            return;
+        }
+        // Same company re-invite: just mark invitation as accepted, do not downgrade the membership.
+        if (invitations && invitations.length > 0) {
+            await adminSupabase.from('company_invitations').update({ status: 'accepted' }).eq('id', invitations[0].id);
+        }
+        console.log(`User ${userId} re-accepted invite for same company ${existingMembership.company_id}.`);
         return;
     }
 
-    // 3. Accept the first valid invite only (single-company: one membership max)
-    const invite = invitations[0];
+    let targetCompanyId: string | null = null;
+    let targetRole: string = 'worker';
+    let inviteIdToAccept: string | null = null;
+    let invitedBy: string | null = null;
+
+    if (invitations && invitations.length > 0) {
+        const invite = invitations[0];
+        targetCompanyId = invite.company_id;
+        targetRole = invite.role || 'worker';
+        inviteIdToAccept = invite.id;
+        invitedBy = invite.invited_by || null;
+    } else if (invitedMemberships && invitedMemberships.length > 0) {
+        const membership = invitedMemberships[0];
+        targetCompanyId = membership.company_id;
+        const rawRole = Array.isArray(membership.roles) ? (membership.roles as any[])[0] : membership.roles;
+        targetRole = String(rawRole || 'worker');
+    }
+
+    if (!targetCompanyId) {
+        return; // No pending invites
+    }
+
     const canonicalRole = (() => {
-        const raw = (invite.role || 'worker').toLowerCase().trim();
+        const raw = targetRole.toLowerCase().trim();
         if (raw === 'admin' || raw === 'superadmin') return raw;
         if (raw === 'office manager' || raw === 'manager') return 'manager';
         if (raw === 'field supervisor' || raw === 'supervisor') return 'supervisor';
@@ -41,18 +79,18 @@ export async function acceptInvite(userId: string, email: string) {
         return 'worker';
     })();
 
-    // a. Add to company_members as primary (only) membership
+    // a. Add to company_members as primary (only) membership with Active status
     const { error: memberError } = await adminSupabase
         .from('company_members')
         .upsert({
             user_id: userId,
-            company_id: invite.company_id,
+            company_id: targetCompanyId,
             roles: [canonicalRole],
             status: 'Active',
         }, { onConflict: 'user_id, company_id' });
 
     if (memberError) {
-        console.error(`Failed to add user ${userId} to company ${invite.company_id}`, memberError);
+        console.error(`Failed to add user ${userId} to company ${targetCompanyId}`, memberError);
         return;
     }
 
@@ -65,7 +103,7 @@ export async function acceptInvite(userId: string, email: string) {
             user_metadata: {
                 ...existingMeta,
                 is_onboarded: true,
-                company_id: invite.company_id,
+                company_id: targetCompanyId,
                 role: canonicalRole,
             }
         });
@@ -73,24 +111,56 @@ export async function acceptInvite(userId: string, email: string) {
         console.warn("Could not update user metadata during invite acceptance:", metaErr);
     }
 
-    // c. Mark invite as accepted (and expire any remaining pending invites for this user)
-    await adminSupabase
-        .from('company_invitations')
-        .update({ status: 'accepted' })
-        .eq('id', invite.id);
+    // c. Log Legal.md Matrix Row 2 Agreement Acceptances (PP, CoC, WToU)
+    const clientIp = ipAddress || 'unknown';
+    const clientAgent = userAgent || 'unknown';
+    const workerAgreementLogs = [
+        {
+            user_id: userId,
+            agreement_type: 'WToU_Worker_Terms_of_Use',
+            ip_address: clientIp,
+            user_agent: clientAgent,
+        },
+        {
+            user_id: userId,
+            agreement_type: 'Privacy_Policy',
+            ip_address: clientIp,
+            user_agent: clientAgent,
+        },
+        {
+            user_id: userId,
+            agreement_type: 'Code_of_Conduct_AUP',
+            ip_address: clientIp,
+            user_agent: clientAgent,
+        },
+    ];
 
-    // Mark any other pending invites as expired (can't join multiple companies)
-    if (invitations.length > 1) {
-        const otherIds = invitations.slice(1).map(i => i.id);
-        await adminSupabase
-            .from('company_invitations')
-            .update({ status: 'expired' })
-            .in('id', otherIds);
+    const { error: agreementError } = await adminSupabase
+        .from('user_agreements')
+        .insert(workerAgreementLogs);
+
+    if (agreementError) {
+        console.error('Failed to log Row 2 worker agreements to user_agreements:', agreementError);
     }
 
-    console.log(`User ${userId} accepted invite ${invite.id} for company ${invite.company_id} as ${canonicalRole}`);
+    // d. Mark invite as accepted in company_invitations
+    if (inviteIdToAccept) {
+        await adminSupabase
+            .from('company_invitations')
+            .update({ status: 'accepted' })
+            .eq('id', inviteIdToAccept);
+    }
 
-    // d. Notify the joining user
+    // Mark any other pending invites as expired
+    await adminSupabase
+        .from('company_invitations')
+        .update({ status: 'expired' })
+        .ilike('email', normalizedEmail)
+        .eq('status', 'pending');
+
+    console.log(`User ${userId} accepted invite for company ${targetCompanyId} as ${canonicalRole}`);
+
+    // e. Notify the joining user
     await adminSupabase.from('notifications').insert({
         user_id: userId,
         title: 'Welcome to the Team!',
@@ -100,12 +170,12 @@ export async function acceptInvite(userId: string, email: string) {
     });
 
     // e. Notify the inviter
-    if (invite.invited_by) {
+    if (invitedBy) {
         const { data: userData } = await adminSupabase.from('users').select('full_name').eq('id', userId).maybeSingle();
         const joinerName = userData?.full_name || email;
 
         await adminSupabase.from('notifications').insert({
-            user_id: invite.invited_by,
+            user_id: invitedBy,
             title: 'New Team Member',
             message: `${joinerName} has accepted your invitation and joined the company.`,
             type: 'success',

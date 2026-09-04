@@ -60,21 +60,28 @@ export function CompanyProfileTab({
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-text-secondary mb-1">EIN / Tax ID</label>
-                                    <div className="relative">
-                                        <input 
-                                            name="ein" 
-                                            type="text" 
-                                            defaultValue={company?.ein || ""} 
-                                            placeholder="XX-XXXXXXX"
-                                            className="w-full px-3 py-2 border border-table-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary text-sm md:pr-24" 
-                                        />
-                                        {company?.ein && (
-                                            <span className="hidden md:flex absolute right-2 top-1/2 -translate-y-1/2 items-center text-xs text-green-600 font-medium">
-                                                <Check size={12} className="mr-1" /> Verified
+                                    <label className="block text-sm font-medium text-text-secondary mb-1">KYB Verification (Stripe)</label>
+                                    {(company?.kyb_status === 'verified' || isStripeFullyOnboarded) ? (
+                                        <div className="flex items-center justify-between h-10 px-3 py-2 bg-emerald-50/80 border border-emerald-200 rounded-md">
+                                            <div className="flex items-center gap-2">
+                                                <span className="h-2 w-2 rounded-full bg-emerald-500"></span>
+                                                <span className="text-xs font-semibold text-emerald-800">Verified Legal Entity</span>
+                                            </div>
+                                            <span className="text-[11px] font-bold text-emerald-700 bg-emerald-100/90 px-2 py-0.5 rounded border border-emerald-300">
+                                                ✓ Stripe Verified
                                             </span>
-                                        )}
-                                    </div>
+                                        </div>
+                                    ) : (
+                                        <div className="flex items-center justify-between h-10 px-3 py-2 bg-amber-50/80 border border-amber-200 rounded-md">
+                                            <div className="flex items-center gap-2">
+                                                <span className="h-2 w-2 rounded-full bg-amber-500"></span>
+                                                <span className="text-xs font-semibold text-amber-800">Pending Verification</span>
+                                            </div>
+                                            <span className="text-[11px] font-medium text-amber-700">
+                                                Verify via Stripe Payouts
+                                            </span>
+                                        </div>
+                                    )}
                                 </div>
                                 <div>
                                     <label className="block text-sm font-medium text-text-secondary mb-1">Website</label>

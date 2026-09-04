@@ -94,15 +94,63 @@ export async function GET(req: NextRequest) {
                 .gte("clock_in", monday.toISOString())
                 .lte("clock_in", sunday.toISOString());
 
-            if (!timeEntries || timeEntries.length === 0) continue;
-
-            const totalMinutes = (timeEntries as any[]).reduce(
+            const totalMinutes = (timeEntries || []).reduce(
                 (sum: number, e: any) => sum + (e.total_minutes || 0), 0
             );
             const totalHours = totalMinutes / 60;
 
-            // Weekly charge = (total_amount / total booking days) * 7
-            const weeklyAmountCents = Math.round((Number(booking.total_amount) || 0) / 4);
+            // Check for excusable weather delays recorded this week (Legal.md §7.2.A: 8 hours reduction per full day)
+            const { data: weatherAgreements } = await adminDb
+                .from('user_agreements')
+                .select('id, timestamp')
+                .like('agreement_type', `Weather_Delay_Booking_${booking.id}_%`)
+                .gte('timestamp', monday.toISOString())
+                .lte('timestamp', sunday.toISOString());
+
+            const weatherDelayDays = weatherAgreements ? weatherAgreements.length : 0;
+            const weatherDeductionHours = weatherDelayDays * 8;
+
+            // Section 9.3.D: Employee Inefficiencies (Reported Sick / No-Show Deductions)
+            const { data: missedEntries } = await adminDb
+                .from('time_entries')
+                .select('id, status')
+                .eq('worker_id', booking.worker_id)
+                .eq('company_id', booking.borrower_company_id)
+                .in('status', ['Reported_Sick', 'No_Show'])
+                .gte('clock_in', monday.toISOString())
+                .lte('clock_in', sunday.toISOString());
+
+            const missedShiftCount = (missedEntries || []).length;
+            const employeeInefficiencyDeductionHours = missedShiftCount * 8;
+
+            // Fetch marketplace hourly rate for this worker
+            const { data: rateRecord } = await adminDb
+                .from('worker_rates')
+                .select('hourly_rate')
+                .eq('worker_id', booking.worker_id)
+                .maybeSingle();
+
+            // Default hourly rate from rate record or derived from booking total
+            let hourlyRate = Number(rateRecord?.hourly_rate) || 0;
+            if (!hourlyRate && Number(booking.total_amount) > 0) {
+                // Fallback: estimate from booking amount assuming 40h/week * 1.30
+                hourlyRate = (Number(booking.total_amount) / 100) / (40 * 1.30 * 4);
+            }
+            if (hourlyRate <= 0) hourlyRate = 50; // Fallback safety floor
+
+            // Section 9.3: 40-hour weekly pay floor guarantee with excusal & inefficiency deductions
+            const totalDeductions = weatherDeductionHours + employeeInefficiencyDeductionHours;
+            const guaranteedFloorHours = Math.max(0, 40 - totalDeductions);
+            const billableRegularHours = Math.max(guaranteedFloorHours, Math.min(totalHours, 40));
+            const overtimeHours = Math.max(0, totalHours - 40);
+
+            // Calculation: (Labor Subtotal) + 30% Service Fee
+            const regularLaborDollars = billableRegularHours * hourlyRate;
+            const overtimeLaborDollars = overtimeHours * (hourlyRate * 1.5);
+            const totalLaborDollars = regularLaborDollars + overtimeLaborDollars;
+            const serviceFeeDollars = totalLaborDollars * 0.30;
+            const weeklyAmountDollars = totalLaborDollars + serviceFeeDollars;
+            const weeklyAmountCents = Math.round(weeklyAmountDollars * 100);
 
             // Send payment summary email to borrower billing contact
             const billingEmail = (booking.borrower_company as any)?.billing_email;
@@ -126,10 +174,11 @@ export async function GET(req: NextRequest) {
                                 <table style="width:100%;border-collapse:collapse;font-size:14px;margin:20px 0;border:1px solid #e2e8f0;border-radius:8px;">
                                     <tr style="background:#f8fafc;"><td style="padding:10px 16px;color:#64748b;border-bottom:1px solid #e2e8f0;">Worker</td><td style="padding:10px 16px;font-weight:bold;border-bottom:1px solid #e2e8f0;">${workerName}</td></tr>
                                     <tr><td style="padding:10px 16px;color:#64748b;border-bottom:1px solid #e2e8f0;">Project</td><td style="padding:10px 16px;border-bottom:1px solid #e2e8f0;">${projectName}</td></tr>
-                                    <tr style="background:#f8fafc;"><td style="padding:10px 16px;color:#64748b;border-bottom:1px solid #e2e8f0;">Hours Worked</td><td style="padding:10px 16px;border-bottom:1px solid #e2e8f0;">${totalHours.toFixed(1)}h</td></tr>
-                                    <tr><td style="padding:10px 16px;color:#64748b;">Weekly Amount</td><td style="padding:10px 16px;font-weight:bold;font-size:16px;color:#1e3a5f;">$${(weeklyAmountCents / 100).toFixed(2)}</td></tr>
+                                    <tr style="background:#f8fafc;"><td style="padding:10px 16px;color:#64748b;border-bottom:1px solid #e2e8f0;">Hours Worked</td><td style="padding:10px 16px;border-bottom:1px solid #e2e8f0;">${totalHours.toFixed(1)}h (Billed: ${billableRegularHours + overtimeHours}h via 40h Pay Floor)</td></tr>
+                                    ${weatherDelayDays > 0 ? `<tr><td style="padding:10px 16px;color:#d97706;border-bottom:1px solid #e2e8f0;">Weather Delay Excusals</td><td style="padding:10px 16px;color:#d97706;border-bottom:1px solid #e2e8f0;">-${weatherDeductionHours}h (${weatherDelayDays} day${weatherDelayDays > 1 ? 's' : ''})</td></tr>` : ''}
+                                    <tr style="background:#f8fafc;"><td style="padding:10px 16px;color:#64748b;">Weekly Amount (incl. 30% Service Fee)</td><td style="padding:10px 16px;font-weight:bold;font-size:16px;color:#1e3a5f;">$${(weeklyAmountCents / 100).toFixed(2)}</td></tr>
                                 </table>
-                                <p style="color:#64748b;font-size:13px;">Payment is automatically processed via your saved payment method on file.</p>
+                                <p style="color:#64748b;font-size:13px;">Payment is automatically processed via your saved payment method on file under the 40-hour weekly pay floor guarantee.</p>
                                 <a href="${process.env.NEXT_PUBLIC_SITE_URL || 'https://smartbench.app'}/app/financials" style="background:#1e3a5f;color:white;padding:12px 28px;text-decoration:none;border-radius:6px;font-weight:bold;display:inline-block;margin-top:12px;">View Financials</a>
                             </div>
                         </div>

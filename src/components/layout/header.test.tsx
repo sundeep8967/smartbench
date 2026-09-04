@@ -7,10 +7,29 @@ import { useCart } from '@/lib/contexts/CartContext';
 
 vi.mock('next/navigation', () => ({
     usePathname: vi.fn(),
+    useRouter: () => ({ push: vi.fn() }),
+    useSearchParams: () => new URLSearchParams(),
 }));
 
 vi.mock('@/lib/contexts/CartContext', () => ({
     useCart: vi.fn(),
+}));
+
+vi.mock('@/lib/supabase/client', () => ({
+    createClient: () => ({
+        auth: { getUser: vi.fn().mockResolvedValue({ data: { user: null } }) },
+        from: vi.fn().mockReturnValue({
+            select: vi.fn().mockReturnValue({
+                eq: vi.fn().mockReturnValue({
+                    maybeSingle: vi.fn().mockResolvedValue({ data: null }),
+                }),
+            }),
+        }),
+    }),
+}));
+
+vi.mock('swr', () => ({
+    default: () => ({ data: null }),
 }));
 
 // Mock Link component
@@ -37,9 +56,7 @@ describe('Header Component', () => {
 
         // Assert
         expect(screen.getByText('Dashboard')).toBeInTheDocument();
-        expect(screen.getByText('Overview')).toBeInTheDocument();
-        expect(screen.getByText('Export')).toBeInTheDocument();
-        expect(screen.getByText(/New Project/i)).toBeInTheDocument();
+        expect(screen.getByText('Quick Actions')).toBeInTheDocument();
     });
 
     it('should render marketplace view with cart actions', () => {
@@ -52,7 +69,6 @@ describe('Header Component', () => {
 
         // Assert
         expect(screen.getByText('Marketplace')).toBeInTheDocument();
-        expect(screen.getByText('Search')).toBeInTheDocument();
         expect(screen.getByText(/Cart/i)).toBeInTheDocument();
         expect(screen.getByText('3')).toBeInTheDocument(); // Cart badge
     });
@@ -67,7 +83,6 @@ describe('Header Component', () => {
 
         // Assert
         expect(screen.getByText('Employees')).toBeInTheDocument();
-        expect(screen.getByText('Team')).toBeInTheDocument();
-        expect(screen.getByText(/Add Employee/i)).toBeInTheDocument();
+        expect(screen.getByText(/Invite Employees/i)).toBeInTheDocument();
     });
 });

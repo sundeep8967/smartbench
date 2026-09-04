@@ -75,6 +75,7 @@ export function Sidebar() {
     const [unreadNotifications, setUnreadNotifications] = useState(0);
     const [pendingLendingBookings, setPendingLendingBookings] = useState(0);
     const [avatarUrl, setAvatarUrl] = useState("");
+    const [displayName, setDisplayName] = useState("");
     const [canSeeCompanySettings, setCanSeeCompanySettings] = useState(false);
     const [isDark, setIsDark] = useState(false);
     const [menuOpen, setMenuOpen] = useState(false);
@@ -98,14 +99,20 @@ export function Sidebar() {
     useEffect(() => {
         if (!user) {
             setAvatarUrl("");
+            setDisplayName("");
             return;
         }
 
-        // Fetch latest avatar using the exact same fallback chain as ProfilePage
+        const authName = user.user_metadata?.full_name || user.user_metadata?.name || "";
+        if (authName && !displayName) {
+            setDisplayName(authName);
+        }
+
+        // Fetch latest name & avatar using the exact same fallback chain as ProfilePage
         Promise.all([
             supabase
                 .from("users")
-                .select("avatar_url")
+                .select("full_name, avatar_url")
                 .eq("id", user.id)
                 .maybeSingle(),
             supabase
@@ -114,6 +121,10 @@ export function Sidebar() {
                 .eq("user_id", user.id)
                 .maybeSingle(),
         ]).then(([userRes, profileRes]) => {
+            const dbName = (userRes.data as any)?.full_name;
+            if (dbName) {
+                setDisplayName(dbName);
+            }
             const currentAvatar =
                 profileRes.data?.photo_url ||
                 (userRes.data as any)?.avatar_url ||
@@ -122,7 +133,7 @@ export function Sidebar() {
                 "";
             setAvatarUrl(currentAvatar);
         });
-    }, [user?.id, user?.user_metadata?.avatar_url, user?.user_metadata?.picture]);
+    }, [user?.id, user?.user_metadata?.full_name, user?.user_metadata?.name, user?.user_metadata?.avatar_url, user?.user_metadata?.picture]);
 
     // Company Owner, manager role, or SuperAdmin can see Company Settings
     useEffect(() => {
@@ -162,8 +173,17 @@ export function Sidebar() {
                 setAvatarUrl(e.detail.url || "");
             }
         };
+        const handleNameUpdated = (e: any) => {
+            if (e.detail && typeof e.detail.name === 'string') {
+                setDisplayName(e.detail.name);
+            }
+        };
         window.addEventListener('profilePhotoUpdated', handlePhotoUpdated);
-        return () => window.removeEventListener('profilePhotoUpdated', handlePhotoUpdated);
+        window.addEventListener('profileNameUpdated', handleNameUpdated);
+        return () => {
+            window.removeEventListener('profilePhotoUpdated', handlePhotoUpdated);
+            window.removeEventListener('profileNameUpdated', handleNameUpdated);
+        };
     }, []);
 
     useEffect(() => {
@@ -219,6 +239,10 @@ export function Sidebar() {
         return () => clearInterval(interval);
     }, []);
 
+    const effectiveName = displayName || user?.user_metadata?.full_name || user?.user_metadata?.name || 'User';
+    const userInitials = (displayName || user?.user_metadata?.full_name || user?.user_metadata?.name || user?.email || 'U')
+        .trim().split(/\s+/).map((w: string) => w[0]?.toUpperCase() || '').slice(0, 2).join('');
+
     return (
         <>
             {/* Mobile overlay */}
@@ -263,7 +287,7 @@ export function Sidebar() {
                         </div>
                     ) : (
                         <nav className="space-y-1">
-                            {(isWorker ? workerNav : (isSupervisor && !isManager && !isAdmin && !isSuperAdmin ? supervisorNav : mainNav)).map((item) => {
+                            {((isSuperAdmin || isAdmin || isManager) ? mainNav : (isSupervisor ? supervisorNav : workerNav)).map((item) => {
                             if (item.name === "Super Admin" && !isSuperAdmin) {
                                 return null;
                             }
@@ -320,13 +344,12 @@ export function Sidebar() {
                                 <div className="flex items-center min-w-0">
                                     <div className="relative h-9 w-9 rounded-full ring-2 ring-gray-200 shadow-sm flex-shrink-0 overflow-hidden bg-primary flex items-center justify-center">
                                         <span className="text-xs font-bold text-white">
-                                            {(user?.user_metadata?.full_name || user?.email || 'U')
-                                                .trim().split(/\s+/).map((w: string) => w[0]?.toUpperCase() || '').slice(0, 2).join('')}
+                                            {userInitials}
                                         </span>
                                         {avatarUrl && (
                                             <img
                                                 src={avatarUrl}
-                                                alt={user?.user_metadata?.full_name || "User"}
+                                                alt={effectiveName}
                                                 className="absolute inset-0 h-full w-full object-cover"
                                                 onError={(e) => {
                                                     // Fire once — hide the broken img, the circle bg shows through
@@ -337,7 +360,7 @@ export function Sidebar() {
                                         )}
                                     </div>
                                     <div className="ml-3 overflow-hidden">
-                                        <p className="text-sm font-semibold text-gray-900 truncate">{user?.user_metadata?.full_name || 'User'}</p>
+                                        <p className="text-sm font-semibold text-gray-900 truncate">{effectiveName}</p>
                                         <p className="text-xs text-text-secondary truncate">{user?.email}</p>
                                     </div>
                                 </div>

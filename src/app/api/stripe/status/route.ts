@@ -57,6 +57,12 @@ export async function GET(req: Request) {
 
         if (isFullyOnboarded) {
             try {
+                // Ensure kyb_status is marked verified in DB
+                await supabase
+                    .from('companies')
+                    .update({ kyb_status: 'verified' })
+                    .eq('id', memberRecord.company_id);
+
                 const externalAccounts = await stripe.accounts.listExternalAccounts(
                     company.stripe_account_id,
                     { object: 'bank_account', limit: 1 }

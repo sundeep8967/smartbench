@@ -9,11 +9,12 @@ interface CreateCompanyParams {
     city?: string | null
     state?: string | null
     zipCode?: string | null
-    ein?: string | null
     contactPhone?: string | null
     type?: string | null
     lat?: number | null
     lng?: number | null
+    ipAddress?: string | null
+    userAgent?: string | null
 }
 
 interface OnboardCompanyResult {
@@ -27,7 +28,8 @@ interface OnboardCompanyResult {
  * Creates a company and links the user as admin, OR updates
  * the existing company if the user already has one (retry/resume).
  *
- * Also marks the user as onboarded in both auth metadata and public.users.
+ * Also marks the user as onboarded in both auth metadata and public.users,
+ * and records Legal.md Matrix Row 1 agreements acceptance (CToU, PP, DPA, CoC).
  */
 export async function onboardCompany(
     userId: string,
@@ -39,7 +41,7 @@ export async function onboardCompany(
     // (User is not yet a member, so returning clause would fail)
     const supabaseAdmin = await createAdminClient()
 
-    const { companyName, address, city, state, zipCode, ein, contactPhone, type, lat, lng } = params
+    const { companyName, address, city, state, zipCode, contactPhone, type, lat, lng, ipAddress, userAgent } = params
 
     // 1. Check for existing membership (retry/resume flow)
     const { data: existingMember } = await supabase
@@ -74,7 +76,6 @@ export async function onboardCompany(
                 city: city ?? null,
                 state: state ?? null,
                 zip_code: zipCode ?? null,
-                ein: ein ?? null,
                 contact_phone: contactPhone ?? null,
                 lat: lat ?? null,
                 lng: lng ?? null,
@@ -104,7 +105,6 @@ export async function onboardCompany(
                 city: city ?? null,
                 state: state ?? null,
                 zip_code: zipCode ?? null,
-                ein: ein ?? null,
                 contact_phone: contactPhone ?? null,
                 kyb_status: 'pending',
                 type: type ?? null,
@@ -148,7 +148,45 @@ export async function onboardCompany(
         .select('email, full_name')
         .single()
 
-    // 4. Send welcome email to brand-new signups only
+    // 4. Log Legal.md Matrix Row 1 Agreement Acceptances (CToU, PP, DPA, CoC)
+    const clientIp = ipAddress || 'unknown'
+    const clientAgent = userAgent || 'unknown'
+    const agreementLogs = [
+        {
+            user_id: userId,
+            agreement_type: 'CToU_Company_Terms_of_Use',
+            ip_address: clientIp,
+            user_agent: clientAgent,
+        },
+        {
+            user_id: userId,
+            agreement_type: 'Privacy_Policy',
+            ip_address: clientIp,
+            user_agent: clientAgent,
+        },
+        {
+            user_id: userId,
+            agreement_type: 'Data_Processing_Agreement',
+            ip_address: clientIp,
+            user_agent: clientAgent,
+        },
+        {
+            user_id: userId,
+            agreement_type: 'Code_of_Conduct_AUP',
+            ip_address: clientIp,
+            user_agent: clientAgent,
+        },
+    ]
+
+    const { error: agreementError } = await supabaseAdmin
+        .from('user_agreements')
+        .insert(agreementLogs)
+
+    if (agreementError) {
+        console.error('Failed to log Row 1 agreements to user_agreements:', agreementError)
+    }
+
+    // 5. Send welcome email to brand-new signups only
     if (isNew && userRow?.email) {
         const name = userRow.full_name || userRow.email.split('@')[0]
         sendWelcomeEmail(userRow.email, name, params.companyName).catch(() => {

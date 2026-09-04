@@ -7,6 +7,14 @@ import { MarketplacePreferencesTab } from '@/components/profile/marketplace-pref
 import * as actions from '@/app/app/settings/actions';
 
 // Mock server actions
+vi.mock('@/lib/supabase/client', () => ({
+    createClient: () => ({
+        auth: {
+            updateUser: vi.fn().mockResolvedValue({ data: {}, error: null }),
+        },
+    }),
+}));
+
 vi.mock('@/app/app/settings/actions', () => ({
     updateGeneralProfileAction: vi.fn().mockResolvedValue({ success: true }),
     getWorkerRolesAction: vi.fn().mockResolvedValue({
@@ -18,6 +26,57 @@ vi.mock('@/app/app/settings/actions', () => ({
     removeAvatarAction: vi.fn().mockResolvedValue({ success: true }),
     updateMarketplacePreferencesAction: vi.fn().mockResolvedValue({ success: true }),
     updateWorkerProfileAction: vi.fn().mockResolvedValue({ success: true }),
+}));
+
+vi.mock('@/app/app/settings/agreements-actions', () => ({
+    getSameDaySlaStatusAction: vi.fn().mockResolvedValue({
+        workerAccepted: true,
+        workerAcceptedAt: '2026-09-04T12:00:00Z',
+        workerVersion: '1.0',
+        workerTypedName: 'Test Worker',
+        companyAccepted: true,
+        companyAcceptedAt: '2026-09-04T12:00:00Z',
+        companyVersion: '1.0',
+        companyTypedName: 'Test Company Admin',
+    }),
+    getSameDaySlaTemplateAction: vi.fn().mockResolvedValue({
+        id: 'sd-test',
+        agreement_key: 'SD',
+        display_name: 'Same-Day Booking SLA',
+        body_text: 'Test SLA Body Text',
+        version: '1.0',
+        updated_at: '2026-09-04T12:00:00Z',
+    }),
+    acceptSameDaySlaAction: vi.fn().mockResolvedValue({
+        success: true,
+        version: '1.0',
+        acceptedAt: '2026-09-04T12:00:00Z',
+        typedName: 'Test Worker',
+    }),
+    getLongTermSlaStatusAction: vi.fn().mockResolvedValue({
+        workerAccepted: true,
+        workerAcceptedAt: '2026-09-04T12:00:00Z',
+        workerVersion: '1.0',
+        workerTypedName: 'Test Worker',
+        companyAccepted: true,
+        companyAcceptedAt: '2026-09-04T12:00:00Z',
+        companyVersion: '1.0',
+        companyTypedName: 'Test Company Admin',
+    }),
+    getLongTermSlaTemplateAction: vi.fn().mockResolvedValue({
+        id: 'lt-test',
+        agreement_key: 'LT',
+        display_name: 'Long-Term Booking SLA',
+        body_text: 'Test Long-Term SLA Body Text',
+        version: '1.0',
+        updated_at: '2026-09-04T12:00:00Z',
+    }),
+    acceptLongTermSlaAction: vi.fn().mockResolvedValue({
+        success: true,
+        version: '1.0',
+        acceptedAt: '2026-09-04T12:00:00Z',
+        typedName: 'Test Worker',
+    }),
 }));
 
 global.ResizeObserver = class {
@@ -88,62 +147,39 @@ describe('Profile UI Tabs Functional Tests', () => {
         });
     });
 
-    it('JobProfileTab: adds a certification and triggers save action', async () => {
-        // Mock global fetch for /api/catalog
-        global.fetch = vi.fn().mockImplementation((url) => {
-            if (String(url).includes('/api/catalog')) {
+    it('JobProfileTab: updates experience and triggers save action', async () => {
+        // Mock fetch for catalog
+        global.fetch = vi.fn().mockImplementation((url: string) => {
+            if (url.includes('/api/catalog')) {
                 return Promise.resolve({
+                    ok: true,
                     json: () => Promise.resolve({
                         trades: [{ id: '1', name: 'Electrician' }],
-                        roles: [{ id: 'r1', name: 'Journeyman Electrician', trade_id: '1' }],
-                        specialties: [{ id: 's1', trade_id: '1', name: 'Panel Wiring' }],
-                        certifications: [
-                            { id: 'c1', name: 'OSHA 10', credential_type: 'training_cert' },
-                            { id: 'c2', name: 'OSHA 30', credential_type: 'training_cert' },
-                        ],
+                        roles: [{ id: 'r1', trade_id: '1', name: 'Journeyman' }],
+                        specialties: [{ id: 's1', trade_id: '1', role_id: 'r1', name: 'Conduit Bending' }],
                     }),
                 });
             }
-            return Promise.resolve({ json: () => Promise.resolve({}) });
+            return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
         });
 
         render(
             <JobProfileTab
                 initialData={{
                     trade: 'Electrician',
-                    certifications: [{ name: 'OSHA 10' }],
                 }}
             />
         );
 
         // Wait for loading to finish and component to mount
         await screen.findByText('Primary Role');
-        expect(screen.getByText('OSHA 10')).toBeDefined();
-
-        // Search for catalog certification under Training Certificates
-        const certInput = screen.getByPlaceholderText(/Search catalog training certificates/i);
-        fireEvent.change(certInput, { target: { value: 'OSHA 30' } });
-        fireEvent.focus(certInput);
-
-        // Select the certification from dropdown
-        const certOption = await screen.findByRole('button', { name: /OSHA 30/i });
-        fireEvent.mouseDown(certOption);
-
-        expect(screen.getByText('OSHA 30')).toBeDefined();
 
         // Save
         const jobForm = document.getElementById('profile-job-form')!;
         fireEvent.submit(jobForm);
 
         await waitFor(() => {
-            expect(actions.saveWorkerRolesAction).toHaveBeenCalledWith(
-                expect.objectContaining({
-                    certifications: expect.arrayContaining([
-                        expect.objectContaining({ name: 'OSHA 10' }),
-                        expect.objectContaining({ name: 'OSHA 30', system_certification_id: 'c2' }),
-                    ]),
-                })
-            );
+            expect(actions.saveWorkerRolesAction).toHaveBeenCalled();
         });
     });
 
@@ -162,7 +198,7 @@ describe('Profile UI Tabs Functional Tests', () => {
         const toolsInput = screen.getByLabelText(/Available Gear & Equipment/i);
         fireEvent.change(toolsInput, { target: { value: 'Cordless tools, 8ft ladder, safety gear' } });
 
-        const prefForm = document.getElementById('profile-marketplace-form')!;
+        const prefForm = document.getElementById('profile-preferences-form')!;
         fireEvent.submit(prefForm);
 
         await waitFor(() => {

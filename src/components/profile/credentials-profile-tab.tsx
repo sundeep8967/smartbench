@@ -1,0 +1,483 @@
+"use client";
+
+import { useState, useEffect, useRef } from "react";
+import { useToast } from "@/components/ui/use-toast";
+import { getWorkerRolesAction, saveWorkerRolesAction } from "@/app/app/settings/actions";
+import { Button } from "@/components/ui/button";
+import { Award, Landmark, ScrollText, GraduationCap, Tractor, ShieldAlert, Loader2, X, Info, Plus } from "lucide-react";
+import { CredentialSection } from "./credential-section";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+
+// ── Types ────────────────────────────────────────────────────────────────────
+
+interface WorkerRoleState {
+    id?: string;
+    trade_id: string;
+    role_id: string;
+    years_of_experience: number;
+    specialty_ids: string[];
+    sectors: string[];
+    project_types: string[];
+}
+
+interface Certification {
+    id?: string;
+    name: string;
+    system_certification_id?: string | null;
+    custom_name?: string | null;
+    credential_type?: string;
+    cert_number?: string;
+    issuing_org?: string;
+    issue_date?: string | null;
+    expiration_date?: string | null;
+    document_url?: string;
+    years_experience?: number | null;
+    appointing_employer?: string;
+}
+
+interface CredentialsProfileTabProps {
+    /** The worker whose credentials are being edited.
+     *  - On the worker's own profile page this is undefined (server action uses auth session).
+     *  - On the admin employee view this is the target worker's user_id. */
+    targetUserId?: string;
+    onDirtyChange?: (isDirty: boolean) => void;
+    onSaveSuccess?: () => void;
+}
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+
+function InfoTooltip({ text, side = "top" }: { text: string; side?: "top" | "bottom" | "left" | "right" }) {
+    return (
+        <TooltipProvider delayDuration={100}>
+            <Tooltip>
+                <TooltipTrigger asChild>
+                    <span className="inline-flex items-center justify-center h-4 w-4 rounded-full bg-blue-100 text-blue-600 cursor-default shrink-0" aria-label="More info">
+                        <Info size={10} strokeWidth={2.5} />
+                    </span>
+                </TooltipTrigger>
+                <TooltipContent side={side} className="max-w-xs text-xs leading-relaxed bg-gray-900 text-white px-3 py-2 rounded-lg shadow-xl border-0">
+                    {text}
+                </TooltipContent>
+            </Tooltip>
+        </TooltipProvider>
+    );
+}
+
+const TYPE_LABELS: Record<string, string> = {
+    license: "License",
+    trade_cert: "Trade Cert",
+    training_cert: "Training Cert",
+    equipment: "Equipment",
+    designation: "Designation",
+};
+
+// ── Component ─────────────────────────────────────────────────────────────────
+
+export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSuccess }: CredentialsProfileTabProps) {
+    const { toast } = useToast();
+    const [loading, setLoading] = useState(false);
+    const [isLoaded, setIsLoaded] = useState(false);
+
+    // Certifications the worker currently holds
+    const [certifications, setCertifications] = useState<Certification[]>([]);
+    // System catalog for typeahead
+    const [systemCerts, setSystemCerts] = useState<Array<{ id: string; name: string; credential_type: string }>>([]);
+    // role_certifications join — for the suggestion banner
+    const [roleCertifications, setRoleCertifications] = useState<Array<{ role_id: string; system_certification_id: string }>>([]);
+    // All roles catalog (for banner label lookup)
+    const [allRoles, setAllRoles] = useState<Array<{ id: string; name: string; trade_id: string }>>([]);
+
+    // Stored primary + secondary roles (read-only here — needed to pass back on save without clobbering)
+    const [savedPrimaryRole, setSavedPrimaryRole] = useState<WorkerRoleState>({
+        trade_id: "", role_id: "", years_of_experience: 0, specialty_ids: [], sectors: [], project_types: [],
+    });
+    const [savedSecondaryRoles, setSavedSecondaryRoles] = useState<WorkerRoleState[]>([]);
+
+    // Snapshot for dirty-detection
+    const [initialSnapshot, setInitialSnapshot] = useState("");
+
+    // ── Suggestion banner ────────────────────────────────────────────────────
+    const [bannerSuggestions, setBannerSuggestions] = useState<Array<{ id: string; name: string; credential_type: string }>>([]);
+    const [bannerDismissed, setBannerDismissed] = useState(false);
+    const [lastBannerRoleId, setLastBannerRoleId] = useState("");
+
+    // ── Load data on mount ───────────────────────────────────────────────────
+    useEffect(() => {
+        let mounted = true;
+        async function initialize() {
+            try {
+                // 1. Catalog (trades/roles/certs/roleCertifications — single request)
+                const catRes = await fetch("/api/catalog").then((r) => r.json()).catch(() => ({}));
+                const loadedSystemCerts: Array<{ id: string; name: string; credential_type: string }> = catRes.certifications || [];
+                const loadedRoleCerts: Array<{ role_id: string; system_certification_id: string }> = catRes.roleCertifications || [];
+                const loadedAllRoles: Array<{ id: string; name: string; trade_id: string }> = catRes.roles || [];
+
+                if (!mounted) return;
+                setSystemCerts(loadedSystemCerts);
+                setRoleCertifications(loadedRoleCerts);
+                setAllRoles(loadedAllRoles);
+
+                // 2. Worker data — getWorkerRolesAction uses auth session for self-view;
+                //    for admin view, pass targetUserId so the action fetches the right worker.
+                const rolesRes = await getWorkerRolesAction(targetUserId).catch(() => ({
+                    primaryRole: null,
+                    secondaryRoles: [],
+                    certifications: [],
+                }));
+                if (!mounted) return;
+
+                // Store roles (read-only) so we can pass them back on save
+                const pr: WorkerRoleState = rolesRes.primaryRole
+                    ? {
+                          id: rolesRes.primaryRole.id,
+                          trade_id: rolesRes.primaryRole.trade_id || "",
+                          role_id: rolesRes.primaryRole.role_id || "",
+                          years_of_experience: rolesRes.primaryRole.years_of_experience || 0,
+                          specialty_ids: (rolesRes.primaryRole.specialties || []).map((s: any) => s.id || s.specialty_id || s),
+                          sectors: rolesRes.primaryRole.sectors || [],
+                          project_types: rolesRes.primaryRole.project_types || [],
+                      }
+                    : { trade_id: "", role_id: "", years_of_experience: 0, specialty_ids: [], sectors: [], project_types: [] };
+
+                const secRoles: WorkerRoleState[] = (rolesRes.secondaryRoles || []).map((r: any) => ({
+                    id: r.id,
+                    trade_id: r.trade_id || "",
+                    role_id: r.role_id || "",
+                    years_of_experience: r.years_of_experience || 0,
+                    specialty_ids: (r.specialties || []).map((s: any) => s.id || s.specialty_id || s),
+                    sectors: r.sectors || [],
+                    project_types: r.project_types || [],
+                }));
+
+                const loadedCerts: Certification[] = rolesRes.certifications || [];
+
+                setSavedPrimaryRole(pr);
+                setSavedSecondaryRoles(secRoles);
+                setCertifications(loadedCerts);
+                setInitialSnapshot(JSON.stringify(loadedCerts));
+                setIsLoaded(true);
+            } catch (err) {
+                console.error("CredentialsProfileTab: failed to initialize", err);
+            }
+        }
+        initialize();
+        return () => { mounted = false; };
+    }, [targetUserId]);
+
+    // ── Suggestion banner logic ───────────────────────────────────────────────
+    useEffect(() => {
+        if (!isLoaded || !savedPrimaryRole.role_id) {
+            setBannerSuggestions([]);
+            return;
+        }
+
+        // Always re-read localStorage so clearing it (on job-profile save) is picked up
+        const key = `cred_banner_dismissed_${savedPrimaryRole.role_id}`;
+        const wasDismissed = typeof window !== "undefined" && localStorage.getItem(key) === "true";
+        setBannerDismissed(wasDismissed);
+        setLastBannerRoleId(savedPrimaryRole.role_id);
+
+        const linkedCertIds = new Set(
+            roleCertifications
+                .filter((rc) => rc.role_id === savedPrimaryRole.role_id)
+                .map((rc) => rc.system_certification_id)
+        );
+        if (linkedCertIds.size === 0) { setBannerSuggestions([]); return; }
+
+        const suggestions = systemCerts.filter((sc) => linkedCertIds.has(sc.id));
+        setBannerSuggestions(suggestions);
+    }, [savedPrimaryRole.role_id, isLoaded, roleCertifications, systemCerts, certifications]);
+
+    // ── Listen for job profile saved event (resets banner even if tab is already mounted) ──
+    useEffect(() => {
+        if (typeof window === "undefined") return;
+        const handler = (e: Event) => {
+            const roleId = (e as CustomEvent).detail?.role_id;
+            if (roleId && roleId === savedPrimaryRole.role_id) {
+                setBannerDismissed(false);
+            }
+        };
+        window.addEventListener("jobProfileSaved", handler);
+        return () => window.removeEventListener("jobProfileSaved", handler);
+    }, [savedPrimaryRole.role_id]);
+
+    // ── Dirty-state tracking ─────────────────────────────────────────────────
+    const currentSnapshot = JSON.stringify(certifications);
+    const isDirty = isLoaded && initialSnapshot !== "" && currentSnapshot !== initialSnapshot;
+    const lastDispatchedDirty = useRef<boolean | null>(null);
+
+    useEffect(() => {
+        if (lastDispatchedDirty.current !== isDirty) {
+            lastDispatchedDirty.current = isDirty;
+            onDirtyChange?.(isDirty);
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty } }));
+            }
+        }
+    }, [isDirty, onDirtyChange]);
+
+    // ── Credential handlers ──────────────────────────────────────────────────
+    const handleAddCredential = (item: Certification) => {
+        if (certifications.some((c) => c.name.toLowerCase() === item.name.toLowerCase())) {
+            toast({ title: "Already added", description: `"${item.name}" is already in your list.`, variant: "destructive" });
+            return;
+        }
+        setCertifications((prev) => [...prev, item]);
+    };
+
+    const handleUpdateCredential = (type: string, typeIdx: number, updatedItem: Certification) => {
+        setCertifications((prev) => {
+            const matchingIndices: number[] = [];
+            prev.forEach((c, idx) => {
+                if ((c.credential_type || "training_cert") === type) matchingIndices.push(idx);
+            });
+            const globalIdx = matchingIndices[typeIdx];
+            if (globalIdx === undefined) return prev;
+            const next = [...prev];
+            next[globalIdx] = updatedItem;
+            return next;
+        });
+    };
+
+    const handleRemoveCredential = (type: string, typeIdx: number) => {
+        setCertifications((prev) => {
+            const matchingIndices: number[] = [];
+            prev.forEach((c, idx) => {
+                if ((c.credential_type || "training_cert") === type) matchingIndices.push(idx);
+            });
+            const globalIdx = matchingIndices[typeIdx];
+            if (globalIdx === undefined) return prev;
+            return prev.filter((_, idx) => idx !== globalIdx);
+        });
+    };
+
+    // ── Per-section arrays ───────────────────────────────────────────────────
+    const licenses       = certifications.filter((c) => (c.credential_type || "") === "license");
+    const tradeCerts     = certifications.filter((c) => (c.credential_type || "") === "trade_cert");
+    const trainingCerts  = certifications.filter((c) => (c.credential_type || "") === "training_cert" || !c.credential_type);
+    const equipmentItems = certifications.filter((c) => (c.credential_type || "") === "equipment");
+    const designations   = certifications.filter((c) => (c.credential_type || "") === "designation");
+
+    // ── Save ────────────────────────────────────────────────────────────────
+    const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setLoading(true);
+        if (typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: true } }));
+        }
+        try {
+            // Pass saved roles back unchanged — only certifications are editable in this tab
+            await saveWorkerRolesAction({
+                primaryRole: savedPrimaryRole,
+                secondaryRoles: savedSecondaryRoles,
+                certifications,
+                targetUserId,
+            });
+            setInitialSnapshot(JSON.stringify(certifications));
+            lastDispatchedDirty.current = false;
+            onDirtyChange?.(false);
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty: false } }));
+                window.dispatchEvent(new CustomEvent("employeeProfileDirtyStatus", { detail: { isDirty: false } }));
+            }
+            toast({
+                title: "Credentials Saved",
+                description: "Your credentials and experience have been updated.",
+                variant: "success" as any,
+            });
+            onSaveSuccess?.();
+        } catch (error: any) {
+            toast({
+                title: "Error saving credentials",
+                description: error.message || "Failed to save credentials.",
+                variant: "destructive",
+            });
+        } finally {
+            setLoading(false);
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: false } }));
+            }
+        }
+    };
+
+    // ── Loading state ────────────────────────────────────────────────────────
+    if (!isLoaded) {
+        return (
+            <div className="flex items-center justify-center py-12">
+                <Loader2 className="h-6 w-6 animate-spin text-primary mr-2" />
+                <span className="text-sm text-text-tertiary">Loading credentials...</span>
+            </div>
+        );
+    }
+
+    const roleName = allRoles.find((r) => r.id === savedPrimaryRole.role_id)?.name || "";
+
+    return (
+        <form id="profile-credentials-form" onSubmit={handleSubmit} className="space-y-6">
+
+            {/* ── Smart Suggestion Banner ─────────────────────────────────── */}
+            {savedPrimaryRole.role_id && !bannerDismissed && bannerSuggestions.length > 0 && (
+                <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 flex gap-3">
+                    <div className="flex-1 min-w-0">
+                        <p className="text-sm font-semibold text-blue-900 mb-2.5">
+                            💡 Credentials commonly held by <span className="font-bold">{roleName}</span>
+                        </p>
+                        <div className="flex flex-wrap gap-2.5">
+                            {bannerSuggestions.map((cert) => {
+                                const alreadyAdded = certifications.some(
+                                    (c) => c.name.toLowerCase() === cert.name.toLowerCase()
+                                );
+                                return (
+                                    <div
+                                        key={cert.id}
+                                        className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs transition-all shadow-xs ${
+                                            alreadyAdded
+                                                ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                                                : "bg-white border-blue-200 text-gray-900"
+                                        }`}
+                                    >
+                                        <div className="flex items-center gap-1.5">
+                                            <span className="font-semibold">{cert.name}</span>
+                                            <span className={`text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded ${
+                                                alreadyAdded ? "bg-emerald-100 text-emerald-700" : "bg-blue-100 text-blue-700"
+                                            }`}>
+                                                {TYPE_LABELS[cert.credential_type] || cert.credential_type}
+                                            </span>
+                                        </div>
+
+                                        {alreadyAdded ? (
+                                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-md">
+                                                <span aria-hidden>✓</span> Added
+                                            </span>
+                                        ) : (
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                onClick={() => {
+                                                    handleAddCredential({
+                                                        name: cert.name,
+                                                        system_certification_id: cert.id,
+                                                        credential_type: cert.credential_type,
+                                                        cert_number: "",
+                                                        issuing_org: "",
+                                                        issue_date: "",
+                                                        expiration_date: "",
+                                                        document_url: "",
+                                                        years_experience: cert.credential_type === "equipment" ? 1 : null,
+                                                        appointing_employer: "",
+                                                    });
+                                                    toast({
+                                                        title: "Credential Added",
+                                                        description: `Added "${cert.name}" to your credentials. Fill in details below.`,
+                                                        variant: "success" as any,
+                                                    });
+                                                }}
+                                                className="h-6 px-2.5 text-[11px] font-semibold flex items-center gap-1 shadow-xs cursor-pointer"
+                                            >
+                                                <Plus size={12} strokeWidth={2.5} />
+                                                Add
+                                            </Button>
+                                        )}
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        aria-label="Dismiss credential suggestions"
+                        onClick={() => {
+                            setBannerDismissed(true);
+                            if (typeof window !== "undefined") {
+                                localStorage.setItem(`cred_banner_dismissed_${savedPrimaryRole.role_id}`, "true");
+                            }
+                        }}
+                        className="shrink-0 text-blue-400 hover:text-blue-600 transition-colors mt-0.5 cursor-pointer"
+                    >
+                        <X size={16} />
+                    </button>
+                </div>
+            )}
+
+            {/* ── Section header ──────────────────────────────────────────── */}
+            <div>
+                <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                    <Award className="h-5 w-5 text-primary" />
+                    Credentials &amp; Experience
+                    <InfoTooltip side="right" text="Manage your state licenses, trade certifications, safety training, machine experience, and employer designations below. You can search for a credential or add a custom one if it's not listed." />
+                </h3>
+            </div>
+
+            {/* Section 1: State & Municipal Licenses */}
+            <CredentialSection
+                title="State & Municipal Licenses"
+                description="Formal state, city, or county trade licenses (e.g. Journeyman, Master, Abatement)."
+                icon={Landmark}
+                credentialType="license"
+                systemOptions={systemCerts}
+                selectedItems={licenses}
+                workerId={targetUserId}
+                onAddItem={handleAddCredential}
+                onUpdateItem={(idx, item) => handleUpdateCredential("license", idx, item)}
+                onRemoveItem={(idx) => handleRemoveCredential("license", idx)}
+            />
+
+            {/* Section 2: Trade Certifications */}
+            <CredentialSection
+                title="Trade Certifications"
+                description="Industry-recognized certifications awarded by accredited national or trade bodies."
+                icon={ScrollText}
+                credentialType="trade_cert"
+                systemOptions={systemCerts}
+                selectedItems={tradeCerts}
+                workerId={targetUserId}
+                onAddItem={handleAddCredential}
+                onUpdateItem={(idx, item) => handleUpdateCredential("trade_cert", idx, item)}
+                onRemoveItem={(idx) => handleRemoveCredential("trade_cert", idx)}
+            />
+
+            {/* Section 3: Training Certificates */}
+            <CredentialSection
+                title="Training Certificates"
+                description="Safety and operational training completion cards (e.g. OSHA 10/30, First Aid, Flagger)."
+                icon={GraduationCap}
+                credentialType="training_cert"
+                systemOptions={systemCerts}
+                selectedItems={trainingCerts}
+                workerId={targetUserId}
+                onAddItem={handleAddCredential}
+                onUpdateItem={(idx, item) => handleUpdateCredential("training_cert", idx, item)}
+                onRemoveItem={(idx) => handleRemoveCredential("training_cert", idx)}
+            />
+
+            {/* Section 4: Equipment Experience */}
+            <CredentialSection
+                title="Equipment Experience"
+                description="Operating seat time and experience across heavy machinery and lifts."
+                icon={Tractor}
+                credentialType="equipment"
+                systemOptions={systemCerts}
+                selectedItems={equipmentItems}
+                workerId={targetUserId}
+                onAddItem={handleAddCredential}
+                onUpdateItem={(idx, item) => handleUpdateCredential("equipment", idx, item)}
+                onRemoveItem={(idx) => handleRemoveCredential("equipment", idx)}
+            />
+
+            {/* Section 5: Employer Designations */}
+            <CredentialSection
+                title="Employer Designations"
+                description="Specific safety authority designations appointed by an employer on active jobsites."
+                icon={ShieldAlert}
+                credentialType="designation"
+                disclaimer="These designations are experience indicators and not portable credentials. Borrowing contractors must re-designate independently."
+                systemOptions={systemCerts}
+                selectedItems={designations}
+                workerId={targetUserId}
+                onAddItem={handleAddCredential}
+                onUpdateItem={(idx, item) => handleUpdateCredential("designation", idx, item)}
+                onRemoveItem={(idx) => handleRemoveCredential("designation", idx)}
+            />
+        </form>
+    );
+}

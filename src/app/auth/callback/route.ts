@@ -112,8 +112,10 @@ export async function GET(request: Request) {
         try {
             const { data: { user } } = await supabase.auth.getUser();
             if (user?.email) {
+                const ipAddress = request.headers.get("x-forwarded-for")?.split(',')[0].trim() || "unknown";
+                const userAgent = request.headers.get("user-agent") || "unknown";
                 const { acceptInvite } = await import('@/lib/services/invitations');
-                await acceptInvite(user.id, user.email);
+                await acceptInvite(user.id, user.email, ipAddress, userAgent);
             }
         } catch (inviteError) {
             console.error('Auth Callback: Error processing invites:', inviteError);

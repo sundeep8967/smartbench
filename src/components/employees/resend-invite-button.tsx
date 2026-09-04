@@ -28,6 +28,7 @@ export function ResendInviteButton({ inviteId, email, trigger }: ResendInviteBut
             toast({
                 title: "Resent email invitation",
                 description: `Email delivered to ${email}`,
+                variant: "success",
             });
             mutate("/api/employees");
         } catch (error: any) {

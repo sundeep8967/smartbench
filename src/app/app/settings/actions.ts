@@ -152,6 +152,8 @@ export async function getWorkerRolesAction(targetUserId?: string) {
             years_of_experience,
             trade_id,
             role_id,
+            sectors,
+            project_types,
             trades(id, name),
             roles(id, name)
         `)
@@ -224,6 +226,8 @@ export async function saveWorkerRolesAction(data: {
         role_id: string;
         years_of_experience: number;
         specialty_ids: string[];
+        sectors: string[];
+        project_types: string[];
     };
     secondaryRoles: Array<{
         id?: string;
@@ -231,8 +235,12 @@ export async function saveWorkerRolesAction(data: {
         role_id: string;
         years_of_experience: number;
         specialty_ids: string[];
+        sectors: string[];
+        project_types: string[];
     }>;
-    certifications: Array<{
+    /** When omitted (undefined), the certifications sync is skipped entirely.
+     *  Pass an array only from CredentialsProfileTab — never from JobProfileTab. */
+    certifications?: Array<{
         id?: string;
         name: string;
         system_certification_id?: string | null;
@@ -245,7 +253,7 @@ export async function saveWorkerRolesAction(data: {
         document_url?: string;
         years_experience?: number | null;
         appointing_employer?: string;
-    }>;
+    }> | null;
 }) {
     const supabase = await createClient();
     const adminSupabase = await createAdminClient();
@@ -271,6 +279,8 @@ export async function saveWorkerRolesAction(data: {
                     trade_id: data.primaryRole.trade_id,
                     role_id: data.primaryRole.role_id,
                     years_of_experience: data.primaryRole.years_of_experience || 0,
+                    sectors: data.primaryRole.sectors || [],
+                    project_types: data.primaryRole.project_types || [],
                     updated_at: new Date().toISOString()
                 })
                 .eq('id', primaryRoleId);
@@ -282,7 +292,9 @@ export async function saveWorkerRolesAction(data: {
                     trade_id: data.primaryRole.trade_id,
                     role_id: data.primaryRole.role_id,
                     role_type: 'primary',
-                    years_of_experience: data.primaryRole.years_of_experience || 0
+                    years_of_experience: data.primaryRole.years_of_experience || 0,
+                    sectors: data.primaryRole.sectors || [],
+                    project_types: data.primaryRole.project_types || [],
                 })
                 .select()
                 .single();
@@ -323,6 +335,8 @@ export async function saveWorkerRolesAction(data: {
                     trade_id: sr.trade_id,
                     role_id: sr.role_id,
                     years_of_experience: sr.years_of_experience || 0,
+                    sectors: sr.sectors || [],
+                    project_types: sr.project_types || [],
                     updated_at: new Date().toISOString()
                 })
                 .eq('id', secRoleId);
@@ -334,7 +348,9 @@ export async function saveWorkerRolesAction(data: {
                     trade_id: sr.trade_id,
                     role_id: sr.role_id,
                     role_type: 'secondary',
-                    years_of_experience: sr.years_of_experience || 0
+                    years_of_experience: sr.years_of_experience || 0,
+                    sectors: sr.sectors || [],
+                    project_types: sr.project_types || [],
                 })
                 .select()
                 .single();
@@ -362,25 +378,41 @@ export async function saveWorkerRolesAction(data: {
         primaryTradeName = tradeObj?.name || "";
     }
 
-    // 4. Sync 5-section certifications relationally
-    const { data: currentCerts } = await adminSupabase
-        .from('worker_certifications')
-        .select('id')
-        .eq('worker_id', effectiveUserId);
+    // 4. Sync 5-section certifications relationally.
+    // IMPORTANT: Only run if certifications were explicitly provided (non-null).
+    // JobProfileTab passes undefined — we must NOT touch certifications in that case.
+    if (data.certifications != null) {
+        const { data: currentCerts } = await adminSupabase
+            .from('worker_certifications')
+            .select('id')
+            .eq('worker_id', effectiveUserId);
 
-    const incomingCertIds = data.certifications.map(c => c.id).filter(Boolean);
-    const certsToDelete = (currentCerts || []).filter((c: any) => !incomingCertIds.includes(c.id)).map((c: any) => c.id);
+        const incomingCertIds = data.certifications.map(c => c.id).filter(Boolean);
+        const certsToDelete = (currentCerts || []).filter((c: any) => !incomingCertIds.includes(c.id)).map((c: any) => c.id);
 
-    if (certsToDelete.length > 0) {
-        await adminSupabase.from('worker_certifications').delete().in('id', certsToDelete);
-    }
+        if (certsToDelete.length > 0) {
+            await adminSupabase.from('worker_certifications').delete().in('id', certsToDelete);
+        }
 
-    for (const cert of data.certifications) {
-        if (cert.id) {
-            // Update existing record
-            await adminSupabase
-                .from('worker_certifications')
-                .update({
+        for (const cert of data.certifications) {
+            if (cert.id) {
+                await adminSupabase
+                    .from('worker_certifications')
+                    .update({
+                        cert_number: cert.cert_number || null,
+                        issuing_org: cert.issuing_org || null,
+                        issue_date: cert.issue_date || null,
+                        expiration_date: cert.expiration_date || null,
+                        document_url: cert.document_url || null,
+                        years_experience: cert.years_experience !== undefined ? cert.years_experience : null,
+                        appointing_employer: cert.appointing_employer || null,
+                    })
+                    .eq('id', cert.id);
+            } else {
+                await adminSupabase.from('worker_certifications').insert({
+                    worker_id: effectiveUserId,
+                    system_certification_id: cert.system_certification_id || null,
+                    credential_type: (cert.credential_type as any) || 'training_cert',
                     cert_number: cert.cert_number || null,
                     issuing_org: cert.issuing_org || null,
                     issue_date: cert.issue_date || null,
@@ -388,22 +420,8 @@ export async function saveWorkerRolesAction(data: {
                     document_url: cert.document_url || null,
                     years_experience: cert.years_experience !== undefined ? cert.years_experience : null,
                     appointing_employer: cert.appointing_employer || null,
-                })
-                .eq('id', cert.id);
-        } else {
-            // Insert new record
-            await adminSupabase.from('worker_certifications').insert({
-                worker_id: effectiveUserId,
-                system_certification_id: cert.system_certification_id || null,
-                credential_type: (cert.credential_type as any) || 'training_cert',
-                cert_number: cert.cert_number || null,
-                issuing_org: cert.issuing_org || null,
-                issue_date: cert.issue_date || null,
-                expiration_date: cert.expiration_date || null,
-                document_url: cert.document_url || null,
-                years_experience: cert.years_experience !== undefined ? cert.years_experience : null,
-                appointing_employer: cert.appointing_employer || null,
-            });
+                });
+            }
         }
     }
 
@@ -428,6 +446,9 @@ export async function updateMarketplacePreferencesAction(data: {
     earliest_start_time: string;
     latest_end_time: string;
     tools_equipment?: string;
+    same_day_opt_in?: boolean;
+    same_day_notice_hours?: number;
+    long_term_eligible?: boolean;
 }) {
     const supabase = await createClient();
     const adminSupabase = await createAdminClient();
@@ -445,10 +466,37 @@ export async function updateMarketplacePreferencesAction(data: {
             earliest_start_time: data.earliest_start_time,
             latest_end_time: data.latest_end_time,
             tools_equipment: data.tools_equipment || null,
+            same_day_opt_in: data.same_day_opt_in ?? false,
+            same_day_notice_hours: data.same_day_notice_hours ?? 1.5,
+            long_term_eligible: data.long_term_eligible ?? false,
             updated_at: new Date().toISOString(),
         }, { onConflict: 'user_id' });
 
     if (error) throw new Error(`Failed to update marketplace preferences: ${error.message}`);
+
+    // --- Legal.md §1 Matrix: Rows 4 & 5 (Worker SLA Opt-ins) ---
+    try {
+        const { headers } = await import("next/headers");
+        const headersList = await headers();
+        const ipAddress = headersList.get("x-forwarded-for") || "unknown";
+        const userAgent = headersList.get("user-agent") || "unknown";
+        
+        const logs = [];
+        if (data.same_day_opt_in) {
+            logs.push({ user_id: effectiveUserId, agreement_type: 'SLA_SameDay_Worker', ip_address: ipAddress, user_agent: userAgent });
+        }
+        if (data.long_term_eligible) {
+            logs.push({ user_id: effectiveUserId, agreement_type: 'SLA_LongTerm_Worker', ip_address: ipAddress, user_agent: userAgent });
+        }
+        
+        if (logs.length > 0) {
+            const { error: logErr } = await adminSupabase.from('user_agreements').insert(logs);
+            if (logErr) console.error("Failed to log worker SLA opt-ins:", logErr);
+        }
+    } catch (err) {
+        console.error("Failed to extract headers for logging:", err);
+    }
+    // -----------------------------------------------------------
 
     revalidatePath("/app/profile");
     revalidatePath(`/app/employee/${effectiveUserId}`);
@@ -499,7 +547,6 @@ export async function updateWorkerProfileAction(formData: {
 
 export async function updateCompanyProfileAction(companyId: string, data: {
     name?: string;
-    ein?: string;
     website?: string;
     contact_phone?: string;
     minimum_shift_length_hours?: number;
@@ -527,7 +574,6 @@ export async function updateCompanyProfileAction(companyId: string, data: {
 
     const updates: Record<string, any> = { updated_at: new Date().toISOString() };
     if (data.name !== undefined) updates.name = data.name;
-    if (data.ein !== undefined) updates.ein = data.ein;
     if (data.website !== undefined) updates.website = data.website;
     if (data.contact_phone !== undefined) updates.contact_phone = data.contact_phone;
     if (data.minimum_shift_length_hours !== undefined) updates.minimum_shift_length_hours = data.minimum_shift_length_hours;
@@ -590,12 +636,13 @@ export async function updateTeamMemberRoleAction(memberId: string, newRole: stri
 
 export async function removeTeamMemberAction(memberId: string) {
     const supabase = await createClient();
+    const adminSupabase = await createAdminClient();
     const { data: { user } } = await supabase.auth.getUser();
 
     if (!user) throw new Error("Unauthorized");
 
     // Fetch the target member
-    const { data: targetMember, error: targetError } = await supabase
+    const { data: targetMember, error: targetError } = await adminSupabase
         .from('company_members')
         .select('company_id, user_id')
         .eq('id', memberId)
@@ -623,22 +670,48 @@ export async function removeTeamMemberAction(memberId: string) {
         throw new Error("Only an Admin can remove team members");
     }
 
-    const { error: updateError } = await supabase
+    // 1. Completely hard delete from company_members
+    const { error: deleteError } = await adminSupabase
         .from('company_members')
-        .update({
-            status: 'Inactive',
-            updated_at: new Date().toISOString()
-        })
+        .delete()
         .eq('id', memberId);
 
-    if (updateError) throw new Error(updateError.message);
+    if (deleteError) throw new Error(deleteError.message);
 
-    // Also clear their availability to be safe
-    await supabase
-        .from('worker_availability')
-        .update({ is_active: false })
-        .eq('worker_id', targetMember.user_id)
-        .eq('company_id', targetMember.company_id);
+    // 2. Look up target user's email to purge any related company invitations
+    const { data: targetUser } = await adminSupabase
+        .from('users')
+        .select('email')
+        .eq('id', targetMember.user_id)
+        .maybeSingle();
+
+    if (targetUser?.email) {
+        await adminSupabase
+            .from('company_invitations')
+            .delete()
+            .ilike('email', targetUser.email.trim())
+            .eq('company_id', targetMember.company_id);
+    }
+
+    // 3. Clear worker availability and company-specific rates
+    await Promise.all([
+        adminSupabase
+            .from('worker_availability')
+            .delete()
+            .eq('worker_id', targetMember.user_id)
+            .eq('company_id', targetMember.company_id),
+        adminSupabase
+            .from('worker_rates')
+            .delete()
+            .eq('worker_id', targetMember.user_id)
+            .eq('company_id', targetMember.company_id)
+    ]);
+
+    // 4. Reset user_state back to Pending_Profile
+    await adminSupabase
+        .from('users')
+        .update({ user_state: 'Pending_Profile', updated_at: new Date().toISOString() })
+        .eq('id', targetMember.user_id);
 
     revalidatePath("/app/settings");
     return { success: true };
@@ -744,5 +817,352 @@ export async function submitWorkerOnboardingAction() {
     revalidatePath("/app/employees");
     return { success: true };
 }
+
+export async function designateCompanyRepresentativeAction(data: {
+    memberId: string;
+    typedName: string;
+    designeeIsAlsoWorker?: boolean;
+}) {
+    const supabase = await createClient();
+    const adminSupabase = await createAdminClient();
+    const { data: { user } } = await supabase.auth.getUser();
+
+    if (!user) throw new Error("Unauthorized");
+
+    // Verify caller is an active Company Admin
+    const { data: callerMember } = await adminSupabase
+        .from('company_members')
+        .select('id, company_id, roles, status')
+        .eq('user_id', user.id)
+        .eq('status', 'Active')
+        .single();
+
+    if (!callerMember) throw new Error("Company membership not found or inactive");
+
+    const callerRoles = Array.isArray(callerMember.roles)
+        ? callerMember.roles.map((r: any) => String(r).toLowerCase())
+        : [];
+    if (!callerRoles.some((r: string) => ['admin', 'superadmin', 'manager'].includes(r))) {
+        throw new Error("Forbidden: Only active Company Admins can designate representatives");
+    }
+
+    // Verify designee belongs to the same company
+    const { data: designeeMember } = await adminSupabase
+        .from('company_members')
+        .select('id, user_id, company_id')
+        .eq('id', data.memberId)
+        .eq('company_id', callerMember.company_id)
+        .single();
+
+    if (!designeeMember) throw new Error("Designee not found in your company");
+
+    // Update company representative delegation ID
+    const { error: updateError } = await adminSupabase
+        .from('companies')
+        .update({
+            company_rep_delegation_id: data.memberId,
+            updated_at: new Date().toISOString()
+        })
+        .eq('id', callerMember.company_id);
+
+    if (updateError) throw new Error(`Failed to update company representative: ${updateError.message}`);
+
+    // Log legal e-signature to user_agreements (Legal.md §4 / combined.md §3.1)
+    try {
+        const { headers } = await import("next/headers");
+        const headersList = await headers();
+        const ipAddress = headersList.get("x-forwarded-for") || "unknown";
+        const userAgent = headersList.get("user-agent") || "unknown";
+
+        // Fetch designee's full name for the audit record (Legal.md §4 — designee_name required)
+        const { data: designeeUser } = await adminSupabase
+            .from('users')
+            .select('full_name')
+            .eq('id', designeeMember.user_id)
+            .maybeSingle();
+        const designeeFullName = (designeeUser as any)?.full_name || data.typedName || 'Unknown';
+
+        const baseLog = {
+            user_id: user.id,
+            ip_address: ipAddress,
+            user_agent: userAgent,
+            company_id: callerMember.company_id,
+            typed_name: data.typedName,
+            designee_name: designeeFullName,
+            signer_role: 'COMPANY_ADMIN_POA',
+            document_version: 'CToU_v1',
+            signature_hash: Buffer.from(`${user.id}:POA:${data.memberId}:${Date.now()}`).toString('base64'),
+        };
+
+        const logs = [
+            {
+                ...baseLog,
+                agreement_type: `CToU_PoA_Delegation_${data.memberId}`,
+            }
+        ];
+
+        if (data.designeeIsAlsoWorker) {
+            logs.push({
+                ...baseLog,
+                agreement_type: `CToU_Dual_Capacity_Delegation_${data.memberId}`,
+                signature_hash: Buffer.from(`${user.id}:DUAL_CAPACITY:${data.memberId}:${Date.now()}`).toString('base64'),
+            });
+        }
+
+        await adminSupabase.from('user_agreements').insert(logs);
+
+        // Legal.md §4 — One-time notice to the designee's notification feed:
+        // "Your company has authorized you to review and confirm bookings on their behalf."
+        // This fires every time the designation is set (covers first-time and re-designation).
+        await adminSupabase.from('notifications').insert({
+            user_id: designeeMember.user_id,
+            title: '📋 You Have Been Designated as Company Representative',
+            message: `Your company has authorized you to review and confirm bookings on their behalf. Please make sure to ask for training and instruction on what to look for at each booking. You will now receive all booking approval notifications in addition to the Company Admin(s).`,
+            type: 'info',
+            read: false,
+            action_url: '/app/bookings',
+        });
+    } catch (logErr) {
+        console.error("Failed to log delegation e-signature:", logErr);
+    }
+
+
+    revalidatePath("/app/settings");
+    revalidatePath("/app/settings/team");
+    return { success: true };
+}
+
+export async function fetchCompanySettingsDataAction() {
+    const supabase = await createClient();
+    const adminSupabase = await createAdminClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return { company: null, members: [], currentUserId: null };
+
+    const { data: callerMember } = await adminSupabase
+        .from('company_members')
+        .select('company_id, status')
+        .eq('user_id', user.id)
+        .eq('status', 'Active')
+        .maybeSingle();
+
+    if (!callerMember?.company_id) return { company: null, members: [], currentUserId: user.id };
+
+    const { data: companyData } = await adminSupabase
+        .from('companies')
+        .select('*')
+        .eq('id', callerMember.company_id)
+        .single();
+
+    const { data: members, error } = await adminSupabase
+        .from('company_members')
+        .select('id, user_id, roles, status')
+        .eq('company_id', callerMember.company_id)
+        .neq('status', 'Inactive')
+        .order('created_at', { ascending: true });
+
+    if (error || !members || members.length === 0) {
+        return { company: companyData || null, members: [], currentUserId: user.id };
+    }
+
+    const userIds = members.map(m => m.user_id);
+    const { data: userRecords } = userIds.length > 0
+        ? await adminSupabase
+            .from('users')
+            .select('id, full_name, email, mobile_number')
+            .in('id', userIds)
+        : { data: [] };
+
+    const userMap = new Map((userRecords || []).map(u => [u.id, u]));
+
+    const validMembers = members
+        .filter(m => {
+            const u = userMap.get(m.user_id);
+            // Skip orphaned rows (no user record) and ghost accounts with no email
+            return u && u.email;
+        })
+        .map(m => {
+            const u = userMap.get(m.user_id)!;
+            const rawRoles: string[] = Array.isArray(m.roles) 
+                ? (m.roles as string[]) 
+                : (typeof m.roles === "string" ? [m.roles] : []);
+            return {
+                id: m.id,
+                user_id: m.user_id,
+                roles: rawRoles,
+                status: m.status,
+                users: {
+                    full_name: u.full_name || "Team Member",
+                    email: u.email || "",
+                    mobile_number: u.mobile_number || null,
+                }
+            };
+        });
+
+    return { company: companyData || null, members: validMembers, currentUserId: user.id };
+}
+
+export async function fetchTeamMembersAction() {
+    const res = await fetchCompanySettingsDataAction();
+    return { members: res.members };
+}
+
+export async function checkWorkerDelegateStatusAction() {
+    const supabase = await createClient();
+    const adminSupabase = await createAdminClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return { isDelegate: false, hasAcknowledged: false };
+
+    // Check if user is a member of any company
+    const { data: member } = await adminSupabase
+        .from('company_members')
+        .select('id, company_id, roles')
+        .eq('user_id', user.id)
+        .eq('status', 'Active')
+        .maybeSingle();
+
+    if (!member) return { isDelegate: false, hasAcknowledged: false };
+
+    // Check if company's representative delegation matches this member
+    const { data: company } = await (adminSupabase
+        .from('companies') as any)
+        .select('company_rep_delegation_id')
+        .eq('id', member.company_id)
+        .maybeSingle();
+
+    const isDelegate = Boolean(company?.company_rep_delegation_id && company.company_rep_delegation_id === member.id);
+    if (!isDelegate) return { isDelegate: false, hasAcknowledged: false };
+
+    // Check if user has already acknowledged
+    const { data: agreement } = await adminSupabase
+        .from('user_agreements')
+        .select('id')
+        .eq('user_id', user.id)
+        .eq('agreement_type', 'CToU_Worker_Representative_Notice')
+        .maybeSingle();
+
+    return {
+        isDelegate: true,
+        hasAcknowledged: Boolean(agreement),
+    };
+}
+
+export async function acknowledgeWorkerDelegateAction() {
+    const supabase = await createClient();
+    const adminSupabase = await createAdminClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) throw new Error("Unauthorized");
+
+    try {
+        const { headers } = await import("next/headers");
+        const headersList = await headers();
+        const ipAddress = headersList.get("x-forwarded-for") || "unknown";
+        const userAgent = headersList.get("user-agent") || "unknown";
+
+        await adminSupabase.from('user_agreements').insert({
+            user_id: user.id,
+            agreement_type: 'CToU_Worker_Representative_Notice',
+            ip_address: ipAddress,
+            user_agent: userAgent,
+        });
+    } catch (err) {
+        console.error("Failed to log worker delegate acknowledgment:", err);
+    }
+
+    revalidatePath("/app/profile");
+    revalidatePath("/app/bookings");
+    return { success: true };
+}
+
+export async function leaveCompanyAction() {
+    const supabase = await createClient();
+    const adminSupabase = await createAdminClient();
+    const { data: { user } } = await supabase.auth.getUser();
+
+    if (!user) throw new Error("Unauthorized");
+
+    // Fetch the user's active company membership
+    const { data: member, error: memberError } = await adminSupabase
+        .from('company_members')
+        .select('id, company_id, roles')
+        .eq('user_id', user.id)
+        .eq('status', 'Active')
+        .maybeSingle();
+
+    if (memberError || !member) {
+        throw new Error("No active company affiliation found.");
+    }
+
+    const memberRoles = Array.isArray(member.roles)
+        ? member.roles.map((r: any) => String(r).toLowerCase())
+        : [];
+
+    // Sole company admins/superadmins cannot leave their company directly without transferring ownership
+    if (memberRoles.includes('admin') || memberRoles.includes('superadmin')) {
+        const { data: otherAdmins } = await adminSupabase
+            .from('company_members')
+            .select('id')
+            .eq('company_id', member.company_id)
+            .eq('status', 'Active')
+            .neq('user_id', user.id);
+
+        const hasOtherAdmins = (otherAdmins || []).length > 0;
+        if (!hasOtherAdmins) {
+            throw new Error("As the primary Company Admin, you cannot leave the company without transferring administrative ownership.");
+        }
+    }
+
+    // 1. Remove company membership
+    const { error: deleteError } = await adminSupabase
+        .from('company_members')
+        .delete()
+        .eq('id', member.id);
+
+    if (deleteError) throw new Error(`Failed to leave company: ${deleteError.message}`);
+
+    // 2. Clear any pending invitations for this email in this company
+    const { data: targetUser } = await adminSupabase
+        .from('users')
+        .select('email')
+        .eq('id', user.id)
+        .maybeSingle();
+
+    if (targetUser?.email) {
+        await adminSupabase
+            .from('company_invitations')
+            .delete()
+            .ilike('email', targetUser.email.trim())
+            .eq('company_id', member.company_id);
+    }
+
+    // 3. Clear company-specific availability and rates
+    await Promise.all([
+        adminSupabase
+            .from('worker_availability')
+            .delete()
+            .eq('worker_id', user.id)
+            .eq('company_id', member.company_id),
+        adminSupabase
+            .from('worker_rates')
+            .delete()
+            .eq('worker_id', user.id)
+            .eq('company_id', member.company_id),
+    ]);
+
+    // 4. Reset user_state to Pending_Profile so they are clean to join a new company
+    await adminSupabase
+        .from('users')
+        .update({ user_state: 'Pending_Profile', updated_at: new Date().toISOString() })
+        .eq('id', user.id);
+
+    revalidatePath("/app/profile");
+    revalidatePath("/app/settings");
+    revalidatePath("/app/employees");
+    return { success: true };
+}
+
+
+
+
+
 
 
