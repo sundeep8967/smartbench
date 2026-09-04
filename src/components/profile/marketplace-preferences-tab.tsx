@@ -77,16 +77,19 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
         travelRadius: initialData.travel_radius_miles ?? null,
         earliestStartTime: initialData.earliest_start_time ?? null,
         latestEndTime: initialData.latest_end_time ?? null,
-        toolsEquipment: initialData.tools_equipment || ""
+        toolsEquipment: initialData.tools_equipment || "",
+        sameDayOptIn: initialData.same_day_opt_in ?? false,
+        sameDayNoticeHours: initialData.same_day_notice_hours ?? 1.5,
+        longTermEligible: initialData.long_term_eligible ?? false,
     });
 
     const [travelRadius, setTravelRadius] = useState<number | null>(savedData.travelRadius);
     const [earliestStartTime, setEarliestStartTime] = useState<string | null>(savedData.earliestStartTime);
     const [latestEndTime, setLatestEndTime] = useState<string | null>(savedData.latestEndTime);
     const [toolsEquipment, setToolsEquipment] = useState<string>(savedData.toolsEquipment);
-    const [sameDayOptIn, setSameDayOptIn] = useState<boolean>(initialData.same_day_opt_in ?? false);
-    const [sameDayNoticeHours, setSameDayNoticeHours] = useState<number>(initialData.same_day_notice_hours ?? 1.5);
-    const [longTermEligible, setLongTermEligible] = useState<boolean>(initialData.long_term_eligible ?? false);
+    const [sameDayOptIn, setSameDayOptIn] = useState<boolean>(savedData.sameDayOptIn);
+    const [sameDayNoticeHours, setSameDayNoticeHours] = useState<number>(savedData.sameDayNoticeHours);
+    const [longTermEligible, setLongTermEligible] = useState<boolean>(savedData.longTermEligible);
  
     const hasTimesSet = Boolean(earliestStartTime && latestEndTime);
     const startVal = earliestStartTime ? timeStringToNumber(earliestStartTime) : 6;
@@ -103,7 +106,10 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
         travelRadius !== savedData.travelRadius ||
         earliestStartTime !== savedData.earliestStartTime ||
         latestEndTime !== savedData.latestEndTime ||
-        toolsEquipment !== savedData.toolsEquipment;
+        toolsEquipment !== savedData.toolsEquipment ||
+        sameDayOptIn !== savedData.sameDayOptIn ||
+        sameDayNoticeHours !== savedData.sameDayNoticeHours ||
+        longTermEligible !== savedData.longTermEligible;
 
     useEffect(() => {
         onDirtyChange?.(isDirty);
@@ -130,7 +136,7 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
         }
 
         if (!earliestStartTime || !latestEndTime) {
-            toast({ title: "Availability Window required", description: "Please set both an earliest start time and a latest end time.", variant: "destructive" });
+            toast({ title: "Start and End Times required", description: "Please adjust the slider to set both your start and end times.", variant: "destructive" });
             setLoading(false);
             if (typeof window !== "undefined") {
                 window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: false } }));
@@ -155,7 +161,10 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                 travelRadius,
                 earliestStartTime,
                 latestEndTime,
-                toolsEquipment
+                toolsEquipment,
+                sameDayOptIn,
+                sameDayNoticeHours,
+                longTermEligible,
             });
             onDirtyChange?.(false);
             if (typeof window !== "undefined") {
@@ -241,7 +250,7 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                         <div className="flex items-center gap-2">
                             <Clock className="h-5 w-5 text-primary" />
                             <span>Start &amp; End Times <span className="text-red-500">*</span></span>
-                            <InfoTooltip text="Define your standard availability window for daily shifts and booking requests." />
+                            <InfoTooltip text="Define your standard start and end times for daily shifts and booking requests." />
                         </div>
                         {!hasTimesSet && (
                             <span className="text-xs font-semibold px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
@@ -251,83 +260,50 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                     </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-6">
-                    {/* Time Input Selectors */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div className="space-y-1.5">
-                            <Label htmlFor="earliest_start_time" className="text-xs font-bold text-gray-700">
-                                Earliest Start Time <span className="text-red-500">*</span>
-                            </Label>
-                            <Input
-                                id="earliest_start_time"
-                                type="time"
-                                value={earliestStartTime || ""}
-                                onChange={(e) => setEarliestStartTime(e.target.value || null)}
-                                required
-                                className="font-semibold text-sm"
-                            />
+                    {/* Time display in 12h format */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gray-50/50 p-4 rounded-xl border border-gray-100">
+                        <div>
+                            <div className="text-xl font-extrabold text-gray-900 tracking-tight">
+                                {hasTimesSet ? (
+                                    `${formatTimeDisplay12h(startVal)} – ${formatTimeDisplay12h(endVal)}`
+                                ) : (
+                                    <span className="text-gray-400 text-base font-medium">Not configured</span>
+                                )}
+                            </div>
                         </div>
-                        <div className="space-y-1.5">
-                            <Label htmlFor="latest_end_time" className="text-xs font-bold text-gray-700">
-                                Latest End Time <span className="text-red-500">*</span>
-                            </Label>
-                            <Input
-                                id="latest_end_time"
-                                type="time"
-                                value={latestEndTime || ""}
-                                onChange={(e) => setLatestEndTime(e.target.value || null)}
-                                required
-                                className="font-semibold text-sm"
-                            />
-                        </div>
+                        {hasTimesSet && (
+                            <div>
+                                <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-primary/10 text-primary border border-primary/20">
+                                    {Math.round((endVal - startVal) * 10) / 10} hours total
+                                </span>
+                            </div>
+                        )}
                     </div>
 
-                    <div className="space-y-6 pt-2">
-                        {/* Time display in 12h format */}
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gray-50/50 p-4 rounded-xl border border-gray-100">
-                            <div>
-                                <Label className="text-xs font-bold text-gray-500 uppercase tracking-wider">Availability Window</Label>
-                                <div className="text-xl font-extrabold text-gray-900 tracking-tight mt-0.5">
-                                    {hasTimesSet ? (
-                                        `${formatTimeDisplay12h(startVal)} – ${formatTimeDisplay12h(endVal)}`
-                                    ) : (
-                                        <span className="text-gray-400 text-base font-medium">Not configured</span>
-                                    )}
-                                </div>
-                            </div>
-                            {hasTimesSet && (
-                                <div>
-                                    <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-primary/10 text-primary border border-primary/20">
-                                        {Math.round((endVal - startVal) * 10) / 10} hours total
-                                    </span>
-                                </div>
-                            )}
-                        </div>
+                    {/* Interactive Slider */}
+                    <div className="relative px-2 py-4">
+                        <SliderPrimitive.Root
+                            min={0}
+                            max={24}
+                            step={0.5}
+                            value={[startVal, endVal]}
+                            onValueChange={handleSliderChange}
+                            className="relative flex w-full touch-none select-none items-center h-5 cursor-pointer"
+                        >
+                            <SliderPrimitive.Track className="relative h-2.5 w-full grow overflow-hidden rounded-full bg-gray-200">
+                                <SliderPrimitive.Range className={`absolute h-full rounded-full transition-all ${hasTimesSet ? 'bg-primary' : 'bg-gray-300'}`} />
+                            </SliderPrimitive.Track>
+                            <SliderPrimitive.Thumb className="block h-5 w-5 rounded-full border-2 border-primary bg-white shadow-md ring-offset-white transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2" />
+                            <SliderPrimitive.Thumb className="block h-5 w-5 rounded-full border-2 border-primary bg-white shadow-md ring-offset-white transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2" />
+                        </SliderPrimitive.Root>
 
-                        {/* Interactive Slider */}
-                        <div className="relative px-2 py-4">
-                            <SliderPrimitive.Root
-                                min={0}
-                                max={24}
-                                step={0.5}
-                                value={[startVal, endVal]}
-                                onValueChange={handleSliderChange}
-                                className="relative flex w-full touch-none select-none items-center h-5 cursor-pointer"
-                            >
-                                <SliderPrimitive.Track className="relative h-2.5 w-full grow overflow-hidden rounded-full bg-gray-200">
-                                    <SliderPrimitive.Range className={`absolute h-full rounded-full transition-all ${hasTimesSet ? 'bg-primary' : 'bg-gray-300'}`} />
-                                </SliderPrimitive.Track>
-                                <SliderPrimitive.Thumb className="block h-5 w-5 rounded-full border-2 border-primary bg-white shadow-md ring-offset-white transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2" />
-                                <SliderPrimitive.Thumb className="block h-5 w-5 rounded-full border-2 border-primary bg-white shadow-md ring-offset-white transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2" />
-                            </SliderPrimitive.Root>
-
-                            {/* Timeline labels in 12h format */}
-                            <div className="flex justify-between text-[11px] font-bold text-gray-400 mt-3 px-1">
-                                <span>12 AM</span>
-                                <span>6 AM</span>
-                                <span>12 PM</span>
-                                <span>6 PM</span>
-                                <span>12 AM</span>
-                            </div>
+                        {/* Timeline labels in 12h format */}
+                        <div className="flex justify-between text-[11px] font-bold text-gray-400 mt-3 px-1">
+                            <span>12 AM</span>
+                            <span>6 AM</span>
+                            <span>12 PM</span>
+                            <span>6 PM</span>
+                            <span>12 AM</span>
                         </div>
                     </div>
                 </CardContent>
@@ -364,7 +340,7 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                 <CardHeader className="pb-3">
                     <CardTitle className="text-lg font-bold text-gray-900 flex items-center gap-2">
                         <Zap className="h-5 w-5 text-orange-500" />
-                        Same-Day Listings
+                        Same-Day Bookings
                     </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
@@ -372,7 +348,7 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                         <div>
                             <p className="text-sm font-semibold text-gray-900">Opt in to Same-Day Bookings</p>
                             <p className="text-xs text-text-secondary mt-0.5">
-                                Allow contractors to book you with short notice (after 4 PM for next day, or same day)
+                                Allow companies to book you with a shorter notice.
                             </p>
                         </div>
                         <button
@@ -390,28 +366,47 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                     {sameDayOptIn && (
                         <div className="space-y-2 pt-2 border-t border-gray-100">
                             <div className="flex items-center justify-between">
-                                <Label htmlFor="same_day_notice" className="text-xs font-bold text-gray-800">
-                                    Same Day Notice Requirement
-                                </Label>
+                                <div className="flex items-center gap-1.5">
+                                    <Label htmlFor="same_day_notice" className="text-xs font-bold text-gray-800">
+                                        Notice Requirement
+                                    </Label>
+                                    <InfoTooltip text="Notice Window: You will only appear in searches where Marketplace Search Time + 30m SLA + notice buffer ≤ Requested Shift Start Time." />
+                                </div>
                                 <span className="text-xs font-bold text-orange-600 bg-orange-50 border border-orange-200 rounded px-2 py-0.5">
-                                    {Math.floor(sameDayNoticeHours)} hr {Math.round((sameDayNoticeHours % 1) * 60).toString().padStart(2, "0")} min ({sameDayNoticeHours}h)
+                                    {(() => {
+                                        const totalMins = Math.round(sameDayNoticeHours * 60);
+                                        const hrs = Math.floor(totalMins / 60);
+                                        const mins = totalMins % 60;
+                                        const timeStr = hrs > 0 ? (mins > 0 ? `${hrs} hr ${mins} min` : `${hrs} hr`) : `${mins} min`;
+                                        const decStr = (Math.round((totalMins / 60) * 100) / 100).toString();
+                                        return `${timeStr} (${decStr}h)`;
+                                    })()}
                                 </span>
                             </div>
-                            <div className="flex items-center gap-3">
+                            <div className="space-y-1.5">
                                 <input
                                     id="same_day_notice"
                                     type="range"
-                                    min="0.5"
-                                    max="6"
-                                    step="0.5"
-                                    value={sameDayNoticeHours}
-                                    onChange={e => setSameDayNoticeHours(Number(e.target.value))}
-                                    className="flex-1 h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-orange-500"
+                                    min="10"
+                                    max="360"
+                                    step="10"
+                                    value={Math.round(sameDayNoticeHours * 60)}
+                                    onChange={e => {
+                                        const mins = Number(e.target.value);
+                                        setSameDayNoticeHours(Math.round((mins / 60) * 1000) / 1000);
+                                    }}
+                                    className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-orange-500"
                                 />
+                                <div className="flex justify-between text-[10px] font-semibold text-gray-400 px-0.5">
+                                    <span>10m</span>
+                                    <span>1h</span>
+                                    <span>2h</span>
+                                    <span>3h</span>
+                                    <span>4h</span>
+                                    <span>5h</span>
+                                    <span>6h</span>
+                                </div>
                             </div>
-                            <p className="text-[11px] text-orange-800 bg-orange-50/80 border border-orange-200/60 rounded-lg px-3 py-2 leading-relaxed">
-                                ⚡ <strong>Notice Window:</strong> You will only appear in searches where <em>Marketplace Search Time + 30m SLA + {sameDayNoticeHours}h notice buffer ≤ Requested Shift Start Time</em>.
-                            </p>
                         </div>
                     )}
                 </CardContent>
