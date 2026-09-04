@@ -9,7 +9,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SelectGr
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/use-toast";
 import { updateGeneralProfileAction } from "@/app/app/settings/actions";
-import { LocationPickerMap } from "@/components/ui/location-picker-map";
 import { AddressInput } from "@/components/ui/address-input";
 import { Camera, User, Phone, MapPin, Globe, Plus, X, Save, Loader2, Info } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -141,8 +140,6 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, onDir
     const [zipCode, setZipCode] = useState(initialData.home_zip_code || "");
     const [lat, setLat] = useState<number | undefined>(initialData.lat ?? undefined);
     const [lng, setLng] = useState<number | undefined>(initialData.lng ?? undefined);
-    const [isPinMoved, setIsPinMoved] = useState(false);
-    const [isPinConfirmed, setIsPinConfirmed] = useState(false);
 
     // Languages state
     const savedLanguages: Language[] = initialData.languages || [];
@@ -246,23 +243,8 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, onDir
             if (components.lat && components.lng) {
                 setLat(components.lat);
                 setLng(components.lng);
-                setIsPinMoved(false);
-                setIsPinConfirmed(true);
             }
         }
-    };
-
-    // Handle pin drag on map
-    const handleLocationChange = (newLat: number, newLng: number, address?: string, components?: any) => {
-        setLat(newLat);
-        setLng(newLng);
-        if (components) {
-            if (components.city) setCity(components.city);
-            if (components.state) setState(components.state);
-            if (components.zipCode) setZipCode(components.zipCode);
-        }
-        setIsPinMoved(true);
-        setIsPinConfirmed(false);
     };
 
     const initialEnglish = (initialData.languages || []).find(l => l.name === "English")?.proficiency || "";
@@ -564,32 +546,6 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, onDir
                             />
                         </div>
                     </div>
-
-                    {/* Location Pin Map */}
-                    {lat && lng && (
-                        <div className="pt-2">
-                            <div className="flex items-center justify-between mb-2">
-                                <Label className="text-xs font-semibold text-gray-700">Refine Location on Map</Label>
-                                {isPinMoved && !isPinConfirmed && (
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        onClick={() => setIsPinConfirmed(true)}
-                                        className="h-8 px-3 text-xs font-bold bg-primary text-white hover:bg-primary/90 shadow-sm cursor-pointer transition-all duration-200"
-                                    >
-                                        Confirm Pin Location
-                                    </Button>
-                                )}
-                            </div>
-                            <div className="h-52 rounded-xl overflow-hidden border border-gray-200">
-                                <LocationPickerMap
-                                    lat={lat}
-                                    lng={lng}
-                                    onChange={handleLocationChange}
-                                />
-                            </div>
-                        </div>
-                    )}
                 </CardContent>
             </Card>
 
