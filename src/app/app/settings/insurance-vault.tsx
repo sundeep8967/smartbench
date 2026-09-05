@@ -124,7 +124,7 @@ const defaultPolicyForm = (): PolicyFormState => ({
     per_occurrence_limit: "",
     general_aggregate_limit: "",
     additional_insured_type: "",
-    wc_part1_type: "",
+    wc_part1_type: "statutory_limits",
     wc_part2_limit: "",
     wc_part3_states: "",
     wc_specific_states: [],
@@ -216,7 +216,7 @@ function CGLFields({ form, setForm }: { form: PolicyFormState; setForm: (f: Poli
             </div>
             <div className="space-y-1.5">
                 <Label className="text-xs font-semibold text-gray-700">Additional Insured (AI) Coverage Type <span className="text-red-500">*</span></Label>
-                <Select value={form.additional_insured_type} onValueChange={v => setForm({ ...form, additional_insured_type: v })}>
+                <Select value={form.additional_insured_type || undefined} onValueChange={v => setForm({ ...form, additional_insured_type: v })}>
                     <SelectTrigger className="h-8 text-xs bg-white"><SelectValue placeholder="Select..." /></SelectTrigger>
                     <SelectContent>
                         <SelectItem value="blanket">Blanket Additional Insured (ISO CG 20 10 / CG 20 37 or equivalent — Grants Unrestricted Booking)</SelectItem>
@@ -246,7 +246,7 @@ function WCFields({ form, setForm }: { form: PolicyFormState; setForm: (f: Polic
             <p className="text-xs font-bold text-purple-800 uppercase tracking-wide">Workers&apos; Comp Coverage Details</p>
             <div className="space-y-1.5">
                 <Label className="text-xs font-semibold text-gray-700">Part 1 — Workers&apos; Compensation <span className="text-red-500">*</span></Label>
-                <Select value={form.wc_part1_type} onValueChange={v => setForm({ ...form, wc_part1_type: v })}>
+                <Select value={form.wc_part1_type || undefined} onValueChange={v => setForm({ ...form, wc_part1_type: v })}>
                     <SelectTrigger className="h-8 text-xs bg-white"><SelectValue placeholder="Select..." /></SelectTrigger>
                     <SelectContent>
                         <SelectItem value="statutory_limits">Statutory Limits (Required)</SelectItem>
@@ -263,7 +263,7 @@ function WCFields({ form, setForm }: { form: PolicyFormState; setForm: (f: Polic
             </div>
             <div className="space-y-1.5">
                 <Label className="text-xs font-semibold text-gray-700">Part 3 — Other States Coverage</Label>
-                <Select value={form.wc_part3_states} onValueChange={v => setForm({ ...form, wc_part3_states: v, wc_specific_states: [] })}>
+                <Select value={form.wc_part3_states || undefined} onValueChange={v => setForm({ ...form, wc_part3_states: v, wc_specific_states: [] })}>
                     <SelectTrigger className="h-8 text-xs bg-white"><SelectValue placeholder="Select..." /></SelectTrigger>
                     <SelectContent>
                         <SelectItem value="all_states">All States (Excluding Monopolistic States)</SelectItem>
@@ -283,7 +283,7 @@ function WCFields({ form, setForm }: { form: PolicyFormState; setForm: (f: Polic
             </div>
             <div className="space-y-1.5">
                 <Label className="text-xs font-semibold text-gray-700">Alternate Employer Endorsement (AEE) Coverage Type <span className="text-red-500">*</span></Label>
-                <Select value={form.aee_coverage_type} onValueChange={v => setForm({ ...form, aee_coverage_type: v })}>
+                <Select value={form.aee_coverage_type || undefined} onValueChange={v => setForm({ ...form, aee_coverage_type: v })}>
                     <SelectTrigger className="h-8 text-xs bg-white"><SelectValue placeholder="Select..." /></SelectTrigger>
                     <SelectContent>
                         <SelectItem value="blanket">Blanket Alternate Employer Endorsement (NCCI WC 00 03 01 A or equivalent — Grants Unrestricted Lending)</SelectItem>
@@ -971,11 +971,20 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                                         <div className="space-y-2">
                                             {ALL_TYPES.map(type => {
                                                 const meta = POLICY_META[type];
+                                                const isSelected = forms[type].selected;
                                                 return (
                                                     <div key={type}
-                                                        className={`flex items-center gap-2.5 px-3 py-2 rounded-lg border transition-colors cursor-pointer ${forms[type].selected ? "bg-blue-50 border-blue-200" : "bg-gray-50 border-gray-200 hover:border-gray-300"}`}
-                                                        onClick={() => setForm(type, { ...forms[type], selected: !forms[type].selected })}>
-                                                        <Checkbox checked={forms[type].selected} onCheckedChange={v => setForm(type, { ...forms[type], selected: v === true })} />
+                                                        role="button"
+                                                        tabIndex={0}
+                                                        className={`flex items-center gap-2.5 px-3 py-2 rounded-lg border transition-colors cursor-pointer select-none ${isSelected ? "bg-blue-50 border-blue-200" : "bg-gray-50 border-gray-200 hover:border-gray-300"}`}
+                                                        onClick={() => setForm(type, { ...forms[type], selected: !isSelected })}
+                                                        onKeyDown={(e) => {
+                                                            if (e.key === "Enter" || e.key === " ") {
+                                                                e.preventDefault();
+                                                                setForm(type, { ...forms[type], selected: !isSelected });
+                                                            }
+                                                        }}>
+                                                        <Checkbox checked={isSelected} className="pointer-events-none" tabIndex={-1} />
                                                         <span className={`text-xs font-semibold ${meta.color}`}>{meta.short}</span>
                                                         <span className="text-xs text-gray-600">{meta.label}</span>
                                                     </div>
