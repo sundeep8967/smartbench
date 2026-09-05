@@ -868,54 +868,29 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                     )}
 
                     {missingTypes.length > 0 && (
-                        policies.length === 0 ? (
-                            <div className="flex flex-col items-center justify-center py-12 text-center">
-                                <div
-                                    onDragOver={e => { e.preventDefault(); setIsDragging(true); }}
-                                    onDragLeave={() => setIsDragging(false)}
-                                    onDrop={e => {
-                                        e.preventDefault(); setIsDragging(false);
-                                        const file = e.dataTransfer.files?.[0];
-                                        if (file) { openModal(); setTimeout(() => { if (validateFile(file)) { setUploadFile(file); setFileChosen(true); } }, 100); }
-                                    }}
-                                    onClick={() => openModal()}
-                                    className={`border-2 border-dashed rounded-2xl p-10 cursor-pointer transition-all flex flex-col items-center gap-3 max-w-md w-full mx-auto ${isDragging ? "border-primary bg-primary/10" : "border-gray-300 bg-gray-50/50 hover:bg-blue-50/40 hover:border-primary/50"}`}
-                                >
-                                    <div className="h-14 w-14 rounded-full bg-blue-100 text-primary flex items-center justify-center">
-                                        <Upload size={24} />
-                                    </div>
-                                    <div>
-                                        <p className="text-sm font-semibold text-gray-800">
-                                            <span className="text-primary hover:underline">Click to upload</span> or drag and drop
-                                        </p>
-                                        <p className="text-xs text-gray-500 mt-1">PDF format only — ACORD 25 multi-policy documents accepted</p>
-                                    </div>
-                                    <p className="text-[11px] text-gray-400">All 3 coverages required: CGL · Workers&apos; Comp · Automobile Liability</p>
-                                </div>
-                            </div>
-                        ) : (
-                            <div className={`grid gap-4 grid-cols-1 md:grid-cols-${missingTypes.length}`}>
-                                {missingTypes.map(type => {
-                                    const meta = POLICY_META[type];
-                                    const Icon = meta.icon;
-                                    return (
-                                        <div key={type} className="rounded-2xl border border-dashed border-gray-300 bg-gray-50/40 p-5 text-center flex flex-col items-center gap-3">
-                                            <div className={`h-8 w-8 rounded-full bg-gray-100 flex items-center justify-center ${meta.color}`}>
-                                                <Icon className="h-4 w-4" />
+                        <div className="grid gap-4 grid-cols-1 md:grid-cols-3">
+                            {missingTypes.map(type => {
+                                const meta = POLICY_META[type];
+                                const Icon = meta.icon;
+                                return (
+                                    <div key={type} className="rounded-2xl border border-dashed border-gray-300 bg-gray-50/40 p-5 text-center flex flex-col items-center justify-between gap-3 min-h-[170px]">
+                                        <div className="flex flex-col items-center gap-2">
+                                            <div className={`h-9 w-9 rounded-full bg-gray-100 flex items-center justify-center ${meta.color}`}>
+                                                <Icon className="h-4.5 w-4.5" />
                                             </div>
                                             <div>
                                                 <h4 className="text-xs font-bold text-gray-700">{meta.short} Required</h4>
                                                 <p className="text-[10px] text-gray-500 mt-0.5 max-w-[200px] leading-relaxed">{meta.label}</p>
                                             </div>
-                                            <Button variant="outline" size="sm" onClick={() => openModal(type)}
-                                                className="bg-white hover:bg-gray-50 text-gray-700 border-gray-300 text-xs font-semibold h-7 px-3 rounded-lg shadow-sm cursor-pointer">
-                                                Upload {meta.short}
-                                            </Button>
                                         </div>
-                                    );
-                                })}
-                            </div>
-                        )
+                                        <Button variant="outline" size="sm" onClick={() => openModal(type)}
+                                            className="bg-white hover:bg-gray-50 text-gray-700 border-gray-300 text-xs font-semibold h-7 px-3 rounded-lg shadow-sm cursor-pointer">
+                                            Upload {meta.short}
+                                        </Button>
+                                    </div>
+                                );
+                            })}
+                        </div>
                     )}
                 </CardContent>
             </Card>
