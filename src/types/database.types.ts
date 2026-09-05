@@ -16,6 +16,7 @@ export type Database = {
     Tables: {
       bookings: {
         Row: {
+          acord_fallback_penalty_hours_snapshot: number | null
           booking_type: string | null
           borrower_company_id: string
           cancelled_at: string | null
@@ -36,12 +37,14 @@ export type Database = {
           stripe_payment_intent_id: string | null
           termination_notice_days: number | null
           total_amount: number
+          trial_policy_snapshot: string
           updated_at: string | null
           work_order_id: string | null
           worker_id: string
           worker_payout_amount: number
         }
         Insert: {
+          acord_fallback_penalty_hours_snapshot?: number | null
           booking_type?: string | null
           borrower_company_id: string
           cancelled_at?: string | null
@@ -62,12 +65,14 @@ export type Database = {
           stripe_payment_intent_id?: string | null
           termination_notice_days?: number | null
           total_amount?: number
+          trial_policy_snapshot?: string
           updated_at?: string | null
           work_order_id?: string | null
           worker_id: string
           worker_payout_amount?: number
         }
         Update: {
+          acord_fallback_penalty_hours_snapshot?: number | null
           booking_type?: string | null
           borrower_company_id?: string
           cancelled_at?: string | null
@@ -88,6 +93,7 @@ export type Database = {
           stripe_payment_intent_id?: string | null
           termination_notice_days?: number | null
           total_amount?: number
+          trial_policy_snapshot?: string
           updated_at?: string | null
           work_order_id?: string | null
           worker_id?: string
@@ -219,6 +225,7 @@ export type Database = {
       }
       companies: {
         Row: {
+          acord_fallback_penalty_hours: number
           address: string | null
           banned_at: string | null
           banned_reason: string | null
@@ -267,6 +274,7 @@ export type Database = {
           zip_code: string | null
         }
         Insert: {
+          acord_fallback_penalty_hours?: number
           address?: string | null
           banned_at?: string | null
           banned_reason?: string | null
@@ -315,6 +323,7 @@ export type Database = {
           zip_code?: string | null
         }
         Update: {
+          acord_fallback_penalty_hours?: number
           address?: string | null
           banned_at?: string | null
           banned_reason?: string | null
@@ -883,6 +892,104 @@ export type Database = {
           },
         ]
       }
+      overtime_requests: {
+        Row: {
+          approved_at: string | null
+          booking_id: string
+          borrower_company_id: string
+          created_at: string
+          hourly_rate: number
+          id: string
+          notes: string | null
+          overtime_rate: number
+          payment_method_type: string
+          payment_status: string
+          requested_by: string
+          requested_hours: number
+          service_fee_amount_cents: number
+          shift_date: string
+          status: string
+          stripe_payment_intent_id: string | null
+          total_amount_cents: number
+          updated_at: string
+          worker_id: string
+          worker_payout_amount_cents: number
+        }
+        Insert: {
+          approved_at?: string | null
+          booking_id: string
+          borrower_company_id: string
+          created_at?: string
+          hourly_rate: number
+          id?: string
+          notes?: string | null
+          overtime_rate: number
+          payment_method_type?: string
+          payment_status?: string
+          requested_by: string
+          requested_hours: number
+          service_fee_amount_cents: number
+          shift_date?: string
+          status?: string
+          stripe_payment_intent_id?: string | null
+          total_amount_cents: number
+          updated_at?: string
+          worker_id: string
+          worker_payout_amount_cents: number
+        }
+        Update: {
+          approved_at?: string | null
+          booking_id?: string
+          borrower_company_id?: string
+          created_at?: string
+          hourly_rate?: number
+          id?: string
+          notes?: string | null
+          overtime_rate?: number
+          payment_method_type?: string
+          payment_status?: string
+          requested_by?: string
+          requested_hours?: number
+          service_fee_amount_cents?: number
+          shift_date?: string
+          status?: string
+          stripe_payment_intent_id?: string | null
+          total_amount_cents?: number
+          updated_at?: string
+          worker_id?: string
+          worker_payout_amount_cents?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "overtime_requests_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "overtime_requests_borrower_company_id_fkey"
+            columns: ["borrower_company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "overtime_requests_requested_by_fkey"
+            columns: ["requested_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "overtime_requests_worker_id_fkey"
+            columns: ["worker_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       projects: {
         Row: {
           address: string
@@ -1221,7 +1328,9 @@ export type Database = {
           gps_clock_out: Json | null
           id: string
           is_draft: boolean
+          is_overtime: boolean
           notes: string | null
+          overtime_request_id: string | null
           payout_amount: number | null
           payout_released: boolean
           project_id: string | null
@@ -1252,7 +1361,9 @@ export type Database = {
           gps_clock_out?: Json | null
           id?: string
           is_draft?: boolean
+          is_overtime?: boolean
           notes?: string | null
+          overtime_request_id?: string | null
           payout_amount?: number | null
           payout_released?: boolean
           project_id?: string | null
@@ -1283,7 +1394,9 @@ export type Database = {
           gps_clock_out?: Json | null
           id?: string
           is_draft?: boolean
+          is_overtime?: boolean
           notes?: string | null
+          overtime_request_id?: string | null
           payout_amount?: number | null
           payout_released?: boolean
           project_id?: string | null
@@ -1321,6 +1434,13 @@ export type Database = {
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "time_entries_overtime_request_id_fkey"
+            columns: ["overtime_request_id"]
+            isOneToOne: false
+            referencedRelation: "overtime_requests"
             referencedColumns: ["id"]
           },
         ]

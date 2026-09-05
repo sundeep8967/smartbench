@@ -6,8 +6,14 @@ import { stripe } from "@/lib/stripe";
  * POST /api/bookings/cancel
  *
  * Cancellation flow with refund logic (Epic 6.4):
- * - fault = "borrower": 24hr+ notice → full refund; <24hr notice → retain service fee
  * - fault = "lender": 100% full refund (including service fee)
+ * - fault = "borrower":
+ *     - Trial period waiver (CEO policy): if cancellation is within the lender's configured
+ *       trial window (trial_policy_snapshot) AND this is the first booking between this
+ *       borrower company and this worker → full refund, platform fee waived by SmartBench.
+ *       Stripe retains its processing fee (Stripe does not refund that on refunds).
+ *     - 24hr+ notice (no trial) → full refund
+ *     - <24hr notice (no trial) → retain service fee as penalty
  *
  * Body: { booking_id, fault: "borrower" | "lender", reason?: string }
  */
@@ -156,13 +162,71 @@ export async function POST(req: NextRequest) {
                 refundAmountCents = totalAmountCents;
                 refundReason = "Lender cancellation — full refund issued";
             } else {
-                // Borrower cancels:
-                // - 24+ hours notice → full refund
-                // - <24 hours → retain service fee as penalty
-                if (hoursUntilStart >= 24) {
+                // ── Trial Period Fee Waiver (CEO policy) ──────────────────────────────
+                // If the borrower is sending the worker back within the lender's configured
+                // trial window AND this is the first booking between this borrower company
+                // and this worker, SmartBench waives the platform fee entirely.
+                // The borrower receives a full refund; Stripe retains its processing fee
+                // automatically (Stripe does not refund the payment processing fee on refunds).
+                const trialPolicySnapshot: string = booking.trial_policy_snapshot || 'None';
+
+                // Map policy value → trial duration in minutes
+                const trialMinutesMap: Record<string, number> = {
+                    'None':       0,
+                    '30_Minutes': 30,
+                    '1_Hour':     60,
+                    '1.5_Hours':  90,
+                    '2_Hours':    120,
+                    '3_Hours':    180,
+                    '4_Hours':    240,
+                };
+                const trialDurationMinutes = trialMinutesMap[trialPolicySnapshot] ?? 0;
+
+                let isWithinTrialWindow = false;
+                if (trialDurationMinutes > 0) {
+                    // Look up the worker's clock-in time for this booking (first time_entry)
+                    const adminSupabaseForTrial = await createAdminClient();
+                    const { data: firstClockIn } = await (adminSupabaseForTrial
+                        .from('time_entries') as any)
+                        .select('clock_in')
+                        .eq('booking_id', booking_id)
+                        .not('clock_in', 'is', null)
+                        .order('clock_in', { ascending: true })
+                        .limit(1)
+                        .maybeSingle();
+
+                    if (firstClockIn?.clock_in) {
+                        const clockInTime = new Date(firstClockIn.clock_in);
+                        const minutesSinceClockIn = (now.getTime() - clockInTime.getTime()) / (1000 * 60);
+                        isWithinTrialWindow = minutesSinceClockIn <= trialDurationMinutes;
+                    }
+                }
+
+                // Check if this is the first booking between this borrower company and this worker
+                let isFirstBooking = false;
+                if (isWithinTrialWindow) {
+                    const adminSupabaseForHistory = await createAdminClient();
+                    const { data: priorBookings } = await (adminSupabaseForHistory
+                        .from('bookings') as any)
+                        .select('id')
+                        .eq('worker_id', booking.worker_id)
+                        .eq('borrower_company_id', booking.borrower_company_id)
+                        .in('status', ['Confirmed', 'Active', 'Completed'])
+                        .neq('id', booking_id)
+                        .limit(1);
+                    isFirstBooking = !priorBookings || priorBookings.length === 0;
+                }
+
+                if (isWithinTrialWindow && isFirstBooking) {
+                    // ✅ Trial waiver applies — full refund, platform fee waived by SmartBench
+                    refundAmountCents = totalAmountCents;
+                    refundReason = `Trial period cancellation (within ${trialDurationMinutes}-minute window, first booking with this worker) — platform fee waived. Full refund issued. Stripe processing fee retained by Stripe.`;
+                } else if (hoursUntilStart >= 24) {
+                    // Standard: 24+ hours notice → full refund
                     refundAmountCents = totalAmountCents;
                     refundReason = "Borrower cancellation with 24h+ notice — full refund issued";
                 } else {
+                    // Standard: <24 hours → retain service fee as penalty
                     refundAmountCents = totalAmountCents - serviceFeeAmountCents;
                     refundReason = `Borrower cancellation <24h before start — service fee retained ($${(serviceFeeAmountCents / 100).toFixed(2)})`;
                 }

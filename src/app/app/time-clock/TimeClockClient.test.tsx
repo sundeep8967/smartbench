@@ -105,7 +105,7 @@ describe('TimeClockClient', () => {
             />
         );
         expect(screen.getByText('Clocked In')).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /start break/i })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /(start|take) break/i })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: /clock out/i })).toBeInTheDocument();
     });
 
@@ -120,5 +120,123 @@ describe('TimeClockClient', () => {
             />
         );
         expect(screen.getAllByText('Downtown Highrise')[0]).toBeInTheDocument();
+    });
+
+    it('should render Overtime Request Banner when there is a pending OT request', () => {
+        const mockPendingOt = {
+            id: 'ot_1',
+            booking_id: 'booking-1',
+            worker_id: 'worker-1',
+            requested_hours: 2,
+            overtime_rate: 60,
+            worker_payout_amount_cents: 12000,
+            status: 'Pending_Worker_Approval',
+            shift_date: new Date().toISOString().split('T')[0],
+            requester: { full_name: 'John Supervisor' },
+        };
+
+        render(
+            <TimeClockClient
+                initialActiveShift={null}
+                recentShifts={[]}
+                activeBooking={mockBooking}
+                todayTimeEntry={null}
+                breakPolicy={null}
+                todayOvertimeRequests={[mockPendingOt as any]}
+            />
+        );
+
+        expect(screen.getByText('Overtime Request')).toBeInTheDocument();
+        expect(screen.getByText(/John Supervisor requested/i)).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /accept overtime/i })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /decline/i })).toBeInTheDocument();
+    });
+
+    it('should show Regular Shift Completed when 8h shift finished and no approved overtime', () => {
+        const completedShift = {
+            id: 'entry-1',
+            clock_in: new Date(Date.now() - 9 * 3600000).toISOString(),
+            clock_out: new Date().toISOString(),
+            status: 'Pending_Verification',
+        };
+
+        render(
+            <TimeClockClient
+                initialActiveShift={null}
+                recentShifts={[]}
+                activeBooking={mockBooking}
+                todayTimeEntry={completedShift as any}
+                breakPolicy={null}
+                todayOvertimeRequests={[]}
+                totalHoursWorkedToday={8}
+                scheduledShiftHours={8}
+            />
+        );
+
+        expect(screen.getByText(/Regular Shift Completed/i)).toBeInTheDocument();
+        expect(screen.getByText(/Clock-in will unlock automatically when overtime is requested and approved/i)).toBeInTheDocument();
+    });
+
+    it('should allow resuming regular shift if worker clocked out with less than 8 hours', () => {
+        const partialShift = {
+            id: 'entry-partial-1',
+            clock_in: new Date(Date.now() - 4 * 3600000).toISOString(),
+            clock_out: new Date().toISOString(),
+            status: 'Pending_Verification',
+        };
+
+        render(
+            <TimeClockClient
+                initialActiveShift={null}
+                recentShifts={[]}
+                activeBooking={mockBooking}
+                todayTimeEntry={partialShift as any}
+                breakPolicy={null}
+                todayOvertimeRequests={[]}
+                totalHoursWorkedToday={4} // Only 4h of 8h worked
+                scheduledShiftHours={8}
+            />
+        );
+
+        expect(screen.getByText('Resume Your Shift')).toBeInTheDocument();
+        expect(screen.getByText(/4.0h worked today/i)).toBeInTheDocument();
+        expect(screen.getByText(/4.0h remaining in regular shift/i)).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /take photo & clock in/i })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /take photo & clock in/i })).not.toBeDisabled();
+    });
+
+    it('should enable Overtime Clock In when an overtime request has been approved', () => {
+        const completedShift = {
+            id: 'entry-1',
+            clock_in: new Date(Date.now() - 9 * 3600000).toISOString(),
+            clock_out: new Date().toISOString(),
+            status: 'Pending_Verification',
+        };
+
+        const approvedOt = {
+            id: 'ot_approved_1',
+            booking_id: 'booking-1',
+            worker_id: 'worker-1',
+            requested_hours: 2,
+            status: 'Approved',
+            shift_date: new Date().toISOString().split('T')[0],
+        };
+
+        render(
+            <TimeClockClient
+                initialActiveShift={null}
+                recentShifts={[]}
+                activeBooking={mockBooking}
+                todayTimeEntry={completedShift as any}
+                breakPolicy={null}
+                todayOvertimeRequests={[approvedOt as any]}
+                totalHoursWorkedToday={8}
+                scheduledShiftHours={8}
+            />
+        );
+
+        expect(screen.getByText(/Overtime Shift Authorized/i)).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /take photo & clock in \(overtime\)/i })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /take photo & clock in \(overtime\)/i })).not.toBeDisabled();
     });
 });

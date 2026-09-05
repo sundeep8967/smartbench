@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
     Calendar, Search, MapPin, LayoutGrid,
-    List, X, AlertTriangle, Loader2, Star, ChevronDown, CloudRain
+    List, X, AlertTriangle, Loader2, Star, ChevronDown, CloudRain, Clock
 } from "lucide-react";
 import useSWR from "swr";
 import { fetcher } from "@/lib/swr-fetcher";
@@ -14,6 +14,7 @@ import { useToast } from "@/components/ui/use-toast";
 import { LeaveReviewDialog } from "@/components/bookings/leave-review-dialog";
 import { EndBookingModal } from "@/components/dashboard/bookings/end-booking-modal";
 import { CoiVerificationModal } from "@/components/bookings/coi-verification-modal";
+import { RequestOvertimeModal } from "@/components/bookings/request-overtime-modal";
 import { Check } from "lucide-react";
 import Papa from "papaparse";
 import { TablePagination } from "@/components/ui/table-pagination";
@@ -38,9 +39,21 @@ function CancelDialog({
     const totalCents = Number(booking.total_amount) || 0;
     const serviceFeeCents = Number(booking.service_fee_amount) || 0;
 
+    // Trial Period Fee Waiver (CEO Policy)
+    const trialPolicy = booking.trial_policy_snapshot || "None";
+    const trialMinutesMap: Record<string, number> = {
+        "None": 0, "30_Minutes": 30, "1_Hour": 60, "1.5_Hours": 90, "2_Hours": 120, "3_Hours": 180, "4_Hours": 240
+    };
+    const trialDurationMinutes = trialMinutesMap[trialPolicy] ?? 0;
+    const hasTrial = trialDurationMinutes > 0;
+
+    const isTrialCandidate = hasTrial && (booking.status === "Active" || booking.status === "Confirmed");
+
     const expectedRefundCents = fault === "lender"
         ? totalCents
-        : hoursUntilStart >= 24 ? totalCents : totalCents - serviceFeeCents;
+        : isTrialCandidate
+            ? totalCents
+            : hoursUntilStart >= 24 ? totalCents : totalCents - serviceFeeCents;
 
     return (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
@@ -86,12 +99,17 @@ function CancelDialog({
                             <span>Total Paid</span>
                             <span className="font-medium">${(totalCents / 100).toFixed(2)}</span>
                         </div>
-                        {fault === "borrower" && hoursUntilStart < 24 && (
+                        {fault === "borrower" && isTrialCandidate ? (
+                            <div className="flex justify-between text-blue-700 bg-blue-50 border border-blue-200 rounded px-2 py-1 text-xs mt-1">
+                                <span>Platform Fee Waived (Trial Period):</span>
+                                <span className="font-bold">-${(serviceFeeCents / 100).toFixed(2)} (Waived 100%)</span>
+                            </div>
+                        ) : fault === "borrower" && hoursUntilStart < 24 ? (
                             <div className="flex justify-between text-text-tertiary">
                                 <span>Service Fee Retained (late cancel)</span>
                                 <span className="font-medium text-red-600">-${(serviceFeeCents / 100).toFixed(2)}</span>
                             </div>
-                        )}
+                        ) : null}
                         <div className="flex justify-between font-bold text-gray-900 border-t pt-2 mt-2">
                             <span>You Will Receive</span>
                             <span className="text-green-700">${(expectedRefundCents / 100).toFixed(2)}</span>
@@ -99,7 +117,12 @@ function CancelDialog({
                         {fault === "lender" && (
                             <p className="text-xs text-green-600 font-medium">✅ Full refund — lender at fault</p>
                         )}
-                        {fault === "borrower" && hoursUntilStart < 24 && (
+                        {fault === "borrower" && isTrialCandidate && (
+                            <p className="text-xs text-blue-600 font-medium">
+                                🛡️ Trial Period Waiver Applied: SmartBench waives the 30% platform fee. You get all your money back, less the Stripe processing fee.
+                            </p>
+                        )}
+                        {fault === "borrower" && !isTrialCandidate && hoursUntilStart < 24 && (
                             <p className="text-xs text-orange-600 font-medium">⚠️ {Math.round(hoursUntilStart)}h until start — service fee retained</p>
                         )}
                     </div>
@@ -151,6 +174,7 @@ export default function BookingsPage() {
     const [approveTarget, setApproveTarget] = useState<any | null>(null);
     const [coiTarget, setCoiTarget] = useState<any | null>(null);
     const [rejectTarget, setRejectTarget] = useState<any | null>(null);
+    const [overtimeTarget, setOvertimeTarget] = useState<any | null>(null);
     const [actionLoading, setActionLoading] = useState(false);
     const { toast } = useToast();
 
@@ -370,6 +394,16 @@ export default function BookingsPage() {
                         mutate();
                     }}
                     onClose={() => setCoiTarget(null)}
+                />
+            )}
+
+            {/* Request Overtime Modal */}
+            {overtimeTarget && (
+                <RequestOvertimeModal
+                    open={!!overtimeTarget}
+                    onOpenChange={(open) => !open && setOvertimeTarget(null)}
+                    booking={overtimeTarget}
+                    onSuccess={() => { mutate(); setOvertimeTarget(null); }}
                 />
             )}
 
@@ -688,13 +722,33 @@ export default function BookingsPage() {
                                         <span className="text-[10px] text-text-tertiary font-medium bg-gray-100 px-2 py-1 rounded">Awaiting Approval</span>
                                     )}
 
-                                    {!isWorkerOnly && !booking.is_lender && !['cancelled', 'completed', 'active'].includes(booking.status?.toLowerCase()) && (
+                                    {!isWorkerOnly && !booking.is_lender && ['confirmed', 'active'].includes(booking.status?.toLowerCase()) && (
                                         <button
-                                            onClick={() => setCancelTarget(booking)}
-                                            className="text-xs text-red-500 hover:text-red-700 font-medium flex items-center gap-1"
+                                            onClick={() => setOvertimeTarget(booking)}
+                                            className="text-xs text-primary hover:text-primary/80 font-semibold flex items-center gap-1 bg-primary/5 hover:bg-primary/10 px-2.5 py-1 rounded border border-primary/20 transition-colors"
+                                            title="Request Overtime"
                                         >
-                                            <X size={12} /> Cancel
+                                            <Clock size={12} /> Overtime
                                         </button>
+                                    )}
+
+                                    {!isWorkerOnly && !booking.is_lender && !['cancelled', 'completed'].includes(booking.status?.toLowerCase()) && (
+                                        booking.status?.toLowerCase() === 'active' ? (
+                                            <button
+                                                onClick={() => setCancelTarget(booking)}
+                                                className="text-xs text-blue-600 hover:text-blue-800 font-semibold flex items-center gap-1 bg-blue-50 px-2 py-1 rounded border border-blue-200"
+                                                title="Send worker back during trial period"
+                                            >
+                                                🛡️ Send Back (Trial)
+                                            </button>
+                                        ) : (
+                                            <button
+                                                onClick={() => setCancelTarget(booking)}
+                                                className="text-xs text-red-500 hover:text-red-700 font-medium flex items-center gap-1"
+                                            >
+                                                <X size={12} /> Cancel
+                                            </button>
+                                        )
                                     )}
                                 </div>
                             </div>
@@ -797,14 +851,34 @@ export default function BookingsPage() {
                                                     </div>
                                                 )}
 
-                                                {!booking.is_lender && !['cancelled', 'completed', 'active'].includes(booking.status?.toLowerCase()) && (
+                                                {!booking.is_lender && ['confirmed', 'active'].includes(booking.status?.toLowerCase()) && (
                                                     <button
-                                                        onClick={() => setCancelTarget(booking)}
-                                                        className="text-text-tertiary hover:text-red-500 transition-colors p-1 rounded"
-                                                        title="Cancel booking"
+                                                        onClick={() => setOvertimeTarget(booking)}
+                                                        className="text-primary hover:text-primary/80 transition-colors p-1 rounded hover:bg-primary/5"
+                                                        title="Request Overtime"
                                                     >
-                                                        <X size={16} />
+                                                        <Clock size={16} />
                                                     </button>
+                                                )}
+
+                                                {!booking.is_lender && !['cancelled', 'completed'].includes(booking.status?.toLowerCase()) && (
+                                                    booking.status?.toLowerCase() === 'active' ? (
+                                                        <button
+                                                            onClick={() => setCancelTarget(booking)}
+                                                            className="text-blue-600 hover:text-blue-800 transition-colors p-1 rounded bg-blue-50 ml-1"
+                                                            title="Send Worker Back (Trial Period)"
+                                                        >
+                                                            🛡️
+                                                        </button>
+                                                    ) : (
+                                                        <button
+                                                            onClick={() => setCancelTarget(booking)}
+                                                            className="text-text-tertiary hover:text-red-500 transition-colors p-1 rounded"
+                                                            title="Cancel booking"
+                                                        >
+                                                            <X size={16} />
+                                                        </button>
+                                                    )
                                                 )}
                                                 {booking.status?.toLowerCase() === "completed" && (
                                                     <button

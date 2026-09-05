@@ -18,6 +18,13 @@ export async function POST(request: NextRequest) {
         const role = typeof rawRole === 'string' ? rawRole.toLowerCase() : 'worker';
         const normalizedRoleToAssign = role === 'field worker' || role === 'employee' ? 'worker' : role;
 
+        if (normalizedRoleToAssign === 'member') {
+            return NextResponse.json(
+                { error: "The 'member' role is currently disabled for new invitations." },
+                { status: 400 }
+            );
+        }
+
         if (emails.length === 0) {
             return NextResponse.json({ error: 'No emails provided' }, { status: 400 });
         }

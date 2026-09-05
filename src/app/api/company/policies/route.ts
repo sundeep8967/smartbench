@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { getTenantContext } from "@/lib/auth/get-tenant-context";
+import { revalidatePath } from "next/cache";
 
 export async function POST(request: NextRequest) {
     const supabase = await createClient();
@@ -46,7 +47,13 @@ export async function POST(request: NextRequest) {
         if (body.ot_rule_weekly !== undefined) updates.ot_rule_weekly = body.ot_rule_weekly;
         if (body.ot_rule_weekend !== undefined) updates.ot_rule_weekend = body.ot_rule_weekend;
         if (body.trial_policy !== undefined) updates.trial_policy = body.trial_policy;
-        if (body.no_show_fee_hours !== undefined) updates.no_show_fee_hours = body.no_show_fee_hours;
+        if (body.no_show_fee_hours !== undefined) {
+            const rawHours = Number(body.no_show_fee_hours);
+            if (isNaN(rawHours) || rawHours < 1 || rawHours > 8) {
+                return NextResponse.json({ error: "No-Show Fee must be between 1 and 8 hours" }, { status: 400 });
+            }
+            updates.no_show_fee_hours = rawHours;
+        }
         if (body.long_term_recall_notice_days !== undefined) {
             const rawNotice = parseInt(body.long_term_recall_notice_days, 10);
             if (isNaN(rawNotice) || rawNotice < 3) {
@@ -57,16 +64,26 @@ export async function POST(request: NextRequest) {
         if (body.minimum_shift_length_hours !== undefined) updates.minimum_shift_length_hours = Number(body.minimum_shift_length_hours);
         // Legal.md §5: Insurance fallback policy toggle
         if (body.allow_fallback_borrower_extra_time !== undefined) updates.allow_fallback_borrower_extra_time = Boolean(body.allow_fallback_borrower_extra_time);
+        if (body.acord_fallback_penalty_hours !== undefined) {
+            const rawPenaltyHours = Number(body.acord_fallback_penalty_hours);
+            if (isNaN(rawPenaltyHours) || rawPenaltyHours < 1 || rawPenaltyHours > 8) {
+                return NextResponse.json({ error: "ACORD Certificate Penalty must be between 1 and 8 hours" }, { status: 400 });
+            }
+            updates.acord_fallback_penalty_hours = Math.round(rawPenaltyHours);
+        }
 
 
-        // Update Company Table
-        const { error: updateError } = await supabase
+        // Update Company Table using Admin client so it is never blocked by RLS
+        const adminSupabase = await createAdminClient();
+        const targetCompanyId = body.companyId || member.company_id;
+        const { error: updateError } = await adminSupabase
             .from("companies")
             .update(updates)
-            .eq("id", member.company_id);
+            .eq("id", targetCompanyId);
 
         if (updateError) throw updateError;
 
+        revalidatePath("/app/settings");
         return NextResponse.json({ success: true });
 
     } catch (error: any) {

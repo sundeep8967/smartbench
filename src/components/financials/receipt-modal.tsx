@@ -194,8 +194,22 @@ export function ReceiptModal({ bookingId, isOpen, onClose }: ReceiptModalProps) 
                                                 </td>
                                                 <td className="p-3 text-center font-medium">{data.schedule.estimatedHours} hrs</td>
                                                 <td className="p-3 text-right font-medium">${data.financials.hourlyRate}/hr</td>
-                                                <td className="p-3 text-right font-bold text-gray-900">${data.financials.totalPaidAmount}</td>
+                                                <td className="p-3 text-right font-bold text-gray-900">${data.financials.regularLaborAmount || data.financials.totalPaidAmount}</td>
                                             </tr>
+                                            {/* Overtime Extra Line Items */}
+                                            {data.overtimeLineItems && data.overtimeLineItems.length > 0 && data.overtimeLineItems.map((ot: any) => (
+                                                <tr key={ot.id} className="bg-amber-50/50">
+                                                    <td className="p-3">
+                                                        <p className="font-bold text-amber-950 flex items-center gap-1.5">
+                                                            <span>⚡ Authorized Overtime Labor</span>
+                                                        </p>
+                                                        <p className="text-[11px] text-amber-800">Shift Date: {ot.shiftDate} · {data.dispatchedWorker.name}</p>
+                                                    </td>
+                                                    <td className="p-3 text-center font-medium text-amber-900">{ot.hours} hrs</td>
+                                                    <td className="p-3 text-right font-medium text-amber-900">${ot.rate}/hr</td>
+                                                    <td className="p-3 text-right font-bold text-amber-950">${ot.totalAmount}</td>
+                                                </tr>
+                                            ))}
                                             <tr className="bg-gray-50/50">
                                                 <td className="p-3">
                                                     <p className="font-semibold text-gray-800">SmartBench B2B Marketplace Platform Fee</p>
@@ -215,8 +229,22 @@ export function ReceiptModal({ bookingId, isOpen, onClose }: ReceiptModalProps) 
                                                 </td>
                                                 <td className="p-3 text-center font-medium">{data.schedule.estimatedHours} hrs</td>
                                                 <td className="p-3 text-right font-medium">${data.financials.lenderGrossRate}/hr</td>
-                                                <td className="p-3 text-right font-bold text-gray-900">${data.financials.lenderGrossAmount}</td>
+                                                <td className="p-3 text-right font-bold text-gray-900">${data.financials.regularLaborAmount || data.financials.lenderGrossAmount}</td>
                                             </tr>
+                                            {/* Overtime Extra Line Items */}
+                                            {data.overtimeLineItems && data.overtimeLineItems.length > 0 && data.overtimeLineItems.map((ot: any) => (
+                                                <tr key={ot.id} className="bg-amber-50/50">
+                                                    <td className="p-3">
+                                                        <p className="font-bold text-amber-950 flex items-center gap-1.5">
+                                                            <span>⚡ Authorized Overtime Labor (Lender Payout)</span>
+                                                        </p>
+                                                        <p className="text-[11px] text-amber-800">Shift Date: {ot.shiftDate} · {data.dispatchedWorker.name}</p>
+                                                    </td>
+                                                    <td className="p-3 text-center font-medium text-amber-900">{ot.hours} hrs</td>
+                                                    <td className="p-3 text-right font-medium text-amber-900">${ot.rate}/hr</td>
+                                                    <td className="p-3 text-right font-bold text-emerald-700">${ot.lenderPayout}</td>
+                                                </tr>
+                                            ))}
                                             <tr className="bg-gray-50/50">
                                                 <td className="p-3">
                                                     <p className="font-semibold text-gray-800">Direct Payout Settlement</p>
@@ -234,7 +262,19 @@ export function ReceiptModal({ bookingId, isOpen, onClose }: ReceiptModalProps) 
 
                         {/* Financial Totals */}
                         <div className="flex justify-end">
-                            <div className="w-full sm:w-64 space-y-1.5 text-xs">
+                            <div className="w-full sm:w-72 space-y-1.5 text-xs">
+                                {data.overtimeLineItems && data.overtimeLineItems.length > 0 && (
+                                    <>
+                                        <div className="flex justify-between text-text-secondary">
+                                            <span>Regular Shift Labor:</span>
+                                            <span>${data.financials.regularLaborAmount} USD</span>
+                                        </div>
+                                        <div className="flex justify-between text-amber-800 font-medium">
+                                            <span>Authorized Overtime:</span>
+                                            <span>+${data.financials.overtimeLaborAmount} USD</span>
+                                        </div>
+                                    </>
+                                )}
                                 <div className="flex justify-between text-text-secondary">
                                     <span>Subtotal:</span>
                                     <span>${isBorrower ? data.financials.subtotalAmount : data.financials.lenderGrossAmount} USD</span>

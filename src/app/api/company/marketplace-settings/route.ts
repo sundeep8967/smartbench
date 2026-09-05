@@ -57,12 +57,16 @@ export async function POST(request: NextRequest) {
             long_term_opt_in,
             business_hours_start,
             business_hours_end,
-            quiet_hours_start,
-            quiet_hours_end,
-            timezone: timezone || "America/Chicago",
+            // Quiet Hours are strictly all hours outside Business Hours
+            quiet_hours_start: business_hours_end ?? quiet_hours_start,
+            quiet_hours_end: business_hours_start ?? quiet_hours_end,
             company_rep_delegation_id: effectiveDelegationId,
             updated_at: new Date().toISOString(),
         };
+
+        if (timezone) {
+            updatePayload.timezone = timezone;
+        }
 
         if (min_billable_hours !== undefined) {
             updatePayload.min_billable_hours = Number(min_billable_hours) || 4;

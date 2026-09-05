@@ -307,9 +307,6 @@ export function BreakLunchPolicyForm({ companyId, initialData }: BreakLunchPolic
                                 <Coffee className="h-5 w-5 text-primary" />
                                 Breaks &amp; Lunch Policy
                             </CardTitle>
-                            <CardDescription className="mt-1 text-xs">
-                                Configure rest periods, mandatory meal times, time-tracking administration, and worker disclosures.
-                            </CardDescription>
                         </div>
                         <div className="flex items-center gap-2">
                             <Button
@@ -334,38 +331,14 @@ export function BreakLunchPolicyForm({ companyId, initialData }: BreakLunchPolic
                     </div>
                 </CardHeader>
                 <CardContent className="p-6">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        {/* Policy Name */}
-                        <div className="space-y-1.5">
-                            <Label className="text-xs font-semibold text-gray-700">Policy Name</Label>
-                            <Input
-                                value={policyName}
-                                onChange={e => setPolicyName(e.target.value)}
-                                placeholder="e.g. Standard Company Policy"
-                                className="h-9 text-sm bg-white"
-                            />
-                            <p className="text-[11px] text-text-secondary">Internal name for this set of break rules.</p>
-                        </div>
-
-                        {/* Break Administration / Time Tracking Method */}
-                        <div className="space-y-1.5">
-                            <Label className="text-xs font-semibold text-gray-700">Time-Tracking Administration</Label>
-                            <Select value={timeTrackingMethod} onValueChange={setTimeTrackingMethod}>
-                                <SelectTrigger className="bg-white h-9 text-sm"><SelectValue /></SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="MANUAL_CLOCK_OUT">
-                                        Workers clock in/out on mobile app for meals
-                                    </SelectItem>
-                                    <SelectItem value="AUTO_DEDUCT">
-                                        Automated 30-min payroll deduction on shifts &gt; 5h
-                                    </SelectItem>
-                                    <SelectItem value="SELF_REPORT">
-                                        Self-reported / Approved on timesheet
-                                    </SelectItem>
-                                </SelectContent>
-                            </Select>
-                            <p className="text-[11px] text-text-secondary">Defines how unpaid meal breaks are tracked for billing and payroll.</p>
-                        </div>
+                    <div className="max-w-md space-y-1.5">
+                        <Label className="text-xs font-semibold text-gray-700">Policy Name</Label>
+                        <Input
+                            value={policyName}
+                            onChange={e => setPolicyName(e.target.value)}
+                            placeholder="e.g. Standard Company Policy"
+                            className="h-9 text-sm bg-white"
+                        />
                     </div>
                 </CardContent>
             </Card>
@@ -381,7 +354,6 @@ export function BreakLunchPolicyForm({ companyId, initialData }: BreakLunchPolic
                                     <Sliders size={16} className="text-primary" />
                                     Scheduled Break Rules
                                 </CardTitle>
-                                <p className="text-xs text-text-secondary mt-0.5">Defined rest breaks and meal periods for this shift.</p>
                             </div>
                             <Button
                                 type="button"
@@ -508,12 +480,19 @@ export function BreakLunchPolicyForm({ companyId, initialData }: BreakLunchPolic
                                         value={simulatedShiftHours.toString()}
                                         onValueChange={v => setSimulatedShiftHours(parseFloat(v))}
                                     >
-                                        <SelectTrigger className="h-7 text-xs bg-white w-24"><SelectValue /></SelectTrigger>
+                                        <SelectTrigger className="h-7 text-xs bg-white w-28"><SelectValue /></SelectTrigger>
                                         <SelectContent>
+                                            <SelectItem value="2">2.0 Hours</SelectItem>
+                                            <SelectItem value="3">3.0 Hours</SelectItem>
+                                            <SelectItem value="4">4.0 Hours</SelectItem>
+                                            <SelectItem value="5">5.0 Hours</SelectItem>
                                             <SelectItem value="6">6.0 Hours</SelectItem>
+                                            <SelectItem value="7">7.0 Hours</SelectItem>
                                             <SelectItem value="8">8.0 Hours</SelectItem>
-                                            <SelectItem value="8.5">8.5 Hours</SelectItem>
+                                            <SelectItem value="9">9.0 Hours</SelectItem>
                                             <SelectItem value="10">10.0 Hours</SelectItem>
+                                            <SelectItem value="11">11.0 Hours</SelectItem>
+                                            <SelectItem value="12">12.0 Hours</SelectItem>
                                         </SelectContent>
                                     </Select>
                                 </div>
@@ -596,7 +575,7 @@ export function BreakLunchPolicyForm({ companyId, initialData }: BreakLunchPolic
                                         <li>Meal break waivable by mutual consent on shifts ≤ 6.0 hours.</li>
                                     )}
                                     <li>
-                                        Meal Tracking: {timeTrackingMethod === "MANUAL_CLOCK_OUT" ? "Manual Clock In/Out on App" : "Auto-deducted"}
+                                        Break &amp; Meal Tracking: Mandatory clock in/out on mobile application.
                                     </li>
                                 </ul>
                             </div>
