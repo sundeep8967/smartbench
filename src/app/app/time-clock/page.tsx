@@ -64,6 +64,7 @@ export default async function TimeClockPage() {
     let todayTimeEntry = null;
     let breakPolicy = null;
     let lenderCompanyName: string | null = null;
+    let todayOvertimeRequests: any[] = [];
 
     if (bookingRes.data) {
         const booking = bookingRes.data as any;
@@ -91,16 +92,14 @@ export default async function TimeClockPage() {
             withinAccessWindow = now >= windowOpen && now <= windowClose;
         }
 
-        const [timeEntryRes, policyRes, companyRes] = await Promise.all([
-            // Look for a time_entry clocked in today for this user
+        const [timeEntriesRes, policyRes, companyRes, overtimeReqRes] = await Promise.all([
+            // Look for all time_entries clocked in today for this user
             supabase
                 .from('time_entries')
                 .select('*')
                 .eq('user_id', user.id)
                 .gte('clock_in', `${todayStr}T00:00:00+00:00`)
-                .order('clock_in', { ascending: false })
-                .limit(1)
-                .maybeSingle(),
+                .order('clock_in', { ascending: false }),
 
             // Lender's break/lunch policy (may be empty)
             supabase
@@ -115,12 +114,56 @@ export default async function TimeClockPage() {
                 .select('name')
                 .eq('id', booking.lender_company_id)
                 .maybeSingle(),
+
+            // Today's overtime requests for this booking
+            supabase
+                .from('overtime_requests')
+                .select('*, requester:users!overtime_requests_requested_by_fkey(full_name)')
+                .eq('booking_id', booking.id)
+                .eq('shift_date', todayStr)
+                .order('created_at', { ascending: false }),
         ]);
 
-        todayTimeEntry = timeEntryRes.data;
+        const todayEntries = (timeEntriesRes.data as any[]) || [];
+        todayTimeEntry = todayEntries[0] || null;
         breakPolicy = policyRes.data;
         lenderCompanyName = companyRes.data?.name ?? null;
+        todayOvertimeRequests = (overtimeReqRes.data as any[]) || [];
     }
+
+    // Compute scheduled shift hours (default 8)
+    let scheduledShiftHours = 8;
+    if (bookingRes.data) {
+        const b = bookingRes.data as any;
+        if (b.shift_start_time && b.shift_end_time) {
+            const [sh, sm] = b.shift_start_time.split(':').map(Number);
+            const [eh, em] = b.shift_end_time.split(':').map(Number);
+            const dur = (eh * 60 + em - (sh * 60 + sm)) / 60;
+            if (dur > 0) scheduledShiftHours = dur;
+        }
+    }
+
+    // Compute total hours already worked today across all completed entries
+    let totalMinutesWorkedToday = 0;
+    if (bookingRes.data) {
+        const { data: allTodayEntries } = await supabase
+            .from('time_entries')
+            .select('clock_in, clock_out, total_break_minutes')
+            .eq('user_id', user.id)
+            .gte('clock_in', `${todayStr}T00:00:00+00:00`)
+            .not('clock_out', 'is', null);
+
+        (allTodayEntries || []).forEach((e: any) => {
+            if (e.clock_in && e.clock_out) {
+                const dur = Math.max(
+                    0,
+                    Math.round((new Date(e.clock_out).getTime() - new Date(e.clock_in).getTime()) / 60000) - (e.total_break_minutes || 0)
+                );
+                totalMinutesWorkedToday += dur;
+            }
+        });
+    }
+    const totalHoursWorkedToday = Math.round((totalMinutesWorkedToday / 60) * 10) / 10;
 
     // Compute access window at the top level for the component (null = no window = full-day access)
     let accessWindow: { open: string; close: string } | null = null;
@@ -165,6 +208,9 @@ export default async function TimeClockPage() {
             } : null}
             todayTimeEntry={(todayTimeEntry as any) || null}
             breakPolicy={(breakPolicy as any) || null}
+            todayOvertimeRequests={todayOvertimeRequests}
+            totalHoursWorkedToday={totalHoursWorkedToday}
+            scheduledShiftHours={scheduledShiftHours}
         />
     );
 }

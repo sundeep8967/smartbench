@@ -88,6 +88,8 @@ export function Header() {
   const searchParams = useSearchParams();
   const settingsTab = searchParams?.get("tab")?.toLowerCase().replace(/[-_]/g, " ");
   const isTeamMembersTab = pathname === "/app/settings" && (settingsTab === "team members" || settingsTab === "team");
+  const isPoliciesTab = pathname === "/app/settings" && (settingsTab === "policies");
+  const isMarketplaceTab = pathname === "/app/settings" && (settingsTab === "marketplace");
   
   const { cartCount } = useCart();
   const { toggle } = useSidebar();
@@ -160,6 +162,10 @@ export function Header() {
       const dirty = Boolean(e.detail?.isDirty);
       setIsProfileDirty(dirty);
       setIsEmployeeProfileDirty(dirty);
+      if (!dirty) {
+        setIsProfileSaving(false);
+        setIsEmployeeProfileSaving(false);
+      }
     };
 
     window.addEventListener("employeeProfileSaveStatus", handleSaveStatus);
@@ -184,7 +190,16 @@ export function Header() {
     setIsPendingEmployeeApproval(false);
     setIsApprovingEmployee(false);
     setIsRejectingEmployee(false);
-  }, [pathname]);
+  }, [pathname, settingsTab]);
+
+  // Safety watchdog: ensure isProfileSaving never stays stuck indefinitely
+  useEffect(() => {
+    if (!isProfileSaving) return;
+    const timer = setTimeout(() => {
+      setIsProfileSaving(false);
+    }, 8000);
+    return () => clearTimeout(timer);
+  }, [isProfileSaving]);
 
   // Listen for profile approval submission results to reset spinner
   useEffect(() => {
@@ -514,10 +529,10 @@ export function Header() {
               Continue Shopping
             </Button>
           </Link>
-        ) : pathname === "/app/profile" ? (
+        ) : (pathname === "/app/profile" || isPoliciesTab || isMarketplaceTab) ? (
           <>
             {/* Submit / Resubmit for Approval — only shown to workers who haven't been approved yet */}
-            {isWorkerOnly && userState !== "Profile_Complete" && userState !== "Listed" && userState !== "Pending_Review" && userState !== "Profile_Rejected" && (
+            {pathname === "/app/profile" && isWorkerOnly && userState !== "Profile_Complete" && userState !== "Listed" && userState !== "Pending_Review" && userState !== "Profile_Rejected" && (
               <Button
                 size="sm"
                 disabled={isSubmittingApproval}
@@ -537,7 +552,7 @@ export function Header() {
                 Submit for Approval
               </Button>
             )}
-            {isWorkerOnly && userState === "Profile_Rejected" && (
+            {pathname === "/app/profile" && isWorkerOnly && userState === "Profile_Rejected" && (
               <Button
                 size="sm"
                 disabled={isSubmittingApproval}
@@ -563,6 +578,7 @@ export function Header() {
               className="flex items-center shadow-sm h-9 px-4 font-semibold"
               onClick={() => {
                 if (typeof window !== 'undefined') {
+                  setIsProfileSaving(true);
                   window.dispatchEvent(new Event('triggerProfileSave'));
                 }
               }}
@@ -572,7 +588,7 @@ export function Header() {
               ) : (
                 <Save size={16} className="mr-2" />
               )}
-              Save Changes
+              {isMarketplaceTab ? "Save Marketplace Settings" : isPoliciesTab ? "Save Profile" : "Save Changes"}
             </Button>
           </>
         ) : isTeamMembersTab ? (

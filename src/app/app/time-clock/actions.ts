@@ -47,22 +47,74 @@ export async function timeClockAction(
                 .is('clock_out', null)
                 .maybeSingle();
 
+            if (existing) {
+                throw new Error("You already have an active shift in progress.");
+            }
+
+            const todayStr = new Date().toISOString().split('T')[0];
+
             // Section 7.4: Gated Clock-In — secondary insurance approval must be complete
+            let bookingId: string | null = null;
             if (projectId) {
-                const { data: pendingInsuranceBooking } = await supabase
+                const { data: bookingData } = await (supabase
                     .from('bookings')
                     .select('id, insurance_status')
                     .eq('worker_id', user.id)
                     .eq('project_id', projectId)
-                    .eq('insurance_status', 'Pending_Verification')
-                    .maybeSingle();
+                    .in('status', ['Confirmed', 'Active'])
+                    .lte('start_date', todayStr)
+                    .gte('end_date', todayStr)
+                    .maybeSingle() as any);
 
-                if (pendingInsuranceBooking) {
+                if (bookingData?.insurance_status === 'Pending_Verification') {
                     throw new Error("Cannot clock in: Secondary insurance verification is pending lender approval.");
                 }
+                bookingId = bookingData?.id || null;
+            }
+
+            // ── Edge Case & Shift Limit Enforcement ──
+            // Calculate total hours already clocked today for this user
+            const { data: todayEntries } = await supabase
+                .from('time_entries')
+                .select('id, clock_in, clock_out, total_break_minutes')
+                .eq('user_id', user.id)
+                .gte('clock_in', `${todayStr}T00:00:00+00:00`)
+                .not('clock_out', 'is', null);
+
+            let totalMinutesWorkedToday = 0;
+            (todayEntries || []).forEach(e => {
+                if (e.clock_in && e.clock_out) {
+                    const dur = Math.max(0, Math.round((new Date(e.clock_out).getTime() - new Date(e.clock_in).getTime()) / 60000) - (e.total_break_minutes || 0));
+                    totalMinutesWorkedToday += dur;
+                }
+            });
+            const totalHoursWorkedToday = totalMinutesWorkedToday / 60;
+
+            // Check if there is an approved overtime request for today
+            let otQuery = supabase
+                .from('overtime_requests')
+                .select('id, requested_hours, status')
+                .eq('worker_id', user.id)
+                .eq('shift_date', todayStr)
+                .eq('status', 'Approved');
+
+            if (bookingId) {
+                otQuery = otQuery.eq('booking_id', bookingId);
+            }
+
+            const { data: approvedOt } = await (otQuery
+                .order('created_at', { ascending: false })
+                .limit(1)
+                .maybeSingle() as any);
+
+            // If worker already completed standard 8-hour shift, overtime approval is required to clock back in
+            if (totalHoursWorkedToday >= 7.75 && !approvedOt) {
+                throw new Error("You have already completed your 8-hour shift for today. An approved Overtime Request is required from your supervisor to clock back into this shift.");
             }
 
             const clockInTime = new Date().toISOString();
+
+            const isOvertimeShift = totalHoursWorkedToday >= 7.75 && !!approvedOt;
 
             const { data, error } = await supabase
                 .from('time_entries')
@@ -70,13 +122,16 @@ export async function timeClockAction(
                     user_id: user.id,
                     company_id: member.company_id,
                     project_id: projectId || null,
+                    booking_id: bookingId,
                     clock_in: clockInTime,
                     // Story 5.8: freeze system time — never overwritten by Draft Mode
                     system_clock_in: clockInTime,
                     status: 'Active',
                     project_photo_url: photoUrl,
+                    is_overtime: isOvertimeShift,
+                    overtime_request_id: isOvertimeShift ? (approvedOt?.id || null) : null,
                     ...(gps ? { gps_clock_in: { lat: gps.lat, lng: gps.lng, accuracy: gps.accuracy } } : {}),
-                })
+                } as any)
                 .select('*, project:projects(name)')
                 .single();
 
@@ -100,16 +155,17 @@ export async function timeClockAction(
             // edited value. We check if system_clock_out is already set to avoid overwriting.
             const { data: existingEntry } = await supabase
                 .from('time_entries')
-                .select('system_clock_out')
+                .select('system_clock_out, status, verified_by')
                 .eq('id', timeEntryId)
                 .single();
 
+            const isAlreadyVerified = existingEntry?.status === 'Verified';
             const systemClockOut = new Date().toISOString();
 
             const updatePayload: any = {
                 clock_out: clockOut.toISOString(),
-                status: 'Pending_Verification',
-                auto_approval_at: autoApprovalAt.toISOString(),
+                status: isAlreadyVerified ? 'Verified' : 'Pending_Verification',
+                auto_approval_at: isAlreadyVerified ? null : autoApprovalAt.toISOString(),
                 updated_at: new Date().toISOString(),
                 ...(gps ? { gps_clock_out: { lat: gps.lat, lng: gps.lng, accuracy: gps.accuracy } } : {}),
                 // Freeze system_clock_out only on first write
@@ -133,6 +189,18 @@ export async function timeClockAction(
                 .eq('user_id', user.id);
 
             if (error) throw new Error(error.message);
+
+            // If the shift was pre-verified (e.g. by supervisor offering overtime while shift was in progress),
+            // release payment immediately upon clock-out now that hours are finalized!
+            if (isAlreadyVerified) {
+                try {
+                    const { releasePayoutForTimeEntry } = await import("@/lib/services/payout");
+                    await releasePayoutForTimeEntry(timeEntryId);
+                } catch (payoutErr) {
+                    console.error("Automatic payout release on clock-out for pre-verified entry failed:", payoutErr);
+                }
+            }
+
             result = null; // Active shift is gone
             break;
         }

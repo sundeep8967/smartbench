@@ -374,11 +374,28 @@ function SharedModals({
                             <span className="text-[10px] text-text-tertiary uppercase font-semibold tracking-wide">Role(s)</span>
                             {userDetail ? <UserRolesBadge u={userDetail} /> : <span className="text-text-tertiary">—</span>}
                         </div>
-                        {[
-                            { label: "Company", value: userDetail?.company_members?.[0]?.company?.name || "—" },
-                            { label: "Status", value: userDetail?.is_pending_invite ? "Invite Sent" : userDetail?.is_banned ? "Banned" : "Active", color: userDetail?.is_banned ? "text-red-600" : "text-green-600" },
-                            { label: "Strikes", value: String(userDetail?.strikes || 0), color: (userDetail?.strikes || 0) > 0 ? "text-orange-600" : undefined },
-                        ].map(({ label, value, color }) => (
+                        {(() => {
+                            const companyName = userDetail?.company_members?.[0]?.company?.name;
+                            const isUnassigned = !userDetail?.is_pending_invite && !userDetail?.is_banned && !companyName;
+                            const statusLabel = userDetail?.is_pending_invite
+                                ? "Invite Sent"
+                                : userDetail?.is_banned
+                                    ? "Banned"
+                                    : isUnassigned
+                                        ? "Unassigned"
+                                        : "Active";
+                            const statusColor = userDetail?.is_banned
+                                ? "text-red-600"
+                                : isUnassigned
+                                    ? "text-slate-600"
+                                    : "text-green-600";
+
+                            return [
+                                { label: "Company", value: companyName || "—" },
+                                { label: "Status", value: statusLabel, color: statusColor },
+                                { label: "Strikes", value: String(userDetail?.strikes || 0), color: (userDetail?.strikes || 0) > 0 ? "text-orange-600" : undefined },
+                            ];
+                        })().map(({ label, value, color }) => (
                             <div key={label} className="flex flex-col gap-0.5">
                                 <span className="text-[10px] text-text-tertiary uppercase font-semibold tracking-wide">{label}</span>
                                 <span className={`font-medium text-gray-900 ${color || ""}`}>{value}</span>
@@ -540,6 +557,7 @@ function FilterBar({
                 <SelectContent>
                     <SelectItem value="all">All Statuses</SelectItem>
                     <SelectItem value="active">Active</SelectItem>
+                    <SelectItem value="unassigned">Unassigned</SelectItem>
                     <SelectItem value="banned">Banned</SelectItem>
                     <SelectItem value="invited">Invite Sent</SelectItem>
                 </SelectContent>
@@ -639,6 +657,8 @@ function AllTable({ dataList, allForCompany, onUserClick, onCompanyClick, action
                                                     <span className="inline-flex items-center justify-center w-fit px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-700 border border-red-200">Banned</span>
                                                     {u.banned_reason && <span className="text-[10px] text-red-400 max-w-[120px] truncate" title={u.banned_reason}>{u.banned_reason}</span>}
                                                 </div>
+                                            ) : !companyName ? (
+                                                <span className="inline-flex items-center justify-center w-fit px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">Unassigned</span>
                                             ) : (
                                                 <div className="flex flex-col items-start gap-0.5">
                                                     <span className="inline-flex items-center justify-center w-fit px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-green-50 text-green-700 border border-green-200">Active</span>
@@ -745,7 +765,9 @@ function UsersView({ allUsers, allForCompany, actions }: {
         let out = accountUsers.filter(u => {
             const q = search.toLowerCase();
             if (q && !u.full_name?.toLowerCase().includes(q) && !u.email?.toLowerCase().includes(q)) return false;
-            if (filterStatus === "active" && (u.is_banned || u.is_pending_invite)) return false;
+            const hasCompany = Boolean(u.company_members?.[0]?.company?.name);
+            if (filterStatus === "active" && (u.is_banned || u.is_pending_invite || !hasCompany)) return false;
+            if (filterStatus === "unassigned" && (u.is_banned || u.is_pending_invite || hasCompany)) return false;
             if (filterStatus === "banned" && !u.is_banned) return false;
             if (filterStatus === "invited" && !u.is_pending_invite) return false;
             return true;
@@ -852,6 +874,8 @@ function UsersView({ allUsers, allForCompany, actions }: {
                                                 <span className="inline-flex items-center justify-center w-fit px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">Invite Sent</span>
                                             ) : u.is_banned ? (
                                                 <span className="inline-flex items-center justify-center w-fit px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-700 border border-red-200">Banned</span>
+                                            ) : !companyName ? (
+                                                <span className="inline-flex items-center justify-center w-fit px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">Unassigned</span>
                                             ) : (
                                                 <span className="inline-flex items-center justify-center w-fit px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-green-50 text-green-700 border border-green-200">Active</span>
                                             )}
@@ -996,7 +1020,9 @@ export function UserManagement() {
                     return false;
                 }
             }
-            if (filterStatus === "active" && (u.is_banned || u.is_pending_invite)) return false;
+            const hasCompany = Boolean(u.company_members?.[0]?.company?.name);
+            if (filterStatus === "active" && (u.is_banned || u.is_pending_invite || !hasCompany)) return false;
+            if (filterStatus === "unassigned" && (u.is_banned || u.is_pending_invite || hasCompany)) return false;
             if (filterStatus === "banned" && !u.is_banned) return false;
             if (filterStatus === "invited" && !u.is_pending_invite) return false;
             return true;
@@ -1063,6 +1089,7 @@ export function UserManagement() {
                         <SelectContent>
                             <SelectItem value="all">All Statuses</SelectItem>
                             <SelectItem value="active">Active</SelectItem>
+                            <SelectItem value="unassigned">Unassigned</SelectItem>
                             <SelectItem value="banned">Banned</SelectItem>
                             <SelectItem value="invited">Invite Sent</SelectItem>
                         </SelectContent>
@@ -1144,6 +1171,7 @@ export function UserManagement() {
                         <SelectContent>
                             <SelectItem value="all">All Statuses</SelectItem>
                             <SelectItem value="active">Active</SelectItem>
+                            <SelectItem value="unassigned">Unassigned</SelectItem>
                             <SelectItem value="banned">Banned</SelectItem>
                         </SelectContent>
                     </Select>

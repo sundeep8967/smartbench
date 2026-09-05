@@ -2,6 +2,80 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { getTenantContext } from "@/lib/auth/get-tenant-context";
 
+async function evaluateAndSaveCompanyCompliance(companyId: string, adminSupabase: any) {
+    const { data: activePolicies } = await adminSupabase
+        .from('insurance_policies')
+        .select('*')
+        .eq('company_id', companyId)
+        .eq('is_active', true);
+
+    let complianceStatus = 'pending';
+
+    if (activePolicies && activePolicies.length > 0) {
+        // Support canonical names and aliases
+        const cgl = activePolicies.find((p: any) => 
+            p.insurance_type === 'General_Liability' || 
+            p.insurance_type === 'General Liability' || 
+            p.insurance_type === 'CGL'
+        );
+        const wc = activePolicies.find((p: any) => 
+            p.insurance_type === 'Workers_Compensation' || 
+            p.insurance_type === 'Workers Compensation' || 
+            p.insurance_type === "Workers' Compensation" || 
+            p.insurance_type === 'Workers Comp' || 
+            p.insurance_type === 'WC'
+        );
+        const auto = activePolicies.find((p: any) => 
+            p.insurance_type === 'Automobile_Liability' || 
+            p.insurance_type === 'Automobile Liability' || 
+            p.insurance_type === 'Commercial_Auto' || 
+            p.insurance_type === 'Commercial Auto' || 
+            p.insurance_type === 'Auto_Liability' || 
+            p.insurance_type === 'Auto'
+        );
+
+        if (!cgl || !wc || !auto) {
+            complianceStatus = 'action_required'; // Missing one or more policies
+        } else {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            
+            const getDaysLeft = (dateStr: string) => Math.ceil((new Date(dateStr).getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+            
+            const cglValid = cgl.expiration_date ? getDaysLeft(cgl.expiration_date) > 3 : false;
+            const wcValid = wc.expiration_date ? getDaysLeft(wc.expiration_date) > 3 : false;
+            const autoValid = auto.expiration_date ? getDaysLeft(auto.expiration_date) > 3 : false;
+
+            if (!cglValid || !wcValid || !autoValid) {
+                complianceStatus = 'action_required';
+            } else {
+                const cglAI = (cgl as any).additional_insured_type;
+                const wcAEE = (wc as any).aee_coverage_type;
+
+                // Explicit 'none' means action_required
+                if (cglAI === 'none' || wcAEE === 'none') {
+                    complianceStatus = 'action_required';
+                } else if (cglAI === 'per_booking_fallback' || wcAEE === 'per_booking_fallback') {
+                    complianceStatus = 'verified_restricted';
+                } else {
+                    // blanket, Blanket_AI, Full_AEE, or standard self-certified/verified active policy
+                    complianceStatus = 'verified_unrestricted';
+                }
+            }
+        }
+    } else {
+        complianceStatus = 'action_required';
+    }
+
+    // Update company compliance status
+    await (adminSupabase
+        .from('companies') as any)
+        .update({ insurance_compliance_status: complianceStatus })
+        .eq('id', companyId);
+
+    return complianceStatus;
+}
+
 export async function POST(req: NextRequest) {
     try {
         const supabase = await createClient();
@@ -151,59 +225,8 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: `Database insert failed: ${dbError.message}` }, { status: 500 });
         }
 
-        // --- Legal.md §5 Compliance Evaluation ---
-        // Fetch all active policies for the company to evaluate compliance
-        const { data: activePolicies } = await adminSupabase
-            .from('insurance_policies')
-            .select('*')
-            .eq('company_id', member.company_id)
-            .eq('is_active', true);
-
-        let complianceStatus = 'pending';
-        
-        if (activePolicies && activePolicies.length > 0) {
-            const cgl = activePolicies.find(p => p.insurance_type === 'General_Liability');
-            const wc = activePolicies.find(p => p.insurance_type === 'Workers_Compensation');
-            const auto = activePolicies.find(p => p.insurance_type === 'Automobile_Liability');
-
-            if (!cgl || !wc || !auto) {
-                complianceStatus = 'action_required'; // Missing one or more policies
-            } else {
-                // Check expirations (must be > 3 days)
-                const today = new Date();
-                today.setHours(0, 0, 0, 0);
-                
-                const getDaysLeft = (dateStr: string) => Math.ceil((new Date(dateStr).getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-                
-                const cglValid = getDaysLeft(cgl.expiration_date) > 3;
-                const wcValid = getDaysLeft(wc.expiration_date) > 3;
-                const autoValid = getDaysLeft(auto.expiration_date) > 3;
-
-                if (!cglValid || !wcValid || !autoValid) {
-                    complianceStatus = 'action_required';
-                } else {
-                    const isBlanketAI = (cgl as any).additional_insured_type === 'blanket';
-                    const isBlanketAEE = (wc as any).aee_coverage_type === 'blanket';
-                    const isPerBookingAI = (cgl as any).additional_insured_type === 'per_booking_fallback';
-                    const isPerBookingAEE = (wc as any).aee_coverage_type === 'per_booking_fallback';
-
-                    if (isBlanketAI && isBlanketAEE) {
-                        complianceStatus = 'verified_unrestricted';
-                    } else if (isPerBookingAI || isPerBookingAEE) {
-                        complianceStatus = 'verified_restricted';
-                    } else {
-                        // 'none' selected for either AI or AEE
-                        complianceStatus = 'action_required';
-                    }
-                }
-            }
-        }
-
-        // Update company compliance status
-        await (adminSupabase
-            .from('companies') as any)
-            .update({ insurance_compliance_status: complianceStatus })
-            .eq('id', member.company_id);
+        // Evaluate and update company compliance status
+        const complianceStatus = await evaluateAndSaveCompanyCompliance(member.company_id, adminSupabase);
 
         // Section 7.4: Secondary Approval Workflow Trigger
         // If this company has fallback bookings awaiting secondary insurance verification, notify lender admins/delegates
@@ -263,9 +286,218 @@ export async function POST(req: NextRequest) {
         }
         // ------------------------------------------
 
-        return NextResponse.json({ success: true, policy: inserted });
+        return NextResponse.json({ success: true, policy: inserted, compliance_status: complianceStatus });
 
     } catch (err: any) {
         return NextResponse.json({ error: err.message || "Upload failed" }, { status: 500 });
+    }
+}
+
+export async function DELETE(req: NextRequest) {
+    try {
+        const supabase = await createClient();
+        const adminSupabase = await createAdminClient();
+        const { data: { user }, error: authError } = await supabase.auth.getUser();
+
+        if (authError || !user) {
+            return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        }
+
+        const member = await getTenantContext(supabase, user.id);
+        if (!member) {
+            return NextResponse.json({ error: "No active company membership found" }, { status: 403 });
+        }
+
+        const userRoles = Array.isArray(member.roles) ? (member.roles as any[]).map((r: any) => String(r).toLowerCase()) : [];
+        const isAuthorized = userRoles.some((r: string) => ['superadmin', 'admin', 'manager', 'supervisor'].includes(r));
+        if (!isAuthorized) {
+            return NextResponse.json({ error: "Only managers and admins can delete company insurance" }, { status: 403 });
+        }
+
+        const { searchParams } = new URL(req.url);
+        const policyId = searchParams.get("id");
+
+        if (!policyId) {
+            return NextResponse.json({ error: "Policy ID is required" }, { status: 400 });
+        }
+
+        // Verify policy belongs to tenant
+        const { data: policy, error: fetchErr } = await adminSupabase
+            .from('insurance_policies')
+            .select('id, company_id')
+            .eq('id', policyId)
+            .eq('company_id', member.company_id)
+            .maybeSingle();
+
+        if (fetchErr || !policy) {
+            return NextResponse.json({ error: "Policy not found or unauthorized" }, { status: 404 });
+        }
+
+        // Soft-delete by setting is_active = false
+        const { error: updateErr } = await (adminSupabase
+            .from('insurance_policies') as any)
+            .update({ is_active: false })
+            .eq('id', policyId);
+
+        if (updateErr) {
+            return NextResponse.json({ error: `Delete failed: ${updateErr.message}` }, { status: 500 });
+        }
+
+        // Recompute company compliance status
+        const complianceStatus = await evaluateAndSaveCompanyCompliance(member.company_id, adminSupabase);
+
+        return NextResponse.json({ success: true, compliance_status: complianceStatus });
+    } catch (err: any) {
+        return NextResponse.json({ error: err.message || "Delete failed" }, { status: 500 });
+    }
+}
+
+export async function PATCH(req: NextRequest) {
+    try {
+        const supabase = await createClient();
+        const adminSupabase = await createAdminClient();
+        const { data: { user }, error: authError } = await supabase.auth.getUser();
+
+        if (authError || !user) {
+            return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        }
+
+        const member = await getTenantContext(supabase, user.id);
+        if (!member) {
+            return NextResponse.json({ error: "No active company membership found" }, { status: 403 });
+        }
+
+        const userRoles = Array.isArray(member.roles) ? (member.roles as any[]).map((r: any) => String(r).toLowerCase()) : [];
+        const isAuthorized = userRoles.some((r: string) => ['superadmin', 'admin', 'manager', 'supervisor'].includes(r));
+        if (!isAuthorized) {
+            return NextResponse.json({ error: "Only managers and admins can edit company insurance" }, { status: 403 });
+        }
+
+        const contentType = req.headers.get("content-type") || "";
+        let policyId: string | null = null;
+        let updates: Record<string, any> = {};
+        let file: File | null = null;
+
+        if (contentType.includes("multipart/form-data")) {
+            const formData = await req.formData();
+            policyId = formData.get("policy_id") as string | null;
+            file = formData.get("file") as File | null;
+            
+            const entries = Array.from(formData.entries());
+            for (const [key, val] of entries) {
+                if (key !== "policy_id" && key !== "file") {
+                    if (key === "blanket_waiver_of_subrogation" || key === "auto_additional_insured") {
+                        updates[key] = val === "true";
+                    } else if (key === "per_occurrence_limit" || key === "general_aggregate_limit" || key === "wc_part2_employer_liability_limit" || key === "auto_csl_limit") {
+                        updates[key] = val ? parseFloat(val as string) : null;
+                    } else if (key === "wc_specific_states" || key === "auto_covered_autos") {
+                        try { updates[key] = JSON.parse(val as string); } catch { updates[key] = []; }
+                    } else {
+                        updates[key] = val;
+                    }
+                }
+            }
+        } else {
+            const body = await req.json();
+            const { policy_id, ...rest } = body;
+            policyId = policy_id;
+            updates = rest;
+        }
+
+        if (!policyId) {
+            return NextResponse.json({ error: "policy_id is required" }, { status: 400 });
+        }
+
+        // Verify policy belongs to tenant
+        const { data: policy, error: fetchErr } = await adminSupabase
+            .from('insurance_policies')
+            .select('*')
+            .eq('id', policyId)
+            .eq('company_id', member.company_id)
+            .maybeSingle();
+
+        if (fetchErr || !policy) {
+            return NextResponse.json({ error: "Policy not found or unauthorized" }, { status: 404 });
+        }
+
+        // Handle file replacement if provided
+        if (file) {
+            const safeFileName = `${member.company_id}/${policy.insurance_type}_${Date.now()}.pdf`;
+            const arrayBuffer = await file.arrayBuffer();
+            const buffer = new Uint8Array(arrayBuffer);
+
+            let bucket = "insurance-docs";
+            const { error: e1 } = await adminSupabase.storage
+                .from(bucket)
+                .upload(safeFileName, buffer, { contentType: "application/pdf", upsert: true });
+
+            if (e1) {
+                bucket = "documents";
+                const { error: e2 } = await adminSupabase.storage
+                    .from(bucket)
+                    .upload(safeFileName, buffer, { contentType: "application/pdf", upsert: true });
+                if (e2) {
+                    return NextResponse.json({ error: `Storage upload failed: ${e2.message}` }, { status: 500 });
+                }
+            }
+
+            const { data: urlData } = adminSupabase.storage.from(bucket).getPublicUrl(safeFileName);
+            updates.document_url = urlData.publicUrl;
+        }
+
+        // Validate expiration date if updated
+        if (updates.expiration_date) {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const daysLeft = Math.ceil((new Date(updates.expiration_date).getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+            if (daysLeft <= 3) {
+                return NextResponse.json({ error: "Expiration date must be more than 3 days in the future" }, { status: 400 });
+            }
+        }
+
+        const allowedKeys = [
+            'carrier_name',
+            'policy_number',
+            'expiration_date',
+            'blanket_waiver_of_subrogation',
+            'per_occurrence_limit',
+            'general_aggregate_limit',
+            'additional_insured_type',
+            'wc_part1_type',
+            'wc_part2_employer_liability_limit',
+            'wc_part3_other_states',
+            'wc_specific_states',
+            'aee_coverage_type',
+            'auto_covered_autos',
+            'auto_csl_limit',
+            'auto_additional_insured',
+            'is_self_certified_by_lender',
+            'document_url',
+        ];
+
+        const safeUpdates: Record<string, any> = {};
+        for (const key of allowedKeys) {
+            if (updates[key] !== undefined) {
+                safeUpdates[key] = updates[key];
+            }
+        }
+
+        const { data: updated, error: updateErr } = await (adminSupabase
+            .from('insurance_policies') as any)
+            .update(safeUpdates)
+            .eq('id', policyId)
+            .select()
+            .single();
+
+        if (updateErr) {
+            return NextResponse.json({ error: `Update failed: ${updateErr.message}` }, { status: 500 });
+        }
+
+        // Recompute company compliance status
+        const complianceStatus = await evaluateAndSaveCompanyCompliance(member.company_id, adminSupabase);
+
+        return NextResponse.json({ success: true, policy: updated, compliance_status: complianceStatus });
+    } catch (err: any) {
+        return NextResponse.json({ error: err.message || "Update failed" }, { status: 500 });
     }
 }

@@ -1,15 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/components/ui/use-toast";
-import { AlertTriangle, Save, Loader2 } from "lucide-react";
+import { Info } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 interface PolicyData {
     break_policy_type: string;
@@ -24,229 +24,375 @@ interface PolicyData {
     ot_rule_weekly: boolean;
     ot_rule_weekend: boolean;
     trial_policy: string;
-    no_show_fee_hours: number;
+    no_show_fee_hours: number | string;
     long_term_recall_notice_days: number | string;
     minimum_shift_length_hours: number;
     // Legal.md §5: Insurance fallback policy toggle
     allow_fallback_borrower_extra_time: boolean;
+    acord_fallback_penalty_hours: number;
 }
 
 interface LenderPoliciesFormProps {
+    company?: any;
     initialData?: Partial<PolicyData>;
     companyId?: string;
+    onSaved?: () => void | Promise<void>;
 }
 
-export function LenderPoliciesForm({ initialData, companyId }: LenderPoliciesFormProps) {
+const buildFormValues = (data?: any): PolicyData => ({
+    break_policy_type: data?.break_policy_type || 'Paid',
+    break_duration_minutes: data?.break_duration_minutes ?? 15,
+    break_required_after_hours: data?.break_required_after_hours ?? 4,
+    break_policy_details: data?.break_policy_details || '',
+    lunch_policy_type: data?.lunch_policy_type || 'Unpaid',
+    lunch_duration_minutes: data?.lunch_duration_minutes ?? 30,
+    lunch_required_after_hours: data?.lunch_required_after_hours ?? 6,
+    ot_rate_type: data?.ot_rate_type || 'No_OT',
+    ot_rule_daily: data?.ot_rule_daily ?? false,
+    ot_rule_weekly: data?.ot_rule_weekly ?? false,
+    ot_rule_weekend: data?.ot_rule_weekend ?? false,
+    trial_policy: data?.trial_policy || '2_Hours',
+    no_show_fee_hours: data?.no_show_fee_hours !== undefined && data?.no_show_fee_hours !== null && data?.no_show_fee_hours !== '' ? Number(data.no_show_fee_hours) : 4.0,
+    long_term_recall_notice_days: data?.long_term_recall_notice_days !== undefined && data?.long_term_recall_notice_days !== null && data?.long_term_recall_notice_days !== '' ? Number(data.long_term_recall_notice_days) : 3,
+    minimum_shift_length_hours: data?.minimum_shift_length_hours ?? 8,
+    allow_fallback_borrower_extra_time: data?.allow_fallback_borrower_extra_time ?? false,
+    acord_fallback_penalty_hours: data?.acord_fallback_penalty_hours ? Number(data.acord_fallback_penalty_hours) : 4,
+});
+
+function InfoTooltip({ content, side = "top" }: { content: React.ReactNode; side?: "top" | "bottom" | "left" | "right" }) {
+    return (
+        <TooltipProvider delayDuration={100}>
+            <Tooltip>
+                <TooltipTrigger asChild>
+                    <span className="inline-flex items-center justify-center h-4 w-4 rounded-full bg-blue-100 text-blue-600 hover:bg-blue-200 hover:text-blue-700 cursor-pointer shrink-0 transition-colors" aria-label="More information">
+                        <Info size={10} strokeWidth={2.5} />
+                    </span>
+                </TooltipTrigger>
+                <TooltipContent side={side} className="max-w-sm text-xs leading-relaxed bg-slate-900 text-slate-100 p-3 rounded-lg shadow-xl border border-slate-700 font-normal">
+                    {content}
+                </TooltipContent>
+            </Tooltip>
+        </TooltipProvider>
+    );
+}
+
+export function LenderPoliciesForm({ company, initialData, companyId, onSaved }: LenderPoliciesFormProps) {
     const { toast } = useToast();
     const [saving, setSaving] = useState(false);
-    const [selfAttested, setSelfAttested] = useState(false);
 
-    const [formData, setFormData] = useState<PolicyData>({
-        break_policy_type: initialData?.break_policy_type || 'Paid',
-        break_duration_minutes: initialData?.break_duration_minutes ?? 15,
-        break_required_after_hours: initialData?.break_required_after_hours ?? 4,
-        break_policy_details: (initialData as any)?.break_policy_details || '',
-        lunch_policy_type: initialData?.lunch_policy_type || 'Unpaid',
-        lunch_duration_minutes: initialData?.lunch_duration_minutes ?? 30,
-        lunch_required_after_hours: initialData?.lunch_required_after_hours ?? 6,
-        ot_rate_type: initialData?.ot_rate_type || 'No_OT',
-        ot_rule_daily: initialData?.ot_rule_daily ?? false,
-        ot_rule_weekly: initialData?.ot_rule_weekly ?? false,
-        ot_rule_weekend: initialData?.ot_rule_weekend ?? false,
-        trial_policy: initialData?.trial_policy || '4_Hours',
-        no_show_fee_hours: initialData?.no_show_fee_hours ?? 4.0,
-        long_term_recall_notice_days: (initialData as any)?.long_term_recall_notice_days ?? 3,
-        minimum_shift_length_hours: (initialData as any)?.minimum_shift_length_hours ?? 8,
-        allow_fallback_borrower_extra_time: (initialData as any)?.allow_fallback_borrower_extra_time ?? false,
-    });
+    const sourceData = company || initialData;
+    const targetCompanyId = companyId || company?.id || sourceData?.id;
+
+    const [baselineData, setBaselineData] = useState<PolicyData>(() => buildFormValues(sourceData));
+    const [formData, setFormData] = useState<PolicyData>(() => buildFormValues(sourceData));
+
+    const isDirtyRef = useRef(false);
+    const hasInitializedRef = useRef(Boolean(sourceData?.id));
+
+    // Synchronize baseline when fresh company data arrives from server (without wiping active user edits)
+    useEffect(() => {
+        if (!sourceData?.id) return;
+        if (!hasInitializedRef.current || !isDirtyRef.current) {
+            hasInitializedRef.current = true;
+            const updated = buildFormValues(sourceData);
+            setBaselineData(updated);
+            setFormData(updated);
+        }
+    }, [sourceData?.id, sourceData?.updated_at]);
 
     const handleChange = (field: keyof PolicyData, value: any) => {
         setFormData(prev => ({ ...prev, [field]: value }));
     };
 
-    const handleSave = async (e: React.FormEvent) => {
-        e.preventDefault();
+    const isDirty = useMemo(() => {
+        return JSON.stringify(formData) !== JSON.stringify(baselineData);
+    }, [formData, baselineData]);
+
+    isDirtyRef.current = isDirty;
+
+    // Dispatch dirty status so the global header Save button enables/disables
+    useEffect(() => {
+        if (typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty } }));
+        }
+    }, [isDirty]);
+
+    // Clean up dirty state on unmount
+    useEffect(() => {
+        return () => {
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty: false } }));
+                window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: false } }));
+            }
+        };
+    }, []);
+
+    const handleSave = async (e?: React.FormEvent) => {
+        if (e) e.preventDefault();
         if (formData.long_term_recall_notice_days === "" || Number(formData.long_term_recall_notice_days) < 3) {
             toast({
                 title: "Invalid Recall Notice",
                 description: "Recall notice cannot be less than 3 days. Minimum allowed is 3 days.",
                 variant: "destructive",
             });
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: false } }));
+            }
             return;
         }
-        if (!selfAttested) {
-            toast({ title: "Self-Attestation Required", description: "Please certify that your policies comply with local labor laws.", variant: "destructive" });
-            return;
-        }
+
         setSaving(true);
+        if (typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: true } }));
+        }
+
         try {
             const res = await fetch("/api/company/policies", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     ...formData,
+                    no_show_fee_hours: formData.no_show_fee_hours === "" ? 0 : Number(formData.no_show_fee_hours),
                     long_term_recall_notice_days: Number(formData.long_term_recall_notice_days),
-                    companyId,
+                    companyId: targetCompanyId,
                 }),
             });
             if (!res.ok) {
                 const data = await res.json().catch(() => ({}));
                 throw new Error(data.error || "Failed to save policies");
             }
+
+            // Immediately reset saving and dirty states so the top-right button stops spinning right away
+            setSaving(false);
+            setBaselineData(formData);
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: false } }));
+                window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty: false } }));
+            }
             toast({ title: "Policies Saved ✓", description: "Your company policies have been updated successfully.", variant: "success" });
-            setSelfAttested(false); // Require re-attestation for next update
+
+            // Trigger background parent refresh non-blocking so it never keeps the save button spinning
+            if (onSaved) {
+                try {
+                    void onSaved();
+                } catch (refreshErr) {
+                    console.error("Background refresh error after policy save:", refreshErr);
+                }
+            }
         } catch (err: any) {
             toast({ title: "Error", description: err.message, variant: "destructive" });
         } finally {
             setSaving(false);
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: false } }));
+                window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty: false } }));
+            }
         }
     };
 
+    const handleSaveRef = useRef(handleSave);
+    handleSaveRef.current = handleSave;
+
+    // Listen to global header Save button click
+    useEffect(() => {
+        const handleTrigger = () => {
+            handleSaveRef.current();
+        };
+        window.addEventListener("triggerProfileSave", handleTrigger);
+        return () => window.removeEventListener("triggerProfileSave", handleTrigger);
+    }, []);
+
     return (
-        <form onSubmit={handleSave} className="space-y-6">
-            {/* Shift & Recall Policies */}
+        <form id="lender-policies-form" onSubmit={handleSave} className="space-y-6">
+            {/* Shift Details */}
             <Card className="shadow-sm border-card-border">
                 <CardHeader className="border-b border-card-border bg-gray-50/50 pb-3">
-                    <CardTitle className="text-base font-bold text-gray-900">Shift & Recall Policies</CardTitle>
-                    <CardDescription>Configure minimum shift durations and long-term worker recall notice rules.</CardDescription>
+                    <CardTitle className="text-base font-bold text-gray-900">Shift Details</CardTitle>
                 </CardHeader>
                 <CardContent className="p-5">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        {/* 1. Minimum Shift Length */}
                         <div className="space-y-2">
-                            <Label className="text-sm font-semibold text-gray-900">Minimum Shift Length</Label>
-                            <p className="text-xs text-text-secondary">The minimum hours required for each booked shift.</p>
+                            <div className="flex items-center gap-1.5">
+                                <Label className="text-sm font-semibold text-gray-900">Minimum Shift Length</Label>
+                                <InfoTooltip
+                                    side="top"
+                                    content="The minimum hours required for each booked shift."
+                                />
+                            </div>
                             <Select
-                                value={formData.minimum_shift_length_hours?.toString() || "8"}
-                                onValueChange={v => handleChange('minimum_shift_length_hours', parseInt(v) || 8)}
+                                value={Math.round(Number(formData.minimum_shift_length_hours || 8)).toString()}
+                                onValueChange={v => handleChange('minimum_shift_length_hours', parseInt(v, 10) || 8)}
                             >
-                                <SelectTrigger className="bg-white h-9 text-sm w-full"><SelectValue /></SelectTrigger>
+                                <SelectTrigger className="bg-white h-9 text-sm w-full">
+                                    <SelectValue placeholder="8 Hours" />
+                                </SelectTrigger>
                                 <SelectContent>
                                     {[2, 3, 4, 5, 6, 7, 8].map(h => (
-                                        <SelectItem key={h} value={h.toString()}>{h} Hours</SelectItem>
+                                         <SelectItem key={h} value={h.toString()}>{h} Hours</SelectItem>
                                     ))}
                                 </SelectContent>
                             </Select>
+                            <p className="text-xs text-text-tertiary">
+                                Minimum duration per shift for this company.
+                            </p>
                         </div>
 
+                        {/* 2. Trial Period */}
                         <div className="space-y-2">
-                            <div className="flex items-center justify-between">
-                                <Label className="text-sm font-semibold text-gray-900">Long-Term Recall Notice</Label>
-                                <span className="text-xs text-text-secondary">Default: 3 days (Minimum: 3 days)</span>
-                            </div>
-                            <p className="text-xs text-text-secondary">Days of notice needed before recalling a long-term worker.</p>
-                            <div className="relative flex items-center">
-                                <Input
-                                    type="number"
-                                    min={3}
-                                    max={30}
-                                    value={formData.long_term_recall_notice_days}
-                                    onChange={e => {
-                                        const raw = e.target.value;
-                                        if (raw === "") {
-                                            handleChange('long_term_recall_notice_days', "" as any);
-                                            return;
-                                        }
-                                        const val = parseInt(raw, 10);
-                                        handleChange('long_term_recall_notice_days', isNaN(val) ? ("" as any) : val);
-                                    }}
-                                    className={`h-9 text-sm w-full pr-14 bg-white ${formData.long_term_recall_notice_days !== "" && Number(formData.long_term_recall_notice_days) < 3 ? "border-red-500 focus-visible:ring-red-500 text-red-600" : ""}`}
-                                    placeholder="3"
+                            <div className="flex items-center gap-1.5">
+                                <Label className="text-sm font-semibold text-gray-900">Trial Period</Label>
+                                <InfoTooltip
+                                    side="top"
+                                    content={
+                                        <div className="space-y-1.5">
+                                            <p className="font-semibold text-white">Trial Period Policy:</p>
+                                            <p className="text-slate-300">Applies only on the first day of the first booking between a Borrower and Worker.</p>
+                                            <p className="text-blue-300 font-medium">
+                                                <span className="font-semibold text-blue-200">Platform Fee Waiver:</span> If a Borrowing Company sends a worker back during this trial window, SmartBench will waive the platform fee for the original booking so that the borrowing contractor can get all their money back, less the stripe fee.
+                                            </p>
+                                        </div>
+                                    }
                                 />
-                                <span className="absolute right-3 text-xs text-text-tertiary pointer-events-none">days</span>
                             </div>
-                            {formData.long_term_recall_notice_days !== "" && Number(formData.long_term_recall_notice_days) < 3 && (
-                                <p className="text-xs text-red-600 font-medium">
-                                    ⚠️ Recall notice cannot be less than 3 days.
-                                </p>
-                            )}
+                            <Select value={formData.trial_policy || "2_Hours"} onValueChange={v => handleChange('trial_policy', v)}>
+                                <SelectTrigger className="bg-white h-9 text-sm w-full">
+                                    <SelectValue placeholder="2 Hours" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="None">No Trial Period</SelectItem>
+                                    <SelectItem value="30_Minutes">30 Minutes</SelectItem>
+                                    <SelectItem value="1_Hour">1 Hour</SelectItem>
+                                    <SelectItem value="1.5_Hours">1.5 Hours</SelectItem>
+                                    <SelectItem value="2_Hours">2 Hours</SelectItem>
+                                    <SelectItem value="3_Hours">3 Hours</SelectItem>
+                                    <SelectItem value="4_Hours">4 Hours</SelectItem>
+                                </SelectContent>
+                            </Select>
+                            <p className="text-xs text-text-tertiary">
+                                First-day evaluation window for new worker placements.
+                            </p>
+                        </div>
+
+                        {/* 3. No-Show Fee */}
+                        <div className="space-y-2">
+                            <div className="flex items-center gap-1.5">
+                                <Label className="text-sm font-semibold text-gray-900">No-Show Fee (hours)</Label>
+                                <InfoTooltip
+                                    side="top"
+                                    content={
+                                        <div className="space-y-1.5">
+                                            <p className="font-semibold text-white">No-Show Fee Policy:</p>
+                                            <p className="text-slate-300">Billable hours charged when a worker or supervisor fails to show (up to a maximum of 8 hours).</p>
+                                            <p className="text-amber-300 font-medium">
+                                                <span className="font-semibold text-amber-200">Important Note:</span> The No-Show Fee should never exceed the amount of hours of the Booking. If the No-Show Fee is applied to a Borrower, then the Borrower will also be responsible for paying the full SmartBench Fee for the original booking.
+                                            </p>
+                                        </div>
+                                    }
+                                />
+                            </div>
+                            <Select
+                                value={Math.round(Number(formData.no_show_fee_hours || 4)).toString()}
+                                onValueChange={v => handleChange('no_show_fee_hours', parseInt(v, 10) || 4)}
+                            >
+                                <SelectTrigger className="bg-white h-9 text-sm w-full">
+                                    <SelectValue placeholder="4 Hours" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="1">1 Hour</SelectItem>
+                                    <SelectItem value="2">2 Hours</SelectItem>
+                                    <SelectItem value="3">3 Hours</SelectItem>
+                                    <SelectItem value="4">4 Hours</SelectItem>
+                                    <SelectItem value="5">5 Hour</SelectItem>
+                                    <SelectItem value="6">6 Hours</SelectItem>
+                                    <SelectItem value="7">7 Hours</SelectItem>
+                                    <SelectItem value="8">8 Hours</SelectItem>
+                                </SelectContent>
+                            </Select>
+                            <p className="text-xs text-text-tertiary">
+                                Billable hours assessed for missed shifts (1–8 hrs max).
+                            </p>
                         </div>
                     </div>
                 </CardContent>
             </Card>
             {/* Overtime */}
             <Card className="shadow-sm border-card-border">
-                <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4">
-                    <CardTitle className="text-base font-bold text-gray-900">Overtime Rules</CardTitle>
-                    <CardDescription>Configure when overtime rates apply for your workers.</CardDescription>
+                <CardHeader className="border-b border-card-border bg-gray-50/50 pb-3">
+                    <div className="flex items-center gap-1.5">
+                        <CardTitle className="text-base font-bold text-gray-900">Overtime</CardTitle>
+                        <InfoTooltip
+                            side="top"
+                            content="Configure when overtime rates apply for your workers."
+                        />
+                    </div>
                 </CardHeader>
                 <CardContent className="p-6 space-y-4">
                     <div className="space-y-2">
-                        <Label>Overtime Rate Type</Label>
+                        <Label>Allow Overtime</Label>
                         <Select value={formData.ot_rate_type} onValueChange={v => handleChange('ot_rate_type', v)}>
                             <SelectTrigger className="max-w-xs"><SelectValue /></SelectTrigger>
                             <SelectContent>
-                                <SelectItem value="No_OT">No Overtime (Flat Rate Always)</SelectItem>
-                                <SelectItem value="Custom_Rate">Custom Rate (Set per worker)</SelectItem>
+                                <SelectItem value="Custom_Rate">Yes</SelectItem>
+                                <SelectItem value="No_OT">No</SelectItem>
                             </SelectContent>
                         </Select>
                     </div>
-                    <Separator />
-                    <div className="space-y-3">
-                        <Label>Overtime Triggers</Label>
-                        <div className="space-y-2">
-                            <div className="flex items-center space-x-2">
-                                <Checkbox id="ot_daily" checked={formData.ot_rule_daily} onCheckedChange={c => handleChange('ot_rule_daily', c === true)} disabled={formData.ot_rate_type === 'No_OT'} />
-                                <Label htmlFor="ot_daily" className={formData.ot_rate_type === 'No_OT' ? 'text-text-tertiary' : ''}>Daily OT after 8 hours/day</Label>
+
+                    {formData.ot_rate_type === "Custom_Rate" && (
+                        <>
+                            <div className="rounded-lg border border-blue-200 bg-blue-50/80 p-3.5 flex items-start gap-2.5">
+                                <span className="inline-flex items-center justify-center h-4 w-4 rounded-full bg-blue-100 text-blue-600 shrink-0 mt-0.5">
+                                    <Info size={10} strokeWidth={2.5} />
+                                </span>
+                                <p className="text-xs text-blue-900 leading-relaxed font-medium">
+                                    You can set the overtime rate for each employee individually in their Hourly Rate tab.
+                                </p>
                             </div>
-                            <div className="flex items-center space-x-2">
-                                <Checkbox id="ot_weekly" checked={formData.ot_rule_weekly} onCheckedChange={c => handleChange('ot_rule_weekly', c === true)} disabled={formData.ot_rate_type === 'No_OT'} />
-                                <Label htmlFor="ot_weekly" className={formData.ot_rate_type === 'No_OT' ? 'text-text-tertiary' : ''}>Weekly OT after 40 hours/week</Label>
+
+                            <Separator />
+
+                            <div className="space-y-3">
+                                <Label>Overtime Triggers</Label>
+                                <div className="space-y-2">
+                                    <div className="flex items-center space-x-2">
+                                        <Checkbox id="ot_daily" checked={formData.ot_rule_daily} onCheckedChange={c => handleChange('ot_rule_daily', c === true)} />
+                                        <Label htmlFor="ot_daily" className="cursor-pointer">Daily OT after 8 hours/day</Label>
+                                    </div>
+                                    <div className="flex items-center space-x-2">
+                                        <Checkbox id="ot_weekly" checked={formData.ot_rule_weekly} onCheckedChange={c => handleChange('ot_rule_weekly', c === true)} />
+                                        <Label htmlFor="ot_weekly" className="cursor-pointer">Weekly OT after 40 hours/week</Label>
+                                    </div>
+                                    <div className="flex items-center space-x-2">
+                                        <Checkbox id="ot_weekend" checked={formData.ot_rule_weekend} onCheckedChange={c => handleChange('ot_rule_weekend', c === true)} />
+                                        <Label htmlFor="ot_weekend" className="cursor-pointer">Weekend / Holiday rate applies</Label>
+                                    </div>
+                                </div>
                             </div>
-                            <div className="flex items-center space-x-2">
-                                <Checkbox id="ot_weekend" checked={formData.ot_rule_weekend} onCheckedChange={c => handleChange('ot_rule_weekend', c === true)} disabled={formData.ot_rate_type === 'No_OT'} />
-                                <Label htmlFor="ot_weekend" className={formData.ot_rate_type === 'No_OT' ? 'text-text-tertiary' : ''}>Weekend / Holiday rate applies</Label>
-                            </div>
-                        </div>
-                    </div>
+                        </>
+                    )}
                 </CardContent>
             </Card>
 
-            {/* Trial Period & No-Show Fee */}
-            <Card className="shadow-sm border-card-border">
-                <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4">
-                    <CardTitle className="text-base font-bold text-gray-900">Trial Period & No-Show Policy</CardTitle>
-                    <CardDescription>Configure trial options and fees for initial bookings and no-shows.</CardDescription>
-                </CardHeader>
-                <CardContent className="p-6">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div className="space-y-2">
-                            <Label>Trial Period Option</Label>
-                            <Select value={formData.trial_policy} onValueChange={v => handleChange('trial_policy', v)}>
-                                <SelectTrigger><SelectValue /></SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="None">None (No trial period)</SelectItem>
-                                    <SelectItem value="2_Hours">2 Hours</SelectItem>
-                                    <SelectItem value="4_Hours">4 Hours (Default)</SelectItem>
-                                </SelectContent>
-                            </Select>
-                            <p className="text-xs text-text-secondary">Trial applies only on the first day of the first booking between a Borrower and Worker.</p>
-                        </div>
-                        <div className="space-y-2">
-                            <Label>No-Show Fee (hours)</Label>
-                            <Input
-                                type="number"
-                                min={0}
-                                max={24}
-                                step={0.5}
-                                value={formData.no_show_fee_hours}
-                                onChange={e => handleChange('no_show_fee_hours', parseFloat(e.target.value) || 0)}
-                            />
-                            <p className="text-xs text-text-secondary">Billable hours charged when a worker or supervisor fails to show. Default: 4 hours.</p>
-                        </div>
-                    </div>
-                </CardContent>
-            </Card>
+
 
             {/* Insurance Fallback Policy — Legal.md §5 */}
             <Card className="shadow-sm border-card-border">
                 <CardHeader className="border-b border-card-border bg-gray-50/50 pb-3">
-                    <CardTitle className="text-base font-bold text-gray-900">Insurance Coverage Policy</CardTitle>
-                    <CardDescription>Configure how your company handles bookings with counterparties that use per-booking (Fallback Mode) insurance certificates instead of blanket coverage.</CardDescription>
+                    <CardTitle className="text-base font-bold text-gray-900">Borrowing Company Insurance Verification</CardTitle>
+                    <CardDescription className="space-y-2 mt-1.5 text-xs leading-relaxed text-text-secondary">
+                        <p>
+                            Each party is required to approve the other party&apos;s insurance documents before a booking is finalized. By default, this must occur within the SLA approval window of 30 minutes for Same-Day bookings and 1 hour for Short-Term and Long-Term bookings. While this works great for companies that are able to get blanket coverage. Some companies still need to ask their insurance agent for a new insurance document each time they work with a new company, which does take some extra time.
+                        </p>
+                        <p>
+                            Allowing companies this extra time increases your pool of eligible borrowers. Bookings will still require the certificate before the worker can clock in. To keep the platform fair, and limit abuse of this policy, we have also created a penalty that will be applied if the Borrowing Company does not produce the ACORD Certificate prior to the time of the booking.
+                        </p>
+                    </CardDescription>
                 </CardHeader>
                 <CardContent className="p-5">
                     <div className="flex items-start justify-between gap-4">
                         <div className="space-y-1 flex-1">
-                            <Label className="text-sm font-semibold text-gray-900">Allow Borrowing Companies that do not have blanket insurance coverage additional time to get their insurance documents after checkout, but before the start of the Booking.</Label>
+                            <Label className="text-sm font-semibold text-gray-900">Allow Borrowing Companies without blanket insurance coverage extra time to get their ACORD Certificate after checkout.</Label>
                             <p className="text-xs text-text-secondary mt-1">
                                 <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">✓ Recommended:</span>{" "}
                                 Allowing extra time increases your pool of eligible Borrowers. Bookings will still require the certificate before the worker can clock in.
@@ -276,35 +422,44 @@ export function LenderPoliciesForm({ initialData, companyId }: LenderPoliciesFor
                             </button>
                         </div>
                     </div>
+
+                    {formData.allow_fallback_borrower_extra_time && (
+                        <div className="mt-5 pt-4 border-t border-gray-100 space-y-3">
+                            <div className="max-w-md space-y-2">
+                                <Label className="text-sm font-semibold text-gray-900">
+                                    Penalty for Not Providing ACORD Certificate prior to booking
+                                </Label>
+                                <Select
+                                    value={String(formData.acord_fallback_penalty_hours || 4)}
+                                    onValueChange={(val) => handleChange('acord_fallback_penalty_hours', Number(val))}
+                                >
+                                    <SelectTrigger className="w-full">
+                                        <SelectValue placeholder="Select penalty hours" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="1">1 Hour</SelectItem>
+                                        <SelectItem value="2">2 Hours</SelectItem>
+                                        <SelectItem value="3">3 Hours</SelectItem>
+                                        <SelectItem value="4">4 Hours</SelectItem>
+                                        <SelectItem value="5">5 Hours</SelectItem>
+                                        <SelectItem value="6">6 Hours</SelectItem>
+                                        <SelectItem value="7">7 Hours</SelectItem>
+                                        <SelectItem value="8">8 Hours</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <div className="rounded-md bg-blue-50 border border-blue-200 p-3 text-xs text-blue-900 space-y-1">
+                                <p className="font-semibold">
+                                    IMPORTANT NOTE: This penalty should never exceed the amount of hours of the Booking.
+                                </p>
+                                <p className="text-blue-800">
+                                    If this ACORD Certificate Penalty is applied to a Borrower, then the Borrower will also be responsible for paying the full SmartBench Fee for the original booking.
+                                </p>
+                            </div>
+                        </div>
+                    )}
                 </CardContent>
             </Card>
-
-            {/* Labor Law Self-Attestation */}
-            <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 space-y-3">
-                <p className="text-sm font-semibold text-amber-800 flex items-center gap-2">
-                    <AlertTriangle className="h-4 w-4" />
-                    Labor Law Compliance Self-Attestation
-                </p>
-                <p className="text-xs text-amber-700">
-                    By saving, you certify that these policies comply with all applicable local and federal labor laws. You accept full liability for policy compliance. The platform does not validate policies against state minimums.
-                </p>
-                <div className="flex items-start gap-3">
-                    <Checkbox
-                        id="labor-attest"
-                        checked={selfAttested}
-                        onCheckedChange={v => setSelfAttested(v === true)}
-                    />
-                    <Label htmlFor="labor-attest" className="text-xs text-amber-700 leading-relaxed cursor-pointer">
-                        I certify that my company's break, lunch, and overtime policies comply with all applicable labor laws. I accept full legal liability for these configurations.
-                    </Label>
-                </div>
-            </div>
-
-            <div className="flex justify-end">
-                <Button type="submit"  disabled={saving || !selfAttested}>
-                    {saving ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : <><Save className="mr-2 h-4 w-4" /> Save Policies</>}
-                </Button>
-            </div>
         </form>
     );
 }

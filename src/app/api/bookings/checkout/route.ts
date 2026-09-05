@@ -149,7 +149,7 @@ export async function POST(request: NextRequest) {
         if (lenderCompanyIds.length > 0) {
             const { data: lenderCompanies } = await adminSupabase
                 .from('companies')
-                .select('id, timezone, business_hours_start, business_hours_end, quiet_hours_start, quiet_hours_end, company_rep_delegation_id, minimum_shift_length_hours')
+                .select('id, timezone, business_hours_start, business_hours_end, quiet_hours_start, quiet_hours_end, company_rep_delegation_id, minimum_shift_length_hours, trial_policy, acord_fallback_penalty_hours')
                 .in('id', lenderCompanyIds);
             lenderCompanies?.forEach((c: any) => lenderCompanySettingsMap.set(c.id, c));
         }
@@ -242,6 +242,11 @@ export async function POST(request: NextRequest) {
                 earliest_start_at: earliestStartAt.toISOString(),
                 // All-inclusive billing rate snapshot — required by fallback cron for accurate penalty calculation
                 marketplace_hourly_rate: item.hourly_rate,
+                // Trial Policy Snapshot — locks the lender's trial window at checkout time so
+                // policy changes don't retroactively affect live bookings (used by cancel route)
+                trial_policy_snapshot: (lenderSettings?.trial_policy || 'None'),
+                // Fallback ACORD Certificate Penalty Snapshot — locks lender's penalty hours setting at checkout
+                acord_fallback_penalty_hours_snapshot: Number(lenderSettings?.acord_fallback_penalty_hours ?? 4),
                 // Scope of work designations (Legal.md §6 — required SWO binding fields)
                 ...(roleTitle ? { hired_role: roleTitle } : {}),
                 ...(sector ? { hired_sector: sector } : {}),

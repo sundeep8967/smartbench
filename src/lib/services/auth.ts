@@ -1,5 +1,6 @@
 import { createClient, createAdminClient } from '@/lib/supabase/server'
 import { sendWelcomeEmail } from '@/lib/services/mail'
+import tzlookup from 'tz-lookup'
 
 // ─── Types ──────────────────────────────────────────────────────
 
@@ -68,18 +69,32 @@ export async function onboardCompany(
         }
 
         // Update existing company (using admin client to be consistent and bypass RLS)
+        let derivedTimezone: string | undefined = undefined;
+        if (lat && lng) {
+            try {
+                derivedTimezone = tzlookup(lat, lng);
+            } catch (e) {
+                console.warn('Could not derive timezone from coordinates:', e);
+            }
+        }
+
+        const updatePayload: Record<string, any> = {
+            name: companyName,
+            address: address ?? null,
+            city: city ?? null,
+            state: state ?? null,
+            zip_code: zipCode ?? null,
+            contact_phone: contactPhone ?? null,
+            lat: lat ?? null,
+            lng: lng ?? null,
+        };
+        if (derivedTimezone) {
+            updatePayload.timezone = derivedTimezone;
+        }
+
         const { error } = await supabaseAdmin
             .from('companies')
-            .update({
-                name: companyName,
-                address: address ?? null,
-                city: city ?? null,
-                state: state ?? null,
-                zip_code: zipCode ?? null,
-                contact_phone: contactPhone ?? null,
-                lat: lat ?? null,
-                lng: lng ?? null,
-            })
+            .update(updatePayload)
             .eq('id', existingMember.company_id)
 
         if (error) throw new Error(`Failed to update company: ${error.message}`)
@@ -96,6 +111,15 @@ export async function onboardCompany(
             throw new Error('A company with this name already exists. Please ask your company administrator to invite you.')
         }
 
+        let timezone = 'America/Chicago';
+        if (lat && lng) {
+            try {
+                timezone = tzlookup(lat, lng);
+            } catch (e) {
+                console.warn('Could not derive timezone from coordinates:', e);
+            }
+        }
+
         // Create new company using admin client
         const { data: company, error: companyError } = await supabaseAdmin
             .from('companies')
@@ -110,6 +134,7 @@ export async function onboardCompany(
                 type: type ?? null,
                 lat: lat ?? null,
                 lng: lng ?? null,
+                timezone,
             })
             .select('id')
             .single()

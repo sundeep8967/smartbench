@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useOptimistic, useEffect, startTransition, useRef } from "react";
+import { useState, useOptimistic, useEffect, useMemo, startTransition, useRef } from "react";
 import { createPortal } from "react-dom";
 import { timeClockAction } from "./actions";
 import { savePendingAction, getPendingActions, removePendingAction } from "@/lib/offline-sync";
@@ -9,7 +9,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
     Coffee, LogOut, Clock, Play, Loader2, MapPin, MapPinOff,
-    Building2, Calendar, ChevronRight, AlertCircle, Thermometer
+    Building2, Calendar, ChevronRight, AlertCircle, Thermometer,
+    CheckCircle2, Check, X
 } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import { useRouter } from "next/navigation";
@@ -68,16 +69,76 @@ export default function TimeClockClient({
     activeBooking,
     todayTimeEntry,
     breakPolicy,
+    todayOvertimeRequests = [],
+    totalHoursWorkedToday = 0,
+    scheduledShiftHours = 8,
 }: {
     initialActiveShift: TimeEntry | null;
     recentShifts: TimeEntry[];
     activeBooking: ActiveBooking | null;
     todayTimeEntry: TodayTimeEntry | null;
     breakPolicy: BreakPolicy | null;
+    todayOvertimeRequests?: any[];
+    totalHoursWorkedToday?: number;
+    scheduledShiftHours?: number;
 }) {
     const { toast } = useToast();
     const router = useRouter();
     const [portalTarget, setPortalTarget] = useState<Element | null>(null);
+
+    // Overtime Request State
+    const [overtimeRequests, setOvertimeRequests] = useState<any[]>(todayOvertimeRequests || []);
+    const [respondingOtId, setRespondingOtId] = useState<string | null>(null);
+
+    const handleRespondOvertime = async (requestId: string, action: 'approve' | 'reject') => {
+        if (!activeBooking?.id) return;
+        setRespondingOtId(requestId);
+        try {
+            const res = await fetch(`/api/bookings/${activeBooking.id}/overtime/${requestId}/respond`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action })
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                throw new Error(data.error || 'Failed to respond to overtime request');
+            }
+            toast({
+                title: action === 'approve' ? 'Overtime Approved! ✅' : 'Overtime Declined',
+                description: action === 'approve'
+                    ? `You are authorized for ${data.overtime_request?.requested_hours || ''} hours of overtime. You can now clock into your shift.`
+                    : 'The supervisor has been notified.',
+                variant: action === 'approve' ? 'default' : 'destructive',
+            });
+            setOvertimeRequests(prev => prev.map(r => r.id === requestId ? data.overtime_request : r));
+            router.refresh();
+        } catch (err: any) {
+            toast({
+                title: 'Error',
+                description: err.message,
+                variant: 'destructive',
+            });
+        } finally {
+            setRespondingOtId(null);
+        }
+    };
+
+    const pendingOtRequest = useMemo(
+        () => overtimeRequests.find(r => r.status === 'Pending_Worker_Approval'),
+        [overtimeRequests]
+    );
+    const hasApprovedOt = useMemo(
+        () => overtimeRequests.some(r => r.status === 'Approved'),
+        [overtimeRequests]
+    );
+    const approvedOtHours = useMemo(
+        () => overtimeRequests.filter(r => r.status === 'Approved').reduce((acc, r) => acc + Number(r.requested_hours || 0), 0),
+        [overtimeRequests]
+    );
+    const isShiftCompletedToday = useMemo(() => {
+        const threshold = Math.max(1, scheduledShiftHours - 0.25);
+        return !!(todayTimeEntry && todayTimeEntry.clock_out && totalHoursWorkedToday >= threshold);
+    }, [todayTimeEntry, totalHoursWorkedToday, scheduledShiftHours]);
 
     useEffect(() => {
         setPortalTarget(document.getElementById("header-actions-portal"));
@@ -520,6 +581,66 @@ export default function TimeClockClient({
                     </div>
                 )}
 
+                {/* ── Pending Overtime Request Banner ── */}
+                {pendingOtRequest && (
+                    <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 shadow-sm space-y-3">
+                        <div className="flex items-start justify-between">
+                            <div className="flex items-center gap-2.5">
+                                <div className="h-9 w-9 rounded-lg bg-amber-100 flex items-center justify-center text-amber-700">
+                                    <Clock size={20} />
+                                </div>
+                                <div>
+                                    <h3 className="text-sm font-bold text-gray-900">Overtime Request</h3>
+                                    <p className="text-xs text-amber-800">
+                                        {pendingOtRequest.requester?.full_name || "Supervisor"} requested <span className="font-bold">{pendingOtRequest.requested_hours} hours</span> of overtime.
+                                    </p>
+                                </div>
+                            </div>
+                            <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-200 text-amber-900">
+                                Response Required
+                            </span>
+                        </div>
+
+                        <div className="bg-white/90 rounded-lg p-2.5 border border-amber-200 text-xs grid grid-cols-2 gap-2">
+                            <div>
+                                <span className="text-text-tertiary">OT Rate:</span>
+                                <span className="font-semibold text-gray-900 ml-1">${Number(pendingOtRequest.overtime_rate).toFixed(2)}/hr</span>
+                            </div>
+                            <div>
+                                <span className="text-text-tertiary">Est. Worker Payout:</span>
+                                <span className="font-semibold text-emerald-700 ml-1">${(Number(pendingOtRequest.worker_payout_amount_cents) / 100).toFixed(2)}</span>
+                            </div>
+                            {pendingOtRequest.notes && (
+                                <div className="col-span-2 text-text-secondary italic">
+                                    &ldquo;{pendingOtRequest.notes}&rdquo;
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="flex items-center gap-2 pt-1">
+                            <Button
+                                size="sm"
+                                className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium gap-1.5 flex-1 shadow-sm"
+                                disabled={respondingOtId === pendingOtRequest.id}
+                                onClick={() => handleRespondOvertime(pendingOtRequest.id, 'approve')}
+                            >
+                                {respondingOtId === pendingOtRequest.id ? <Loader2 size={14} className="animate-spin mr-1" /> : <Check size={14} />}
+                                Accept Overtime
+                            </Button>
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                className="border-red-200 text-red-700 hover:bg-red-50 flex-1"
+                                disabled={respondingOtId === pendingOtRequest.id}
+                                onClick={() => handleRespondOvertime(pendingOtRequest.id, 'reject')}
+                            >
+                                <X size={14} className="mr-1" />
+                                Decline
+                            </Button>
+                        </div>
+                    </div>
+                )}
+
                 {/* ── Main Clock Card ── */}
                 <Card className="shadow-sm border-card-border">
                     <CardContent className="pt-dynamic">
@@ -548,222 +669,166 @@ export default function TimeClockClient({
                                     </div>
                                     <p className="text-text-secondary mt-4 font-medium">
                                         Shift Started:{" "}
-                                        {new Date(optimisticActiveShift.clock_in).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}
+                                        {new Date(optimisticActiveShift.clock_in).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                                     </p>
                                 </div>
 
-                                <div className="grid grid-cols-3 gap-4 mt-8">
-                                    {/* Travel button */}
-                                    {optimisticActiveShift.travel_start ? (
-                                        <Button
-                                            variant="outline"
-                                            className="h-14 text-base font-medium border-table-border flex flex-col justify-center items-center py-2 relative"
-                                            onClick={() => handleAction("end_travel")}
-                                            disabled={!!optimisticActiveShift.break_start || isOptimistic}
-                                        >
-                                            <span className="absolute top-1 right-2 w-2 h-2 rounded-full bg-primary/50 animate-pulse" />
-                                            <div className="flex items-center"><MapPin className="h-4 w-4 mr-1 text-primary" /> End Travel</div>
-                                        </Button>
-                                    ) : (
-                                        <Button
-                                            variant="outline"
-                                            className="h-14 text-base font-medium border-table-border"
-                                            onClick={() => handleAction("start_travel")}
-                                            disabled={!!optimisticActiveShift.break_start || isOptimistic}
-                                        >
-                                            <MapPin className="h-4 w-4 mr-2 text-text-secondary" /> Start Travel
-                                        </Button>
-                                    )}
-
-                                    {/* Break button */}
+                                {/* Controls */}
+                                <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4 mt-6">
                                     {optimisticActiveShift.break_start ? (
                                         <Button
-                                            variant="outline"
-                                            className="h-14 text-base font-medium border-table-border flex flex-col justify-center items-center py-2 relative"
+                                            size="lg"
+                                            className="w-full sm:w-auto h-12 px-6 bg-amber-500 hover:bg-amber-600 text-white font-medium shadow-sm transition-all active:scale-95"
                                             onClick={() => handleAction("end_break")}
-                                            disabled={!!optimisticActiveShift.travel_start || isOptimistic}
                                         >
-                                            <span className="absolute top-1 right-2 w-2 h-2 rounded-full bg-orange-500 animate-pulse" />
-                                            <div className="flex items-center"><Coffee className="h-4 w-4 mr-1 text-orange-500" /> End Break</div>
+                                            <Coffee size={18} className="mr-2" /> End Break
                                         </Button>
                                     ) : (
                                         <Button
+                                            size="lg"
                                             variant="outline"
-                                            className="h-14 text-base font-medium border-table-border"
+                                            className="w-full sm:w-auto h-12 px-6 border-amber-300 text-amber-700 bg-amber-50 hover:bg-amber-100 font-medium shadow-sm transition-all active:scale-95"
                                             onClick={() => handleAction("start_break")}
-                                            disabled={!!optimisticActiveShift.travel_start || isOptimistic}
+                                            disabled={!!optimisticActiveShift.travel_start}
                                         >
-                                            <Coffee className="h-4 w-4 mr-2 text-text-secondary" /> Start Break
+                                            <Coffee size={18} className="mr-2" /> Take Break
                                         </Button>
                                     )}
 
-                                    {/* Clock Out */}
-                                    <Button variant="destructive" className="h-14 text-base font-medium shadow-sm" onClick={openDraftMode} disabled={isOptimistic}>
-                                        <LogOut className="h-4 w-4 mr-2" /> Clock Out
+                                    {optimisticActiveShift.travel_start ? (
+                                        <Button
+                                            size="lg"
+                                            className="w-full sm:w-auto h-12 px-6 bg-blue-600 hover:bg-blue-700 text-white font-medium shadow-sm transition-all active:scale-95"
+                                            onClick={() => handleAction("end_travel")}
+                                        >
+                                            <MapPin size={18} className="mr-2" /> End Travel
+                                        </Button>
+                                    ) : (
+                                        <Button
+                                            size="lg"
+                                            variant="outline"
+                                            className="w-full sm:w-auto h-12 px-6 border-blue-300 text-blue-700 bg-blue-50 hover:bg-blue-100 font-medium shadow-sm transition-all active:scale-95"
+                                            onClick={() => handleAction("start_travel")}
+                                            disabled={!!optimisticActiveShift.break_start}
+                                        >
+                                            <MapPin size={18} className="mr-2" /> Start Travel
+                                        </Button>
+                                    )}
+
+                                    <Button
+                                        size="lg"
+                                        variant="destructive"
+                                        className="w-full sm:w-auto h-12 px-6 shadow-sm transition-all active:scale-95"
+                                        onClick={openDraftMode}
+                                    >
+                                        <LogOut size={18} className="mr-2" /> Clock Out
                                     </Button>
                                 </div>
-
-                                {/* Draft Mode Dialog */}
-                                <Dialog open={isDraftModeOpen} onOpenChange={setIsDraftModeOpen}>
-                                    <DialogContent className="sm:max-w-[425px] lg:left-[calc(50%+128px)]">
-                                        <DialogHeader>
-                                            <DialogTitle>Review Timesheet (Draft Mode)</DialogTitle>
-                                        </DialogHeader>
-                                        <form onSubmit={handleDraftModeSubmit} className="space-y-4 py-4">
-                                            <div className="grid grid-cols-2 gap-4">
-                                                <div className="space-y-2">
-                                                    <Label>Clock In</Label>
-                                                    <Input type="time" required value={draftClockIn} onChange={e => setDraftClockIn(e.target.value)} />
-                                                </div>
-                                                <div className="space-y-2">
-                                                    <Label>Clock Out</Label>
-                                                    <Input type="time" required value={draftClockOut} onChange={e => setDraftClockOut(e.target.value)} />
-                                                </div>
-                                            </div>
-                                            <div className="grid grid-cols-2 gap-4">
-                                                <div className="space-y-2">
-                                                    <Label>Total Break Time (min)</Label>
-                                                    <Input type="number" min="0" value={draftBreakMins} onChange={e => setDraftBreakMins(parseInt(e.target.value) || 0)} required />
-                                                </div>
-                                                <div className="space-y-2">
-                                                    <Label>Total Travel Time (min)</Label>
-                                                    <Input type="number" min="0" value={draftTravelMins} onChange={e => setDraftTravelMins(parseInt(e.target.value) || 0)} required />
-                                                </div>
-                                            </div>
-                                            <DialogFooter className="pt-4">
-                                                <Button type="button" variant="outline" onClick={() => setIsDraftModeOpen(false)}>Cancel</Button>
-                                                <Button type="submit" disabled={draftSubmitting} variant="destructive">
-                                                    {draftSubmitting ? <Loader2 size={16} className="animate-spin mr-2" /> : <LogOut size={16} className="mr-2" />}
-                                                    Confirm & Clock Out
-                                                </Button>
-                                            </DialogFooter>
-                                        </form>
-                                    </DialogContent>
-                                </Dialog>
                             </>
                         ) : activeBooking ? (
                             /* ── BOOKING EXISTS, NOT CLOCKED IN ── */
-                            <div className="flex flex-col items-center justify-center pb-0 text-center">
-                                <div className="h-16 w-16 rounded-full bg-primary/8 border border-primary/15 flex items-center justify-center mb-4">
-                                    <Clock size={36} className="text-primary" />
-                                </div>
-                                <h2 className="text-xl font-bold text-gray-900 mb-2">Ready to Start?</h2>
-                                <p className="text-text-secondary mb-6 max-w-xs text-sm">
-                                    <span className="font-semibold">{activeBooking.project?.name}</span> shift is active today.
-                                </p>
-
-                                {activeBooking.insurance_status === 'Pending_Verification' && (
-                                    <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-6 max-w-md text-center">
-                                        <p className="text-sm font-semibold text-amber-900">
-                                            Waiting on {(activeBooking as any).lender_company?.name || "Lending Company"} Admin to verify counterparty insurance
-                                        </p>
-                                        <p className="text-xs text-amber-700 mt-1">
-                                            The counterparty uploaded their COI during quiet hours. Clock-in will unlock immediately once approved.
-                                        </p>
+                            isShiftCompletedToday && !hasApprovedOt ? (
+                                /* Regular shift already completed & clocked out */
+                                <div className="flex flex-col items-center justify-center pb-0 text-center py-6">
+                                    <div className="h-14 w-14 rounded-full bg-blue-50 flex items-center justify-center mb-3">
+                                        <CheckCircle2 size={30} className="text-blue-600" />
                                     </div>
-                                )}
-
-                                <div className="flex flex-col sm:flex-row items-center gap-3">
-                                    <Button
-                                        className="h-14 px-8 text-base font-medium shadow-sm transition-all active:scale-95"
-                                        onClick={handleClockInClick}
-                                        disabled={uploadingPhoto || activeBooking.insurance_status === 'Pending_Verification'}
-                                    >
-                                        {uploadingPhoto ? (
-                                            <><Loader2 size={20} className="mr-2 animate-spin" /> Uploading...</>
-                                        ) : (
-                                            <><Play size={20} className="mr-2" /> Take Photo &amp; Clock In</>
-                                        )}
-                                    </Button>
-
-                                    <Button
-                                        variant="outline"
-                                        className="h-14 px-6 text-sm font-medium border-amber-200 text-amber-800 bg-amber-50 hover:bg-amber-100 shadow-sm"
-                                        onClick={() => setIsSickModalOpen(true)}
-                                    >
-                                        <Thermometer size={18} className="mr-2 text-amber-600" />
-                                        Report As Sick
-                                    </Button>
+                                    <h2 className="text-xl font-bold text-gray-900 mb-2">
+                                        Regular Shift Completed ({totalHoursWorkedToday.toFixed(1)}h / {scheduledShiftHours}h)
+                                    </h2>
+                                    <p className="text-text-secondary mb-4 max-w-sm text-sm">
+                                        You have completed your scheduled {scheduledShiftHours}h shift for today. If your supervisor asks you to stay longer, they will request overtime through the app. Once you approve it, you can clock back in.
+                                    </p>
+                                    <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs text-slate-600 max-w-xs text-center">
+                                        Clock-in will unlock automatically when overtime is requested and approved.
+                                    </div>
                                 </div>
-                                <input
-                                    type="file"
-                                    accept="image/*"
-                                    capture="environment"
-                                    ref={fileInputRef}
-                                    onChange={handleFileChange}
-                                    className="hidden"
-                                />
+                            ) : isShiftCompletedToday && hasApprovedOt ? (
+                                /* Overtime approved -> worker can clock back in! */
+                                <div className="flex flex-col items-center justify-center pb-0 text-center py-4">
+                                    <div className="h-16 w-16 rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center mb-4">
+                                        <Clock size={36} className="text-emerald-600" />
+                                    </div>
+                                    <h2 className="text-xl font-bold text-gray-900 mb-1">Overtime Shift Authorized</h2>
+                                    <span className="text-xs font-semibold text-emerald-800 bg-emerald-100 px-3 py-1 rounded-full mb-3">
+                                        +{approvedOtHours}h Approved Overtime
+                                    </span>
+                                    <p className="text-text-secondary mb-6 max-w-xs text-sm">
+                                        You are authorized to clock back into your shift for overtime work.
+                                    </p>
 
-                                {/* Safety Orientation Modal — Legal.md §1 Matrix: Row 11 */}
-                                <Dialog open={isOrientationModalOpen} onOpenChange={() => {}}>
-                                    <DialogContent className="sm:max-w-[425px]" onPointerDownOutside={(e) => e.preventDefault()} onEscapeKeyDown={(e) => e.preventDefault()}>
-                                        <DialogHeader>
-                                            <DialogTitle className="flex items-center gap-2 text-base font-bold text-gray-900">
-                                                <AlertCircle className="h-5 w-5 text-red-600" />
-                                                Safety Orientation Required
-                                            </DialogTitle>
-                                        </DialogHeader>
-                                        <div className="space-y-4 py-3">
-                                            <p className="text-sm text-gray-700">
-                                                Before commencing work, you must confirm that you have received a site-specific safety orientation for this project.
+                                    <div className="flex flex-col sm:flex-row items-center gap-3">
+                                        <Button
+                                            className="h-14 px-8 text-base font-medium shadow-sm transition-all active:scale-95 bg-emerald-600 hover:bg-emerald-700 text-white"
+                                            onClick={handleClockInClick}
+                                            disabled={uploadingPhoto || activeBooking.insurance_status === 'Pending_Verification'}
+                                        >
+                                            {uploadingPhoto ? (
+                                                <><Loader2 size={20} className="mr-2 animate-spin" /> Uploading...</>
+                                            ) : (
+                                                <><Play size={20} className="mr-2" /> Take Photo &amp; Clock In (Overtime)</>
+                                            )}
+                                        </Button>
+                                    </div>
+                                </div>
+                            ) : (
+                                /* Regular clock-in (morning start or mid-day resume) */
+                                <div className="flex flex-col items-center justify-center pb-0 text-center">
+                                    <div className="h-16 w-16 rounded-full bg-primary/8 border border-primary/15 flex items-center justify-center mb-4">
+                                        <Clock size={36} className="text-primary" />
+                                    </div>
+                                    <h2 className="text-xl font-bold text-gray-900 mb-2">
+                                        {totalHoursWorkedToday > 0 ? "Resume Your Shift" : "Ready to Start?"}
+                                    </h2>
+                                    {totalHoursWorkedToday > 0 && (
+                                        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-medium mb-3 border border-blue-200">
+                                            <span>{totalHoursWorkedToday.toFixed(1)}h worked today</span>
+                                            <span>·</span>
+                                            <span>{Math.max(0, scheduledShiftHours - totalHoursWorkedToday).toFixed(1)}h remaining in regular shift</span>
+                                        </div>
+                                    )}
+                                    <p className="text-text-secondary mb-6 max-w-xs text-sm">
+                                        {totalHoursWorkedToday > 0
+                                            ? "You clocked out earlier today. You can clock back in to complete your regular scheduled shift."
+                                            : <><span className="font-semibold">{activeBooking.project?.name}</span> shift is active today.</>
+                                        }
+                                    </p>
+
+                                    {activeBooking.insurance_status === 'Pending_Verification' && (
+                                        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-6 max-w-md text-center">
+                                            <p className="text-sm font-semibold text-amber-900">
+                                                Waiting on {(activeBooking as any).lender_company?.name || "Lending Company"} Admin to verify counterparty insurance
+                                            </p>
+                                            <p className="text-xs text-amber-700 mt-1">
+                                                The counterparty uploaded their COI during quiet hours. Clock-in will unlock immediately once approved.
                                             </p>
                                         </div>
-                                        <DialogFooter>
-                                            <Button
-                                                type="button"
-                                                size="sm"
-                                                disabled={confirmingOrientation}
-                                                onClick={handleConfirmOrientation}
-                                                className="bg-primary hover:bg-primary/90 text-white w-full"
-                                            >
-                                                {confirmingOrientation ? <Loader2 size={14} className="animate-spin mr-1.5" /> : null}
-                                                I Confirm I Received Safety Orientation
-                                            </Button>
-                                        </DialogFooter>
-                                    </DialogContent>
-                                </Dialog>
+                                    )}
 
-                                {/* Sick Report Modal Dialog — Legal.md §7 */}
-                                <Dialog open={isSickModalOpen} onOpenChange={setIsSickModalOpen}>
-                                    <DialogContent className="sm:max-w-[425px]">
-                                        <DialogHeader>
-                                            <DialogTitle className="flex items-center gap-2 text-base font-bold text-gray-900">
-                                                <Thermometer className="h-5 w-5 text-amber-600" />
-                                                Report Absence / Illness
-                                            </DialogTitle>
-                                        </DialogHeader>
-                                        <div className="space-y-4 py-3">
-                                            <p className="text-xs text-text-secondary">
-                                                Reporting sick logs your absence for today's shift. Your lending employer and project supervisor will receive immediate notice.
-                                            </p>
-                                            <div className="space-y-1.5">
-                                                <Label className="text-xs font-semibold text-gray-700">Optional Notes / Reason</Label>
-                                                <Input
-                                                    placeholder="e.g., Flu / Medical appointment"
-                                                    value={sickReason}
-                                                    onChange={(e) => setSickReason(e.target.value)}
-                                                    className="h-9 text-xs"
-                                                />
-                                            </div>
-                                        </div>
-                                        <DialogFooter>
-                                            <Button type="button" variant="outline" size="sm" onClick={() => setIsSickModalOpen(false)}>
-                                                Cancel
-                                            </Button>
-                                            <Button
-                                                type="button"
-                                                size="sm"
-                                                disabled={reportingSick}
-                                                onClick={handleReportSick}
-                                                className="bg-amber-600 hover:bg-amber-700 text-white"
-                                            >
-                                                {reportingSick ? <Loader2 size={14} className="animate-spin mr-1.5" /> : null}
-                                                Confirm &amp; Report Sick
-                                            </Button>
-                                        </DialogFooter>
-                                    </DialogContent>
-                                </Dialog>
-                            </div>
+                                    <div className="flex flex-col sm:flex-row items-center gap-3">
+                                        <Button
+                                            className="h-14 px-8 text-base font-medium shadow-sm transition-all active:scale-95"
+                                            onClick={handleClockInClick}
+                                            disabled={uploadingPhoto || activeBooking.insurance_status === 'Pending_Verification'}
+                                        >
+                                            {uploadingPhoto ? (
+                                                <><Loader2 size={20} className="mr-2 animate-spin" /> Uploading...</>
+                                            ) : (
+                                                <><Play size={20} className="mr-2" /> Take Photo &amp; Clock In</>
+                                            )}
+                                        </Button>
+
+                                        <Button
+                                            variant="outline"
+                                            className="h-14 px-6 text-sm font-medium border-amber-200 text-amber-800 bg-amber-50 hover:bg-amber-100 shadow-sm"
+                                            onClick={() => setIsSickModalOpen(true)}
+                                        >
+                                            <Thermometer size={18} className="mr-2 text-amber-600" />
+                                            Report As Sick
+                                        </Button>
+                                    </div>
+                                </div>
+                            )
                         ) : (
                             /* ── NO ACTIVE BOOKING ── */
                             <div className="flex flex-col items-center justify-center pb-0 text-center">

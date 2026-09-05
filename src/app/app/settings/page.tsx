@@ -101,11 +101,24 @@ export default function SettingsPage() {
         { name: "Roles", icon: ShieldCheck },
     ];
 
+    const tabToSlug: Record<string, string> = {
+        "Company Profile": "company-profile",
+        "Insurance": "insurance",
+        "Policies": "policies",
+        "Breaks & Lunch": "breaks",
+        "Banking & Payouts": "banking",
+        "Marketplace": "marketplace",
+        "Team Members": "team-members",
+        "Roles": "roles",
+    };
+
     const handleTabChange = (tabName: string) => {
         setActiveTab(tabName);
-        const params = new URLSearchParams(searchParams.toString());
-        params.set("tab", tabName);
-        router.push(`?${params.toString()}`, { scroll: false });
+        const slug = tabToSlug[tabName] || tabName.toLowerCase().replace(/\s+/g, "-");
+        const params = new URLSearchParams(window.location.search);
+        params.set("tab", slug);
+        const newUrl = `${window.location.pathname}?${params.toString()}`;
+        window.history.pushState(null, "", newUrl);
     };
 
     const fetchAll = async () => {
@@ -311,24 +324,9 @@ export default function SettingsPage() {
             {/* ─── Policies Tab ─── */}
             {activeTab === "Policies" && (
                 <LenderPoliciesForm
+                    company={company}
                     companyId={company?.id}
-                    initialData={{
-                        break_policy_type: company?.break_policy_type,
-                        break_duration_minutes: company?.break_duration_minutes,
-                        break_required_after_hours: company?.break_required_after_hours,
-                        break_policy_details: company?.break_policy_details,
-                        lunch_policy_type: company?.lunch_policy_type,
-                        lunch_duration_minutes: company?.lunch_duration_minutes,
-                        lunch_required_after_hours: company?.lunch_required_after_hours,
-                        ot_rate_type: company?.ot_rate_type,
-                        ot_rule_daily: company?.ot_rule_daily,
-                        ot_rule_weekly: company?.ot_rule_weekly,
-                        ot_rule_weekend: company?.ot_rule_weekend,
-                        trial_policy: company?.trial_policy,
-                        no_show_fee_hours: company?.no_show_fee_hours,
-                        long_term_recall_notice_days: company?.long_term_recall_notice_days,
-                        minimum_shift_length_hours: company?.minimum_shift_length_hours,
-                    }}
+                    onSaved={fetchAll}
                 />
             )}
 

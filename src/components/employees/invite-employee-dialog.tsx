@@ -152,7 +152,7 @@ export function InviteEmployeeDialog({ onInviteSent, trigger }: { onInviteSent?:
                                 <SelectItem value="supervisor">Field Supervisor — Shift check-ins &amp; verify hours</SelectItem>
                                 <SelectItem value="manager">Office Manager — Manage employees &amp; bookings</SelectItem>
                                 <SelectItem value="admin">Admin — Full company administration</SelectItem>
-                                <SelectItem value="member">Member — Read-only viewer</SelectItem>
+                                <SelectItem value="member" disabled className="opacity-50 cursor-not-allowed">Member — Read-only viewer (Disabled)</SelectItem>
                             </SelectContent>
                         </Select>
                         <p className="text-[11px] text-text-tertiary">Defines their dashboard permissions and access level.</p>

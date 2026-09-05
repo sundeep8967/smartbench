@@ -215,6 +215,13 @@ export async function POST(request: NextRequest) {
                 return r;
             })();
 
+            if (canonicalRole === 'member') {
+                return NextResponse.json(
+                    { error: "The 'member' role is currently disabled for new role assignments." },
+                    { status: 400 }
+                );
+            }
+
             await adminSupabase
                 .from('company_members')
                 .update({ roles: [canonicalRole] })

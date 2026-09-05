@@ -50,14 +50,18 @@ export async function GET(req: NextRequest) {
                 borrower_company_id,
                 lender_company_id,
                 start_date,
+                end_date,
                 shift_start_time,
                 marketplace_hourly_rate,
                 total_amount,
+                service_fee_amount,
+                worker_payout_amount,
+                acord_fallback_penalty_hours_snapshot,
                 stripe_payment_intent_id,
                 status,
                 insurance_status,
                 worker:worker_profiles(same_day_notice_hours),
-                lender_company:companies!bookings_lender_company_id_fkey(min_billable_hours, stripe_account_id)
+                lender_company:companies!bookings_lender_company_id_fkey(acord_fallback_penalty_hours, min_billable_hours, stripe_account_id)
             `)
             .in('status', ['Confirmed', 'Pending'])
             .eq('insurance_status', 'Pending_Verification');
@@ -81,21 +85,46 @@ export async function GET(req: NextRequest) {
                 if (now >= dropDeadDeadline) {
                     console.log(`[Fallback Insurance Cron] Booking ${booking.id} hit Drop-Dead Deadline at ${dropDeadDeadline.toISOString()}. Auto-cancelling.`);
 
-                    // 1. Calculate Minimum Billable Hours Penalty Amount
-                    // Use min_billable_hours (the real DB column name on companies)
-                    const minHours = Number((booking.lender_company as any)?.min_billable_hours ?? 4);
-                    // Use marketplace_hourly_rate stored at checkout — the agreed all-inclusive billing rate
-                    const rate = Number((booking as any).marketplace_hourly_rate ?? 0);
-                    if (rate <= 0) {
-                        console.error(`[Fallback Insurance Cron] Booking ${booking.id} has no marketplace_hourly_rate — cannot compute penalty accurately. Skipping penalty.`);
-                    }
-                    const penaltyAmount = rate > 0 ? Math.round(minHours * rate * 100) : 0; // in cents
-                    const totalAmountCents = Number(booking.total_amount || 0); // already stored in cents (bigint)
+                    // 1. Calculate Configured ACORD Certificate Penalty Hours
+                    // Priority: snapshot on booking -> lender company config -> fallback 4 hours
+                    const configuredPenaltyHours = Number(
+                        booking.acord_fallback_penalty_hours_snapshot ??
+                        (booking.lender_company as any)?.acord_fallback_penalty_hours ??
+                        4
+                    );
 
-                    // 2. Stripe: Partial refund (release remaining escrow minus penalty)
+                    const rate = Number((booking as any).marketplace_hourly_rate ?? 0);
+                    const totalAmountCents = Number(booking.total_amount || 0); // gross escrow hold in cents
+                    const serviceFeeAmountCents = Number(
+                        booking.service_fee_amount ??
+                        Math.round(totalAmountCents * 0.30)
+                    ); // SmartBench platform fee in cents
+
+                    // Calculate total booking hours to ensure penalty NEVER exceeds booking duration
+                    let totalBookingHours = 8;
+                    if (rate > 0) {
+                        const totalLaborCents = Math.max(0, totalAmountCents - serviceFeeAmountCents);
+                        totalBookingHours = Math.max(1, Math.round(totalLaborCents / (rate * 100)));
+                    } else if (booking.start_date && booking.end_date) {
+                        const start = new Date(booking.start_date);
+                        const end = new Date(booking.end_date);
+                        const diffDays = Math.max(1, Math.ceil(Math.abs(end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1);
+                        totalBookingHours = diffDays * 8;
+                    }
+
+                    // Rule: Penalty should never exceed the amount of hours of the Booking
+                    const effectivePenaltyHours = Math.min(configuredPenaltyHours, totalBookingHours);
+
+                    // Penalty labor payout to lender in cents
+                    const penaltyLaborCents = rate > 0 ? Math.round(effectivePenaltyHours * rate * 100) : 0;
+
+                    // Rule: Borrower is also responsible for paying the full SmartBench Fee for the original booking
+                    const totalDeductionCents = penaltyLaborCents + serviceFeeAmountCents;
+                    const refundAmountCents = Math.max(0, totalAmountCents - totalDeductionCents);
+
+                    // 2. Stripe: Partial refund (release remaining escrow balance minus labor penalty and SmartBench platform fee)
                     if (booking.stripe_payment_intent_id) {
                         try {
-                            const refundAmountCents = Math.max(0, totalAmountCents - penaltyAmount);
                             if (refundAmountCents > 0) {
                                 await stripe.refunds.create({
                                     payment_intent: booking.stripe_payment_intent_id,
@@ -110,26 +139,28 @@ export async function GET(req: NextRequest) {
                     }
 
                     // 3. Auto-cancel the booking in DB with penalty record
+                    // Total penalty amount recorded covers the labor penalty plus retained SmartBench fee
+                    const totalPenaltyAmountDollars = totalDeductionCents / 100;
                     await adminDb.from('bookings').update({
                         status: 'Cancelled',
-                        cancellation_reason: 'Fallback Mode: Missing Insurance Past Drop-Dead Deadline',
+                        cancellation_reason: 'Fallback Mode: Missing ACORD Certificate Past Drop-Dead Deadline',
                         cancelled_at: now.toISOString(),
-                        penalty_amount: penaltyAmount / 100,
+                        penalty_amount: totalPenaltyAmountDollars,
                     }).eq('id', booking.id);
 
                     // 4. Notify both Borrower and Lender
                     await adminDb.from('notifications').insert([
                         {
                             user_id: booking.borrower_company_id,
-                            title: '🚨 Booking Auto-Cancelled: Insurance Deadline Missed',
-                            message: `Booking ${booking.id} was auto-cancelled because required insurance was not approved before the ${dropDeadDeadline.toLocaleTimeString()} deadline. A late cancellation penalty of ${minHours} hours ($${(penaltyAmount / 100).toFixed(2)}) was applied.`,
+                            title: '🚨 Booking Auto-Cancelled: ACORD Certificate Deadline Missed',
+                            message: `Booking ${booking.id} was auto-cancelled because your ACORD Certificate was not provided before the ${dropDeadDeadline.toLocaleTimeString()} deadline. An ACORD default penalty of ${effectivePenaltyHours} hours labor ($${(penaltyLaborCents / 100).toFixed(2)}) plus the full SmartBench platform fee ($${(serviceFeeAmountCents / 100).toFixed(2)}) was retained.`,
                             type: 'error',
                             read: false,
                         },
                         {
                             user_id: booking.lender_company_id,
-                            title: 'ℹ️ Booking Cancelled & Penalty Awarded',
-                            message: `Booking ${booking.id} was auto-cancelled due to borrower insurance default. A penalty compensation of ${minHours} hours ($${(penaltyAmount / 100).toFixed(2)}) has been credited to your account.`,
+                            title: 'ℹ️ Booking Cancelled & ACORD Penalty Awarded',
+                            message: `Booking ${booking.id} was auto-cancelled due to borrower ACORD certificate default. Penalty compensation of ${effectivePenaltyHours} hours ($${(penaltyLaborCents / 100).toFixed(2)}) has been credited to your account.`,
                             type: 'info',
                             read: false,
                         }

@@ -25,7 +25,7 @@ import {
 } from "@/components/ui/select";
 import {
     Shield, Upload, CheckCircle2, AlertTriangle, ExternalLink,
-    Loader2, FileText, X, RefreshCw, Car
+    Loader2, FileText, X, RefreshCw, Car, Pencil, Trash2, Plus
 } from "lucide-react";
 
 // ─── Carrier List from Legal.md §5 ───────────────────────────────────────────
@@ -156,26 +156,35 @@ const ALL_TYPES: PolicyType[] = ["General_Liability", "Workers_Compensation", "A
 function CarrierCombobox({ value, onChange }: { value: string; onChange: (v: string) => void }) {
     const [query, setQuery] = useState(value || "");
     const [open, setOpen] = useState(false);
-    const filtered = query.length > 0
+    const filtered = query.trim().length > 0
         ? ALL_CARRIERS.filter(c => c.toLowerCase().includes(query.toLowerCase())).slice(0, 12)
         : TOP_CARRIERS;
     useEffect(() => { setQuery(value || ""); }, [value]);
-    const select = (carrier: string) => { onChange(carrier); setQuery(carrier); setOpen(false); };
+    const select = (carrier: string) => { 
+        onChange(carrier); 
+        setQuery(carrier); 
+        setOpen(false); 
+    };
     return (
         <div className="relative">
-            <Input value={query} onChange={e => { setQuery(e.target.value); onChange(e.target.value); setOpen(true); }}
-                onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)}
-                placeholder="Search or type carrier name..." className="h-9 text-sm bg-white" />
+            <Input 
+                value={query} 
+                onChange={e => { setQuery(e.target.value); onChange(e.target.value); setOpen(true); }}
+                onClick={() => setOpen(prev => !prev)}
+                onBlur={() => setTimeout(() => setOpen(false), 200)}
+                placeholder="Search or type carrier name..." 
+                className="h-9 text-sm bg-white" 
+            />
             {open && (
                 <div className="absolute z-50 top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-48 overflow-y-auto">
-                    {query.length === 0 && <p className="text-[10px] text-gray-400 px-3 pt-2 pb-1 font-semibold uppercase tracking-wider">Top Carriers</p>}
+                    {query.trim().length === 0 && <p className="text-[10px] text-gray-400 px-3 pt-2 pb-1 font-semibold uppercase tracking-wider">Top Carriers</p>}
                     {filtered.map(carrier => (
                         <button key={carrier} type="button" onMouseDown={() => select(carrier)}
-                            className="w-full text-left px-3 py-2 text-xs hover:bg-blue-50 hover:text-primary transition-colors">{carrier}</button>
+                            className="w-full text-left px-3 py-2 text-xs hover:bg-blue-50 hover:text-primary transition-colors cursor-pointer">{carrier}</button>
                     ))}
-                    {query.length > 0 && !ALL_CARRIERS.includes(query) && (
-                        <button type="button" onMouseDown={() => select(query)}
-                            className="w-full text-left px-3 py-2 text-xs text-primary font-semibold hover:bg-blue-50 transition-colors border-t border-gray-100">
+                    {query.trim().length > 0 && !ALL_CARRIERS.includes(query) && (
+                        <button key="custom-carrier" type="button" onMouseDown={() => select(query)}
+                            className="w-full text-left px-3 py-2 text-xs text-primary font-semibold hover:bg-blue-50 transition-colors border-t border-gray-100 cursor-pointer">
                             + Use &ldquo;{query}&rdquo;
                         </button>
                     )}
@@ -193,14 +202,14 @@ function CGLFields({ form, setForm }: { form: PolicyFormState; setForm: (f: Poli
                 <div className="space-y-1">
                     <Label className="text-xs font-semibold text-gray-700">Per Occurrence Limit <span className="text-red-500">*</span></Label>
                     <p className="text-[10px] text-gray-400">Min $1,000,000</p>
-                    <Input type="number" min={1000000} step={500000} placeholder="1000000"
+                    <Input type="number" min={1000000} step={500000} placeholder="e.g. 1000000"
                         value={form.per_occurrence_limit} onChange={e => setForm({ ...form, per_occurrence_limit: e.target.value })}
                         className="h-8 text-sm bg-white" />
                 </div>
                 <div className="space-y-1">
                     <Label className="text-xs font-semibold text-gray-700">General Aggregate Limit <span className="text-red-500">*</span></Label>
                     <p className="text-[10px] text-gray-400">Min $2,000,000</p>
-                    <Input type="number" min={2000000} step={500000} placeholder="2000000"
+                    <Input type="number" min={2000000} step={500000} placeholder="e.g. 2000000"
                         value={form.general_aggregate_limit} onChange={e => setForm({ ...form, general_aggregate_limit: e.target.value })}
                         className="h-8 text-sm bg-white" />
                 </div>
@@ -342,7 +351,7 @@ function AutoFields({ form, setForm }: { form: PolicyFormState; setForm: (f: Pol
     );
 }
 
-function ComplianceBadge({ status }: { status: string }) {
+function ComplianceBadge({ status, policies = [] }: { status: string; policies?: InsurancePolicy[] }) {
     if (status === "verified_unrestricted") return (
         <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200">
             <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
@@ -361,19 +370,97 @@ function ComplianceBadge({ status }: { status: string }) {
             </div>
         </div>
     );
-    if (status === "action_required") return (
-        <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-red-50 border border-red-200">
-            <AlertTriangle className="h-4 w-4 text-red-600 shrink-0" />
-            <div>
-                <p className="text-xs font-bold text-red-800">Action Required / Suspended</p>
-                <p className="text-[10px] text-red-700">Worker listings hidden from marketplace; cannot initiate or accept bookings.</p>
+    if (status === "action_required") {
+        const issues: string[] = [];
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        const getDaysLeft = (dateStr: string) =>
+            Math.ceil((new Date(dateStr).getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+
+        const cgl = policies.find(p => p.insurance_type === "General_Liability");
+        const wc = policies.find(p => p.insurance_type === "Workers_Compensation");
+        const auto = policies.find(p => p.insurance_type === "Automobile_Liability");
+
+        // 1. Missing coverages
+        if (!cgl) issues.push("Missing Commercial General Liability (CGL) policy");
+        if (!wc) issues.push("Missing Workers' Compensation & Employer's Liability (WC) policy");
+        if (!auto) issues.push("Missing Commercial Automobile Liability policy");
+
+        // 2. Expirations and advance renewal requirements (> 3 days)
+        if (cgl) {
+            const dl = getDaysLeft(cgl.expiration_date);
+            if (dl <= 0) {
+                issues.push(`Commercial General Liability expired on ${cgl.expiration_date}`);
+            } else if (dl <= 3) {
+                issues.push(`Commercial General Liability expires in ${dl} day${dl === 1 ? "" : "s"} (must renew > 3 days prior)`);
+            }
+            if (cgl.additional_insured_type === "none") {
+                issues.push("Commercial General Liability has Additional Insured (AI) set to None");
+            }
+        }
+
+        if (wc) {
+            const dl = getDaysLeft(wc.expiration_date);
+            if (dl <= 0) {
+                issues.push(`Workers' Compensation expired on ${wc.expiration_date}`);
+            } else if (dl <= 3) {
+                issues.push(`Workers' Compensation expires in ${dl} day${dl === 1 ? "" : "s"} (must renew > 3 days prior)`);
+            }
+            if (wc.aee_coverage_type === "none") {
+                issues.push("Workers' Compensation has Alternate Employer Endorsement (AEE) set to None");
+            }
+        }
+
+        if (auto) {
+            const dl = getDaysLeft(auto.expiration_date);
+            if (dl <= 0) {
+                issues.push(`Commercial Automobile Liability expired on ${auto.expiration_date}`);
+            } else if (dl <= 3) {
+                issues.push(`Commercial Automobile Liability expires in ${dl} day${dl === 1 ? "" : "s"} (must renew > 3 days prior)`);
+            }
+        }
+
+        return (
+            <div className="flex items-start gap-3 p-3 rounded-lg bg-red-50 border border-red-200">
+                <AlertTriangle className="h-4 w-4 text-red-600 shrink-0 mt-0.5" />
+                <div className="space-y-1.5 flex-1">
+                    <div>
+                        <p className="text-xs font-bold text-red-800">Action Required / Suspended</p>
+                        <p className="text-[11px] text-red-700 leading-snug">Worker listings hidden from marketplace; cannot initiate or accept bookings.</p>
+                    </div>
+                    {issues.length > 0 && (
+                        <div className="pt-1 border-t border-red-200/60">
+                            <p className="text-[11px] font-semibold text-red-800 mb-1">Specific Issue{issues.length > 1 ? "s" : ""}:</p>
+                            <ul className="list-disc list-inside space-y-0.5">
+                                {issues.map((issue, idx) => (
+                                    <li key={idx} className="text-[11px] text-red-700 leading-tight font-medium">
+                                        {issue}
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    )}
+                </div>
             </div>
-        </div>
-    );
+        );
+    }
     return null;
 }
 
-function ActivePolicyCard({ policy, onUpdate }: { policy: InsurancePolicy; onUpdate: () => void }) {
+function ActivePolicyCard({
+    policy,
+    onUpdate,
+    onEdit,
+    onDelete,
+    deleting
+}: {
+    policy: InsurancePolicy;
+    onUpdate: () => void;
+    onEdit: () => void;
+    onDelete: () => void;
+    deleting?: boolean;
+}) {
     const meta = POLICY_META[policy.insurance_type];
     const status = getPolicyStatus(policy.expiration_date);
     const Icon = meta.icon;
@@ -390,7 +477,20 @@ function ActivePolicyCard({ policy, onUpdate }: { policy: InsurancePolicy; onUpd
                             <p className="text-[11px] text-gray-500">{policy.carrier_name || "Carrier not specified"}</p>
                         </div>
                     </div>
-                    <Badge className={`text-xs px-2 py-0.5 font-semibold shadow-2xs ${status.badgeColor}`}>{status.label}</Badge>
+                    <div className="flex items-center gap-1.5">
+                        <Badge className={`text-xs px-2 py-0.5 font-semibold shadow-2xs ${status.badgeColor}`}>{status.label}</Badge>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            disabled={deleting}
+                            onClick={onDelete}
+                            className="h-7 w-7 p-0 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg cursor-pointer"
+                            title="Delete Policy"
+                        >
+                            {deleting ? <Loader2 size={13} className="animate-spin text-red-600" /> : <Trash2 size={14} />}
+                        </Button>
+                    </div>
                 </div>
                 <div className="space-y-1.5 bg-white p-3 rounded-xl border border-blue-100/60 text-xs">
                     {policy.policy_number && (
@@ -423,16 +523,16 @@ function ActivePolicyCard({ policy, onUpdate }: { policy: InsurancePolicy; onUpd
                     )}
                 </div>
             </div>
-            <div className="flex items-center justify-between gap-2 pt-2 border-t border-blue-100">
+            <div className="flex items-center justify-between gap-1.5 pt-2 border-t border-blue-100 flex-wrap">
                 {policy.document_url ? (
                     <Button type="button" variant="ghost" size="sm" onClick={() => window.open(policy.document_url!, "_blank")}
                         className="text-xs text-primary hover:bg-blue-100/50 h-8 px-2 cursor-pointer font-medium">
                         <ExternalLink size={13} className="mr-1" /> View PDF
                     </Button>
                 ) : <div />}
-                <Button type="button" variant="outline" size="sm" onClick={onUpdate}
-                    className="bg-white hover:bg-gray-50 text-gray-800 border-gray-200 text-xs font-semibold h-8 px-3 rounded-lg shadow-sm cursor-pointer">
-                    <RefreshCw size={12} className="mr-1.5" /> Update / Renew
+                <Button type="button" variant="outline" size="sm" onClick={onEdit}
+                    className="ml-auto bg-white hover:bg-gray-50 text-gray-800 border-gray-200 text-xs font-semibold h-8 px-3 rounded-lg shadow-sm cursor-pointer">
+                    <Pencil size={12} className="mr-1.5 text-gray-500" /> Edit / Renew
                 </Button>
             </div>
         </div>
@@ -457,6 +557,13 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
         Workers_Compensation: defaultPolicyForm(),
         Automobile_Liability: defaultPolicyForm(),
     });
+
+    const [deletingId, setDeletingId] = useState<string | null>(null);
+    const [editingPolicy, setEditingPolicy] = useState<InsurancePolicy | null>(null);
+    const [editForm, setEditForm] = useState<PolicyFormState>(defaultPolicyForm());
+    const [editUploadFile, setEditUploadFile] = useState<File | null>(null);
+    const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+    const [editSaving, setEditSaving] = useState(false);
 
     const setForm = (type: PolicyType, f: PolicyFormState) => setForms(prev => ({ ...prev, [type]: f }));
 
@@ -486,11 +593,141 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
     const openModal = (type?: PolicyType) => {
         setUploadFile(null); setFileChosen(false); setSelfCertified(false); setRenewingType(type || null);
         setForms({
-            General_Liability: { ...defaultPolicyForm(), selected: type === "General_Liability" },
-            Workers_Compensation: { ...defaultPolicyForm(), selected: type === "Workers_Compensation" },
-            Automobile_Liability: { ...defaultPolicyForm(), selected: type === "Automobile_Liability" },
+            General_Liability: { ...defaultPolicyForm(), selected: type === "General_Liability" || !type },
+            Workers_Compensation: { ...defaultPolicyForm(), selected: type === "Workers_Compensation" || !type },
+            Automobile_Liability: { ...defaultPolicyForm(), selected: type === "Automobile_Liability" || !type },
         });
         setIsModalOpen(true);
+    };
+
+    const openEditModal = (policy: InsurancePolicy) => {
+        setEditingPolicy(policy);
+        setEditForm({
+            selected: true,
+            carrier_name: policy.carrier_name || "",
+            policy_number: policy.policy_number || "",
+            expiration_date: policy.expiration_date ? policy.expiration_date.split("T")[0] : "",
+            blanket_waiver: policy.blanket_waiver_of_subrogation ?? false,
+            per_occurrence_limit: policy.per_occurrence_limit ? String(policy.per_occurrence_limit) : "",
+            general_aggregate_limit: policy.general_aggregate_limit ? String(policy.general_aggregate_limit) : "",
+            additional_insured_type: policy.additional_insured_type || "",
+            wc_part1_type: policy.wc_part1_type || "statutory_limits",
+            wc_part2_limit: policy.wc_part2_employer_liability_limit ? String(policy.wc_part2_employer_liability_limit) : "",
+            wc_part3_states: policy.wc_part3_other_states || "",
+            wc_specific_states: Array.isArray(policy.wc_specific_states) ? policy.wc_specific_states : [],
+            aee_coverage_type: policy.aee_coverage_type || "",
+            auto_covered_autos: Array.isArray(policy.auto_covered_autos) ? policy.auto_covered_autos : [],
+            auto_csl_limit: policy.auto_csl_limit ? String(policy.auto_csl_limit) : "",
+            auto_additional_insured: policy.auto_additional_insured ?? false,
+        });
+        setEditUploadFile(null);
+        setIsEditModalOpen(true);
+    };
+
+    const [policyToDelete, setPolicyToDelete] = useState<InsurancePolicy | null>(null);
+
+    const confirmDelete = async () => {
+        if (!policyToDelete) return;
+        const policy = policyToDelete;
+        const meta = POLICY_META[policy.insurance_type];
+        setDeletingId(policy.id);
+        setPolicyToDelete(null);
+        try {
+            const res = await fetch(`/api/upload/insurance?id=${encodeURIComponent(policy.id)}`, {
+                method: "DELETE",
+            });
+            const result = await res.json();
+            if (!res.ok || result.error) throw new Error(result.error || "Failed to delete policy");
+
+            toast({ title: `${meta.short} Policy deleted`, variant: "success" });
+            if (result.compliance_status) {
+                setComplianceStatus(result.compliance_status);
+            }
+            await loadPolicies();
+        } catch (err: any) {
+            toast({ title: "Delete Failed", description: err.message, variant: "destructive" });
+        } finally {
+            setDeletingId(null);
+        }
+    };
+
+    const handleEditSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!editingPolicy) return;
+
+        if (!editForm.carrier_name) {
+            toast({ title: "Carrier name is required", variant: "destructive" });
+            return;
+        }
+        if (!editForm.policy_number) {
+            toast({ title: "Policy number is required", variant: "destructive" });
+            return;
+        }
+        if (!editForm.expiration_date) {
+            toast({ title: "Expiration date is required", variant: "destructive" });
+            return;
+        }
+        if (!validateExpiry(editForm.expiration_date)) {
+            toast({ title: "Expiration date must be more than 3 days in the future", variant: "destructive" });
+            return;
+        }
+
+        if (editingPolicy.insurance_type === "Automobile_Liability") {
+            const autos = editForm.auto_covered_autos;
+            const autoValid = autos.includes("any_auto") || (autos.includes("hired") && autos.includes("non_owned"));
+            if (!autoValid) {
+                toast({ title: "Invalid Covered Autos Selection", description: 'Must select "Any Auto" OR both "Hired Autos" AND "Non-Owned Autos".', variant: "destructive" });
+                return;
+            }
+        }
+
+        setEditSaving(true);
+        try {
+            const fd = new FormData();
+            fd.append("policy_id", editingPolicy.id);
+            fd.append("carrier_name", editForm.carrier_name);
+            fd.append("policy_number", editForm.policy_number);
+            fd.append("expiration_date", editForm.expiration_date);
+            fd.append("blanket_waiver_of_subrogation", String(editForm.blanket_waiver));
+
+            if (editingPolicy.insurance_type === "General_Liability") {
+                if (editForm.per_occurrence_limit) fd.append("per_occurrence_limit", editForm.per_occurrence_limit);
+                if (editForm.general_aggregate_limit) fd.append("general_aggregate_limit", editForm.general_aggregate_limit);
+                fd.append("additional_insured_type", editForm.additional_insured_type);
+            } else if (editingPolicy.insurance_type === "Workers_Compensation") {
+                fd.append("wc_part1_type", editForm.wc_part1_type);
+                if (editForm.wc_part2_limit) fd.append("wc_part2_employer_liability_limit", editForm.wc_part2_limit);
+                fd.append("wc_part3_other_states", editForm.wc_part3_states);
+                fd.append("wc_specific_states", JSON.stringify(editForm.wc_specific_states));
+                fd.append("aee_coverage_type", editForm.aee_coverage_type);
+            } else if (editingPolicy.insurance_type === "Automobile_Liability") {
+                fd.append("auto_covered_autos", JSON.stringify(editForm.auto_covered_autos));
+                if (editForm.auto_csl_limit) fd.append("auto_csl_limit", editForm.auto_csl_limit);
+                fd.append("auto_additional_insured", String(editForm.auto_additional_insured));
+            }
+
+            if (editUploadFile) {
+                fd.append("file", editUploadFile);
+            }
+
+            const res = await fetch("/api/upload/insurance", {
+                method: "PATCH",
+                body: fd,
+            });
+            const result = await res.json();
+            if (!res.ok || result.error) throw new Error(result.error || "Failed to update policy");
+
+            toast({ title: editUploadFile ? "Policy & document renewed ✓" : "Policy updated successfully ✓", variant: "success" });
+            if (result.compliance_status) {
+                setComplianceStatus(result.compliance_status);
+            }
+            setIsEditModalOpen(false);
+            await loadPolicies();
+        } catch (err: any) {
+            toast({ title: "Update Failed", description: err.message, variant: "destructive" });
+        } finally {
+            setEditSaving(false);
+        }
     };
 
     const validateFile = (file: File) => {
@@ -597,18 +834,35 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
 
     return (
         <div className="space-y-6">
-            {complianceStatus !== "pending" && <ComplianceBadge status={complianceStatus} />}
+            {complianceStatus !== "pending" && <ComplianceBadge status={complianceStatus} policies={policies} />}
 
             <Card className="shadow-sm border-card-border">
-                <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4">
-                    <CardTitle className="text-base font-bold text-gray-900">Active Insurance Policies</CardTitle>
-                    <p className="text-sm text-text-secondary">All three coverages are required to participate on the platform: Commercial General Liability, Workers&apos; Compensation, and Commercial Automobile Liability.</p>
+                <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4 flex flex-row items-center justify-between gap-4">
+                    <div>
+                        <CardTitle className="text-base font-bold text-gray-900">Active Insurance Policies</CardTitle>
+                        <p className="text-sm text-text-secondary">All three coverages are required to participate on the platform: Commercial General Liability, Workers&apos; Compensation, and Commercial Automobile Liability.</p>
+                    </div>
+                    <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => openModal()}
+                        className="cursor-pointer shrink-0 font-semibold text-xs shadow-sm bg-primary hover:bg-primary/90 text-white"
+                    >
+                        <Plus size={14} className="mr-1.5" /> Upload Certificate
+                    </Button>
                 </CardHeader>
                 <CardContent className="p-6 space-y-6">
                     {policies.length > 0 && (
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                             {policies.map(policy => (
-                                <ActivePolicyCard key={policy.id} policy={policy} onUpdate={() => openModal(policy.insurance_type as PolicyType)} />
+                                <ActivePolicyCard
+                                    key={policy.id}
+                                    policy={policy}
+                                    onUpdate={() => openModal(policy.insurance_type as PolicyType)}
+                                    onEdit={() => openEditModal(policy)}
+                                    onDelete={() => setPolicyToDelete(policy)}
+                                    deleting={deletingId === policy.id}
+                                />
                             ))}
                         </div>
                     )}
@@ -667,8 +921,8 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
             </Card>
 
             <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
-                <DialogContent className="sm:max-w-2xl bg-white p-6 max-h-[90vh] overflow-y-auto">
-                    <DialogHeader>
+                <DialogContent className="sm:max-w-2xl w-[95vw] bg-white p-0 max-h-[85vh] flex flex-col overflow-hidden">
+                    <DialogHeader className="p-5 pb-3 border-b border-gray-100 shrink-0">
                         <DialogTitle className="text-base font-bold text-gray-900">
                             {renewingType ? `Update ${POLICY_META[renewingType].label}` : "Upload Insurance Certificate"}
                         </DialogTitle>
@@ -677,8 +931,9 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                         </DialogDescription>
                     </DialogHeader>
 
-                    <form onSubmit={handleSubmit} className="space-y-5 pt-2">
-                        <div className="space-y-1.5">
+                    <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+                        <div className="flex-1 overflow-y-auto p-5 space-y-4">
+                            <div className="space-y-1.5">
                             <Label className="text-xs font-semibold text-gray-700">Insurance Certificate (PDF)</Label>
                             <div
                                 onDragOver={e => { e.preventDefault(); setIsDragging(true); }}
@@ -772,16 +1027,196 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                             </div>
                         )}
 
-                        <div className="flex justify-end gap-2 pt-3 border-t border-gray-100">
+                        </div>
+
+                        <div className="flex justify-end gap-2 p-4 border-t border-gray-100 bg-gray-50/50 shrink-0">
                             <Button type="button" variant="outline" size="sm" onClick={() => setIsModalOpen(false)} className="cursor-pointer text-xs">Cancel</Button>
                             <Button type="submit" size="sm"
                                 disabled={saving || selectedTypes.length === 0 || !selfCertified || !(companyId || resolvedCompanyId)}
-                                className="cursor-pointer text-xs">
+                                className="cursor-pointer text-xs bg-primary hover:bg-primary/90 text-white">
                                 {saving ? <Loader2 size={13} className="animate-spin mr-1.5" /> : <Upload size={13} className="mr-1.5" />}
                                 {saving ? "Saving..." : `Submit ${selectedTypes.length > 1 ? selectedTypes.length + " Policies" : "Policy"}`}
                             </Button>
                         </div>
                     </form>
+                </DialogContent>
+            </Dialog>
+
+            {/* Edit Policy Details Modal */}
+            <Dialog open={isEditModalOpen} onOpenChange={setIsEditModalOpen}>
+                <DialogContent className="sm:max-w-2xl w-[95vw] bg-white p-0 max-h-[85vh] flex flex-col overflow-hidden">
+                    <DialogHeader className="p-5 pb-3 border-b border-gray-100 shrink-0">
+                        <DialogTitle className="text-base font-bold text-gray-900">
+                            {editingPolicy ? `Edit ${POLICY_META[editingPolicy.insurance_type].label}` : "Edit Policy"}
+                        </DialogTitle>
+                        <DialogDescription className="text-xs text-text-secondary">
+                            Update policy coverage details, limits, carrier information, or expiration date.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    {editingPolicy && (
+                        <form onSubmit={handleEditSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+                            <div className="flex-1 overflow-y-auto p-5 space-y-4">
+                                <div className="space-y-1.5 p-3 rounded-xl border border-gray-200 bg-gray-50/60">
+                                    <Label className="text-xs font-semibold text-gray-700 flex items-center justify-between">
+                                        <span>Policy Certificate (PDF)</span>
+                                        {editingPolicy.document_url && (
+                                            <button
+                                                type="button"
+                                                onClick={() => window.open(editingPolicy.document_url!, "_blank")}
+                                                className="text-[11px] text-primary hover:underline flex items-center gap-1 font-normal cursor-pointer"
+                                            >
+                                                <ExternalLink size={11} /> View Current PDF
+                                            </button>
+                                        )}
+                                    </Label>
+                                    <div
+                                        onClick={() => document.getElementById("edit-ins-pdf-input")?.click()}
+                                        className={`border border-dashed rounded-lg p-3 text-center transition-all cursor-pointer flex items-center justify-center gap-2 ${editUploadFile ? "border-emerald-300 bg-emerald-50/60" : "border-gray-300 bg-white hover:border-primary/50 hover:bg-blue-50/30"}`}
+                                    >
+                                        <input
+                                            id="edit-ins-pdf-input"
+                                            type="file"
+                                            accept=".pdf"
+                                            className="hidden"
+                                            onChange={e => {
+                                                const file = e.target.files?.[0];
+                                                if (file && validateFile(file)) {
+                                                    setEditUploadFile(file);
+                                                }
+                                            }}
+                                        />
+                                        {editUploadFile ? (
+                                            <div className="flex items-center justify-between w-full px-2">
+                                                <div className="flex items-center gap-2 text-left">
+                                                    <FileText size={16} className="text-emerald-600 shrink-0" />
+                                                    <div className="truncate max-w-[280px]">
+                                                        <p className="text-xs font-bold text-gray-900 truncate">{editUploadFile.name}</p>
+                                                        <p className="text-[10px] text-gray-500">{(editUploadFile.size / (1024 * 1024)).toFixed(2)} MB · Ready to upload</p>
+                                                    </div>
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    onClick={e => { e.stopPropagation(); setEditUploadFile(null); }}
+                                                    className="text-gray-400 hover:text-gray-700 cursor-pointer p-1"
+                                                    title="Remove file"
+                                                >
+                                                    <X size={14} />
+                                                </button>
+                                            </div>
+                                        ) : (
+                                            <div className="flex items-center gap-2 text-gray-600">
+                                                <Upload size={14} className="text-gray-400" />
+                                                <span className="text-xs">
+                                                    <span className="text-primary font-medium hover:underline">Upload replacement PDF</span> (optional)
+                                                </span>
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+
+                                <div className="space-y-1">
+                                    <Label className="text-xs font-semibold text-gray-700">Insurance Carrier Name <span className="text-red-500">*</span></Label>
+                                    <CarrierCombobox value={editForm.carrier_name} onChange={v => setEditForm(prev => ({ ...prev, carrier_name: v }))} />
+                                </div>
+                                <div className="space-y-1">
+                                    <Label className="text-xs font-semibold text-gray-700">Policy Number <span className="text-red-500">*</span></Label>
+                                    <Input
+                                        placeholder="Policy number"
+                                        value={editForm.policy_number}
+                                        onChange={e => setEditForm(prev => ({ ...prev, policy_number: e.target.value }))}
+                                        className="h-8 text-sm bg-white"
+                                    />
+                                </div>
+                                <div className="space-y-1">
+                                    <Label className="text-xs font-semibold text-gray-700">Expiration Date <span className="text-red-500">*</span></Label>
+                                    <Input
+                                        type="date"
+                                        value={editForm.expiration_date}
+                                        min={minDateStr}
+                                        onChange={e => setEditForm(prev => ({ ...prev, expiration_date: e.target.value }))}
+                                        className="h-8 text-sm bg-white"
+                                    />
+                                    <p className="text-[10px] text-gray-400">Must be more than 3 days in the future.</p>
+                                </div>
+
+                                {editingPolicy.insurance_type === "General_Liability" && (
+                                    <CGLFields form={editForm} setForm={setEditForm} />
+                                )}
+                                {editingPolicy.insurance_type === "Workers_Compensation" && (
+                                    <WCFields form={editForm} setForm={setEditForm} />
+                                )}
+                                {editingPolicy.insurance_type === "Automobile_Liability" && (
+                                    <AutoFields form={editForm} setForm={setEditForm} />
+                                )}
+                            </div>
+
+                            <div className="flex justify-end gap-2 p-4 border-t border-gray-100 bg-gray-50/50 shrink-0">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => setIsEditModalOpen(false)}
+                                    className="cursor-pointer text-xs"
+                                >
+                                    Cancel
+                                </Button>
+                                <Button
+                                    type="submit"
+                                    size="sm"
+                                    disabled={editSaving}
+                                    className="cursor-pointer text-xs bg-primary hover:bg-primary/90 text-white"
+                                >
+                                    {editSaving ? <Loader2 size={13} className="animate-spin mr-1.5" /> : <Pencil size={13} className="mr-1.5" />}
+                                    {editSaving ? "Saving..." : "Save Changes"}
+                                </Button>
+                            </div>
+                        </form>
+                    )}
+                </DialogContent>
+            </Dialog>
+
+            {/* Delete Confirmation Modal */}
+            <Dialog open={!!policyToDelete} onOpenChange={open => { if (!open) setPolicyToDelete(null); }}>
+                <DialogContent className="max-w-md bg-white p-6">
+                    <DialogHeader>
+                        <DialogTitle className="text-base font-bold text-gray-900 flex items-center gap-2">
+                            <AlertTriangle className="h-5 w-5 text-red-600 shrink-0" />
+                            Delete Insurance Policy
+                        </DialogTitle>
+                        <DialogDescription className="text-xs text-text-secondary pt-1">
+                            {policyToDelete && (
+                                <>
+                                    Are you sure you want to delete this{" "}
+                                    <span className="font-semibold text-gray-800">
+                                        {POLICY_META[policyToDelete.insurance_type].label}
+                                    </span>{" "}
+                                    policy{policyToDelete.policy_number ? ` (#${policyToDelete.policy_number})` : ""}? 
+                                    This action will mark the policy inactive and re-evaluate your marketplace compliance status.
+                                </>
+                            )}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="flex justify-end gap-2 pt-4 border-t border-gray-100">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setPolicyToDelete(null)}
+                            className="cursor-pointer text-xs"
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            type="button"
+                            size="sm"
+                            onClick={confirmDelete}
+                            className="cursor-pointer text-xs bg-red-600 hover:bg-red-700 text-white font-semibold"
+                        >
+                            <Trash2 size={13} className="mr-1.5" />
+                            Delete Policy
+                        </Button>
+                    </div>
                 </DialogContent>
             </Dialog>
         </div>

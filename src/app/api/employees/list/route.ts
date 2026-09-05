@@ -70,17 +70,20 @@ export async function POST(request: NextRequest) {
         minValidDate.setDate(minValidDate.getDate() + 3);
         const minValidDateStr = minValidDate.toISOString().split('T')[0];
 
+        const isPolicyValid = (p: any) =>
+            Boolean(p.is_self_certified_by_lender) || (Boolean(p.expiration_date) && p.expiration_date > minValidDateStr);
+
         const hasValidGL = policies?.some(p =>
             (p.insurance_type === 'General Liability' || p.insurance_type === 'General_Liability') &&
-            p.expiration_date > minValidDateStr
+            isPolicyValid(p)
         );
         const hasValidWC = policies?.some(p =>
-            (p.insurance_type === 'Workers Compensation' || p.insurance_type === 'Workers_Compensation') &&
-            (p.is_self_certified_by_lender || p.expiration_date > minValidDateStr)
+            (p.insurance_type === 'Workers Compensation' || p.insurance_type === 'Workers_Compensation' || p.insurance_type === "Workers' Compensation" || p.insurance_type === "Workers Comp") &&
+            isPolicyValid(p)
         );
         const hasValidAuto = policies?.some(p =>
-            (p.insurance_type === 'Automobile Liability' || p.insurance_type === 'Automobile_Liability') &&
-            p.expiration_date > minValidDateStr
+            (p.insurance_type === 'Automobile Liability' || p.insurance_type === 'Automobile_Liability' || p.insurance_type === 'Commercial_Auto' || p.insurance_type === 'Commercial Auto' || p.insurance_type === 'Auto_Liability') &&
+            isPolicyValid(p)
         );
 
         if (!hasValidGL || !hasValidWC || !hasValidAuto) {

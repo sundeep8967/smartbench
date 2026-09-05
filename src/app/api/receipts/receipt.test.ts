@@ -28,6 +28,7 @@ describe('/api/receipts/[bookingId]', () => {
             from: vi.fn().mockReturnThis(),
             select: vi.fn().mockReturnThis(),
             eq: vi.fn().mockReturnThis(),
+            in: vi.fn().mockResolvedValue({ data: [], error: null }),
             maybeSingle: vi.fn().mockResolvedValue({
                 data: {
                     id: 'book_receipt_123',
@@ -120,5 +121,43 @@ describe('/api/receipts/[bookingId]', () => {
         const req = new NextRequest('http://localhost/api/receipts/book_receipt_123');
         const res = await GET(req, { params: Promise.resolve({ bookingId: 'book_receipt_123' }) });
         expect(res.status).toBe(403);
+    });
+
+    it('includes approved overtime requests as dedicated line items and updates total invoice amount', async () => {
+        (getTenantContext as any).mockResolvedValue({
+            company_id: 'comp_borrower',
+            roles: ['Admin'],
+        });
+
+        mockClient.in.mockResolvedValueOnce({
+            data: [
+                {
+                    id: 'ot_req_test_1',
+                    shift_date: '2026-09-06',
+                    requested_hours: 2,
+                    overtime_rate: 75,
+                    total_amount_cents: 15000, // $150.00
+                    service_fee_amount_cents: 4500, // $45.00 (30%)
+                    worker_payout_amount_cents: 10500, // $105.00 (70%)
+                    payment_status: 'Captured',
+                    status: 'Approved',
+                }
+            ],
+            error: null,
+        });
+
+        const req = new NextRequest('http://localhost/api/receipts/book_receipt_123');
+        const res = await GET(req, { params: Promise.resolve({ bookingId: 'book_receipt_123' }) });
+        const json = await res.json();
+
+        expect(res.status).toBe(200);
+        expect(json.overtimeLineItems).toHaveLength(1);
+        expect(json.overtimeLineItems[0].hours).toBe(2);
+        expect(json.overtimeLineItems[0].rate).toBe('75.00');
+        expect(json.overtimeLineItems[0].totalAmount).toBe('150.00');
+        // Combined total: regular $1440.00 + overtime $150.00 = $1590.00
+        expect(json.financials.regularLaborAmount).toBe('1440.00');
+        expect(json.financials.overtimeLaborAmount).toBe('150.00');
+        expect(json.financials.totalPaidAmount).toBe('1590.00');
     });
 });
