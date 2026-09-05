@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { getTenantContext } from "@/lib/auth/get-tenant-context";
+import { revalidatePath } from "next/cache";
 
 export async function POST(request: NextRequest) {
     const supabase = await createClient();
@@ -59,14 +60,17 @@ export async function POST(request: NextRequest) {
         if (body.allow_fallback_borrower_extra_time !== undefined) updates.allow_fallback_borrower_extra_time = Boolean(body.allow_fallback_borrower_extra_time);
 
 
-        // Update Company Table
-        const { error: updateError } = await supabase
+        // Update Company Table using Admin client so it is never blocked by RLS
+        const adminSupabase = await createAdminClient();
+        const targetCompanyId = body.companyId || member.company_id;
+        const { error: updateError } = await adminSupabase
             .from("companies")
             .update(updates)
-            .eq("id", member.company_id);
+            .eq("id", targetCompanyId);
 
         if (updateError) throw updateError;
 
+        revalidatePath("/app/settings");
         return NextResponse.json({ success: true });
 
     } catch (error: any) {

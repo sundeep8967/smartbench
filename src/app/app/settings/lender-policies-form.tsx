@@ -2,14 +2,13 @@
 
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/components/ui/use-toast";
-import { AlertTriangle, Save, Loader2, Info } from "lucide-react";
+import { AlertTriangle, Info } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 interface PolicyData {
@@ -25,7 +24,7 @@ interface PolicyData {
     ot_rule_weekly: boolean;
     ot_rule_weekend: boolean;
     trial_policy: string;
-    no_show_fee_hours: number;
+    no_show_fee_hours: number | string;
     long_term_recall_notice_days: number | string;
     minimum_shift_length_hours: number;
     // Legal.md §5: Insurance fallback policy toggle
@@ -33,15 +32,17 @@ interface PolicyData {
 }
 
 interface LenderPoliciesFormProps {
+    company?: any;
     initialData?: Partial<PolicyData>;
     companyId?: string;
+    onSaved?: () => void | Promise<void>;
 }
 
-const buildFormValues = (data?: Partial<PolicyData>): PolicyData => ({
+const buildFormValues = (data?: any): PolicyData => ({
     break_policy_type: data?.break_policy_type || 'Paid',
     break_duration_minutes: data?.break_duration_minutes ?? 15,
     break_required_after_hours: data?.break_required_after_hours ?? 4,
-    break_policy_details: (data as any)?.break_policy_details || '',
+    break_policy_details: data?.break_policy_details || '',
     lunch_policy_type: data?.lunch_policy_type || 'Unpaid',
     lunch_duration_minutes: data?.lunch_duration_minutes ?? 30,
     lunch_required_after_hours: data?.lunch_required_after_hours ?? 6,
@@ -50,34 +51,36 @@ const buildFormValues = (data?: Partial<PolicyData>): PolicyData => ({
     ot_rule_weekly: data?.ot_rule_weekly ?? false,
     ot_rule_weekend: data?.ot_rule_weekend ?? false,
     trial_policy: data?.trial_policy || '2_Hours',
-    no_show_fee_hours: data?.no_show_fee_hours ?? 4.0,
-    long_term_recall_notice_days: (data as any)?.long_term_recall_notice_days ?? 3,
-    minimum_shift_length_hours: (data as any)?.minimum_shift_length_hours ?? 8,
-    allow_fallback_borrower_extra_time: (data as any)?.allow_fallback_borrower_extra_time ?? false,
+    no_show_fee_hours: data?.no_show_fee_hours !== undefined && data?.no_show_fee_hours !== null && data?.no_show_fee_hours !== '' ? Number(data.no_show_fee_hours) : 4.0,
+    long_term_recall_notice_days: data?.long_term_recall_notice_days !== undefined && data?.long_term_recall_notice_days !== null && data?.long_term_recall_notice_days !== '' ? Number(data.long_term_recall_notice_days) : 3,
+    minimum_shift_length_hours: data?.minimum_shift_length_hours ?? 8,
+    allow_fallback_borrower_extra_time: data?.allow_fallback_borrower_extra_time ?? false,
 });
 
-export function LenderPoliciesForm({ initialData, companyId }: LenderPoliciesFormProps) {
+export function LenderPoliciesForm({ company, initialData, companyId, onSaved }: LenderPoliciesFormProps) {
     const { toast } = useToast();
     const [saving, setSaving] = useState(false);
     const [selfAttested, setSelfAttested] = useState(false);
 
-    const [baselineData, setBaselineData] = useState<PolicyData>(() => buildFormValues(initialData));
-    const [formData, setFormData] = useState<PolicyData>(() => buildFormValues(initialData));
+    const sourceData = company || initialData;
+    const targetCompanyId = companyId || company?.id || sourceData?.id;
 
-    // Keep baseline synchronized when initialData loads or changes from server fetch
-    const initialDataRef = useRef(initialData);
+    const [baselineData, setBaselineData] = useState<PolicyData>(() => buildFormValues(sourceData));
+    const [formData, setFormData] = useState<PolicyData>(() => buildFormValues(sourceData));
+
+    const isDirtyRef = useRef(false);
+    const hasInitializedRef = useRef(Boolean(sourceData?.id));
+
+    // Synchronize baseline when fresh company data arrives from server (without wiping active user edits)
     useEffect(() => {
-        if (initialData && initialData !== initialDataRef.current) {
-            initialDataRef.current = initialData;
-            const updatedBaseline = buildFormValues(initialData);
-            setBaselineData(updatedBaseline);
-            setFormData(prev => {
-                // If the user hasn't edited anything away from previous baseline, update form directly
-                const isFormDirty = JSON.stringify(prev) !== JSON.stringify(baselineData);
-                return isFormDirty ? prev : updatedBaseline;
-            });
+        if (!sourceData?.id) return;
+        if (!hasInitializedRef.current || !isDirtyRef.current) {
+            hasInitializedRef.current = true;
+            const updated = buildFormValues(sourceData);
+            setBaselineData(updated);
+            setFormData(updated);
         }
-    }, [initialData, baselineData]);
+    }, [sourceData?.id, sourceData?.updated_at]);
 
     const handleChange = (field: keyof PolicyData, value: any) => {
         setFormData(prev => ({ ...prev, [field]: value }));
@@ -86,6 +89,8 @@ export function LenderPoliciesForm({ initialData, companyId }: LenderPoliciesFor
     const isDirty = useMemo(() => {
         return JSON.stringify(formData) !== JSON.stringify(baselineData);
     }, [formData, baselineData]);
+
+    isDirtyRef.current = isDirty;
 
     // Dispatch dirty status so the global header Save button enables/disables
     useEffect(() => {
@@ -112,6 +117,9 @@ export function LenderPoliciesForm({ initialData, companyId }: LenderPoliciesFor
                 description: "Recall notice cannot be less than 3 days. Minimum allowed is 3 days.",
                 variant: "destructive",
             });
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: false } }));
+            }
             return;
         }
 
@@ -126,18 +134,32 @@ export function LenderPoliciesForm({ initialData, companyId }: LenderPoliciesFor
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     ...formData,
+                    no_show_fee_hours: formData.no_show_fee_hours === "" ? 0 : Number(formData.no_show_fee_hours),
                     long_term_recall_notice_days: Number(formData.long_term_recall_notice_days),
-                    companyId,
+                    companyId: targetCompanyId,
                 }),
             });
             if (!res.ok) {
                 const data = await res.json().catch(() => ({}));
                 throw new Error(data.error || "Failed to save policies");
             }
-            toast({ title: "Policies Saved ✓", description: "Your company policies have been updated successfully.", variant: "success" });
+
+            // Immediately reset saving and dirty states so the top-right button stops spinning right away
+            setSaving(false);
             setBaselineData(formData);
             if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: false } }));
                 window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty: false } }));
+            }
+            toast({ title: "Policies Saved ✓", description: "Your company policies have been updated successfully.", variant: "success" });
+
+            // Trigger background parent refresh non-blocking so it never keeps the save button spinning
+            if (onSaved) {
+                try {
+                    void onSaved();
+                } catch (refreshErr) {
+                    console.error("Background refresh error after policy save:", refreshErr);
+                }
             }
         } catch (err: any) {
             toast({ title: "Error", description: err.message, variant: "destructive" });
@@ -145,18 +167,22 @@ export function LenderPoliciesForm({ initialData, companyId }: LenderPoliciesFor
             setSaving(false);
             if (typeof window !== "undefined") {
                 window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: false } }));
+                window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty: false } }));
             }
         }
     };
 
+    const handleSaveRef = useRef(handleSave);
+    handleSaveRef.current = handleSave;
+
     // Listen to global header Save button click
     useEffect(() => {
         const handleTrigger = () => {
-            handleSave();
+            handleSaveRef.current();
         };
         window.addEventListener("triggerProfileSave", handleTrigger);
         return () => window.removeEventListener("triggerProfileSave", handleTrigger);
-    });
+    }, []);
 
     return (
         <form id="lender-policies-form" onSubmit={handleSave} className="space-y-6">
@@ -260,7 +286,10 @@ export function LenderPoliciesForm({ initialData, companyId }: LenderPoliciesFor
                                 max={24}
                                 step={0.5}
                                 value={formData.no_show_fee_hours}
-                                onChange={e => handleChange('no_show_fee_hours', parseFloat(e.target.value) || 0)}
+                                onChange={e => {
+                                    const val = e.target.value;
+                                    handleChange('no_show_fee_hours', val === '' ? '' : parseFloat(val));
+                                }}
                                 className="bg-white h-9 text-sm w-full"
                             />
                         </div>
@@ -368,12 +397,6 @@ export function LenderPoliciesForm({ initialData, companyId }: LenderPoliciesFor
                         I certify that my company's break, lunch, and overtime policies comply with all applicable labor laws. I accept full legal liability for these configurations.
                     </Label>
                 </div>
-            </div>
-
-            <div className="flex justify-end">
-                <Button type="submit" disabled={saving || !isDirty}>
-                    {saving ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : <><Save className="mr-2 h-4 w-4" /> Save Policies</>}
-                </Button>
             </div>
         </form>
     );
