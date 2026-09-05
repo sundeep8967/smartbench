@@ -197,4 +197,93 @@ describe('POST /api/employees/edit RBAC', () => {
         const data = await res.json();
         expect(data.error).toContain('Only company admins can modify member roles');
     });
+
+    it('returns 400 when an admin attempts to approve a profile missing English proficiency', async () => {
+        const { createClient, createAdminClient } = await import('@/lib/supabase/server');
+        const { getTenantContext } = await import('@/lib/auth/get-tenant-context');
+
+        (createClient as any).mockResolvedValue({
+            auth: {
+                getUser: vi.fn().mockResolvedValue({ data: { user: { id: 'admin_1' } }, error: null }),
+            },
+            from: vi.fn().mockReturnValue({
+                select: vi.fn().mockReturnValue({
+                    eq: vi.fn().mockReturnValue({
+                        eq: vi.fn().mockReturnValue({
+                            eq: vi.fn().mockReturnValue({
+                                maybeSingle: vi.fn().mockResolvedValue({
+                                    data: { id: 'worker_member_1', roles: ['worker'] },
+                                    error: null,
+                                }),
+                            }),
+                        }),
+                    }),
+                }),
+            }),
+        });
+
+        (createAdminClient as any).mockReturnValue({
+            from: vi.fn().mockImplementation((table: string) => {
+                if (table === 'users') {
+                    return {
+                        select: vi.fn().mockReturnValue({
+                            eq: vi.fn().mockReturnValue({
+                                maybeSingle: vi.fn().mockResolvedValue({
+                                    data: { full_name: 'John Doe', mobile_number: '555-123-4567' },
+                                }),
+                            }),
+                        }),
+                    };
+                }
+                if (table === 'worker_profiles') {
+                    return {
+                        select: vi.fn().mockReturnValue({
+                            eq: vi.fn().mockReturnValue({
+                                maybeSingle: vi.fn().mockResolvedValue({
+                                    data: { home_zip_code: '55401', home_city: 'Minneapolis', languages: [] },
+                                }),
+                            }),
+                        }),
+                    };
+                }
+                if (table === 'worker_roles') {
+                    return {
+                        select: vi.fn().mockReturnValue({
+                            eq: vi.fn().mockReturnValue({
+                                eq: vi.fn().mockReturnValue({
+                                    maybeSingle: vi.fn().mockResolvedValue({
+                                        data: { id: 'wr_1', trade_id: 't_1', role_id: 'r_1' },
+                                    }),
+                                }),
+                            }),
+                        }),
+                    };
+                }
+                return {
+                    update: vi.fn().mockReturnValue({ eq: vi.fn().mockResolvedValue({ error: null }) }),
+                    insert: vi.fn().mockResolvedValue({ error: null }),
+                };
+            }),
+        });
+
+        (getTenantContext as any).mockResolvedValue({
+            company_id: 'comp_1',
+            roles: ['admin'],
+            status: 'Active',
+        });
+
+        const req = new NextRequest('http://localhost/api/employees/edit', {
+            method: 'POST',
+            body: JSON.stringify({
+                workerId: 'worker_1',
+                approve: true,
+            }),
+        });
+
+        const res = await POST(req);
+        expect(res.status).toBe(400);
+        const data = await res.json();
+        expect(data.error).toContain('English Proficiency');
+    });
 });
+

@@ -262,7 +262,7 @@ export async function POST(request: NextRequest) {
         if (approve) {
             const [workerUserData, workerProfileData, primaryRoleData] = await Promise.all([
                 (adminSupabase.from('users') as any).select('full_name, mobile_number').eq('id', workerId).maybeSingle(),
-                adminSupabase.from('worker_profiles').select('home_zip_code, home_city').eq('user_id', workerId).maybeSingle(),
+                adminSupabase.from('worker_profiles').select('home_zip_code, home_city, languages').eq('user_id', workerId).maybeSingle(),
                 adminSupabase.from('worker_roles').select('id, trade_id, role_id').eq('worker_id', workerId).eq('role_type', 'primary').maybeSingle(),
             ]);
 
@@ -270,13 +270,17 @@ export async function POST(request: NextRequest) {
             const hasPhone = Boolean(workerUserData.data?.mobile_number?.trim());
             const hasAddress = Boolean(workerProfileData.data?.home_zip_code?.trim() || workerProfileData.data?.home_city?.trim());
             const hasPrimaryRole = Boolean(primaryRoleData.data?.trade_id && primaryRoleData.data?.role_id);
+            const hasEnglishProficiency = Array.isArray(workerProfileData.data?.languages)
+                ? workerProfileData.data.languages.some((l: any) => l.name === 'English' && l.proficiency)
+                : false;
 
-            if (!hasPrimaryRole || !hasName || !hasPhone || !hasAddress) {
+            if (!hasPrimaryRole || !hasName || !hasPhone || !hasAddress || !hasEnglishProficiency) {
                 const missing = [];
                 if (!hasPrimaryRole) missing.push("Primary Trade & Role");
                 if (!hasName) missing.push("Full Name");
                 if (!hasPhone) missing.push("Phone Number");
                 if (!hasAddress) missing.push("Home Address / Zip");
+                if (!hasEnglishProficiency) missing.push("English Proficiency");
                 return NextResponse.json(
                     { error: `Cannot approve profile: Worker is missing required fields (${missing.join(", ")}).` },
                     { status: 400 }

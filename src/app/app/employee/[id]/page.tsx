@@ -423,7 +423,7 @@ export default function EmployeeProfileUnifiedPage() {
                             home_zip_code: employee.home_zip_code || "",
                             lat: employee.lat,
                             lng: employee.lng,
-                            languages: employee.languages || [{ name: "English", proficiency: "Fluent / Professional" }],
+                            languages: employee.languages || [],
                         }}
                     />
                 </div>
