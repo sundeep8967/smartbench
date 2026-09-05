@@ -234,7 +234,6 @@ export default function SettingsPage() {
     };
 
     const handleRemoveMember = async (memberId: string) => {
-        if (!confirm("Are you sure you want to deactivate access for this member?")) return;
         try {
             await removeTeamMemberAction(memberId);
             setTeamMembers(prev => prev.filter(m => m.id !== memberId));
