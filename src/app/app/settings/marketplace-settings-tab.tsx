@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -103,6 +103,65 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
         Math.max(3, Number(company?.long_term_recall_notice_days ?? company?.recall_notice_days ?? 3))
     );
 
+    // Baseline snapshot for tracking dirty status
+    const initialSnapshot = useMemo(() => JSON.stringify({
+        sameDayOptIn: company?.same_day_opt_in ?? false,
+        longTermOptIn: company?.long_term_opt_in ?? false,
+        businessStart: company?.business_hours_start?.slice(0, 5) ?? "05:00",
+        businessEnd: company?.business_hours_end?.slice(0, 5) ?? "16:00",
+        quietStart: company?.quiet_hours_start?.slice(0, 5) ?? "20:00",
+        quietEnd: company?.quiet_hours_end?.slice(0, 5) ?? "05:00",
+        timezone: company?.timezone ?? "America/Chicago",
+        minBillableHours: Number(company?.min_billable_hours ?? 4),
+        fallbackGracePeriod: company?.fallback_grace_period_enabled ?? false,
+        recallNoticeDays: Math.max(3, Number(company?.long_term_recall_notice_days ?? company?.recall_notice_days ?? 3)),
+    }), [company]);
+
+    const [baselineSnapshot, setBaselineSnapshot] = useState(initialSnapshot);
+
+    const currentSnapshot = useMemo(() => JSON.stringify({
+        sameDayOptIn,
+        longTermOptIn,
+        businessStart,
+        businessEnd,
+        quietStart,
+        quietEnd,
+        timezone,
+        minBillableHours,
+        fallbackGracePeriod,
+        recallNoticeDays,
+    }), [
+        sameDayOptIn,
+        longTermOptIn,
+        businessStart,
+        businessEnd,
+        quietStart,
+        quietEnd,
+        timezone,
+        minBillableHours,
+        fallbackGracePeriod,
+        recallNoticeDays,
+    ]);
+
+    const isDirty = useMemo(() => currentSnapshot !== baselineSnapshot, [currentSnapshot, baselineSnapshot]);
+
+    // Dispatch dirty state to global header Save button
+    useEffect(() => {
+        if (typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty } }));
+        }
+    }, [isDirty]);
+
+    // Clean up on unmount
+    useEffect(() => {
+        return () => {
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty: false } }));
+                window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: false } }));
+            }
+        };
+    }, []);
+
     useEffect(() => {
         if (!company?.id) return;
         getSameDaySlaStatusAction(undefined, company.id).then((res) => {
@@ -186,9 +245,15 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
                 description: "Recall notice cannot be less than 3 days. Minimum allowed is 3 days.",
                 variant: "destructive",
             });
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: false } }));
+            }
             return;
         }
         setSaving(true);
+        if (typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: true } }));
+        }
         try {
             const finalNotice = Number(recallNoticeDays) || 3;
             setRecallNoticeDays(finalNotice);
@@ -214,14 +279,35 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
                 const d = await res.json();
                 throw new Error(d.error || "Failed to save");
             }
+            setSaving(false);
+            setBaselineSnapshot(currentSnapshot);
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: false } }));
+                window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty: false } }));
+            }
             toast({ title: "Marketplace Settings Saved ✓", description: "Your marketplace preferences have been updated.", variant: "success" });
             onSaved?.();
         } catch (err: any) {
             toast({ title: "Save Failed", description: err.message, variant: "destructive" });
         } finally {
             setSaving(false);
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: false } }));
+            }
         }
     };
+
+    const handleSaveRef = useRef(handleSave);
+    handleSaveRef.current = handleSave;
+
+    // Listen to global header Save button click
+    useEffect(() => {
+        const handleTrigger = () => {
+            handleSaveRef.current();
+        };
+        window.addEventListener("triggerProfileSave", handleTrigger);
+        return () => window.removeEventListener("triggerProfileSave", handleTrigger);
+    }, []);
 
     return (
         <div className="space-y-6 max-w-2xl">
@@ -653,13 +739,6 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
                 }}
             />
 
-            {/* ─── Save Button ─── */}
-            <div className="flex justify-end pt-2">
-                <Button onClick={handleSave} disabled={saving} size="sm" className="gap-2">
-                    {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
-                    Save Marketplace Settings
-                </Button>
-            </div>
         </div>
     );
 }

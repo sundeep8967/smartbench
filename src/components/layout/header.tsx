@@ -89,6 +89,7 @@ export function Header() {
   const settingsTab = searchParams?.get("tab")?.toLowerCase().replace(/[-_]/g, " ");
   const isTeamMembersTab = pathname === "/app/settings" && (settingsTab === "team members" || settingsTab === "team");
   const isPoliciesTab = pathname === "/app/settings" && (settingsTab === "policies");
+  const isMarketplaceTab = pathname === "/app/settings" && (settingsTab === "marketplace");
   
   const { cartCount } = useCart();
   const { toggle } = useSidebar();
@@ -528,7 +529,7 @@ export function Header() {
               Continue Shopping
             </Button>
           </Link>
-        ) : (pathname === "/app/profile" || isPoliciesTab) ? (
+        ) : (pathname === "/app/profile" || isPoliciesTab || isMarketplaceTab) ? (
           <>
             {/* Submit / Resubmit for Approval — only shown to workers who haven't been approved yet */}
             {pathname === "/app/profile" && isWorkerOnly && userState !== "Profile_Complete" && userState !== "Listed" && userState !== "Pending_Review" && userState !== "Profile_Rejected" && (
@@ -587,7 +588,7 @@ export function Header() {
               ) : (
                 <Save size={16} className="mr-2" />
               )}
-              {isPoliciesTab ? "Save Profile" : "Save Changes"}
+              {isMarketplaceTab ? "Save Marketplace Settings" : isPoliciesTab ? "Save Profile" : "Save Changes"}
             </Button>
           </>
         ) : isTeamMembersTab ? (
