@@ -316,87 +316,74 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
         <form id="profile-credentials-form" onSubmit={handleSubmit} className="space-y-6">
 
             {/* ── Smart Suggestion Banner ─────────────────────────────────── */}
-            {savedPrimaryRole.role_id && !bannerDismissed && bannerSuggestions.length > 0 && (
-                <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 flex gap-3">
-                    <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-blue-900 mb-2.5">
-                            💡 Credentials commonly held by <span className="font-bold">{roleName}</span>
-                        </p>
-                        <div className="flex flex-wrap gap-2.5">
-                            {bannerSuggestions.map((cert) => {
-                                const alreadyAdded = certifications.some(
-                                    (c) => c.name.toLowerCase() === cert.name.toLowerCase()
-                                );
-                                return (
+            {savedPrimaryRole.role_id && !bannerDismissed && (
+                (() => {
+                    const unaddedSuggestions = bannerSuggestions.filter(
+                        (cert) => !certifications.some((c) => c.name.toLowerCase() === cert.name.toLowerCase())
+                    );
+                    if (unaddedSuggestions.length === 0) return null;
+
+                    return (
+                        <div className="relative rounded-xl border border-blue-200 bg-blue-50 p-4 pr-10">
+                            {/* Close button at top right corner */}
+                            <button
+                                type="button"
+                                aria-label="Dismiss credential suggestions"
+                                onClick={() => {
+                                    setBannerDismissed(true);
+                                    if (typeof window !== "undefined") {
+                                        localStorage.setItem(`cred_banner_dismissed_${savedPrimaryRole.role_id}`, "true");
+                                    }
+                                }}
+                                className="absolute top-3.5 right-3.5 text-blue-400 hover:text-blue-600 transition-colors cursor-pointer p-1 rounded-md hover:bg-blue-100/60"
+                            >
+                                <X size={16} />
+                            </button>
+
+                            <p className="text-sm font-semibold text-blue-900 mb-2.5">
+                                💡 Credentials commonly held by <span className="font-bold">{roleName}</span>
+                            </p>
+                            <div className="flex flex-wrap gap-2.5">
+                                {unaddedSuggestions.map((cert) => (
                                     <div
                                         key={cert.id}
-                                        className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs transition-all shadow-xs ${
-                                            alreadyAdded
-                                                ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-                                                : "bg-white border-blue-200 text-gray-900"
-                                        }`}
+                                        className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-blue-200 bg-white text-gray-900 text-xs transition-all shadow-xs"
                                     >
-                                        <div className="flex items-center gap-1.5">
-                                            <span className="font-semibold">{cert.name}</span>
-                                            <span className={`text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded ${
-                                                alreadyAdded ? "bg-emerald-100 text-emerald-700" : "bg-blue-100 text-blue-700"
-                                            }`}>
-                                                {TYPE_LABELS[cert.credential_type] || cert.credential_type}
-                                            </span>
-                                        </div>
+                                        <span className="font-semibold">{cert.name}</span>
 
-                                        {alreadyAdded ? (
-                                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-md">
-                                                <span aria-hidden>✓</span> Added
-                                            </span>
-                                        ) : (
-                                            <Button
-                                                type="button"
-                                                size="sm"
-                                                onClick={() => {
-                                                    handleAddCredential({
-                                                        name: cert.name,
-                                                        system_certification_id: cert.id,
-                                                        credential_type: cert.credential_type,
-                                                        cert_number: "",
-                                                        issuing_org: "",
-                                                        issue_date: "",
-                                                        expiration_date: "",
-                                                        document_url: "",
-                                                        years_experience: cert.credential_type === "equipment" ? 1 : null,
-                                                        appointing_employer: "",
-                                                    });
-                                                    toast({
-                                                        title: "Credential Added",
-                                                        description: `Added "${cert.name}" to your credentials. Fill in details below.`,
-                                                        variant: "success" as any,
-                                                    });
-                                                }}
-                                                className="h-6 px-2.5 text-[11px] font-semibold flex items-center gap-1 shadow-xs cursor-pointer"
-                                            >
-                                                <Plus size={12} strokeWidth={2.5} />
-                                                Add
-                                            </Button>
-                                        )}
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            onClick={() => {
+                                                handleAddCredential({
+                                                    name: cert.name,
+                                                    system_certification_id: cert.id,
+                                                    credential_type: cert.credential_type,
+                                                    cert_number: "",
+                                                    issuing_org: "",
+                                                    issue_date: "",
+                                                    expiration_date: "",
+                                                    document_url: "",
+                                                    years_experience: cert.credential_type === "equipment" ? 1 : null,
+                                                    appointing_employer: "",
+                                                });
+                                                toast({
+                                                    title: "Credential Added",
+                                                    description: `Added "${cert.name}" to your credentials. Fill in details below.`,
+                                                    variant: "success" as any,
+                                                });
+                                            }}
+                                            className="h-6 px-2.5 text-[11px] font-semibold flex items-center gap-1 shadow-xs cursor-pointer"
+                                        >
+                                            <Plus size={12} strokeWidth={2.5} />
+                                            Add
+                                        </Button>
                                     </div>
-                                );
-                            })}
+                                ))}
+                            </div>
                         </div>
-                    </div>
-                    <button
-                        type="button"
-                        aria-label="Dismiss credential suggestions"
-                        onClick={() => {
-                            setBannerDismissed(true);
-                            if (typeof window !== "undefined") {
-                                localStorage.setItem(`cred_banner_dismissed_${savedPrimaryRole.role_id}`, "true");
-                            }
-                        }}
-                        className="shrink-0 text-blue-400 hover:text-blue-600 transition-colors mt-0.5 cursor-pointer"
-                    >
-                        <X size={16} />
-                    </button>
-                </div>
+                    );
+                })()
             )}
 
             {/* ── Section header ──────────────────────────────────────────── */}
