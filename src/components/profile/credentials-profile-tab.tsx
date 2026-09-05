@@ -81,7 +81,7 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
     // Certifications the worker currently holds
     const [certifications, setCertifications] = useState<Certification[]>([]);
     // System catalog for typeahead
-    const [systemCerts, setSystemCerts] = useState<Array<{ id: string; name: string; credential_type: string }>>([]);
+    const [systemCerts, setSystemCerts] = useState<Array<{ id: string; name: string; credential_type: string; trade_id?: string | null; role_id?: string | null }>>([]);
     // role_certifications join — for the suggestion banner
     const [roleCertifications, setRoleCertifications] = useState<Array<{ role_id: string; system_certification_id: string }>>([]);
     // All roles catalog (for banner label lookup)
@@ -173,7 +173,7 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
 
         // Always re-read localStorage so clearing it (on job-profile save) is picked up
         const key = `cred_banner_dismissed_${savedPrimaryRole.role_id}`;
-        const wasDismissed = typeof window !== "undefined" && localStorage.getItem(key) === "true";
+        const wasDismissed = typeof window !== "undefined" && typeof window.localStorage !== "undefined" && window.localStorage?.getItem?.(key) === "true";
         setBannerDismissed(wasDismissed);
         setLastBannerRoleId(savedPrimaryRole.role_id);
 
@@ -250,6 +250,42 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
             return prev.filter((_, idx) => idx !== globalIdx);
         });
     };
+
+    // ── Scope Credential Search Options to User's Selected Trades & Roles ───
+    // Collect all trade IDs and role IDs that this user holds
+    const userRoleIds = new Set<string>();
+    const userTradeIds = new Set<string>();
+
+    if (savedPrimaryRole.role_id) userRoleIds.add(savedPrimaryRole.role_id);
+    if (savedPrimaryRole.trade_id) userTradeIds.add(savedPrimaryRole.trade_id);
+
+    (savedSecondaryRoles || []).forEach((sr) => {
+        if (sr.role_id) userRoleIds.add(sr.role_id);
+        if (sr.trade_id) userTradeIds.add(sr.trade_id);
+    });
+
+    // All certification IDs linked to any of the user's roles in role_certifications
+    const roleLinkedCertIds = new Set(
+        roleCertifications
+            .filter((rc) => userRoleIds.has(rc.role_id))
+            .map((rc) => rc.system_certification_id)
+    );
+
+    // Filter system options to:
+    // 1. Explicitly mapped to one of the user's roles in role_certifications
+    // 2. Or have role_id matching one of the user's roles
+    // 3. Or have trade_id matching one of the user's trades
+    // 4. Or general / cross-trade certs (trade_id and role_id are null/empty, e.g. OSHA 10/30, First Aid)
+    // If the user has not selected any trade or role yet, fall back to all system options.
+    const scopedSystemCerts = (userTradeIds.size === 0 && userRoleIds.size === 0)
+        ? systemCerts
+        : systemCerts.filter((sc) => {
+            const isRoleLinked = roleLinkedCertIds.has(sc.id);
+            const matchesRole = sc.role_id ? userRoleIds.has(sc.role_id) : false;
+            const matchesTrade = sc.trade_id ? userTradeIds.has(sc.trade_id) : false;
+            const isGeneral = !sc.trade_id && !sc.role_id && !roleCertifications.some((rc) => rc.system_certification_id === sc.id);
+            return isRoleLinked || matchesRole || matchesTrade || isGeneral;
+        });
 
     // ── Per-section arrays ───────────────────────────────────────────────────
     const licenses       = certifications.filter((c) => (c.credential_type || "") === "license");
@@ -419,7 +455,7 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
                 description="Formal state, city, or county trade licenses (e.g. Journeyman, Master, Abatement)."
                 icon={Landmark}
                 credentialType="license"
-                systemOptions={systemCerts}
+                systemOptions={scopedSystemCerts}
                 selectedItems={licenses}
                 workerId={targetUserId}
                 onAddItem={handleAddCredential}
@@ -433,7 +469,7 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
                 description="Industry-recognized certifications awarded by accredited national or trade bodies."
                 icon={ScrollText}
                 credentialType="trade_cert"
-                systemOptions={systemCerts}
+                systemOptions={scopedSystemCerts}
                 selectedItems={tradeCerts}
                 workerId={targetUserId}
                 onAddItem={handleAddCredential}
@@ -447,7 +483,7 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
                 description="Safety and operational training completion cards (e.g. OSHA 10/30, First Aid, Flagger)."
                 icon={GraduationCap}
                 credentialType="training_cert"
-                systemOptions={systemCerts}
+                systemOptions={scopedSystemCerts}
                 selectedItems={trainingCerts}
                 workerId={targetUserId}
                 onAddItem={handleAddCredential}
@@ -461,7 +497,7 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
                 description="Operating seat time and experience across heavy machinery and lifts."
                 icon={Tractor}
                 credentialType="equipment"
-                systemOptions={systemCerts}
+                systemOptions={scopedSystemCerts}
                 selectedItems={equipmentItems}
                 workerId={targetUserId}
                 onAddItem={handleAddCredential}
@@ -476,7 +512,7 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
                 icon={ShieldAlert}
                 credentialType="designation"
                 disclaimer="These designations are experience indicators and not portable credentials. Borrowing contractors must re-designate independently."
-                systemOptions={systemCerts}
+                systemOptions={scopedSystemCerts}
                 selectedItems={designations}
                 workerId={targetUserId}
                 onAddItem={handleAddCredential}

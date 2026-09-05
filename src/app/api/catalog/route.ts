@@ -33,10 +33,10 @@ export async function GET() {
 
         if (specErr) throw specErr;
 
-        // Fetch active system certifications — include credential_type so UI can filter per section
+        // Fetch active system certifications — include credential_type, trade_id, role_id so UI can filter per section and scope to user roles
         const { data: certifications, error: certErr } = await adminSupabase
             .from('system_certifications')
-            .select('id, name, credential_type')
+            .select('id, name, credential_type, trade_id, role_id')
             .eq('is_active', true)
             .order('name', { ascending: true });
 

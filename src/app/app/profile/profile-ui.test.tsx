@@ -4,6 +4,7 @@ import React from 'react';
 import { GeneralProfileTab } from '@/components/profile/general-profile-tab';
 import { JobProfileTab } from '@/components/profile/job-profile-tab';
 import { MarketplacePreferencesTab } from '@/components/profile/marketplace-preferences-tab';
+import { CredentialsProfileTab } from '@/components/profile/credentials-profile-tab';
 import * as actions from '@/app/app/settings/actions';
 
 // Mock server actions
@@ -243,6 +244,123 @@ describe('Profile UI Tabs Functional Tests', () => {
         // English proficiency dropdown placeholder should be visible, and the prompt text shown
         expect(screen.getByText('Select your English proficiency...')).toBeInTheDocument();
         expect(screen.getByText('Select your English proficiency to unlock additional languages.')).toBeInTheDocument();
+    });
+
+    it('CredentialsProfileTab: scopes search options to user trades & roles and excludes non-matching trades', async () => {
+        global.fetch = vi.fn().mockImplementation((url: string) => {
+            if (url.includes('/api/catalog')) {
+                return Promise.resolve({
+                    ok: true,
+                    json: () => Promise.resolve({
+                        trades: [
+                            { id: 'trade-elec', name: 'Electrician' },
+                            { id: 'trade-plumb', name: 'Plumber' },
+                        ],
+                        roles: [
+                            { id: 'role-elec-jrn', name: 'Journeyman Electrician', trade_id: 'trade-elec' },
+                            { id: 'role-plumb-mst', name: 'Master Plumber', trade_id: 'trade-plumb' },
+                        ],
+                        specialties: [],
+                        certifications: [
+                            { id: 'c1', name: 'Journeyman Electrician License', credential_type: 'license', trade_id: 'trade-elec', role_id: 'role-elec-jrn' },
+                            { id: 'c2', name: 'Master Electrician License', credential_type: 'license', trade_id: 'trade-elec', role_id: null },
+                            { id: 'c3', name: 'NFPA 70E Arc Flash', credential_type: 'trade_cert', trade_id: 'trade-elec', role_id: null },
+                            { id: 'c4', name: 'Master Plumber License', credential_type: 'license', trade_id: 'trade-plumb', role_id: 'role-plumb-mst' },
+                            { id: 'c5', name: 'Backflow Certification', credential_type: 'trade_cert', trade_id: 'trade-plumb', role_id: null },
+                            { id: 'c6', name: 'OSHA 10 Construction', credential_type: 'training_cert', trade_id: null, role_id: null },
+                        ],
+                        roleCertifications: [
+                            { role_id: 'role-elec-jrn', system_certification_id: 'c1' },
+                            { role_id: 'role-plumb-mst', system_certification_id: 'c4' },
+                        ],
+                    }),
+                });
+            }
+            return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+        });
+
+        (actions.getWorkerRolesAction as any).mockResolvedValueOnce({
+            primaryRole: {
+                id: 'wr-1',
+                trade_id: 'trade-elec',
+                role_id: 'role-elec-jrn',
+                years_of_experience: 4,
+                specialties: [],
+            },
+            secondaryRoles: [],
+            certifications: [],
+        });
+
+        render(<CredentialsProfileTab />);
+
+        await screen.findByText('Credentials & Experience');
+
+        // All 5 sections render an input with placeholder="Search"
+        const searchInputs = screen.getAllByPlaceholderText('Search');
+        // Section 0: State & Municipal Licenses
+        const licenseInput = searchInputs[0];
+        fireEvent.focus(licenseInput);
+
+        // Electrician licenses should appear in dropdown (Journeyman Electrician License also appears in suggestion banner, so use getAllByText)
+        expect(screen.getAllByText('Journeyman Electrician License').length).toBeGreaterThanOrEqual(1);
+        expect(screen.getByText('Master Electrician License')).toBeInTheDocument();
+
+        // Plumber license should NOT be in the options
+        expect(screen.queryByText('Master Plumber License')).not.toBeInTheDocument();
+
+        // Section 1: Trade Certifications
+        const tradeInput = searchInputs[1];
+        fireEvent.focus(tradeInput);
+
+        // Electrician trade cert should appear, plumber trade cert should NOT
+        expect(screen.getByText('NFPA 70E Arc Flash')).toBeInTheDocument();
+        expect(screen.queryByText('Backflow Certification')).not.toBeInTheDocument();
+
+        // Section 2: Training Certificates
+        const trainInput = searchInputs[2];
+        fireEvent.focus(trainInput);
+
+        // Universal cross-trade cert (OSHA 10) appears for all trades
+        expect(screen.getByText('OSHA 10 Construction')).toBeInTheDocument();
+    });
+
+    it('CredentialsProfileTab: gracefully falls back to all catalog items if user has no role/trade', async () => {
+        global.fetch = vi.fn().mockImplementation((url: string) => {
+            if (url.includes('/api/catalog')) {
+                return Promise.resolve({
+                    ok: true,
+                    json: () => Promise.resolve({
+                        trades: [],
+                        roles: [],
+                        specialties: [],
+                        certifications: [
+                            { id: 'c1', name: 'Journeyman Electrician License', credential_type: 'license', trade_id: 'trade-elec', role_id: 'role-elec-jrn' },
+                            { id: 'c4', name: 'Master Plumber License', credential_type: 'license', trade_id: 'trade-plumb', role_id: 'role-plumb-mst' },
+                        ],
+                        roleCertifications: [],
+                    }),
+                });
+            }
+            return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+        });
+
+        (actions.getWorkerRolesAction as any).mockResolvedValueOnce({
+            primaryRole: null,
+            secondaryRoles: [],
+            certifications: [],
+        });
+
+        render(<CredentialsProfileTab />);
+
+        await screen.findByText('Credentials & Experience');
+
+        const searchInputs = screen.getAllByPlaceholderText('Search');
+        const licenseInput = searchInputs[0];
+        fireEvent.focus(licenseInput);
+
+        // When no role/trade selected, all options are offered
+        expect(screen.getByText('Journeyman Electrician License')).toBeInTheDocument();
+        expect(screen.getByText('Master Plumber License')).toBeInTheDocument();
     });
 });
 
