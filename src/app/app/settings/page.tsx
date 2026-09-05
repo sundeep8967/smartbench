@@ -232,7 +232,7 @@ export default function SettingsPage() {
             setUpdatingMemberId(null);
         }
     };
-
+ 
     const handleRemoveMember = async (memberId: string) => {
         try {
             await removeTeamMemberAction(memberId);
