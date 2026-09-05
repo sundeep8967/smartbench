@@ -60,6 +60,7 @@ const workerNav = [
 
 const supervisorNav = [
     { name: "Dashboard", href: "/app", icon: LayoutDashboard },
+    { name: "Marketplace", href: "/app/marketplace", icon: Store },
     { name: "Bookings", href: "/app/bookings", icon: Calendar },
     { name: "Time Clock", href: "/app/time-clock", icon: Clock },
     { name: "Time Sheets", href: "/app/timesheets", icon: ShieldCheck },

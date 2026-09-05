@@ -18,9 +18,10 @@ import {
     DialogDescription,
     DialogHeader,
     DialogTitle,
+    DialogFooter,
 } from "@/components/ui/dialog";
 import { TablePagination } from "@/components/ui/table-pagination";
-import { Search, Info, Trash2, Crown } from "lucide-react";
+import { Search, Info, Trash2, Crown, AlertTriangle } from "lucide-react";
 import { DelegationModal } from "./delegation-modal";
 
 export interface TeamMember {
@@ -74,6 +75,8 @@ export function TeamMembersTab({
     const [teamCurrentPage, setTeamCurrentPage] = useState(1);
     const [showRoleGuideModal, setShowRoleGuideModal] = useState(false);
     const [delegationTarget, setDelegationTarget] = useState<TeamMember | null>(null);
+    const [memberToDeactivate, setMemberToDeactivate] = useState<TeamMember | null>(null);
+    const [isDeactivating, setIsDeactivating] = useState(false);
     const teamItemsPerPage = 10;
 
     const filteredMembers = teamMembers.filter((member) => {
@@ -291,7 +294,7 @@ export function TeamMembersTab({
                                                     <Button
                                                         variant="ghost"
                                                         size="sm"
-                                                        onClick={() => onRemoveMember(member.id)}
+                                                        onClick={() => setMemberToDeactivate(member)}
                                                         className="h-8 w-8 p-0 text-gray-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
                                                         title="Deactivate Member"
                                                     >
@@ -376,6 +379,60 @@ export function TeamMembersTab({
                             </div>
                         ))}
                     </div>
+                </DialogContent>
+            </Dialog>
+
+            {/* Deactivate Member Confirmation Dialog */}
+            <Dialog open={!!memberToDeactivate} onOpenChange={(open) => { if (!open && !isDeactivating) setMemberToDeactivate(null); }}>
+                <DialogContent className="max-w-md">
+                    <DialogHeader>
+                        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-100 mb-2">
+                            <AlertTriangle className="h-6 w-6 text-red-600" />
+                        </div>
+                        <DialogTitle className="text-center text-lg font-bold text-gray-900">
+                            Deactivate Team Member?
+                        </DialogTitle>
+                        <DialogDescription className="text-center text-sm text-text-secondary mt-1">
+                            Are you sure you want to deactivate access for{" "}
+                            <span className="font-semibold text-gray-900">
+                                {(() => {
+                                    if (!memberToDeactivate) return "this member";
+                                    const u = Array.isArray(memberToDeactivate.users) ? memberToDeactivate.users[0] : memberToDeactivate.users;
+                                    return u?.full_name || u?.email || "this member";
+                                })()}
+                            </span>
+                            ? They will immediately lose access to your company dashboard.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter className="mt-4 sm:justify-center gap-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setMemberToDeactivate(null)}
+                            disabled={isDeactivating}
+                            className="w-full sm:w-auto text-xs sm:text-sm font-medium"
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="destructive"
+                            disabled={isDeactivating}
+                            onClick={async () => {
+                                if (!memberToDeactivate) return;
+                                setIsDeactivating(true);
+                                try {
+                                    await onRemoveMember(memberToDeactivate.id);
+                                    setMemberToDeactivate(null);
+                                } finally {
+                                    setIsDeactivating(false);
+                                }
+                            }}
+                            className="w-full sm:w-auto text-xs sm:text-sm font-medium bg-red-600 hover:bg-red-700 text-white"
+                        >
+                            {isDeactivating ? "Deactivating..." : "Deactivate Member"}
+                        </Button>
+                    </DialogFooter>
                 </DialogContent>
             </Dialog>
         </div>

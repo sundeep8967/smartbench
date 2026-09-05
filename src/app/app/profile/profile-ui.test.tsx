@@ -183,6 +183,20 @@ describe('Profile UI Tabs Functional Tests', () => {
         });
     });
 
+    it('JobProfileTab: passes target userId to getWorkerRolesAction when viewing employee', async () => {
+        render(
+            <JobProfileTab
+                userId="employee-wife-456"
+                initialData={{ trade: 'Painting' }}
+            />
+        );
+
+        await waitFor(() => {
+            expect(actions.getWorkerRolesAction).toHaveBeenCalledWith('employee-wife-456');
+        });
+    });
+
+
     it('MarketplacePreferencesTab: changes travel radius and tools, then triggers save action', async () => {
         render(
             <MarketplacePreferencesTab
@@ -209,4 +223,26 @@ describe('Profile UI Tabs Functional Tests', () => {
             );
         });
     });
+
+    it('GeneralProfileTab: does not pre-populate English proficiency when languages is empty', async () => {
+        render(
+            <GeneralProfileTab
+                initialData={{
+                    id: 'user-empty-lang',
+                    email: 'newworker@test.com',
+                    full_name: 'New Worker',
+                    phone: '555-000-1111',
+                    home_city: 'Austin',
+                    home_state: 'TX',
+                    home_zip_code: '78701',
+                    languages: [],
+                }}
+            />
+        );
+
+        // English proficiency dropdown placeholder should be visible, and the prompt text shown
+        expect(screen.getByText('Select your English proficiency...')).toBeInTheDocument();
+        expect(screen.getByText('Select your English proficiency to unlock additional languages.')).toBeInTheDocument();
+    });
 });
+

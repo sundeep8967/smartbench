@@ -355,7 +355,8 @@ export function JobProfileTab({ userId, initialData, onDirtyChange, onSaveSucces
                 }
 
                 // 2. Load Existing Roles from Database
-                const rolesRes = await getWorkerRolesAction().catch(() => ({ primaryRole: null, secondaryRoles: [], certifications: [] }));
+                // Pass userId so when an admin views an employee, it fetches that employee's roles, not the admin's!
+                const rolesRes = await getWorkerRolesAction(userId).catch(() => ({ primaryRole: null, secondaryRoles: [], certifications: [] }));
                 if (!mounted) return;
 
                 let pr: WorkerRoleState = {
@@ -408,7 +409,7 @@ export function JobProfileTab({ userId, initialData, onDirtyChange, onSaveSucces
 
         initialize();
         return () => { mounted = false; };
-    }, []);
+    }, [userId]);
 
     // Determine dirty state (roles only — credentials have their own tab)
     const currentSnapshot = JSON.stringify({ primaryRole, secondaryRoles });

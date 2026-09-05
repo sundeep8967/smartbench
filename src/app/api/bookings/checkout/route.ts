@@ -31,6 +31,7 @@ export async function POST(request: NextRequest) {
         .from('company_members')
         .select(`
             company_id,
+            roles,
             company:companies!company_members_company_id_fkey(
                 name,
                 ot_rate_type,
@@ -46,6 +47,11 @@ export async function POST(request: NextRequest) {
     if (memberErr || !member) {
         console.error("Checkout member lookup failed:", memberErr);
         return NextResponse.json({ error: "No active company found for your account. Please ensure your company is registered." }, { status: 403 });
+    }
+
+    const memberRoles = ((member.roles as string[]) || []).map(r => r.toLowerCase());
+    if (!memberRoles.includes("admin") && !memberRoles.includes("manager") && !memberRoles.includes("superadmin")) {
+        return NextResponse.json({ error: "Forbidden: Only admins and managers can complete bookings and checkout" }, { status: 403 });
     }
 
     // Fetch Project State for State-Specific Secondment Addendum (MN vs WI)

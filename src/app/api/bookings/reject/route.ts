@@ -46,8 +46,10 @@ export async function POST(request: NextRequest) {
         const rolesArray = membership && membership.roles 
             ? (membership.roles as string[]).map(r => r.toLowerCase()) 
             : [];
-        if (memberErr || !membership || membership.status !== 'Active' || (!rolesArray.includes('admin') && !rolesArray.includes('superadmin'))) {
-            return NextResponse.json({ error: "Forbidden: Only active Lender Admins can reject bookings" }, { status: 403 });
+        const isLenderAuthorized = membership?.status === 'Active' &&
+            (rolesArray.includes('admin') || rolesArray.includes('superadmin') || rolesArray.includes('manager'));
+        if (memberErr || !membership || !isLenderAuthorized) {
+            return NextResponse.json({ error: "Forbidden: Only active Lender Admins or Managers can reject bookings" }, { status: 403 });
         }
 
         // Cancel Stripe Payment if exists

@@ -8,8 +8,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/components/ui/use-toast";
-import { Info } from "lucide-react";
+import { Info, Lock } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { useAuth } from "@/lib/contexts/AuthContext";
 
 interface PolicyData {
     break_policy_type: string;
@@ -78,6 +79,8 @@ function InfoTooltip({ content, side = "top" }: { content: React.ReactNode; side
 
 export function LenderPoliciesForm({ company, initialData, companyId, onSaved }: LenderPoliciesFormProps) {
     const { toast } = useToast();
+    const { isAdmin, isSuperAdmin } = useAuth();
+    const canEdit = isAdmin || isSuperAdmin;
     const [saving, setSaving] = useState(false);
 
     const sourceData = company || initialData;
@@ -110,12 +113,12 @@ export function LenderPoliciesForm({ company, initialData, companyId, onSaved }:
 
     isDirtyRef.current = isDirty;
 
-    // Dispatch dirty status so the global header Save button enables/disables
+    // Dispatch dirty status so the global header Save button enables/disables (only for admins)
     useEffect(() => {
         if (typeof window !== "undefined") {
-            window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty } }));
+            window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty: canEdit && isDirty } }));
         }
-    }, [isDirty]);
+    }, [isDirty, canEdit]);
 
     // Clean up dirty state on unmount
     useEffect(() => {
@@ -129,6 +132,14 @@ export function LenderPoliciesForm({ company, initialData, companyId, onSaved }:
 
     const handleSave = async (e?: React.FormEvent) => {
         if (e) e.preventDefault();
+        if (!canEdit) {
+            toast({
+                title: "Permission Denied",
+                description: "Only company admins can modify company policies.",
+                variant: "destructive",
+            });
+            return;
+        }
         if (formData.long_term_recall_notice_days === "" || Number(formData.long_term_recall_notice_days) < 3) {
             toast({
                 title: "Invalid Recall Notice",
@@ -204,6 +215,17 @@ export function LenderPoliciesForm({ company, initialData, companyId, onSaved }:
 
     return (
         <form id="lender-policies-form" onSubmit={handleSave} className="space-y-6">
+            {!canEdit && (
+                <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between text-xs text-slate-700 shadow-xs">
+                    <div className="flex items-center gap-2">
+                        <Lock size={14} className="text-slate-500 shrink-0" />
+                        <span className="font-semibold text-slate-900">Read-Only View:</span>
+                        <span>Shift policies can only be edited and saved by Company Admins.</span>
+                    </div>
+                    <span className="px-2 py-0.5 bg-slate-200 text-slate-700 font-semibold rounded text-[10px] uppercase tracking-wider">Admin Only</span>
+                </div>
+            )}
+            <fieldset disabled={!canEdit} className="space-y-6 border-none p-0 m-0 min-w-0">
             {/* Shift Details */}
             <Card className="shadow-sm border-card-border">
                 <CardHeader className="border-b border-card-border bg-gray-50/50 pb-3">
@@ -460,6 +482,7 @@ export function LenderPoliciesForm({ company, initialData, companyId, onSaved }:
                     )}
                 </CardContent>
             </Card>
+            </fieldset>
         </form>
     );
 }

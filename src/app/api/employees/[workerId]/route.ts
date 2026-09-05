@@ -167,7 +167,7 @@ export async function GET(
         home_zip_code: profile?.home_zip_code || null,
         lat: profile?.lat ?? null,
         lng: profile?.lng ?? null,
-        languages: profile?.languages || [{ name: "English", proficiency: "Fluent" }],
+        languages: profile?.languages || [],
         travel_radius_miles: profile?.travel_radius_miles ?? profile?.max_travel_distance_miles ?? null,
         max_travel_distance_miles: profile?.max_travel_distance_miles ?? profile?.travel_radius_miles ?? null,
         earliest_start_time: profile?.earliest_start_time ?? null,
