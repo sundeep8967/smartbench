@@ -88,6 +88,7 @@ export function Header() {
   const searchParams = useSearchParams();
   const settingsTab = searchParams?.get("tab")?.toLowerCase().replace(/[-_]/g, " ");
   const isTeamMembersTab = pathname === "/app/settings" && (settingsTab === "team members" || settingsTab === "team");
+  const isPoliciesTab = pathname === "/app/settings" && (settingsTab === "policies");
   
   const { cartCount } = useCart();
   const { toggle } = useSidebar();
@@ -514,10 +515,10 @@ export function Header() {
               Continue Shopping
             </Button>
           </Link>
-        ) : pathname === "/app/profile" ? (
+        ) : (pathname === "/app/profile" || isPoliciesTab) ? (
           <>
             {/* Submit / Resubmit for Approval — only shown to workers who haven't been approved yet */}
-            {isWorkerOnly && userState !== "Profile_Complete" && userState !== "Listed" && userState !== "Pending_Review" && userState !== "Profile_Rejected" && (
+            {pathname === "/app/profile" && isWorkerOnly && userState !== "Profile_Complete" && userState !== "Listed" && userState !== "Pending_Review" && userState !== "Profile_Rejected" && (
               <Button
                 size="sm"
                 disabled={isSubmittingApproval}
@@ -537,7 +538,7 @@ export function Header() {
                 Submit for Approval
               </Button>
             )}
-            {isWorkerOnly && userState === "Profile_Rejected" && (
+            {pathname === "/app/profile" && isWorkerOnly && userState === "Profile_Rejected" && (
               <Button
                 size="sm"
                 disabled={isSubmittingApproval}
@@ -572,7 +573,7 @@ export function Header() {
               ) : (
                 <Save size={16} className="mr-2" />
               )}
-              Save Changes
+              {isPoliciesTab ? "Save Profile" : "Save Changes"}
             </Button>
           </>
         ) : isTeamMembersTab ? (
