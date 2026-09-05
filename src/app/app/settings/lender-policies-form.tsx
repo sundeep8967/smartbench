@@ -257,7 +257,12 @@ export function LenderPoliciesForm({ company, initialData, companyId, onSaved }:
                                     <SelectItem value="3_Hours">3 Hours</SelectItem>
                                     <SelectItem value="4_Hours">4 Hours</SelectItem>
                                 </SelectContent>
-                            </Select>
+                                </Select>
+                                {formData.trial_policy !== "None" && (
+                                    <p className="text-xs text-blue-700 bg-blue-50 border border-blue-200 rounded-md px-3 py-2 leading-relaxed mt-1">
+                                        <span className="font-semibold">Platform Fee Waiver:</span> If a Borrowing Company sends a worker back during this trial window, SmartBench will waive the platform fee for the original booking — the borrowing contractor gets a full refund, less the Stripe processing fee.
+                                    </p>
+                                )}
                         </div>
 
                         <div className="space-y-2">
@@ -280,18 +285,25 @@ export function LenderPoliciesForm({ company, initialData, companyId, onSaved }:
                                     </Tooltip>
                                 </TooltipProvider>
                             </div>
-                            <Input
-                                type="number"
-                                min={0}
-                                max={24}
-                                step={0.5}
-                                value={formData.no_show_fee_hours}
-                                onChange={e => {
-                                    const val = e.target.value;
-                                    handleChange('no_show_fee_hours', val === '' ? '' : parseFloat(val));
-                                }}
-                                className="bg-white h-9 text-sm w-full"
-                            />
+                            <Select
+                                value={formData.no_show_fee_hours?.toString() || "4"}
+                                onValueChange={v => handleChange('no_show_fee_hours', parseInt(v, 10) || 4)}
+                            >
+                                <SelectTrigger className="bg-white h-9 text-sm w-full"><SelectValue /></SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="1">1 Hour</SelectItem>
+                                    <SelectItem value="2">2 Hours</SelectItem>
+                                    <SelectItem value="3">3 Hours</SelectItem>
+                                    <SelectItem value="4">4 Hours</SelectItem>
+                                    <SelectItem value="5">5 Hour</SelectItem>
+                                    <SelectItem value="6">6 Hours</SelectItem>
+                                    <SelectItem value="7">7 Hours</SelectItem>
+                                    <SelectItem value="8">8 Hours</SelectItem>
+                                </SelectContent>
+                            </Select>
+                            <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-3 py-2 leading-relaxed mt-1">
+                                <span className="font-semibold">Important Note:</span> The No-Show Fee should never exceed the amount of hours of the Booking. If applied to a Borrower, the Borrower will also be responsible for paying the full SmartBench Fee for the original booking.
+                            </p>
                         </div>
                     </div>
                 </CardContent>

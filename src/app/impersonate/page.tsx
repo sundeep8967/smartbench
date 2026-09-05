@@ -20,27 +20,38 @@ export default function ImpersonatePage() {
     const redirected = useRef(false);
 
     useEffect(() => {
-        // The Supabase browser client processes the hash fragment automatically.
-        // Listen for the resulting SIGNED_IN event and then go to /dashboard.
+        const handleTokens = async () => {
+            if (typeof window === "undefined") return;
+            const hash = window.location.hash;
+            if (hash && hash.includes("access_token")) {
+                const params = new URLSearchParams(hash.replace(/^#/, ""));
+                const access_token = params.get("access_token");
+                const refresh_token = params.get("refresh_token");
+                if (access_token && refresh_token) {
+                    const { error } = await supabase.auth.setSession({
+                        access_token,
+                        refresh_token
+                    });
+                    if (!error && !redirected.current) {
+                        redirected.current = true;
+                        window.location.replace("/app");
+                        return;
+                    }
+                }
+            }
+        };
+
+        handleTokens();
+
         const { data: { subscription } } = supabase.auth.onAuthStateChange(
             (event, session) => {
                 if ((event === "SIGNED_IN" || event === "INITIAL_SESSION") && session && !redirected.current) {
                     redirected.current = true;
                     subscription.unsubscribe();
-                    // Hard navigate so SSR picks up the new session cookies
                     window.location.replace("/app");
                 }
             }
         );
-
-        // Fallback: if SIGNED_IN fires before the listener attaches, check now
-        supabase.auth.getSession().then(({ data: { session } }) => {
-            if (session && !redirected.current) {
-                redirected.current = true;
-                subscription.unsubscribe();
-                window.location.replace("/app");
-            }
-        });
 
         return () => subscription.unsubscribe();
     }, [supabase]);

@@ -47,7 +47,13 @@ export async function POST(request: NextRequest) {
         if (body.ot_rule_weekly !== undefined) updates.ot_rule_weekly = body.ot_rule_weekly;
         if (body.ot_rule_weekend !== undefined) updates.ot_rule_weekend = body.ot_rule_weekend;
         if (body.trial_policy !== undefined) updates.trial_policy = body.trial_policy;
-        if (body.no_show_fee_hours !== undefined) updates.no_show_fee_hours = body.no_show_fee_hours;
+        if (body.no_show_fee_hours !== undefined) {
+            const rawHours = Number(body.no_show_fee_hours);
+            if (isNaN(rawHours) || rawHours < 1 || rawHours > 8) {
+                return NextResponse.json({ error: "No-Show Fee must be between 1 and 8 hours" }, { status: 400 });
+            }
+            updates.no_show_fee_hours = rawHours;
+        }
         if (body.long_term_recall_notice_days !== undefined) {
             const rawNotice = parseInt(body.long_term_recall_notice_days, 10);
             if (isNaN(rawNotice) || rawNotice < 3) {

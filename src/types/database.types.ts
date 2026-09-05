@@ -36,6 +36,7 @@ export type Database = {
           stripe_payment_intent_id: string | null
           termination_notice_days: number | null
           total_amount: number
+          trial_policy_snapshot: string
           updated_at: string | null
           work_order_id: string | null
           worker_id: string
@@ -62,6 +63,7 @@ export type Database = {
           stripe_payment_intent_id?: string | null
           termination_notice_days?: number | null
           total_amount?: number
+          trial_policy_snapshot?: string
           updated_at?: string | null
           work_order_id?: string | null
           worker_id: string
@@ -88,6 +90,7 @@ export type Database = {
           stripe_payment_intent_id?: string | null
           termination_notice_days?: number | null
           total_amount?: number
+          trial_policy_snapshot?: string
           updated_at?: string | null
           work_order_id?: string | null
           worker_id?: string
