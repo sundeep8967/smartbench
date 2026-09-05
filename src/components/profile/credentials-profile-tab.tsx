@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import { useToast } from "@/components/ui/use-toast";
 import { getWorkerRolesAction, saveWorkerRolesAction } from "@/app/app/settings/actions";
 import { Button } from "@/components/ui/button";
-import { Award, Landmark, ScrollText, GraduationCap, Tractor, ShieldAlert, Loader2, X, Info, Plus } from "lucide-react";
+import { Award, Landmark, ScrollText, GraduationCap, Tractor, ShieldAlert, Loader2, X, Info, Plus, Sparkles } from "lucide-react";
 import { CredentialSection } from "./credential-section";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -387,12 +387,30 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
             )}
 
             {/* ── Section header ──────────────────────────────────────────── */}
-            <div>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-1">
                 <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
                     <Award className="h-5 w-5 text-primary" />
                     Credentials &amp; Experience
                     <InfoTooltip side="right" text="Manage your state licenses, trade certifications, safety training, machine experience, and employer designations below. You can search for a credential or add a custom one if it's not listed." />
                 </h3>
+
+                {savedPrimaryRole.role_id && bannerSuggestions.length > 0 && bannerDismissed && (
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                            setBannerDismissed(false);
+                            if (typeof window !== "undefined") {
+                                localStorage.removeItem(`cred_banner_dismissed_${savedPrimaryRole.role_id}`);
+                            }
+                        }}
+                        className="text-xs font-semibold text-primary border-primary/30 hover:bg-primary/5 hover:border-primary shrink-0 self-start sm:self-auto h-8 px-3 cursor-pointer shadow-xs"
+                    >
+                        <Sparkles size={13} className="mr-1.5 text-primary" />
+                        Show Common Credentials
+                    </Button>
+                )}
             </div>
 
             {/* Section 1: State & Municipal Licenses */}
