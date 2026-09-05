@@ -65,6 +65,12 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: 'Forbidden: Insufficient permissions' }, { status: 403 });
         }
 
+        // Privilege Escalation Prevention: Only Admins and Superadmins can invite new Admins or Superadmins
+        const isCallerAdmin = normalizedUserRoles.includes('admin') || normalizedUserRoles.includes('superadmin');
+        if ((normalizedRoleToAssign === 'admin' || normalizedRoleToAssign === 'superadmin') && !isCallerAdmin) {
+            return NextResponse.json({ error: 'Forbidden: Only company admins can invite admin users' }, { status: 403 });
+        }
+
         const results = [];
 
         // 3. Process each email
