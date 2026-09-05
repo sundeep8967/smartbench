@@ -3,6 +3,7 @@
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { getTenantContext } from "@/lib/auth/get-tenant-context";
+import tzlookup from "tz-lookup";
 
 async function resolveTargetWorker(supabase: any, user: any, targetWorkerId?: string) {
     if (!targetWorkerId || targetWorkerId === user.id) {
@@ -102,6 +103,13 @@ export async function updateGeneralProfileAction(data: {
     if (data.home_zip_code !== undefined) workerUpdates.home_zip_code = data.home_zip_code || null;
     if (data.lat !== undefined) workerUpdates.lat = data.lat || null;
     if (data.lng !== undefined) workerUpdates.lng = data.lng || null;
+    if (data.lat && data.lng) {
+        try {
+            workerUpdates.home_timezone = tzlookup(data.lat, data.lng);
+        } catch (e) {
+            console.warn("Could not derive worker home_timezone:", e);
+        }
+    }
     if (data.avatar_url !== undefined) workerUpdates.photo_url = avatarValue;
 
     const { error: workerError } = await (adminSupabase
@@ -618,6 +626,10 @@ export async function updateTeamMemberRoleAction(memberId: string, newRole: stri
     const callerRoles = (callerMember.roles as string[]).map(r => r.toLowerCase());
     if (!callerRoles.includes('admin') && !callerRoles.includes('manager') && !callerRoles.includes('superadmin')) {
         throw new Error("Insufficient permissions to change member roles");
+    }
+
+    if (newRole.toLowerCase().trim() === 'member') {
+        throw new Error("The 'member' role is currently disabled for new role assignments.");
     }
 
     const { error: updateError } = await supabase

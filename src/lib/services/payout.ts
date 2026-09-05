@@ -67,20 +67,66 @@ export async function releasePayoutForTimeEntry(timeEntryId: string): Promise<{
         // Calculate per-shift payout from total booking payout proportionally
         // For now: use the service fee calculation on the actual hours
         // We need the hourly rate — fetch from worker_rates
+        // Fetch regular rate
         const { data: workerRate } = await supabaseAdmin
             .from('worker_rates')
-            .select('hourly_rate')
+            .select('hourly_rate, overtime_rate')
             .eq('worker_id', entry.user_id)
             .eq('company_id', booking.lender_company_id)
             .maybeSingle();
 
-        const hourlyRate = workerRate?.hourly_rate || 0;
-        if (!hourlyRate) {
+        // Check for any linked or matching approved Overtime Request
+        let otRequest: any = null;
+        if ((entry as any).overtime_request_id) {
+            const { data } = await (supabaseAdmin
+                .from('overtime_requests')
+                .select('*')
+                .eq('id', (entry as any).overtime_request_id)
+                .maybeSingle() as any);
+            otRequest = data;
+        } else {
+            const entryDate = new Date(entry.clock_in).toISOString().split('T')[0];
+            const { data } = await (supabaseAdmin
+                .from('overtime_requests')
+                .select('*')
+                .eq('booking_id', booking.id)
+                .eq('shift_date', entryDate)
+                .eq('status', 'Approved')
+                .maybeSingle() as any);
+            otRequest = data;
+        }
+
+        // Finalize (Capture) payment if it was authorized in escrow
+        if (otRequest?.payment_status === 'Authorized' && otRequest?.stripe_payment_intent_id) {
+            try {
+                await stripe.paymentIntents.capture(otRequest.stripe_payment_intent_id);
+                await (supabaseAdmin
+                    .from('overtime_requests')
+                    .update({
+                        payment_status: 'Captured',
+                        status: 'Completed',
+                        updated_at: new Date().toISOString()
+                    } as any)
+                    .eq('id', otRequest.id) as any);
+                console.log(`✅ Finalized overtime payment for request ${otRequest.id} (captured PaymentIntent ${otRequest.stripe_payment_intent_id})`);
+            } catch (captureErr: any) {
+                console.error(`Failed to capture authorized overtime PaymentIntent ${otRequest.stripe_payment_intent_id}:`, captureErr);
+            }
+        }
+
+        const regularHourlyRate = workerRate?.hourly_rate || 0;
+        const effectiveRate = (entry as any).is_overtime && otRequest?.overtime_rate
+            ? Number(otRequest.overtime_rate)
+            : (entry as any).is_overtime && workerRate?.overtime_rate
+                ? Number(workerRate.overtime_rate)
+                : regularHourlyRate;
+
+        if (!effectiveRate) {
             return { success: false, error: 'Worker hourly rate not found — cannot calculate payout' };
         }
 
         // Labor cost in cents for this shift
-        const laborCostCents = Math.round(hoursWorked * hourlyRate * 100);
+        const laborCostCents = Math.round(hoursWorked * effectiveRate * 100);
         // Payout to lender = labor cost (the 30% service fee goes to platform, not deducted from lender)
         // Platform charged borrower: labor + 30% service fee
         // Lender receives: labor cost only

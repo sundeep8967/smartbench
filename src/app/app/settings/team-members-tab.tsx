@@ -56,6 +56,7 @@ const ROLE_MAP: Record<string, { label: string; value: string; color: string }> 
     supervisor: { label: "Field Supervisor", value: "supervisor", color: "bg-blue-50 text-blue-700 border-blue-200" },
     worker: { label: "Field Worker", value: "worker", color: "bg-gray-100 text-gray-700 border-gray-200" },
     employee: { label: "Field Worker", value: "worker", color: "bg-gray-100 text-gray-700 border-gray-200" },
+    member: { label: "Member", value: "member", color: "bg-slate-100 text-slate-600 border-slate-200" },
 };
 
 export function TeamMembersTab({
@@ -245,6 +246,7 @@ export function TeamMembersTab({
                                                         <SelectItem value="manager">Office Manager</SelectItem>
                                                         <SelectItem value="supervisor">Field Supervisor</SelectItem>
                                                         <SelectItem value="worker">Field Worker</SelectItem>
+                                                        <SelectItem value="member" disabled className="opacity-50 cursor-not-allowed">Member (Disabled)</SelectItem>
                                                     </SelectContent>
                                                 </Select>
                                             )}

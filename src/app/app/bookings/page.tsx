@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
     Calendar, Search, MapPin, LayoutGrid,
-    List, X, AlertTriangle, Loader2, Star, ChevronDown, CloudRain
+    List, X, AlertTriangle, Loader2, Star, ChevronDown, CloudRain, Clock
 } from "lucide-react";
 import useSWR from "swr";
 import { fetcher } from "@/lib/swr-fetcher";
@@ -14,6 +14,7 @@ import { useToast } from "@/components/ui/use-toast";
 import { LeaveReviewDialog } from "@/components/bookings/leave-review-dialog";
 import { EndBookingModal } from "@/components/dashboard/bookings/end-booking-modal";
 import { CoiVerificationModal } from "@/components/bookings/coi-verification-modal";
+import { RequestOvertimeModal } from "@/components/bookings/request-overtime-modal";
 import { Check } from "lucide-react";
 import Papa from "papaparse";
 import { TablePagination } from "@/components/ui/table-pagination";
@@ -173,6 +174,7 @@ export default function BookingsPage() {
     const [approveTarget, setApproveTarget] = useState<any | null>(null);
     const [coiTarget, setCoiTarget] = useState<any | null>(null);
     const [rejectTarget, setRejectTarget] = useState<any | null>(null);
+    const [overtimeTarget, setOvertimeTarget] = useState<any | null>(null);
     const [actionLoading, setActionLoading] = useState(false);
     const { toast } = useToast();
 
@@ -392,6 +394,16 @@ export default function BookingsPage() {
                         mutate();
                     }}
                     onClose={() => setCoiTarget(null)}
+                />
+            )}
+
+            {/* Request Overtime Modal */}
+            {overtimeTarget && (
+                <RequestOvertimeModal
+                    open={!!overtimeTarget}
+                    onOpenChange={(open) => !open && setOvertimeTarget(null)}
+                    booking={overtimeTarget}
+                    onSuccess={() => { mutate(); setOvertimeTarget(null); }}
                 />
             )}
 
@@ -710,6 +722,16 @@ export default function BookingsPage() {
                                         <span className="text-[10px] text-text-tertiary font-medium bg-gray-100 px-2 py-1 rounded">Awaiting Approval</span>
                                     )}
 
+                                    {!isWorkerOnly && !booking.is_lender && ['confirmed', 'active'].includes(booking.status?.toLowerCase()) && (
+                                        <button
+                                            onClick={() => setOvertimeTarget(booking)}
+                                            className="text-xs text-primary hover:text-primary/80 font-semibold flex items-center gap-1 bg-primary/5 hover:bg-primary/10 px-2.5 py-1 rounded border border-primary/20 transition-colors"
+                                            title="Request Overtime"
+                                        >
+                                            <Clock size={12} /> Overtime
+                                        </button>
+                                    )}
+
                                     {!isWorkerOnly && !booking.is_lender && !['cancelled', 'completed'].includes(booking.status?.toLowerCase()) && (
                                         booking.status?.toLowerCase() === 'active' ? (
                                             <button
@@ -827,6 +849,16 @@ export default function BookingsPage() {
                                                             <X size={16} />
                                                         </button>
                                                     </div>
+                                                )}
+
+                                                {!booking.is_lender && ['confirmed', 'active'].includes(booking.status?.toLowerCase()) && (
+                                                    <button
+                                                        onClick={() => setOvertimeTarget(booking)}
+                                                        className="text-primary hover:text-primary/80 transition-colors p-1 rounded hover:bg-primary/5"
+                                                        title="Request Overtime"
+                                                    >
+                                                        <Clock size={16} />
+                                                    </button>
                                                 )}
 
                                                 {!booking.is_lender && !['cancelled', 'completed'].includes(booking.status?.toLowerCase()) && (

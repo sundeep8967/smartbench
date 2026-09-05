@@ -101,11 +101,24 @@ export default function SettingsPage() {
         { name: "Roles", icon: ShieldCheck },
     ];
 
+    const tabToSlug: Record<string, string> = {
+        "Company Profile": "company-profile",
+        "Insurance": "insurance",
+        "Policies": "policies",
+        "Breaks & Lunch": "breaks",
+        "Banking & Payouts": "banking",
+        "Marketplace": "marketplace",
+        "Team Members": "team-members",
+        "Roles": "roles",
+    };
+
     const handleTabChange = (tabName: string) => {
         setActiveTab(tabName);
-        const params = new URLSearchParams(searchParams.toString());
-        params.set("tab", tabName);
-        router.push(`?${params.toString()}`, { scroll: false });
+        const slug = tabToSlug[tabName] || tabName.toLowerCase().replace(/\s+/g, "-");
+        const params = new URLSearchParams(window.location.search);
+        params.set("tab", slug);
+        const newUrl = `${window.location.pathname}?${params.toString()}`;
+        window.history.pushState(null, "", newUrl);
     };
 
     const fetchAll = async () => {

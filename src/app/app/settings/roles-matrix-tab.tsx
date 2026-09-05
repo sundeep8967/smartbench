@@ -20,6 +20,7 @@ interface RoleDef {
     name: string;
     badgeColor: string;
     isSystemDefault?: boolean;
+    isAssignmentDisabled?: boolean;
     description: string;
 }
 
@@ -42,155 +43,194 @@ const ROLES: RoleDef[] = [
     { id: "manager", name: "Office Manager", badgeColor: "bg-orange-50 text-orange-700 border-orange-200", isSystemDefault: true, description: "Crew management, marketplace borrowing, and timesheets" },
     { id: "supervisor", name: "Field Supervisor", badgeColor: "bg-blue-50 text-blue-700 border-blue-200", description: "Job site oversight, GPS punches, and timesheet approvals" },
     { id: "worker", name: "Field Worker", badgeColor: "bg-gray-100 text-gray-700 border-gray-200", description: "Personal schedule, GPS mobile punch clock, and weekly timesheets" },
-    { id: "member", name: "Member", badgeColor: "bg-slate-100 text-slate-600 border-slate-200", description: "Standard member with limited read-only and personal profile access" },
+    { id: "member", name: "Member", badgeColor: "bg-slate-100 text-slate-600 border-slate-200", isAssignmentDisabled: true, description: "Standard member with limited read-only and personal profile access (assignment currently disabled)" },
 ];
 
 const PERMISSIONS_BY_ROLE: Record<string, PermissionSection[]> = {
     admin: [
         {
-            section: "FINANCIAL & BILLING",
+            section: "MARKETPLACE & BOOKINGS",
             rows: [
-                { feature: "Company Estimates & Invoices", view: "all", add: true, edit: true, delete: true, isKeyCapability: true },
-                { feature: "Purchase Orders & Subcontracts", view: "all", add: true, edit: true, delete: true },
-                { feature: "Bills & Payouts (Stripe Connect)", view: "all", add: true, edit: true, delete: true, isKeyCapability: true },
-                { feature: "Company Budget & Margins", view: "all", add: true, edit: true, delete: false, isKeyCapability: true },
-                { feature: "Bid Requests & Marketplace Rates", view: "all", add: true, edit: true, delete: true },
-                { feature: "Lending Markup & Burden Calculator", view: "all", add: true, edit: true, delete: true },
+                { feature: "Marketplace Search & Discovery", view: "all", add: true, edit: true, delete: true },
+                { feature: "Cart & Booking Checkout", view: "all", add: true, edit: true, delete: true, isKeyCapability: true },
+                { feature: "SLA Response & Booking Approvals", view: "all", add: true, edit: true, delete: true, isKeyCapability: true },
+                { feature: "Booking Cancellations & Recalls", view: "all", add: true, edit: true, delete: true },
             ]
         },
         {
-            section: "CREW & EMPLOYEE MANAGEMENT",
+            section: "CREW & EMPLOYEE ROSTER",
             rows: [
-                { feature: "Team Members & Roster", view: "all", add: true, edit: true, delete: true },
-                { feature: "Approve Worker Profiles", view: "all", add: true, edit: true, delete: true, isKeyCapability: true },
-                { feature: "Marketplace Listings", view: "all", add: true, edit: true, delete: true },
-                { feature: "Availability & Scheduling", view: "all", add: true, edit: true, delete: true },
+                { feature: "Team Members & Role Invitations", view: "all", add: true, edit: true, delete: true, isKeyCapability: true },
+                { feature: "Worker Profiles & Vetting Docs", view: "all", add: true, edit: true, delete: true },
+                { feature: "Marketplace Lending Rate Controls", view: "all", add: true, edit: true, delete: true, isKeyCapability: true },
+                { feature: "Worker Availability & Listing Status", view: "all", add: true, edit: true, delete: true },
             ]
         },
         {
-            section: "TIMESHEETS & TIME CLOCK",
+            section: "TIME TRACKING & FIELD OPS",
             rows: [
                 { feature: "All Crew GPS Punches & Live Status", view: "all", add: true, edit: true, delete: true },
                 { feature: "Timesheet Approvals (Lender & Borrower)", view: "all", add: true, edit: true, delete: true, isKeyCapability: true },
-                { feature: "Manual Time Entry with Reason", view: "all", add: true, edit: true, delete: true },
+                { feature: "Manual Time Entry & Audit Edits", view: "all", add: true, edit: true, delete: true },
+                { feature: "Job Site Incidents & Safety Reports", view: "all", add: true, edit: true, delete: true },
+            ]
+        },
+        {
+            section: "PAYMENTS & COMPANY POLICIES",
+            rows: [
+                { feature: "Stripe Connect & Payout Settings", view: "all", add: true, edit: true, delete: true, isKeyCapability: true },
+                { feature: "Company Insurance (COI) & Policies", view: "all", add: true, edit: true, delete: true },
+                { feature: "Shift Policies & Operating Hours", view: "all", add: true, edit: true, delete: true },
             ]
         }
     ],
     manager: [
         {
-            section: "FINANCIAL & BILLING",
+            section: "MARKETPLACE & BOOKINGS",
             rows: [
-                { feature: "Company Estimates & Invoices", view: "all", add: true, edit: true, delete: false },
-                { feature: "Purchase Orders & Subcontracts", view: "all", add: true, edit: true, delete: false },
-                { feature: "Bills & Payouts (Stripe Connect)", view: "none", add: false, edit: false, delete: false },
-                { feature: "Company Budget & Margins", view: "all", add: false, edit: false, delete: false },
-                { feature: "Bid Requests & Marketplace Rates", view: "all", add: true, edit: true, delete: false },
-                { feature: "Lending Markup & Burden Calculator", view: "all", add: true, edit: true, delete: false },
+                { feature: "Marketplace Search & Discovery", view: "all", add: true, edit: true, delete: false },
+                { feature: "Cart & Booking Checkout", view: "all", add: true, edit: true, delete: false, isKeyCapability: true },
+                { feature: "SLA Response & Booking Approvals", view: "all", add: true, edit: true, delete: false, isKeyCapability: true },
+                { feature: "Booking Cancellations & Recalls", view: "all", add: true, edit: true, delete: false },
             ]
         },
         {
-            section: "CREW & EMPLOYEE MANAGEMENT",
+            section: "CREW & EMPLOYEE ROSTER",
             rows: [
-                { feature: "Team Members & Roster", view: "all", add: true, edit: true, delete: false },
-                { feature: "Approve Worker Profiles", view: "all", add: true, edit: true, delete: false, isKeyCapability: true },
-                { feature: "Marketplace Listings", view: "all", add: true, edit: true, delete: false },
-                { feature: "Availability & Scheduling", view: "all", add: true, edit: true, delete: false },
+                { feature: "Team Members & Role Invitations", view: "all", add: true, edit: true, delete: false },
+                { feature: "Worker Profiles & Vetting Docs", view: "all", add: true, edit: true, delete: false, isKeyCapability: true },
+                { feature: "Marketplace Lending Rate Controls", view: "all", add: false, edit: false, delete: false },
+                { feature: "Worker Availability & Listing Status", view: "all", add: true, edit: true, delete: false },
             ]
         },
         {
-            section: "TIMESHEETS & TIME CLOCK",
+            section: "TIME TRACKING & FIELD OPS",
             rows: [
                 { feature: "All Crew GPS Punches & Live Status", view: "all", add: true, edit: true, delete: false },
                 { feature: "Timesheet Approvals (Lender & Borrower)", view: "all", add: true, edit: true, delete: false, isKeyCapability: true },
-                { feature: "Manual Time Entry with Reason", view: "all", add: true, edit: true, delete: false },
+                { feature: "Manual Time Entry & Audit Edits", view: "all", add: true, edit: true, delete: false },
+                { feature: "Job Site Incidents & Safety Reports", view: "all", add: true, edit: true, delete: false },
+            ]
+        },
+        {
+            section: "PAYMENTS & COMPANY POLICIES",
+            rows: [
+                { feature: "Stripe Connect & Payout Settings", view: "none", add: false, edit: false, delete: false },
+                { feature: "Company Insurance (COI) & Policies", view: "all", add: true, edit: true, delete: false },
+                { feature: "Shift Policies & Operating Hours", view: "all", add: false, edit: false, delete: false },
             ]
         }
     ],
     supervisor: [
         {
-            section: "FINANCIAL & BILLING",
+            section: "MARKETPLACE & BOOKINGS",
             rows: [
-                { feature: "Company Estimates & Invoices", view: "none", add: false, edit: false, delete: false },
-                { feature: "Purchase Orders & Subcontracts", view: "none", add: false, edit: false, delete: false },
-                { feature: "Bills & Payouts (Stripe Connect)", view: "none", add: false, edit: false, delete: false },
-                { feature: "Company Budget & Margins", view: "none", add: false, edit: false, delete: false },
-                { feature: "Bid Requests & Marketplace Rates", view: "none", add: false, edit: false, delete: false },
-                { feature: "Lending Markup & Burden Calculator", view: "none", add: false, edit: false, delete: false },
+                { feature: "Marketplace Search & Discovery", view: "all", add: false, edit: false, delete: false },
+                { feature: "Cart & Booking Checkout", view: "assigned", add: false, edit: false, delete: false },
+                { feature: "SLA Response & Booking Approvals", view: "none", add: false, edit: false, delete: false },
+                { feature: "Booking Cancellations & Recalls", view: "none", add: false, edit: false, delete: false },
             ]
         },
         {
-            section: "CREW & EMPLOYEE MANAGEMENT",
+            section: "CREW & EMPLOYEE ROSTER",
             rows: [
-                { feature: "Team Members & Roster", view: "all", add: false, edit: false, delete: false },
-                { feature: "Approve Worker Profiles", view: "none", add: false, edit: false, delete: false },
-                { feature: "Marketplace Listings", view: "none", add: false, edit: false, delete: false },
-                { feature: "Availability & Scheduling", view: "all", add: false, edit: false, delete: false },
+                { feature: "Team Members & Role Invitations", view: "assigned", add: false, edit: false, delete: false },
+                { feature: "Worker Profiles & Vetting Docs", view: "none", add: false, edit: false, delete: false },
+                { feature: "Marketplace Lending Rate Controls", view: "none", add: false, edit: false, delete: false },
+                { feature: "Worker Availability & Listing Status", view: "assigned", add: false, edit: false, delete: false },
             ]
         },
         {
-            section: "TIMESHEETS & TIME CLOCK",
+            section: "TIME TRACKING & FIELD OPS",
             rows: [
-                { feature: "Assigned Job Site GPS Punches", view: "assigned", add: true, edit: true, delete: false, isKeyCapability: true },
+                { feature: "All Crew GPS Punches & Live Status", view: "assigned", add: true, edit: true, delete: false, isKeyCapability: true },
                 { feature: "Timesheet Approvals (Assigned Shifts)", view: "assigned", add: true, edit: true, delete: false, isKeyCapability: true },
-                { feature: "Manual Time Entry with Reason", view: "assigned", add: true, edit: true, delete: false },
+                { feature: "Manual Time Entry & Audit Edits", view: "assigned", add: true, edit: true, delete: false },
+                { feature: "Job Site Incidents & Safety Reports", view: "assigned", add: true, edit: true, delete: false, isKeyCapability: true },
+            ]
+        },
+        {
+            section: "PAYMENTS & COMPANY POLICIES",
+            rows: [
+                { feature: "Stripe Connect & Payout Settings", view: "none", add: false, edit: false, delete: false },
+                { feature: "Company Insurance (COI) & Policies", view: "none", add: false, edit: false, delete: false },
+                { feature: "Shift Policies & Operating Hours", view: "none", add: false, edit: false, delete: false },
             ]
         }
     ],
     worker: [
         {
-            section: "FINANCIAL & BILLING",
+            section: "MARKETPLACE & BOOKINGS",
             rows: [
-                { feature: "Company Estimates & Invoices", view: "none", add: false, edit: false, delete: false },
-                { feature: "Purchase Orders & Subcontracts", view: "none", add: false, edit: false, delete: false },
-                { feature: "Bills & Payouts (Stripe Connect)", view: "none", add: false, edit: false, delete: false },
-                { feature: "Company Budget & Margins", view: "none", add: false, edit: false, delete: false },
-                { feature: "Bid Requests & Marketplace Rates", view: "none", add: false, edit: false, delete: false },
-                { feature: "Lending Markup & Burden Calculator", view: "none", add: false, edit: false, delete: false },
+                { feature: "Marketplace Search & Discovery", view: "none", add: false, edit: false, delete: false },
+                { feature: "Cart & Booking Checkout", view: "assigned", add: false, edit: false, delete: false },
+                { feature: "SLA Response & Booking Approvals", view: "none", add: false, edit: false, delete: false },
+                { feature: "Booking Cancellations & Recalls", view: "none", add: false, edit: false, delete: false },
             ]
         },
         {
-            section: "CREW & EMPLOYEE MANAGEMENT",
+            section: "CREW & EMPLOYEE ROSTER",
             rows: [
-                { feature: "Team Members & Roster", view: "none", add: false, edit: false, delete: false },
-                { feature: "Personal Profile, Skills & Avatar", view: "assigned", add: true, edit: true, delete: false, isKeyCapability: true },
-                { feature: "Submit Profile for Approval", view: "assigned", add: true, edit: false, delete: false },
-                { feature: "Marketplace Listings", view: "none", add: false, edit: false, delete: false },
+                { feature: "Team Members & Role Invitations", view: "none", add: false, edit: false, delete: false },
+                { feature: "Worker Profiles & Vetting Docs", view: "assigned", add: true, edit: true, delete: false, isKeyCapability: true },
+                { feature: "Marketplace Lending Rate Controls", view: "none", add: false, edit: false, delete: false },
+                { feature: "Worker Availability & Listing Status", view: "none", add: false, edit: false, delete: false },
             ]
         },
         {
-            section: "TIMESHEETS & TIME CLOCK",
+            section: "TIME TRACKING & FIELD OPS",
             rows: [
                 { feature: "GPS Mobile Time Clock (Punch In/Out)", view: "assigned", add: true, edit: false, delete: false, isKeyCapability: true },
-                { feature: "Record Paid / Unpaid Breaks", view: "assigned", add: true, edit: false, delete: false },
-                { feature: "Submit Weekly Timesheet", view: "assigned", add: true, edit: false, delete: false, isKeyCapability: true },
+                { feature: "All Crew GPS Punches & Live Status", view: "none", add: false, edit: false, delete: false },
+                { feature: "Timesheet Approvals (Lender & Borrower)", view: "none", add: false, edit: false, delete: false },
+                { feature: "Manual Time Entry & Audit Edits", view: "none", add: false, edit: false, delete: false },
+                { feature: "Job Site Incidents & Safety Reports", view: "assigned", add: true, edit: false, delete: false },
+            ]
+        },
+        {
+            section: "PAYMENTS & COMPANY POLICIES",
+            rows: [
+                { feature: "Stripe Connect & Payout Settings", view: "none", add: false, edit: false, delete: false },
+                { feature: "Company Insurance (COI) & Policies", view: "none", add: false, edit: false, delete: false },
+                { feature: "Shift Policies & Operating Hours", view: "none", add: false, edit: false, delete: false },
             ]
         }
     ],
     member: [
         {
-            section: "FINANCIAL & BILLING",
+            section: "MARKETPLACE & BOOKINGS",
             rows: [
-                { feature: "Company Estimates & Invoices", view: "none", add: false, edit: false, delete: false },
-                { feature: "Purchase Orders & Subcontracts", view: "none", add: false, edit: false, delete: false },
-                { feature: "Bills & Payouts (Stripe Connect)", view: "none", add: false, edit: false, delete: false },
-                { feature: "Company Budget & Margins", view: "none", add: false, edit: false, delete: false },
-                { feature: "Bid Requests & Marketplace Rates", view: "none", add: false, edit: false, delete: false },
-                { feature: "Lending Markup & Burden Calculator", view: "none", add: false, edit: false, delete: false },
+                { feature: "Marketplace Search & Discovery", view: "all", add: false, edit: false, delete: false },
+                { feature: "Cart & Booking Checkout", view: "assigned", add: false, edit: false, delete: false },
+                { feature: "SLA Response & Booking Approvals", view: "none", add: false, edit: false, delete: false },
+                { feature: "Booking Cancellations & Recalls", view: "none", add: false, edit: false, delete: false },
             ]
         },
         {
-            section: "CREW & EMPLOYEE MANAGEMENT",
+            section: "CREW & EMPLOYEE ROSTER",
             rows: [
-                { feature: "Team Members & Roster", view: "none", add: false, edit: false, delete: false },
-                { feature: "Personal Profile, Skills & Avatar", view: "assigned", add: true, edit: true, delete: false },
-                { feature: "Marketplace Listings", view: "none", add: false, edit: false, delete: false },
+                { feature: "Team Members & Role Invitations", view: "all", add: false, edit: false, delete: false },
+                { feature: "Worker Profiles & Vetting Docs", view: "none", add: false, edit: false, delete: false },
+                { feature: "Marketplace Lending Rate Controls", view: "none", add: false, edit: false, delete: false },
+                { feature: "Worker Availability & Listing Status", view: "none", add: false, edit: false, delete: false },
             ]
         },
         {
-            section: "TIMESHEETS & TIME CLOCK",
+            section: "TIME TRACKING & FIELD OPS",
             rows: [
-                { feature: "GPS Mobile Time Clock (Punch In/Out)", view: "assigned", add: true, edit: false, delete: false },
-                { feature: "Submit Weekly Timesheet", view: "assigned", add: true, edit: false, delete: false },
+                { feature: "GPS Mobile Time Clock (Punch In/Out)", view: "none", add: false, edit: false, delete: false },
+                { feature: "All Crew GPS Punches & Live Status", view: "none", add: false, edit: false, delete: false },
+                { feature: "Timesheet Approvals (Lender & Borrower)", view: "none", add: false, edit: false, delete: false },
+                { feature: "Manual Time Entry & Audit Edits", view: "none", add: false, edit: false, delete: false },
+                { feature: "Job Site Incidents & Safety Reports", view: "none", add: false, edit: false, delete: false },
+            ]
+        },
+        {
+            section: "PAYMENTS & COMPANY POLICIES",
+            rows: [
+                { feature: "Stripe Connect & Payout Settings", view: "none", add: false, edit: false, delete: false },
+                { feature: "Company Insurance (COI) & Policies", view: "none", add: false, edit: false, delete: false },
+                { feature: "Shift Policies & Operating Hours", view: "none", add: false, edit: false, delete: false },
             ]
         }
     ]
@@ -257,6 +297,11 @@ export function RolesMatrixTab() {
                                         {role.isSystemDefault && (
                                             <Star className="h-3.5 w-3.5 text-amber-500 fill-amber-500" />
                                         )}
+                                        {role.isAssignmentDisabled && (
+                                            <Badge variant="outline" className="text-[9px] bg-amber-50 text-amber-700 border-amber-200 py-0 px-1 font-normal">
+                                                Disabled
+                                            </Badge>
+                                        )}
                                     </div>
                                     <Badge variant="outline" className={`text-[10px] ${role.badgeColor}`}>
                                         {role.id.toUpperCase()}
@@ -276,6 +321,11 @@ export function RolesMatrixTab() {
                                 <span className="text-base font-bold text-gray-900">{activeRole.name}</span>
                                 {activeRole.isSystemDefault && (
                                     <Star className="h-4 w-4 text-amber-500 fill-amber-500" />
+                                )}
+                                {activeRole.isAssignmentDisabled && (
+                                    <Badge variant="outline" className="text-xs bg-amber-50 text-amber-700 border-amber-200 font-medium">
+                                        Assignment Disabled
+                                    </Badge>
                                 )}
                             </div>
                             <p className="text-xs text-text-secondary mt-0.5">{activeRole.description}</p>

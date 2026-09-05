@@ -66,6 +66,43 @@ export async function GET(
         const estimatedDailyHours = 8;
         const totalHours = Math.round(totalAmountCents / (Number(booking.all_inclusive_billing_rate || booking.hourly_rate || 50) * 100)) || (daysCount * estimatedDailyHours);
 
+        // Fetch approved or completed overtime requests for this booking
+        const { data: otRequests } = await supabase
+            .from('overtime_requests')
+            .select('*')
+            .eq('booking_id', bookingId)
+            .in('status', ['Approved', 'Completed']);
+
+        let otTotalCents = 0;
+        let otServiceFeeCents = 0;
+        let otLenderPayoutCents = 0;
+
+        const overtimeLineItems = (otRequests || []).map((ot: any) => {
+            const amountCents = Number(ot.total_amount_cents || 0);
+            const feeCents = Number(ot.service_fee_amount_cents || Math.round(amountCents * 0.3));
+            const payoutCents = Number(ot.worker_payout_amount_cents || (amountCents - feeCents));
+
+            otTotalCents += amountCents;
+            otServiceFeeCents += feeCents;
+            otLenderPayoutCents += payoutCents;
+
+            return {
+                id: ot.id,
+                shiftDate: ot.shift_date,
+                hours: Number(ot.requested_hours || 0),
+                rate: Number(ot.overtime_rate || 0).toFixed(2),
+                totalAmount: (amountCents / 100).toFixed(2),
+                serviceFee: (feeCents / 100).toFixed(2),
+                lenderPayout: (payoutCents / 100).toFixed(2),
+                paymentStatus: ot.payment_status,
+                status: ot.status,
+            };
+        });
+
+        const combinedTotalAmountCents = totalAmountCents + otTotalCents;
+        const combinedServiceFeeCents = serviceFeeCents + otServiceFeeCents;
+        const combinedLenderPayoutCents = lenderPayoutCents + otLenderPayoutCents;
+
         const receiptData = {
             bookingId: booking.id,
             receiptNumber: isBorrower ? `INV-SB-${booking.id.slice(0, 8).toUpperCase()}` : `REM-SB-${booking.id.slice(0, 8).toUpperCase()}`,
@@ -122,19 +159,25 @@ export async function GET(
                 estimatedHours: totalHours,
             },
 
+            overtimeLineItems,
+
             financials: {
+                // Regular and Overtime breakdown
+                regularLaborAmount: (totalAmountCents / 100).toFixed(2),
+                overtimeLaborAmount: (otTotalCents / 100).toFixed(2),
+
                 // Borrower viewpoint
                 hourlyRate: Number(booking.all_inclusive_billing_rate || booking.hourly_rate || (totalAmountCents / totalHours / 100)).toFixed(2),
-                subtotalAmount: (totalAmountCents / 100).toFixed(2),
-                platformFeeAmount: (serviceFeeCents / 100).toFixed(2),
+                subtotalAmount: (combinedTotalAmountCents / 100).toFixed(2),
+                platformFeeAmount: (combinedServiceFeeCents / 100).toFixed(2),
                 taxAmount: '0.00', // B2B Employee Secondments are non-taxable labor services
-                totalPaidAmount: (totalAmountCents / 100).toFixed(2),
+                totalPaidAmount: (combinedTotalAmountCents / 100).toFixed(2),
 
                 // Lender viewpoint
                 lenderGrossRate: Number(booking.marketplace_hourly_rate || (lenderPayoutCents / totalHours / 100)).toFixed(2),
-                lenderGrossAmount: (lenderPayoutCents / 100).toFixed(2),
-                platformFeeDeduction: (serviceFeeCents / 100).toFixed(2),
-                lenderNetPayout: (lenderPayoutCents / 100).toFixed(2),
+                lenderGrossAmount: (combinedLenderPayoutCents / 100).toFixed(2),
+                platformFeeDeduction: (combinedServiceFeeCents / 100).toFixed(2),
+                lenderNetPayout: (combinedLenderPayoutCents / 100).toFixed(2),
             },
 
             statutoryFramework: {

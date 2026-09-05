@@ -64,6 +64,13 @@ export async function POST(request: NextRequest) {
         if (body.minimum_shift_length_hours !== undefined) updates.minimum_shift_length_hours = Number(body.minimum_shift_length_hours);
         // Legal.md §5: Insurance fallback policy toggle
         if (body.allow_fallback_borrower_extra_time !== undefined) updates.allow_fallback_borrower_extra_time = Boolean(body.allow_fallback_borrower_extra_time);
+        if (body.acord_fallback_penalty_hours !== undefined) {
+            const rawPenaltyHours = Number(body.acord_fallback_penalty_hours);
+            if (isNaN(rawPenaltyHours) || rawPenaltyHours < 1 || rawPenaltyHours > 8) {
+                return NextResponse.json({ error: "ACORD Certificate Penalty must be between 1 and 8 hours" }, { status: 400 });
+            }
+            updates.acord_fallback_penalty_hours = Math.round(rawPenaltyHours);
+        }
 
 
         // Update Company Table using Admin client so it is never blocked by RLS

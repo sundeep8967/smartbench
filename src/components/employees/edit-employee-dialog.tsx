@@ -488,7 +488,7 @@ export function EditEmployeeDialog({
                                                 <SelectItem value="supervisor">Field Supervisor</SelectItem>
                                                 <SelectItem value="manager">Office Manager</SelectItem>
                                                 <SelectItem value="admin">Admin</SelectItem>
-                                                <SelectItem value="member">Member</SelectItem>
+                                                <SelectItem value="member" disabled className="opacity-50 cursor-not-allowed">Member (Disabled)</SelectItem>
                                             </SelectContent>
                                         </Select>
                                     </div>

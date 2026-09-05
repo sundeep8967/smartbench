@@ -82,6 +82,15 @@ export async function POST(request: Request) {
                 const rawRole = (invite.role || 'worker').toLowerCase();
                 const roleToAssign = rawRole === 'field worker' || rawRole === 'employee' ? 'worker' : rawRole;
 
+                if (roleToAssign === 'member') {
+                    results.push({
+                        email: invite.email,
+                        status: 'failed',
+                        error: "The 'member' role is currently disabled for new invitations.",
+                    });
+                    continue;
+                }
+
                 if (existingUser) {
                     // Check if user already has an active membership (single-company policy)
                     const { data: existingMembership } = await supabaseAdmin
