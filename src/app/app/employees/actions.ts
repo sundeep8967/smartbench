@@ -26,8 +26,22 @@ export async function deleteEmployeeAction(userId: string) {
         throw new Error("You cannot remove yourself from your company.");
     }
 
-    // Remove from company
     const adminSupabase = await createAdminClient();
+
+    // Guard: Prevent removing an employee with active or pending bookings
+    const { data: activeBookings } = await adminSupabase
+        .from('bookings')
+        .select('id, status')
+        .eq('worker_id', userId)
+        .or(`lender_company_id.eq.${member.company_id},borrower_company_id.eq.${member.company_id}`)
+        .in('status', ['Pending', 'pending', 'Confirmed', 'confirmed', 'In_Progress', 'in_progress'])
+        .limit(1);
+
+    if (activeBookings && activeBookings.length > 0) {
+        throw new Error("Cannot remove employee with active or pending bookings. Please complete or cancel all active bookings first.");
+    }
+
+    // Remove from company
     const { error } = await adminSupabase
         .from('company_members')
         .delete()
