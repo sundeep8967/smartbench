@@ -9,7 +9,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/components/ui/use-toast";
-import { AlertTriangle, Save, Loader2 } from "lucide-react";
+import { AlertTriangle, Save, Loader2, Info } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 interface PolicyData {
     break_policy_type: string;
@@ -104,17 +105,33 @@ export function LenderPoliciesForm({ initialData, companyId }: LenderPoliciesFor
 
     return (
         <form onSubmit={handleSave} className="space-y-6">
-            {/* Shift & Recall Policies */}
+            {/* Shift Details */}
             <Card className="shadow-sm border-card-border">
                 <CardHeader className="border-b border-card-border bg-gray-50/50 pb-3">
-                    <CardTitle className="text-base font-bold text-gray-900">Shift & Recall Policies</CardTitle>
-                    <CardDescription>Configure minimum shift durations and long-term worker recall notice rules.</CardDescription>
+                    <CardTitle className="text-base font-bold text-gray-900">Shift Details</CardTitle>
                 </CardHeader>
                 <CardContent className="p-5">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div className="space-y-2">
-                            <Label className="text-sm font-semibold text-gray-900">Minimum Shift Length</Label>
-                            <p className="text-xs text-text-secondary">The minimum hours required for each booked shift.</p>
+                            <div className="flex items-center gap-1.5">
+                                <Label className="text-sm font-semibold text-gray-900">Minimum Shift Length</Label>
+                                <TooltipProvider delayDuration={150}>
+                                    <Tooltip>
+                                        <TooltipTrigger asChild>
+                                            <button
+                                                type="button"
+                                                className="inline-flex items-center justify-center text-text-tertiary hover:text-gray-700 transition-colors cursor-help"
+                                                aria-label="Minimum shift length information"
+                                            >
+                                                <Info size={14} className="text-gray-400 hover:text-gray-600" />
+                                            </button>
+                                        </TooltipTrigger>
+                                        <TooltipContent side="top" className="max-w-xs text-xs">
+                                            The minimum hours required for each booked shift.
+                                        </TooltipContent>
+                                    </Tooltip>
+                                </TooltipProvider>
+                            </div>
                             <Select
                                 value={formData.minimum_shift_length_hours?.toString() || "8"}
                                 onValueChange={v => handleChange('minimum_shift_length_hours', parseInt(v) || 8)}
@@ -122,43 +139,10 @@ export function LenderPoliciesForm({ initialData, companyId }: LenderPoliciesFor
                                 <SelectTrigger className="bg-white h-9 text-sm w-full"><SelectValue /></SelectTrigger>
                                 <SelectContent>
                                     {[2, 3, 4, 5, 6, 7, 8].map(h => (
-                                        <SelectItem key={h} value={h.toString()}>{h} Hours</SelectItem>
+                                         <SelectItem key={h} value={h.toString()}>{h} Hours</SelectItem>
                                     ))}
                                 </SelectContent>
                             </Select>
-                        </div>
-
-                        <div className="space-y-2">
-                            <div className="flex items-center justify-between">
-                                <Label className="text-sm font-semibold text-gray-900">Long-Term Recall Notice</Label>
-                                <span className="text-xs text-text-secondary">Default: 3 days (Minimum: 3 days)</span>
-                            </div>
-                            <p className="text-xs text-text-secondary">Days of notice needed before recalling a long-term worker.</p>
-                            <div className="relative flex items-center">
-                                <Input
-                                    type="number"
-                                    min={3}
-                                    max={30}
-                                    value={formData.long_term_recall_notice_days}
-                                    onChange={e => {
-                                        const raw = e.target.value;
-                                        if (raw === "") {
-                                            handleChange('long_term_recall_notice_days', "" as any);
-                                            return;
-                                        }
-                                        const val = parseInt(raw, 10);
-                                        handleChange('long_term_recall_notice_days', isNaN(val) ? ("" as any) : val);
-                                    }}
-                                    className={`h-9 text-sm w-full pr-14 bg-white ${formData.long_term_recall_notice_days !== "" && Number(formData.long_term_recall_notice_days) < 3 ? "border-red-500 focus-visible:ring-red-500 text-red-600" : ""}`}
-                                    placeholder="3"
-                                />
-                                <span className="absolute right-3 text-xs text-text-tertiary pointer-events-none">days</span>
-                            </div>
-                            {formData.long_term_recall_notice_days !== "" && Number(formData.long_term_recall_notice_days) < 3 && (
-                                <p className="text-xs text-red-600 font-medium">
-                                    ⚠️ Recall notice cannot be less than 3 days.
-                                </p>
-                            )}
                         </div>
                     </div>
                 </CardContent>
