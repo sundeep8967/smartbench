@@ -66,10 +66,22 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: "Worker does not belong to your company" }, { status: 403 });
         }
 
+        const callerRoles = ((companyMember.roles as string[]) || []).map(r => r.toLowerCase());
+        const isCallerAdminOrManager = callerRoles.some(r => ['admin', 'manager', 'superadmin'].includes(r));
+
+        // If editing someone else's profile, caller MUST be Admin, Manager, or Superadmin
+        if (user.id !== workerId && !isCallerAdminOrManager) {
+            return NextResponse.json({ error: "Forbidden: Only admins and managers can edit other employee profiles" }, { status: 403 });
+        }
+
         // Guard: Approve/Reject must NEVER run on non-worker roles.
         // Admins, managers, supervisors are not subject to the profile approval workflow.
         // If this is attempted, it would corrupt their global user_state across all companies.
         if (approve || reject) {
+            if (!isCallerAdminOrManager) {
+                return NextResponse.json({ error: "Forbidden: Only admins and managers can approve or reject worker profiles" }, { status: 403 });
+            }
+
             const rawRoles = Array.isArray(workerMember.roles) ? workerMember.roles : [];
             const memberRoles: string[] = rawRoles.map((r: any) => String(r).toLowerCase());
             const isNonWorkerRole = memberRoles.some(r =>
@@ -80,6 +92,13 @@ export async function POST(request: NextRequest) {
                     { error: "Cannot approve or reject a member with admin, manager, or supervisor role." },
                     { status: 403 }
                 );
+            }
+        }
+
+        // Performance ratings may only be updated by Admins or Managers
+        if (shifts_worked !== undefined || on_time_rating !== undefined || overall_rating !== undefined) {
+            if (!isCallerAdminOrManager) {
+                return NextResponse.json({ error: "Forbidden: Only admins and managers can modify performance ratings" }, { status: 403 });
             }
         }
 
@@ -186,6 +205,12 @@ export async function POST(request: NextRequest) {
         }
 
         if (Object.keys(ratePayload).length > 2) {
+            // RBAC Enforcement: Only Company Admins/SuperAdmins can modify marketplace lending rates
+            const callerRoles = ((companyMember.roles as string[]) || []).map(r => r.toLowerCase());
+            if (!callerRoles.includes('admin') && !callerRoles.includes('superadmin')) {
+                return NextResponse.json({ error: "Forbidden: Only company admins can modify marketplace lending rates" }, { status: 403 });
+            }
+
             let { error: rateError } = await adminSupabase
                 .from('worker_rates')
                 .upsert(ratePayload as any, { onConflict: 'worker_id,company_id' });
@@ -205,6 +230,10 @@ export async function POST(request: NextRequest) {
 
         // Update company member role if provided
         if (role) {
+            if (!callerRoles.includes('admin') && !callerRoles.includes('superadmin')) {
+                return NextResponse.json({ error: "Forbidden: Only company admins can modify member roles" }, { status: 403 });
+            }
+
             const canonicalRole = (() => {
                 const r = role.toString().toLowerCase().trim();
                 if (r === 'admin' || r === 'superadmin') return r;

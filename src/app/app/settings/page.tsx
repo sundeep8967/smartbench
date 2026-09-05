@@ -32,6 +32,7 @@ import {
 import { useSearchParams, useRouter } from "next/navigation";
 import { useToast } from "@/components/ui/use-toast";
 import { createClient } from "@/lib/supabase/client";
+import { useAuth } from "@/lib/contexts/AuthContext";
 
 import { InsuranceVault } from "./insurance-vault";
 import { LenderPoliciesForm } from "./lender-policies-form";
@@ -55,6 +56,8 @@ export default function SettingsPage() {
     const router = useRouter();
     const tabParam = searchParams.get("tab");
     const { toast } = useToast();
+    const { isAdmin, isSuperAdmin } = useAuth();
+    const isCompanyAdmin = isAdmin || isSuperAdmin;
 
     const getInitialTab = (param: string | null) => {
         if (!param) return "Company Profile";
@@ -65,7 +68,7 @@ export default function SettingsPage() {
         if (normalized === "banking & payouts" || normalized === "banking" || normalized === "payouts") return "Banking & Payouts";
         if (normalized === "marketplace" || normalized === "marketplace settings") return "Marketplace";
         if (normalized === "team members" || normalized === "team") return "Team Members";
-        if (normalized === "roles" || normalized === "roles & permissions") return "Roles";
+        if (normalized === "roles" || normalized === "roles & permissions" || normalized === "roles matrix") return "Roles";
         return "Company Profile";
     };
 
@@ -90,16 +93,24 @@ export default function SettingsPage() {
     const [inviteRole, setInviteRole] = useState("manager");
     const [isInviting, setIsInviting] = useState(false);
 
-    const tabs = [
+    const allTabs = [
         { name: "Company Profile", icon: Building2 },
         { name: "Insurance", icon: Shield },
         { name: "Policies", icon: FileText },
         { name: "Breaks & Lunch", icon: Coffee },
-        { name: "Banking & Payouts", icon: Wallet },
+        { name: "Banking & Payouts", icon: Wallet, adminOnly: true },
         { name: "Marketplace", icon: Store },
         { name: "Team Members", icon: Users },
         { name: "Roles", icon: ShieldCheck },
     ];
+
+    const tabs = allTabs.filter(t => !t.adminOnly || isCompanyAdmin);
+
+    useEffect(() => {
+        if (!loadingPage && !isCompanyAdmin && activeTab === "Banking & Payouts") {
+            setActiveTab("Company Profile");
+        }
+    }, [isCompanyAdmin, activeTab, loadingPage]);
 
     const tabToSlug: Record<string, string> = {
         "Company Profile": "company-profile",

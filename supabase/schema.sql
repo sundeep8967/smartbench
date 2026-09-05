@@ -55,6 +55,7 @@ CREATE TABLE IF NOT EXISTS public.bookings (
     insurance_status               VARCHAR              DEFAULT 'Verified'::character varying NOT NULL,
     cancellation_reason            text,
     penalty_amount                 numeric              DEFAULT 0                      NOT NULL,
+    acord_fallback_penalty_hours_snapshot integer,
     CONSTRAINT bookings_dates_check CHECK ((end_date >= start_date)),
     CONSTRAINT bookings_borrower_company_id_fkey FOREIGN KEY (borrower_company_id) REFERENCES companies(id),
     CONSTRAINT bookings_cancelled_by_fkey FOREIGN KEY (cancelled_by) REFERENCES users(id),
@@ -154,7 +155,9 @@ CREATE TABLE IF NOT EXISTS public.companies (
     quiet_hours_end                time without time zone DEFAULT '05:00:00'::time without time zone NOT NULL,
     timezone                       VARCHAR              DEFAULT 'America/Chicago'::character varying NOT NULL,
     company_rep_delegation_id      uuid,
+    acord_fallback_penalty_hours   integer              DEFAULT 4                      NOT NULL,
     CONSTRAINT companies_company_rep_delegation_id_fkey FOREIGN KEY (company_rep_delegation_id) REFERENCES company_members(id) ON DELETE SET NULL,
+    CONSTRAINT companies_acord_fallback_penalty_hours_check CHECK ((acord_fallback_penalty_hours >= 1 AND acord_fallback_penalty_hours <= 8)),
     CONSTRAINT companies_kyb_status_check CHECK ((kyb_status = ANY (ARRAY['pending'::text, 'verified'::text, 'failed'::text]))),
     CONSTRAINT companies_subscription_plan_check CHECK ((subscription_plan = ANY (ARRAY['monthly'::text, 'annual'::text, NULL::text]))),
     CONSTRAINT companies_subscription_status_check CHECK ((subscription_status = ANY (ARRAY['trial'::text, 'active'::text, 'past_due'::text, 'canceled'::text, 'none'::text]))),
@@ -409,6 +412,42 @@ CREATE TABLE IF NOT EXISTS public.onboarding_sessions (
 ALTER TABLE public.onboarding_sessions ENABLE ROW LEVEL SECURITY;
 
 -- -----------------------------------------------------------------------------
+-- TABLE: public.overtime_requests
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.overtime_requests (
+    id                             uuid                 DEFAULT gen_random_uuid()      NOT NULL,
+    booking_id                     uuid                 NOT NULL,
+    worker_id                      uuid                 NOT NULL,
+    borrower_company_id            uuid                 NOT NULL,
+    requested_by                   uuid                 NOT NULL,
+    shift_date                     date                 DEFAULT CURRENT_DATE           NOT NULL,
+    requested_hours                numeric              NOT NULL,
+    hourly_rate                    numeric              NOT NULL,
+    overtime_rate                  numeric              NOT NULL,
+    total_amount_cents             bigint               NOT NULL,
+    service_fee_amount_cents       bigint               NOT NULL,
+    worker_payout_amount_cents     bigint               NOT NULL,
+    status                         VARCHAR              DEFAULT 'Pending_Worker_Approval'::character varying NOT NULL,
+    payment_status                 VARCHAR              DEFAULT 'Pending'::character varying NOT NULL,
+    payment_method_type            VARCHAR              DEFAULT 'Card_Full_Charge'::character varying NOT NULL,
+    stripe_payment_intent_id       text,
+    notes                          text,
+    approved_at                    timestamp with time zone,
+    created_at                     timestamp with time zone DEFAULT now()              NOT NULL,
+    updated_at                     timestamp with time zone DEFAULT now()              NOT NULL,
+    CONSTRAINT overtime_requests_pkey PRIMARY KEY (id),
+    CONSTRAINT overtime_requests_booking_id_fkey FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE CASCADE,
+    CONSTRAINT overtime_requests_worker_id_fkey FOREIGN KEY (worker_id) REFERENCES users(id),
+    CONSTRAINT overtime_requests_borrower_company_id_fkey FOREIGN KEY (borrower_company_id) REFERENCES companies(id),
+    CONSTRAINT overtime_requests_requested_by_fkey FOREIGN KEY (requested_by) REFERENCES users(id),
+    CONSTRAINT overtime_requests_status_check CHECK (status IN ('Pending_Worker_Approval', 'Approved', 'Rejected', 'Cancelled', 'Completed')),
+    CONSTRAINT overtime_requests_payment_status_check CHECK (payment_status IN ('Pending', 'Authorized', 'Captured', 'Failed', 'Refunded')),
+    CONSTRAINT overtime_requests_payment_method_type_check CHECK (payment_method_type IN ('Card_Full_Charge', 'Escrow_Authorization'))
+);
+
+ALTER TABLE public.overtime_requests ENABLE ROW LEVEL SECURITY;
+
+-- -----------------------------------------------------------------------------
 -- TABLE: public.projects
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.projects (
@@ -596,9 +635,12 @@ CREATE TABLE IF NOT EXISTS public.time_entries (
     system_clock_in                timestamp with time zone,
     system_clock_out               timestamp with time zone,
     edit_audit_log                 jsonb                DEFAULT '[]'::jsonb            NOT NULL,
+    overtime_request_id            uuid,
+    is_overtime                    boolean              DEFAULT false                  NOT NULL,
     CONSTRAINT time_entries_status_check CHECK (((status)::text = ANY (ARRAY['Active'::text, 'Submitted'::text, 'Pending'::text, 'Pending_Verification'::text, 'Verified'::text, 'Disputed'::text, 'Completed'::text, 'Reported_Sick'::text, 'No_Show'::text]))),
     CONSTRAINT time_entries_booking_id_fkey FOREIGN KEY (booking_id) REFERENCES bookings(id),
     CONSTRAINT time_entries_company_id_fkey FOREIGN KEY (company_id) REFERENCES companies(id),
+    CONSTRAINT time_entries_overtime_request_id_fkey FOREIGN KEY (overtime_request_id) REFERENCES overtime_requests(id) ON DELETE SET NULL,
     CONSTRAINT time_entries_project_id_fkey FOREIGN KEY (project_id) REFERENCES projects(id),
     CONSTRAINT time_entries_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id),
     CONSTRAINT time_entries_verified_by_fkey FOREIGN KEY (verified_by) REFERENCES auth.users(id),

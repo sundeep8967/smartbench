@@ -30,8 +30,10 @@ import {
     Sliders,
     ChevronDown,
     ChevronUp,
-    ShieldAlert
+    ShieldAlert,
+    Lock
 } from "lucide-react";
+import { useAuth } from "@/lib/contexts/AuthContext";
 
 export interface BreakRule {
     id: string;
@@ -150,6 +152,8 @@ const TEMPLATES: Record<string, { name: string; description: string; time_tracki
 
 export function BreakLunchPolicyForm({ companyId, initialData }: BreakLunchPolicyFormProps) {
     const { toast } = useToast();
+    const { isAdmin, isSuperAdmin } = useAuth();
+    const canEdit = isAdmin || isSuperAdmin;
     const [isSaving, setIsSaving] = useState(false);
 
     // High Level Policy State
@@ -208,6 +212,7 @@ export function BreakLunchPolicyForm({ companyId, initialData }: BreakLunchPolic
     };
 
     const handleOpenAddRule = () => {
+        if (!canEdit) return;
         setEditingRuleId(null);
         setRuleForm({
             id: `rule-${Date.now()}`,
@@ -228,6 +233,7 @@ export function BreakLunchPolicyForm({ companyId, initialData }: BreakLunchPolic
     };
 
     const handleOpenEditRule = (rule: BreakRule) => {
+        if (!canEdit) return;
         setEditingRuleId(rule.id);
         setRuleForm({ ...rule });
         setShowAdvancedCompliance(rule.is_waivable || rule.if_missed_action === "PREMIUM_PENALTY_PAY");
@@ -236,6 +242,7 @@ export function BreakLunchPolicyForm({ companyId, initialData }: BreakLunchPolic
 
     const handleSaveRule = (e: React.FormEvent) => {
         e.preventDefault();
+        if (!canEdit) return;
         if (editingRuleId) {
             setRules(rules.map(r => r.id === editingRuleId ? ruleForm : r));
         } else {
@@ -246,12 +253,13 @@ export function BreakLunchPolicyForm({ companyId, initialData }: BreakLunchPolic
     };
 
     const handleDeleteRule = (id: string) => {
+        if (!canEdit) return;
         setRules(rules.filter(r => r.id !== id));
         toast({ title: "Rule Removed", description: "Break rule has been deleted." });
     };
 
     const handleSavePolicy = async () => {
-        if (!companyId) return;
+        if (!companyId || !canEdit) return;
         setIsSaving(true);
 
         try {
@@ -298,6 +306,17 @@ export function BreakLunchPolicyForm({ companyId, initialData }: BreakLunchPolic
 
     return (
         <div className="space-y-6">
+            {!canEdit && (
+                <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between text-xs text-slate-700 shadow-xs">
+                    <div className="flex items-center gap-2">
+                        <Lock size={14} className="text-slate-500 shrink-0" />
+                        <span className="font-semibold text-slate-900">Read-Only View:</span>
+                        <span>Breaks &amp; Lunch policies can only be edited and saved by Company Admins.</span>
+                    </div>
+                    <span className="px-2 py-0.5 bg-slate-200 text-slate-700 font-semibold rounded text-[10px] uppercase tracking-wider">Admin Only</span>
+                </div>
+            )}
+            <fieldset disabled={!canEdit} className="space-y-6 border-none p-0 m-0 min-w-0">
             {/* ─── Top Header Card with Templates & Action ─── */}
             <Card className="shadow-sm border-card-border">
                 <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4">
@@ -314,7 +333,8 @@ export function BreakLunchPolicyForm({ companyId, initialData }: BreakLunchPolic
                                 variant="outline"
                                 size="sm"
                                 onClick={() => setIsTemplateModalOpen(true)}
-                                className="bg-white hover:bg-gray-50 text-gray-800 border-gray-200 text-xs font-semibold h-9 shadow-sm cursor-pointer"
+                                disabled={!canEdit}
+                                className="bg-white hover:bg-gray-50 text-gray-800 border-gray-200 text-xs font-semibold h-9 shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                                 <Sparkles size={14} className="mr-1.5 text-primary" /> Load Template
                             </Button>
@@ -322,8 +342,8 @@ export function BreakLunchPolicyForm({ companyId, initialData }: BreakLunchPolic
                                 type="button"
                                 size="sm"
                                 onClick={handleSavePolicy}
-                                disabled={isSaving || !companyId}
-                                className="h-9 text-xs font-semibold px-4 cursor-pointer"
+                                disabled={isSaving || !companyId || !canEdit}
+                                className="h-9 text-xs font-semibold px-4 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                                 {isSaving ? "Saving..." : "Save Policy"}
                             </Button>
@@ -583,6 +603,7 @@ export function BreakLunchPolicyForm({ companyId, initialData }: BreakLunchPolic
                     </Card>
                 </div>
             </div>
+            </fieldset>
 
             {/* ─── Add / Edit Break Rule Modal Dialog ─── */}
             <Dialog open={isRuleModalOpen} onOpenChange={setIsRuleModalOpen}>

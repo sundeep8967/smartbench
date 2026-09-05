@@ -27,8 +27,8 @@ export async function POST(request: NextRequest) {
         }
 
         const roles = (member.roles as string[]).map(r => r.toLowerCase());
-        if (!roles.includes("admin") && !roles.includes("manager") && !roles.includes("superadmin")) {
-            return NextResponse.json({ error: "Insufficient permissions" }, { status: 403 });
+        if (!roles.includes("admin") && !roles.includes("superadmin")) {
+            return NextResponse.json({ error: "Forbidden: Only company admins can modify company policies" }, { status: 403 });
         }
 
         const updates: Record<string, any> = {

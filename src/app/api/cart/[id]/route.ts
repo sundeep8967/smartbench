@@ -14,6 +14,11 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
 
     if (!member) return NextResponse.json({ error: "No active company" }, { status: 403 });
 
+    const roles = (member.roles || []).map(r => r.toLowerCase());
+    if (!roles.includes("admin") && !roles.includes("manager") && !roles.includes("superadmin")) {
+        return NextResponse.json({ error: "Forbidden: Only admins and managers can remove cart items" }, { status: 403 });
+    }
+
     const { error } = await supabase
         .from('cart_items')
         .delete()
@@ -35,6 +40,11 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     const member = await getTenantContext(supabase, user.id);
 
     if (!member) return NextResponse.json({ error: "No active company" }, { status: 403 });
+
+    const roles = (member.roles || []).map(r => r.toLowerCase());
+    if (!roles.includes("admin") && !roles.includes("manager") && !roles.includes("superadmin")) {
+        return NextResponse.json({ error: "Forbidden: Only admins and managers can modify cart items" }, { status: 403 });
+    }
 
     const body = await request.json();
     const updates: Record<string, any> = {};
