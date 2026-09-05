@@ -633,6 +633,10 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
         setDeletingId(policy.id);
         setPolicyToDelete(null);
         try {
+            // Refresh session before the DELETE request to keep the auth cookie fresh
+            const _supabase = createClient();
+            await _supabase.auth.refreshSession();
+
             const res = await fetch(`/api/upload/insurance?id=${encodeURIComponent(policy.id)}`, {
                 method: "DELETE",
             });
@@ -680,6 +684,10 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                 return;
             }
         }
+
+        // Refresh session before upload to ensure the auth cookie is fresh
+        const _supabase = createClient();
+        await _supabase.auth.refreshSession();
 
         setEditSaving(true);
         try {
@@ -777,6 +785,10 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                 }
             }
         }
+        // Refresh session before upload to ensure the auth cookie is fresh
+        const _supabase = createClient();
+        await _supabase.auth.refreshSession();
+
         setSaving(true);
         try {
             for (const type of selectedTypes) {
