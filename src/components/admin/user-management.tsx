@@ -447,7 +447,7 @@ function SharedModals({
                                             <span className="font-medium text-gray-900">{userDetail.worker_profiles.earliest_start_time || "06:00"} - {userDetail.worker_profiles.latest_end_time || "17:00"}</span>
                                         </div>
                                     )}
-                                    {userDetail.worker_rates?.[0]?.hourly_rate && (
+                                    {userDetail.company_members?.[0]?.company && userDetail.worker_rates?.[0]?.hourly_rate && (
                                         <div className="col-span-2 flex flex-col gap-0.5 p-2 bg-emerald-50 rounded border border-emerald-200">
                                             <span className="text-[10px] text-emerald-800 uppercase font-bold">Configured Lending Rate</span>
                                             <span className="font-bold text-emerald-900 text-sm">

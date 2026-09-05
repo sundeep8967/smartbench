@@ -52,6 +52,18 @@ describe('/api/cart', () => {
             expect(res.status).toBe(403);
         });
 
+        it('should return 403 if user is not admin or manager', async () => {
+            mockSupabase.maybeSingle
+                .mockResolvedValueOnce({ data: { company_id: 'comp_1', roles: ['worker'] } }); // Active membership
+
+            const req = new NextRequest('http://localhost/api/cart');
+            const res = await GET(req);
+
+            expect(res.status).toBe(403);
+            const json = await res.json();
+            expect(json.error).toContain('Forbidden');
+        });
+
         it('should return cart items on success', async () => {
             const mockCartItems = [{ id: 'item_1', worker_id: 'w1' }];
             mockSupabase.order.mockResolvedValueOnce({ data: mockCartItems, error: null });
@@ -117,6 +129,25 @@ describe('/api/cart', () => {
 
             const res = await POST(req);
             expect(res.status).toBe(409);
+        });
+
+        it('should return 403 on POST if user is not admin or manager', async () => {
+            const req = new NextRequest('http://localhost/api/cart', {
+                method: 'POST',
+                body: JSON.stringify({
+                    employee_id: 'w_1',
+                    start_date: '2026-01-01',
+                    end_date: '2026-01-31'
+                }),
+            });
+
+            mockSupabase.maybeSingle
+                .mockResolvedValueOnce({ data: { company_id: 'comp_1', roles: ['supervisor'] } });
+
+            const res = await POST(req);
+            expect(res.status).toBe(403);
+            const json = await res.json();
+            expect(json.error).toContain('Forbidden');
         });
     });
 });

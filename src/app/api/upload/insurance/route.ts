@@ -93,7 +93,7 @@ export async function POST(req: NextRequest) {
         }
 
         const userRoles = Array.isArray(member.roles) ? (member.roles as any[]).map((r: any) => String(r).toLowerCase()) : [];
-        const isAuthorized = userRoles.some((r: string) => ['superadmin', 'admin', 'manager', 'supervisor'].includes(r));
+        const isAuthorized = userRoles.some((r: string) => ['superadmin', 'admin', 'manager'].includes(r));
         if (!isAuthorized) {
             return NextResponse.json({ error: "Only managers and admins can manage company insurance" }, { status: 403 });
         }
@@ -309,7 +309,7 @@ export async function DELETE(req: NextRequest) {
         }
 
         const userRoles = Array.isArray(member.roles) ? (member.roles as any[]).map((r: any) => String(r).toLowerCase()) : [];
-        const isAuthorized = userRoles.some((r: string) => ['superadmin', 'admin', 'manager', 'supervisor'].includes(r));
+        const isAuthorized = userRoles.some((r: string) => ['superadmin', 'admin', 'manager'].includes(r));
         if (!isAuthorized) {
             return NextResponse.json({ error: "Only managers and admins can delete company insurance" }, { status: 403 });
         }
@@ -368,7 +368,7 @@ export async function PATCH(req: NextRequest) {
         }
 
         const userRoles = Array.isArray(member.roles) ? (member.roles as any[]).map((r: any) => String(r).toLowerCase()) : [];
-        const isAuthorized = userRoles.some((r: string) => ['superadmin', 'admin', 'manager', 'supervisor'].includes(r));
+        const isAuthorized = userRoles.some((r: string) => ['superadmin', 'admin', 'manager'].includes(r));
         if (!isAuthorized) {
             return NextResponse.json({ error: "Only managers and admins can edit company insurance" }, { status: 403 });
         }

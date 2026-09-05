@@ -257,4 +257,48 @@ describe('POST /api/bookings/cancel - Trial Period Fee Waiver Logic', () => {
         expect(json.refund_amount_usd).toBe('700.00');
         expect(json.reason).toContain('service fee retained');
     });
+
+    it('rejects cancellation from worker or supervisor with 403 Forbidden', async () => {
+        mockClient.from = vi.fn((table: string) => {
+            if (table === 'bookings') {
+                return {
+                    select: vi.fn().mockReturnThis(),
+                    eq: vi.fn().mockReturnThis(),
+                    single: vi.fn().mockResolvedValue({
+                        data: { ...baseBooking },
+                        error: null,
+                    }),
+                };
+            }
+            if (table === 'company_members') {
+                return {
+                    select: vi.fn().mockReturnThis(),
+                    eq: vi.fn().mockReturnThis(),
+                    maybeSingle: vi.fn().mockResolvedValue({
+                        data: { company_id: 'borrower_corp', roles: ['worker'], status: 'Active' },
+                        error: null,
+                    }),
+                };
+            }
+            return {
+                select: vi.fn().mockReturnThis(),
+                eq: vi.fn().mockReturnThis(),
+                maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+            };
+        });
+
+        const req = new NextRequest('http://localhost/api/bookings/cancel', {
+            method: 'POST',
+            body: JSON.stringify({
+                booking_id: 'booking_trial_1',
+                fault: 'borrower',
+            }),
+        });
+
+        const res = await POST(req);
+        const json = await res.json();
+
+        expect(res.status).toBe(403);
+        expect(json.error).toContain('Forbidden');
+    });
 });

@@ -26,6 +26,7 @@ import {
     ExternalLink
 } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
+import { useAuth } from "@/lib/contexts/AuthContext";
 
 interface EditEmployeeDialogProps {
     employeeId: string;
@@ -81,6 +82,10 @@ export function EditEmployeeDialog({
     const [open, setOpen] = useState(false);
     const [loading, setLoading] = useState(false);
     const [activeTab, setActiveTab] = useState<"profile" | "hourly-rate">("profile");
+
+    const { isAdmin, isSuperAdmin } = useAuth();
+    const isCompanyAdmin = isAdmin || isSuperAdmin;
+    const canEditRates = isCompanyAdmin && !hideHourlyRate;
 
     // Rates & Financials State
     const [basePay, setBasePay] = useState(basePayRate !== undefined && basePayRate !== null ? String(basePayRate) : "");
@@ -142,10 +147,10 @@ export function EditEmployeeDialog({
                     workerId: employeeId,
                     role: selectedRole,
                     minimum_shift_length_hours: parseInt(minShiftLength),
-                    hourly_rate: isNaN(finalRate) ? undefined : finalRate,
-                    base_pay_rate: basePay ? parseFloat(basePay) : undefined,
-                    labor_burden_rate: laborBurden ? parseFloat(laborBurden) : undefined,
-                    markup_rate: markup ? parseFloat(markup) : undefined,
+                    hourly_rate: isCompanyAdmin && !isNaN(finalRate) ? finalRate : undefined,
+                    base_pay_rate: isCompanyAdmin && basePay ? parseFloat(basePay) : undefined,
+                    labor_burden_rate: isCompanyAdmin && laborBurden ? parseFloat(laborBurden) : undefined,
+                    markup_rate: isCompanyAdmin && markup ? parseFloat(markup) : undefined,
                     approve: shouldApprove,
                 }),
             });
@@ -259,7 +264,7 @@ export function EditEmployeeDialog({
                                 <Briefcase size={13} className={activeTab === "profile" ? "text-primary" : "text-gray-500"} />
                                 Profile Review
                             </button>
-                            {!hideHourlyRate && (
+                            {canEditRates && (
                                 <button
                                     type="button"
                                     onClick={() => setActiveTab("hourly-rate")}

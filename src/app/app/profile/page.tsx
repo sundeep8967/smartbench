@@ -304,7 +304,7 @@ export default function ProfilePage() {
             )}
 
             {/* Worker Onboarding Status & Submission Banner */}
-            {userData?.user_state !== "Profile_Rejected" && !(approvalBannerDismissed && (userData?.user_state === "Profile_Complete" || userData?.user_state === "Listed")) && (
+            {userData?.user_state !== "Profile_Rejected" && !(approvalBannerDismissed && ((userData?.user_state === "Profile_Complete" || userData?.user_state === "Listed") && isProfileComplete)) && (
                 <div className="rounded-xl border p-4 bg-white shadow-xs">
                     {userData?.user_state === "Pending_Review" ? (
                         <div className="flex items-start justify-between gap-4">
@@ -318,7 +318,7 @@ export default function ProfilePage() {
                                 Pending Approval
                             </span>
                         </div>
-                    ) : userData?.user_state === "Profile_Complete" || userData?.user_state === "Listed" ? (
+                    ) : (userData?.user_state === "Profile_Complete" || userData?.user_state === "Listed") && isProfileComplete ? (
                         !approvalBannerDismissed ? (
                             <div className="flex items-center justify-between gap-4">
                                 <div className="flex items-center gap-2">
@@ -415,7 +415,7 @@ export default function ProfilePage() {
                         home_zip_code: workerProfile?.home_zip_code || "",
                         lat: workerProfile?.lat,
                         lng: workerProfile?.lng,
-                        languages: workerProfile?.languages || [{ name: "English", proficiency: "Fluent" }],
+                        languages: workerProfile?.languages || [],
                     }}
                 />
             )}

@@ -43,6 +43,7 @@ describe('/api/bookings/checkout', () => {
                                     maybeSingle: vi.fn().mockResolvedValue({
                                         data: {
                                             company_id: 'comp_borrower_1',
+                                            roles: ['admin'],
                                             company: { name: 'Acme Builders', ot_rate_type: '1.5x' },
                                         },
                                         error: null,
@@ -218,5 +219,43 @@ describe('/api/bookings/checkout', () => {
         expect(res.status).toBe(200);
         expect(json.success).toBe(true);
         expect(json.count).toBe(1);
+    });
+
+    it('blocks workers and supervisors from checking out with 403 Forbidden', async () => {
+        mockClient.from = vi.fn((table: string) => {
+            if (table === 'company_members') {
+                return {
+                    select: vi.fn().mockReturnValue({
+                        eq: vi.fn().mockReturnValue({
+                            eq: vi.fn().mockReturnValue({
+                                maybeSingle: vi.fn().mockResolvedValue({
+                                    data: {
+                                        company_id: 'comp_borrower_1',
+                                        roles: ['worker'],
+                                        company: { name: 'Acme Builders', ot_rate_type: '1.5x' },
+                                    },
+                                    error: null,
+                                }),
+                            }),
+                        }),
+                    }),
+                };
+            }
+            return mockClient;
+        });
+
+        const req = new NextRequest('http://localhost/api/bookings/checkout', {
+            method: 'POST',
+            body: JSON.stringify({
+                paymentMethodId: 'pm_card_visa',
+                bookingType: 'Short-Term',
+            }),
+        });
+
+        const res = await POST(req);
+        const json = await res.json();
+
+        expect(res.status).toBe(403);
+        expect(json.error).toContain('Forbidden');
     });
 });

@@ -14,12 +14,7 @@ export async function POST(request: NextRequest) {
     try {
         const body = await request.json();
 
-        // Validation (basic)
-        if (!body.break_policy_type || !body.lunch_policy_type) {
-            return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
-        }
-
-        // Verify User is Admin/Manager/Owner
+        // Verify User is Admin
         const member = await getTenantContext(supabase, user.id);
 
         if (!member) {
@@ -27,8 +22,13 @@ export async function POST(request: NextRequest) {
         }
 
         const roles = (member.roles as string[]).map(r => r.toLowerCase());
-        if (!roles.includes("admin") && !roles.includes("manager") && !roles.includes("superadmin")) {
-            return NextResponse.json({ error: "Insufficient permissions" }, { status: 403 });
+        if (!roles.includes("admin") && !roles.includes("superadmin")) {
+            return NextResponse.json({ error: "Forbidden: Only company admins can modify company policies" }, { status: 403 });
+        }
+
+        // Validation (basic)
+        if (!body.break_policy_type || !body.lunch_policy_type) {
+            return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
         }
 
         const updates: Record<string, any> = {

@@ -19,6 +19,13 @@ export async function POST(req: Request) {
         // 1. Get the user's company membership
         let memberRecord = await getTenantContext(supabase, user.id);
 
+        if (memberRecord) {
+            const roles = ((memberRecord.roles as string[]) || []).map(r => r.toLowerCase());
+            if (!roles.includes('admin') && !roles.includes('superadmin')) {
+                return NextResponse.json({ error: "Forbidden: Only company admins can manage Stripe Connect banking and payouts" }, { status: 403 });
+            }
+        }
+
         let companyId = memberRecord?.company_id;
 
         // 2. If user has no company, create one using centralized service

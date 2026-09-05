@@ -682,6 +682,19 @@ export async function removeTeamMemberAction(memberId: string) {
         throw new Error("Only an Admin can remove team members");
     }
 
+    // Guard: Prevent removing a member who has active, pending, or in-progress bookings
+    const { data: activeBookings } = await adminSupabase
+        .from('bookings')
+        .select('id, status')
+        .eq('worker_id', targetMember.user_id)
+        .or(`lender_company_id.eq.${targetMember.company_id},borrower_company_id.eq.${targetMember.company_id}`)
+        .in('status', ['Pending', 'pending', 'Confirmed', 'confirmed', 'In_Progress', 'in_progress'])
+        .limit(1);
+
+    if (activeBookings && activeBookings.length > 0) {
+        throw new Error("Cannot remove employee with active or pending bookings. Please complete or cancel all active bookings first.");
+    }
+
     // 1. Completely hard delete from company_members
     const { error: deleteError } = await adminSupabase
         .from('company_members')

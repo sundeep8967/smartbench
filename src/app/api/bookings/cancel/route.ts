@@ -69,20 +69,24 @@ export async function POST(req: NextRequest) {
             .eq('status', 'Active')
             .maybeSingle();
 
+        const borrowerRoles = ((borrowerMembership?.roles as string[]) || []).map((r: string) => r.toLowerCase());
+        const isBorrowerAdminOrManager = borrowerMembership?.status === 'Active' &&
+            borrowerRoles.some(r => ['admin', 'superadmin', 'manager'].includes(r));
+
         const lenderRoles = ((lenderMembership?.roles as string[]) || []).map((r: string) => r.toLowerCase());
         const isLenderAdmin = lenderMembership?.status === 'Active' &&
             lenderRoles.some(r => ['admin', 'superadmin', 'manager'].includes(r));
 
         // Lenders may only cancel Long-Term bookings via the statutory Recall Right
         const isLongTerm = booking.booking_type?.toLowerCase().includes('long');
-        if (!borrowerMembership && !(isLenderAdmin && isLongTerm)) {
+        if (!isBorrowerAdminOrManager && !(isLenderAdmin && isLongTerm)) {
             return NextResponse.json(
-                { error: "Forbidden: Only the Borrowing Company can cancel a booking. Lenders may Reject Pending bookings, or use the 3-day Recall Right for Long-Term placements." },
+                { error: "Forbidden: Only borrower admins and managers can cancel bookings. Lenders may Reject Pending bookings, or use the statutory Recall Right for Long-Term placements." },
                 { status: 403 }
             );
         }
 
-        const cancelledByLender = !borrowerMembership && isLenderAdmin;
+        const cancelledByLender = !isBorrowerAdminOrManager && isLenderAdmin;
 
         // Determine refund amount based on fault and notice period
         const now = new Date();

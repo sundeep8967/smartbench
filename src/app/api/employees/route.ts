@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
             user_id,
             roles,
             status,
-            user:users!inner(full_name, email, user_state)
+            user:users!inner(full_name, email, user_state, mobile_number)
         `)
         .eq('company_id', member.company_id)
         .eq('status', 'Active');
@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
     const { data: profiles } = userIds.length > 0
         ? await adminSupabase
             .from('worker_profiles')
-            .select('user_id, trade, skills, photo_url, home_zip_code, max_travel_distance_miles, tools_equipment, shifts_worked, on_time_rating, overall_rating')
+            .select('user_id, trade, skills, photo_url, home_zip_code, max_travel_distance_miles, tools_equipment, shifts_worked, on_time_rating, overall_rating, languages')
             .in('user_id', userIds)
         : { data: [] };
 
@@ -191,10 +191,15 @@ export async function GET(request: NextRequest) {
         else if (isListed) deploymentStatus = 'Listed';
         else if (userRow?.user_state === 'Pending_Review') deploymentStatus = 'Pending Approval';
         else if (userRow?.user_state === 'Pending_Profile') {
+            const hasEnglish = Array.isArray(workerProfile?.languages)
+                ? workerProfile.languages.some((l: any) => l.name === 'English' && l.proficiency)
+                : false;
             const isProfileReady = Boolean(
                 primaryRole?.role_name &&
                 workerProfile?.home_zip_code?.trim() &&
-                userRow?.full_name?.trim()
+                userRow?.full_name?.trim() &&
+                userRow?.mobile_number?.trim() &&
+                hasEnglish
             );
             deploymentStatus = isProfileReady ? 'Not Submitted' : 'Profile Incomplete';
         }

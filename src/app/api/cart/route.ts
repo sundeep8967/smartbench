@@ -15,6 +15,11 @@ export async function GET(request: NextRequest) {
 
     if (!member) return NextResponse.json({ error: "No active company" }, { status: 403 });
 
+    const roles = (member.roles || []).map(r => r.toLowerCase());
+    if (!roles.includes("admin") && !roles.includes("manager") && !roles.includes("superadmin")) {
+        return NextResponse.json({ error: "Forbidden: Only admins and managers can view cart" }, { status: 403 });
+    }
+
     const { data: cartItems, error } = await supabase
         .from('cart_items')
         .select(`
@@ -202,6 +207,11 @@ export async function POST(request: NextRequest) {
     const member = await getTenantContext(supabase, user.id);
 
     if (!member) return NextResponse.json({ error: "No active company" }, { status: 403 });
+
+    const roles = (member.roles || []).map(r => r.toLowerCase());
+    if (!roles.includes("admin") && !roles.includes("manager") && !roles.includes("superadmin")) {
+        return NextResponse.json({ error: "Forbidden: Only admins and managers can add items to cart" }, { status: 403 });
+    }
 
     // Validate inputs
     if (!employee_id || !start_date || !end_date) {
