@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { getTenantContext } from "@/lib/auth/get-tenant-context";
 
 export async function POST(request: NextRequest) {
     try {
         const supabase = await createClient();
+        const adminSupabase = await createAdminClient();
         const { data: { user } } = await supabase.auth.getUser();
 
         if (!user) {
@@ -27,7 +28,7 @@ export async function POST(request: NextRequest) {
 
         const { data: workerMember } = await supabase
             .from('company_members')
-            .select('id')
+            .select('id, roles')
             .eq('user_id', workerId)
             .eq('company_id', companyMember.company_id)
             .maybeSingle();
@@ -37,14 +38,45 @@ export async function POST(request: NextRequest) {
         }
 
         // Check if user state is Profile_Complete
-        const { data: workerUser } = await supabase
+        const { data: workerUser } = await adminSupabase
             .from('users')
-            .select('user_state')
+            .select('user_state, full_name, mobile_number')
             .eq('id', workerId)
             .single();
 
+        const workerRolesLower = ((workerMember.roles || []) as string[]).map((r: string) => String(r).toLowerCase());
+        const isWorkerAdminOrManager = workerRolesLower.some(r => ['admin', 'superadmin', 'manager', 'supervisor'].includes(r));
+
         if (!workerUser || workerUser.user_state !== 'Profile_Complete') {
-            return NextResponse.json({ error: `Worker profile must be complete before listing. Current status: ${workerUser?.user_state || 'Unknown'}.` }, { status: 400 });
+            // Admins/Managers: If their required profile fields are filled, auto-promote to Profile_Complete
+            if (isWorkerAdminOrManager) {
+                const { data: wp } = await adminSupabase
+                    .from('worker_profiles')
+                    .select('home_zip_code, home_city, languages')
+                    .eq('user_id', workerId)
+                    .maybeSingle();
+
+                const hasEnglish = Array.isArray(wp?.languages)
+                    ? wp.languages.some((l: any) => l.name === 'English' && l.proficiency)
+                    : false;
+
+                const isReady = Boolean(
+                    workerUser?.full_name?.trim() &&
+                    workerUser?.mobile_number?.trim() &&
+                    (wp?.home_zip_code?.trim() || wp?.home_city?.trim()) &&
+                    hasEnglish
+                );
+
+                if (isReady) {
+                    await (adminSupabase.from('users') as any)
+                        .update({ user_state: 'Profile_Complete', updated_at: new Date().toISOString() })
+                        .eq('id', workerId);
+                } else {
+                    return NextResponse.json({ error: "Cannot list worker: Worker profile fields are incomplete." }, { status: 400 });
+                }
+            } else {
+                return NextResponse.json({ error: `Worker profile must be complete before listing. Current status: ${workerUser?.user_state || 'Unknown'}.` }, { status: 400 });
+            }
         }
 
         // Validate that worker has a Primary Role configured

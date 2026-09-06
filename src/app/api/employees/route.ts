@@ -187,10 +187,15 @@ export async function GET(request: NextRequest) {
         const secondaryRoles = structuredRoles.filter((r: any) => r.role_type === "secondary").map((r: any) => r.role_name);
 
         let deploymentStatus = 'Available';
+        const memberRolesLower = ((m.roles || []) as string[]).map((r: string) => String(r).toLowerCase());
+        const isManagerOrAdminMember = memberRolesLower.some(r => ['admin', 'superadmin', 'manager', 'supervisor'].includes(r));
+
+        let effectiveUserState = userRow?.user_state || 'Pending_Profile';
+
         if (isDeployed) deploymentStatus = 'Hired';
         else if (isListed) deploymentStatus = 'Listed';
-        else if (userRow?.user_state === 'Pending_Review') deploymentStatus = 'Pending Approval';
-        else if (userRow?.user_state === 'Pending_Profile') {
+        else if (effectiveUserState === 'Pending_Review') deploymentStatus = 'Pending Approval';
+        else if (effectiveUserState === 'Pending_Profile') {
             const hasEnglish = Array.isArray(workerProfile?.languages)
                 ? workerProfile.languages.some((l: any) => l.name === 'English' && l.proficiency)
                 : false;
@@ -201,16 +206,23 @@ export async function GET(request: NextRequest) {
                 userRow?.mobile_number?.trim() &&
                 hasEnglish
             );
-            deploymentStatus = isProfileReady ? 'Not Submitted' : 'Profile Incomplete';
+
+            // Admins/Managers do not need an approval step: if their profile is ready, they are automatically Available
+            if (isManagerOrAdminMember && isProfileReady) {
+                deploymentStatus = 'Available';
+                effectiveUserState = 'Profile_Complete';
+            } else {
+                deploymentStatus = isProfileReady ? 'Not Submitted' : 'Profile Incomplete';
+            }
         }
-        else if (userRow?.user_state === 'Profile_Rejected') deploymentStatus = 'Profile Rejected';
+        else if (effectiveUserState === 'Profile_Rejected') deploymentStatus = 'Profile Rejected';
 
         return {
             id: m.id,
             user_id: m.user_id,
             name: userRow?.full_name || 'Unknown',
             email: userRow?.email || '',
-            user_state: userRow?.user_state || 'Pending_Profile',
+            user_state: effectiveUserState,
             roles: m.roles,
             primary_role: primaryRole ? {
                 role_name: primaryRole.role_name,
