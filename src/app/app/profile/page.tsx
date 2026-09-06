@@ -1,8 +1,19 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Loader2, UserCircle, Briefcase, Award, Navigation, Bell, X, Crown } from "lucide-react";
+import { Loader2, UserCircle, Briefcase, Award, Navigation, Bell, X, Crown, Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from "@/components/ui/dialog";
+import { AddressInput, AddressComponents } from "@/components/ui/address-input";
 import { GeneralProfileTab } from "@/components/profile/general-profile-tab";
 import { JobProfileTab } from "@/components/profile/job-profile-tab";
 import { CredentialsProfileTab } from "@/components/profile/credentials-profile-tab";
@@ -33,6 +44,20 @@ export default function ProfilePage() {
     const [isDelegate, setIsDelegate] = useState(false);
     const [hasAcknowledgedDelegate, setHasAcknowledgedDelegate] = useState(false);
     const [acknowledgingDelegate, setAcknowledgingDelegate] = useState(false);
+
+    // Start My Own Company modal state
+    const [showStartCompanyModal, setShowStartCompanyModal] = useState(false);
+    const [startingCompany, setStartingCompany] = useState(false);
+    const [companyForm, setCompanyForm] = useState({
+        companyName: "",
+        address: "",
+        city: "",
+        state: "",
+        zipCode: "",
+        contactPhone: "",
+        lat: undefined as number | undefined,
+        lng: undefined as number | undefined,
+    });
 
     const tabs = [
         { name: "General", icon: UserCircle },
@@ -137,6 +162,80 @@ export default function ProfilePage() {
             });
         } finally {
             setAcknowledgingDelegate(false);
+        }
+    };
+
+    const handleCompanyFormChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        let value = e.target.value;
+        if (e.target.name === "zipCode") {
+            value = value.replace(/\D/g, "").slice(0, 5);
+        } else if (e.target.name === "contactPhone") {
+            value = value.replace(/\D/g, "").slice(0, 10);
+            if (value.length > 6) {
+                value = `(${value.slice(0, 3)}) ${value.slice(3, 6)}-${value.slice(6)}`;
+            } else if (value.length > 3) {
+                value = `(${value.slice(0, 3)}) ${value.slice(3)}`;
+            } else if (value.length > 0) {
+                value = `(${value}`;
+            }
+        }
+        setCompanyForm((prev) => ({ ...prev, [e.target.name]: value }));
+    };
+
+    const handleCompanyAddressChange = (address: string, components?: AddressComponents) => {
+        if (components) {
+            const stateVal = (components.state || "").toLowerCase();
+            if (stateVal && stateVal !== "minnesota" && stateVal !== "mn") {
+                toast({
+                    title: "Location Not Supported",
+                    description: "SmartBench is currently available in Minnesota only. We're expanding soon!",
+                    variant: "destructive",
+                });
+                setCompanyForm((prev) => ({ ...prev, address: "", lat: undefined, lng: undefined }));
+                return;
+            }
+            setCompanyForm((prev) => ({
+                ...prev,
+                address: components.street || address,
+                city: components.city || prev.city,
+                state: components.state || prev.state,
+                zipCode: (components.zipCode || prev.zipCode).replace(/\D/g, "").slice(0, 5),
+                lat: components.lat,
+                lng: components.lng,
+            }));
+        } else {
+            setCompanyForm((prev) => ({ ...prev, address }));
+        }
+    };
+
+    const handleStartCompany = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!companyForm.companyName.trim()) {
+            toast({ title: "Company name is required", variant: "destructive" });
+            return;
+        }
+        setStartingCompany(true);
+        try {
+            const supabase = createClient();
+            await supabase.auth.refreshSession();
+            const res = await fetch("/api/company/create", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(companyForm),
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || "Failed to create company");
+            toast({
+                title: "Company Created ✓",
+                description: `${companyForm.companyName} has been created. Taking you to your dashboard…`,
+                variant: "success",
+            });
+            setShowStartCompanyModal(false);
+            setTimeout(() => { window.location.href = "/app"; }, 1200);
+        } catch (err: any) {
+            toast({ title: "Failed to Create Company", description: err.message, variant: "destructive" });
+        } finally {
+            setStartingCompany(false);
         }
     };
 
@@ -352,9 +451,20 @@ export default function ProfilePage() {
                                             </h2>
                                         </div>
                                         {!userData?.hasCompany && (
-                                            <p className="text-xs text-text-secondary">
-                                                You are not currently part of a company. When you accept an invitation to join a team, you can submit your profile for approval.
-                                            </p>
+                                            <div className="space-y-2 pt-0.5">
+                                                <p className="text-xs text-text-secondary">
+                                                    You are not currently part of a company. Accept an invitation to join a team, or start your own company below.
+                                                </p>
+                                                <Button
+                                                    type="button"
+                                                    size="sm"
+                                                    onClick={() => setShowStartCompanyModal(true)}
+                                                    className="h-8 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                                                >
+                                                    <Building2 size={14} />
+                                                    Start My Own Company
+                                                </Button>
+                                            </div>
                                         )}
                                     </div>
                                 ) : (
@@ -460,6 +570,130 @@ export default function ProfilePage() {
             {activeTab === "Notifications" && (
                 <NotificationPreferencesForm initialData={userPrefs} />
             )}
+
+            {/* ─── Start My Own Company Modal ─── */}
+            <Dialog open={showStartCompanyModal} onOpenChange={(open) => { if (!startingCompany) setShowStartCompanyModal(open); }}>
+                <DialogContent className="max-w-lg">
+                    <DialogHeader>
+                        <div className="flex items-center gap-2 mb-1">
+                            <div className="h-9 w-9 bg-primary/10 rounded-lg flex items-center justify-center">
+                                <Building2 size={18} className="text-primary" />
+                            </div>
+                            <DialogTitle className="text-base font-bold text-gray-900">Start Your Own Company</DialogTitle>
+                        </div>
+                        <DialogDescription className="text-xs text-text-secondary">
+                            Create a new company on SmartBench. You&apos;ll be set up as the admin.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <form id="start-company-form" onSubmit={handleStartCompany} className="space-y-4 pt-1">
+                        {/* Company Name */}
+                        <div className="space-y-1.5">
+                            <Label htmlFor="sc-name" className="text-xs font-semibold text-gray-700">
+                                Company Name <span className="text-red-500">*</span>
+                            </Label>
+                            <Input
+                                id="sc-name"
+                                name="companyName"
+                                placeholder="Acme Construction LLC"
+                                value={companyForm.companyName}
+                                onChange={handleCompanyFormChange}
+                                className="h-9 text-sm"
+                                required
+                                disabled={startingCompany}
+                            />
+                        </div>
+
+                        {/* Address */}
+                        <div className="space-y-1.5">
+                            <Label className="text-xs font-semibold text-gray-700">Address (Minnesota only)</Label>
+                            <AddressInput
+                                value={companyForm.address}
+                                onChange={handleCompanyAddressChange}
+                                placeholder="123 Main St, Minneapolis, MN"
+                            />
+                        </div>
+
+                        {/* City / State / Zip row */}
+                        <div className="grid grid-cols-3 gap-3">
+                            <div className="space-y-1.5">
+                                <Label htmlFor="sc-city" className="text-xs font-semibold text-gray-700">City</Label>
+                                <Input
+                                    id="sc-city"
+                                    name="city"
+                                    placeholder="Minneapolis"
+                                    value={companyForm.city}
+                                    onChange={handleCompanyFormChange}
+                                    className="h-9 text-sm"
+                                    disabled={startingCompany}
+                                />
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="sc-state" className="text-xs font-semibold text-gray-700">State</Label>
+                                <Input
+                                    id="sc-state"
+                                    name="state"
+                                    placeholder="MN"
+                                    value={companyForm.state}
+                                    onChange={handleCompanyFormChange}
+                                    className="h-9 text-sm"
+                                    disabled={startingCompany}
+                                />
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="sc-zip" className="text-xs font-semibold text-gray-700">ZIP</Label>
+                                <Input
+                                    id="sc-zip"
+                                    name="zipCode"
+                                    placeholder="55401"
+                                    value={companyForm.zipCode}
+                                    onChange={handleCompanyFormChange}
+                                    className="h-9 text-sm"
+                                    disabled={startingCompany}
+                                />
+                            </div>
+                        </div>
+
+                        {/* Phone */}
+                        <div className="space-y-1.5">
+                            <Label htmlFor="sc-phone" className="text-xs font-semibold text-gray-700">Contact Phone</Label>
+                            <Input
+                                id="sc-phone"
+                                name="contactPhone"
+                                placeholder="(612) 555-1234"
+                                value={companyForm.contactPhone}
+                                onChange={handleCompanyFormChange}
+                                className="h-9 text-sm"
+                                disabled={startingCompany}
+                            />
+                        </div>
+                    </form>
+
+                    <DialogFooter className="mt-2 gap-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setShowStartCompanyModal(false)}
+                            disabled={startingCompany}
+                            className="text-xs font-medium"
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            type="submit"
+                            form="start-company-form"
+                            disabled={startingCompany || !companyForm.companyName.trim()}
+                            className="text-xs font-semibold flex items-center gap-1.5"
+                        >
+                            {startingCompany ? (
+                                <><Loader2 size={14} className="animate-spin" /> Creating…</>
+                            ) : (
+                                <><Building2 size={14} /> Create Company</>
+                            )}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }

@@ -23,6 +23,8 @@ export async function proxy(request: NextRequest) {
     const isRootPage = pathname === '/'
     const isLegalPage = pathname.startsWith('/terms') || pathname.startsWith('/privacy')
     const isBetaAccessPage = pathname.startsWith('/beta-access')
+    const isDeactivatedPage = pathname.startsWith('/deactivated')
+    const isReactivatePage = pathname.startsWith('/reactivate')
 
     // Redirect /log-in to /login
     if (pathname.startsWith('/log-in')) {
@@ -84,13 +86,12 @@ export async function proxy(request: NextRequest) {
         }
 
         const isDeleted = user.user_metadata?.is_deleted === true;
-        const isReactivatePage = pathname.startsWith('/reactivate');
 
-        // Force deleted users to Reactivate page
+        // Force deleted/deactivated users to the /deactivated dead-end page
         if (isDeleted) {
-            if (!isReactivatePage && !isAuthRoute && !isApiRoute) {
+            if (!isDeactivatedPage && !isReactivatePage && !isAuthRoute && !isApiRoute) {
                 const url = request.nextUrl.clone()
-                url.pathname = '/reactivate'
+                url.pathname = '/deactivated'
                 return NextResponse.redirect(url)
             }
         } else {
