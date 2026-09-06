@@ -83,13 +83,13 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: companyError.message }, { status: 500 });
         }
 
-        // Link user as admin + superadmin
+        // Link user as admin
         const { error: memberError } = await adminDb
             .from('company_members')
             .insert({
                 company_id: company.id,
                 user_id: user.id,
-                roles: ['superadmin', 'admin'],
+                roles: ['admin'],
                 status: 'Active',
             });
 
