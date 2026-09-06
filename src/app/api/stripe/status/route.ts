@@ -1,12 +1,13 @@
 
 import { NextResponse } from 'next/server';
 import { stripe } from '@/lib/stripe';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { getTenantContext } from "@/lib/auth/get-tenant-context";
 
 export async function GET(req: Request) {
     try {
         const supabase = await createClient();
+        const adminSupabase = await createAdminClient();
         const { data: { user } } = await supabase.auth.getUser();
 
         if (!user) {
@@ -54,13 +55,25 @@ export async function GET(req: Request) {
 
         let last4 = null;
         let bankName = null;
+        let currentCompanyName = company.name;
 
         if (isFullyOnboarded) {
             try {
-                // Ensure kyb_status is marked verified in DB
-                await supabase
+                // Ensure kyb_status is marked verified in DB and sync confirmed Stripe legal name
+                const confirmedStripeName = account.company?.name || account.business_profile?.name;
+                const companyUpdates: Record<string, any> = {
+                    kyb_status: 'verified',
+                    updated_at: new Date().toISOString(),
+                };
+
+                if (confirmedStripeName && confirmedStripeName.trim() && confirmedStripeName.trim() !== company.name) {
+                    companyUpdates.name = confirmedStripeName.trim();
+                    currentCompanyName = confirmedStripeName.trim();
+                }
+
+                await adminSupabase
                     .from('companies')
-                    .update({ kyb_status: 'verified' })
+                    .update(companyUpdates)
                     .eq('id', memberRecord.company_id);
 
                 const externalAccounts = await stripe.accounts.listExternalAccounts(
@@ -89,7 +102,7 @@ export async function GET(req: Request) {
             last4: isAdmin ? last4 : null,
             bank_name: isAdmin ? bankName : null,
             is_admin: isAdmin,
-            company_name: company.name
+            company_name: currentCompanyName
         });
 
     } catch (error: any) {
