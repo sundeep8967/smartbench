@@ -3,7 +3,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Building2, Check, AlertTriangle, Clock, Loader2, Upload, Trash2 } from "lucide-react";
+import { Building2, Check, AlertTriangle, Clock, Loader2, Upload, Trash2, Lock } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import { DeleteAccountModal } from "./delete-account-modal";
 
@@ -293,14 +293,32 @@ export function CompanyProfileTab({
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div>
-                                <label className="block text-sm font-medium text-text-secondary mb-1">Company Name</label>
+                                <div className="flex items-center justify-between mb-1">
+                                    <label className="block text-sm font-medium text-text-secondary">Company Name</label>
+                                    {(isStripeFullyOnboarded || company?.kyb_status === "verified") && (
+                                        <span className="inline-flex items-center text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                                            <Lock className="w-3 h-3 mr-1 text-emerald-600" />
+                                            Verified Legal Entity
+                                        </span>
+                                    )}
+                                </div>
                                 <input 
                                     name="name" 
                                     type="text" 
                                     value={formData.name}
+                                    disabled={Boolean(isStripeFullyOnboarded || company?.kyb_status === "verified")}
                                     onChange={(e) => handleFieldChange("name", e.target.value)}
-                                    className="w-full px-3 py-2 border border-table-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary text-sm" 
+                                    className={`w-full px-3 py-2 border border-table-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary text-sm ${
+                                        (isStripeFullyOnboarded || company?.kyb_status === "verified")
+                                            ? "bg-gray-50 text-gray-600 cursor-not-allowed border-gray-200"
+                                            : ""
+                                    }`}
                                 />
+                                {(isStripeFullyOnboarded || company?.kyb_status === "verified") && (
+                                    <p className="text-[11px] text-text-secondary mt-1">
+                                        Confirmed with Stripe. Contact support to request legal entity name changes.
+                                    </p>
+                                )}
                             </div>
                             <div>
                                 <label className="block text-sm font-medium text-text-secondary mb-1">Phone Number</label>

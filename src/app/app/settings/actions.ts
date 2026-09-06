@@ -582,7 +582,21 @@ export async function updateCompanyProfileAction(companyId: string, data: {
     }
 
     const updates: Record<string, any> = { updated_at: new Date().toISOString() };
-    if (data.name !== undefined) updates.name = data.name;
+    if (data.name !== undefined) {
+        // If company is already verified via Stripe KYB, company name is locked and cannot be overridden manually
+        const { data: currentCompany } = await supabase
+            .from('companies')
+            .select('kyb_status, name')
+            .eq('id', companyId)
+            .maybeSingle();
+
+        if (currentCompany?.kyb_status === 'verified') {
+            // Keep verified name intact
+            updates.name = currentCompany.name;
+        } else {
+            updates.name = data.name;
+        }
+    }
     if (data.contact_phone !== undefined) updates.contact_phone = data.contact_phone;
     if (data.minimum_shift_length_hours !== undefined) updates.minimum_shift_length_hours = data.minimum_shift_length_hours;
     if (data.logo_url !== undefined) updates.logo_url = data.logo_url;
