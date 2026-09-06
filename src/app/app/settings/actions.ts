@@ -732,11 +732,28 @@ export async function removeTeamMemberAction(memberId: string) {
             .eq('company_id', targetMember.company_id)
     ]);
 
-    // 4. Reset user_state back to Pending_Profile
+    // 4. Reset user_state back to Pending_Profile and mark as deactivated
+    //    so the user is blocked at the auth callback on their next login attempt.
     await adminSupabase
         .from('users')
-        .update({ user_state: 'Pending_Profile', updated_at: new Date().toISOString() })
+        .update({
+            user_state: 'Pending_Profile',
+            is_active: false,
+            is_deleted: true,
+            updated_at: new Date().toISOString(),
+        } as any)
         .eq('id', targetMember.user_id);
+
+    // Stamp the auth metadata so the auth callback can detect the deactivation
+    // even before the JWT expires (next-login guard).
+    try {
+        await adminSupabase.auth.admin.updateUserById(targetMember.user_id, {
+            user_metadata: { is_deleted: true },
+        });
+    } catch (metaErr) {
+        // Non-fatal: next-login will self-heal from the DB check
+        console.error('[removeTeamMemberAction] Failed to stamp auth metadata:', metaErr);
+    }
 
     revalidatePath("/app/settings");
     return { success: true };
