@@ -151,6 +151,9 @@ export default function SettingsPage() {
                                 setIsStripeFullyOnboarded(statusData.is_fully_onboarded);
                                 setStripeNeedsAction(statusData.needs_action);
                                 if (statusData.last4) setBankDetails({ last4: statusData.last4, bankName: statusData.bank_name || "Bank Account" });
+                                if (statusData.company_name && statusData.company_name !== data.company.name) {
+                                    setCompany((prev: any) => prev ? { ...prev, name: statusData.company_name } : prev);
+                                }
                             }
                         }
                     } catch { /* ignore */ }
