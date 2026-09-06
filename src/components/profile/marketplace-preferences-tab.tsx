@@ -74,6 +74,11 @@ function formatTimeDisplay12h(num: number): string {
     return `${hours12}:${minutes.toString().padStart(2, "0")} ${period}`;
 }
 
+const clampNoticeHours = (hours: number | null | undefined): number => {
+    const val = typeof hours === 'number' && !isNaN(hours) ? hours : 1.5;
+    return Math.min(Math.max(val, 0.5), 2.0);
+};
+
 export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyChange, onSaveSuccess, children }: MarketplacePreferencesTabProps) {
     const { toast } = useToast();
     const [loading, setLoading] = useState(false);
@@ -84,7 +89,7 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
         latestEndTime: initialData.latest_end_time ?? null,
         toolsEquipment: initialData.tools_equipment || "",
         sameDayOptIn: initialData.same_day_opt_in ?? false,
-        sameDayNoticeHours: initialData.same_day_notice_hours ?? 1.5,
+        sameDayNoticeHours: clampNoticeHours(initialData.same_day_notice_hours),
         longTermEligible: initialData.long_term_eligible ?? false,
     });
 
@@ -103,7 +108,7 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
             latestEndTime: initialData.latest_end_time ?? null,
             toolsEquipment: initialData.tools_equipment || "",
             sameDayOptIn: initialData.same_day_opt_in ?? false,
-            sameDayNoticeHours: initialData.same_day_notice_hours ?? 1.5,
+            sameDayNoticeHours: clampNoticeHours(initialData.same_day_notice_hours),
             longTermEligible: initialData.long_term_eligible ?? false,
         };
         setSavedData(nextSaved);
@@ -160,6 +165,7 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
     });
     const [ltSlaModalOpen, setLtSlaModalOpen] = useState(false);
     const [ltSlaModalReadOnly, setLtSlaModalReadOnly] = useState(false);
+    const [longTermConfirmOff, setLongTermConfirmOff] = useState(false);
 
     useEffect(() => {
         getSameDaySlaStatusAction(targetUserId).then((res) => {
@@ -219,7 +225,8 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                 setLtSlaModalOpen(true);
             }
         } else {
-            setLongTermEligible(false);
+            // Show inline confirm — don't turn off immediately
+            setLongTermConfirmOff(true);
         }
     };
 
@@ -618,7 +625,8 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                                         const totalMins = Math.round(sameDayNoticeHours * 60);
                                         const hrs = Math.floor(totalMins / 60);
                                         const mins = totalMins % 60;
-                                        const timeStr = hrs > 0 ? (mins > 0 ? `${hrs} hr ${mins} min` : `${hrs} hr`) : `${mins} min`;
+                                        const hrLabel = hrs > 1 ? "hrs" : "hr";
+                                        const timeStr = hrs > 0 ? (mins > 0 ? `${hrs} ${hrLabel} ${mins} min` : `${hrs} ${hrLabel}`) : `${mins} min`;
                                         const decStr = (Math.round((totalMins / 60) * 100) / 100).toString();
                                         return `${timeStr} (${decStr}h)`;
                                     })()}
@@ -628,10 +636,10 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                                 <input
                                     id="same_day_notice"
                                     type="range"
-                                    min="10"
-                                    max="360"
-                                    step="10"
-                                    value={Math.round(sameDayNoticeHours * 60)}
+                                    min="30"
+                                    max="120"
+                                    step="15"
+                                    value={Math.min(Math.max(Math.round(sameDayNoticeHours * 60), 30), 120)}
                                     onChange={e => {
                                         const mins = Number(e.target.value);
                                         setSameDayNoticeHours(Math.round((mins / 60) * 1000) / 1000);
@@ -639,13 +647,13 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                                     className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-primary"
                                 />
                                 <div className="flex justify-between text-[10px] font-semibold text-gray-400 px-0.5">
-                                    <span>10m</span>
+                                    <span>30m</span>
+                                    <span>45m</span>
                                     <span>1h</span>
+                                    <span>1h 15m</span>
+                                    <span>1h 30m</span>
+                                    <span>1h 45m</span>
                                     <span>2h</span>
-                                    <span>3h</span>
-                                    <span>4h</span>
-                                    <span>5h</span>
-                                    <span>6h</span>
                                 </div>
                             </div>
                         </div>
@@ -730,12 +738,39 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                             }`} />
                         </button>
                     </div>
-                    {longTermEligible && !ltSlaStatus.companyAccepted && (
+
+                    {/* ── Inline disable-confirm prompt ── */}
+                    {longTermConfirmOff && (
+                        <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 mt-3">
+                            <span className="font-medium">Disabling will hide you from long-term search results. Confirm?</span>
+                            <div className="flex items-center gap-2 shrink-0">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setLongTermConfirmOff(false);
+                                        setLongTermEligible(false);
+                                    }}
+                                    className="px-3 py-1 rounded-md bg-red-600 text-white font-semibold hover:bg-red-700 transition-colors cursor-pointer"
+                                >
+                                    Yes
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setLongTermConfirmOff(false)}
+                                    className="px-3 py-1 rounded-md bg-white border border-gray-300 text-gray-700 font-semibold hover:bg-gray-50 transition-colors cursor-pointer"
+                                >
+                                    Cancel
+                                </button>
+                            </div>
+                        </div>
+                    )}
+
+                    {longTermEligible && !ltSlaStatus.companyAccepted && !longTermConfirmOff && (
                         <p className="text-[11.5px] text-amber-800 bg-amber-50/80 border border-amber-200 rounded-lg px-3 py-2 mt-3 leading-relaxed">
                             ⏳ <strong>Awaiting Company Activation:</strong> You have opted in, but your company administrator must also enable Long-Term Bookings in Company Settings before your profile will appear in live long-term searches.
                         </p>
                     )}
-                    {longTermEligible && (
+                    {longTermEligible && !longTermConfirmOff && (
                         <p className="text-xs text-primary bg-primary/5 border border-primary/20 rounded-lg px-3 py-2 mt-3">
                             📅 Your company retains {(() => {
                                 const days = ltSlaStatus.companyRecallDays || 3;
