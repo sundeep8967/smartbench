@@ -290,10 +290,10 @@ export function LenderPoliciesForm({ company, initialData, companyId, onSaved }:
                                 </Select>
                             </div>
 
-                            {/* 3. No-Show Fee */}
+                            {/* 3. Minimum Billable Hours */}
                             <div className="space-y-2">
                                 <div className="flex items-center gap-1.5">
-                                    <Label className="text-sm font-semibold text-gray-900">No-Show Fee (hours)</Label>
+                                    <Label className="text-sm font-semibold text-gray-900">Minimum Billable Hours</Label>
                                     <InfoTooltip
                                         side="top"
                                         content={

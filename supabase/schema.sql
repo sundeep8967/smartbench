@@ -156,6 +156,7 @@ CREATE TABLE IF NOT EXISTS public.companies (
     timezone                       VARCHAR              DEFAULT 'America/Chicago'::character varying NOT NULL,
     company_rep_delegation_id      uuid,
     acord_fallback_penalty_hours   integer              DEFAULT 4                      NOT NULL,
+    logo_url                       text,
     CONSTRAINT companies_company_rep_delegation_id_fkey FOREIGN KEY (company_rep_delegation_id) REFERENCES company_members(id) ON DELETE SET NULL,
     CONSTRAINT companies_acord_fallback_penalty_hours_check CHECK ((acord_fallback_penalty_hours >= 1 AND acord_fallback_penalty_hours <= 8)),
     CONSTRAINT companies_kyb_status_check CHECK ((kyb_status = ANY (ARRAY['pending'::text, 'verified'::text, 'failed'::text]))),

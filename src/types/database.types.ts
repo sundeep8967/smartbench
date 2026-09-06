@@ -243,6 +243,7 @@ export type Database = {
           kyb_status: string | null
           lat: number | null
           lng: number | null
+          logo_url: string | null
           lunch_duration_minutes: number | null
           lunch_policy_type: string | null
           lunch_required_after_hours: number | null
@@ -292,6 +293,7 @@ export type Database = {
           kyb_status?: string | null
           lat?: number | null
           lng?: number | null
+          logo_url?: string | null
           lunch_duration_minutes?: number | null
           lunch_policy_type?: string | null
           lunch_required_after_hours?: number | null
@@ -341,6 +343,7 @@ export type Database = {
           kyb_status?: string | null
           lat?: number | null
           lng?: number | null
+          logo_url?: string | null
           lunch_duration_minutes?: number | null
           lunch_policy_type?: string | null
           lunch_required_after_hours?: number | null

@@ -89,6 +89,7 @@ export function Header() {
   const isTeamMembersTab = pathname === "/app/settings" && (settingsTab === "team members" || settingsTab === "team");
   const isPoliciesTab = pathname === "/app/settings" && (settingsTab === "policies");
   const isMarketplaceTab = pathname === "/app/settings" && (settingsTab === "marketplace");
+  const isCompanyProfileTab = pathname === "/app/settings" && (!settingsTab || settingsTab === "company profile" || settingsTab === "company");
   
   const { cartCount } = useCart();
   const { toggle } = useSidebar();
@@ -510,7 +511,7 @@ export function Header() {
               Continue Shopping
             </Button>
           </Link>
-        ) : (pathname === "/app/profile" || isPoliciesTab || isMarketplaceTab) ? (
+        ) : (pathname === "/app/profile" || isPoliciesTab || isMarketplaceTab || isCompanyProfileTab) ? (
           <>
             {/* Submit / Resubmit for Approval — only shown to workers who haven't been approved yet */}
             {pathname === "/app/profile" && isWorkerOnly && userState !== "Profile_Complete" && userState !== "Listed" && userState !== "Pending_Review" && userState !== "Profile_Rejected" && (
