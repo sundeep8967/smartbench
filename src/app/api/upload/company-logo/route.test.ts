@@ -98,8 +98,8 @@ describe('/api/upload/company-logo', () => {
 
         const req = new NextRequest('http://localhost/api/upload/company-logo', {
             method: 'POST',
-            body: formData,
         });
+        vi.spyOn(req, 'formData').mockResolvedValue(formData);
 
         const res = await POST(req);
         expect(res.status).toBe(200);
@@ -120,8 +120,8 @@ describe('/api/upload/company-logo', () => {
 
         const req = new NextRequest('http://localhost/api/upload/company-logo', {
             method: 'POST',
-            body: formData,
         });
+        vi.spyOn(req, 'formData').mockResolvedValue(formData);
 
         const res = await POST(req);
         expect(res.status).toBe(400);
