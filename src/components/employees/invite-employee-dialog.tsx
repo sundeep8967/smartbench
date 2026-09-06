@@ -59,9 +59,10 @@ export function InviteEmployeeDialog({ onInviteSent, trigger }: { onInviteSent?:
             });
 
             const data = await response.json();
+            const firstResult = data.results?.[0];
 
-            if (!response.ok) {
-                throw new Error(data.error || 'Failed to send invitation');
+            if (!response.ok || (firstResult && firstResult.status === 'error')) {
+                throw new Error(data.error || firstResult?.error || 'Failed to send invitation');
             }
 
             toast({

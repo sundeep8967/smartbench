@@ -96,6 +96,7 @@ export async function POST(request: NextRequest) {
                     if (existingMembership) {
                         results.push({
                             email,
+                            status: 'error',
                             success: false,
                             error: 'This user is currently an active member of another company. They must leave their current company before they can join your team.'
                         });
@@ -164,9 +165,9 @@ export async function POST(request: NextRequest) {
         }
 
         // Check if any errors occurred
-        const hasErrors = results.some(r => r.status === 'error');
-        if (hasErrors && results.length === 1) {
-            return NextResponse.json({ error: results[0].error || 'Failed to send invitation' }, { status: 400 });
+        const allErrors = results.every(r => r.status === 'error');
+        if (allErrors && results.length > 0) {
+            return NextResponse.json({ error: results[0].error || 'Failed to send invitation', results }, { status: 400 });
         }
 
         // Return inviteUrls to client if SendGrid is mocked to allow local/dev testing
