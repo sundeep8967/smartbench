@@ -10,7 +10,6 @@ import { useSidebar } from "@/lib/contexts/SidebarContext";
 import { CreateProjectDialog } from "@/components/projects/create-project-dialog";
 import { EditProjectDialog } from "@/components/projects/edit-project-dialog";
 import { DeleteProjectButton } from "@/components/projects/delete-project-button";
-import { DeleteEmployeeButton } from "@/components/employees/delete-employee-button";
 import { createClient } from "@/lib/supabase/client";
 import { BulkInviteEmployeeDialog } from "@/components/employees/bulk-invite-employee-dialog";
 import { InviteEmployeeDialog } from "@/components/employees/invite-employee-dialog";
@@ -350,24 +349,6 @@ export function Header() {
           </>
         ) : isEmployeeProfile ? (
           <>
-            {isCurrentAdmin && currentUserId && targetEmployeeId && currentUserId !== targetEmployeeId && (
-              <DeleteEmployeeButton
-                employeeId={targetEmployeeId}
-                employeeName={targetEmployee?.name || "Employee"}
-                onDeleted={() => {
-                  router.push("/app/employees");
-                }}
-                trigger={
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="flex items-center h-9 px-3 text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700 font-medium cursor-pointer"
-                  >
-                    <Trash2 size={16} className="mr-1.5" /> Remove Employee
-                  </Button>
-                }
-              />
-            )}
             {/* Reject / Approve Profile buttons — shown when worker has submitted for approval */}
             {isCurrentAdmin && isPendingEmployeeApproval && (
               <>
