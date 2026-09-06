@@ -403,7 +403,11 @@ export default function ProfilePage() {
             )}
 
             {/* Worker Onboarding Status & Submission Banner */}
-            {userData?.user_state !== "Profile_Rejected" && !(approvalBannerDismissed && ((userData?.user_state === "Profile_Complete" || userData?.user_state === "Listed") && isProfileComplete)) && (
+            {userData?.user_state !== "Profile_Rejected" && 
+             !(approvalBannerDismissed && (
+                 ((userData?.user_state === "Profile_Complete" || userData?.user_state === "Listed") && isProfileComplete) ||
+                 (userData?.isManagerOrAdmin && isProfileComplete)
+             )) && (
                 <div className="rounded-xl border p-4 bg-white shadow-xs">
                     {userData?.user_state === "Pending_Review" ? (
                         <div className="flex items-start justify-between gap-4">
@@ -437,34 +441,55 @@ export default function ProfilePage() {
                             </div>
                         ) : null
                     ) : (
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                            <div className="space-y-1.5">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 w-full">
+                            <div className="space-y-1.5 w-full">
                                 {isProfileComplete ? (
-                                    <div className="space-y-1">
-                                        <div className="flex items-center gap-2">
-                                            <h2 className="text-sm font-bold text-gray-900">
-                                                {userData?.isManagerOrAdmin 
-                                                    ? "Your Profile is Complete." 
-                                                    : !userData?.hasCompany
-                                                    ? "Your Profile is Complete."
-                                                    : "Your Profile is Complete. Please Submit for Approval."}
-                                            </h2>
-                                        </div>
-                                        {!userData?.hasCompany && (
-                                            <div className="space-y-2 pt-0.5">
-                                                <p className="text-xs text-text-secondary">
-                                                    You are not currently part of a company. Accept an invitation to join a team, or start your own company below.
-                                                </p>
-                                                <Button
-                                                    type="button"
-                                                    size="sm"
-                                                    onClick={() => setShowStartCompanyModal(true)}
-                                                    className="h-8 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
-                                                >
-                                                    <Building2 size={14} />
-                                                    Start My Own Company
-                                                </Button>
+                                    <div className="flex items-center justify-between gap-4 w-full">
+                                        <div className="space-y-1">
+                                            <div className="flex items-center gap-2">
+                                                {userData?.isManagerOrAdmin ? (
+                                                    <>
+                                                        <span className="h-2.5 w-2.5 rounded-full bg-emerald-500"></span>
+                                                        <h2 className="text-sm font-bold text-gray-900">
+                                                            Profile Approved
+                                                        </h2>
+                                                    </>
+                                                ) : (
+                                                    <h2 className="text-sm font-bold text-gray-900">
+                                                        {!userData?.hasCompany
+                                                            ? "Your Profile is Complete."
+                                                            : "Your Profile is Complete. Please Submit for Approval."}
+                                                    </h2>
+                                                )}
                                             </div>
+                                            {!userData?.hasCompany && (
+                                                <div className="space-y-2 pt-0.5">
+                                                    <p className="text-xs text-text-secondary">
+                                                        You are not currently part of a company. Accept an invitation to join a team, or start your own company below.
+                                                    </p>
+                                                    <Button
+                                                        type="button"
+                                                        size="sm"
+                                                        onClick={() => setShowStartCompanyModal(true)}
+                                                        className="h-8 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                                                    >
+                                                        <Building2 size={14} />
+                                                        Start My Own Company
+                                                    </Button>
+                                                </div>
+                                            )}
+                                        </div>
+                                        {userData?.isManagerOrAdmin && (
+                                            <button
+                                                onClick={() => {
+                                                    localStorage.setItem("approval_banner_dismissed", "true");
+                                                    setApprovalBannerDismissed(true);
+                                                }}
+                                                className="ml-auto text-gray-400 hover:text-gray-600 transition-colors shrink-0 p-1"
+                                                aria-label="Dismiss"
+                                            >
+                                                <X size={16} />
+                                            </button>
                                         )}
                                     </div>
                                 ) : (

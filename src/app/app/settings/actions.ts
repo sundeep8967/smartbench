@@ -558,6 +558,7 @@ export async function updateCompanyProfileAction(companyId: string, data: {
     website?: string;
     contact_phone?: string;
     minimum_shift_length_hours?: number;
+    logo_url?: string | null;
 }) {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
@@ -582,9 +583,9 @@ export async function updateCompanyProfileAction(companyId: string, data: {
 
     const updates: Record<string, any> = { updated_at: new Date().toISOString() };
     if (data.name !== undefined) updates.name = data.name;
-    if (data.website !== undefined) updates.website = data.website;
     if (data.contact_phone !== undefined) updates.contact_phone = data.contact_phone;
     if (data.minimum_shift_length_hours !== undefined) updates.minimum_shift_length_hours = data.minimum_shift_length_hours;
+    if (data.logo_url !== undefined) updates.logo_url = data.logo_url;
 
     const { error } = await supabase
         .from('companies')

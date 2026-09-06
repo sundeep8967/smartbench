@@ -208,15 +208,18 @@ export default function SettingsPage() {
             const formData = new FormData(e.currentTarget);
             await updateCompanyProfileAction(company.id, {
                 name: formData.get("name") as string,
-                website: formData.get("website") as string,
                 contact_phone: formData.get("contact_phone") as string,
             });
             toast({ title: "Company Profile Updated ✓", description: "Company profile details saved successfully.", variant: "success" });
             await fetchAll();
         } catch (err: any) {
             toast({ title: "Save Failed", description: err.message, variant: "destructive" });
+            throw err;
         } finally {
             setIsSavingCompany(false);
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: false } }));
+            }
         }
     };
 
@@ -317,15 +320,10 @@ export default function SettingsPage() {
             {activeTab === "Company Profile" && (
                 <CompanyProfileTab
                     company={company}
-                    stripeAccountId={stripeAccountId}
                     isStripeFullyOnboarded={isStripeFullyOnboarded}
-                    stripeNeedsAction={stripeNeedsAction}
-                    isLoadingStripe={isLoadingStripe}
-                    bankDetails={bankDetails}
                     onSaveCompany={handleCompanySubmit}
-                    onConnectStripe={handleConnectStripe}
+                    onLogoUpdated={(url) => setCompany((prev: any) => prev ? { ...prev, logo_url: url } : prev)}
                     isSavingCompany={isSavingCompany}
-                    isConnectingStripe={isConnectingStripe}
                 />
             )}
 
