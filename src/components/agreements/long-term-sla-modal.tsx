@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
     Dialog,
     DialogContent,
@@ -66,11 +66,27 @@ export function LongTermSlaModal({
     const [typedName, setTypedName] = useState("");
     const [recallDays, setRecallDays] = useState<number | string>(Math.max(3, initialRecallDays));
     const [submitting, setSubmitting] = useState(false);
+    const [hasScrolledToBottom, setHasScrolledToBottom] = useState(false);
+    const scrollContainerRef = useRef<HTMLDivElement>(null);
+
+    const checkScrollPosition = () => {
+        const el = scrollContainerRef.current;
+        if (!el) return;
+        // Check if content fits without scrolling or if scrolled to within 20px of bottom
+        if (el.scrollHeight - el.scrollTop - el.clientHeight <= 20) {
+            setHasScrolledToBottom(true);
+        }
+    };
 
     useEffect(() => {
-        if (!open) return;
+        if (!open) {
+            setAgreed(false);
+            setHasScrolledToBottom(false);
+            return;
+        }
         let isMounted = true;
         setLoadingTemplate(true);
+        setHasScrolledToBottom(false);
         getLongTermSlaTemplateAction()
             .then((tmpl) => {
                 if (isMounted) {
@@ -78,6 +94,9 @@ export function LongTermSlaModal({
                     if (!typedName && userFullName) {
                         setTypedName(userFullName);
                     }
+                    setTimeout(() => {
+                        checkScrollPosition();
+                    }, 100);
                 }
             })
             .catch((err) => {
@@ -219,7 +238,11 @@ export function LongTermSlaModal({
                 </DialogHeader>
 
                 {/* Body Content */}
-                <div className="flex-1 overflow-y-auto py-4 space-y-4 min-h-[260px] max-h-[420px] pr-1">
+                <div
+                    ref={scrollContainerRef}
+                    onScroll={checkScrollPosition}
+                    className="flex-1 overflow-y-auto py-4 space-y-4 min-h-[260px] max-h-[420px] pr-1"
+                >
                     {/* Existing Acceptance Banner */}
                     {isViewingExisting && (
                         <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-start gap-3">
@@ -257,17 +280,42 @@ export function LongTermSlaModal({
                 <div className="pt-4 border-t border-gray-100 shrink-0 space-y-4">
                     {!isViewingExisting ? (
                         <>
+                            {!hasScrolledToBottom && !loadingTemplate && (
+                                <div className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-blue-50/70 border border-blue-200/80 text-[11px] text-blue-700 font-medium">
+                                    <span className="flex items-center gap-1.5">
+                                        <AlertCircle size={12} className="shrink-0 text-blue-600" />
+                                        Please scroll down to the bottom of the agreement to enable acceptance.
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            if (scrollContainerRef.current) {
+                                                scrollContainerRef.current.scrollTop = scrollContainerRef.current.scrollHeight;
+                                                setHasScrolledToBottom(true);
+                                            }
+                                        }}
+                                        className="text-primary font-semibold underline hover:text-primary/80 cursor-pointer text-[11px] shrink-0 ml-2"
+                                    >
+                                        Scroll to Bottom ↓
+                                    </button>
+                                </div>
+                            )}
                             <div className="space-y-3 bg-blue-50/40 p-3.5 rounded-xl border border-blue-100">
                                 <div className="flex items-start gap-3">
                                     <Checkbox
                                         id="agree-lt-sla-checkbox"
                                         checked={agreed}
+                                        disabled={!hasScrolledToBottom}
                                         onCheckedChange={(v) => setAgreed(!!v)}
-                                        className="mt-0.5 data-[state=checked]:bg-primary data-[state=checked]:border-primary"
+                                        className="mt-0.5 data-[state=checked]:bg-primary data-[state=checked]:border-primary disabled:opacity-40 disabled:cursor-not-allowed"
                                     />
                                     <label
                                         htmlFor="agree-lt-sla-checkbox"
-                                        className="text-xs font-semibold text-gray-900 cursor-pointer leading-tight select-none"
+                                        className={`text-xs font-semibold leading-tight select-none ${
+                                            !hasScrolledToBottom
+                                                ? "text-gray-400 cursor-not-allowed"
+                                                : "text-gray-900 cursor-pointer"
+                                        }`}
                                     >
                                         I have read, understand, and agree to adhere to the Long-Term Booking SLA terms above, including the minimum 3-business-day recall right.
                                     </label>

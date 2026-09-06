@@ -85,8 +85,20 @@ export async function POST(request: NextRequest) {
         }, { status: 403 });
     }
 
-    if (recall_notice_days !== undefined && Number(recall_notice_days) < 3) {
-        return NextResponse.json({ error: "Recall notice cannot be less than 3 days" }, { status: 400 });
+    // If recall_notice_days is not provided, fetch the company's configured recall_notice_days
+    let targetRecallNoticeDays = 3;
+    const { data: companyRecord } = await supabase
+        .from("companies")
+        .select("recall_notice_days")
+        .eq("id", member.company_id)
+        .maybeSingle();
+
+    if (companyRecord && companyRecord.recall_notice_days !== null && companyRecord.recall_notice_days !== undefined) {
+        targetRecallNoticeDays = Math.max(3, Number(companyRecord.recall_notice_days));
+    }
+
+    if (recall_notice_days !== undefined && recall_notice_days !== null && recall_notice_days !== "") {
+        targetRecallNoticeDays = Math.max(3, Number(recall_notice_days));
     }
 
     // Verify the admin has permission to modify this worker's availability
@@ -118,7 +130,7 @@ export async function POST(request: NextRequest) {
             end_date: derivedEnd,
             available_dates: available_dates || [],
             blocked_dates: [],           // legacy field — no longer used
-            recall_notice_days: Math.max(3, Number(recall_notice_days) || 3),
+            recall_notice_days: targetRecallNoticeDays,
             minimum_shift_length_hours: minimum_shift_length_hours || 4,
             is_active: true,
             updated_at: new Date().toISOString()

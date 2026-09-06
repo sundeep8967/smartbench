@@ -6,7 +6,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { ImpersonationBanner } from "@/components/admin/impersonation-banner";
 
 const inter = Inter({ subsets: ["latin"] });
-
+//a//
 export const metadata: Metadata = {
     title: "SmartBench",
     description: "B2B Construction Labor Marketplace",

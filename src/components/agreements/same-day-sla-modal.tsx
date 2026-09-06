@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
     Dialog,
     DialogContent,
@@ -9,9 +9,12 @@ import {
     DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { useToast } from "@/components/ui/use-toast";
-import { Zap, CheckCircle2, Loader2, ExternalLink } from "lucide-react";
+import { Zap, ShieldCheck, CheckCircle2, FileText, Loader2, AlertCircle } from "lucide-react";
 import { getSameDaySlaTemplateAction, acceptSameDaySlaAction } from "@/app/app/settings/agreements-actions";
 
 interface SameDaySlaModalProps {
@@ -47,14 +50,76 @@ export function SameDaySlaModal({
     onDeclined,
 }: SameDaySlaModalProps) {
     const { toast } = useToast();
+    const [loadingTemplate, setLoadingTemplate] = useState(true);
+    const [template, setTemplate] = useState<{
+        display_name: string;
+        body_text: string;
+        version: string;
+        agreement_key: string;
+        updated_at: string;
+        expectedSignerName?: string;
+    } | null>(null);
+
     const [agreed, setAgreed] = useState(false);
+    const [typedName, setTypedName] = useState("");
     const [submitting, setSubmitting] = useState(false);
+    const [hasScrolledToBottom, setHasScrolledToBottom] = useState(false);
+    const scrollContainerRef = useRef<HTMLDivElement>(null);
+
+    const checkScrollPosition = () => {
+        const el = scrollContainerRef.current;
+        if (!el) return;
+        // Check if content fits without scrolling or if scrolled to within 20px of bottom
+        if (el.scrollHeight - el.scrollTop - el.clientHeight <= 20) {
+            setHasScrolledToBottom(true);
+        }
+    };
 
     useEffect(() => {
         if (!open) {
             setAgreed(false);
+            setHasScrolledToBottom(false);
+            return;
         }
-    }, [open]);
+        let isMounted = true;
+        setLoadingTemplate(true);
+        setHasScrolledToBottom(false);
+        getSameDaySlaTemplateAction()
+            .then((tmpl) => {
+                if (isMounted) {
+                    setTemplate(tmpl);
+                    if (!typedName && userFullName) {
+                        setTypedName(userFullName);
+                    }
+                    setTimeout(() => {
+                        checkScrollPosition();
+                    }, 100);
+                }
+            })
+            .catch((err) => {
+                console.error("Failed to load Same-Day SLA template:", err);
+                toast({
+                    title: "Failed to load agreement",
+                    description: "Could not fetch the latest SLA terms. Please try again.",
+                    variant: "destructive",
+                });
+            })
+            .finally(() => {
+                if (isMounted) setLoadingTemplate(false);
+            });
+
+        return () => {
+            isMounted = false;
+        };
+    }, [open, userFullName]);
+
+    const expectedName = (template?.expectedSignerName || userFullName || "").trim();
+    const normalizedTyped = typedName.trim().toLowerCase().replace(/\s+/g, " ");
+    const normalizedExpected = expectedName.toLowerCase().replace(/\s+/g, " ");
+    const hasTypedSomething = typedName.trim().length > 0;
+    const isNameMatch = expectedName
+        ? normalizedTyped === normalizedExpected
+        : hasTypedSomething;
 
     const handleCancel = () => {
         setAgreed(false);
@@ -66,7 +131,23 @@ export function SameDaySlaModal({
         if (!agreed) {
             toast({
                 title: "Agreement Required",
-                description: "Please check the box to agree to the Same-Day Booking SLA.",
+                description: "Please check the confirmation box to indicate you agree to the Same-Day Booking SLA terms.",
+                variant: "destructive",
+            });
+            return;
+        }
+        if (!typedName.trim()) {
+            toast({
+                title: "Signature Required",
+                description: "Please type your full legal name to execute this agreement.",
+                variant: "destructive",
+            });
+            return;
+        }
+        if (!isNameMatch) {
+            toast({
+                title: "Signature Mismatch",
+                description: `Your typed signature must match your registered legal name ("${expectedName}").`,
                 variant: "destructive",
             });
             return;
@@ -75,14 +156,15 @@ export function SameDaySlaModal({
         setSubmitting(true);
         try {
             const result = await acceptSameDaySlaAction({
+                typedName: typedName.trim(),
                 role,
                 workerId,
                 companyId,
             });
 
             toast({
-                title: "Same-Day Bookings Enabled ✓",
-                description: "You have agreed to the Same-Day Booking SLA and activated same-day eligibility.",
+                title: "Agreement Formally Accepted ✓",
+                description: `Signed as ${result.typedName}. Same-Day Bookings are now enabled.`,
                 variant: "success",
             });
 
@@ -94,8 +176,8 @@ export function SameDaySlaModal({
             onOpenChange(false);
         } catch (err: any) {
             toast({
-                title: "Activation Failed",
-                description: err.message || "Failed to activate same-day bookings. Please try again.",
+                title: "Acceptance Failed",
+                description: err.message || "Failed to record agreement acceptance. Please try again.",
                 variant: "destructive",
             });
         } finally {
@@ -116,23 +198,44 @@ export function SameDaySlaModal({
                 onOpenChange(v);
             }}
         >
-            <DialogContent className="sm:max-w-lg bg-white p-6 flex flex-col gap-0 border border-card-border shadow-2xl rounded-2xl">
+            <DialogContent className="sm:max-w-2xl bg-white p-6 max-h-[90vh] flex flex-col gap-0 border border-card-border shadow-2xl rounded-2xl">
                 {/* Header */}
                 <DialogHeader className="pb-4 border-b border-gray-100 shrink-0">
-                    <DialogTitle className="flex items-center gap-2.5 text-lg font-bold text-gray-900">
-                        <div className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0 border border-primary/20">
-                            <Zap className="h-5 w-5 fill-primary text-primary" />
-                        </div>
-                        <span>Opt in to Same-Day Bookings</span>
-                    </DialogTitle>
-                    <DialogDescription className="text-xs text-text-secondary mt-1">
-                        Allow companies to book shifts on short notice. Please review the terms of the agreement.
+                    <div className="flex items-center justify-between">
+                        <DialogTitle className="flex items-center gap-2.5 text-lg font-bold text-gray-900">
+                            <div className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0 border border-primary/20">
+                                <Zap className="h-5 w-5 fill-primary text-primary" />
+                            </div>
+                            <div>
+                                <span>{template?.display_name || "Same-Day Booking SLA"}</span>
+                                <div className="flex items-center gap-2 mt-0.5">
+                                    <Badge variant="outline" className="text-[10px] px-1.5 py-0 bg-gray-100 text-gray-600 border-gray-200 font-mono hover:bg-gray-100">
+                                        SD
+                                    </Badge>
+                                    <Badge variant="outline" className="text-[10px] px-1.5 py-0 bg-blue-50 text-blue-700 border-blue-200 font-mono hover:bg-blue-50">
+                                        v{isViewingExisting && acceptedVersion ? acceptedVersion : template?.version || "1.0"}
+                                    </Badge>
+                                    <span className="text-[11px] text-text-tertiary">
+                                        {role === "WORKER" ? "Worker Placement Terms" : "Employer Placement Terms"}
+                                    </span>
+                                </div>
+                            </div>
+                        </DialogTitle>
+                    </div>
+                    <DialogDescription className="text-xs text-text-secondary mt-2 leading-relaxed">
+                        {isViewingExisting
+                            ? "View the legally executed Same-Day Service Level Agreement terms governing rapid short-notice dispatches."
+                            : "Review and formally accept the Same-Day Booking SLA terms configured in Super Admin Agreements before enabling same-day placement eligibility."}
                     </DialogDescription>
                 </DialogHeader>
 
                 {/* Body Content */}
-                <div className="py-4 space-y-4">
-                    {/* Existing Acceptance Notice if viewing */}
+                <div
+                    ref={scrollContainerRef}
+                    onScroll={checkScrollPosition}
+                    className="flex-1 overflow-y-auto py-4 space-y-4 min-h-[260px] max-h-[420px] pr-1"
+                >
+                    {/* Existing Acceptance Banner */}
                     {isViewingExisting && (
                         <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-start gap-3">
                             <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
@@ -140,130 +243,169 @@ export function SameDaySlaModal({
                                 <p className="font-bold">Formally Accepted &amp; Active</p>
                                 <p className="text-emerald-700">
                                     Signed by <strong>{acceptedTypedName || userFullName || "You"}</strong> on{" "}
-                                    {acceptedAt
-                                        ? new Date(acceptedAt).toLocaleDateString("en-US", {
-                                              month: "short",
-                                              day: "numeric",
-                                              year: "numeric",
-                                              hour: "numeric",
-                                              minute: "2-digit",
-                                          })
-                                        : "record"}{" "}
-                                    (Version {acceptedVersion || "1.0"}).
+                                    {acceptedAt ? new Date(acceptedAt).toLocaleDateString("en-US", {
+                                        month: "short",
+                                        day: "numeric",
+                                        year: "numeric",
+                                        hour: "numeric",
+                                        minute: "2-digit",
+                                    }) : "record"}{" "}
+                                    (Version {acceptedVersion || template?.version || "1.0"}).
                                 </p>
                             </div>
                         </div>
                     )}
 
-                    {/* Key Highlights (Plain text bullets) */}
-                    <div className="space-y-2">
-                        <p className="text-xs font-bold text-gray-900">Key Highlights:</p>
-                        <ul className="space-y-2.5 text-xs text-gray-700">
-                            <li className="flex items-start gap-2">
-                                <span className="h-1.5 w-1.5 rounded-full bg-primary mt-1.5 shrink-0" />
-                                <span>
-                                    <strong className="font-semibold text-gray-900">30-Minute Response:</strong> Confirm or decline booking requests within 30 minutes.
-                                </span>
-                            </li>
-                            <li className="flex items-start gap-2">
-                                <span className="h-1.5 w-1.5 rounded-full bg-primary mt-1.5 shrink-0" />
-                                <span>
-                                    <strong className="font-semibold text-gray-900">Notification Buffer:</strong> Shifts will respect your configured notification requirement.
-                                </span>
-                            </li>
-                            <li className="flex items-start gap-2">
-                                <span className="h-1.5 w-1.5 rounded-full bg-primary mt-1.5 shrink-0" />
-                                <span>
-                                    <strong className="font-semibold text-gray-900">Reliability:</strong> Breaking these terms may pause your eligibility for Same-Day Bookings.
-                                </span>
-                            </li>
-                        </ul>
-                    </div>
-
-                    {/* Consent Checkbox */}
-                    {!isViewingExisting ? (
-                        <div className="pt-3 border-t border-gray-100">
-                            <div className="flex items-start gap-2.5 bg-blue-50/50 p-3 rounded-xl border border-blue-100">
-                                <Checkbox
-                                    id="agree-same-day-sla"
-                                    checked={agreed}
-                                    onCheckedChange={(v) => setAgreed(!!v)}
-                                    className="mt-0.5 data-[state=checked]:bg-primary data-[state=checked]:border-primary"
-                                />
-                                <label
-                                    htmlFor="agree-same-day-sla"
-                                    className="text-xs text-gray-900 font-medium cursor-pointer select-none leading-relaxed"
-                                >
-                                    I have read and agree to the{" "}
-                                    <a
-                                        href="/agreements/same-day-sla"
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="text-primary font-semibold underline hover:text-primary/80 inline-flex items-center gap-0.5"
-                                        onClick={(e) => e.stopPropagation()}
-                                    >
-                                        Same-Day Booking SLA
-                                        <ExternalLink size={11} className="inline ml-0.5 text-primary" />
-                                    </a>
-                                </label>
-                            </div>
+                    {loadingTemplate ? (
+                        <div className="flex flex-col items-center justify-center py-16 space-y-3">
+                            <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                            <span className="text-xs text-text-secondary">Loading latest agreement terms...</span>
                         </div>
                     ) : (
-                        <div className="pt-2">
-                            <a
-                                href="/agreements/same-day-sla"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-xs text-primary font-semibold underline hover:text-primary/80 inline-flex items-center gap-1"
-                            >
-                                Open Full Same-Day Booking SLA in new tab
-                                <ExternalLink size={12} />
-                            </a>
+                        <div className="rounded-xl border border-gray-200 bg-gray-50/70 p-4 font-mono text-xs text-gray-800 leading-relaxed whitespace-pre-wrap selection:bg-blue-100">
+                            {template?.body_text}
                         </div>
                     )}
                 </div>
 
-                {/* Action Buttons */}
-                <div className="pt-4 border-t border-gray-100 shrink-0 flex items-center justify-end gap-2.5">
+                {/* Footer / Acceptance Controls */}
+                <div className="pt-4 border-t border-gray-100 shrink-0 space-y-4">
                     {!isViewingExisting ? (
                         <>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={handleCancel}
-                                disabled={submitting}
-                                className="cursor-pointer text-xs h-9 px-4 text-gray-700"
-                            >
-                                Cancel
-                            </Button>
-                            <Button
-                                type="button"
-                                size="sm"
-                                disabled={!agreed || submitting}
-                                onClick={handleAccept}
-                                className="cursor-pointer text-xs h-9 px-4 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                                {submitting ? (
-                                    <>
-                                        <Loader2 size={13} className="animate-spin mr-1.5" />
-                                        Enabling...
-                                    </>
-                                ) : (
-                                    "Agree & Enable"
-                                )}
-                            </Button>
+                            {!hasScrolledToBottom && !loadingTemplate && (
+                                <div className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-blue-50/70 border border-blue-200/80 text-[11px] text-blue-700 font-medium">
+                                    <span className="flex items-center gap-1.5">
+                                        <AlertCircle size={12} className="shrink-0 text-blue-600" />
+                                        Please scroll down to the bottom of the agreement to enable acceptance.
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            if (scrollContainerRef.current) {
+                                                scrollContainerRef.current.scrollTop = scrollContainerRef.current.scrollHeight;
+                                                setHasScrolledToBottom(true);
+                                            }
+                                        }}
+                                        className="text-primary font-semibold underline hover:text-primary/80 cursor-pointer text-[11px] shrink-0 ml-2"
+                                    >
+                                        Scroll to Bottom ↓
+                                    </button>
+                                </div>
+                            )}
+
+                            <div className="space-y-3 bg-blue-50/40 p-3.5 rounded-xl border border-blue-100">
+                                <div className="flex items-start gap-3">
+                                    <Checkbox
+                                        id="agree-same-day-sla-checkbox"
+                                        checked={agreed}
+                                        disabled={!hasScrolledToBottom}
+                                        onCheckedChange={(v) => setAgreed(!!v)}
+                                        className="mt-0.5 data-[state=checked]:bg-primary data-[state=checked]:border-primary disabled:opacity-40 disabled:cursor-not-allowed"
+                                    />
+                                    <label
+                                        htmlFor="agree-same-day-sla-checkbox"
+                                        className={`text-xs font-semibold leading-tight select-none ${
+                                            !hasScrolledToBottom
+                                                ? "text-gray-400 cursor-not-allowed"
+                                                : "text-gray-900 cursor-pointer"
+                                        }`}
+                                    >
+                                        I have read, understand, and agree to adhere to the Same-Day Booking SLA terms above.
+                                    </label>
+                                </div>
+
+                                <div className="space-y-1.5 pt-1">
+                                    <div className="flex items-center justify-between">
+                                        <Label htmlFor="sd-signer-name" className="text-xs font-bold text-gray-700 flex items-center gap-1">
+                                            <span>Type your full legal name to sign &amp; confirm:</span>
+                                            <span className="text-red-500">*</span>
+                                        </Label>
+                                        {expectedName && (
+                                            <span className="text-[11px] text-text-secondary">
+                                                Registered: <strong className="text-gray-900">{expectedName}</strong>
+                                            </span>
+                                        )}
+                                    </div>
+                                    <Input
+                                        id="sd-signer-name"
+                                        placeholder={expectedName ? `Type "${expectedName}"` : "e.g. Johnathan Doe"}
+                                        value={typedName}
+                                        onChange={(e) => setTypedName(e.target.value)}
+                                        className={`h-9 text-xs bg-white font-medium transition-colors ${
+                                            hasTypedSomething && !isNameMatch
+                                                ? "border-red-500 focus:border-red-500 focus:ring-red-200"
+                                                : hasTypedSomething && isNameMatch
+                                                ? "border-emerald-500 focus:border-emerald-500 focus:ring-emerald-200"
+                                                : "border-gray-300 focus:border-primary focus:ring-primary/20"
+                                        }`}
+                                    />
+                                    {hasTypedSomething && !isNameMatch ? (
+                                        <p className="text-[11px] font-medium text-red-600 flex items-center gap-1 mt-1">
+                                            <AlertCircle size={12} className="shrink-0 text-red-600" />
+                                            Name does not match your registered legal name (&ldquo;{expectedName}&rdquo;).
+                                        </p>
+                                    ) : hasTypedSomething && isNameMatch ? (
+                                        <p className="text-[11px] font-medium text-emerald-600 flex items-center gap-1 mt-1">
+                                            <CheckCircle2 size={12} className="shrink-0 text-emerald-600" />
+                                            Signature matches your registered legal name.
+                                        </p>
+                                    ) : (
+                                        <p className="text-[10px] text-text-tertiary">
+                                            {expectedName
+                                                ? `Must match your registered legal account name ("${expectedName}") exactly.`
+                                                : "Creates an immutable digital signature audit record with timestamp, user ID, and IP address."}
+                                        </p>
+                                    )}
+                                </div>
+                            </div>
+
+                            <div className="flex items-center justify-end gap-2.5">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={handleCancel}
+                                    disabled={submitting}
+                                    className="cursor-pointer text-xs"
+                                >
+                                    Cancel &amp; Decline
+                                </Button>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    disabled={!agreed || !isNameMatch || submitting || loadingTemplate}
+                                    onClick={handleAccept}
+                                    className="cursor-pointer text-xs bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-sm"
+                                >
+                                    {submitting ? (
+                                        <>
+                                            <Loader2 size={13} className="animate-spin mr-1.5" />
+                                            Signing &amp; Accepting...
+                                        </>
+                                    ) : (
+                                        <>
+                                            <ShieldCheck size={14} className="mr-1.5" />
+                                            Accept &amp; Opt-In
+                                        </>
+                                    )}
+                                </Button>
+                            </div>
                         </>
                     ) : (
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => onOpenChange(false)}
-                            className="cursor-pointer text-xs h-9 px-4 text-gray-700"
-                        >
-                            Close
-                        </Button>
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                                <FileText className="h-4 w-4 text-text-secondary" />
+                                <span className="text-xs text-text-secondary font-mono">Document: SD-{acceptedVersion || template?.version || "1.0"}</span>
+                            </div>
+                            <Button
+                                type="button"
+                                size="sm"
+                                onClick={() => onOpenChange(false)}
+                                className="cursor-pointer text-xs bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-sm"
+                            >
+                                Close Agreement
+                            </Button>
+                        </div>
                     )}
                 </div>
             </DialogContent>
