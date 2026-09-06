@@ -3,8 +3,6 @@
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { useToast } from "@/components/ui/use-toast";
 import { Calendar, ChevronLeft, ChevronRight, Loader2, Save, X } from "lucide-react";
 
@@ -35,17 +33,13 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
     // bookedDates: dates with Confirmed/Pending bookings — read-only, shown in blue
     const [bookedDates, setBookedDates] = useState<Set<string>>(new Set());
 
-    const [recallDays, setRecallDays] = useState<number | string>(3);
     const [saving, setSaving] = useState(false);
     const [loading, setLoading] = useState(false);
 
-    const [companyDefaultDays, setCompanyDefaultDays] = useState(3);
     const [savedState, setSavedState] = useState<{
         availableDates: string[];
-        recallDays: number | string;
     }>({
         availableDates: [],
-        recallDays: 3,
     });
 
     useEffect(() => {
@@ -57,10 +51,6 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
                     : `/api/employees/availability`;
                 const res = await fetch(url);
                 const data = await res.json();
-                const defaultRecall = data.default_recall_notice_days
-                    ? Math.max(3, Number(data.default_recall_notice_days))
-                    : 3;
-                setCompanyDefaultDays(defaultRecall);
 
                 // Load booked dates (read-only blue days)
                 if (data.booked_dates) {
@@ -70,16 +60,11 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
                 if (data.availability && data.availability.length > 0) {
                     const avail = data.availability[0];
                     const initAvailable: string[] = avail.available_dates || [];
-                    const initRecall = (avail.recall_notice_days !== undefined && avail.recall_notice_days !== null)
-                        ? Math.max(3, avail.recall_notice_days)
-                        : defaultRecall;
 
                     setAvailableDates(new Set(initAvailable));
-                    setRecallDays(initRecall);
-                    setSavedState({ availableDates: initAvailable, recallDays: initRecall });
+                    setSavedState({ availableDates: initAvailable });
                 } else {
-                    setRecallDays(defaultRecall);
-                    setSavedState({ availableDates: [], recallDays: defaultRecall });
+                    setSavedState({ availableDates: [] });
                 }
             } catch (_) { /* silent */ }
             setLoading(false);
@@ -89,11 +74,9 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
 
     const currentAvailableArray = Array.from(availableDates).sort();
     const savedAvailableArray = [...savedState.availableDates].sort();
-    const isAvailableDirty =
+    const isDirty =
         currentAvailableArray.length !== savedAvailableArray.length ||
         currentAvailableArray.some((d, idx) => d !== savedAvailableArray[idx]);
-
-    const isDirty = recallDays !== savedState.recallDays || isAvailableDirty;
 
     const handleDayClick = (date: Date) => {
         const key = date.toISOString().split("T")[0];
@@ -116,14 +99,6 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
     };
 
     const handleSave = async () => {
-        if (recallDays === "" || Number(recallDays) < 3) {
-            toast({
-                title: "Invalid Recall Notice",
-                description: "Recall notice cannot be less than 3 days. Minimum allowed is 3 days.",
-                variant: "destructive",
-            });
-            return;
-        }
         setSaving(true);
         try {
             const res = await fetch("/api/employees/availability", {
@@ -131,18 +106,15 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     available_dates: Array.from(availableDates),
-                    recall_notice_days: Number(recallDays),
+                    ...(workerId ? { worker_id: workerId } : {}),
                 }),
             });
             if (!res.ok) {
                 const err = await res.json();
                 throw new Error(err.error || "Failed to save");
             }
-            const finalRecall = Number(recallDays);
-            setRecallDays(finalRecall);
             setSavedState({
                 availableDates: Array.from(availableDates),
-                recallDays: finalRecall,
             });
             toast({
                 title: "Availability saved!",
@@ -163,7 +135,7 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     available_dates: [],
-                    recall_notice_days: Number(recallDays) || companyDefaultDays,
+                    ...(workerId ? { worker_id: workerId } : {}),
                 }),
             });
             if (!res.ok) {
@@ -171,7 +143,7 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
                 throw new Error(err.error || "Failed to clear");
             }
             setAvailableDates(new Set());
-            setSavedState(prev => ({ ...prev, availableDates: [] }));
+            setSavedState({ availableDates: [] });
             toast({ title: "Availability cleared", description: "All available dates have been removed from marketplace listing.", variant: "success" });
         } catch (err: any) {
             toast({ title: "Error", description: err.message, variant: "destructive" });
@@ -315,38 +287,6 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
                                     </span>
                                 )}
                             </div>
-                        </div>
-
-                        {/* Recall Notice */}
-                        <div className="space-y-1.5 pt-2">
-                            <div className="flex items-center justify-between">
-                                <Label className="text-xs text-gray-700 font-semibold">Recall Notice (days needed to withdraw)</Label>
-                                <span className="text-[11px] text-text-tertiary">
-                                    Company Policy Default: <strong>{companyDefaultDays} days</strong>
-                                </span>
-                            </div>
-                            <Input
-                                type="number"
-                                min={3}
-                                max={30}
-                                value={recallDays}
-                                onChange={e => {
-                                    const raw = e.target.value;
-                                    if (raw === "") { setRecallDays(""); return; }
-                                    const val = parseInt(raw, 10);
-                                    setRecallDays(isNaN(val) ? "" : val);
-                                }}
-                                className={`h-9 text-sm w-32 ${recallDays !== "" && Number(recallDays) < 3 ? "border-red-500 focus-visible:ring-red-500 text-red-600" : ""}`}
-                            />
-                            {recallDays !== "" && Number(recallDays) < 3 ? (
-                                <p className="text-xs text-red-600 font-medium">
-                                    ⚠️ Recall notice cannot be less than 3 days.
-                                </p>
-                            ) : (
-                                <p className="text-xs text-gray-500">
-                                    Worker requires at least {Math.max(3, Number(recallDays) || 3)} day{Number(recallDays) !== 1 ? "s" : ""} notice to cancel availability (min. 3 days). Automatically inherits company policy if not customized.
-                                </p>
-                            )}
                         </div>
                     </>
                 )}
