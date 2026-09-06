@@ -731,7 +731,6 @@ export async function removeTeamMemberAction(memberId: string) {
             .eq('worker_id', targetMember.user_id)
             .eq('company_id', targetMember.company_id)
     ]);
-
     // 4. Reset user_state back to Pending_Profile.
     //    NOTE: We intentionally do NOT set is_deleted here. Removing a member
     //    from a company only revokes their company access — it does NOT ban them

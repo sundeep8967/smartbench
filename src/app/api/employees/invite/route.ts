@@ -94,7 +94,11 @@ export async function POST(request: NextRequest) {
                         .maybeSingle();
 
                     if (existingMembership) {
-                        results.push({ email, success: false, error: 'User already belongs to a company' });
+                        results.push({
+                            email,
+                            success: false,
+                            error: 'This user is currently an active member of another company. They must leave their current company before they can join your team.'
+                        });
                         continue;
                     }
 

@@ -104,7 +104,7 @@ export async function POST(request: Request) {
                         results.push({
                             email: invite.email,
                             status: 'failed',
-                            error: 'User already belongs to a company',
+                            error: 'This user is currently an active member of another company. They must leave their current company before they can join your team.',
                         });
                         continue;
                     }
