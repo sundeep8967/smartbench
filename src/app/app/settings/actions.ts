@@ -732,28 +732,15 @@ export async function removeTeamMemberAction(memberId: string) {
             .eq('company_id', targetMember.company_id)
     ]);
 
-    // 4. Reset user_state back to Pending_Profile and mark as deactivated
-    //    so the user is blocked at the auth callback on their next login attempt.
+    // 4. Reset user_state back to Pending_Profile.
+    //    NOTE: We intentionally do NOT set is_deleted here. Removing a member
+    //    from a company only revokes their company access — it does NOT ban them
+    //    from SmartBench. They can log back in and start their own company.
+    //    Only self-delete (/api/account/delete) sets is_deleted = true.
     await adminSupabase
         .from('users')
-        .update({
-            user_state: 'Pending_Profile',
-            is_active: false,
-            is_deleted: true,
-            updated_at: new Date().toISOString(),
-        } as any)
+        .update({ user_state: 'Pending_Profile', updated_at: new Date().toISOString() })
         .eq('id', targetMember.user_id);
-
-    // Stamp the auth metadata so the auth callback can detect the deactivation
-    // even before the JWT expires (next-login guard).
-    try {
-        await adminSupabase.auth.admin.updateUserById(targetMember.user_id, {
-            user_metadata: { is_deleted: true },
-        });
-    } catch (metaErr) {
-        // Non-fatal: next-login will self-heal from the DB check
-        console.error('[removeTeamMemberAction] Failed to stamp auth metadata:', metaErr);
-    }
 
     revalidatePath("/app/settings");
     return { success: true };
