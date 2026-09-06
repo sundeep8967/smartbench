@@ -10,13 +10,6 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // Must be onboarded (agreed to terms during initial onboarding)
-    if (user.user_metadata?.is_onboarded !== true) {
-        return NextResponse.json(
-            { error: 'You must complete onboarding before creating a company.' },
-            { status: 403 }
-        );
-    }
 
     const adminDb = await createAdminClient();
 
@@ -107,12 +100,16 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: memberError.message }, { status: 500 });
         }
 
-        // Also reset is_deleted = false in case the user was previously deactivated
-        // and is now starting fresh
+        // Set is_onboarded = true and is_active = true on public.users
         await adminDb
             .from('users')
-            .update({ is_active: true, is_deleted: false } as any)
+            .update({ is_active: true, is_deleted: false, is_onboarded: true } as any)
             .eq('id', user.id);
+
+        // Update auth metadata so proxy routes them directly to /app
+        await supabase.auth.updateUser({
+            data: { is_onboarded: true, is_deleted: false },
+        });
 
         return NextResponse.json({ success: true, companyId: company.id });
     } catch (err: any) {
