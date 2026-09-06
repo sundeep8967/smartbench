@@ -269,7 +269,10 @@ export default function SettingsPage() {
                 body: JSON.stringify({ email: inviteEmail, role: inviteRole })
             });
             const data = await res.json();
-            if (!res.ok) throw new Error(data.error || "Failed to send invite");
+            const firstResult = data.results?.[0];
+            if (!res.ok || (firstResult && firstResult.status === 'error')) {
+                throw new Error(data.error || firstResult?.error || "Failed to send invite");
+            }
             toast({ title: "Invite Sent ✓", description: `Invitation sent to ${inviteEmail} as ${inviteRole}.`, variant: "success" });
             setIsInviteModalOpen(false);
             setInviteEmail("");

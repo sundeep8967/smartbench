@@ -2,10 +2,9 @@
 
 import React, { useState, useEffect, useImperativeHandle, forwardRef, useRef } from "react";
 import { Shield, Calculator, Info } from "lucide-react";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { mutate } from "swr";
 import { useToast } from "@/components/ui/use-toast";
@@ -28,7 +27,7 @@ interface AdminRateControlsCardProps {
     initialOtMarkup?: number | null;
     companyOtRateType?: string | null;
     initialLongTermEligible?: boolean;  // kept for API compat but managed on Marketplace Preferences page
-    initialMinShiftLength?: string;
+    initialMinShiftLength?: string;     // kept for API compat
     onDirtyChange?: (isDirty: boolean) => void;
 }
 
@@ -66,7 +65,6 @@ export const AdminRateControlsCard = forwardRef<AdminRateControlsRef, AdminRateC
     const [overtimeRate, setOvertimeRate] = useState(initialOvertimeRate ? String(initialOvertimeRate) : "");
 
     const [longTermEligible, setLongTermEligible] = useState(initialLongTermEligible);
-    const [minShiftLength, setMinShiftLength] = useState(initialMinShiftLength || "8");
     const [saving, setSaving] = useState(false);
 
     const isCustomOvertime =
@@ -87,7 +85,6 @@ export const AdminRateControlsCard = forwardRef<AdminRateControlsRef, AdminRateC
         setOvertimeRate(initialOvertimeRate ? String(initialOvertimeRate) : "");
 
         setLongTermEligible(initialLongTermEligible);
-        setMinShiftLength(initialMinShiftLength || "8");
     }, [
         canonicalInitialRole,
         initialBasePay,
@@ -99,7 +96,6 @@ export const AdminRateControlsCard = forwardRef<AdminRateControlsRef, AdminRateC
         initialOtLaborBurden,
         initialOtMarkup,
         initialLongTermEligible,
-        initialMinShiftLength,
     ]);
 
     // Recalculate standard lending rate automatically when base, burden, or markup change
@@ -156,8 +152,7 @@ export const AdminRateControlsCard = forwardRef<AdminRateControlsRef, AdminRateC
         parseFloat(basePay || "0") !== parseFloat(String(initialBasePay || 0)) ||
         parseFloat(laborBurden || "0") !== parseFloat(String(initialLaborBurden || 0)) ||
         parseFloat(markup || "0") !== parseFloat(String(initialMarkup || 0)) ||
-        parseFloat(lendingRate || "0") !== parseFloat(String(initialHourlyRate || 0)) ||
-        parseFloat(minShiftLength || "8") !== parseFloat(initialMinShiftLength || "8")
+        parseFloat(lendingRate || "0") !== parseFloat(String(initialHourlyRate || 0))
     );
 
     const overtimeDirty = isCustomOvertime && Boolean(
@@ -188,7 +183,6 @@ export const AdminRateControlsCard = forwardRef<AdminRateControlsRef, AdminRateC
                 base_pay_rate: basePay ? parseFloat(basePay) : undefined,
                 labor_burden_rate: laborBurden ? parseFloat(laborBurden) : undefined,
                 markup_rate: markup ? parseFloat(markup) : undefined,
-                minimum_shift_length_hours: parseInt(minShiftLength),
             };
 
             if (isCustomOvertime) {
@@ -235,34 +229,10 @@ export const AdminRateControlsCard = forwardRef<AdminRateControlsRef, AdminRateC
             <CardHeader className="pb-4">
                 <CardTitle className="text-base font-bold text-gray-900 flex items-center gap-2">
                     <Shield className="h-5 w-5 text-primary" />
-                    Company Admin &amp; Lending Rate Controls
+                    Employee Lending Rate
                 </CardTitle>
-                <CardDescription className="text-xs text-text-secondary mt-1">
-                    Configure the calculated marketplace lending rate for this employee.
-                </CardDescription>
             </CardHeader>
             <CardContent className="space-y-5">
-                {/* Minimum Shift Length — only remaining top-level control */}
-                <div className="max-w-xs space-y-1.5">
-                    <Label htmlFor="shift_length" className="text-xs font-semibold text-gray-700">
-                        Minimum Shift Length (Hours)
-                    </Label>
-                    <Select value={minShiftLength} onValueChange={setMinShiftLength}>
-                        <SelectTrigger id="shift_length" className="h-9 text-sm bg-white cursor-pointer">
-                            <SelectValue placeholder="Select hours" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="2">2 Hours</SelectItem>
-                            <SelectItem value="3">3 Hours</SelectItem>
-                            <SelectItem value="4">4 Hours</SelectItem>
-                            <SelectItem value="5">5 Hours</SelectItem>
-                            <SelectItem value="6">6 Hours</SelectItem>
-                            <SelectItem value="7">7 Hours</SelectItem>
-                            <SelectItem value="8">8 Hours</SelectItem>
-                        </SelectContent>
-                    </Select>
-                    <p className="text-[11px] text-text-tertiary">Minimum daily shift required.</p>
-                </div>
 
                 {/* Standard Lending Rate Breakdown */}
                 <div className="bg-gray-50/60 rounded-xl p-4 border border-card-border space-y-4">
