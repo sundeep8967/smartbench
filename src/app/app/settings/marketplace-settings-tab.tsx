@@ -66,7 +66,6 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
     const timezone                            = company?.timezone ?? "America/Chicago";
 
     const [minBillableHours, setMinBillableHours]   = useState<number>(Number(company?.min_billable_hours ?? 4));
-    const [fallbackGracePeriod, setFallbackGracePeriod] = useState<boolean>(company?.fallback_grace_period_enabled ?? false);
 
     // SLA Agreement Modal & Status State (Same-Day)
     const [slaStatus, setSlaStatus] = useState<{
@@ -110,7 +109,6 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
         businessEnd: company?.business_hours_end?.slice(0, 5) ?? "16:00",
         timezone: company?.timezone ?? "America/Chicago",
         minBillableHours: Number(company?.min_billable_hours ?? 4),
-        fallbackGracePeriod: company?.fallback_grace_period_enabled ?? false,
         recallNoticeDays: Math.max(3, Number(company?.long_term_recall_notice_days ?? company?.recall_notice_days ?? 3)),
     }), [company]);
 
@@ -123,7 +121,6 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
         businessEnd,
         timezone,
         minBillableHours,
-        fallbackGracePeriod,
         recallNoticeDays,
     }), [
         sameDayOptIn,
@@ -132,7 +129,6 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
         businessEnd,
         timezone,
         minBillableHours,
-        fallbackGracePeriod,
         recallNoticeDays,
     ]);
 
@@ -265,7 +261,6 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
                     quiet_hours_end: businessStart + ":00",
                     timezone,
                     min_billable_hours: minBillableHours,
-                    fallback_grace_period_enabled: fallbackGracePeriod,
                 }),
             });
             if (!res.ok) {
@@ -591,30 +586,6 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
                             className="h-9 w-32 text-sm bg-white font-semibold"
                         />
                         <span className="text-xs font-medium text-gray-700">hours minimum per shift</span>
-                    </div>
-                </CardContent>
-            </Card>
-
-            {/* ─── Fallback Mode Grace Period ─── */}
-            <Card className="border border-card-border shadow-sm">
-                <CardHeader className="pb-3">
-                    <div className="flex items-center gap-2">
-                        <div className="h-8 w-8 rounded-lg bg-purple-50 flex items-center justify-center">
-                            <ShieldCheck className="h-4 w-4 text-purple-600" />
-                        </div>
-                        <div className="flex items-center">
-                            <CardTitle className="text-sm font-bold text-gray-900">Fallback Mode Grace Period</CardTitle>
-                            <InfoTooltip content="Allow Borrowing Companies without blanket insurance additional time to provide documents before clock-in." />
-                        </div>
-                    </div>
-                </CardHeader>
-                <CardContent className="pt-0">
-                    <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-100">
-                        <div className="flex items-center">
-                            <p className="text-sm font-semibold text-gray-900">Enable Grace Period Policy</p>
-                            <InfoTooltip content="If enabled, standard SLA accepts the booking terms, triggering a secondary verification prior to shift start." />
-                        </div>
-                        <Toggle value={fallbackGracePeriod} onChange={setFallbackGracePeriod} activeColor="bg-purple-600" />
                     </div>
                 </CardContent>
             </Card>

@@ -212,6 +212,9 @@ export async function POST(req: NextRequest) {
             insertPayload.auto_covered_autos = autoCoveredAutos || null;
             insertPayload.auto_csl_limit = autoCslLimit ? parseFloat(autoCslLimit as string) : null;
             insertPayload.auto_additional_insured = autoAdditionalInsured;
+            if (additionalInsuredType) {
+                insertPayload.additional_insured_type = additionalInsuredType;
+            }
         }
 
         // Insert newly active policy

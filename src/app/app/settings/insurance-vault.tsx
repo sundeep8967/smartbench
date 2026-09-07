@@ -194,43 +194,84 @@ function CarrierCombobox({ value, onChange }: { value: string; onChange: (v: str
     );
 }
 
+const formatCurrencyInput = (val: string) => {
+    const numeric = val.replace(/\D/g, "");
+    if (!numeric) return "";
+    return Number(numeric).toLocaleString();
+};
+
 function CGLFields({ form, setForm }: { form: PolicyFormState; setForm: (f: PolicyFormState) => void }) {
+    const handlePerOccurrenceChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const raw = e.target.value.replace(/\D/g, "");
+        setForm({ ...form, per_occurrence_limit: raw });
+    };
+
+    const handleAggregateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const raw = e.target.value.replace(/\D/g, "");
+        setForm({ ...form, general_aggregate_limit: raw });
+    };
+
     return (
         <div className="space-y-4 border-t border-blue-100 pt-4 mt-2">
-            <p className="text-xs font-bold text-blue-800 uppercase tracking-wide">CGL Coverage Details</p>
             <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                     <Label className="text-xs font-semibold text-gray-700">Per Occurrence Limit <span className="text-red-500">*</span></Label>
                     <p className="text-[10px] text-gray-400">Min $1,000,000</p>
-                    <Input type="number" min={1000000} step={500000} placeholder="e.g. 1000000"
-                        value={form.per_occurrence_limit} onChange={e => setForm({ ...form, per_occurrence_limit: e.target.value })}
-                        className="h-8 text-sm bg-white" />
+                    <div className="relative flex items-center">
+                        <span className="absolute left-3 text-sm text-gray-500 font-medium select-none">$</span>
+                        <Input
+                            type="text"
+                            inputMode="numeric"
+                            placeholder="1,000,000"
+                            value={formatCurrencyInput(form.per_occurrence_limit)}
+                            onChange={handlePerOccurrenceChange}
+                            className="h-8 text-sm bg-white pl-7"
+                        />
+                    </div>
                 </div>
                 <div className="space-y-1">
                     <Label className="text-xs font-semibold text-gray-700">General Aggregate Limit <span className="text-red-500">*</span></Label>
                     <p className="text-[10px] text-gray-400">Min $2,000,000</p>
-                    <Input type="number" min={2000000} step={500000} placeholder="e.g. 2000000"
-                        value={form.general_aggregate_limit} onChange={e => setForm({ ...form, general_aggregate_limit: e.target.value })}
-                        className="h-8 text-sm bg-white" />
+                    <div className="relative flex items-center">
+                        <span className="absolute left-3 text-sm text-gray-500 font-medium select-none">$</span>
+                        <Input
+                            type="text"
+                            inputMode="numeric"
+                            placeholder="2,000,000"
+                            value={formatCurrencyInput(form.general_aggregate_limit)}
+                            onChange={handleAggregateChange}
+                            className="h-8 text-sm bg-white pl-7"
+                        />
+                    </div>
                 </div>
             </div>
             <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-gray-700">Additional Insured (AI) Coverage Type <span className="text-red-500">*</span></Label>
+                <Label className="text-xs font-semibold text-gray-700">Additional Insured Coverage Type <span className="text-red-500">*</span></Label>
                 <Select value={form.additional_insured_type || undefined} onValueChange={v => setForm({ ...form, additional_insured_type: v })}>
                     <SelectTrigger className="h-8 text-xs bg-white"><SelectValue placeholder="Select..." /></SelectTrigger>
                     <SelectContent>
-                        <SelectItem value="blanket">Blanket Additional Insured (ISO CG 20 10 / CG 20 37 or equivalent — Grants Unrestricted Booking)</SelectItem>
-                        <SelectItem value="per_booking_fallback">Per-Booking Fallback (Carrier requires individual certificates naming each specific counterparty)</SelectItem>
-                        <SelectItem value="none">None / Not Included (Validation Error: Cannot participate on platform without AI)</SelectItem>
+                        <SelectItem value="blanket">Blanket Additional Insured</SelectItem>
+                        <SelectItem value="per_booking_fallback">Per-Booking</SelectItem>
                     </SelectContent>
                 </Select>
                 {form.additional_insured_type === "none" && (
                     <p className="text-[10px] text-red-600 font-semibold">⚠ Validation Error: Cannot participate on platform without AI.</p>
                 )}
             </div>
-            <div className="flex items-center gap-2">
-                <Checkbox id="cgl-bwos" checked={form.blanket_waiver} onCheckedChange={v => setForm({ ...form, blanket_waiver: v === true })} />
-                <Label htmlFor="cgl-bwos" className="text-xs text-gray-700 cursor-pointer">Blanket Waiver of Subrogation (Required: Yes)</Label>
+            <div className="space-y-1.5">
+                <Label className="text-xs font-semibold text-gray-700">Does Your Policy Have a Blanket Waiver of Subrogation <span className="text-red-500">*</span></Label>
+                <Select
+                    value={form.blanket_waiver ? "yes" : "no"}
+                    onValueChange={v => setForm({ ...form, blanket_waiver: v === "yes" })}
+                >
+                    <SelectTrigger className="h-8 text-xs bg-white">
+                        <SelectValue placeholder="Select..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="yes">Yes</SelectItem>
+                        <SelectItem value="no">No</SelectItem>
+                    </SelectContent>
+                </Select>
             </div>
         </div>
     );
@@ -241,11 +282,16 @@ function WCFields({ form, setForm }: { form: PolicyFormState; setForm: (f: Polic
         const current = form.wc_specific_states;
         setForm({ ...form, wc_specific_states: current.includes(state) ? current.filter(s => s !== state) : [...current, state] });
     };
+
+    const handleLimitChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const raw = e.target.value.replace(/\D/g, "");
+        setForm({ ...form, wc_part2_limit: raw });
+    };
+
     return (
         <div className="space-y-4 border-t border-purple-100 pt-4 mt-2">
-            <p className="text-xs font-bold text-purple-800 uppercase tracking-wide">Workers&apos; Comp Coverage Details</p>
             <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-gray-700">Part 1 — Workers&apos; Compensation <span className="text-red-500">*</span></Label>
+                <Label className="text-xs font-semibold text-gray-700">Part 1: Workers&apos; Compensation <span className="text-red-500">*</span></Label>
                 <Select value={form.wc_part1_type || undefined} onValueChange={v => setForm({ ...form, wc_part1_type: v })}>
                     <SelectTrigger className="h-8 text-xs bg-white"><SelectValue placeholder="Select..." /></SelectTrigger>
                     <SelectContent>
@@ -255,14 +301,22 @@ function WCFields({ form, setForm }: { form: PolicyFormState; setForm: (f: Polic
                 </Select>
             </div>
             <div className="space-y-1">
-                <Label className="text-xs font-semibold text-gray-700">Part 2 — Employer&apos;s Liability Limit <span className="text-red-500">*</span></Label>
+                <Label className="text-xs font-semibold text-gray-700">Part 2: Employer&apos;s Liability Limit <span className="text-red-500">*</span></Label>
                 <p className="text-[10px] text-gray-400">Min $1,000,000</p>
-                <Input type="number" min={1000000} step={500000} placeholder="1000000"
-                    value={form.wc_part2_limit} onChange={e => setForm({ ...form, wc_part2_limit: e.target.value })}
-                    className="h-8 text-sm bg-white" />
+                <div className="relative flex items-center">
+                    <span className="absolute left-3 text-sm text-gray-500 font-medium select-none">$</span>
+                    <Input
+                        type="text"
+                        inputMode="numeric"
+                        placeholder="1,000,000"
+                        value={formatCurrencyInput(form.wc_part2_limit)}
+                        onChange={handleLimitChange}
+                        className="h-8 text-sm bg-white pl-7"
+                    />
+                </div>
             </div>
             <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-gray-700">Part 3 — Other States Coverage</Label>
+                <Label className="text-xs font-semibold text-gray-700">Part 3: Covered States</Label>
                 <Select value={form.wc_part3_states || undefined} onValueChange={v => setForm({ ...form, wc_part3_states: v, wc_specific_states: [] })}>
                     <SelectTrigger className="h-8 text-xs bg-white"><SelectValue placeholder="Select..." /></SelectTrigger>
                     <SelectContent>
@@ -286,18 +340,28 @@ function WCFields({ form, setForm }: { form: PolicyFormState; setForm: (f: Polic
                 <Select value={form.aee_coverage_type || undefined} onValueChange={v => setForm({ ...form, aee_coverage_type: v })}>
                     <SelectTrigger className="h-8 text-xs bg-white"><SelectValue placeholder="Select..." /></SelectTrigger>
                     <SelectContent>
-                        <SelectItem value="blanket">Blanket Alternate Employer Endorsement (NCCI WC 00 03 01 A or equivalent — Grants Unrestricted Lending)</SelectItem>
-                        <SelectItem value="per_booking_fallback">Per-Booking Fallback (Carrier requires individual certificate naming the specific Borrowing Company)</SelectItem>
-                        <SelectItem value="none">None / Not Included (Validation Error: Cannot list or lend workers on platform)</SelectItem>
+                        <SelectItem value="blanket">Blanket Alternate Employer Endorsement</SelectItem>
+                        <SelectItem value="per_booking_fallback">Per-Booking</SelectItem>
                     </SelectContent>
                 </Select>
                 {form.aee_coverage_type === "none" && (
                     <p className="text-[10px] text-red-600 font-semibold">⚠ Validation Error: Cannot list or lend workers on platform.</p>
                 )}
             </div>
-            <div className="flex items-center gap-2">
-                <Checkbox id="wc-bwos" checked={form.blanket_waiver} onCheckedChange={v => setForm({ ...form, blanket_waiver: v === true })} />
-                <Label htmlFor="wc-bwos" className="text-xs text-gray-700 cursor-pointer">Blanket Waiver of Subrogation (Required: Yes)</Label>
+            <div className="space-y-1.5">
+                <Label className="text-xs font-semibold text-gray-700">Does Your Policy Have a Blanket Waiver of Subrogation <span className="text-red-500">*</span></Label>
+                <Select
+                    value={form.blanket_waiver ? "yes" : "no"}
+                    onValueChange={v => setForm({ ...form, blanket_waiver: v === "yes" })}
+                >
+                    <SelectTrigger className="h-8 text-xs bg-white">
+                        <SelectValue placeholder="Select..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="yes">Yes</SelectItem>
+                        <SelectItem value="no">No</SelectItem>
+                    </SelectContent>
+                </Select>
             </div>
         </div>
     );
@@ -316,9 +380,14 @@ function AutoFields({ form, setForm }: { form: PolicyFormState; setForm: (f: Pol
     };
     const autos = form.auto_covered_autos;
     const autoValid = autos.includes("any_auto") || (autos.includes("hired") && autos.includes("non_owned"));
+
+    const handleCslChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const raw = e.target.value.replace(/\D/g, "");
+        setForm({ ...form, auto_csl_limit: raw });
+    };
+
     return (
         <div className="space-y-4 border-t border-emerald-100 pt-4 mt-2">
-            <p className="text-xs font-bold text-emerald-800 uppercase tracking-wide">Auto Liability Coverage Details</p>
             <div className="space-y-2">
                 <Label className="text-xs font-semibold text-gray-700">Covered Autos <span className="text-red-500">*</span></Label>
                 <p className="text-[10px] text-gray-400">Must select &ldquo;Any Auto&rdquo; OR both &ldquo;Hired Autos&rdquo; and &ldquo;Non-Owned Autos&rdquo;</p>
@@ -335,17 +404,45 @@ function AutoFields({ form, setForm }: { form: PolicyFormState; setForm: (f: Pol
             <div className="space-y-1">
                 <Label className="text-xs font-semibold text-gray-700">Combined Single Limit (CSL) <span className="text-red-500">*</span></Label>
                 <p className="text-[10px] text-gray-400">Min $1,000,000</p>
-                <Input type="number" min={1000000} step={500000} placeholder="1000000"
-                    value={form.auto_csl_limit} onChange={e => setForm({ ...form, auto_csl_limit: e.target.value })}
-                    className="h-8 text-sm bg-white" />
+                <div className="relative flex items-center">
+                    <span className="absolute left-3 text-sm text-gray-500 font-medium select-none">$</span>
+                    <Input
+                        type="text"
+                        inputMode="numeric"
+                        placeholder="1,000,000"
+                        value={formatCurrencyInput(form.auto_csl_limit)}
+                        onChange={handleCslChange}
+                        className="h-8 text-sm bg-white pl-7"
+                    />
+                </div>
             </div>
-            <div className="flex items-center gap-2">
-                <Checkbox id="auto-ai" checked={form.auto_additional_insured} onCheckedChange={v => setForm({ ...form, auto_additional_insured: v === true })} />
-                <Label htmlFor="auto-ai" className="text-xs text-gray-700 cursor-pointer">Additional Insured Included (Required: Yes)</Label>
+            <div className="space-y-1.5">
+                <Label className="text-xs font-semibold text-gray-700">Additional Insured Coverage Type <span className="text-red-500">*</span></Label>
+                <Select
+                    value={form.additional_insured_type || undefined}
+                    onValueChange={v => setForm({ ...form, additional_insured_type: v, auto_additional_insured: true })}
+                >
+                    <SelectTrigger className="h-8 text-xs bg-white"><SelectValue placeholder="Select..." /></SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="blanket">Blanket Additional Insured</SelectItem>
+                        <SelectItem value="per_booking_fallback">Per-Booking</SelectItem>
+                    </SelectContent>
+                </Select>
             </div>
-            <div className="flex items-center gap-2">
-                <Checkbox id="auto-bwos" checked={form.blanket_waiver} onCheckedChange={v => setForm({ ...form, blanket_waiver: v === true })} />
-                <Label htmlFor="auto-bwos" className="text-xs text-gray-700 cursor-pointer">Blanket Waiver of Subrogation (Required: Yes)</Label>
+            <div className="space-y-1.5">
+                <Label className="text-xs font-semibold text-gray-700">Does Your Policy Have a Blanket Waiver of Subrogation <span className="text-red-500">*</span></Label>
+                <Select
+                    value={form.blanket_waiver ? "yes" : "no"}
+                    onValueChange={v => setForm({ ...form, blanket_waiver: v === "yes" })}
+                >
+                    <SelectTrigger className="h-8 text-xs bg-white">
+                        <SelectValue placeholder="Select..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="yes">Yes</SelectItem>
+                        <SelectItem value="no">No</SelectItem>
+                    </SelectContent>
+                </Select>
             </div>
         </div>
     );
@@ -505,11 +602,11 @@ function ActivePolicyCard({
                             {new Date(policy.expiration_date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
                         </span>
                     </div>
-                    {policy.insurance_type === "General_Liability" && policy.additional_insured_type && (
+                    {(policy.insurance_type === "General_Liability" || policy.insurance_type === "Automobile_Liability") && policy.additional_insured_type && (
                         <div className="flex justify-between">
                             <span className="text-gray-500">AI Coverage:</span>
                             <span className={`font-semibold ${policy.additional_insured_type === "blanket" ? "text-emerald-700" : policy.additional_insured_type === "none" ? "text-red-600" : "text-amber-700"}`}>
-                                {policy.additional_insured_type === "blanket" ? "Blanket" : policy.additional_insured_type === "per_booking_fallback" ? "Fallback" : "None"}
+                                {policy.additional_insured_type === "blanket" ? "Blanket" : policy.additional_insured_type === "per_booking_fallback" ? "Per-Booking" : "None"}
                             </span>
                         </div>
                     )}
@@ -517,7 +614,7 @@ function ActivePolicyCard({
                         <div className="flex justify-between">
                             <span className="text-gray-500">AEE Coverage:</span>
                             <span className={`font-semibold ${policy.aee_coverage_type === "blanket" ? "text-emerald-700" : policy.aee_coverage_type === "none" ? "text-red-600" : "text-amber-700"}`}>
-                                {policy.aee_coverage_type === "blanket" ? "Blanket" : policy.aee_coverage_type === "per_booking_fallback" ? "Fallback" : "None"}
+                                {policy.aee_coverage_type === "blanket" ? "Blanket" : policy.aee_coverage_type === "per_booking_fallback" ? "Per-Booking" : "None"}
                             </span>
                         </div>
                     )}
@@ -712,6 +809,7 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                 fd.append("auto_covered_autos", JSON.stringify(editForm.auto_covered_autos));
                 if (editForm.auto_csl_limit) fd.append("auto_csl_limit", editForm.auto_csl_limit);
                 fd.append("auto_additional_insured", String(editForm.auto_additional_insured));
+                if (editForm.additional_insured_type) fd.append("additional_insured_type", editForm.additional_insured_type);
             }
 
             if (editUploadFile) {
@@ -816,6 +914,7 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                     fd.append("auto_covered_autos", JSON.stringify(f.auto_covered_autos));
                     fd.append("auto_csl_limit", f.auto_csl_limit);
                     fd.append("auto_additional_insured", String(f.auto_additional_insured));
+                    if (f.additional_insured_type) fd.append("additional_insured_type", f.additional_insured_type);
                 }
                 if (uploadFile) fd.append("file", uploadFile);
                 const res = await fetch("/api/upload/insurance", { method: "POST", body: fd });
