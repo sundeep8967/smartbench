@@ -24,8 +24,14 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import {
+    Tabs,
+    TabsContent,
+    TabsList,
+    TabsTrigger,
+} from "@/components/ui/tabs";
+import {
     Shield, Upload, CheckCircle2, AlertTriangle, ExternalLink,
-    Loader2, FileText, X, RefreshCw, Car, Pencil, Trash2, Plus
+    Loader2, FileText, X, RefreshCw, Car, Pencil, Trash2, Plus, ArrowLeft
 } from "lucide-react";
 
 // ─── Carrier List from Legal.md §5 ───────────────────────────────────────────
@@ -644,6 +650,8 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
     const [resolvedCompanyId, setResolvedCompanyId] = useState<string | undefined>(companyId);
     const [complianceStatus, setComplianceStatus] = useState<string>("pending");
     const [isModalOpen, setIsModalOpen] = useState(false);
+    const [modalStep, setModalStep] = useState<1 | 2>(1);
+    const [activePolicyTab, setActivePolicyTab] = useState<PolicyType>("General_Liability");
     const [uploadFile, setUploadFile] = useState<File | null>(null);
     const [isDragging, setIsDragging] = useState(false);
     const [fileChosen, setFileChosen] = useState(false);
@@ -689,6 +697,8 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
 
     const openModal = (type?: PolicyType) => {
         setUploadFile(null); setFileChosen(false); setSelfCertified(false); setRenewingType(type || null);
+        setModalStep(1);
+        setActivePolicyTab(type || "General_Liability");
         setForms({
             General_Liability: { ...defaultPolicyForm(), selected: type === "General_Liability" || !type },
             Workers_Compensation: { ...defaultPolicyForm(), selected: type === "Workers_Compensation" || !type },
@@ -860,6 +870,72 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
         return daysLeft > 3;
     };
 
+    const validatePolicyForm = (type: PolicyType, notify = true): boolean => {
+        const f = forms[type];
+        const meta = POLICY_META[type];
+        if (!f.carrier_name?.trim()) {
+            if (notify) toast({ title: `Insurance carrier name required for ${meta.short}`, variant: "destructive" });
+            return false;
+        }
+        if (!f.policy_number?.trim()) {
+            if (notify) toast({ title: `Policy number required for ${meta.short}`, variant: "destructive" });
+            return false;
+        }
+        if (!f.expiration_date) {
+            if (notify) toast({ title: `Expiration date required for ${meta.short}`, variant: "destructive" });
+            return false;
+        }
+        if (!validateExpiry(f.expiration_date)) {
+            if (notify) toast({ title: "Expiration date must be more than 3 days in the future", description: `${meta.short} policy expires too soon.`, variant: "destructive" });
+            return false;
+        }
+        if (type === "General_Liability") {
+            if (!f.per_occurrence_limit) {
+                if (notify) toast({ title: "Per Occurrence Limit is required for CGL", variant: "destructive" });
+                return false;
+            }
+            if (!f.general_aggregate_limit) {
+                if (notify) toast({ title: "General Aggregate Limit is required for CGL", variant: "destructive" });
+                return false;
+            }
+            if (!f.additional_insured_type) {
+                if (notify) toast({ title: "Additional Insured Coverage Type is required for CGL", variant: "destructive" });
+                return false;
+            }
+        }
+        if (type === "Workers_Compensation") {
+            if (!f.wc_part1_type) {
+                if (notify) toast({ title: "Part 1 Workers' Compensation is required", variant: "destructive" });
+                return false;
+            }
+            if (!f.wc_part2_limit) {
+                if (notify) toast({ title: "Employer's Liability Limit is required for WC", variant: "destructive" });
+                return false;
+            }
+            if (!f.aee_coverage_type) {
+                if (notify) toast({ title: "AEE Coverage Type is required for WC", variant: "destructive" });
+                return false;
+            }
+        }
+        if (type === "Automobile_Liability") {
+            const autos = f.auto_covered_autos;
+            const autoValid = autos.includes("any_auto") || (autos.includes("hired") && autos.includes("non_owned"));
+            if (!autoValid) {
+                if (notify) toast({ title: "Invalid Covered Autos Selection", description: 'Must select "Any Auto" OR both "Hired Autos" AND "Non-Owned Autos".', variant: "destructive" });
+                return false;
+            }
+            if (!f.auto_csl_limit) {
+                if (notify) toast({ title: "Combined Single Limit (CSL) is required for Auto", variant: "destructive" });
+                return false;
+            }
+            if (!f.additional_insured_type) {
+                if (notify) toast({ title: "Additional Insured Coverage Type is required for Auto", variant: "destructive" });
+                return false;
+            }
+        }
+        return true;
+    };
+
     const selectedTypes = ALL_TYPES.filter(t => forms[t].selected);
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -1010,130 +1086,333 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                 <DialogContent className="sm:max-w-2xl w-[95vw] bg-white p-0 max-h-[85vh] flex flex-col overflow-hidden">
                     <DialogHeader className="p-5 pb-3 border-b border-gray-100 shrink-0">
                         <DialogTitle className="text-base font-bold text-gray-900">
-                            {renewingType ? `Update ${POLICY_META[renewingType].label}` : "Upload Insurance Certificate"}
+                            {renewingType 
+                                ? `Update ${POLICY_META[renewingType].label}` 
+                                : modalStep === 1 
+                                    ? "Upload Insurance Certificate" 
+                                    : "Insurance Policy Details"}
                         </DialogTitle>
                         <DialogDescription className="text-xs text-text-secondary">
-                            {renewingType ? "Upload your renewed certificate PDF and update the policy details." : "Upload your ACORD 25 certificate and select the policies it covers."}
+                            {renewingType 
+                                ? "Upload your renewed certificate PDF and update the policy details." 
+                                : modalStep === 1 
+                                    ? "Upload your ACORD 25 certificate and select the policies it covers." 
+                                    : "Enter the coverage and policy details for the selected insurance policies."}
                         </DialogDescription>
                     </DialogHeader>
 
-                    <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
-                        <div className="flex-1 overflow-y-auto p-5 space-y-4">
-                            <div className="space-y-1.5">
-                            <Label className="text-xs font-semibold text-gray-700">Insurance Certificate (PDF)</Label>
-                            <div
-                                onDragOver={e => { e.preventDefault(); setIsDragging(true); }}
-                                onDragLeave={() => setIsDragging(false)}
-                                onDrop={handleFileDrop}
-                                onClick={() => document.getElementById("ins-pdf-input")?.click()}
-                                className={`border-2 border-dashed rounded-xl p-5 text-center transition-all cursor-pointer flex flex-col items-center gap-2 ${isDragging ? "border-primary bg-primary/10" : uploadFile ? "border-emerald-300 bg-emerald-50/40" : "border-gray-300 bg-gray-50/50 hover:bg-blue-50/40 hover:border-primary/50"}`}>
-                                <input id="ins-pdf-input" type="file" accept=".pdf" className="hidden" onChange={handleFileSelect} />
-                                {uploadFile ? (
-                                    <div className="flex items-center gap-2">
-                                        <FileText size={18} className="text-emerald-600" />
-                                        <div className="text-left">
-                                            <p className="text-xs font-bold text-gray-900 truncate max-w-[300px]">{uploadFile.name}</p>
-                                            <p className="text-[10px] text-gray-500">{(uploadFile.size / (1024 * 1024)).toFixed(2)} MB · Click to replace</p>
-                                        </div>
-                                        <button type="button" onClick={e => { e.stopPropagation(); setUploadFile(null); setFileChosen(false); }} className="ml-2 text-gray-400 hover:text-gray-700">
-                                            <X size={14} />
-                                        </button>
+                    {modalStep === 1 && !renewingType ? (
+                        <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
+                            <div className="flex-1 overflow-y-auto p-5 space-y-4">
+                                <div className="space-y-1.5">
+                                    <Label className="text-xs font-semibold text-gray-700">Insurance Certificate (PDF)</Label>
+                                    <div
+                                        onDragOver={e => { e.preventDefault(); setIsDragging(true); }}
+                                        onDragLeave={() => setIsDragging(false)}
+                                        onDrop={handleFileDrop}
+                                        onClick={() => document.getElementById("ins-pdf-input")?.click()}
+                                        className={`border-2 border-dashed rounded-xl p-5 text-center transition-all cursor-pointer flex flex-col items-center gap-2 ${isDragging ? "border-primary bg-primary/10" : uploadFile ? "border-emerald-300 bg-emerald-50/40" : "border-gray-300 bg-gray-50/50 hover:bg-blue-50/40 hover:border-primary/50"}`}>
+                                        <input id="ins-pdf-input" type="file" accept=".pdf" className="hidden" onChange={handleFileSelect} />
+                                        {uploadFile ? (
+                                            <div className="flex items-center gap-2">
+                                                <FileText size={18} className="text-emerald-600" />
+                                                <div className="text-left">
+                                                    <p className="text-xs font-bold text-gray-900 truncate max-w-[300px]">{uploadFile.name}</p>
+                                                    <p className="text-[10px] text-gray-500">{(uploadFile.size / (1024 * 1024)).toFixed(2)} MB · Click to replace</p>
+                                                </div>
+                                                <button type="button" onClick={e => { e.stopPropagation(); setUploadFile(null); setFileChosen(false); }} className="ml-2 text-gray-400 hover:text-gray-700">
+                                                    <X size={14} />
+                                                </button>
+                                            </div>
+                                        ) : (
+                                            <>
+                                                <Upload size={18} className="text-gray-400" />
+                                                <p className="text-xs font-semibold text-gray-700"><span className="text-primary">Click to browse</span> or drag and drop PDF</p>
+                                                <p className="text-[10px] text-gray-400">PDF only · Max 10MB · ACORD 25 multi-policy documents accepted</p>
+                                            </>
+                                        )}
                                     </div>
-                                ) : (
-                                    <>
-                                        <Upload size={18} className="text-gray-400" />
-                                        <p className="text-xs font-semibold text-gray-700"><span className="text-primary">Click to browse</span> or drag and drop PDF</p>
-                                        <p className="text-[10px] text-gray-400">PDF only · Max 10MB · ACORD 25 multi-policy documents accepted</p>
-                                    </>
-                                )}
-                            </div>
-                        </div>
+                                </div>
 
-                        {(fileChosen || renewingType) && (
-                            <div className="space-y-3">
-                                {!renewingType && (
-                                    <>
-                                        <Label className="text-xs font-semibold text-gray-700">Please choose the insurance policies defined in this PDF.</Label>
-                                        <div className="space-y-2">
-                                            {ALL_TYPES.map(type => {
-                                                const meta = POLICY_META[type];
-                                                const isSelected = forms[type].selected;
-                                                return (
-                                                    <div key={type}
-                                                        role="button"
-                                                        tabIndex={0}
-                                                        className={`flex items-center gap-2.5 px-3 py-2 rounded-lg border transition-colors cursor-pointer select-none ${isSelected ? "bg-blue-50 border-blue-200" : "bg-gray-50 border-gray-200 hover:border-gray-300"}`}
-                                                        onClick={() => setForm(type, { ...forms[type], selected: !isSelected })}
-                                                        onKeyDown={(e) => {
-                                                            if (e.key === "Enter" || e.key === " ") {
-                                                                e.preventDefault();
-                                                                setForm(type, { ...forms[type], selected: !isSelected });
-                                                            }
-                                                        }}>
-                                                        <Checkbox checked={isSelected} className="pointer-events-none" tabIndex={-1} />
-                                                        <span className={`text-xs font-semibold ${meta.color}`}>{meta.short}</span>
-                                                        <span className="text-xs text-gray-600">{meta.label}</span>
-                                                    </div>
-                                                );
-                                            })}
-                                        </div>
-                                    </>
-                                )}
-
-                                {selectedTypes.map(type => {
-                                    const meta = POLICY_META[type];
-                                    const f = forms[type];
-                                    return (
-                                        <div key={type} className="border border-gray-200 rounded-xl p-4 space-y-4 bg-white">
-                                            <p className={`text-xs font-bold ${meta.color}`}>{meta.label}</p>
-                                            <div className="space-y-1">
-                                                <Label className="text-xs font-semibold text-gray-700">Insurance Carrier Name <span className="text-red-500">*</span></Label>
-                                                <CarrierCombobox value={f.carrier_name} onChange={v => setForm(type, { ...f, carrier_name: v })} />
-                                            </div>
-                                            <div className="space-y-1">
-                                                <Label className="text-xs font-semibold text-gray-700">Policy Number <span className="text-red-500">*</span></Label>
-                                                <Input placeholder="Policy number" value={f.policy_number} onChange={e => setForm(type, { ...f, policy_number: e.target.value })} className="h-8 text-sm bg-white" />
-                                            </div>
-                                            <div className="space-y-1">
-                                                <Label className="text-xs font-semibold text-gray-700">Expiration Date <span className="text-red-500">*</span></Label>
-                                                <Input type="date" value={f.expiration_date} min={minDateStr} onChange={e => setForm(type, { ...f, expiration_date: e.target.value })} className="h-8 text-sm bg-white" />
-                                                <p className="text-[10px] text-gray-400">Must be more than 3 days in the future.</p>
-                                            </div>
-                                            {type === "General_Liability" && <CGLFields form={f} setForm={nf => setForm(type, nf)} />}
-                                            {type === "Workers_Compensation" && <WCFields form={f} setForm={nf => setForm(type, nf)} />}
-                                            {type === "Automobile_Liability" && <AutoFields form={f} setForm={nf => setForm(type, nf)} />}
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        )}
-
-                        {(fileChosen || renewingType) && selectedTypes.length > 0 && (
-                            <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-3.5 space-y-2">
-                                <p className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
-                                    <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0" /> Legal Self-Certification Required
-                                </p>
-                                <div className="flex items-start gap-2.5">
-                                    <Checkbox id="self-cert" checked={selfCertified} onCheckedChange={v => setSelfCertified(v === true)} className="mt-0.5" />
-                                    <Label htmlFor="self-cert" className="text-[11px] text-amber-900 leading-relaxed cursor-pointer">
-                                        I certify under penalty of fraud that the expiration date, policy number, and all coverage details provided above are accurate and current.
-                                    </Label>
+                                <div className="space-y-3">
+                                    <Label className="text-xs font-semibold text-gray-700">Please choose the insurance policies defined in this PDF.</Label>
+                                    <div className="space-y-2">
+                                        {ALL_TYPES.map(type => {
+                                            const meta = POLICY_META[type];
+                                            const isSelected = forms[type].selected;
+                                            return (
+                                                <div key={type}
+                                                    role="button"
+                                                    tabIndex={0}
+                                                    className={`flex items-center gap-2.5 px-3 py-2 rounded-lg border transition-colors cursor-pointer select-none ${isSelected ? "bg-blue-50 border-blue-200" : "bg-gray-50 border-gray-200 hover:border-gray-300"}`}
+                                                    onClick={() => setForm(type, { ...forms[type], selected: !isSelected })}
+                                                    onKeyDown={(e) => {
+                                                        if (e.key === "Enter" || e.key === " ") {
+                                                            e.preventDefault();
+                                                            setForm(type, { ...forms[type], selected: !isSelected });
+                                                        }
+                                                    }}>
+                                                    <Checkbox checked={isSelected} className="pointer-events-none" tabIndex={-1} />
+                                                    <span className={`text-xs font-semibold ${meta.color}`}>{meta.short}</span>
+                                                    <span className="text-xs text-gray-600">{meta.label}</span>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
                                 </div>
                             </div>
-                        )}
 
+                            <div className="flex justify-end gap-2 p-4 border-t border-gray-100 bg-gray-50/50 shrink-0">
+                                <Button type="button" variant="outline" size="sm" onClick={() => setIsModalOpen(false)} className="cursor-pointer text-xs">Cancel</Button>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    onClick={() => {
+                                        if (selectedTypes.length === 0) {
+                                            toast({ title: "Select at least one insurance policy", variant: "destructive" });
+                                            return;
+                                        }
+                                        setActivePolicyTab(selectedTypes[0]);
+                                        setModalStep(2);
+                                    }}
+                                    disabled={selectedTypes.length === 0}
+                                    className="cursor-pointer text-xs bg-primary hover:bg-primary/90 text-white font-semibold px-4"
+                                >
+                                    Next
+                                </Button>
+                            </div>
                         </div>
+                    ) : (
+                        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+                            <div className="flex-1 overflow-y-auto p-5 space-y-4">
+                                {renewingType && (
+                                    <div className="space-y-1.5">
+                                        <Label className="text-xs font-semibold text-gray-700">Insurance Certificate (PDF)</Label>
+                                        <div
+                                            onDragOver={e => { e.preventDefault(); setIsDragging(true); }}
+                                            onDragLeave={() => setIsDragging(false)}
+                                            onDrop={handleFileDrop}
+                                            onClick={() => document.getElementById("ins-pdf-input-renew")?.click()}
+                                            className={`border-2 border-dashed rounded-xl p-5 text-center transition-all cursor-pointer flex flex-col items-center gap-2 ${isDragging ? "border-primary bg-primary/10" : uploadFile ? "border-emerald-300 bg-emerald-50/40" : "border-gray-300 bg-gray-50/50 hover:bg-blue-50/40 hover:border-primary/50"}`}>
+                                            <input id="ins-pdf-input-renew" type="file" accept=".pdf" className="hidden" onChange={handleFileSelect} />
+                                            {uploadFile ? (
+                                                <div className="flex items-center gap-2">
+                                                    <FileText size={18} className="text-emerald-600" />
+                                                    <div className="text-left">
+                                                        <p className="text-xs font-bold text-gray-900 truncate max-w-[300px]">{uploadFile.name}</p>
+                                                        <p className="text-[10px] text-gray-500">{(uploadFile.size / (1024 * 1024)).toFixed(2)} MB · Click to replace</p>
+                                                    </div>
+                                                    <button type="button" onClick={e => { e.stopPropagation(); setUploadFile(null); setFileChosen(false); }} className="ml-2 text-gray-400 hover:text-gray-700">
+                                                        <X size={14} />
+                                                    </button>
+                                                </div>
+                                            ) : (
+                                                <>
+                                                    <Upload size={18} className="text-gray-400" />
+                                                    <p className="text-xs font-semibold text-gray-700"><span className="text-primary">Click to browse</span> or drag and drop PDF</p>
+                                                    <p className="text-[10px] text-gray-400">PDF only · Max 10MB</p>
+                                                </>
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
 
-                        <div className="flex justify-end gap-2 p-4 border-t border-gray-100 bg-gray-50/50 shrink-0">
-                            <Button type="button" variant="outline" size="sm" onClick={() => setIsModalOpen(false)} className="cursor-pointer text-xs">Cancel</Button>
-                            <Button type="submit" size="sm"
-                                disabled={saving || selectedTypes.length === 0 || !selfCertified || !(companyId || resolvedCompanyId)}
-                                className="cursor-pointer text-xs bg-primary hover:bg-primary/90 text-white">
-                                {saving ? <Loader2 size={13} className="animate-spin mr-1.5" /> : <Upload size={13} className="mr-1.5" />}
-                                {saving ? "Saving..." : `Submit ${selectedTypes.length > 1 ? selectedTypes.length + " Policies" : "Policy"}`}
-                            </Button>
-                        </div>
-                    </form>
+                                {!renewingType && uploadFile && (
+                                    <div className="flex items-center justify-between px-3 py-2 bg-gray-50 rounded-lg border border-gray-200 text-xs">
+                                        <div className="flex items-center gap-2">
+                                            <FileText size={15} className="text-emerald-600 shrink-0" />
+                                            <span className="font-medium text-gray-800 truncate max-w-[320px]">{uploadFile.name}</span>
+                                            <span className="text-gray-400">({(uploadFile.size / (1024 * 1024)).toFixed(2)} MB)</span>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => setModalStep(1)}
+                                            className="text-primary hover:underline font-semibold cursor-pointer text-xs"
+                                        >
+                                            Change
+                                        </button>
+                                    </div>
+                                )}
+
+                                {selectedTypes.length > 1 ? (
+                                    <Tabs
+                                        value={selectedTypes.includes(activePolicyTab) ? activePolicyTab : selectedTypes[0]}
+                                        onValueChange={v => {
+                                            const targetType = v as PolicyType;
+                                            const currentIdx = selectedTypes.indexOf(activePolicyTab);
+                                            const targetIdx = selectedTypes.indexOf(targetType);
+                                            // If moving forward to a future tab, ensure the current active tab is valid first
+                                            if (targetIdx > currentIdx && !validatePolicyForm(activePolicyTab, true)) {
+                                                return;
+                                            }
+                                            setActivePolicyTab(targetType);
+                                        }}
+                                        className="w-full space-y-4"
+                                    >
+                                        <TabsList className="w-full flex h-auto p-1 bg-gray-100/90 rounded-xl gap-1">
+                                            {selectedTypes.map(type => {
+                                                const meta = POLICY_META[type];
+                                                const isFilled = validatePolicyForm(type, false);
+                                                return (
+                                                    <TabsTrigger
+                                                        key={type}
+                                                        value={type}
+                                                        className="flex-1 text-xs py-2 px-3 rounded-lg font-semibold flex items-center justify-center gap-1.5 data-[state=active]:bg-white data-[state=active]:text-gray-900 data-[state=active]:shadow-sm cursor-pointer"
+                                                    >
+                                                        <span className={meta.color}>{meta.short}</span>
+                                                        <span className="hidden sm:inline text-gray-700">{type === "General_Liability" ? "General Liability" : type === "Workers_Compensation" ? "Workers' Comp" : "Auto Liability"}</span>
+                                                        {isFilled && <CheckCircle2 size={13} className="text-emerald-600 shrink-0" />}
+                                                    </TabsTrigger>
+                                                );
+                                            })}
+                                        </TabsList>
+
+                                        {selectedTypes.map(type => {
+                                            const meta = POLICY_META[type];
+                                            const f = forms[type];
+                                            return (
+                                                <TabsContent key={type} value={type} className="m-0 focus-visible:outline-none">
+                                                    <div className="border border-gray-200 rounded-xl p-4 space-y-4 bg-white">
+                                                        <div className="flex items-center justify-between pb-1 border-b border-gray-100">
+                                                            <p className={`text-xs font-bold ${meta.color}`}>{meta.label}</p>
+                                                            <span className="text-[11px] text-gray-400">Step 2 of 2</span>
+                                                        </div>
+                                                        <div className="space-y-1">
+                                                            <Label className="text-xs font-semibold text-gray-700">Insurance Carrier Name <span className="text-red-500">*</span></Label>
+                                                            <CarrierCombobox value={f.carrier_name} onChange={v => setForm(type, { ...f, carrier_name: v })} />
+                                                        </div>
+                                                        <div className="space-y-1">
+                                                            <Label className="text-xs font-semibold text-gray-700">Policy Number <span className="text-red-500">*</span></Label>
+                                                            <Input placeholder="Policy number" value={f.policy_number} onChange={e => setForm(type, { ...f, policy_number: e.target.value })} className="h-8 text-sm bg-white" />
+                                                        </div>
+                                                        <div className="space-y-1">
+                                                            <Label className="text-xs font-semibold text-gray-700">Expiration Date <span className="text-red-500">*</span></Label>
+                                                            <Input type="date" value={f.expiration_date} min={minDateStr} onChange={e => setForm(type, { ...f, expiration_date: e.target.value })} className="h-8 text-sm bg-white" />
+                                                            <p className="text-[10px] text-gray-400">Must be more than 3 days in the future.</p>
+                                                        </div>
+                                                        {type === "General_Liability" && <CGLFields form={f} setForm={nf => setForm(type, nf)} />}
+                                                        {type === "Workers_Compensation" && <WCFields form={f} setForm={nf => setForm(type, nf)} />}
+                                                        {type === "Automobile_Liability" && <AutoFields form={f} setForm={nf => setForm(type, nf)} />}
+                                                    </div>
+                                                </TabsContent>
+                                            );
+                                        })}
+                                    </Tabs>
+                                ) : (
+                                    selectedTypes.map(type => {
+                                        const meta = POLICY_META[type];
+                                        const f = forms[type];
+                                        return (
+                                            <div key={type} className="border border-gray-200 rounded-xl p-4 space-y-4 bg-white">
+                                                <p className={`text-xs font-bold ${meta.color}`}>{meta.label}</p>
+                                                <div className="space-y-1">
+                                                    <Label className="text-xs font-semibold text-gray-700">Insurance Carrier Name <span className="text-red-500">*</span></Label>
+                                                    <CarrierCombobox value={f.carrier_name} onChange={v => setForm(type, { ...f, carrier_name: v })} />
+                                                </div>
+                                                <div className="space-y-1">
+                                                    <Label className="text-xs font-semibold text-gray-700">Policy Number <span className="text-red-500">*</span></Label>
+                                                    <Input placeholder="Policy number" value={f.policy_number} onChange={e => setForm(type, { ...f, policy_number: e.target.value })} className="h-8 text-sm bg-white" />
+                                                </div>
+                                                <div className="space-y-1">
+                                                    <Label className="text-xs font-semibold text-gray-700">Expiration Date <span className="text-red-500">*</span></Label>
+                                                    <Input type="date" value={f.expiration_date} min={minDateStr} onChange={e => setForm(type, { ...f, expiration_date: e.target.value })} className="h-8 text-sm bg-white" />
+                                                    <p className="text-[10px] text-gray-400">Must be more than 3 days in the future.</p>
+                                                </div>
+                                                {type === "General_Liability" && <CGLFields form={f} setForm={nf => setForm(type, nf)} />}
+                                                {type === "Workers_Compensation" && <WCFields form={f} setForm={nf => setForm(type, nf)} />}
+                                                {type === "Automobile_Liability" && <AutoFields form={f} setForm={nf => setForm(type, nf)} />}
+                                            </div>
+                                        );
+                                    })
+                                )}
+
+                                {selectedTypes.length > 0 && (
+                                    <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-3.5 space-y-2">
+                                        <p className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
+                                            <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0" /> Legal Self-Certification Required
+                                        </p>
+                                        <div className="flex items-start gap-2.5">
+                                            <Checkbox id="self-cert" checked={selfCertified} onCheckedChange={v => setSelfCertified(v === true)} className="mt-0.5" />
+                                            <Label htmlFor="self-cert" className="text-[11px] text-amber-900 leading-relaxed cursor-pointer">
+                                                I certify under penalty of fraud that the expiration date, policy number, and all coverage details provided above are accurate and current.
+                                            </Label>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+
+                            <div className="flex justify-between gap-2 p-4 border-t border-gray-100 bg-gray-50/50 shrink-0">
+                                {!renewingType ? (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => {
+                                            if (selectedTypes.length > 1) {
+                                                const currentIdx = selectedTypes.indexOf(activePolicyTab);
+                                                if (currentIdx > 0) {
+                                                    setActivePolicyTab(selectedTypes[currentIdx - 1]);
+                                                    return;
+                                                }
+                                            }
+                                            setModalStep(1);
+                                        }}
+                                        className="cursor-pointer text-xs"
+                                    >
+                                        <ArrowLeft size={13} className="mr-1.5" /> Back
+                                    </Button>
+                                ) : (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => setIsModalOpen(false)}
+                                        className="cursor-pointer text-xs"
+                                    >
+                                        Cancel
+                                    </Button>
+                                )}
+                                <div className="flex items-center gap-2">
+                                    {!renewingType && (
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="sm"
+                                            onClick={() => setIsModalOpen(false)}
+                                            className="cursor-pointer text-xs"
+                                        >
+                                            Cancel
+                                        </Button>
+                                    )}
+                                    {selectedTypes.length > 1 && selectedTypes.indexOf(activePolicyTab) < selectedTypes.length - 1 ? (
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            onClick={() => {
+                                                if (!validatePolicyForm(activePolicyTab, true)) {
+                                                    return;
+                                                }
+                                                const currentIdx = selectedTypes.indexOf(activePolicyTab);
+                                                if (currentIdx < selectedTypes.length - 1) {
+                                                    setActivePolicyTab(selectedTypes[currentIdx + 1]);
+                                                }
+                                            }}
+                                            className="cursor-pointer text-xs bg-primary hover:bg-primary/90 text-white font-semibold px-4"
+                                        >
+                                            Next
+                                        </Button>
+                                    ) : (
+                                        <Button type="submit" size="sm"
+                                            disabled={saving || selectedTypes.length === 0 || !selfCertified || !(companyId || resolvedCompanyId)}
+                                            className="cursor-pointer text-xs bg-primary hover:bg-primary/90 text-white">
+                                            {saving ? <Loader2 size={13} className="animate-spin mr-1.5" /> : <Upload size={13} className="mr-1.5" />}
+                                            {saving ? "Saving..." : `Submit ${selectedTypes.length > 1 ? selectedTypes.length + " Policies" : "Policy"}`}
+                                        </Button>
+                                    )}
+                                </div>
+                            </div>
+                        </form>
+                    )}
                 </DialogContent>
             </Dialog>
 

@@ -298,7 +298,8 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
     }, []);
 
     return (
-        <div className="space-y-6 max-w-2xl">
+        <div className="w-full max-w-5xl mx-auto space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
 
             {/* ─── Same-Day Opt-In ─── */}
             <Card className="border border-card-border shadow-sm">
@@ -589,6 +590,7 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
                     </div>
                 </CardContent>
             </Card>
+            </div>
 
             {/* Same-Day SLA Agreement Modal */}
             <SameDaySlaModal
