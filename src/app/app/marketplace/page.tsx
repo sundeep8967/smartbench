@@ -1672,6 +1672,22 @@ export default function MarketplacePage() {
                 isOpen={Boolean(selectedWorker)}
                 onClose={() => setSelectedWorker(null)}
                 searchQuery={debouncedSearch}
+                selectedSectors={selectedSectors}
+                selectedProjectTypes={selectedProjectTypes}
+                selectedSpecialties={
+                    selectedSpecialtyId !== "All"
+                        ? [selectedSpecialtyId, allSpecialties.find((s: any) => s.id === selectedSpecialtyId)?.name].filter(Boolean) as string[]
+                        : []
+                }
+                selectedCertifications={
+                    selectedCertIds.length > 0
+                        ? [...selectedCertIds, ...allCerts.filter((c: any) => selectedCertIds.includes(c.id)).map((c: any) => c.name)]
+                        : selectedCertId !== "All"
+                        ? [selectedCertId, allCerts.find((c: any) => c.id === selectedCertId)?.name].filter(Boolean) as string[]
+                        : []
+                }
+                selectedRoleIds={selectedRoleIds}
+                selectedRoles={allRoles.filter((r: any) => selectedRoleIds.includes(r.id)).map((r: any) => r.name)}
                 onDm={(w) => {
                     setSelectedWorker(null);
                     setDmTarget(w as any);
