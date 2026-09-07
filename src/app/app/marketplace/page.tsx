@@ -1270,6 +1270,28 @@ export default function MarketplacePage() {
                             </div>
 
                             <div className="flex items-center gap-dynamic w-full lg:w-auto overflow-x-auto pb-2 lg:pb-0 lg:absolute lg:right-0 lg:bottom-0 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+                                {/* Search Bar */}
+                                <div className="relative flex-shrink-0 w-56 sm:w-64">
+                                    <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+                                    <Input
+                                        type="text"
+                                        placeholder="Search roles, skills, certs..."
+                                        value={searchTerm}
+                                        onChange={(e) => setSearchTerm(e.target.value)}
+                                        className="pl-8 pr-7 h-9 text-xs bg-white border-card-border rounded-lg shadow-xs focus:ring-1 focus:ring-primary w-full"
+                                    />
+                                    {searchTerm && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setSearchTerm("")}
+                                            className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-0.5 rounded-full"
+                                            aria-label="Clear search"
+                                        >
+                                            <X size={13} />
+                                        </button>
+                                    )}
+                                </div>
+
                                 {/* Filter Button */}
                                 <Button variant="outline" size="sm" className="flex-shrink-0 flex items-center h-9 " onClick={() => setIsFilterOpen(true)}>
                                     <Filter size={14} className="mr-2" /> Filter Results
@@ -1378,8 +1400,20 @@ export default function MarketplacePage() {
                                         searchQuery={searchTerm}
                                         selectedSectors={selectedSectors}
                                         selectedProjectTypes={selectedProjectTypes}
-                                        selectedSpecialties={selectedSpecialtyId !== "All" ? [selectedSpecialtyId] : []}
-                                        selectedCertifications={selectedCertIds.length > 0 ? selectedCertIds : selectedCertId !== "All" ? [selectedCertId] : []}
+                                        selectedSpecialties={
+                                            selectedSpecialtyId !== "All"
+                                                ? [selectedSpecialtyId, allSpecialties.find((s: any) => s.id === selectedSpecialtyId)?.name].filter(Boolean) as string[]
+                                                : []
+                                        }
+                                        selectedCertifications={
+                                            selectedCertIds.length > 0
+                                                ? [...selectedCertIds, ...allCerts.filter((c: any) => selectedCertIds.includes(c.id)).map((c: any) => c.name)]
+                                                : selectedCertId !== "All"
+                                                ? [selectedCertId, allCerts.find((c: any) => c.id === selectedCertId)?.name].filter(Boolean) as string[]
+                                                : []
+                                        }
+                                        selectedRoleIds={selectedRoleIds}
+                                        selectedRoles={allRoles.filter((r: any) => selectedRoleIds.includes(r.id)).map((r: any) => r.name)}
                                         onFavorite={(e) => toggleFavorite(worker.user_id, e)}
                                         onDm={(e) => { e.stopPropagation(); setDmTarget(worker as any); }}
                                         onViewProfile={(e) => { e.stopPropagation(); setSelectedWorker(worker as any); }}

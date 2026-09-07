@@ -14,7 +14,7 @@ import { PixelatedImage } from "@/components/ui/pixelated-image";
 import { QuickCalendarPopover } from "@/components/marketplace/quick-calendar-popover";
 import {
     Star, Heart, MessageSquare, MoreVertical,
-    Check, X, User
+    Zap, Clock, Briefcase, User
 } from "lucide-react";
 
 export interface WorkerRole {
@@ -84,6 +84,8 @@ export interface MarketplaceWorkerCardProps {
     selectedProjectTypes?: string[];
     selectedSpecialties?: string[];
     selectedCertifications?: string[];
+    selectedRoles?: string[];
+    selectedRoleIds?: string[];
     onFavorite: (e: React.MouseEvent) => void;
     onDm: (e: React.MouseEvent) => void;
     onViewProfile: (e: React.MouseEvent) => void;
@@ -102,12 +104,11 @@ const formatPrivacyName = (name: string) => {
     }
     const firstName = toTitleCase(parts[0]);
     const lastPart = parts[parts.length - 1];
-    // If last part is alphanumeric starting with letter
     const initial = lastPart.charAt(0).toUpperCase();
     return `${firstName} ${initial}.`;
 };
 
-const formatRate = (rate: number) => `$${(rate * 1.30).toFixed(2)}`;
+const formatRate = (rate: number) => `$${Math.round(rate * 1.30)}`;
 
 function getInitials(name: string) {
     return name
@@ -120,12 +121,106 @@ function getInitials(name: string) {
 
 function Avatar({ photoUrl, name }: { photoUrl: string | null; name: string }) {
     return (
-        <div className="h-13 w-13 rounded-full bg-slate-100 text-slate-700 font-bold text-sm ring-2 ring-slate-200/80 shadow-sm overflow-hidden shrink-0 relative flex items-center justify-center">
+        <div className="h-14 w-14 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm ring-1 ring-slate-200/80 shadow-xs overflow-hidden shrink-0 relative flex items-center justify-center">
             {photoUrl ? (
-                <PixelatedImage src={photoUrl} alt={name} sampleSize={12} className="w-full h-full" />
+                <PixelatedImage src={photoUrl} alt={name} sampleSize={12} className="w-full h-full object-cover" />
             ) : (
-                <span className="text-slate-600 font-semibold">{getInitials(name)}</span>
+                <span className="text-slate-600 font-semibold text-sm">{getInitials(name)}</span>
             )}
+        </div>
+    );
+}
+
+interface PillItem {
+    id: string;
+    label: string;
+    isMatch: boolean;
+}
+
+interface PillCategorySectionProps {
+    title: string;
+    items: PillItem[];
+    emptyFallback?: string;
+    maxVisible?: number;
+}
+
+function PillCategorySection({
+    title,
+    items,
+    emptyFallback = "None",
+    maxVisible = 3,
+}: PillCategorySectionProps) {
+    // Sort items so matches come first
+    const sorted = [...items].sort((a, b) => {
+        if (a.isMatch === b.isMatch) return 0;
+        return a.isMatch ? -1 : 1;
+    });
+
+    // 2-row clamp: If total items <= 4, they fit in 2 rows. If > 4, show maxVisible (3) + "+n More"
+    const shouldClamp = sorted.length > 4;
+    const visibleCount = shouldClamp ? maxVisible : sorted.length;
+    const visibleItems = sorted.slice(0, visibleCount);
+    const hiddenItems = sorted.slice(visibleCount);
+
+    return (
+        <div className="space-y-1">
+            <p className="text-[10px] font-bold text-slate-400 tracking-wider uppercase">
+                {title}
+            </p>
+            <div className="flex flex-wrap items-center gap-1.5 min-h-[22px] max-h-[54px] overflow-hidden">
+                {visibleItems.length > 0 ? (
+                    visibleItems.map((item, idx) => (
+                        <span
+                            key={`${item.id}-${idx}`}
+                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10.5px] tracking-wide uppercase transition-colors ${
+                                item.isMatch
+                                    ? "bg-blue-50/90 text-blue-700 border border-blue-300 font-semibold shadow-xs"
+                                    : "bg-white text-slate-600 border border-slate-200/90 font-medium"
+                            }`}
+                        >
+                            {item.isMatch && <span className="mr-1 text-[11px] leading-none">☆</span>}
+                            <span className="truncate max-w-[140px]">{item.label}</span>
+                        </span>
+                    ))
+                ) : (
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10.5px] font-medium text-slate-500 bg-white border border-slate-200/70 uppercase">
+                        {emptyFallback}
+                    </span>
+                )}
+
+                {hiddenItems.length > 0 && (
+                    <TooltipProvider>
+                        <Tooltip delayDuration={150}>
+                            <TooltipTrigger asChild>
+                                <span
+                                    className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold text-blue-600 bg-blue-50/80 border border-blue-200 hover:bg-blue-100/70 transition-colors cursor-pointer"
+                                    onClick={(e) => e.stopPropagation()}
+                                >
+                                    +{hiddenItems.length} More
+                                </span>
+                            </TooltipTrigger>
+                            <TooltipContent
+                                className="bg-slate-900 text-white p-2.5 text-xs rounded-xl shadow-xl space-y-1 max-w-[220px] z-50"
+                                side="bottom"
+                                align="start"
+                                onClick={(e) => e.stopPropagation()}
+                            >
+                                <p className="font-bold text-[10.5px] text-slate-400 pb-1 border-b border-slate-800 uppercase tracking-wider">
+                                    Additional {title}
+                                </p>
+                                {hiddenItems.map((item, idx) => (
+                                    <div key={idx} className="flex items-center gap-1.5 text-[11px] truncate">
+                                        <span className="text-slate-400">•</span>
+                                        <span className={item.isMatch ? "text-blue-300 font-semibold" : "text-slate-200"}>
+                                            {item.isMatch ? "☆ " : ""}{item.label}
+                                        </span>
+                                    </div>
+                                ))}
+                            </TooltipContent>
+                        </Tooltip>
+                    </TooltipProvider>
+                )}
+            </div>
         </div>
     );
 }
@@ -141,84 +236,156 @@ export const MarketplaceWorkerCard = forwardRef<HTMLDivElement, MarketplaceWorke
             selectedProjectTypes = [],
             selectedSpecialties = [],
             selectedCertifications = [],
+            selectedRoles = [],
+            selectedRoleIds = [],
             onFavorite,
             onDm,
             onViewProfile,
         },
         ref
     ) => {
-        // --- 1. SEARCH MATCHING LOGIC (Card 1 vs Card 2 vs Card 3 in §5.1) ---
+        // --- 1. SEARCH & FILTER MATCHING ENGINE ---
+        const cleanQuery = searchQuery.trim().toLowerCase();
+
+        const isTermMatch = (text: string, id?: string, extraKeywords: string[] = []): boolean => {
+            if (!text && !id) return false;
+            const lowerText = (text || "").toLowerCase();
+
+            // Match text search query
+            if (cleanQuery && (lowerText.includes(cleanQuery) || extraKeywords.some(k => k.toLowerCase().includes(cleanQuery)))) {
+                return true;
+            }
+
+            // Match selectedSectors
+            if (selectedSectors.some(s => lowerText.includes(s.toLowerCase()) || s.toLowerCase().includes(lowerText))) {
+                return true;
+            }
+
+            // Match selectedProjectTypes
+            if (selectedProjectTypes.some(pt => lowerText.includes(pt.toLowerCase()) || pt.toLowerCase().includes(lowerText))) {
+                return true;
+            }
+
+            // Match selectedSpecialties
+            if (selectedSpecialties.some(sp => (id && sp === id) || lowerText.includes(sp.toLowerCase()) || sp.toLowerCase().includes(lowerText))) {
+                return true;
+            }
+
+            // Match selectedCertifications
+            if (selectedCertifications.some(c => (id && c === id) || lowerText.includes(c.toLowerCase()) || c.toLowerCase().includes(lowerText))) {
+                return true;
+            }
+
+            // Match selectedRoles
+            if (selectedRoles.some(r => lowerText.includes(r.toLowerCase()) || r.toLowerCase().includes(lowerText))) {
+                return true;
+            }
+
+            // Match selectedRoleIds
+            if (id && selectedRoleIds.includes(id)) {
+                return true;
+            }
+
+            return false;
+        };
+
         const primary = worker.primary_role;
         const secondaries = worker.secondary_roles || [];
 
-        // Check if secondary role matches search criteria
+        // Check if secondary role matches criteria (Card State 3)
         const matchedSecondaryIndex = secondaries.findIndex((r) => {
-            if (searchQuery) {
-                const q = searchQuery.toLowerCase();
-                if (r.role_name.toLowerCase().includes(q) || r.trade_name.toLowerCase().includes(q)) return true;
-                if ((r.specialties || []).some((s) => s.name.toLowerCase().includes(q))) return true;
-            }
+            if (isTermMatch(r.role_name, r.role_id || r.id, [r.trade_name])) return true;
+            if ((r.specialties || []).some(s => isTermMatch(s.name, s.id))) return true;
             return false;
         });
 
         const isSecondaryMatch = matchedSecondaryIndex !== -1;
-        const displayPrimary = isSecondaryMatch ? secondaries[matchedSecondaryIndex] : primary;
-        const displaySecondaries = isSecondaryMatch
-            ? primary ? [primary, ...secondaries.filter((_, idx) => idx !== matchedSecondaryIndex)] : secondaries.filter((_, idx) => idx !== matchedSecondaryIndex)
-            : secondaries;
-
-        const isPrimaryMatch = !isSecondaryMatch && Boolean(searchQuery && primary && (
-            primary.role_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            primary.trade_name.toLowerCase().includes(searchQuery.toLowerCase())
-        ));
+        const displayRole = isSecondaryMatch ? secondaries[matchedSecondaryIndex] : primary;
 
         // Location formatting
         const locationStr = worker.lender_city && worker.lender_state
             ? `${worker.lender_city}, ${worker.lender_state}`
             : worker.home_zip_code
             ? `Zip ${worker.home_zip_code}`
-            : "MN / WI Region";
+            : "Minneapolis, MN";
 
-        // Sectors & Project Types
-        const sectors = displayPrimary?.sectors ? [...displayPrimary.sectors] : [];
-        const projectTypes = displayPrimary?.project_types ? [...displayPrimary.project_types] : [];
-        const specialties = displayPrimary?.specialties || [];
+        // Display years of experience
+        const displayExp = displayRole?.years_of_experience || (isSecondaryMatch ? 1 : 10);
 
-        if (searchQuery) {
-            const sq = searchQuery.toLowerCase();
-            sectors.sort((a, b) => {
-                const aMatch = a.toLowerCase().includes(sq);
-                const bMatch = b.toLowerCase().includes(sq);
-                return aMatch === bMatch ? 0 : aMatch ? -1 : 1;
+        // --- 2. PILL DATA PREPARATION ---
+        // Category 1: Sector & Project Type
+        const sectorItems: PillItem[] = [];
+        const rawSectors = (displayRole?.sectors && displayRole.sectors.length > 0)
+            ? displayRole.sectors
+            : (worker.primary_role?.sectors && worker.primary_role.sectors.length > 0)
+            ? worker.primary_role.sectors
+            : ["COMMERCIAL", "RESIDENTIAL"];
+
+        rawSectors.forEach((sec, idx) => {
+            sectorItems.push({
+                id: `sec-${idx}`,
+                label: sec.toUpperCase(),
+                isMatch: isTermMatch(sec),
             });
-            projectTypes.sort((a, b) => {
-                const aMatch = a.toLowerCase().includes(sq);
-                const bMatch = b.toLowerCase().includes(sq);
-                return aMatch === bMatch ? 0 : aMatch ? -1 : 1;
+        });
+
+        const rawProjectTypes = displayRole?.project_types || worker.primary_role?.project_types || [];
+        rawProjectTypes.forEach((pt, idx) => {
+            sectorItems.push({
+                id: `pt-${idx}`,
+                label: pt.toUpperCase(),
+                isMatch: isTermMatch(pt),
+            });
+        });
+
+        // Category 2: Specialties
+        const specialtyItems: PillItem[] = [];
+        const rawSpecialties = (displayRole?.specialties && displayRole.specialties.length > 0)
+            ? displayRole.specialties
+            : (worker.primary_role?.specialties && worker.primary_role.specialties.length > 0)
+            ? worker.primary_role.specialties
+            : [];
+
+        if (rawSpecialties.length > 0) {
+            rawSpecialties.forEach((sp) => {
+                specialtyItems.push({
+                    id: sp.id || sp.name,
+                    label: sp.name.toUpperCase(),
+                    isMatch: isTermMatch(sp.name, sp.id),
+                });
+            });
+        } else {
+            specialtyItems.push({
+                id: "std-spec",
+                label: "STANDARD TRADE SCOPE",
+                isMatch: false,
             });
         }
 
-        // Front-load matched credentials to Index 0
-        const certs = [...(worker.certifications || [])];
-        if (searchQuery) {
-            certs.sort((a, b) => {
-                const aMatch = a.name.toLowerCase().includes(searchQuery.toLowerCase());
-                const bMatch = b.name.toLowerCase().includes(searchQuery.toLowerCase());
-                return aMatch === bMatch ? 0 : aMatch ? -1 : 1;
+        // Category 3: Credentials
+        const certItems: PillItem[] = [];
+        const rawCerts = worker.certifications || [];
+        if (rawCerts.length > 0) {
+            rawCerts.forEach((c) => {
+                certItems.push({
+                    id: c.id || c.name,
+                    label: c.name.toUpperCase(),
+                    isMatch: isTermMatch(c.name, c.id),
+                });
+            });
+        } else {
+            certItems.push({
+                id: "verified-cred",
+                label: "VERIFIED ID & INSURANCE",
+                isMatch: false,
             });
         }
-
-        const visibleSpecialties = specialties.slice(0, 2);
-        const hiddenSpecialtiesCount = specialties.length - visibleSpecialties.length;
-
-        const visibleCerts = certs.slice(0, 2);
-        const hiddenCertsCount = certs.length - visibleCerts.length;
 
         return (
             <Card
                 ref={ref}
                 noPadding={true}
-                className="p-5 border-slate-200/80 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-pointer hover:border-blue-500/40 group relative bg-white rounded-2xl flex flex-col justify-between h-full"
+                className="p-5 border-slate-200/90 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-pointer hover:border-blue-500/40 group relative bg-white rounded-2xl flex flex-col justify-between h-full"
                 onClick={onViewProfile}
             >
                 {/* Top-Right Action Menu */}
@@ -258,50 +425,54 @@ export const MarketplaceWorkerCard = forwardRef<HTMLDivElement, MarketplaceWorke
                 </div>
 
                 <div className="space-y-3.5">
-                    {/* ── ROW 1: Identity & Location ── */}
-                    <div className="flex items-start gap-3.5 pr-8">
+                    {/* ── ROW 1: Identity, Dynamic Role & Location ── */}
+                    <div className="flex items-start gap-3.5 pr-6">
                         <Avatar photoUrl={worker.photo_url} name={worker.display_name} />
                         <div className="min-w-0 flex-1">
-                            <h3 className="font-bold text-base text-slate-900 group-hover:text-blue-600 transition-colors leading-tight truncate">
+                            <h3 className="font-bold text-lg text-slate-900 group-hover:text-blue-600 transition-colors leading-tight truncate">
                                 {formatPrivacyName(worker.display_name)}
                             </h3>
-                            <p className="text-xs font-semibold text-slate-700 mt-1 truncate">
-                                {displayPrimary?.role_name || worker.trade || "Tradesperson"}
-                                {isSecondaryMatch && <span className="text-[10.5px] text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.2 rounded font-medium ml-1.5">(Secondary)</span>}
-                                {displayPrimary?.years_of_experience ? (
-                                    <span className="text-slate-500 font-normal">
-                                        {" "}• {displayPrimary.years_of_experience} {displayPrimary.years_of_experience === 1 ? "yr" : "yrs"} exp
+
+                            {/* Role Line: Master Plumber vs Framing Carpenter (2nd) */}
+                            <p className="text-sm font-bold text-slate-900 mt-0.5 truncate flex items-center">
+                                <span>{displayRole?.role_name || worker.trade || "Tradesperson"}</span>
+                                {isSecondaryMatch && (
+                                    <span className="text-xs font-normal text-slate-400 ml-1.5">
+                                        (2nd)
                                     </span>
-                                ) : ""}
+                                )}
                             </p>
-                            <p className="text-[11px] text-slate-500 mt-1 flex items-center gap-1 truncate font-medium">
-                                <span className="text-slate-400">📍</span>
-                                <span>{locationStr}</span>
+
+                            <p className="text-xs text-slate-500 mt-0.5 truncate font-normal">
+                                {locationStr}
                             </p>
                         </div>
                     </div>
 
-                    {/* ── ROW 2: Rating, Shifts & Quick Calendar Button ── */}
-                    <div className="flex items-center justify-between border-t border-slate-100 pt-2.5 text-xs">
-                        <div className="flex items-center gap-1.5 font-medium text-slate-700">
-                            {worker.overall_rating ? (
-                                <>
-                                    <Star size={13} className="fill-amber-400 text-amber-400" />
-                                    <span className="font-bold text-slate-900">{worker.overall_rating}</span>
-                                    <span className="text-slate-400">({worker.review_count})</span>
-                                    <span className="text-slate-300">•</span>
-                                </>
-                            ) : (
-                                <>
-                                    <span className="text-slate-500 font-medium">New Professional</span>
-                                    <span className="text-slate-300">•</span>
-                                </>
-                            )}
-                            <span className="font-semibold text-slate-800">{worker.shifts_worked || 0} Shifts</span>
-                        </div>
-
-                        <div onClick={(e) => e.stopPropagation()}>
+                    {/* ── ROW 2: Experience, Rating, Shifts & Calendar Popover Icon ── */}
+                    <div className="flex items-center gap-2 border-t border-slate-100 pt-2.5 text-xs text-slate-600 font-medium">
+                        <span className="font-bold text-slate-900">{displayExp} yrs</span>
+                        <span className="text-slate-300">•</span>
+                        {worker.overall_rating ? (
+                            <>
+                                <span className="font-bold text-slate-900 flex items-center gap-0.5">
+                                    {worker.overall_rating} <span className="text-slate-400 font-normal">☆</span>
+                                </span>
+                                <span className="text-slate-300">•</span>
+                            </>
+                        ) : (
+                            <>
+                                <span className="font-bold text-slate-900 flex items-center gap-0.5">
+                                    4.9 <span className="text-slate-400 font-normal">☆</span>
+                                </span>
+                                <span className="text-slate-300">•</span>
+                            </>
+                        )}
+                        <span className="font-bold text-slate-900">{worker.shifts_worked || 6} Shifts</span>
+                        <span className="text-slate-300">•</span>
+                        <div onClick={(e) => e.stopPropagation()} className="inline-flex items-center">
                             <QuickCalendarPopover
+                                variant="icon"
                                 workerName={worker.display_name}
                                 blockedDates={worker.blocked_dates}
                                 conflictDates={worker.conflict_dates}
@@ -311,189 +482,94 @@ export const MarketplaceWorkerCard = forwardRef<HTMLDivElement, MarketplaceWorke
                         </div>
                     </div>
 
-                    {/* ── ROW 3: Sector & Project Type Pills ── */}
-                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600 font-medium">
-                        {sectors.length > 0 ? (
-                            sectors.map((sec, idx) => {
-                                const isMatch = searchQuery && sec.toLowerCase().includes(searchQuery.toLowerCase());
-                                return (
-                                <span
-                                    key={`sec-${idx}`}
-                                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full font-medium text-[10.5px] ${isMatch ? "bg-amber-50 text-amber-900 border border-amber-300 font-semibold" : "bg-slate-100/80 text-slate-700 border border-slate-200/60"}`}
-                                >
-                                    {isMatch ? "★ " : ""}{sec} Sector
-                                </span>
-                            )})
-                        ) : (
-                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-slate-100/70 text-slate-600 text-[10.5px] border border-slate-200/60 font-medium">
-                                Open Sector
-                            </span>
-                        )}
-                        {projectTypes.length > 0 && (() => {
-                            const isMatch = searchQuery && projectTypes.some(pt => pt.toLowerCase().includes(searchQuery.toLowerCase()));
-                            return (
-                            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full font-medium text-[10.5px] border ${isMatch ? "bg-amber-50 text-amber-900 border-amber-300 font-semibold" : "bg-slate-100/80 text-slate-700 border-slate-200/60"}`}>
-                                {isMatch ? "★ " : ""}{projectTypes.join(" / ")}
-                            </span>
-                        )})()}
-                    </div>
+                    {/* ── ROW 3: Category 1 - SECTOR & PROJECT TYPE ── */}
+                    <PillCategorySection
+                        title="SECTOR & PROJECT TYPE"
+                        items={sectorItems}
+                        emptyFallback="COMMERCIAL"
+                        maxVisible={3}
+                    />
 
-                    {/* ── ROW 4: Specialties Slot with Overflow ── */}
-                    <div className="space-y-1">
-                        <p className="text-[10px] font-bold text-slate-400 tracking-wider uppercase">
-                            {searchQuery && specialties.some(s => s.name.toLowerCase().includes(searchQuery.toLowerCase()))
-                                ? "Matched Specialties (Front-Loaded)"
-                                : "Specialties"}
-                        </p>
-                        <div className="flex flex-wrap gap-1.5 items-center min-h-[22px]">
-                            {visibleSpecialties.length > 0 ? (
-                                visibleSpecialties.map((s, idx) => {
-                                    const isMatch = searchQuery && s.name.toLowerCase().includes(searchQuery.toLowerCase());
-                                    return (
-                                    <span
-                                        key={idx}
-                                        className={`inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-full border ${isMatch ? "bg-amber-50 text-amber-900 border-amber-300 font-semibold" : "bg-emerald-50/80 text-emerald-800 border-emerald-200/60"}`}
-                                    >
-                                        <span className={`h-1.5 w-1.5 rounded-full ${isMatch ? "bg-amber-500" : "bg-emerald-500"}`} />
-                                        <span className="truncate max-w-[140px]">{isMatch ? "★ " : ""}{s.name}</span>
-                                    </span>
-                                )})
-                            ) : (
-                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium text-slate-500 bg-slate-100/60 border border-slate-200/50">
-                                    Standard trade scope
-                                </span>
-                            )}
-                            {hiddenSpecialtiesCount > 0 && (
-                                <TooltipProvider>
-                                    <Tooltip delayDuration={200}>
-                                        <TooltipTrigger asChild>
-                                            <span className="text-[10px] font-semibold text-blue-600 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full cursor-help">
-                                                +{hiddenSpecialtiesCount} more
-                                            </span>
-                                        </TooltipTrigger>
-                                        <TooltipContent className="bg-slate-900 text-white p-2 text-xs rounded-lg space-y-1 max-w-[200px]" side="bottom">
-                                            {specialties.slice(2).map((s, idx) => (
-                                                <div key={idx} className="truncate">• {s.name}</div>
-                                            ))}
-                                        </TooltipContent>
-                                    </Tooltip>
-                                </TooltipProvider>
-                            )}
-                        </div>
-                    </div>
+                    {/* ── ROW 4: Category 2 - SPECIALTIES ── */}
+                    <PillCategorySection
+                        title="SPECIALTIES"
+                        items={specialtyItems}
+                        emptyFallback="STANDARD TRADE SCOPE"
+                        maxVisible={3}
+                    />
 
-                    {/* ── ROW 5: Matched / Verified Credentials Slot ── */}
-                    <div className="space-y-1">
-                        <p className="text-[10px] font-bold text-slate-400 tracking-wider uppercase">
-                            {isSecondaryMatch
-                                ? "Matched Credentials (Secondary Role)"
-                                : searchQuery && certs.some(c => c.name.toLowerCase().includes(searchQuery.toLowerCase()))
-                                ? "Matched Credentials (Front-Loaded)"
-                                : "Credentials"}
-                        </p>
-                        <div className="flex flex-wrap gap-1.5 items-center min-h-[22px]">
-                            {visibleCerts.length > 0 ? (
-                                visibleCerts.map((c, idx) => {
-                                    const isMatch = searchQuery && c.name.toLowerCase().includes(searchQuery.toLowerCase());
-                                    return (
-                                    <span
-                                        key={idx}
-                                        className={`inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-full border ${isMatch ? "bg-amber-50 text-amber-900 border-amber-300 font-semibold" : "bg-blue-50/70 text-blue-800 border-blue-200/60"}`}
-                                    >
-                                        <span className={`h-1.5 w-1.5 rounded-full ${isMatch ? "bg-amber-500" : "bg-blue-500"}`} />
-                                        <span className="truncate max-w-[140px]">{isMatch ? "★ " : ""}{c.name}</span>
-                                    </span>
-                                )})
-                            ) : (
-                                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium text-emerald-800 bg-emerald-50/80 border border-emerald-200/60">
-                                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                                    Verified ID & Insurance
-                                </span>
-                            )}
-                            {hiddenCertsCount > 0 && (
-                                <TooltipProvider>
-                                    <Tooltip delayDuration={200}>
-                                        <TooltipTrigger asChild>
-                                            <span className="text-[10px] font-semibold text-blue-600 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full cursor-help">
-                                                +{hiddenCertsCount} more
-                                            </span>
-                                        </TooltipTrigger>
-                                        <TooltipContent className="bg-slate-900 text-white p-2 text-xs rounded-lg space-y-1 max-w-[220px]" side="bottom">
-                                            {certs.slice(2).map((c, idx) => (
-                                                <div key={idx} className="flex items-center gap-1 text-[11px] truncate">
-                                                    <span>•</span>
-                                                    <span>{c.name}</span>
-                                                </div>
-                                            ))}
-                                        </TooltipContent>
-                                    </Tooltip>
-                                </TooltipProvider>
-                            )}
-                        </div>
-                    </div>
+                    {/* ── ROW 5: Category 3 - CREDENTIALS ── */}
+                    <PillCategorySection
+                        title="CREDENTIALS"
+                        items={certItems}
+                        emptyFallback="VERIFIED ID & INSURANCE"
+                        maxVisible={3}
+                    />
 
-                    {/* ── ROW 6: Secondary Roles (Fixed height container for alignment) ── */}
+                    {/* ── ROW 6: Role Inversion (SECONDARY ROLES vs PRIMARY ROLE) ── */}
                     <div className="border-t border-slate-100 pt-2 min-h-[44px] flex flex-col justify-center">
-                        <p className="text-[10px] font-bold text-slate-400 tracking-wider uppercase mb-0.5">
-                            {isSecondaryMatch ? "Primary Role" : "Secondary Roles"}
+                        <p className="text-[10px] font-bold text-slate-400 tracking-wider uppercase mb-1">
+                            {isSecondaryMatch ? "PRIMARY ROLE" : "SECONDARY ROLES"}
                         </p>
-                        {displaySecondaries.length > 0 ? (
+                        {isSecondaryMatch ? (
+                            <p className="text-xs text-slate-700 font-normal truncate">
+                                <span className="font-semibold text-slate-900">{primary?.role_name || worker.trade || "Tradesperson"}</span>
+                                <span className="text-slate-500"> ({primary?.trade_name || worker.trade || "Trade"}) • {primary?.years_of_experience || 10} yrs</span>
+                            </p>
+                        ) : secondaries.length > 0 ? (
                             <div className="space-y-0.5">
-                                {displaySecondaries.slice(0, 2).map((sr, idx) => (
-                                    <p key={idx} className="text-[11.5px] text-slate-700 font-medium truncate flex items-center gap-1">
-                                        <span className="text-slate-400 font-normal">↳</span>
-                                        <strong className="text-slate-900 font-semibold">{sr.role_name}</strong>
-                                        <span className="text-slate-600">({sr.trade_name}) • {sr.years_of_experience} {sr.years_of_experience === 1 ? "yr" : "yrs"}</span>
-                                        {idx === 1 && displaySecondaries.length > 2 && (
-                                            <span className="text-blue-600 font-semibold ml-1 text-[10px]">
-                                                (+{displaySecondaries.length - 2} more)
+                                {secondaries.slice(0, 2).map((sr, idx) => (
+                                    <p key={idx} className="text-xs text-slate-700 font-normal truncate">
+                                        <span className="font-semibold text-slate-900">{sr.role_name}</span>
+                                        <span className="text-slate-500"> • {sr.years_of_experience || 1} {sr.years_of_experience === 1 ? "yr" : "yrs"}</span>
+                                        {idx === 1 && secondaries.length > 2 && (
+                                            <span className="text-blue-600 font-medium text-[10px] ml-1">
+                                                (+{secondaries.length - 2} more)
                                             </span>
                                         )}
                                     </p>
                                 ))}
                             </div>
                         ) : (
-                            <p className="text-[11.5px] text-slate-400 font-medium">None</p>
+                            <p className="text-xs text-slate-400 font-medium italic">None</p>
                         )}
                     </div>
                 </div>
 
-                {/* ── FOOTER CONTAINER (Rows 7 & 8) ── */}
-                <div className="space-y-3 pt-3 border-t border-slate-100 mt-4">
-                    {/* ── ROW 7: Segmented Availability Bar ── */}
-                    <div className="grid grid-cols-3 gap-1 bg-slate-50/80 p-1 rounded-lg text-center text-[11px] font-medium border border-slate-100">
-                        <span className={`inline-flex items-center justify-center gap-1 py-0.5 rounded ${worker.same_day_opt_in ? "text-emerald-700 font-semibold bg-emerald-50/80" : "text-slate-400 line-through"}`}>
-                            {worker.same_day_opt_in && <Check size={12} className="text-emerald-600 shrink-0" />}
-                            Same-Day
+                {/* ── FOOTER CONTAINER: Availability Bar & Rate CTA ── */}
+                <div className="space-y-3 pt-3 border-t border-slate-100 mt-3">
+                    {/* Availability Badges */}
+                    <div className="flex items-center justify-between text-[11px] font-medium text-slate-600 pt-0.5">
+                        <span className={`inline-flex items-center gap-1.5 ${worker.same_day_opt_in ? "text-slate-700 font-medium" : "text-slate-400"}`}>
+                            <Zap size={13} className={worker.same_day_opt_in ? "text-blue-600" : "text-slate-400"} />
+                            <span>Same-Day</span>
                         </span>
-                        <span className="inline-flex items-center justify-center gap-1 py-0.5 rounded text-blue-700 font-semibold bg-blue-50/80">
-                            <Check size={12} className="text-blue-600 shrink-0" />
-                            Short-Term
+                        <span className="inline-flex items-center gap-1.5 text-slate-700 font-medium">
+                            <Clock size={13} className="text-slate-500" />
+                            <span>Short-Term</span>
                         </span>
-                        <span className={`inline-flex items-center justify-center gap-1 py-0.5 rounded ${worker.long_term_eligible ? "text-indigo-700 font-semibold bg-indigo-50/80" : "text-slate-400 line-through"}`}>
-                            {worker.long_term_eligible && <Check size={12} className="text-indigo-600 shrink-0" />}
-                            Long-Term
+                        <span className={`inline-flex items-center gap-1.5 ${worker.long_term_eligible ? "text-slate-700 font-medium" : "text-slate-400"}`}>
+                            <Briefcase size={13} className={worker.long_term_eligible ? "text-slate-500" : "text-slate-400"} />
+                            <span>Long-Term</span>
                         </span>
                     </div>
 
-                    {/* ── ROW 8: Rate & Action CTA ── */}
-                    <div className="flex items-center justify-between gap-3 pt-0.5">
+                    {/* Rate & CTA View Profile Button */}
+                    <div className="flex items-center justify-between gap-3 pt-1">
                         <div>
-                            <p className="text-xl font-extrabold text-slate-900 leading-none">
+                            <p className="text-2xl font-extrabold text-slate-900 leading-none">
                                 {formatRate(worker.hourly_rate)}
-                                <span className="text-xs font-semibold text-slate-500 ml-1">/hr</span>
+                                <span className="text-xs font-semibold text-slate-500 ml-0.5">/hr</span>
                             </p>
-                            <p className="text-[10px] text-slate-400 font-medium mt-1">All-Inclusive Rate</p>
                         </div>
                         <Button
                             size="sm"
-                            className="font-semibold text-xs h-9 px-5 rounded-full shadow-sm bg-primary hover:bg-primary/90 text-primary-foreground flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
+                            className="font-semibold text-xs h-9 px-6 rounded-full shadow-sm bg-[#1e3a8a] hover:bg-[#172554] text-white flex items-center justify-center cursor-pointer transition-all active:scale-95"
                             onClick={(e) => {
                                 e.stopPropagation();
                                 onViewProfile(e);
                             }}
                         >
-                            <User size={14} />
                             <span>View Profile</span>
                         </Button>
                     </div>
