@@ -532,33 +532,78 @@ export function BreakLunchPolicyForm({ companyId, initialData }: BreakLunchPolic
                                     <div className="absolute inset-0 bg-gray-200/50" />
 
                                     {/* Markers for configured rules */}
-                                    {rules.map((rule, idx) => {
-                                        let offsetPercent = 25;
-                                        if (rule.trigger_type === "AFTER_HOURS" && rule.trigger_value_hours) {
-                                            offsetPercent = Math.min(90, Math.max(5, (rule.trigger_value_hours / simulatedShiftHours) * 100));
-                                        } else if (rule.trigger_type === "BEFORE_HOUR" && rule.trigger_value_hours) {
-                                            offsetPercent = Math.min(90, Math.max(5, ((rule.trigger_value_hours - 0.5) / simulatedShiftHours) * 100));
-                                        } else if (rule.trigger_type === "MIDPOINT") {
-                                            offsetPercent = 50;
-                                        } else {
-                                            offsetPercent = 20 + idx * 25;
-                                        }
+                                    {(() => {
+                                        // Applicable rules for this shift duration:
+                                        // - Rest breaks: 2 rest breaks for a typical work shift
+                                        // - Meal break: If meal is waivable and shift is <= waiver_max_shift_hours (e.g. 5h or 6h), meal is waived
+                                        const applicableRules = rules.filter(rule => {
+                                            if (rule.break_type === "MEAL") {
+                                                // If waivable and shift is <= waiver limit (default 6h), meal is waived
+                                                if (rule.is_waivable) {
+                                                    const maxWaiver = rule.waiver_max_shift_hours ?? 6;
+                                                    if (simulatedShiftHours <= maxWaiver) {
+                                                        return false;
+                                                    }
+                                                }
+                                                const requiredShift = rule.trigger_value_hours || 5;
+                                                return simulatedShiftHours >= requiredShift;
+                                            }
+                                            return true;
+                                        });
 
-                                        return (
-                                            <div
-                                                key={rule.id || idx}
-                                                style={{ left: `${offsetPercent}%` }}
-                                                className={`absolute -translate-x-1/2 px-2 py-0.5 rounded text-[10px] font-bold shadow-xs flex items-center gap-1 z-10 ${
-                                                    rule.break_type === "MEAL"
-                                                        ? "bg-indigo-600 text-white"
-                                                        : "bg-emerald-600 text-white"
-                                                }`}
-                                            >
-                                                {rule.break_type === "MEAL" ? <Utensils size={10} /> : <Coffee size={10} />}
-                                                <span>{rule.duration_minutes}m</span>
-                                            </div>
-                                        );
-                                    })}
+                                        const mealIdx = applicableRules.findIndex(r => r.break_type === "MEAL");
+                                        const hasMeal = mealIdx !== -1;
+
+                                        return applicableRules.map((rule, idx) => {
+                                            let offsetPercent = 50;
+
+                                            if (applicableRules.length === 2) {
+                                                // When Two Bubbles Exist:
+                                                // 1st bubble between "0h" and "Midpoint" (25%)
+                                                // 2nd bubble between "Midpoint" and "End" (75%)
+                                                offsetPercent = idx === 0 ? 25 : 75;
+                                            } else if (applicableRules.length === 3 && hasMeal) {
+                                                // When Three bubbles exist:
+                                                // Meal in the middle (50%)
+                                                // Each rest break shown equally in the middle on either side (25% and 75%)
+                                                if (idx === mealIdx) {
+                                                    offsetPercent = 50;
+                                                } else {
+                                                    const nonMealIndices = applicableRules
+                                                        .map((r, i) => (i !== mealIdx ? i : -1))
+                                                        .filter(i => i !== -1);
+                                                    const rank = nonMealIndices.indexOf(idx);
+                                                    offsetPercent = rank === 0 ? 25 : 75;
+                                                }
+                                            } else {
+                                                // Original trigger positioning logic
+                                                if (rule.trigger_type === "AFTER_HOURS" && rule.trigger_value_hours) {
+                                                    offsetPercent = Math.min(90, Math.max(5, (rule.trigger_value_hours / simulatedShiftHours) * 100));
+                                                } else if (rule.trigger_type === "BEFORE_HOUR" && rule.trigger_value_hours) {
+                                                    offsetPercent = Math.min(90, Math.max(5, ((rule.trigger_value_hours - 0.5) / simulatedShiftHours) * 100));
+                                                } else if (rule.trigger_type === "MIDPOINT") {
+                                                    offsetPercent = 50;
+                                                } else {
+                                                    offsetPercent = Math.round(((idx + 1) / (applicableRules.length + 1)) * 100);
+                                                }
+                                            }
+
+                                            return (
+                                                <div
+                                                    key={rule.id || idx}
+                                                    style={{ left: `${offsetPercent}%` }}
+                                                    className={`absolute -translate-x-1/2 px-2 py-0.5 rounded text-[10px] font-bold shadow-xs flex items-center gap-1 z-10 ${
+                                                        rule.break_type === "MEAL"
+                                                            ? "bg-indigo-600 text-white"
+                                                            : "bg-emerald-600 text-white"
+                                                    }`}
+                                                >
+                                                    {rule.break_type === "MEAL" ? <Utensils size={10} /> : <Coffee size={10} />}
+                                                    <span>{rule.duration_minutes}m</span>
+                                                </div>
+                                            );
+                                        });
+                                    })()}
                                 </div>
 
                                 <div className="flex items-center justify-center gap-4 text-[11px] text-gray-600 pt-1">

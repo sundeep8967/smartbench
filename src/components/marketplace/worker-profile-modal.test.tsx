@@ -85,9 +85,10 @@ describe('WorkerProfileModal Component', () => {
         expect(screen.getByText('$78.00')).toBeDefined();
         expect(screen.getAllByText(/All-Inclusive/).length).toBeGreaterThan(0);
 
-        // Booking Controls
-        expect(screen.getByText('1. Select Booking Role')).toBeDefined();
-        expect(screen.getByText('Add to Booking Cart')).toBeDefined();
+        // Booking Controls (Steps 1 & 2 initially visible)
+        expect(screen.getAllByText('1. Scope of Work').length).toBeGreaterThan(0);
+        expect(screen.getAllByText('2. Booking Type').length).toBeGreaterThan(0);
+        expect(screen.getAllByText('Add to Booking Cart').length).toBeGreaterThan(0);
     });
 
     it('switches between vetting tabs', () => {
@@ -104,5 +105,43 @@ describe('WorkerProfileModal Component', () => {
 
         expect(screen.getByText('Master Plumbing License')).toBeDefined();
         expect(screen.getByText('Verified')).toBeDefined();
+    });
+
+    it('displays specialty years of experience and toggles secondary roles accordion', () => {
+        const workerWithSecondary: WorkerData = {
+            ...mockWorker,
+            secondary_roles: [
+                {
+                    id: 'r-2',
+                    trade_name: 'Carpentry',
+                    role_name: 'Framing Carpenter',
+                    years_of_experience: 1,
+                    average_rating: 4.8,
+                    sectors: ['Residential'],
+                    project_types: ['New Construction'],
+                    specialties: [{ id: 's-2', name: 'Rough Carpentry' }],
+                }
+            ]
+        };
+
+        render(
+            <WorkerProfileModal
+                worker={workerWithSecondary}
+                isOpen={true}
+                onClose={vi.fn()}
+            />
+        );
+
+        // Primary role specialty shows years of experience in format "Specialty (X)"
+        expect(screen.getByText('Pipe Fitting (8)')).toBeDefined();
+
+        // Secondary role header
+        expect(screen.getByText('Framing Carpenter')).toBeDefined();
+
+        // Click secondary role to expand accordion
+        fireEvent.click(screen.getByText('Framing Carpenter'));
+
+        // Expanded accordion should display secondary role specialty with years of experience
+        expect(screen.getByText('Rough Carpentry (1)')).toBeDefined();
     });
 });

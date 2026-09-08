@@ -10,6 +10,7 @@ interface QuickCalendarPopoverProps {
     conflictDates?: string[];
     startDate?: string | null;
     endDate?: string | null;
+    variant?: "button" | "icon";
 }
 
 export function QuickCalendarPopover({
@@ -18,6 +19,7 @@ export function QuickCalendarPopover({
     conflictDates = [],
     startDate,
     endDate,
+    variant = "button",
 }: QuickCalendarPopoverProps) {
     const [open, setOpen] = useState(false);
     const [viewDate, setViewDate] = useState(() => new Date());
@@ -58,17 +60,32 @@ export function QuickCalendarPopover({
     return (
         <Popover open={open} onOpenChange={setOpen}>
             <PopoverTrigger asChild>
-                <button
-                    type="button"
-                    onClick={(e) => {
-                        e.stopPropagation();
-                        setOpen(true);
-                    }}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:text-primary-hover bg-primary/5 hover:bg-primary/10 border border-primary/20 px-2 py-0.5 rounded-md transition-colors cursor-pointer"
-                >
-                    <Calendar size={12} className="text-primary" />
-                    <span>View Calendar</span>
-                </button>
+                {variant === "icon" ? (
+                    <button
+                        type="button"
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            setOpen(true);
+                        }}
+                        className="inline-flex items-center justify-center h-6 w-6 rounded border border-blue-200 bg-blue-50/50 hover:bg-blue-100/70 text-blue-600 transition-colors cursor-pointer"
+                        aria-label="View worker availability calendar"
+                        title="View availability calendar"
+                    >
+                        <Calendar size={13} className="text-blue-600" />
+                    </button>
+                ) : (
+                    <button
+                        type="button"
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            setOpen(true);
+                        }}
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:text-primary-hover bg-primary/5 hover:bg-primary/10 border border-primary/20 px-2 py-0.5 rounded-md transition-colors cursor-pointer"
+                    >
+                        <Calendar size={12} className="text-primary" />
+                        <span>View Calendar</span>
+                    </button>
+                )}
             </PopoverTrigger>
             <PopoverContent
                 className="w-72 p-3 bg-white shadow-xl border border-gray-200 rounded-xl z-50"
