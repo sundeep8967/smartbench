@@ -251,7 +251,27 @@ export async function GET(request: NextRequest) {
                 : "";
             const roles = rolesByWorker.get(w.user_id) || [];
             const roleNames = roles.map((r: any) => (r.roles?.name || "").toLowerCase()).join(" ");
-            return name.includes(query) || workerTrade.includes(query) || skills.includes(query) || roleNames.includes(query);
+            const tradeNames = roles.map((r: any) => (r.trades?.name || "").toLowerCase()).join(" ");
+
+            // Collect sectors across roles (with default fallback to commercial & residential if not explicitly set)
+            const roleSectors = roles.flatMap((r: any) => (r.sectors && r.sectors.length > 0 ? r.sectors : ["commercial", "residential"]));
+            const sectors = roleSectors.map((s: string) => (s || "").toLowerCase()).join(" ");
+
+            const projectTypes = roles.flatMap((r: any) => r.project_types || []).map((pt: string) => (pt || "").toLowerCase()).join(" ");
+            const specialties = roles.flatMap((r: any) => (r.specialties || []).map((sp: any) => sp.name || "")).map((s: string) => (s || "").toLowerCase()).join(" ");
+            const certs = (certsByWorker.get(w.user_id) || []).map((c: any) => (c.name || "").toLowerCase()).join(" ");
+
+            return (
+                name.includes(query) ||
+                workerTrade.includes(query) ||
+                tradeNames.includes(query) ||
+                skills.includes(query) ||
+                roleNames.includes(query) ||
+                sectors.includes(query) ||
+                projectTypes.includes(query) ||
+                specialties.includes(query) ||
+                certs.includes(query)
+            );
         });
     }
 
