@@ -1439,6 +1439,7 @@ export default function MarketplacePage() {
                                                 <th className="p-5 text-center">Rate</th>
                                                 <th className="p-5 text-center">Total Shifts</th>
                                                 <th className="p-5 text-center">On Time %</th>
+                                                <th className="p-5 text-center w-12">Action</th>
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-table-border bg-white">
@@ -1496,6 +1497,40 @@ export default function MarketplacePage() {
                                                                 {isInCart(worker.user_id) ? <CheckCircle2 size={16} /> : <ShoppingCart size={16} />}
                                                             </Button>
                                                         </div>
+                                                    </td>
+                                                    <td className="p-5 text-center" onClick={(e) => e.stopPropagation()}>
+                                                        <DropdownMenu>
+                                                            <DropdownMenuTrigger asChild>
+                                                                <button
+                                                                    type="button"
+                                                                    className="p-1 text-slate-600 hover:text-slate-900 transition-colors focus:outline-none cursor-pointer"
+                                                                    aria-label="Worker options"
+                                                                >
+                                                                    <MoreVertical size={20} />
+                                                                </button>
+                                                            </DropdownMenuTrigger>
+                                                            <DropdownMenuContent align="end">
+                                                                <DropdownMenuItem
+                                                                    onSelect={(e) => {
+                                                                        e.preventDefault();
+                                                                        toggleFavorite(worker.user_id, e as any);
+                                                                    }}
+                                                                    className="cursor-pointer"
+                                                                >
+                                                                    <Heart className={`mr-2 h-4 w-4 ${favorites.has(worker.user_id) ? "fill-red-500 text-red-500" : ""}`} />
+                                                                    {favorites.has(worker.user_id) ? "Unsave Worker" : "Save Worker"}
+                                                                </DropdownMenuItem>
+                                                                <DropdownMenuItem
+                                                                    onSelect={(e) => {
+                                                                        e.preventDefault();
+                                                                        setDmTarget(worker as any);
+                                                                    }}
+                                                                    className="cursor-pointer"
+                                                                >
+                                                                    <MessageSquare className="mr-2 h-4 w-4" /> Message Lender
+                                                                </DropdownMenuItem>
+                                                            </DropdownMenuContent>
+                                                        </DropdownMenu>
                                                     </td>
                                                 </tr>
                                             ))}
@@ -1591,26 +1626,25 @@ export default function MarketplacePage() {
                         }
 
                         return (
-                            <Card key={s.id}>
-                                <div className="flex flex-row items-center justify-between gap-4 w-full">
-                                    <div>
-                                    <p className="font-semibold text-gray-900">{s.name}</p>
-                                    <p className="text-xs text-text-secondary mt-0.5">
-                                        Alert: {s.alert_preference === "Daily_Digest" ? "Daily Digest" : "Instant"} ·
-                                        Created {new Date(s.created_at).toLocaleDateString()}
-                                    </p>
-                                    <div className="flex flex-wrap gap-1.5 mt-2.5">
-                                        {tags.length > 0 ? tags.map((tag, i) => (
-                                            <span key={i} className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-blue-50 text-blue-700 border border-blue-100">
-                                                {tag}
-                                            </span>
-                                        )) : (
-                                            <span className="text-[11px] text-text-tertiary italic">No specific filters</span>
-                                        )}
+                            <Card key={s.id} noPadding={true} className="p-5 border-card-border shadow-sm">
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 w-full">
+                                    <div className="space-y-1">
+                                        <p className="font-bold text-gray-900 text-base">{s.name}</p>
+                                        <p className="text-xs text-text-secondary">
+                                            Alert: {s.alert_preference === "Daily_Digest" ? "Daily Digest" : "Instant"} · Created {new Date(s.created_at).toLocaleDateString()}
+                                        </p>
+                                        <div className="flex flex-wrap gap-1.5 pt-1">
+                                            {tags.length > 0 ? tags.map((tag, i) => (
+                                                <span key={i} className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-blue-50 text-blue-700 border border-blue-100">
+                                                    {tag}
+                                                </span>
+                                            )) : (
+                                                <span className="text-[11px] text-text-tertiary italic">No specific filters</span>
+                                            )}
+                                        </div>
                                     </div>
-                                </div>
-                                <div className="flex gap-2 items-center shrink-0">
-                                    <Button variant="outline" size="sm" onClick={() => {
+                                    <div className="flex gap-2.5 items-center shrink-0 self-end sm:self-center">
+                                        <Button variant="outline" size="sm" className="h-9 px-4 font-semibold text-xs border-card-border" onClick={() => {
                                             const c = s.search_criteria;
                                             
                                             // Reset or set Trade
@@ -1653,13 +1687,13 @@ export default function MarketplacePage() {
                                             // Switch to search tab
                                             setActiveTab("search");
                                         }}>
-                                        Search
-                                    </Button>
-                                    <Button variant="outline" size="sm" className="text-red-500 hover:text-red-600 hover:bg-red-50 p-2 h-9 w-9 flex items-center justify-center shrink-0" onClick={() => handleDeleteSavedSearch(s.id)}>
-                                        <Trash2 size={16} />
-                                    </Button>
+                                            Search
+                                        </Button>
+                                        <Button variant="outline" size="sm" className="text-red-500 hover:text-red-600 hover:bg-red-50 border-card-border h-9 w-9 p-0 flex items-center justify-center shrink-0 cursor-pointer" onClick={() => handleDeleteSavedSearch(s.id)}>
+                                            <Trash2 size={16} />
+                                        </Button>
+                                    </div>
                                 </div>
-                            </div>
                             </Card>
                         );
                     })}

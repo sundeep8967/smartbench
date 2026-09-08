@@ -394,10 +394,10 @@ export const MarketplaceWorkerCard = forwardRef<HTMLDivElement, MarketplaceWorke
                         <DropdownMenuTrigger asChild>
                             <button
                                 type="button"
-                                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors focus:outline-none cursor-pointer"
+                                className="p-1 text-slate-600 hover:text-slate-900 transition-colors focus:outline-none cursor-pointer"
                                 aria-label="Worker options"
                             >
-                                <MoreVertical size={16} />
+                                <MoreVertical size={20} />
                             </button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
