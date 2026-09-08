@@ -1433,12 +1433,12 @@ export default function MarketplacePage() {
                                     <table className="w-full text-left text-sm">
                                         <thead className="bg-table-header border-b border-card-border text-xs text-text-secondary font-semibold">
                                             <tr>
-                                                <th className="px-dynamic py-3">Professional</th>
-                                                <th className="px-dynamic py-3">Primary Role</th>
-                                                <th className="px-dynamic py-3">Secondary Roles</th>
-                                                <th className="px-dynamic py-3 text-center">Rate</th>
-                                                <th className="px-dynamic py-3 text-center">Total Shifts</th>
-                                                <th className="px-dynamic py-3 text-center">On Time %</th>
+                                                <th className="p-5">Professional</th>
+                                                <th className="p-5">Primary Role</th>
+                                                <th className="p-5">Secondary Roles</th>
+                                                <th className="p-5 text-center">Rate</th>
+                                                <th className="p-5 text-center">Total Shifts</th>
+                                                <th className="p-5 text-center">On Time %</th>
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-table-border bg-white">
@@ -1446,7 +1446,7 @@ export default function MarketplacePage() {
                                                 <tr key={worker.user_id}
                                                     className="hover:bg-blue-50/30 cursor-pointer transition-colors"
                                                     onClick={() => router.push(`/app/marketplace/worker/${worker.user_id}`)}>
-                                                    <td className="px-dynamic py-3">
+                                                    <td className="p-5">
                                                         <div className="flex items-center gap-3">
                                                             <Avatar photoUrl={worker.photo_url} name={formatPrivacyName(worker.display_name)} size="sm" />
                                                             <div>
@@ -1457,7 +1457,7 @@ export default function MarketplacePage() {
                                                             </div>
                                                         </div>
                                                     </td>
-                                                    <td className="px-dynamic py-3">
+                                                    <td className="p-5">
                                                         {worker.primary_role ? (
                                                             <div>
                                                                 <p className="font-semibold text-gray-900">{worker.primary_role.role_name}</p>
@@ -1469,13 +1469,13 @@ export default function MarketplacePage() {
                                                             </div>
                                                         ) : <span className="text-text-tertiary">—</span>}
                                                     </td>
-                                                    <td className="px-dynamic py-3">
+                                                    <td className="p-5">
                                                         <SecondaryRolesList roles={worker.secondary_roles} />
                                                     </td>
-                                                    <td className="px-dynamic py-3 text-center">
+                                                    <td className="p-5 text-center">
                                                         <p className="font-bold text-gray-900">{formatRate(worker.hourly_rate)}</p>
                                                     </td>
-                                                    <td className="px-dynamic py-3 text-center">
+                                                    <td className="p-5 text-center">
                                                         <div className="flex flex-col items-center gap-0.5">
                                                             <span className="font-semibold text-gray-800 text-sm">{worker.shifts_worked}</span>
                                                             {worker.reliability_score < 100 && (
@@ -1487,7 +1487,7 @@ export default function MarketplacePage() {
                                                             )}
                                                         </div>
                                                     </td>
-                                                    <td className="px-dynamic py-3 text-center">
+                                                    <td className="p-5 text-center">
                                                         <div className="flex items-center justify-center gap-2">
                                                             <OnTimeBadge pct={worker.on_time_pct} />
                                                             <Button variant="outline" size="icon" className={`border-primary/20 h-8 w-8 flex-shrink-0 ${isInCart(worker.user_id) ? "text-green-600 bg-green-50" : "text-primary hover:/5"}`} onClick={e => { e.stopPropagation(); handleAddToCartClick(worker); }}
@@ -1504,7 +1504,7 @@ export default function MarketplacePage() {
                                 </div>
                                 {/* Pagination footer */}
                                 {tableTotalPages > 1 && (
-                                    <div className="border-t border-table-border p-dynamic">
+                                    <div className="border-t border-table-border p-5">
                                         <TablePagination
                                             currentPage={safeTablePage}
                                             totalPages={tableTotalPages}
