@@ -64,10 +64,10 @@ export default function SettingsPage() {
         const normalized = param.toLowerCase().replace(/[-_]/g, " ");
         if (normalized === "insurance" || normalized === "insurance vault") return "Insurance";
         if (normalized === "policies") return "Policies";
-        if (normalized === "breaks & lunch" || normalized === "breaks") return "Breaks & Lunch";
-        if (normalized === "banking & payouts" || normalized === "banking" || normalized === "payouts") return "Banking & Payouts";
+        if (normalized === "breaks & lunch" || normalized === "breaks") return "Breaks";
+        if (normalized === "banking & payouts" || normalized === "banking" || normalized === "payouts") return "Banking";
         if (normalized === "marketplace" || normalized === "marketplace settings") return "Marketplace";
-        if (normalized === "team members" || normalized === "team") return "Team Members";
+        if (normalized === "team members" || normalized === "team" || normalized === "users") return "Users";
         if (normalized === "roles" || normalized === "roles & permissions" || normalized === "roles matrix") return "Roles";
         return "Company Profile";
     };
@@ -97,17 +97,17 @@ export default function SettingsPage() {
         { name: "Company Profile", icon: Building2 },
         { name: "Insurance", icon: Shield },
         { name: "Policies", icon: FileText },
-        { name: "Breaks & Lunch", icon: Coffee },
-        { name: "Banking & Payouts", icon: Wallet, adminOnly: true },
+        { name: "Breaks", icon: Coffee },
+        { name: "Banking", icon: Wallet, adminOnly: true },
         { name: "Marketplace", icon: Store },
-        { name: "Team Members", icon: Users },
+        { name: "Users", icon: Users },
         { name: "Roles", icon: ShieldCheck },
     ];
 
     const tabs = allTabs.filter(t => !t.adminOnly || isCompanyAdmin);
 
     useEffect(() => {
-        if (!loadingPage && !isCompanyAdmin && activeTab === "Banking & Payouts") {
+        if (!loadingPage && !isCompanyAdmin && activeTab === "Banking") {
             setActiveTab("Company Profile");
         }
     }, [isCompanyAdmin, activeTab, loadingPage]);
@@ -116,10 +116,10 @@ export default function SettingsPage() {
         "Company Profile": "company-profile",
         "Insurance": "insurance",
         "Policies": "policies",
-        "Breaks & Lunch": "breaks",
-        "Banking & Payouts": "banking",
+        "Breaks": "breaks",
+        "Banking": "banking",
         "Marketplace": "marketplace",
-        "Team Members": "team-members",
+        "Users": "users",
         "Roles": "roles",
     };
 
@@ -344,16 +344,16 @@ export default function SettingsPage() {
                 />
             )}
 
-            {/* ─── Breaks & Lunch Tab ─── */}
-            {activeTab === "Breaks & Lunch" && (
+            {/* ─── Breaks Tab ─── */}
+            {activeTab === "Breaks" && (
                 <BreakLunchPolicyForm
                     companyId={company?.id}
                     initialData={company}
                 />
             )}
 
-            {/* ─── Banking & Payouts Tab ─── */}
-            {activeTab === "Banking & Payouts" && (
+            {/* ─── Banking Tab ─── */}
+            {activeTab === "Banking" && (
                 <BankingPayoutsTab
                     stripeAccountId={stripeAccountId}
                     isStripeFullyOnboarded={isStripeFullyOnboarded}
@@ -364,8 +364,8 @@ export default function SettingsPage() {
                 />
             )}
 
-            {/* ─── Team Members Tab ─── */}
-            {activeTab === "Team Members" && (
+            {/* ─── Users Tab ─── */}
+            {activeTab === "Users" && (
                 <TeamMembersTab
                     teamMembers={teamMembers}
                     currentUserId={currentUserId}
