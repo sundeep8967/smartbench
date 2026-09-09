@@ -295,12 +295,6 @@ export function CompanyProfileTab({
                             <div>
                                 <div className="flex items-center justify-between mb-1">
                                     <label className="block text-sm font-medium text-text-secondary">Company Name</label>
-                                    {(isStripeFullyOnboarded || company?.kyb_status === "verified") && (
-                                        <span className="inline-flex items-center text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                                            <Lock className="w-3 h-3 mr-1 text-emerald-600" />
-                                            Verified Legal Entity
-                                        </span>
-                                    )}
                                 </div>
                                 <input 
                                     name="name" 

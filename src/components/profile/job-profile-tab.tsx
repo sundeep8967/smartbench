@@ -6,6 +6,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useToast } from "@/components/ui/use-toast";
 import { getWorkerRolesAction, saveWorkerRolesAction } from "@/app/app/settings/actions";
 import { Briefcase, Plus, X, Loader2, Trash2, Info, Save } from "lucide-react";
@@ -27,6 +33,8 @@ function InfoTooltip({ text, side = "top" }: { text: string; side?: "top" | "bot
         </TooltipProvider>
     );
 }
+
+const EXPERIENCE_OPTIONS = ["0 - 1", "1 +", "2 +", "3 +", "5 +", "8 +", "10 +", "15 +", "20 +", "30 +"];
 
 interface TradeItem {
     id: string;
@@ -52,8 +60,11 @@ interface WorkerRoleState {
     role_id: string;
     years_of_experience: number;
     specialty_ids: string[];
+    specialty_years?: Record<string, string>;
     sectors: string[];
+    sector_years?: Record<string, string>;
     project_types: string[];
+    project_type_years?: Record<string, string>;
 }
 
 interface JobProfileTabProps {
@@ -221,16 +232,54 @@ function RoleEditorCard({
                             {role.specialty_ids.map((id) => {
                                 const s = availableSpecialties.find((x) => x.id === id);
                                 if (!s) return null;
+                                const currentYrs = role.specialty_years?.[s.id] || "yrs";
                                 return (
                                     <span
                                         key={s.id}
-                                        className="inline-flex items-center gap-1 pl-2.5 pr-1.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 shadow-sm"
+                                        className="inline-flex items-center gap-1 pl-3 pr-1.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 shadow-xs"
                                     >
-                                        {s.name}
+                                        <span className="whitespace-nowrap">{s.name} -</span>
+                                        <DropdownMenu>
+                                            <DropdownMenuTrigger asChild>
+                                                <button
+                                                    type="button"
+                                                    className="underline decoration-dotted underline-offset-2 hover:text-emerald-950 font-bold focus:outline-none cursor-pointer"
+                                                >
+                                                    {currentYrs}
+                                                </button>
+                                            </DropdownMenuTrigger>
+                                            <DropdownMenuContent align="start" className="min-w-[5.5rem] p-1 bg-white border border-gray-200 shadow-lg rounded-md">
+                                                {EXPERIENCE_OPTIONS.map((opt) => (
+                                                    <DropdownMenuItem
+                                                        key={opt}
+                                                        onClick={() => {
+                                                            const nextYears = { ...(role.specialty_years || {}) };
+                                                            if (opt === "yrs") {
+                                                                delete nextYears[s.id];
+                                                            } else {
+                                                                nextYears[s.id] = opt;
+                                                            }
+                                                            onChange({ ...role, specialty_years: nextYears });
+                                                        }}
+                                                        className={`text-xs py-1 px-2 cursor-pointer rounded ${currentYrs === opt ? "font-bold bg-emerald-50 text-emerald-800" : "hover:bg-gray-100"}`}
+                                                    >
+                                                        {opt}
+                                                    </DropdownMenuItem>
+                                                ))}
+                                            </DropdownMenuContent>
+                                        </DropdownMenu>
                                         <button
                                             type="button"
-                                            onClick={() => onChange({ ...role, specialty_ids: role.specialty_ids.filter((x) => x !== s.id) })}
-                                            className="text-emerald-500 hover:text-red-600 transition-colors ml-0.5 cursor-pointer"
+                                            onClick={() => {
+                                                const nextYears = { ...(role.specialty_years || {}) };
+                                                delete nextYears[s.id];
+                                                onChange({
+                                                    ...role,
+                                                    specialty_ids: role.specialty_ids.filter((x) => x !== s.id),
+                                                    specialty_years: nextYears,
+                                                });
+                                            }}
+                                            className="text-emerald-500 hover:text-red-600 transition-colors ml-1 cursor-pointer"
                                             aria-label={`Remove ${s.name}`}
                                         >
                                             <X size={12} strokeWidth={2.5} />
@@ -259,19 +308,72 @@ function RoleEditorCard({
                             <div className="flex flex-wrap gap-1.5">
                                 {SECTORS.map(({ value, label }) => {
                                     const active = (role.sectors || []).includes(value);
+                                    const currentYrs = role.sector_years?.[value] || "yrs";
                                     return (
-                                        <button
+                                        <span
                                             key={value}
-                                            type="button"
-                                            onClick={() => onChange({ ...role, sectors: toggleValue(role.sectors || [], value) })}
-                                            className={`text-xs font-semibold px-3 py-1.5 rounded-full border transition-colors cursor-pointer ${
+                                            className={`inline-flex items-center text-xs font-semibold rounded-full border transition-all ${
                                                 active
-                                                    ? 'bg-primary text-white border-primary shadow-sm'
-                                                    : 'bg-white text-gray-600 border-gray-300 hover:border-primary hover:text-primary'
+                                                    ? 'bg-primary text-white border-primary shadow-xs pl-3 pr-2 py-1 gap-1.5'
+                                                    : 'bg-white text-gray-600 border-gray-300 hover:border-primary hover:text-primary px-3 py-1.5 cursor-pointer'
                                             }`}
+                                            onClick={!active ? () => onChange({ ...role, sectors: [...(role.sectors || []), value] }) : undefined}
                                         >
-                                            {label}
-                                        </button>
+                                            {active ? (
+                                                <>
+                                                    <span className="whitespace-nowrap">{label} -</span>
+                                                    <DropdownMenu>
+                                                        <DropdownMenuTrigger asChild>
+                                                            <button
+                                                                type="button"
+                                                                className="underline decoration-dotted underline-offset-2 hover:text-blue-100 font-bold focus:outline-none cursor-pointer"
+                                                            >
+                                                                {currentYrs}
+                                                            </button>
+                                                        </DropdownMenuTrigger>
+                                                        <DropdownMenuContent align="start" className="min-w-[5.5rem] p-1 bg-white border border-gray-200 shadow-lg rounded-md">
+                                                            {EXPERIENCE_OPTIONS.map((opt) => (
+                                                                <DropdownMenuItem
+                                                                    key={opt}
+                                                                    onClick={(e) => {
+                                                                        e.stopPropagation();
+                                                                        const nextYears = { ...(role.sector_years || {}) };
+                                                                        if (opt === "yrs") {
+                                                                            delete nextYears[value];
+                                                                        } else {
+                                                                            nextYears[value] = opt;
+                                                                        }
+                                                                        onChange({ ...role, sector_years: nextYears });
+                                                                    }}
+                                                                    className={`text-xs py-1 px-2 cursor-pointer rounded ${currentYrs === opt ? "font-bold bg-blue-50 text-blue-800" : "hover:bg-gray-100 text-gray-900"}`}
+                                                                >
+                                                                    {opt}
+                                                                </DropdownMenuItem>
+                                                            ))}
+                                                        </DropdownMenuContent>
+                                                    </DropdownMenu>
+                                                    <button
+                                                        type="button"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            const nextYears = { ...(role.sector_years || {}) };
+                                                            delete nextYears[value];
+                                                            onChange({
+                                                                ...role,
+                                                                sectors: (role.sectors || []).filter((v) => v !== value),
+                                                                sector_years: nextYears,
+                                                            });
+                                                        }}
+                                                        className="text-white/80 hover:text-white transition-colors cursor-pointer ml-0.5"
+                                                        aria-label={`Deselect ${label}`}
+                                                    >
+                                                        <X size={12} strokeWidth={2.5} />
+                                                    </button>
+                                                </>
+                                            ) : (
+                                                <span>{label}</span>
+                                            )}
+                                        </span>
                                     );
                                 })}
                             </div>
@@ -286,19 +388,72 @@ function RoleEditorCard({
                             <div className="flex flex-wrap gap-1.5">
                                 {PROJECT_TYPES.map(({ value, label }) => {
                                     const active = (role.project_types || []).includes(value);
+                                    const currentYrs = role.project_type_years?.[value] || "yrs";
                                     return (
-                                        <button
+                                        <span
                                             key={value}
-                                            type="button"
-                                            onClick={() => onChange({ ...role, project_types: toggleValue(role.project_types || [], value) })}
-                                            className={`text-xs font-semibold px-3 py-1.5 rounded-full border transition-colors cursor-pointer ${
+                                            className={`inline-flex items-center text-xs font-semibold rounded-full border transition-all ${
                                                 active
-                                                    ? 'bg-primary text-white border-primary shadow-sm'
-                                                    : 'bg-white text-gray-600 border-gray-300 hover:border-primary hover:text-primary'
+                                                    ? 'bg-primary text-white border-primary shadow-xs pl-3 pr-2 py-1 gap-1.5'
+                                                    : 'bg-white text-gray-600 border-gray-300 hover:border-primary hover:text-primary px-3 py-1.5 cursor-pointer'
                                             }`}
+                                            onClick={!active ? () => onChange({ ...role, project_types: [...(role.project_types || []), value] }) : undefined}
                                         >
-                                            {label}
-                                        </button>
+                                            {active ? (
+                                                <>
+                                                    <span className="whitespace-nowrap">{label} -</span>
+                                                    <DropdownMenu>
+                                                        <DropdownMenuTrigger asChild>
+                                                            <button
+                                                                type="button"
+                                                                className="underline decoration-dotted underline-offset-2 hover:text-blue-100 font-bold focus:outline-none cursor-pointer"
+                                                            >
+                                                                {currentYrs}
+                                                            </button>
+                                                        </DropdownMenuTrigger>
+                                                        <DropdownMenuContent align="start" className="min-w-[5.5rem] p-1 bg-white border border-gray-200 shadow-lg rounded-md">
+                                                            {EXPERIENCE_OPTIONS.map((opt) => (
+                                                                <DropdownMenuItem
+                                                                    key={opt}
+                                                                    onClick={(e) => {
+                                                                        e.stopPropagation();
+                                                                        const nextYears = { ...(role.project_type_years || {}) };
+                                                                        if (opt === "yrs") {
+                                                                            delete nextYears[value];
+                                                                        } else {
+                                                                            nextYears[value] = opt;
+                                                                        }
+                                                                        onChange({ ...role, project_type_years: nextYears });
+                                                                    }}
+                                                                    className={`text-xs py-1 px-2 cursor-pointer rounded ${currentYrs === opt ? "font-bold bg-blue-50 text-blue-800" : "hover:bg-gray-100 text-gray-900"}`}
+                                                                >
+                                                                    {opt}
+                                                                </DropdownMenuItem>
+                                                            ))}
+                                                        </DropdownMenuContent>
+                                                    </DropdownMenu>
+                                                    <button
+                                                        type="button"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            const nextYears = { ...(role.project_type_years || {}) };
+                                                            delete nextYears[value];
+                                                            onChange({
+                                                                ...role,
+                                                                project_types: (role.project_types || []).filter((v) => v !== value),
+                                                                project_type_years: nextYears,
+                                                            });
+                                                        }}
+                                                        className="text-white/80 hover:text-white transition-colors cursor-pointer ml-0.5"
+                                                        aria-label={`Deselect ${label}`}
+                                                    >
+                                                        <X size={12} strokeWidth={2.5} />
+                                                    </button>
+                                                </>
+                                            ) : (
+                                                <span>{label}</span>
+                                            )}
+                                        </span>
                                     );
                                 })}
                             </div>
