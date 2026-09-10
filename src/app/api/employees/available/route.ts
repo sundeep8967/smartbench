@@ -86,6 +86,7 @@ export async function GET(request: NextRequest) {
             start_date,
             end_date,
             blocked_dates,
+            available_dates,
             companies(id, name, break_policy_type, lunch_policy_type, is_shadow_banned, city, state, business_hours_start, business_hours_end, quiet_hours_start, quiet_hours_end, timezone, same_day_opt_in, long_term_opt_in)
         `)
         .eq('is_active', true)
@@ -114,6 +115,7 @@ export async function GET(request: NextRequest) {
         start_date: string | null;
         end_date: string | null;
         blocked_dates: string[] | null;
+        available_dates: string[] | null;
         company_same_day_opt_in: boolean;
         company_long_term_opt_in: boolean;
         sla_config: {
@@ -136,6 +138,7 @@ export async function GET(request: NextRequest) {
             start_date: a.start_date,
             end_date: a.end_date,
             blocked_dates: a.blocked_dates,
+            available_dates: a.available_dates,
             company_same_day_opt_in: a.companies?.same_day_opt_in ?? false,
             company_long_term_opt_in: a.companies?.long_term_opt_in ?? false,
             sla_config: {
@@ -740,6 +743,7 @@ export async function GET(request: NextRequest) {
             start_date: avail?.start_date ?? null,
             end_date: avail?.end_date ?? null,
             blocked_dates: avail?.blocked_dates ?? null,
+            available_dates: avail?.available_dates ?? null,
             distance: distanceMap.get(w.user_id) ?? null,
 
             // Lender company — MASKED: only show after checkout/approval

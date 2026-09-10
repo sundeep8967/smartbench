@@ -61,6 +61,7 @@ export interface WorkerData {
     reliability_score: number;
     avg_response_time_minutes: number | null;
     conflict_dates?: string[];
+    available_dates?: string[];
     minimum_shift_length_hours: number | null;
     start_date: string | null;
     end_date: string | null;
@@ -476,6 +477,7 @@ export const MarketplaceWorkerCard = forwardRef<HTMLDivElement, MarketplaceWorke
                                 workerName={worker.display_name}
                                 blockedDates={worker.blocked_dates}
                                 conflictDates={worker.conflict_dates}
+                                availableDates={worker.available_dates}
                                 startDate={worker.start_date}
                                 endDate={worker.end_date}
                             />
