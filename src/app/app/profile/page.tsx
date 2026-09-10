@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Loader2, UserCircle, Briefcase, Award, Navigation, Bell, X, Crown, Building2 } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { Loader2, UserCircle, Briefcase, Award, Navigation, Bell, X, Crown, Building2, CalendarDays, DollarSign } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,6 +20,7 @@ import { CredentialsProfileTab } from "@/components/profile/credentials-profile-
 import { MarketplacePreferencesTab } from "@/components/profile/marketplace-preferences-tab";
 import { NotificationPreferencesForm } from "@/app/app/settings/notification-preferences";
 import WorkerAvailabilityCalendar from "@/app/app/settings/worker-availability-calendar";
+import { AdminRateControlsCard, AdminRateControlsRef } from "@/components/employees/admin-rate-controls-card";
 import { createClient } from "@/lib/supabase/client";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useToast } from "@/components/ui/use-toast";
@@ -59,11 +60,24 @@ export default function ProfilePage() {
         lng: undefined as number | undefined,
     });
 
+    const [workerRates, setWorkerRates] = useState<any>(null);
+    const adminControlsRef = useRef<AdminRateControlsRef>(null);
+
+    // Compute whether current user is Company Admin (or manager/superadmin)
+    const isCompanyAdmin = Boolean(
+        userData?.hasCompany &&
+        userData?.roles?.some((r: string) => ['admin', 'manager', 'superadmin'].includes(r.toLowerCase()))
+    );
+
     const tabs = [
         { name: "General", icon: UserCircle },
         { name: "My Job", icon: Briefcase },
         { name: "Credentials", icon: Award },
         { name: "Marketplace Preferences", icon: Navigation },
+        ...(isCompanyAdmin ? [
+            { name: "Availability", icon: CalendarDays },
+            { name: "Hourly Rate", icon: DollarSign },
+        ] : []),
         { name: "Notifications", icon: Bell },
     ];
 
@@ -82,13 +96,14 @@ export default function ProfilePage() {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) { setLoadingPage(false); return; }
 
-        const [userRes, profileRes, prefsRes, memberRes, rolesRes, rejectionRes] = await Promise.all([
+        const [userRes, profileRes, prefsRes, memberRes, rolesRes, rejectionRes, ratesRes] = await Promise.all([
             (supabase.from("users") as any).select("id, email, full_name, mobile_number, avatar_url, user_state").eq("id", user.id).maybeSingle(),
             supabase.from("worker_profiles").select("*").eq("user_id", user.id).maybeSingle(),
             supabase.from("user_preferences").select("*").eq("user_id", user.id).maybeSingle(),
             supabase.from("company_members").select("roles, status, company_id").eq("user_id", user.id).eq("status", "Active"),
             supabase.from("worker_roles").select("id, trade_id, role_id, years_of_experience, role_type").eq("worker_id", user.id),
             (supabase.from("notifications") as any).select("message, created_at").eq("user_id", user.id).eq("title", "Profile Needs Revision").order("created_at", { ascending: false }).limit(1).maybeSingle(),
+            (supabase.from("worker_rates") as any).select("*").eq("worker_id", user.id).maybeSingle(),
         ]);
 
         const currentAvatar = profileRes.data?.photo_url || (userRes.data as any)?.avatar_url || user.user_metadata?.avatar_url || user.user_metadata?.picture || "";
@@ -119,6 +134,7 @@ export default function ProfilePage() {
         setUserData(mergedUser);
         if (profileRes.data) setWorkerProfile(profileRes.data);
         if (prefsRes.data) setUserPrefs(prefsRes.data);
+        if (ratesRes.data) setWorkerRates(ratesRes.data);
         if (rejectionRes.data?.message) setRejectionNote(rejectionRes.data.message);
 
         // Check if user is a designated representative and needs to acknowledge
@@ -280,15 +296,22 @@ export default function ProfilePage() {
 
     // Listen to global header Save Changes button clicks
     useEffect(() => {
-        const handleSave = () => {
-            const activeForm = document.getElementById(activeFormId) as HTMLFormElement;
-            if (activeForm) {
-                activeForm.requestSubmit();
+        const handleSave = async () => {
+            if (activeTab === "Hourly Rate" && adminControlsRef.current?.isDirty) {
+                await adminControlsRef.current.save(Boolean(activeFormId));
+            }
+            if (activeFormId) {
+                const activeForm = document.getElementById(activeFormId) as HTMLFormElement;
+                if (activeForm) {
+                    activeForm.requestSubmit();
+                }
+            } else {
+                window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: false } }));
             }
         };
         window.addEventListener("triggerProfileSave", handleSave);
         return () => window.removeEventListener("triggerProfileSave", handleSave);
-    }, [activeFormId]);
+    }, [activeFormId, activeTab]);
 
     const [submittingOnboarding, setSubmittingOnboarding] = useState(false);
 
@@ -579,7 +602,7 @@ export default function ProfilePage() {
                         targetUserId={userData?.id}
                         onSaveSuccess={fetchAll}
                         initialData={{
-                            travel_radius_miles: workerProfile?.travel_radius_miles ?? null,
+                            travel_radius_miles: workerProfile?.travel_radius_miles ?? workerProfile?.max_travel_distance_miles ?? null,
                             earliest_start_time: workerProfile?.earliest_start_time ?? null,
                             latest_end_time: workerProfile?.latest_end_time ?? null,
                             tools_equipment: workerProfile?.tools_equipment || "",
@@ -594,6 +617,40 @@ export default function ProfilePage() {
             {/* ─── TAB 5: Notifications ─── */}
             {activeTab === "Notifications" && (
                 <NotificationPreferencesForm initialData={userPrefs} />
+            )}
+
+            {/* ─── TAB: Availability Calendar (Company Admin) ─── */}
+            {activeTab === "Availability" && isCompanyAdmin && (
+                <div className="space-y-6">
+                    <WorkerAvailabilityCalendar workerId={userData?.id || ""} />
+                </div>
+            )}
+
+            {/* ─── TAB: Hourly Rate (Company Admin) ─── */}
+            {activeTab === "Hourly Rate" && isCompanyAdmin && (
+                <div className="space-y-6">
+                    <AdminRateControlsCard
+                        ref={adminControlsRef}
+                        workerId={userData?.id || ""}
+                        initialRole="worker"
+                        initialBasePay={workerRates?.base_pay_rate}
+                        initialLaborBurden={workerRates?.labor_burden_rate}
+                        initialMarkup={workerRates?.markup_rate}
+                        initialHourlyRate={workerRates?.hourly_rate}
+                        initialOvertimeRate={workerRates?.overtime_rate}
+                        initialOtBasePay={workerRates?.ot_base_pay_rate}
+                        initialOtLaborBurden={workerRates?.ot_labor_burden_rate}
+                        initialOtMarkup={workerRates?.ot_markup_rate}
+                        companyOtRateType={workerRates?.ot_rate_type}
+                        initialLongTermEligible={workerProfile?.long_term_eligible}
+                        initialMinShiftLength={workerProfile?.minimum_shift_length_hours?.toString()}
+                        onDirtyChange={(dirty) => {
+                            if (typeof window !== "undefined") {
+                                window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty: dirty } }));
+                            }
+                        }}
+                    />
+                </div>
             )}
 
             {/* ─── Start My Own Company Modal ─── */}
