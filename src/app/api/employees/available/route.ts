@@ -38,11 +38,23 @@ export async function GET(request: NextRequest) {
     const sortBy = searchParams.get("sort") || "best_match";
     const sectorsParam = searchParams.get("sectors") || "";       // comma-separated
     const projectTypesParam = searchParams.get("project_types") || ""; // comma-separated
-
-    // New date and time filters
+    const primaryRoleOnly = searchParams.get("primary_role_only") === "true";
+    const zipParam = searchParams.get("zip")?.trim() || "";
+    const roleExpParam = searchParams.get("role_exp") || ""; // format: roleId:minYears,roleId2:minYears
+    const specialtyExpParam = searchParams.get("specialty_exp") || ""; // format: specId:minYears
+    const sectorExpParam = searchParams.get("sector_exp") || ""; // format: sectorName:minYears
+    const projectTypeExpParam = searchParams.get("project_type_exp") || ""; // format: typeName:minYears
+    // Date and time filters
     const startDateSearch = searchParams.get("start_date");
     const endDateSearch = searchParams.get("end_date");
     const startTimeSearch = searchParams.get("start_time");
+
+    // Helper to parse min years from formatted string like "3 +" or raw number
+    const parseExpNum = (val: string): number => {
+        const cleaned = val.replace(/[^\d]/g, "");
+        const parsed = parseInt(cleaned, 10);
+        return isNaN(parsed) ? 0 : parsed;
+    };
 
     let requestedStartTimeStr: string | null = null;
     if (startTimeSearch && startTimeSearch.includes("M")) {
@@ -278,11 +290,20 @@ export async function GET(request: NextRequest) {
     // Exclude self
     filteredWorkers = filteredWorkers.filter((w: any) => w.user_id !== user.id);
 
+    // Helper to get roles to evaluate based on primary_role_only toggle
+    const getRolesToEvaluate = (userId: string) => {
+        const roles = rolesByWorker.get(userId) || [];
+        if (primaryRoleOnly) {
+            return roles.filter((r: any) => r.role_type === 'primary');
+        }
+        return roles;
+    };
+
     // Filter by trade_id (new role-based)
     if (tradeId) {
         const tradeIdsArray = tradeId.split(",");
         filteredWorkers = filteredWorkers.filter((w: any) => {
-            const roles = rolesByWorker.get(w.user_id) || [];
+            const roles = getRolesToEvaluate(w.user_id);
             return roles.some((r: any) => tradeIdsArray.includes(r.trade_id));
         });
     }
@@ -291,7 +312,7 @@ export async function GET(request: NextRequest) {
     if (roleId) {
         const roleIdsArray = roleId.split(",");
         filteredWorkers = filteredWorkers.filter((w: any) => {
-            const roles = rolesByWorker.get(w.user_id) || [];
+            const roles = getRolesToEvaluate(w.user_id);
             return roles.some((r: any) => roleIdsArray.includes(r.role_id));
         });
     }
@@ -299,7 +320,7 @@ export async function GET(request: NextRequest) {
     // Filter by specialty_id
     if (specialtyId) {
         filteredWorkers = filteredWorkers.filter((w: any) => {
-            const roles = rolesByWorker.get(w.user_id) || [];
+            const roles = getRolesToEvaluate(w.user_id);
             return roles.some((r: any) =>
                 (r.specialties || []).some((s: any) => s.id === specialtyId)
             );
@@ -317,25 +338,124 @@ export async function GET(request: NextRequest) {
         }
     }
 
-    // Filter by sectors (comma-separated; worker must have at least one matching sector across any role)
+    // Filter by sectors (comma-separated; worker must have at least one matching sector)
     if (sectorsParam) {
         const requestedSectors = sectorsParam.split(",").filter(Boolean);
         filteredWorkers = filteredWorkers.filter((w: any) => {
-            const roles = rolesByWorker.get(w.user_id) || [];
+            const roles = getRolesToEvaluate(w.user_id);
             return roles.some((r: any) =>
                 (r.sectors || []).some((s: string) => requestedSectors.includes(s))
             );
         });
     }
 
-    // Filter by project_types (comma-separated; worker must have at least one matching type across any role)
+    // Filter by project_types (comma-separated; worker must have at least one matching type)
     if (projectTypesParam) {
         const requestedTypes = projectTypesParam.split(",").filter(Boolean);
         filteredWorkers = filteredWorkers.filter((w: any) => {
-            const roles = rolesByWorker.get(w.user_id) || [];
+            const roles = getRolesToEvaluate(w.user_id);
             return roles.some((r: any) =>
                 (r.project_types || []).some((pt: string) => requestedTypes.includes(pt))
             );
+        });
+    }
+
+    // Filter by Years of Experience: Roles
+    if (roleExpParam) {
+        // e.g. "roleId1:3,roleId2:5"
+        const roleExpRequirements = roleExpParam.split(",").map(part => {
+            const [rId, expStr] = part.split(":");
+            return { roleId: rId, minYears: parseExpNum(expStr || "") };
+        }).filter(item => item.roleId && item.minYears > 0);
+
+        if (roleExpRequirements.length > 0) {
+            filteredWorkers = filteredWorkers.filter((w: any) => {
+                const roles = getRolesToEvaluate(w.user_id);
+                // Worker must satisfy the experience requirement for their matching roles
+                return roleExpRequirements.every(req => {
+                    const matchingRole = roles.find((r: any) => r.role_id === req.roleId);
+                    if (!matchingRole) return false;
+                    return (matchingRole.years_of_experience || 0) >= req.minYears;
+                });
+            });
+        }
+    }
+
+    // Filter by Years of Experience: Specialties
+    if (specialtyExpParam) {
+        // e.g. "specId1:3,specId2:5"
+        const specExpRequirements = specialtyExpParam.split(",").map(part => {
+            const [sId, expStr] = part.split(":");
+            return { specId: sId, minYears: parseExpNum(expStr || "") };
+        }).filter(item => item.specId && item.minYears > 0);
+
+        if (specExpRequirements.length > 0) {
+            filteredWorkers = filteredWorkers.filter((w: any) => {
+                const roles = getRolesToEvaluate(w.user_id);
+                // Worker must have this specialty under a role that satisfies minYears
+                return specExpRequirements.every(req => {
+                    return roles.some((r: any) => {
+                        const hasSpec = (r.specialties || []).some((s: any) => s.id === req.specId);
+                        return hasSpec && (r.years_of_experience || 0) >= req.minYears;
+                    });
+                });
+            });
+        }
+    }
+
+    // Filter by Years of Experience: Sectors
+    if (sectorExpParam) {
+        // e.g. "commercial:3,residential:5"
+        const sectorExpRequirements = sectorExpParam.split(",").map(part => {
+            const [secName, expStr] = part.split(":");
+            return { sector: secName, minYears: parseExpNum(expStr || "") };
+        }).filter(item => item.sector && item.minYears > 0);
+
+        if (sectorExpRequirements.length > 0) {
+            filteredWorkers = filteredWorkers.filter((w: any) => {
+                const roles = getRolesToEvaluate(w.user_id);
+                return sectorExpRequirements.every(req => {
+                    return roles.some((r: any) => {
+                        const hasSec = (r.sectors || []).includes(req.sector);
+                        return hasSec && (r.years_of_experience || 0) >= req.minYears;
+                    });
+                });
+            });
+        }
+    }
+
+    // Filter by Years of Experience: Project Types
+    if (projectTypeExpParam) {
+        // e.g. "new_construction:3"
+        const ptExpRequirements = projectTypeExpParam.split(",").map(part => {
+            const [ptName, expStr] = part.split(":");
+            return { projectType: ptName, minYears: parseExpNum(expStr || "") };
+        }).filter(item => item.projectType && item.minYears > 0);
+
+        if (ptExpRequirements.length > 0) {
+            filteredWorkers = filteredWorkers.filter((w: any) => {
+                const roles = getRolesToEvaluate(w.user_id);
+                return ptExpRequirements.every(req => {
+                    return roles.some((r: any) => {
+                        const hasPt = (r.project_types || []).includes(req.projectType);
+                        return hasPt && (r.years_of_experience || 0) >= req.minYears;
+                    });
+                });
+            });
+        }
+    }
+
+    // Filter by Zip Code (direct search or selected project zip)
+    if (zipParam) {
+        const cleanZip = zipParam.replace(/[^\w]/g, "").toLowerCase();
+        filteredWorkers = filteredWorkers.filter((w: any) => {
+            const workerZip = (w.home_zip_code || "").replace(/[^\w]/g, "").toLowerCase();
+            if (!workerZip) return false;
+            // Exact match or prefix match (e.g. 5 digits matching or first 3 digits)
+            if (cleanZip.length >= 5 && workerZip.length >= 5) {
+                return workerZip.slice(0, 5) === cleanZip.slice(0, 5) || workerZip.slice(0, 3) === cleanZip.slice(0, 3);
+            }
+            return workerZip.startsWith(cleanZip) || cleanZip.startsWith(workerZip);
         });
     }
 

@@ -290,8 +290,8 @@ export default function EmployeeProfileUnifiedPage() {
             transition={{ duration: 0.3 }}
             className="w-full space-y-6 max-w-4xl mx-auto pb-16"
         >
-            {/* Top Navigation & Status Bar */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            {/* Top Navigation */}
+            <div className="flex items-center justify-between">
                 <Link 
                     href="/app/employees"
                     prefetch={true}
@@ -300,21 +300,6 @@ export default function EmployeeProfileUnifiedPage() {
                     <ChevronLeft size={16} className="mr-1" />
                     Back to Employees
                 </Link>
-
-                <div className="flex items-center gap-2">
-                    <Badge variant="outline" className={`text-xs ${
-                        isListed 
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200' 
-                            : isPendingApproval
-                                ? 'bg-amber-50 text-amber-800 border-amber-300'
-                                : 'bg-gray-100 text-gray-600 border-gray-200'
-                    }`}>
-                        {isListed ? 'Listed on Marketplace' : isPendingApproval ? 'Pending Approval' : 'Unlisted'}
-                    </Badge>
-                    <Badge variant="outline" className="text-xs capitalize bg-blue-50 text-blue-700 border-blue-200">
-                        {canonicalRole} Role
-                    </Badge>
-                </div>
             </div>
 
             {/* Pending Approval Admin Banner — buttons moved to global header */}
@@ -382,22 +367,22 @@ export default function EmployeeProfileUnifiedPage() {
                 </DialogContent>
             </Dialog>
 
-            {/* Tab Navigation (Segmented Control matching My Profile) */}
-            <div className="flex items-center p-1 bg-gray-100 rounded-xl w-full sm:w-fit border border-gray-200/80 overflow-x-auto">
-                <nav className="flex space-x-1 min-w-max">
+            {/* Tab Navigation (Underline style matching Avatar / My Profile) */}
+            <div className="border-b border-card-border overflow-x-auto">
+                <nav className="flex space-x-2 min-w-max">
                     {tabs.map((tab) => {
                         const isActive = activeTab === tab.name;
                         return (
                             <button
                                 key={tab.name}
                                 onClick={() => handleTabChange(tab.name)}
-                                className={`px-4 py-2 flex items-center text-xs font-semibold rounded-lg transition-all whitespace-nowrap cursor-pointer ${
+                                className={`pb-3 px-3 flex items-center text-sm font-semibold border-b-2 transition-all whitespace-nowrap cursor-pointer ${
                                     isActive
-                                        ? "bg-white text-gray-900 shadow-xs"
-                                        : "text-text-secondary hover:text-gray-900"
+                                        ? "border-primary text-primary"
+                                        : "border-transparent text-text-secondary hover:text-gray-900 hover:border-gray-300"
                                 }`}
                             >
-                                <tab.icon size={15} className={`mr-2 ${isActive ? "text-primary" : "text-gray-500"}`} />
+                                <tab.icon size={16} className={`mr-2 ${isActive ? "text-primary" : "text-gray-400"}`} />
                                 {tab.name}
                             </button>
                         );

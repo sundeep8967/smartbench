@@ -308,11 +308,6 @@ export function CompanyProfileTab({
                                             : ""
                                     }`}
                                 />
-                                {(isStripeFullyOnboarded || company?.kyb_status === "verified") && (
-                                    <p className="text-[11px] text-text-secondary mt-1">
-                                        Confirmed with Stripe. Contact support to request legal entity name changes.
-                                    </p>
-                                )}
                             </div>
                             <div>
                                 <label className="block text-sm font-medium text-text-secondary mb-1">Phone Number</label>

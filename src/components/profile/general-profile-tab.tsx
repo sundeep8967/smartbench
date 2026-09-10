@@ -117,10 +117,20 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, onDir
     }, [initialData.home_city, initialData.home_state, initialData.home_zip_code, initialData.lat, initialData.lng]);
 
     useEffect(() => {
-        if (initialData.languages) {
-            const savedEnglish = initialData.languages.find(l => l.name === "English");
+        if (initialData.languages && Array.isArray(initialData.languages)) {
+            const savedEnglish = initialData.languages.find(l => l && l.name === "English");
             setEnglishProficiency(savedEnglish?.proficiency || "");
-            setAdditionalLanguages(initialData.languages.filter(l => l.name !== "English"));
+            const nonEnglish = initialData.languages.filter(l => l && l.name && l.name !== "English");
+            // Deduplicate by language name to avoid duplicate key errors
+            const uniqueNonEnglish: Language[] = [];
+            const seen = new Set<string>();
+            for (const item of nonEnglish) {
+                if (!seen.has(item.name)) {
+                    seen.add(item.name);
+                    uniqueNonEnglish.push(item);
+                }
+            }
+            setAdditionalLanguages(uniqueNonEnglish);
         }
     }, [initialData.languages]);
 
@@ -143,12 +153,20 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, onDir
     const [lng, setLng] = useState<number | undefined>(initialData.lng ?? undefined);
 
     // Languages state
-    const savedLanguages: Language[] = initialData.languages || [];
-    const savedEnglish = savedLanguages.find(l => l.name === "English");
+    const rawSavedLanguages: Language[] = Array.isArray(initialData.languages) ? initialData.languages : [];
+    const savedEnglish = rawSavedLanguages.find(l => l && l.name === "English");
     const [englishProficiency, setEnglishProficiency] = useState(savedEnglish?.proficiency || "");
-    const [additionalLanguages, setAdditionalLanguages] = useState<Language[]>(
-        savedLanguages.filter(l => l.name !== "English")
-    );
+    
+    // Deduplicate non-English languages from initial data
+    const initialNonEnglish: Language[] = [];
+    const initialSeen = new Set<string>();
+    for (const l of rawSavedLanguages) {
+        if (l && l.name && l.name !== "English" && !initialSeen.has(l.name)) {
+            initialSeen.add(l.name);
+            initialNonEnglish.push(l);
+        }
+    }
+    const [additionalLanguages, setAdditionalLanguages] = useState<Language[]>(initialNonEnglish);
     const [selectedLang, setSelectedLang] = useState("");
     const [selectedProficiency, setSelectedProficiency] = useState("Fluent / Professional");
 
@@ -687,9 +705,9 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, onDir
                             <div className="space-y-2 pt-2">
                                 <p className="text-xs font-semibold text-gray-600">Added Languages:</p>
                                 <div className="flex flex-wrap gap-2">
-                                    {additionalLanguages.map((lang) => (
+                                    {additionalLanguages.map((lang, idx) => (
                                         <Badge
-                                            key={lang.name}
+                                            key={`${lang.name}-${idx}`}
                                             variant="secondary"
                                             className="px-3 py-1.5 text-xs font-semibold bg-primary/5 text-primary border border-primary/20 flex items-center gap-2 rounded-lg"
                                         >

@@ -53,6 +53,8 @@ interface WorkerRole {
     role_name: string;
     years_of_experience: number;
     average_rating: number | null;
+    sectors?: string[];
+    project_types?: string[];
     specialties?: { id: string; name: string }[];
 }
 
@@ -280,6 +282,8 @@ export default function MarketplacePage() {
     const [projectTypeYearsExp, setProjectTypeYearsExp] = useState<Record<string, string>>({});
 
     // Specialty & Credential Search and "+ See All" states
+    const [tradeSearchText, setTradeSearchText] = useState("");
+    const [roleSearchText, setRoleSearchText] = useState("");
     const [specialtySearchText, setSpecialtySearchText] = useState("");
     const [seeAllSpecialties, setSeeAllSpecialties] = useState(false);
     const [certSearchText, setCertSearchText] = useState("");
@@ -295,8 +299,9 @@ export default function MarketplacePage() {
     // Trial Period filter
     const [selectedTrialPeriods, setSelectedTrialPeriods] = useState<string[]>([]);
 
-    // Overtime, Fallback Mode
+    // Overtime, Fallback Mode, Primary Role Only
     const [overtimeAllowed, setOvertimeAllowed] = useState("any");
+    const [primaryRoleOnly, setPrimaryRoleOnly] = useState(false);
     const [fallbackMode, setFallbackMode] = useState("any");
 
     // Booking
@@ -323,38 +328,6 @@ export default function MarketplacePage() {
 
 
 
-    // Build SWR key
-    const draftParams = new URLSearchParams();
-    if (debouncedSearch) draftParams.set("q", debouncedSearch);
-    if (selectedTradeId !== "All") draftParams.set("trade_id", selectedTradeId);
-    if (selectedRoleIds.length > 0) draftParams.set("role_id", selectedRoleIds.join(","));
-    if (selectedSpecialtyId !== "All") draftParams.set("specialty_id", selectedSpecialtyId);
-    if (selectedCertIds.length > 0) draftParams.set("certification_id", selectedCertIds.join(","));
-    else if (selectedCertId !== "All") draftParams.set("certification_id", selectedCertId);
-    if (longTermOnly) draftParams.set("long_term_only", "true");
-    if (selectedProjectId !== "All") draftParams.set("projectId", selectedProjectId);
-    if (shiftHours < 8) draftParams.set("shift_hours", shiftHours.toString());
-    if (startTimes.length > 0 && !startTimes.includes("Any")) draftParams.set("start_time", startTimes.join(","));
-    if (filterStartDate) draftParams.set("start_date", filterStartDate.toISOString());
-    if (filterEndDate) draftParams.set("end_date", filterEndDate.toISOString());
-    if (selectedSectors.length > 0) draftParams.set("sectors", selectedSectors.join(","));
-    if (selectedProjectTypes.length > 0) draftParams.set("project_types", selectedProjectTypes.join(","));
-    draftParams.set("sort", sortBy);
-
-    const [appliedQueryParams, setAppliedQueryParams] = useState(draftParams.toString());
-    const hasFilterChanges = appliedQueryParams !== draftParams.toString();
-
-    useEffect(() => {
-        if (!isFilterOpen) {
-            setAppliedQueryParams(draftParams.toString());
-        }
-    }, [draftParams.toString(), isFilterOpen]);
-
-    const { data: searchData, isLoading } = useSWR(
-        `/api/employees/available?${appliedQueryParams}`, fetcher,
-        { revalidateOnFocus: true, dedupingInterval: 2000 }
-    );
-
     const { data: catalogData } = useSWR("/api/catalog", fetcher);
     const { data: savedSearchesData, mutate: mutateSaved } = useSWR(
         companyId ? `/api/marketplace/saved-searches?companyId=${companyId}` : null, fetcher
@@ -372,19 +345,151 @@ export default function MarketplacePage() {
         }
     }, [favoritesData]);
 
-    const workers: WorkerData[] = searchData?.workers || [];
     const savedSearches: SavedSearch[] = savedSearchesData || [];
     const companyProjects: any[] = projectsData || [];
+
+    // Parse min years helper (e.g. "3 +" -> 3, "Any" -> 0)
+    const parseMinYears = (val?: string): number => {
+        if (!val || val === "Any") return 0;
+        const num = parseInt(val.replace(/[^\d]/g, ""), 10);
+        return isNaN(num) ? 0 : num;
+    };
+
+    // Determine active zip from input or selected project
+    const activeZip = zipInputValue.trim() || (selectedProjectId !== "All" ? (companyProjects.find(p => p.id === selectedProjectId)?.zip || "") : "");
+
+    // Build SWR key
+    const draftParams = new URLSearchParams();
+    if (debouncedSearch) draftParams.set("q", debouncedSearch);
+    if (selectedTradeId !== "All") draftParams.set("trade_id", selectedTradeId);
+    if (selectedRoleIds.length > 0) draftParams.set("role_id", selectedRoleIds.join(","));
+    if (selectedSpecialtyId !== "All") draftParams.set("specialty_id", selectedSpecialtyId);
+    if (selectedCertIds.length > 0) draftParams.set("certification_id", selectedCertIds.join(","));
+    else if (selectedCertId !== "All") draftParams.set("certification_id", selectedCertId);
+    if (longTermOnly) draftParams.set("long_term_only", "true");
+    if (selectedProjectId !== "All") draftParams.set("projectId", selectedProjectId);
+    if (activeZip) draftParams.set("zip", activeZip);
+    if (shiftHours < 8) draftParams.set("shift_hours", shiftHours.toString());
+    if (startTimes.length > 0 && !startTimes.includes("Any")) draftParams.set("start_time", startTimes.join(","));
+    if (filterStartDate) draftParams.set("start_date", filterStartDate.toISOString());
+    if (filterEndDate) draftParams.set("end_date", filterEndDate.toISOString());
+    if (selectedSectors.length > 0) draftParams.set("sectors", selectedSectors.join(","));
+    if (selectedProjectTypes.length > 0) draftParams.set("project_types", selectedProjectTypes.join(","));
+    if (primaryRoleOnly) draftParams.set("primary_role_only", "true");
+
+    // Serialize years of experience filters into API parameters
+    const roleExpEntries = Object.entries(roleYearsExp).filter(([rId, val]) => selectedRoleIds.includes(rId) && parseMinYears(val) > 0);
+    if (roleExpEntries.length > 0) {
+        draftParams.set("role_exp", roleExpEntries.map(([rId, val]) => `${rId}:${parseMinYears(val)}`).join(","));
+    }
+
+    const specExpEntries = Object.entries(specialtyYearsExp).filter(([sId, val]) => (selectedSpecialtyId === sId || selectedSpecialtyId === "All") && parseMinYears(val) > 0);
+    if (specExpEntries.length > 0) {
+        draftParams.set("specialty_exp", specExpEntries.map(([sId, val]) => `${sId}:${parseMinYears(val)}`).join(","));
+    }
+
+    const sectorExpEntries = Object.entries(sectorYearsExp).filter(([sec, val]) => selectedSectors.includes(sec) && parseMinYears(val) > 0);
+    if (sectorExpEntries.length > 0) {
+        draftParams.set("sector_exp", sectorExpEntries.map(([sec, val]) => `${sec}:${parseMinYears(val)}`).join(","));
+    }
+
+    const ptExpEntries = Object.entries(projectTypeYearsExp).filter(([pt, val]) => selectedProjectTypes.includes(pt) && parseMinYears(val) > 0);
+    if (ptExpEntries.length > 0) {
+        draftParams.set("project_type_exp", ptExpEntries.map(([pt, val]) => `${pt}:${parseMinYears(val)}`).join(","));
+    }
+
+    draftParams.set("sort", sortBy);
+
+    const [appliedQueryParams, setAppliedQueryParams] = useState(draftParams.toString());
+    const hasFilterChanges = appliedQueryParams !== draftParams.toString();
+
+    useEffect(() => {
+        if (!isFilterOpen) {
+            setAppliedQueryParams(draftParams.toString());
+        }
+    }, [draftParams.toString(), isFilterOpen]);
+
+    const { data: searchData, isLoading } = useSWR(
+        `/api/employees/available?${appliedQueryParams}`, fetcher,
+        { revalidateOnFocus: true, dedupingInterval: 2000 }
+    );
+
+    const workers: WorkerData[] = searchData?.workers || [];
 
     const baseDisplayedWorkers = activeTab === "saved_workers" 
         ? workers.filter(w => favorites.has(w.user_id)) 
         : workers;
 
     const displayedWorkers = baseDisplayedWorkers.filter(w => {
+        // Hourly rate filter
         if (hourlyRateRange[0] > 20 || hourlyRateRange[1] < 80) {
             const rateWithFee = Math.round(w.hourly_rate * 1.30);
             if (rateWithFee < hourlyRateRange[0] || rateWithFee > hourlyRateRange[1]) return false;
         }
+
+        // Active zip filter (client-side enforcement & instant responsiveness)
+        if (activeZip) {
+            const cleanActiveZip = activeZip.replace(/[^\w]/g, "").toLowerCase();
+            const cleanWorkerZip = (w.home_zip_code || "").replace(/[^\w]/g, "").toLowerCase();
+            if (!cleanWorkerZip) return false;
+            const matchesZip = cleanActiveZip.length >= 5 && cleanWorkerZip.length >= 5
+                ? (cleanWorkerZip.slice(0, 5) === cleanActiveZip.slice(0, 5) || cleanWorkerZip.slice(0, 3) === cleanActiveZip.slice(0, 3))
+                : (cleanWorkerZip.startsWith(cleanActiveZip) || cleanActiveZip.startsWith(cleanWorkerZip));
+            if (!matchesZip) return false;
+        }
+
+        // Helper to collect roles to evaluate
+        const rolesToEval = primaryRoleOnly
+            ? (w.primary_role ? [w.primary_role] : [])
+            : [w.primary_role, ...(w.secondary_roles || [])].filter(Boolean) as WorkerRole[];
+
+        // Years of experience: Roles
+        for (const [rId, val] of Object.entries(roleYearsExp)) {
+            if (!selectedRoleIds.includes(rId)) continue;
+            const minYears = parseMinYears(val);
+            if (minYears <= 0) continue;
+            const matchingRole = rolesToEval.find(r => r.role_id === rId);
+            if (!matchingRole || (matchingRole.years_of_experience || 0) < minYears) {
+                return false;
+            }
+        }
+
+        // Years of experience: Specialties
+        for (const [sId, val] of Object.entries(specialtyYearsExp)) {
+            if (selectedSpecialtyId !== "All" && selectedSpecialtyId !== sId) continue;
+            const minYears = parseMinYears(val);
+            if (minYears <= 0) continue;
+            const hasSpecWithExp = rolesToEval.some(r => {
+                const hasSpec = (r.specialties || []).some(s => s.id === sId);
+                return hasSpec && (r.years_of_experience || 0) >= minYears;
+            });
+            if (!hasSpecWithExp) return false;
+        }
+
+        // Years of experience: Sectors
+        for (const [sec, val] of Object.entries(sectorYearsExp)) {
+            if (!selectedSectors.includes(sec)) continue;
+            const minYears = parseMinYears(val);
+            if (minYears <= 0) continue;
+            const hasSecWithExp = rolesToEval.some(r => {
+                const hasSec = (r.sectors || []).includes(sec);
+                return hasSec && (r.years_of_experience || 0) >= minYears;
+            });
+            if (!hasSecWithExp) return false;
+        }
+
+        // Years of experience: Project Types
+        for (const [pt, val] of Object.entries(projectTypeYearsExp)) {
+            if (!selectedProjectTypes.includes(pt)) continue;
+            const minYears = parseMinYears(val);
+            if (minYears <= 0) continue;
+            const hasPtWithExp = rolesToEval.some(r => {
+                const hasPt = (r.project_types || []).includes(pt);
+                return hasPt && (r.years_of_experience || 0) >= minYears;
+            });
+            if (!hasPtWithExp) return false;
+        }
+
         return true;
     });
 
@@ -394,9 +499,37 @@ export default function MarketplacePage() {
     const allSpecialties = catalogData?.specialties || [];
     const allCerts = catalogData?.certifications || [];
     const roleCertifications: Array<{ role_id: string; system_certification_id: string }> = catalogData?.roleCertifications || [];
+    
+    // Popular trades: prioritized HVAC, Plumbing, Electrical, Carpentry, plus any marked is_favorite in DB
+    const POPULAR_TRADE_NAMES = ["HVAC", "Plumbing", "Electrical", "Carpentry"];
+    const popularTrades = allTrades.filter((t: any) => 
+        POPULAR_TRADE_NAMES.some(p => p.toLowerCase() === t.name?.toLowerCase()) || Boolean(t.is_favorite)
+    ).sort((a: any, b: any) => {
+        const idxA = POPULAR_TRADE_NAMES.findIndex(p => p.toLowerCase() === a.name?.toLowerCase());
+        const idxB = POPULAR_TRADE_NAMES.findIndex(p => p.toLowerCase() === b.name?.toLowerCase());
+        if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+        if (idxA !== -1) return -1;
+        if (idxB !== -1) return 1;
+        return a.name.localeCompare(b.name);
+    });
+
+    const popularTradeIds = new Set(popularTrades.map((t: any) => t.id));
+    const otherTrades = allTrades.filter((t: any) => !popularTradeIds.has(t.id));
+
+    const searchedPopularTrades = popularTrades.filter((t: any) => 
+        !tradeSearchText.trim() || t.name.toLowerCase().includes(tradeSearchText.trim().toLowerCase())
+    );
+    const searchedOtherTrades = otherTrades.filter((t: any) => 
+        !tradeSearchText.trim() || t.name.toLowerCase().includes(tradeSearchText.trim().toLowerCase())
+    );
+
     const filteredRoles = selectedTradeId === "All"
         ? allRoles
         : allRoles.filter((r: any) => r.trade_id === selectedTradeId);
+
+    const searchedRoles = filteredRoles.filter((r: any) =>
+        !roleSearchText.trim() || r.name.toLowerCase().includes(roleSearchText.trim().toLowerCase())
+    );
 
     const filteredSpecialties = selectedRoleIds.length === 0
         ? (selectedTradeId === "All" ? allSpecialties : allSpecialties.filter((s: any) => s.trade_id === selectedTradeId))
@@ -699,6 +832,7 @@ export default function MarketplacePage() {
                                         setSelectedOtherLanguage("Any");
                                         setSelectedTrialPeriods([]);
                                         setOvertimeAllowed("any");
+                                        setPrimaryRoleOnly(false);
                                         setFallbackMode("any");
                                         setSpecialtySearchText("");
                                         setCertSearchText("");
@@ -732,7 +866,7 @@ export default function MarketplacePage() {
                                                     {selectedProjectId !== "All"
                                                         ? (() => {
                                                             const p = companyProjects.find((x: any) => x.id === selectedProjectId);
-                                                            return p?.zip ? `${p.zip} (${p.name})` : (p?.name || "Project");
+                                                            return p?.zip ? `${p.zip}` : (p?.name || "Project");
                                                         })()
                                                         : (zipInputValue.trim() ? `Zip: ${zipInputValue.trim()}` : "Zip Code")}
                                                 </span>
@@ -760,13 +894,6 @@ export default function MarketplacePage() {
                                                 <div className="text-[10px] font-semibold text-gray-400 px-2 uppercase tracking-wider">
                                                     Or Choose Project
                                                 </div>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => { setSelectedProjectId("All"); setZipInputValue(""); }}
-                                                    className={`w-full text-left px-2 py-1.5 rounded text-xs hover:bg-gray-100 ${selectedProjectId === "All" && !zipInputValue ? "font-bold text-primary" : "text-gray-700"}`}
-                                                >
-                                                    All Locations
-                                                </button>
                                                 {companyProjects.map((p: any) => (
                                                     <button
                                                         key={p.id}
@@ -799,6 +926,7 @@ export default function MarketplacePage() {
                                 <div className="flex-1">
                                     <DatePicker
                                         placeholder="Start Date"
+                                        dateFormat="MM/dd/yy"
                                         value={filterStartDate}
                                         onChange={setFilterStartDate}
                                         className="h-10 w-full px-3 rounded-xl border border-gray-200 bg-white text-xs font-normal text-gray-700 shadow-xs hover:border-gray-300"
@@ -807,6 +935,7 @@ export default function MarketplacePage() {
                                 <div className="flex-1">
                                     <DatePicker
                                         placeholder="End Date"
+                                        dateFormat="MM/dd/yy"
                                         value={filterEndDate}
                                         onChange={setFilterEndDate}
                                         className="h-10 w-full px-3 rounded-xl border border-gray-200 bg-white text-xs font-normal text-gray-700 shadow-xs hover:border-gray-300"
@@ -825,29 +954,94 @@ export default function MarketplacePage() {
                                     <AccordionContent className="pt-1 pb-3 space-y-2.5">
                                         <div className="space-y-1">
                                             <label className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Trade</label>
-                                            <Select
-                                                value={selectedTradeId}
-                                                onValueChange={(val) => {
-                                                    setSelectedTradeId(val);
-                                                    setSelectedRoleIds([]);
-                                                    setSelectedSpecialtyId("All");
-                                                }}
-                                            >
-                                                <SelectTrigger className="h-9 w-full px-3 rounded-lg border border-gray-200 bg-white text-xs font-normal text-gray-700 shadow-xs">
-                                                    <SelectValue placeholder="Trade" />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    <SelectItem value="All">All Trades</SelectItem>
-                                                    {allTrades.map((t: any) => (
-                                                        <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
-                                                    ))}
-                                                </SelectContent>
-                                            </Select>
+                                            <DropdownMenu onOpenChange={(open) => { if (!open) setTradeSearchText(""); }}>
+                                                <DropdownMenuTrigger asChild>
+                                                    <button
+                                                        type="button"
+                                                        className="h-9 w-full px-3 rounded-lg border border-gray-200 bg-white text-xs font-normal text-gray-700 shadow-xs flex items-center justify-between"
+                                                    >
+                                                        <span className="truncate">
+                                                            {selectedTradeId === "All"
+                                                                ? "All Trades"
+                                                                : (allTrades.find((t: any) => t.id === selectedTradeId)?.name || "Trade")}
+                                                        </span>
+                                                        <ChevronDown size={14} className="text-gray-400 shrink-0" />
+                                                    </button>
+                                                </DropdownMenuTrigger>
+                                                <DropdownMenuContent align="start" className="w-64 p-2 bg-white rounded-lg shadow-lg border border-gray-200">
+                                                    <div className="relative mb-2">
+                                                        <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                                                        <Input
+                                                            placeholder="Search All"
+                                                            value={tradeSearchText}
+                                                            onChange={(e) => setTradeSearchText(e.target.value)}
+                                                            className="h-8 pl-8 pr-2 text-xs"
+                                                        />
+                                                    </div>
+                                                    <div className="max-h-60 overflow-y-auto space-y-2 pr-1">
+                                                        {searchedPopularTrades.length > 0 && (
+                                                            <div>
+                                                                <div className="text-[11px] font-bold text-[#1e3a8a] px-2 py-1">
+                                                                    Popular
+                                                                </div>
+                                                                <div className="space-y-0.5">
+                                                                    {searchedPopularTrades.map((t: any) => (
+                                                                        <button
+                                                                            key={t.id}
+                                                                            type="button"
+                                                                            onClick={() => {
+                                                                                setSelectedTradeId(t.id);
+                                                                                setSelectedRoleIds([]);
+                                                                                setSelectedSpecialtyId("All");
+                                                                            }}
+                                                                            className={`w-full text-left px-2 py-1.5 rounded text-xs hover:bg-gray-100 truncate ${selectedTradeId === t.id ? "font-bold text-primary bg-blue-50" : "text-gray-700"}`}
+                                                                        >
+                                                                            {t.name}
+                                                                        </button>
+                                                                    ))}
+                                                                </div>
+                                                            </div>
+                                                        )}
+                                                        <div>
+                                                            <div className="text-[11px] font-bold text-[#1e3a8a] px-2 py-1 border-t border-gray-100 pt-1.5">
+                                                                All Trades
+                                                            </div>
+                                                            <div className="space-y-0.5">
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => {
+                                                                        setSelectedTradeId("All");
+                                                                        setSelectedRoleIds([]);
+                                                                        setSelectedSpecialtyId("All");
+                                                                    }}
+                                                                    className={`w-full text-left px-2 py-1.5 rounded text-xs hover:bg-gray-100 truncate ${selectedTradeId === "All" ? "font-bold text-primary bg-blue-50" : "text-gray-700"}`}
+                                                                >
+                                                                    All Trades
+                                                                </button>
+                                                                {searchedOtherTrades.map((t: any) => (
+                                                                    <button
+                                                                        key={t.id}
+                                                                        type="button"
+                                                                        onClick={() => {
+                                                                            setSelectedTradeId(t.id);
+                                                                            setSelectedRoleIds([]);
+                                                                            setSelectedSpecialtyId("All");
+                                                                        }}
+                                                                        className={`w-full text-left px-2 py-1.5 rounded text-xs hover:bg-gray-100 truncate ${selectedTradeId === t.id ? "font-bold text-primary bg-blue-50" : "text-gray-700"}`}
+                                                                    >
+                                                                        {t.name}
+                                                                    </button>
+                                                                ))}
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </DropdownMenuContent>
+                                            </DropdownMenu>
                                         </div>
 
                                         <div className="space-y-1">
                                             <label className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Role</label>
-                                            <DropdownMenu>
+                                            <DropdownMenu onOpenChange={(open) => { if (!open) setRoleSearchText(""); }}>
                                                 <DropdownMenuTrigger asChild>
                                                     <button
                                                         type="button"
@@ -863,14 +1057,23 @@ export default function MarketplacePage() {
                                                         <ChevronDown size={14} className="text-gray-400 shrink-0" />
                                                     </button>
                                                 </DropdownMenuTrigger>
-                                                <DropdownMenuContent align="start" className="w-64 p-2 bg-white rounded-lg shadow-lg border border-gray-200 max-h-60 overflow-y-auto">
-                                                    {filteredRoles.length === 0 ? (
-                                                        <div className="p-2 text-xs text-gray-500">
-                                                            {selectedTradeId === "All" ? "Select a trade to see roles" : "No roles found"}
-                                                        </div>
-                                                    ) : (
-                                                        <div className="space-y-1">
-                                                            {filteredRoles.map((r: any) => {
+                                                <DropdownMenuContent align="start" className="w-80 p-2 bg-white rounded-lg shadow-lg border border-gray-200">
+                                                    <div className="relative mb-2">
+                                                        <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                                                        <Input
+                                                            placeholder="Search roles..."
+                                                            value={roleSearchText}
+                                                            onChange={(e) => setRoleSearchText(e.target.value)}
+                                                            className="h-8 pl-8 pr-2 text-xs"
+                                                        />
+                                                    </div>
+                                                    <div className="max-h-60 overflow-y-auto space-y-1 pr-1">
+                                                        {searchedRoles.length === 0 ? (
+                                                            <div className="p-2 text-xs text-gray-500 text-center">
+                                                                {selectedTradeId === "All" && filteredRoles.length === 0 ? "Select a trade to see roles" : "No roles found"}
+                                                            </div>
+                                                        ) : (
+                                                            searchedRoles.map((r: any) => {
                                                                 const isSelected = selectedRoleIds.includes(r.id);
                                                                 const yrs = roleYearsExp[r.id] || "Any";
                                                                 return (
@@ -909,9 +1112,9 @@ export default function MarketplacePage() {
                                                                         )}
                                                                     </div>
                                                                 );
-                                                            })}
-                                                        </div>
-                                                    )}
+                                                            })
+                                                        )}
+                                                    </div>
                                                 </DropdownMenuContent>
                                             </DropdownMenu>
                                         </div>
@@ -923,14 +1126,14 @@ export default function MarketplacePage() {
                                     <AccordionTrigger className="hover:no-underline py-2.5 text-[15px] font-bold text-[#1e293b]">
                                         <span>Specialties / Skills</span>
                                     </AccordionTrigger>
-                                    <AccordionContent className="pt-1 pb-3 space-y-3">
+                                    <AccordionContent className="pt-1 pb-3 space-y-3 px-1">
                                         {/* Search Input */}
-                                        <div className="relative">
+                                        <div className="relative pt-0.5">
                                             <Input
                                                 placeholder="Search All"
                                                 value={specialtySearchText}
                                                 onChange={e => setSpecialtySearchText(e.target.value)}
-                                                className="h-8 pr-8 pl-3 text-xs bg-white rounded-lg border-gray-200"
+                                                className="h-8 pr-8 pl-3 text-xs bg-white rounded-lg border-gray-200 focus-visible:ring-1 focus-visible:ring-primary focus-visible:ring-offset-0"
                                             />
                                             <Search size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
                                         </div>
@@ -979,7 +1182,7 @@ export default function MarketplacePage() {
                                                                             value={yrs}
                                                                             onValueChange={(val) => setSpecialtyYearsExp(prev => ({ ...prev, [s.id]: val }))}
                                                                         >
-                                                                            <SelectTrigger className="h-6 px-2 text-[11px] rounded-full border border-gray-200 bg-white min-w-[58px] gap-1 shadow-2xs">
+                                                                            <SelectTrigger className="h-6 px-1.5 text-[10px] rounded-full border border-gray-200 bg-white min-w-[50px] gap-0.5 shadow-2xs">
                                                                                 <SelectValue />
                                                                             </SelectTrigger>
                                                                             <SelectContent align="end">
@@ -993,7 +1196,6 @@ export default function MarketplacePage() {
                                                             </div>
                                                         );
                                                     })}
-
                                                     {!seeAllSpecialties && !specialtySearchText.trim() && filteredBySearch.length > 6 && (
                                                         <button
                                                             type="button"
@@ -1023,14 +1225,14 @@ export default function MarketplacePage() {
                                     <AccordionTrigger className="hover:no-underline py-2.5 text-[15px] font-bold text-[#1e293b]">
                                         <span>Credentials</span>
                                     </AccordionTrigger>
-                                    <AccordionContent className="pt-1 pb-3 space-y-3">
+                                    <AccordionContent className="pt-1 pb-3 space-y-3 px-1">
                                         {/* Search Input */}
-                                        <div className="relative">
+                                        <div className="relative pt-0.5">
                                             <Input
                                                 placeholder="Search All"
                                                 value={certSearchText}
                                                 onChange={e => setCertSearchText(e.target.value)}
-                                                className="h-8 pr-8 pl-3 text-xs bg-white rounded-lg border-gray-200"
+                                                className="h-8 pr-8 pl-3 text-xs bg-white rounded-lg border-gray-200 focus-visible:ring-1 focus-visible:ring-primary focus-visible:ring-offset-0"
                                             />
                                             <Search size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
                                         </div>
@@ -1380,7 +1582,28 @@ export default function MarketplacePage() {
                                     </AccordionContent>
                                 </AccordionItem>
 
-                                {/* 11. Long-Term Only */}
+                                {/* 11. Primary Role Only */}
+                                <AccordionItem value="primary-role-only" className="border-b-0 py-1">
+                                    <AccordionTrigger className="hover:no-underline py-2.5 text-[15px] font-bold text-[#1e293b]">
+                                        <span>Primary Role Only</span>
+                                    </AccordionTrigger>
+                                    <AccordionContent className="pt-1 pb-3">
+                                        <Select
+                                            value={primaryRoleOnly ? "yes" : "no"}
+                                            onValueChange={(val) => setPrimaryRoleOnly(val === "yes")}
+                                        >
+                                            <SelectTrigger className="h-9 w-full px-3 rounded-lg border border-gray-200 bg-white text-xs font-normal text-gray-700 shadow-xs">
+                                                <SelectValue placeholder="Primary Role Only" />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="no">No</SelectItem>
+                                                <SelectItem value="yes">Yes</SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                    </AccordionContent>
+                                </AccordionItem>
+
+                                {/* 12. Long-Term Only */}
                                 <AccordionItem value="long-term-only" className="border-b-0 py-1">
                                     <AccordionTrigger className="hover:no-underline py-2.5 text-[15px] font-bold text-[#1e293b]">
                                         <span>Long-Term Only</span>
@@ -1557,41 +1780,43 @@ export default function MarketplacePage() {
                                 </div>
                             </div>
 
-                            {/* Row 2: Filter Pills (Distributed across the full page width) */}
+                            {/* Row 2: Filter Pills (Custom proportional widths: compact Date & Zip, larger Trade, longest Role) */}
                             <div className="flex items-center gap-2.5 w-full">
-                                {/* Start Date Pill */}
-                                <div className="flex-1 min-w-[120px]">
+                                {/* Start Date Pill - Compact */}
+                                <div className="w-[115px] shrink-0">
                                     <DatePicker
                                         placeholder="Start Date"
+                                        dateFormat="MM/dd/yy"
                                         value={filterStartDate}
                                         onChange={setFilterStartDate}
-                                        className="h-9 w-full px-3 rounded-lg border border-gray-300 bg-white text-xs font-normal text-gray-700 shadow-xs hover:border-gray-400"
+                                        className="h-9 w-full px-2.5 rounded-lg border border-gray-300 bg-white text-xs font-normal text-gray-700 shadow-xs hover:border-gray-400"
                                     />
                                 </div>
 
-                                {/* End Date Pill */}
-                                <div className="flex-1 min-w-[120px]">
+                                {/* End Date Pill - Compact */}
+                                <div className="w-[115px] shrink-0">
                                     <DatePicker
                                         placeholder="End Date"
+                                        dateFormat="MM/dd/yy"
                                         value={filterEndDate}
                                         onChange={setFilterEndDate}
-                                        className="h-9 w-full px-3 rounded-lg border border-gray-300 bg-white text-xs font-normal text-gray-700 shadow-xs hover:border-gray-400"
+                                        className="h-9 w-full px-2.5 rounded-lg border border-gray-300 bg-white text-xs font-normal text-gray-700 shadow-xs hover:border-gray-400"
                                     />
                                 </div>
 
-                                {/* Zip Code Dropdown Pill */}
-                                <div className="flex-1 min-w-[120px]">
+                                {/* Zip Code Dropdown Pill - Limited width */}
+                                <div className="w-[125px] shrink-0">
                                     <DropdownMenu>
                                         <DropdownMenuTrigger asChild>
                                             <button
                                                 type="button"
-                                                className="h-9 w-full px-3 rounded-lg border border-gray-300 bg-white text-xs font-normal text-gray-700 shadow-xs hover:border-gray-400 flex items-center justify-between gap-2"
+                                                className="h-9 w-full px-3 rounded-lg border border-gray-300 bg-white text-xs font-normal text-gray-700 shadow-xs hover:border-gray-400 flex items-center justify-between gap-1.5"
                                             >
                                                 <span className="truncate">
                                                     {selectedProjectId !== "All"
                                                         ? (() => {
                                                             const p = companyProjects.find((x: any) => x.id === selectedProjectId);
-                                                            return p?.zip ? `${p.zip} (${p.name})` : (p?.name || "Project");
+                                                            return p?.zip ? `${p.zip}` : (p?.name || "Project");
                                                         })()
                                                         : (zipInputValue.trim() ? `Zip: ${zipInputValue.trim()}` : "Zip Code")}
                                                 </span>
@@ -1618,13 +1843,6 @@ export default function MarketplacePage() {
                                                     <div className="text-[10px] font-semibold text-gray-400 px-2 uppercase tracking-wider">
                                                         Or Choose Project
                                                     </div>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => { setSelectedProjectId("All"); setZipInputValue(""); }}
-                                                        className={`w-full text-left px-2 py-1.5 rounded text-xs hover:bg-gray-100 ${selectedProjectId === "All" && !zipInputValue ? "font-bold text-primary" : "text-gray-700"}`}
-                                                    >
-                                                        All Locations
-                                                    </button>
                                                     {companyProjects.map((p: any) => (
                                                         <button
                                                             key={p.id}
@@ -1652,35 +1870,107 @@ export default function MarketplacePage() {
                                     </DropdownMenu>
                                 </div>
 
-                                {/* Trade Dropdown Pill */}
-                                <div className="flex-1 min-w-[120px]">
-                                    <Select
-                                        value={selectedTradeId}
-                                        onValueChange={(val) => {
-                                            setSelectedTradeId(val);
-                                            setSelectedRoleIds([]);
-                                            setSelectedSpecialtyId("All");
-                                        }}
-                                    >
-                                        <SelectTrigger className="h-9 w-full px-3 rounded-lg border border-gray-300 bg-white text-xs font-normal text-gray-700 shadow-xs hover:border-gray-400 focus:ring-1 focus:ring-primary flex items-center justify-between gap-2">
-                                            <span className="truncate">
-                                                {selectedTradeId === "All"
-                                                    ? "Trade"
-                                                    : (allTrades.find((t: any) => t.id === selectedTradeId)?.name || "Trade")}
-                                            </span>
-                                        </SelectTrigger>
-                                        <SelectContent align="start">
-                                            <SelectItem value="All">All Trades</SelectItem>
-                                            {allTrades.map((t: any) => (
-                                                <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
+                                {/* Trade Dropdown Pill - Searchable, Scrollable, with Popular Trades */}
+                                <div className="flex-[1.2] min-w-[140px]">
+                                    <DropdownMenu onOpenChange={(open) => { if (!open) setTradeSearchText(""); }}>
+                                        <DropdownMenuTrigger asChild>
+                                            <button
+                                                type="button"
+                                                className="h-9 w-full px-3 rounded-lg border border-gray-300 bg-white text-xs font-normal text-gray-700 shadow-xs hover:border-gray-400 flex items-center justify-between gap-2"
+                                            >
+                                                <span className="truncate">
+                                                    {selectedTradeId === "All"
+                                                        ? "Trade"
+                                                        : (allTrades.find((t: any) => t.id === selectedTradeId)?.name || "Trade")}
+                                                </span>
+                                                <ChevronDown size={14} className="text-gray-400 shrink-0" />
+                                            </button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align="start" className="w-64 p-2 bg-white rounded-lg shadow-lg border border-gray-200">
+                                            {/* Search All input */}
+                                            <div className="relative mb-2">
+                                                <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                                                <Input
+                                                    placeholder="Search All"
+                                                    value={tradeSearchText}
+                                                    onChange={(e) => setTradeSearchText(e.target.value)}
+                                                    className="h-8 pl-8 pr-2 text-xs"
+                                                />
+                                            </div>
+
+                                            {/* Scrollable list */}
+                                            <div className="max-h-60 overflow-y-auto space-y-2 pr-1">
+                                                {/* Popular Trades */}
+                                                {searchedPopularTrades.length > 0 && (
+                                                    <div>
+                                                        <div className="text-[11px] font-bold text-[#1e3a8a] px-2 py-1">
+                                                            Popular
+                                                        </div>
+                                                        <div className="space-y-0.5">
+                                                            {searchedPopularTrades.map((t: any) => (
+                                                                <button
+                                                                    key={t.id}
+                                                                    type="button"
+                                                                    onClick={() => {
+                                                                        setSelectedTradeId(t.id);
+                                                                        setSelectedRoleIds([]);
+                                                                        setSelectedSpecialtyId("All");
+                                                                    }}
+                                                                    className={`w-full text-left px-2 py-1.5 rounded text-xs hover:bg-gray-100 truncate ${selectedTradeId === t.id ? "font-bold text-primary bg-blue-50" : "text-gray-700"}`}
+                                                                >
+                                                                    {t.name}
+                                                                </button>
+                                                            ))}
+                                                        </div>
+                                                    </div>
+                                                )}
+
+                                                {/* All Trades */}
+                                                <div>
+                                                    <div className="text-[11px] font-bold text-[#1e3a8a] px-2 py-1 border-t border-gray-100 pt-1.5">
+                                                        All Trades
+                                                    </div>
+                                                    <div className="space-y-0.5">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                setSelectedTradeId("All");
+                                                                setSelectedRoleIds([]);
+                                                                setSelectedSpecialtyId("All");
+                                                            }}
+                                                            className={`w-full text-left px-2 py-1.5 rounded text-xs hover:bg-gray-100 truncate ${selectedTradeId === "All" ? "font-bold text-primary bg-blue-50" : "text-gray-700"}`}
+                                                        >
+                                                            All Trades
+                                                        </button>
+                                                        {searchedOtherTrades.map((t: any) => (
+                                                            <button
+                                                                key={t.id}
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    setSelectedTradeId(t.id);
+                                                                    setSelectedRoleIds([]);
+                                                                    setSelectedSpecialtyId("All");
+                                                                }}
+                                                                className={`w-full text-left px-2 py-1.5 rounded text-xs hover:bg-gray-100 truncate ${selectedTradeId === t.id ? "font-bold text-primary bg-blue-50" : "text-gray-700"}`}
+                                                            >
+                                                                {t.name}
+                                                            </button>
+                                                        ))}
+                                                        {searchedPopularTrades.length === 0 && searchedOtherTrades.length === 0 && (
+                                                            <div className="p-2 text-xs text-gray-500 text-center">
+                                                                No trades match &ldquo;{tradeSearchText}&rdquo;
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
                                 </div>
 
-                                {/* Role Dropdown Pill */}
-                                <div className="flex-1 min-w-[120px]">
-                                    <DropdownMenu>
+                                {/* Role Dropdown Pill - Longest width, Searchable, Wider, with Experience (Yrs) */}
+                                <div className="flex-[1.8] min-w-[180px]">
+                                    <DropdownMenu onOpenChange={(open) => { if (!open) setRoleSearchText(""); }}>
                                         <DropdownMenuTrigger asChild>
                                             <button
                                                 type="button"
@@ -1696,48 +1986,82 @@ export default function MarketplacePage() {
                                                 <ChevronDown size={14} className="text-gray-400 shrink-0" />
                                             </button>
                                         </DropdownMenuTrigger>
-                                        <DropdownMenuContent align="start" className="w-56 p-2 bg-white rounded-lg shadow-lg border border-gray-200 max-h-60 overflow-y-auto">
-                                            {filteredRoles.length === 0 ? (
-                                                <div className="p-2 text-xs text-gray-500">
-                                                    {selectedTradeId === "All" ? "Select a trade to see roles" : "No roles found"}
-                                                </div>
-                                            ) : (
-                                                <div className="space-y-1">
-                                                    {filteredRoles.map((r: any) => {
+                                        <DropdownMenuContent align="start" className="w-80 p-2 bg-white rounded-lg shadow-lg border border-gray-200">
+                                            {/* Search Roles Input */}
+                                            <div className="relative mb-2">
+                                                <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                                                <Input
+                                                    placeholder="Search roles..."
+                                                    value={roleSearchText}
+                                                    onChange={(e) => setRoleSearchText(e.target.value)}
+                                                    className="h-8 pl-8 pr-2 text-xs"
+                                                />
+                                            </div>
+
+                                            <div className="max-h-60 overflow-y-auto space-y-1 pr-1">
+                                                {searchedRoles.length === 0 ? (
+                                                    <div className="p-2 text-xs text-gray-500 text-center">
+                                                        {selectedTradeId === "All" && filteredRoles.length === 0
+                                                            ? "Select a trade to see roles"
+                                                            : "No roles found"}
+                                                    </div>
+                                                ) : (
+                                                    searchedRoles.map((r: any) => {
                                                         const isSelected = selectedRoleIds.includes(r.id);
+                                                        const yrs = roleYearsExp[r.id] || "Any";
                                                         return (
-                                                            <label
+                                                            <div
                                                                 key={r.id}
-                                                                className="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-gray-100 cursor-pointer text-xs text-gray-700"
+                                                                className="flex items-center justify-between gap-2 px-2 py-1.5 rounded hover:bg-gray-100 text-xs text-gray-700"
                                                             >
-                                                                <Checkbox
-                                                                    checked={isSelected}
-                                                                    onCheckedChange={(checked) => {
-                                                                        if (checked) {
-                                                                            setSelectedRoleIds([...selectedRoleIds, r.id]);
-                                                                        } else {
-                                                                            setSelectedRoleIds(selectedRoleIds.filter((id) => id !== r.id));
-                                                                        }
-                                                                        setSelectedSpecialtyId("All");
-                                                                    }}
-                                                                />
-                                                                <span className="truncate">{r.name}</span>
-                                                            </label>
+                                                                <label className="flex items-center gap-2 cursor-pointer flex-1 min-w-0">
+                                                                    <Checkbox
+                                                                        checked={isSelected}
+                                                                        onCheckedChange={(checked) => {
+                                                                            if (checked) {
+                                                                                setSelectedRoleIds([...selectedRoleIds, r.id]);
+                                                                            } else {
+                                                                                setSelectedRoleIds(selectedRoleIds.filter((id) => id !== r.id));
+                                                                            }
+                                                                            setSelectedSpecialtyId("All");
+                                                                        }}
+                                                                    />
+                                                                    <span className="truncate">{r.name}</span>
+                                                                </label>
+                                                                {isSelected && (
+                                                                    <div className="flex items-center gap-1 shrink-0">
+                                                                        <span className="text-[10px] text-gray-500 font-medium">Yrs:</span>
+                                                                        <Select
+                                                                            value={yrs}
+                                                                            onValueChange={(val) => setRoleYearsExp(prev => ({ ...prev, [r.id]: val }))}
+                                                                        >
+                                                                            <SelectTrigger className="h-6 px-1.5 text-[10px] rounded-full border border-gray-200 bg-white min-w-[50px] gap-0.5 shadow-2xs">
+                                                                                <SelectValue />
+                                                                            </SelectTrigger>
+                                                                            <SelectContent align="end">
+                                                                                {["Any", "1 +", "2 +", "3 +", "5 +", "8 +", "10 +", "15 +", "20 +", "30 +"].map(opt => (
+                                                                                    <SelectItem key={opt} value={opt} className="text-xs">{opt}</SelectItem>
+                                                                                ))}
+                                                                            </SelectContent>
+                                                                        </Select>
+                                                                    </div>
+                                                                )}
+                                                            </div>
                                                         );
-                                                    })}
-                                                    {selectedRoleIds.length > 0 && (
-                                                        <div className="pt-2 mt-1 border-t border-gray-100">
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => setSelectedRoleIds([])}
-                                                                className="w-full text-center text-[11px] text-red-600 hover:text-red-700 font-medium py-1"
-                                                            >
-                                                                Clear Selected Roles
-                                                            </button>
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            )}
+                                                    })
+                                                )}
+                                                {selectedRoleIds.length > 0 && (
+                                                    <div className="pt-2 mt-1 border-t border-gray-100">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setSelectedRoleIds([])}
+                                                            className="w-full text-center text-[11px] text-red-600 hover:text-red-700 font-medium py-1"
+                                                        >
+                                                            Clear Selected Roles
+                                                        </button>
+                                                    </div>
+                                                )}
+                                            </div>
                                         </DropdownMenuContent>
                                     </DropdownMenu>
                                 </div>

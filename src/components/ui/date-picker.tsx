@@ -15,6 +15,7 @@ export interface DatePickerProps {
     value?: Date;
     onChange?: (date?: Date) => void;
     placeholder?: string;
+    dateFormat?: string;
     className?: string;
     fromYear?: number;
     toYear?: number;
@@ -27,6 +28,7 @@ export function DatePicker({
     value,
     onChange,
     placeholder = "Pick a date",
+    dateFormat,
     className,
     fromYear,
     toYear,
@@ -44,7 +46,7 @@ export function DatePicker({
                 <PopoverTrigger asChild>
                     <Button variant={"outline"} className={cn( "w-full justify-start text-left font-normal pr-8", !value && "text-muted-foreground", className )} >
                         <CalendarIcon className="mr-2 h-4 w-4 shrink-0" />
-                        <span className="truncate">{value ? format(value, "PPP") : <span>{placeholder}</span>}</span>
+                        <span className="truncate">{value ? format(value, dateFormat || "PPP") : <span>{placeholder}</span>}</span>
                     </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-auto p-0" align="start">
