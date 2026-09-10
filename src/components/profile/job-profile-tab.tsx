@@ -201,98 +201,89 @@ function RoleEditorCard({
                 {/* Specialties Selector */}
                 {role.role_id && (
                     <div className="pt-2 border-t border-gray-100 space-y-2">
-                        <div className="flex items-center justify-between">
-                            <Label className="text-xs font-bold text-gray-700">Specialties</Label>
-                            {availableSpecialties.length > 0 && role.specialty_ids.length < availableSpecialties.length && (
-                                <Select
-                                    value=""
-                                    onValueChange={(val) => {
-                                        if (val && !role.specialty_ids.includes(val)) {
-                                            onChange({ ...role, specialty_ids: [...role.specialty_ids, val] });
-                                        }
-                                    }}
-                                >
-                                    <SelectTrigger className="w-auto h-7 text-xs border border-dashed border-gray-300 text-gray-600 py-0 px-3 rounded-full hover:border-primary hover:text-primary focus:ring-0 shadow-none cursor-pointer">
-                                        <div className="flex items-center gap-1">
-                                            <Plus size={12} strokeWidth={2.5} />
-                                            <span>Add Specialty</span>
-                                        </div>
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {availableSpecialties.filter((s) => !role.specialty_ids.includes(s.id)).map((s) => (
-                                            <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            )}
-                        </div>
+                        <Label className="text-xs font-bold text-gray-700 flex items-center gap-1">
+                            Specialties
+                            <InfoTooltip text="Select all specialties you have experience with in this role." />
+                        </Label>
 
-                        {/* Selected Specialties Pills */}
-                        <div className="flex flex-wrap items-center gap-1.5 min-h-[36px]">
-                            {role.specialty_ids.map((id) => {
-                                const s = availableSpecialties.find((x) => x.id === id);
-                                if (!s) return null;
-                                const currentYrs = role.specialty_years?.[s.id] || "yrs";
-                                return (
-                                    <span
-                                        key={s.id}
-                                        className="inline-flex items-center gap-1 pl-3 pr-1.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 shadow-xs"
-                                    >
-                                        <span className="whitespace-nowrap">{s.name} -</span>
-                                        <DropdownMenu>
-                                            <DropdownMenuTrigger asChild>
-                                                <button
-                                                    type="button"
-                                                    className="underline decoration-dotted underline-offset-2 hover:text-emerald-950 font-bold focus:outline-none cursor-pointer"
-                                                >
-                                                    {currentYrs}
-                                                </button>
-                                            </DropdownMenuTrigger>
-                                            <DropdownMenuContent align="start" className="min-w-[5.5rem] p-1 bg-white border border-gray-200 shadow-lg rounded-md">
-                                                {EXPERIENCE_OPTIONS.map((opt) => (
-                                                    <DropdownMenuItem
-                                                        key={opt}
-                                                        onClick={() => {
-                                                            const nextYears = { ...(role.specialty_years || {}) };
-                                                            if (opt === "yrs") {
-                                                                delete nextYears[s.id];
-                                                            } else {
-                                                                nextYears[s.id] = opt;
-                                                            }
-                                                            onChange({ ...role, specialty_years: nextYears });
-                                                        }}
-                                                        className={`text-xs py-1 px-2 cursor-pointer rounded ${currentYrs === opt ? "font-bold bg-emerald-50 text-emerald-800" : "hover:bg-gray-100"}`}
-                                                    >
-                                                        {opt}
-                                                    </DropdownMenuItem>
-                                                ))}
-                                            </DropdownMenuContent>
-                                        </DropdownMenu>
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                const nextYears = { ...(role.specialty_years || {}) };
-                                                delete nextYears[s.id];
-                                                onChange({
-                                                    ...role,
-                                                    specialty_ids: role.specialty_ids.filter((x) => x !== s.id),
-                                                    specialty_years: nextYears,
-                                                });
-                                            }}
-                                            className="text-emerald-500 hover:text-red-600 transition-colors ml-1 cursor-pointer"
-                                            aria-label={`Remove ${s.name}`}
+                        {availableSpecialties.length > 0 ? (
+                            <div className="flex flex-wrap items-center gap-1.5 min-h-[36px]">
+                                {availableSpecialties.map((s) => {
+                                    const active = (role.specialty_ids || []).includes(s.id);
+                                    const currentYrs = role.specialty_years?.[s.id] || "yrs";
+                                    return (
+                                        <span
+                                            key={s.id}
+                                            className={`inline-flex items-center text-xs font-semibold rounded-full border transition-all ${
+                                                active
+                                                    ? 'bg-primary text-white border-primary shadow-xs pl-3 pr-2 py-1 gap-1.5'
+                                                    : 'bg-white text-gray-600 border-gray-300 hover:border-primary hover:text-primary px-3 py-1.5 cursor-pointer'
+                                            }`}
+                                            onClick={!active ? () => onChange({ ...role, specialty_ids: [...(role.specialty_ids || []), s.id] }) : undefined}
                                         >
-                                            <X size={12} strokeWidth={2.5} />
-                                        </button>
-                                    </span>
-                                );
-                            })}
-                            {role.specialty_ids.length === 0 && (
-                                <span className="text-xs text-text-tertiary italic">
-                                    {availableSpecialties.length > 0 ? "No specialties selected yet. Click 'Add Specialty' to select." : "No specialties cataloged for this role."}
-                                </span>
-                            )}
-                        </div>
+                                            {active ? (
+                                                <>
+                                                    <span className="whitespace-nowrap">{s.name} -</span>
+                                                    <DropdownMenu>
+                                                        <DropdownMenuTrigger asChild>
+                                                            <button
+                                                                type="button"
+                                                                className="underline decoration-dotted underline-offset-2 hover:text-blue-100 font-bold focus:outline-none cursor-pointer"
+                                                            >
+                                                                {currentYrs}
+                                                            </button>
+                                                        </DropdownMenuTrigger>
+                                                        <DropdownMenuContent align="start" className="min-w-[5.5rem] p-1 bg-white border border-gray-200 shadow-lg rounded-md">
+                                                            {EXPERIENCE_OPTIONS.map((opt) => (
+                                                                <DropdownMenuItem
+                                                                    key={opt}
+                                                                    onClick={(e) => {
+                                                                        e.stopPropagation();
+                                                                        const nextYears = { ...(role.specialty_years || {}) };
+                                                                        if (opt === "yrs") {
+                                                                            delete nextYears[s.id];
+                                                                        } else {
+                                                                            nextYears[s.id] = opt;
+                                                                        }
+                                                                        onChange({ ...role, specialty_years: nextYears });
+                                                                    }}
+                                                                    className={`text-xs py-1 px-2 cursor-pointer rounded ${currentYrs === opt ? "font-bold bg-blue-50 text-blue-800" : "hover:bg-gray-100 text-gray-900"}`}
+                                                                >
+                                                                    {opt}
+                                                                </DropdownMenuItem>
+                                                            ))}
+                                                        </DropdownMenuContent>
+                                                    </DropdownMenu>
+                                                    <button
+                                                        type="button"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            const nextYears = { ...(role.specialty_years || {}) };
+                                                            delete nextYears[s.id];
+                                                            onChange({
+                                                                ...role,
+                                                                specialty_ids: (role.specialty_ids || []).filter((x) => x !== s.id),
+                                                                specialty_years: nextYears,
+                                                            });
+                                                        }}
+                                                        className="text-white/80 hover:text-white transition-colors cursor-pointer ml-0.5"
+                                                        aria-label={`Deselect ${s.name}`}
+                                                    >
+                                                        <X size={12} strokeWidth={2.5} />
+                                                    </button>
+                                                </>
+                                            ) : (
+                                                <span>{s.name}</span>
+                                            )}
+                                        </span>
+                                    );
+                                })}
+                            </div>
+                        ) : (
+                            <span className="text-xs text-text-tertiary italic">
+                                No specialties cataloged for this role.
+                            </span>
+                        )}
                     </div>
                 )}
 
@@ -530,8 +521,11 @@ export function JobProfileTab({ userId, initialData, onDirtyChange, onSaveSucces
                         role_id: rolesRes.primaryRole.role_id || "",
                         years_of_experience: rolesRes.primaryRole.years_of_experience || 0,
                         specialty_ids: (rolesRes.primaryRole.specialties || []).map((s: any) => s.id || s.specialty_id || s),
+                        specialty_years: rolesRes.primaryRole.specialty_years || {},
                         sectors: rolesRes.primaryRole.sectors || [],
+                        sector_years: rolesRes.primaryRole.sector_years || {},
                         project_types: rolesRes.primaryRole.project_types || [],
+                        project_type_years: rolesRes.primaryRole.project_type_years || {},
                     };
                 } else if (initialData.trade && loadedTrades.length > 0) {
                     const matchedTrade = loadedTrades.find(
@@ -548,8 +542,11 @@ export function JobProfileTab({ userId, initialData, onDirtyChange, onSaveSucces
                     role_id: r.role_id || "",
                     years_of_experience: r.years_of_experience || 0,
                     specialty_ids: (r.specialties || []).map((s: any) => s.id || s.specialty_id || s),
+                    specialty_years: r.specialty_years || {},
                     sectors: r.sectors || [],
+                    sector_years: r.sector_years || {},
                     project_types: r.project_types || [],
+                    project_type_years: r.project_type_years || {},
                 }));
 
 
@@ -589,7 +586,7 @@ export function JobProfileTab({ userId, initialData, onDirtyChange, onSaveSucces
         }
         setSecondaryRoles((prev) => [
             ...prev,
-            { trade_id: "", role_id: "", years_of_experience: 0, specialty_ids: [], sectors: [], project_types: [] },
+            { trade_id: "", role_id: "", years_of_experience: 0, specialty_ids: [], specialty_years: {}, sectors: [], sector_years: {}, project_types: [], project_type_years: {} },
         ]);
     };
 
