@@ -8,6 +8,7 @@ interface QuickCalendarPopoverProps {
     workerName: string;
     blockedDates?: string[] | null;
     conflictDates?: string[];
+    availableDates?: string[];
     startDate?: string | null;
     endDate?: string | null;
     variant?: "button" | "icon";
@@ -17,6 +18,7 @@ export function QuickCalendarPopover({
     workerName,
     blockedDates = [],
     conflictDates = [],
+    availableDates = [],
     startDate,
     endDate,
     variant = "button",
@@ -49,6 +51,12 @@ export function QuickCalendarPopover({
     // Formatted date string for lookup: YYYY-MM-DD
     const isDateBlocked = (day: number) => {
         const dStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+        // If specific available_dates are specified, day must be included
+        if (availableDates && availableDates.length > 0 && !availableDates.includes(dStr)) {
+            return true;
+        }
+        if (startDate && dStr < startDate.slice(0, 10)) return true;
+        if (endDate && dStr > endDate.slice(0, 10)) return true;
         if (blockedDates && blockedDates.includes(dStr)) return true;
         if (conflictDates && conflictDates.includes(dStr)) return true;
         return false;

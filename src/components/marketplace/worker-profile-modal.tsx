@@ -9,7 +9,7 @@ import { WorkerData, WorkerRole } from "@/components/marketplace/marketplace-wor
 import {
     Star, Shield, Briefcase, Calendar as CalendarIcon,
     ShoppingCart, Loader2, CheckCircle2, ChevronRight, ChevronLeft,
-    Building2, X, AlertTriangle, MessageSquare, Heart
+    Building2, X, AlertTriangle, MessageSquare, Heart, Zap
 } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import { ToastAction } from "@/components/ui/toast";
@@ -22,6 +22,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
 
 interface WorkerProfileModalProps {
     worker: WorkerData | null;
@@ -62,11 +63,11 @@ export function WorkerProfileModal({
     const [isMobileTrayOpen, setIsMobileTrayOpen] = useState(false);
     const [expandedSecondaryIdx, setExpandedSecondaryIdx] = useState<number | null>(null);
 
-    // Dynamic Booking Rail State
+    // Dynamic Booking Rail State (Developer Brief: 2-contract structure: Fixed Dates vs Ongoing)
     const [selectedRoleType, setSelectedRoleType] = useState<string>("primary");
     const [shiftLengthHours, setShiftLengthHours] = useState<number>(8);
     const [startTime, setStartTime] = useState<string>("07:00 AM");
-    const [bookingType, setBookingType] = useState<"same-day" | "short" | "long" | null>(null);
+    const [bookingStructure, setBookingStructure] = useState<"fixed" | "ongoing" | null>(null);
     const [selectedDates, setSelectedDates] = useState<string[]>([]);
     const [calendarStartDay, setCalendarStartDay] = useState<Date>(() => {
         const d = new Date();
@@ -83,7 +84,7 @@ export function WorkerProfileModal({
     // Reset booking selection whenever a new worker profile is opened
     useEffect(() => {
         if (isOpen && worker) {
-            setBookingType(null);
+            setBookingStructure(null);
             setSelectedDates([]);
             setSelectedRoleType("primary");
             setSelectedSpecialty("all");
@@ -150,15 +151,15 @@ export function WorkerProfileModal({
     // Minimum billable hours constraint
     const minHours = worker.minimum_shift_length_hours || 4;
 
-    // Financial Calculation
+    // Rate calculations
     const allInclusiveRate = worker.hourly_rate * 1.30;
-    const dayCount = selectedDates.length || 1;
-    const estimatedTotal = bookingType === "long"
-        ? 40 * allInclusiveRate // Long-term 40h guarantee baseline
-        : dayCount * shiftLengthHours * allInclusiveRate;
 
     // Date Availability check
     const isDateBlockedOrUnavailable = (dateStr: string) => {
+        // If worker has explicit available_dates list defined, date must be in it
+        if (worker.available_dates && worker.available_dates.length > 0 && !worker.available_dates.includes(dateStr)) {
+            return true;
+        }
         // Check worker start/end boundaries if present
         if (worker.start_date && dateStr < worker.start_date.slice(0, 10)) return true;
         if (worker.end_date && dateStr > worker.end_date.slice(0, 10)) return true;
@@ -183,57 +184,96 @@ export function WorkerProfileModal({
         return !isDateBlockedOrUnavailable(dateStr);
     };
 
+    // Helper: Compute next 10 business days (skipping Sat & Sun) starting on startDateStr
+    const getNext10BusinessDays = (startDateStr: string): string[] => {
+        const dates: string[] = [];
+        const cur = new Date(startDateStr + "T00:00:00");
+        while (dates.length < 10) {
+            const dayOfWeek = cur.getDay(); // 0 = Sun, 6 = Sat
+            if (dayOfWeek !== 0 && dayOfWeek !== 6) {
+                dates.push(formatLocalDate(cur));
+            }
+            cur.setDate(cur.getDate() + 1);
+        }
+        return dates;
+    };
+
+    // Helper: Calculate Ongoing eligibility (at least 7 green business days out of next 10)
+    const ongoingEligibility = (() => {
+        if (bookingStructure !== "ongoing" || selectedDates.length === 0) {
+            return { isValid: true, availableCount: 0, total: 10, conflictDates: [] };
+        }
+        const bDays = getNext10BusinessDays(selectedDates[0]);
+        const availableBDays = bDays.filter((d) => isDateAvailable(d));
+        const conflictBDays = bDays.filter((d) => !isDateAvailable(d));
+        return {
+            isValid: availableBDays.length >= 7,
+            availableCount: availableBDays.length,
+            total: 10,
+            conflictDates: conflictBDays,
+        };
+    })();
+
+    // Helper: Short Notice Dispatch calculation
+    // Triggered if earliest selected date is today or tomorrow, and worker has opted into short notice
+    const isShortNotice = (() => {
+        if (selectedDates.length === 0) return false;
+        const today = new Date();
+        const todayStr = formatLocalDate(today);
+        const tomorrow = new Date(today);
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        const tomorrowStr = formatLocalDate(tomorrow);
+
+        const earliestDate = [...selectedDates].sort()[0];
+        return earliestDate === todayStr || earliestDate === tomorrowStr;
+    })();
+
+    const isShortNoticeApplied = isShortNotice && worker.same_day_opt_in;
+
+    // Financial Calculation for Fixed Dates vs Ongoing
+    const dayCount = selectedDates.length;
+    const totalHoursFixed = dayCount * shiftLengthHours;
+    const estimatedTotalFixed = totalHoursFixed * allInclusiveRate;
+
+    // Ongoing First Week Estimate: calculate available shifts in first 5 business days from start date
+    const ongoingFirstWeekShifts = (() => {
+        if (bookingStructure !== "ongoing" || selectedDates.length === 0) return 5;
+        const bDays = getNext10BusinessDays(selectedDates[0]).slice(0, 5);
+        const availCount = bDays.filter((d) => isDateAvailable(d)).length;
+        return availCount > 0 ? availCount : 5;
+    })();
+    const ongoingFirstWeekEst = ongoingFirstWeekShifts * shiftLengthHours * allInclusiveRate;
+
     const isInCart = cartItems.some((item) => item.employee_id === worker.user_id);
 
     const handleDateToggle = (dateStr: string) => {
         if (!isDateAvailable(dateStr)) return;
 
-        if (bookingType === "same-day" || bookingType === "long") {
-            // Single date selection
+        if (bookingStructure === "ongoing") {
+            // Single Start Date selection for Ongoing
             setSelectedDates([dateStr]);
         } else {
-            // Short-term: 1 week or less (maximum 7 consecutive calendar days)
-            if (selectedDates.includes(dateStr) && selectedDates.length > 1) {
-                setSelectedDates(selectedDates.filter(d => d !== dateStr));
-            } else if (selectedDates.length === 0) {
-                setSelectedDates([dateStr]);
-            } else if (selectedDates.length === 1) {
-                // Select range between existing single date and clicked date
-                const d1 = selectedDates[0];
-                const d2 = dateStr;
-                const startStr = d1 < d2 ? d1 : d2;
-                const endStr = d1 < d2 ? d2 : d1;
-                
-                const cur = new Date(startStr + "T00:00:00");
-                const end = new Date(endStr + "T00:00:00");
+            // Fixed Dates: Flexible discrete multi-date picker
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const targetDate = new Date(dateStr + "T00:00:00");
+            const diffDaysFromToday = Math.ceil((targetDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
 
-                // Check difference in days (start to end inclusive)
-                const diffTime = Math.abs(end.getTime() - cur.getTime());
-                const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+            if (diffDaysFromToday > 30) {
+                toast({
+                    title: "Advance Horizon Notice",
+                    description: "Fixed dates can be scheduled up to 30 days in advance.",
+                    variant: "destructive",
+                });
+                return;
+            }
 
-                if (diffDays > 7) {
-                    toast({
-                        title: "Short-Term Limit Exceeded",
-                        description: "Short-term bookings are restricted to 1 week or less (up to 7 days). For longer projects, please select 'Long-Term'.",
-                        variant: "destructive",
-                    });
-                    // Reset to clicked date
-                    setSelectedDates([dateStr]);
-                    return;
-                }
-
-                const newRange: string[] = [];
-                while (cur <= end) {
-                    const str = formatLocalDate(cur);
-                    if (isDateAvailable(str)) {
-                        newRange.push(str);
-                    }
-                    cur.setDate(cur.getDate() + 1);
-                }
-                setSelectedDates(newRange.length > 0 ? newRange : [dateStr]);
+            if (selectedDates.includes(dateStr)) {
+                // Deselect date
+                setSelectedDates(selectedDates.filter((d) => d !== dateStr));
             } else {
-                // If already multiple dates selected, start fresh with clicked date
-                setSelectedDates([dateStr]);
+                // Add date and sort chronologically
+                setSelectedDates([...selectedDates, dateStr].sort());
             }
         }
     };
@@ -271,12 +311,12 @@ export function WorkerProfileModal({
                     employee_id: worker.user_id,
                     hourly_rate: worker.hourly_rate,
                     start_date: startIso,
-                    end_date: bookingType === "long" ? new Date(new Date(startIso).getTime() + 30 * 24 * 60 * 60 * 1000).toISOString() : endIso,
+                    end_date: bookingStructure === "ongoing" ? new Date(new Date(startIso).getTime() + 30 * 24 * 60 * 60 * 1000).toISOString() : endIso,
                     shift_hours: shiftLengthHours,
                     start_time: startTime,
                     shift_start_time: start24,
                     shift_end_time: end24,
-                    booking_type: bookingType === "long" ? "long" : "short",
+                    booking_type: bookingStructure === "ongoing" ? "long" : "short",
                     role_id: activeRole?.role_id,
                     trade_id: activeRole?.trade_id,
                 }),
@@ -290,7 +330,7 @@ export function WorkerProfileModal({
             await refreshCart();
             toast({
                 title: "Worker Added to Cart",
-                description: `${worker.display_name} has been added for ${bookingType === "long" ? "Long-Term Placement" : `${selectedDates.length} day(s)`}.`,
+                description: `${worker.display_name} has been added for ${bookingStructure === "ongoing" ? "Ongoing Placement (3-Day Recall)" : `${selectedDates.length} day(s)`}.`,
                 variant: "success",
                 action: (
                     <ToastAction altText="Go to Cart" onClick={() => router.push("/app/cart")}>
@@ -797,13 +837,46 @@ export function WorkerProfileModal({
 
     const renderBookingRail = (isMobileTray = false) => {
         // Step progressive disclosure flags
-        // 1 & 2 are initial.
-        // Step 3 (Shift Details) appears ONLY after Step 2 (Booking Type) is selected.
-        const hasStep2Selection = Boolean(bookingType);
-        // Step 4 (Select Dates) appears when bookingType is selected.
-        const hasStep4Ready = Boolean(bookingType);
-        // Step 5 (Summary & Total) appears ONLY once at least one date is selected.
+        // State 1: bookingStructure is null (Steps 3, 4, 5 collapsed with informative prompt box)
+        // State 2: bookingStructure === "fixed" (Steps 3, 4, 5 visible for picking dates and upfront cost)
+        // State 3: bookingStructure === "ongoing" (Steps 3, 4, 5 visible for start date and recall terms)
+        const hasStructureSelected = Boolean(bookingStructure);
         const hasDateSelected = selectedDates.length > 0;
+
+        // Validation for Ongoing booking:
+        // Must have start date and satisfy 7 green days out of next 10 business days
+        const isOngoingValid = bookingStructure === "ongoing" ? (hasDateSelected && ongoingEligibility.isValid) : true;
+
+        const isCheckoutDisabled =
+            isAdding ||
+            isInCart ||
+            allRoles.length === 0 ||
+            !hasStructureSelected ||
+            !hasDateSelected ||
+            (bookingStructure === "ongoing" && !isOngoingValid);
+
+        // Format start and end times for summary display
+        const getFormattedShiftTimes = () => {
+            const match = startTime.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+            let start24H = 7;
+            let start24M = 0;
+            if (match) {
+                let hours = parseInt(match[1], 10);
+                const minutes = parseInt(match[2], 10);
+                const ampm = match[3].toUpperCase();
+                if (ampm === "PM" && hours < 12) hours += 12;
+                if (ampm === "AM" && hours === 12) hours = 0;
+                start24H = hours;
+                start24M = minutes;
+            }
+            const totalMin = start24H * 60 + start24M + shiftLengthHours * 60;
+            const endH = Math.floor(totalMin / 60) % 24;
+            const endM = totalMin % 60;
+            const endAmpm = endH >= 12 ? "PM" : "AM";
+            const end12H = endH % 12 === 0 ? 12 : endH % 12;
+            const formattedEndTime = `${String(end12H).padStart(2, "0")}:${String(endM).padStart(2, "0")} ${endAmpm}`;
+            return `${startTime} – ${formattedEndTime}`;
+        };
 
         return (
             <div className={`w-full ${isMobileTray ? "p-0" : "lg:w-[390px] bg-gray-50/70 border-t lg:border-t-0 lg:border-l border-gray-200 shrink-0"} flex flex-col h-full min-h-0`}>
@@ -837,12 +910,12 @@ export function WorkerProfileModal({
                                     BOOK THIS WORKER
                                 </h3>
                                 <p className="text-base font-extrabold text-gray-900">
-                                    ${allInclusiveRate.toFixed(2)} <span className="text-xs font-normal text-gray-500">/ hr</span>
+                                    ${allInclusiveRate.toFixed(2)} <span className="text-xs font-normal text-gray-500">/ hr (All-Inclusive)</span>
                                 </p>
                             </div>
                         </div>
                     ) : (
-                        /* Desktop Header - Clean uppercase label + rate to match specification mockup */
+                        /* Desktop Header - Matches brief: "BOOK THIS WORKER", "$68.90 / hr (All-Inclusive)" */
                         <div className="flex items-baseline justify-between border-b border-gray-200 pb-3.5">
                             <span className="text-xs font-extrabold uppercase tracking-wider text-gray-900">
                                 BOOK THIS WORKER
@@ -851,15 +924,15 @@ export function WorkerProfileModal({
                                 <span className="text-xl font-black text-gray-900">
                                     ${allInclusiveRate.toFixed(2)}
                                 </span>
-                                <span className="text-xs font-normal text-gray-500 ml-1">/ hr</span>
+                                <span className="text-xs font-normal text-gray-500 ml-1">/ hr (All-Inclusive)</span>
                             </div>
                         </div>
                     )}
 
-                    {/* 1. Scope of Work / Select Booking Role (Always Visible) */}
+                    {/* 1. Select Booking Scope */}
                     <div className="space-y-1.5">
                         <label className="text-xs font-bold text-gray-800 block">
-                            1. Scope of Work
+                            1. Select Booking Scope
                         </label>
                         <div className="grid grid-cols-2 gap-2">
                             <div>
@@ -932,7 +1005,7 @@ export function WorkerProfileModal({
                                         <SelectValue placeholder="Project Type" />
                                     </SelectTrigger>
                                     <SelectContent className="z-[1000] bg-white border border-gray-200 shadow-lg rounded-lg">
-                                        <SelectItem value="all" className="text-xs font-medium">Any Project Type</SelectItem>
+                                        <SelectItem value="all" className="text-xs font-medium">Any Project</SelectItem>
                                         {(activeRole?.project_types || ["New Construction", "Renovation / Remodel", "Service & Repair"]).map((pt, idx) => (
                                             <SelectItem key={idx} value={pt} className="text-xs font-medium">
                                                 {pt}
@@ -944,65 +1017,68 @@ export function WorkerProfileModal({
                         </div>
                     </div>
 
-                    {/* 2. Booking Type (Always Visible) */}
+                    {/* 2. Select Booking Structure (2-Model Contract: Fixed Dates vs Ongoing) */}
                     <div className="space-y-1.5">
                         <label className="text-xs font-bold text-gray-800 block">
-                            2. Booking Type
+                            2. Select Booking Structure
                         </label>
-                        <div className="grid grid-cols-3 gap-1.5">
+                        <div className="grid grid-cols-2 gap-2">
                             <button
                                 type="button"
                                 onClick={() => {
-                                    setBookingType("same-day");
+                                    setBookingStructure("fixed");
                                     setSelectedDates([]);
                                 }}
-                                className={`p-2 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center min-h-[52px] ${
-                                    bookingType === "same-day"
-                                        ? "bg-primary/10 border-primary text-primary font-bold shadow-xs"
+                                className={`p-3 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center min-h-[58px] ${
+                                    bookingStructure === "fixed"
+                                        ? "bg-primary/10 border-primary text-primary font-bold shadow-xs ring-1 ring-primary/30"
                                         : "bg-white border-gray-200 text-gray-700 hover:border-gray-300"
                                 }`}
                             >
-                                <span className="text-[11px] font-bold leading-tight">Same-Day</span>
-                                <span className="text-[9px] text-gray-500 mt-0.5 leading-tight">Short Notice</span>
+                                <span className="text-xs font-bold leading-tight flex items-center gap-1">
+                                    {bookingStructure === "fixed" && <span className="text-primary text-xs">●</span>}
+                                    Fixed Dates
+                                </span>
+                                <span className="text-[10px] text-gray-500 mt-0.5 leading-tight">Choose specific days</span>
                             </button>
                             <button
                                 type="button"
                                 onClick={() => {
-                                    setBookingType("short");
-                                    setSelectedDates([]);
-                                }}
-                                className={`p-2 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center min-h-[52px] ${
-                                    bookingType === "short"
-                                        ? "bg-primary/10 border-primary text-primary font-bold shadow-xs"
-                                        : "bg-white border-gray-200 text-gray-700 hover:border-gray-300"
-                                }`}
-                            >
-                                <span className="text-[11px] font-bold leading-tight">Short-Term</span>
-                                <span className="text-[9px] text-gray-500 mt-0.5 leading-tight">1 week or less</span>
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setBookingType("long");
+                                    setBookingStructure("ongoing");
                                     setSelectedDates([]);
                                 }}
                                 disabled={!worker.long_term_eligible}
-                                className={`p-2 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center min-h-[52px] ${
-                                    bookingType === "long"
-                                        ? "bg-primary/10 border-primary text-primary font-bold shadow-xs"
+                                className={`p-3 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center min-h-[58px] ${
+                                    bookingStructure === "ongoing"
+                                        ? "bg-primary/10 border-primary text-primary font-bold shadow-xs ring-1 ring-primary/30"
                                         : worker.long_term_eligible
                                         ? "bg-white border-gray-200 text-gray-700 hover:border-gray-300"
                                         : "bg-gray-50 text-gray-400 border-gray-100 cursor-not-allowed opacity-60"
                                 }`}
                             >
-                                <span className="text-[11px] font-bold leading-tight">Long-Term</span>
-                                <span className="text-[9px] text-gray-500 mt-0.5 leading-tight">more than 1 week</span>
+                                <span className="text-xs font-bold leading-tight flex items-center gap-1">
+                                    {bookingStructure === "ongoing" && <span className="text-primary text-xs">●</span>}
+                                    Ongoing
+                                </span>
+                                <span className="text-[10px] text-gray-500 mt-0.5 leading-tight">3-Day Recall Policy</span>
                             </button>
                         </div>
                     </div>
 
-                    {/* 3. Shift Details (Appears ONLY after Step 2 Booking Type is selected) */}
-                    {hasStep2Selection && (
+                    {/* State 1: Initial State Prompt (when booking structure is not selected) */}
+                    {!hasStructureSelected && (
+                        <div className="rounded-xl border border-dashed border-gray-300 bg-white p-6 text-center text-xs text-gray-500 space-y-1.5 animate-in fade-in duration-200">
+                            <p className="font-semibold text-gray-700">
+                                Select a booking structure above
+                            </p>
+                            <p className="text-[11px] text-gray-500 leading-relaxed">
+                                Choose Fixed Dates or Ongoing to configure shift times, select dates, and view estimated costs.
+                            </p>
+                        </div>
+                    )}
+
+                    {/* 3. Shift Details (Visible in State 2 & State 3) */}
+                    {hasStructureSelected && (
                         <div className="space-y-1.5 animate-in fade-in duration-200">
                             <label className="text-xs font-bold text-gray-800 block">
                                 3. Shift Details
@@ -1045,12 +1121,17 @@ export function WorkerProfileModal({
                         </div>
                     )}
 
-                    {/* 4. Select Dates (Appears after Step 3) */}
-                    {hasStep4Ready && (
+                    {/* 4. Date Selection (State 2: Multi-date vs State 3: Single Start Date) */}
+                    {hasStructureSelected && (
                         <div className="space-y-1.5 animate-in fade-in duration-200">
                             <div className="flex items-center justify-between">
                                 <label className="text-xs font-bold text-gray-800">
-                                    {bookingType === "long" ? "4. Select Start Date:" : "4. Select Dates:"}
+                                    {bookingStructure === "fixed" ? "4. Select Dates (Click to add/remove)" : "4. Select Start Date"}
+                                    {bookingStructure === "fixed" && selectedDates.length > 0 && (
+                                        <span className="ml-1.5 text-[11px] font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded-full">
+                                            {selectedDates.length} {selectedDates.length === 1 ? "shift" : "shifts"}
+                                        </span>
+                                    )}
                                 </label>
                                 {selectedDates.length > 0 && (
                                     <button
@@ -1063,39 +1144,93 @@ export function WorkerProfileModal({
                                 )}
                             </div>
 
-                            {/* 3-Week Calendar */}
+                            {bookingStructure === "ongoing" && (
+                                <p className="text-[10px] text-gray-500">First Day on Site (Requires at least 7 available days in the next 10 business days)</p>
+                            )}
+
+                            {/* 3-Week Calendar Grid */}
                             {renderThreeWeekCalendar()}
+
+                            {/* Automated Short-Notice Indicator */}
+                            {isShortNoticeApplied && (
+                                <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-200 rounded-lg p-2.5 animate-in fade-in duration-150">
+                                    <Zap size={14} className="text-amber-600 shrink-0 fill-amber-500" />
+                                    <span>⚡ Short-Notice Dispatch applied for upcoming shift</span>
+                                </div>
+                            )}
+
+                            {/* State 3 Ongoing Guardrail Warning: If < 7 available days in next 10 business days */}
+                            {bookingStructure === "ongoing" && hasDateSelected && !ongoingEligibility.isValid && (
+                                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-900 space-y-1.5 animate-in fade-in duration-200">
+                                    <div className="flex items-start gap-2">
+                                        <AlertTriangle size={15} className="text-red-600 shrink-0 mt-0.5" />
+                                        <div>
+                                            <p className="font-bold text-[11.5px] text-red-950">
+                                                Schedule Threshold Not Met
+                                            </p>
+                                            <p className="text-[11px] text-red-800 leading-normal mt-0.5">
+                                                This worker only has {ongoingEligibility.availableCount} available days out of the 10 business days following {selectedDates[0]} (minimum 7 required for Ongoing). Please choose a different start date or switch to <strong>Fixed Dates</strong>.
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* State 3 Ongoing Notice when valid but has some conflict days */}
+                            {bookingStructure === "ongoing" && hasDateSelected && ongoingEligibility.isValid && ongoingEligibility.conflictDates.length > 0 && (
+                                <div className="p-2.5 rounded-xl bg-blue-50/80 border border-blue-200 text-[11px] text-blue-900 space-y-1 animate-in fade-in duration-200">
+                                    <p className="font-semibold text-blue-950">
+                                        Notice: {ongoingEligibility.conflictDates.length} scheduled off-day(s) in the first 10 business days
+                                    </p>
+                                    <p className="text-[10.5px] text-blue-800 leading-relaxed">
+                                        Worker is marked off on {ongoingEligibility.conflictDates.slice(0, 3).join(", ")}{ongoingEligibility.conflictDates.length > 3 ? `, +${ongoingEligibility.conflictDates.length - 3} more` : ""}. You will only be billed for shifts worked.
+                                    </p>
+                                </div>
+                            )}
                         </div>
                     )}
 
-                    {/* Conflict Notice */}
-                    {bookingType === "long" && worker.conflict_dates && worker.conflict_dates.length > 0 && (
-                        <div className="flex items-start gap-2 p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-800">
-                            <AlertTriangle size={14} className="text-amber-600 shrink-0 mt-0.5" />
-                            <span>Worker has {worker.conflict_dates.length} pre-booked date(s) you must accommodate.</span>
-                        </div>
-                    )}
-
-                    {/* 5. Summary & Total (Appears ONLY once date is selected) */}
-                    {hasDateSelected && (
+                    {/* 5. Summary (State 2: Upfront Fixed Dates vs State 3: Ongoing Weekly & Recall Terms) */}
+                    {hasStructureSelected && hasDateSelected && (
                         <div className="space-y-2 animate-in fade-in duration-200">
                             <label className="text-xs font-bold text-gray-800 block">
-                                5. Summary
+                                {bookingStructure === "fixed" ? "5. Summary" : "5. Summary & Terms"}
                             </label>
-                            <div className="bg-white rounded-xl p-3.5 border border-gray-200 space-y-2 text-xs">
-                                <div className="flex items-center gap-2 text-gray-600">
-                                    <CalendarIcon size={14} className="text-gray-400" />
-                                    <span>Selected Shifts: <strong className="text-gray-900">{bookingType === "long" ? `Starting ${selectedDates[0]} (Open-Ended)` : `${dayCount} ${dayCount === 1 ? "Day" : "Days"}`}</strong></span>
+
+                            {bookingStructure === "fixed" ? (
+                                <div className="bg-white rounded-xl p-3.5 border border-gray-200 space-y-2 text-xs">
+                                    <div className="flex items-center gap-2 text-gray-700">
+                                        <CalendarIcon size={14} className="text-gray-400 shrink-0" />
+                                        <span>• Selected Shifts: <strong className="text-gray-900">{dayCount} Days ({totalHoursFixed.toFixed(1)} Hours)</strong></span>
+                                    </div>
+                                    <div className="flex items-center gap-2 text-gray-700">
+                                        <Briefcase size={14} className="text-gray-400 shrink-0" />
+                                        <span>• Shift Times: <strong className="text-gray-900">{getFormattedShiftTimes()}</strong></span>
+                                    </div>
+                                    <div className="pt-2 border-t border-gray-100 flex items-baseline justify-between font-black text-gray-900 text-sm">
+                                        <span className="text-xs font-bold text-gray-700">• Estimated Total:</span>
+                                        <span className="text-lg font-black text-gray-900">${estimatedTotalFixed.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                                    </div>
                                 </div>
-                                <div className="flex items-center gap-2 text-gray-600">
-                                    <Briefcase size={14} className="text-gray-400" />
-                                    <span>Shift Length: <strong className="text-gray-900">{bookingType === "long" ? "40 Hours/Week Guarantee" : `${shiftLengthHours} Hours/Day`}</strong></span>
+                            ) : (
+                                <div className="bg-white rounded-xl p-3.5 border border-gray-200 space-y-2 text-xs">
+                                    <div className="flex items-center gap-2 text-gray-700">
+                                        <CalendarIcon size={14} className="text-gray-400 shrink-0" />
+                                        <span>• Schedule: <strong className="text-gray-900">Monday – Friday, {shiftLengthHours} hrs/day</strong></span>
+                                    </div>
+                                    <div className="flex items-center gap-2 text-gray-700">
+                                        <Briefcase size={14} className="text-gray-400 shrink-0" />
+                                        <span>• Policy: <strong className="text-gray-900">3-day recall notice to release</strong></span>
+                                    </div>
+                                    <div className="pt-2 border-t border-gray-100 flex items-baseline justify-between font-black text-gray-900 text-sm">
+                                        <span className="text-xs font-bold text-gray-700">• First Week Est:</span>
+                                        <div className="text-right">
+                                            <span className="text-lg font-black text-gray-900">${ongoingFirstWeekEst.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                                            <p className="text-[10px] text-gray-500 font-normal">({ongoingFirstWeekShifts} shifts, billed weekly)</p>
+                                        </div>
+                                    </div>
                                 </div>
-                            </div>
-                            <div className="flex items-baseline justify-between font-black text-gray-900 pt-1 text-sm">
-                                <span className="text-base font-extrabold text-gray-900">Estimated Total:</span>
-                                <span className="text-xl font-black text-gray-900">${Math.round(estimatedTotal).toLocaleString()}</span>
-                            </div>
+                            )}
                         </div>
                     )}
                 </div>
@@ -1104,7 +1239,7 @@ export function WorkerProfileModal({
                 <div className="p-4 lg:p-5 border-t border-gray-200 bg-white/95 backdrop-blur-xs shrink-0">
                     <Button
                         onClick={handleAddToCart}
-                        disabled={isAdding || isInCart || allRoles.length === 0 || !hasDateSelected}
+                        disabled={isCheckoutDisabled}
                         className="w-full h-12 text-sm font-bold tracking-wide uppercase rounded-xl shadow-md cursor-pointer flex items-center justify-center gap-2 disabled:cursor-not-allowed bg-primary hover:bg-primary/90 text-white"
                     >
                         {isAdding ? (
@@ -1117,10 +1252,22 @@ export function WorkerProfileModal({
                                 <CheckCircle2 size={16} />
                                 <span>Already in Cart</span>
                             </>
+                        ) : bookingStructure === "fixed" ? (
+                            <>
+                                <ShoppingCart size={16} />
+                                <span>
+                                    Proceed to Checkout {hasDateSelected ? `($${estimatedTotalFixed.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })})` : ""}
+                                </span>
+                            </>
+                        ) : bookingStructure === "ongoing" ? (
+                            <>
+                                <ShoppingCart size={16} />
+                                <span>Proceed to Checkout (Ongoing)</span>
+                            </>
                         ) : (
                             <>
                                 <ShoppingCart size={16} />
-                                <span>{isMobileTray ? "Add to Cart" : "Add to Booking Cart"}</span>
+                                <span>Select Dates to Proceed</span>
                             </>
                         )}
                     </Button>
