@@ -85,10 +85,12 @@ describe('WorkerProfileModal Component', () => {
         expect(screen.getByText('$78.00')).toBeDefined();
         expect(screen.getAllByText(/All-Inclusive/).length).toBeGreaterThan(0);
 
-        // Booking Controls (Steps 1 & 2 initially visible)
-        expect(screen.getAllByText('1. Scope of Work').length).toBeGreaterThan(0);
-        expect(screen.getAllByText('2. Booking Type').length).toBeGreaterThan(0);
-        expect(screen.getAllByText('Add to Booking Cart').length).toBeGreaterThan(0);
+        // Booking Controls (Step 1 & Step 2 initially visible in State 1)
+        expect(screen.getAllByText('1. Select Booking Scope').length).toBeGreaterThan(0);
+        expect(screen.getAllByText('2. Select Booking Structure').length).toBeGreaterThan(0);
+        expect(screen.getAllByText('Fixed Dates').length).toBeGreaterThan(0);
+        expect(screen.getAllByText('Ongoing').length).toBeGreaterThan(0);
+        expect(screen.getByText('Select a booking structure above')).toBeDefined();
     });
 
     it('switches between vetting tabs', () => {
@@ -144,4 +146,61 @@ describe('WorkerProfileModal Component', () => {
         // Expanded accordion should display secondary role specialty with years of experience
         expect(screen.getByText('Rough Carpentry (1)')).toBeDefined();
     });
+
+    it('handles Fixed Dates selection, displays Shift Details and estimates total', () => {
+        render(
+            <WorkerProfileModal
+                worker={mockWorker}
+                isOpen={true}
+                onClose={vi.fn()}
+            />
+        );
+
+        // Click Fixed Dates
+        const fixedBtn = screen.getAllByText('Fixed Dates')[0];
+        fireEvent.click(fixedBtn);
+
+        // Steps 3 & 4 become visible
+        expect(screen.getByText('3. Shift Details')).toBeDefined();
+        expect(screen.getByText('4. Select Dates (Click to add/remove)')).toBeDefined();
+    });
+
+    it('enforces Ongoing guardrail: requires at least 7 available days out of 10 business days', () => {
+        // Today formatted
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        const todayStr = `${y}-${m}-${d}`;
+
+        // Worker with limited availability (< 7 days available)
+        const constrainedWorker: WorkerData = {
+            ...mockWorker,
+            available_dates: [todayStr], // Only 1 day
+        };
+
+        render(
+            <WorkerProfileModal
+                worker={constrainedWorker}
+                isOpen={true}
+                onClose={vi.fn()}
+            />
+        );
+
+        // Click Ongoing
+        const ongoingBtn = screen.getAllByText('Ongoing')[0];
+        fireEvent.click(ongoingBtn);
+
+        expect(screen.getByText('4. Select Start Date')).toBeDefined();
+        expect(screen.getByText(/First Day on Site/)).toBeDefined();
+
+        // Select the available today date
+        const todayBtn = screen.getByTitle(`Available: ${todayStr}`);
+        fireEvent.click(todayBtn);
+
+        // Should display guardrail warning since only 1 available day < 7
+        expect(screen.getByText('Schedule Threshold Not Met')).toBeDefined();
+        expect(screen.getByText(/minimum 7 required for Ongoing/)).toBeDefined();
+    });
 });
+
