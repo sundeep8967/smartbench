@@ -1,5 +1,5 @@
 "use client";
-
+//
 import { useState, useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -28,14 +28,14 @@ interface AgreementTemplate {
 }
 
 const AGREEMENT_DESCRIPTIONS: Record<string, string> = {
-    PP:   "Shown to all users at registration. Sets out how SmartBench collects, uses, and protects personal data.",
-    DPA:  "Governs data processor obligations between SmartBench and company accounts.",
-    CoC:  "Code of Conduct & Acceptable Use Policy — shown to all users.",
+    PP: "Shown to all users at registration. Sets out how SmartBench collects, uses, and protects personal data.",
+    DPA: "Governs data processor obligations between SmartBench and company accounts.",
+    CoC: "Code of Conduct & Acceptable Use Policy — shown to all users.",
     WToU: "Worker-specific Terms of Use accepted at registration.",
     CToU: "Master Secondment Agreement — accepted by Company owners/admins at onboarding.",
-    SWO:  "Secondment Work Order generated per booking. Contains booking variables substituted at runtime.",
-    SD:   "Same-Day Booking SLA terms shown during same-day checkout.",
-    LT:   "Long-Term Booking SLA terms accepted by workers and companies opting into long-term placements.",
+    SWO: "Secondment Work Order generated per booking. Contains booking variables substituted at runtime.",
+    SD: "Same-Day Booking SLA terms shown during same-day checkout.",
+    LT: "Long-Term Booking SLA terms accepted by workers and companies opting into long-term placements.",
 };
 
 export function AgreementsManagement() {
@@ -229,7 +229,7 @@ export function AgreementsManagement() {
                                                 type="button"
                                                 onClick={() => {
                                                     const tag = `{{${v}}}`;
-                                                    navigator.clipboard.writeText(tag).catch(() => {});
+                                                    navigator.clipboard.writeText(tag).catch(() => { });
                                                     toast({ title: "Copied", description: tag, variant: "success" });
                                                 }}
                                                 className="w-full text-left px-2 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-[10px] text-amber-800 font-mono transition-colors"
