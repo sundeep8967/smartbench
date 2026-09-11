@@ -730,23 +730,20 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, onDir
                 </CardContent>
             </Card>
 
-            {/* ── Company Affiliation & Account Management — only shown when user has an active company ── */}
+            {/* ── My Account — only shown when user has an active company ── */}
             {hasCompany && (
                 <Card className="border border-card-border bg-white shadow-xs">
                     <CardHeader className="pb-3 border-b border-card-border/60">
                         <CardTitle className="text-base font-bold text-gray-900">
-                            Company Affiliation &amp; Account
+                            My Account
                         </CardTitle>
-                        <CardDescription className="text-xs text-text-secondary">
-                            Manage your connection with your current employer. Leaving your company frees your account to join a different contractor.
-                        </CardDescription>
                     </CardHeader>
                     <CardContent className="pt-4 space-y-4">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl bg-gray-50 border border-gray-200">
                             <div className="space-y-1">
-                                <p className="text-sm font-bold text-gray-900">Leave Current Employer</p>
+                                <p className="text-sm font-bold text-gray-900">Leave Company</p>
                                 <p className="text-xs text-text-secondary max-w-md">
-                                    Unlink your worker profile from your current company. You will be removed from their team roster and your account will be reset so you can accept an invitation from another company.
+                                    Unlink your profile from your current company. You will be removed from their roster and you will not be able to participate in the marketplace.
                                 </p>
                             </div>
                             <Button
