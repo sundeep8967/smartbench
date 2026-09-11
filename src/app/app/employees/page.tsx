@@ -44,6 +44,7 @@ import { useSWRConfig } from "swr";
 import { BulkDeleteEmployeesDialog } from "@/components/employees/bulk-delete-employees-dialog";
 import { deleteEmployeeAction } from "@/app/app/employees/actions";
 import { useToast } from "@/components/ui/use-toast";
+import { useAuth } from "@/lib/contexts/AuthContext";
 
 interface EmployeeMember {
     id: string;
@@ -84,6 +85,7 @@ interface Metrics {
 }
 
 export default function EmployeesPage() {
+    const { user } = useAuth();
     const [searchTerm, setSearchTerm] = useState("");
     const [statusFilter, setStatusFilter] = useState("All");
     const router = useRouter();
@@ -413,15 +415,17 @@ export default function EmployeesPage() {
                                                         <PenSquare className="mr-2 h-4 w-4" /> Edit
                                                     </Link>
                                                 </DropdownMenuItem>
-                                                <DeleteEmployeeButton
-                                                    employeeId={employee.user_id}
-                                                    employeeName={employee.name}
-                                                    trigger={
-                                                        <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-red-600 focus:text-red-600 cursor-pointer">
-                                                            <Trash2 className="mr-2 h-4 w-4" /> Delete
-                                                        </DropdownMenuItem>
-                                                    }
-                                                />
+                                                {employee.user_id !== user?.id && (
+                                                    <DeleteEmployeeButton
+                                                        employeeId={employee.user_id}
+                                                        employeeName={employee.name}
+                                                        trigger={
+                                                            <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-red-600 focus:text-red-600 cursor-pointer">
+                                                                <Trash2 className="mr-2 h-4 w-4" /> Delete
+                                                            </DropdownMenuItem>
+                                                        }
+                                                    />
+                                                )}
                                             </>
                                         )}
                                     </DropdownMenuContent>
@@ -860,15 +864,17 @@ export default function EmployeesPage() {
                                                                         <PenSquare className="mr-2 h-4 w-4" /> Edit
                                                                     </Link>
                                                                 </DropdownMenuItem>
-                                                                <DeleteEmployeeButton
-                                                                    employeeId={employee.user_id}
-                                                                    employeeName={employee.name}
-                                                                    trigger={
-                                                                        <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-red-600 focus:text-red-600 cursor-pointer">
-                                                                            <Trash2 className="mr-2 h-4 w-4" /> Delete
-                                                                        </DropdownMenuItem>
-                                                                    }
-                                                                />
+                                                                {employee.user_id !== user?.id && (
+                                                                    <DeleteEmployeeButton
+                                                                        employeeId={employee.user_id}
+                                                                        employeeName={employee.name}
+                                                                        trigger={
+                                                                            <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-red-600 focus:text-red-600 cursor-pointer">
+                                                                                <Trash2 className="mr-2 h-4 w-4" /> Delete
+                                                                            </DropdownMenuItem>
+                                                                        }
+                                                                    />
+                                                                )}
                                                             </>
                                                         )}
                                                     </DropdownMenuContent>
