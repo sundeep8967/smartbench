@@ -1198,18 +1198,19 @@ export async function leaveCompanyAction() {
         ? member.roles.map((r: any) => String(r).toLowerCase())
         : [];
 
-    // Sole company admins/superadmins cannot leave their company directly without transferring ownership
+    // Company Admins/SuperAdmins cannot leave while any other members are still in the company.
+    // They must remove all members first before they can leave (like a clan leader in a game).
     if (memberRoles.includes('admin') || memberRoles.includes('superadmin')) {
-        const { data: otherAdmins } = await adminSupabase
+        const { data: remainingMembers } = await adminSupabase
             .from('company_members')
             .select('id')
             .eq('company_id', member.company_id)
             .eq('status', 'Active')
             .neq('user_id', user.id);
 
-        const hasOtherAdmins = (otherAdmins || []).length > 0;
-        if (!hasOtherAdmins) {
-            throw new Error("As the primary Company Admin, you cannot leave the company without transferring administrative ownership.");
+        const hasOtherMembers = (remainingMembers || []).length > 0;
+        if (hasOtherMembers) {
+            throw new Error("Please remove all members from your company before leaving. You cannot leave while other people are still in your company.");
         }
     }
 
