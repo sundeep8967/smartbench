@@ -14,6 +14,8 @@ export async function POST(request: NextRequest) {
 
         // Normalize input: accepts { emails: string[] } OR { email: string }
         const emails: string[] = body.emails || (body.email ? [body.email] : []);
+        const rawFullName = body.fullName || body.full_name || '';
+        const inviteFullName = typeof rawFullName === 'string' ? rawFullName.trim() : '';
         const rawRole = body.role || 'worker';
         const role = typeof rawRole === 'string' ? rawRole.toLowerCase() : 'worker';
         const normalizedRoleToAssign = role === 'field worker' || role === 'employee' ? 'worker' : role;
@@ -103,6 +105,28 @@ export async function POST(request: NextRequest) {
                         continue;
                     }
 
+                    // If full_name is provided, update existing user record as well
+                    if (inviteFullName) {
+                        await adminSupabase
+                            .from('users')
+                            .update({ full_name: inviteFullName })
+                            .eq('id', existingUser.id);
+
+                        try {
+                            const { data: authUserRes } = await adminSupabase.auth.admin.getUserById(existingUser.id);
+                            const currentMeta = authUserRes?.user?.user_metadata || {};
+                            await adminSupabase.auth.admin.updateUserById(existingUser.id, {
+                                user_metadata: {
+                                    ...currentMeta,
+                                    full_name: inviteFullName,
+                                    name: inviteFullName,
+                                }
+                            });
+                        } catch (metaErr) {
+                            console.warn("Could not update auth metadata for existing user invite:", metaErr);
+                        }
+                    }
+
                     // User exists: Add to company_members in 'Invited' state
                     const { error: memberError } = await adminSupabase
                         .from('company_members')
@@ -125,7 +149,8 @@ export async function POST(request: NextRequest) {
                             role: normalizedRoleToAssign,
                             status: 'pending',
                             invited_by: user.id,
-                            expires_at: newExpiresAt
+                            expires_at: newExpiresAt,
+                            ...(inviteFullName ? { full_name: inviteFullName } : {})
                         }, { onConflict: 'company_id, email' });
 
                     if (inviteError) throw inviteError;
@@ -140,7 +165,8 @@ export async function POST(request: NextRequest) {
                             role: normalizedRoleToAssign,
                             status: 'pending',
                             invited_by: user.id,
-                            expires_at: newExpiresAt
+                            expires_at: newExpiresAt,
+                            ...(inviteFullName ? { full_name: inviteFullName } : {})
                         }, { onConflict: 'company_id, email' });
 
                     if (inviteError) throw inviteError;

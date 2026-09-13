@@ -42,7 +42,27 @@ export async function acceptInvite(userId: string, email: string, ipAddress?: st
         }
         // Same company re-invite: just mark invitation as accepted, do not downgrade the membership.
         if (invitations && invitations.length > 0) {
-            await adminSupabase.from('company_invitations').update({ status: 'accepted' }).eq('id', invitations[0].id);
+            const matchingInvite = invitations[0];
+            await adminSupabase.from('company_invitations').update({ status: 'accepted' }).eq('id', matchingInvite.id);
+
+            // If an explicit full_name was provided on the invite, update it
+            if (matchingInvite.full_name?.trim()) {
+                const newName = matchingInvite.full_name.trim();
+                await adminSupabase.from('users').update({ full_name: newName }).eq('id', userId);
+                try {
+                    const { data: userRes } = await adminSupabase.auth.admin.getUserById(userId);
+                    const existingMeta = userRes?.user?.user_metadata || {};
+                    await adminSupabase.auth.admin.updateUserById(userId, {
+                        user_metadata: {
+                            ...existingMeta,
+                            full_name: newName,
+                            name: newName,
+                        }
+                    });
+                } catch (metaErr) {
+                    console.warn("Could not update user metadata during re-invite acceptance:", metaErr);
+                }
+            }
         }
         console.log(`User ${userId} re-accepted invite for same company ${existingMembership.company_id}.`);
         return;
@@ -52,6 +72,7 @@ export async function acceptInvite(userId: string, email: string, ipAddress?: st
     let targetRole: string = 'worker';
     let inviteIdToAccept: string | null = null;
     let invitedBy: string | null = null;
+    let invitedFullName: string | null = null;
 
     if (invitations && invitations.length > 0) {
         const invite = invitations[0];
@@ -59,6 +80,7 @@ export async function acceptInvite(userId: string, email: string, ipAddress?: st
         targetRole = invite.role || 'worker';
         inviteIdToAccept = invite.id;
         invitedBy = invite.invited_by || null;
+        invitedFullName = invite.full_name?.trim() || null;
     } else if (invitedMemberships && invitedMemberships.length > 0) {
         const membership = invitedMemberships[0];
         targetCompanyId = membership.company_id;
@@ -94,7 +116,14 @@ export async function acceptInvite(userId: string, email: string, ipAddress?: st
         return;
     }
 
-    // b. Update auth metadata
+    // b. Update users table and auth metadata
+    if (invitedFullName) {
+        await adminSupabase
+            .from('users')
+            .update({ full_name: invitedFullName })
+            .eq('id', userId);
+    }
+
     try {
         const { data: userRes } = await adminSupabase.auth.admin.getUserById(userId);
         const existingMeta = userRes?.user?.user_metadata || {};
@@ -105,6 +134,7 @@ export async function acceptInvite(userId: string, email: string, ipAddress?: st
                 is_onboarded: true,
                 company_id: targetCompanyId,
                 role: canonicalRole,
+                ...(invitedFullName ? { full_name: invitedFullName, name: invitedFullName } : {})
             }
         });
     } catch (metaErr) {

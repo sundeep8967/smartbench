@@ -81,6 +81,7 @@ export async function GET(request: NextRequest) {
                 email,
                 role,
                 status,
+                full_name,
                 created_at,
                 company:companies!company_invitations_company_id_fkey(name)
             `);
@@ -89,7 +90,7 @@ export async function GET(request: NextRequest) {
             .filter((inv: any) => inv.email && !registeredEmails.has(inv.email.toLowerCase()))
             .map((inv: any) => ({
                 id: `invite-${inv.id}`,
-                full_name: inv.email.split("@")[0],
+                full_name: inv.full_name || inv.email.split("@")[0],
                 email: inv.email,
                 is_pending_invite: true,
                 created_at: inv.created_at,

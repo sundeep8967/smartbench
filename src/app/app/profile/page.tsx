@@ -148,13 +148,22 @@ export default function ProfilePage() {
 
         setLoadingPage(false);
 
-        // Broadcast user_state and role info to the global header
+        const initialIsComplete = Boolean(
+            mergedUser.full_name?.trim() &&
+            mergedUser.phone?.trim() &&
+            (profileRes.data?.home_zip_code?.trim() || profileRes.data?.home_city?.trim()) &&
+            (Array.isArray(profileRes.data?.languages) ? profileRes.data.languages.some((l: any) => l.name === 'English' && l.proficiency) : false) &&
+            mergedUser.hasPrimaryRole
+        );
+
+        // Broadcast user_state, role info, and completion status to the global header
         // so it can show/hide the Submit/Resubmit buttons without its own stale fetch
         if (typeof window !== "undefined") {
             window.dispatchEvent(new CustomEvent("profileWorkerState", {
                 detail: {
                     userState: mergedUser.user_state,
-                    isWorkerOnly: !mergedUser.isManagerOrAdmin && mergedUser.roles.length > 0
+                    isWorkerOnly: !mergedUser.isManagerOrAdmin && mergedUser.roles.length > 0,
+                    isProfileComplete: initialIsComplete
                 }
             }));
         }
@@ -265,7 +274,7 @@ export default function ProfilePage() {
         return () => {
             document.removeEventListener("visibilitychange", handleVisibility);
             // Clear header approval buttons when leaving this page
-            window.dispatchEvent(new CustomEvent("profileWorkerState", { detail: { userState: null, isWorkerOnly: false } }));
+            window.dispatchEvent(new CustomEvent("profileWorkerState", { detail: { userState: null, isWorkerOnly: false, isProfileComplete: false } }));
         };
     }, []);
 
@@ -286,6 +295,19 @@ export default function ProfilePage() {
         hasEnglishProficiency &&
         userData?.hasPrimaryRole
     );
+
+    // Broadcast user_state, role info, and completion status whenever profile completeness updates
+    useEffect(() => {
+        if (typeof window !== "undefined" && userData) {
+            window.dispatchEvent(new CustomEvent("profileWorkerState", {
+                detail: {
+                    userState: userData.user_state,
+                    isWorkerOnly: !userData.isManagerOrAdmin && (userData.roles || []).length > 0,
+                    isProfileComplete
+                }
+            }));
+        }
+    }, [isProfileComplete, userData]);
 
     const activeFormId = 
         (activeTab === "General" || activeTab === "My Profile") ? "profile-general-form" :
@@ -324,7 +346,15 @@ export default function ProfilePage() {
     }, [isProfileComplete]);
 
     const handleSubmitOnboarding = async () => {
-        if (!isProfileComplete) return;
+        if (!isProfileComplete) {
+            toast({
+                title: "Cannot Submit for Approval",
+                description: "Please complete all required fields marked with * before submitting.",
+                variant: "destructive"
+            });
+            window.dispatchEvent(new Event('approvalSubmitDone'));
+            return;
+        }
         setSubmittingOnboarding(true);
         try {
             const { submitWorkerOnboardingAction } = await import("@/app/app/settings/actions");
