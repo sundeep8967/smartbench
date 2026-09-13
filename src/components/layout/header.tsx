@@ -102,6 +102,7 @@ export function Header() {
   const [isCurrentAdmin, setIsCurrentAdmin] = useState(false);
   const [userState, setUserState] = useState<string | null>(null);
   const [isWorkerOnly, setIsWorkerOnly] = useState(false);
+  const [isProfileComplete, setIsProfileComplete] = useState(false);
   const [isSubmittingApproval, setIsSubmittingApproval] = useState(false);
   const [isPendingEmployeeApproval, setIsPendingEmployeeApproval] = useState(false);
   const [isApprovingEmployee, setIsApprovingEmployee] = useState(false);
@@ -238,12 +239,13 @@ export function Header() {
     };
   }, []);
 
-  // Listen for userState + isWorkerOnly broadcast from the profile page
+  // Listen for userState + isWorkerOnly + isProfileComplete broadcast from the profile page
   // This is more reliable than the one-time mount fetch
   useEffect(() => {
     const handleWorkerState = (e: any) => {
       if (e.detail?.userState !== undefined) setUserState(e.detail.userState);
       if (e.detail?.isWorkerOnly !== undefined) setIsWorkerOnly(Boolean(e.detail.isWorkerOnly));
+      if (e.detail?.isProfileComplete !== undefined) setIsProfileComplete(Boolean(e.detail.isProfileComplete));
     };
     window.addEventListener("profileWorkerState", handleWorkerState);
     return () => window.removeEventListener("profileWorkerState", handleWorkerState);
@@ -513,8 +515,8 @@ export function Header() {
           </Link>
         ) : (pathname === "/app/profile" || isPoliciesTab || isMarketplaceTab || isCompanyProfileTab) ? (
           <>
-            {/* Submit / Resubmit for Approval — only shown to workers who haven't been approved yet */}
-            {pathname === "/app/profile" && isWorkerOnly && userState !== "Profile_Complete" && userState !== "Listed" && userState !== "Pending_Review" && userState !== "Profile_Rejected" && (
+            {/* Submit / Resubmit for Approval — only shown to workers whose profile is complete and haven't been approved yet */}
+            {pathname === "/app/profile" && isWorkerOnly && isProfileComplete && userState !== "Profile_Complete" && userState !== "Listed" && userState !== "Pending_Review" && userState !== "Profile_Rejected" && (
               <Button
                 size="sm"
                 disabled={isSubmittingApproval}
@@ -534,7 +536,7 @@ export function Header() {
                 Submit for Approval
               </Button>
             )}
-            {pathname === "/app/profile" && isWorkerOnly && userState === "Profile_Rejected" && (
+            {pathname === "/app/profile" && isWorkerOnly && isProfileComplete && userState === "Profile_Rejected" && (
               <Button
                 size="sm"
                 disabled={isSubmittingApproval}

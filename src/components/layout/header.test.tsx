@@ -85,4 +85,44 @@ describe('Header Component', () => {
         expect(screen.getByText('Employees')).toBeInTheDocument();
         expect(screen.getByText(/Invite Employees/i)).toBeInTheDocument();
     });
+
+    it('should NOT render Submit for Approval if profile is incomplete', async () => {
+        (usePathname as any).mockReturnValue('/app/profile');
+        (useCart as any).mockReturnValue({ cartCount: 0 });
+
+        render(<Header />);
+
+        // Simulate worker profile state broadcast where profile is incomplete
+        await React.act(async () => {
+            window.dispatchEvent(new CustomEvent('profileWorkerState', {
+                detail: {
+                    userState: 'Pending_Profile',
+                    isWorkerOnly: true,
+                    isProfileComplete: false,
+                }
+            }));
+        });
+
+        expect(screen.queryByText('Submit for Approval')).not.toBeInTheDocument();
+    });
+
+    it('should render Submit for Approval when profile is complete', async () => {
+        (usePathname as any).mockReturnValue('/app/profile');
+        (useCart as any).mockReturnValue({ cartCount: 0 });
+
+        render(<Header />);
+
+        // Simulate worker profile state broadcast where profile is complete
+        await React.act(async () => {
+            window.dispatchEvent(new CustomEvent('profileWorkerState', {
+                detail: {
+                    userState: 'Pending_Profile',
+                    isWorkerOnly: true,
+                    isProfileComplete: true,
+                }
+            }));
+        });
+
+        expect(screen.getByText('Submit for Approval')).toBeInTheDocument();
+    });
 });
