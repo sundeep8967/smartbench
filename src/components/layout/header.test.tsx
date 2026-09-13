@@ -86,7 +86,7 @@ describe('Header Component', () => {
         expect(screen.getByText(/Invite Employees/i)).toBeInTheDocument();
     });
 
-    it('should NOT render Submit for Approval if profile is incomplete', async () => {
+    it('should render Submit for Approval as DISABLED if profile is incomplete', async () => {
         (usePathname as any).mockReturnValue('/app/profile');
         (useCart as any).mockReturnValue({ cartCount: 0 });
 
@@ -103,10 +103,12 @@ describe('Header Component', () => {
             }));
         });
 
-        expect(screen.queryByText('Submit for Approval')).not.toBeInTheDocument();
+        const btn = screen.getByText('Submit for Approval').closest('button');
+        expect(btn).toBeInTheDocument();
+        expect(btn).toBeDisabled();
     });
 
-    it('should render Submit for Approval when profile is complete', async () => {
+    it('should render Submit for Approval as ENABLED when profile is complete', async () => {
         (usePathname as any).mockReturnValue('/app/profile');
         (useCart as any).mockReturnValue({ cartCount: 0 });
 
@@ -123,6 +125,8 @@ describe('Header Component', () => {
             }));
         });
 
-        expect(screen.getByText('Submit for Approval')).toBeInTheDocument();
+        const btn = screen.getByText('Submit for Approval').closest('button');
+        expect(btn).toBeInTheDocument();
+        expect(btn).not.toBeDisabled();
     });
 });
