@@ -439,6 +439,7 @@ export type Database = {
           created_at: string | null
           email: string
           expires_at: string | null
+          full_name: string | null
           id: string
           invited_by: string | null
           role: string
@@ -450,6 +451,7 @@ export type Database = {
           created_at?: string | null
           email: string
           expires_at?: string | null
+          full_name?: string | null
           id?: string
           invited_by?: string | null
           role?: string
@@ -461,6 +463,7 @@ export type Database = {
           created_at?: string | null
           email?: string
           expires_at?: string | null
+          full_name?: string | null
           id?: string
           invited_by?: string | null
           role?: string

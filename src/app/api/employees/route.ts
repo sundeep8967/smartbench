@@ -120,7 +120,7 @@ export async function GET(request: NextRequest) {
     // Get pending invitations using adminSupabase (bypasses RLS issues)
     const { data: invitations } = await adminSupabase
         .from('company_invitations')
-        .select('id, email, role, status, created_at')
+        .select('id, email, role, status, created_at, full_name')
         .eq('company_id', member.company_id)
         .eq('status', 'pending');
 
@@ -263,7 +263,7 @@ export async function GET(request: NextRequest) {
             return {
                 id: inv.id,
                 user_id: inv.id,
-                name: inv.email.split('@')[0],
+                name: (inv as any).full_name || inv.email.split('@')[0],
                 email: inv.email,
                 user_state: 'Invited',
                 roles: [inv.role],

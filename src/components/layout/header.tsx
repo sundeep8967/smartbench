@@ -102,6 +102,7 @@ export function Header() {
   const [isCurrentAdmin, setIsCurrentAdmin] = useState(false);
   const [userState, setUserState] = useState<string | null>(null);
   const [isWorkerOnly, setIsWorkerOnly] = useState(false);
+  const [isProfileComplete, setIsProfileComplete] = useState(false);
   const [isSubmittingApproval, setIsSubmittingApproval] = useState(false);
   const [isPendingEmployeeApproval, setIsPendingEmployeeApproval] = useState(false);
   const [isApprovingEmployee, setIsApprovingEmployee] = useState(false);
@@ -238,12 +239,13 @@ export function Header() {
     };
   }, []);
 
-  // Listen for userState + isWorkerOnly broadcast from the profile page
+  // Listen for userState + isWorkerOnly + isProfileComplete broadcast from the profile page
   // This is more reliable than the one-time mount fetch
   useEffect(() => {
     const handleWorkerState = (e: any) => {
       if (e.detail?.userState !== undefined) setUserState(e.detail.userState);
       if (e.detail?.isWorkerOnly !== undefined) setIsWorkerOnly(Boolean(e.detail.isWorkerOnly));
+      if (e.detail?.isProfileComplete !== undefined) setIsProfileComplete(Boolean(e.detail.isProfileComplete));
     };
     window.addEventListener("profileWorkerState", handleWorkerState);
     return () => window.removeEventListener("profileWorkerState", handleWorkerState);
@@ -513,11 +515,12 @@ export function Header() {
           </Link>
         ) : (pathname === "/app/profile" || isPoliciesTab || isMarketplaceTab || isCompanyProfileTab) ? (
           <>
-            {/* Submit / Resubmit for Approval — only shown to workers who haven't been approved yet */}
+            {/* Submit / Resubmit for Approval — shown to workers who haven't been approved yet (disabled until profile is complete) */}
             {pathname === "/app/profile" && isWorkerOnly && userState !== "Profile_Complete" && userState !== "Listed" && userState !== "Pending_Review" && userState !== "Profile_Rejected" && (
               <Button
                 size="sm"
-                disabled={isSubmittingApproval}
+                disabled={isSubmittingApproval || !isProfileComplete}
+                title={!isProfileComplete ? "Complete all required fields marked with * in the tabs below to submit for approval" : undefined}
                 className="flex items-center shadow-sm h-9 px-4 font-semibold bg-primary text-white hover:bg-primary/90"
                 onClick={() => {
                   if (typeof window !== 'undefined') {
@@ -537,7 +540,8 @@ export function Header() {
             {pathname === "/app/profile" && isWorkerOnly && userState === "Profile_Rejected" && (
               <Button
                 size="sm"
-                disabled={isSubmittingApproval}
+                disabled={isSubmittingApproval || !isProfileComplete}
+                title={!isProfileComplete ? "Complete all required fields marked with * in the tabs below to resubmit for approval" : undefined}
                 className="flex items-center shadow-sm h-9 px-4 font-semibold bg-primary text-white hover:bg-primary/90"
                 onClick={() => {
                   if (typeof window !== 'undefined') {
