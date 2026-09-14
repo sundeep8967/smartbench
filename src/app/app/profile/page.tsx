@@ -148,13 +148,25 @@ export default function ProfilePage() {
 
         setLoadingPage(false);
 
+        const loadedHasEnglish = Array.isArray(profileRes.data?.languages)
+            ? profileRes.data.languages.some((l: any) => l.name === 'English' && l.proficiency)
+            : false;
+        const initialComplete = Boolean(
+            mergedUser.full_name?.trim() &&
+            mergedUser.phone?.trim() &&
+            (profileRes.data?.home_zip_code?.trim() || profileRes.data?.home_city?.trim()) &&
+            loadedHasEnglish &&
+            mergedUser.hasPrimaryRole
+        );
+
         // Broadcast user_state and role info to the global header
         // so it can show/hide the Submit/Resubmit buttons without its own stale fetch
         if (typeof window !== "undefined") {
             window.dispatchEvent(new CustomEvent("profileWorkerState", {
                 detail: {
                     userState: mergedUser.user_state,
-                    isWorkerOnly: !mergedUser.isManagerOrAdmin && mergedUser.roles.length > 0
+                    isWorkerOnly: !mergedUser.isManagerOrAdmin && mergedUser.roles.length > 0,
+                    isProfileComplete: initialComplete
                 }
             }));
         }
@@ -274,18 +286,21 @@ export default function ProfilePage() {
         if (tabParam && tabParam !== activeTab) setActiveTab(tabParam);
     }, [tabParam]);
 
+
+
     const hasEnglishProficiency = Array.isArray(workerProfile?.languages) 
         ? workerProfile.languages.some((l: any) => l.name === 'English' && l.proficiency)
         : false;
 
     // Check completion criteria across all required profile fields
-    const isProfileComplete = Boolean(
-        userData?.full_name?.trim() &&
-        userData?.phone?.trim() &&
-        (workerProfile?.home_zip_code?.trim() || workerProfile?.home_city?.trim()) &&
-        hasEnglishProficiency &&
-        userData?.hasPrimaryRole
-    );
+    const missingFields: string[] = [];
+    if (!userData?.full_name?.trim()) missingFields.push("Full Name (General tab)");
+    if (!userData?.phone?.trim()) missingFields.push("Phone Number (General tab)");
+    if (!workerProfile?.home_zip_code?.trim() && !workerProfile?.home_city?.trim()) missingFields.push("Home Address / City / Zip (General tab)");
+    if (!hasEnglishProficiency) missingFields.push("English Proficiency (General tab)");
+    if (!userData?.hasPrimaryRole) missingFields.push("Primary Trade & Role (My Job tab)");
+
+    const isProfileComplete = missingFields.length === 0;
 
     const activeFormId = 
         (activeTab === "General" || activeTab === "My Profile") ? "profile-general-form" :
@@ -293,6 +308,14 @@ export default function ProfilePage() {
         activeTab === "Credentials" ? "profile-credentials-form" :
         (activeTab === "Marketplace Preferences" || activeTab === "Work Preferences") ? "profile-preferences-form" :
         "profile-notifications-form";
+
+    // Re-broadcast isProfileComplete to header whenever it changes
+    useEffect(() => {
+        if (typeof window === "undefined") return;
+        window.dispatchEvent(new CustomEvent("profileWorkerState", {
+            detail: { isProfileComplete }
+        }));
+    }, [isProfileComplete]);
 
     // Listen to global header Save Changes button clicks
     useEffect(() => {
@@ -524,8 +547,20 @@ export default function ProfilePage() {
                                             </span>
                                         </div>
                                         <p className="text-xs text-text-secondary">
-                                            Make sure to complete all fields marked with a red asterisk in the tabs below.
+                                            Make sure to complete and save all required fields marked with an asterisk:
                                         </p>
+                                        {missingFields.length > 0 && (
+                                            <div className="flex flex-wrap gap-1.5 pt-1">
+                                                {missingFields.map((field) => (
+                                                    <span
+                                                        key={field}
+                                                        className="inline-flex items-center text-[11px] font-medium text-amber-900 bg-amber-100/70 border border-amber-200/80 px-2 py-0.5 rounded"
+                                                    >
+                                                        • {field}
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        )}
                                     </>
                                 )}
                             </div>
@@ -585,6 +620,7 @@ export default function ProfilePage() {
                     initialData={{
                         trade: workerProfile?.trade || "",
                     }}
+                    onSaveSuccess={fetchAll}
                 />
             )}
 
