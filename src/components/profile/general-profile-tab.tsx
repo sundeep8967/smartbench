@@ -72,12 +72,13 @@ interface GeneralProfileTabProps {
         languages?: Language[];
     };
     hasCompany?: boolean;
+    isSuperAdmin?: boolean;
     onDirtyChange?: (isDirty: boolean) => void;
     onSaveSuccess?: () => void;
     children?: React.ReactNode;
 }
 
-export function GeneralProfileTab({ initialData, targetUserId, hasCompany, onDirtyChange, onSaveSuccess, children }: GeneralProfileTabProps) {
+export function GeneralProfileTab({ initialData, targetUserId, hasCompany, isSuperAdmin, onDirtyChange, onSaveSuccess, children }: GeneralProfileTabProps) {
     const { toast } = useToast();
     const [loading, setLoading] = useState(false);
     const [uploading, setUploading] = useState(false);
@@ -730,15 +731,15 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, onDir
                 </CardContent>
             </Card>
 
-            {/* ── My Account — only shown when user has an active company ── */}
-            {hasCompany && (
-                <Card className="border border-card-border bg-white shadow-xs">
-                    <CardHeader className="pb-3 border-b border-card-border/60">
-                        <CardTitle className="text-base font-bold text-gray-900">
-                            My Account
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent className="pt-4 space-y-4">
+            {/* ── My Account / Account Management ── */}
+            <Card className="border border-card-border bg-white shadow-xs">
+                <CardHeader className="pb-3 border-b border-card-border/60">
+                    <CardTitle className="text-base font-bold text-gray-900">
+                        My Account
+                    </CardTitle>
+                </CardHeader>
+                <CardContent className="pt-4 space-y-4">
+                    {hasCompany && (
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl bg-gray-50 border border-gray-200">
                             <div className="space-y-1">
                                 <p className="text-sm font-bold text-gray-900">Leave Company</p>
@@ -778,9 +779,9 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, onDir
                                 Leave Company
                             </Button>
                         </div>
-                    </CardContent>
-                </Card>
-            )}
+                    )}
+                </CardContent>
+            </Card>
 
             {children}
         </form>

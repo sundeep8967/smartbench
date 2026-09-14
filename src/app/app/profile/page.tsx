@@ -128,6 +128,7 @@ export default function ProfilePage() {
             hasCompany: Boolean(primaryMember?.company_id),
             user_state: (userRes.data as any)?.user_state || "Pending_Profile",
             isManagerOrAdmin: memberRoles.some((r: string) => ['superadmin', 'admin', 'manager', 'supervisor'].includes(r)),
+            isSuperAdmin: memberRoles.includes('superadmin'),
             hasPrimaryRole: (rolesRes.data || []).some((r: any) => r.role_type === "primary" && r.trade_id && r.role_id),
         };
 
@@ -597,6 +598,7 @@ export default function ProfilePage() {
                 <GeneralProfileTab
                     onSaveSuccess={fetchAll}
                     hasCompany={Boolean(userData?.hasCompany)}
+                    isSuperAdmin={Boolean(userData?.isSuperAdmin)}
                     initialData={{
                         id: userData?.id || "",
                         email: userData?.email || "",
