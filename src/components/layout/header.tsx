@@ -515,12 +515,12 @@ export function Header() {
           </Link>
         ) : (pathname === "/app/profile" || isPoliciesTab || isMarketplaceTab || isCompanyProfileTab) ? (
           <>
-            {/* Submit / Resubmit for Approval — shown to workers who haven't been approved yet (disabled until profile is complete) */}
+            {/* Submit / Resubmit for Approval — always shown to eligible workers; disabled until profile is complete */}
             {pathname === "/app/profile" && isWorkerOnly && userState !== "Profile_Complete" && userState !== "Listed" && userState !== "Pending_Review" && userState !== "Profile_Rejected" && (
               <Button
                 size="sm"
                 disabled={isSubmittingApproval || !isProfileComplete}
-                title={!isProfileComplete ? "Complete all required fields marked with * in the tabs below to submit for approval" : undefined}
+                title={!isProfileComplete ? "Complete all required fields marked with * across the tabs to submit for approval" : undefined}
                 className="flex items-center shadow-sm h-9 px-4 font-semibold bg-primary text-white hover:bg-primary/90"
                 onClick={() => {
                   if (typeof window !== 'undefined') {
@@ -541,7 +541,7 @@ export function Header() {
               <Button
                 size="sm"
                 disabled={isSubmittingApproval || !isProfileComplete}
-                title={!isProfileComplete ? "Complete all required fields marked with * in the tabs below to resubmit for approval" : undefined}
+                title={!isProfileComplete ? "Complete all required fields marked with * across the tabs to resubmit for approval" : undefined}
                 className="flex items-center shadow-sm h-9 px-4 font-semibold bg-primary text-white hover:bg-primary/90"
                 onClick={() => {
                   if (typeof window !== 'undefined') {

@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
     Loader2, UserMinus, UserCheck, EyeOff, Eye, UserSquare,
-    Search, ChevronUp, ChevronDown, ChevronsUpDown, X, Building2, AlertCircle, Info
+    Search, ChevronUp, ChevronDown, ChevronsUpDown, X, Building2, AlertCircle, Info, UserX, Trash2
 } from "lucide-react";
 import { setImpersonationSession, clearImpersonationSession } from "@/components/dashboard/impersonation-banner";
 import { useSWRConfig } from "swr";
@@ -227,16 +227,44 @@ function useUserActions(mutate: any, toast: any) {
         }
     };
 
-    return { updating, executeBanToggle, handleShadowBanToggle, handleStrikeUpdate, executeImpersonation };
+    const executePurgeAccount = async (target: { id: string; name: string }, onDone: () => void) => {
+        setUpdating(target.id);
+        onDone();
+        try {
+            const res = await fetch("/api/admin/users", {
+                method: "DELETE",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ userId: target.id })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                throw new Error(data.error || "Failed to purge user account");
+            }
+            mutate("/api/admin/users");
+            mutate("/api/admin/users?view=users_stats");
+            mutate("/api/admin/stats");
+            toast({
+                title: "Account Purged",
+                description: `${target.name}'s account, data, and login credentials have been completely wiped. This email can now be reused for new user testing.`
+            });
+        } catch (e: any) {
+            toast({ title: "Purge Failed", description: e.message, variant: "destructive" });
+        } finally {
+            setUpdating(null);
+        }
+    };
+
+    return { updating, executeBanToggle, handleShadowBanToggle, handleStrikeUpdate, executeImpersonation, executePurgeAccount };
 }
 
 // ─── Shared Action Icons ──────────────────────────────────────────────────────
 
-function ActionIcons({ u, updating, onImpersonate, onShadowBan, onBan }: {
+function ActionIcons({ u, updating, onImpersonate, onShadowBan, onBan, onPurge }: {
     u: any; updating: string | null;
     onImpersonate: () => void;
     onShadowBan: () => void;
     onBan: () => void;
+    onPurge?: () => void;
 }) {
     return (
         <div className="flex items-center justify-end gap-0.5">
@@ -300,6 +328,27 @@ function ActionIcons({ u, updating, onImpersonate, onShadowBan, onBan }: {
                     </p>
                 </TooltipContent>
             </Tooltip>
+
+            {/* Hard Delete */}
+            {onPurge && (
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <button
+                            disabled={updating === u.id}
+                            onClick={onPurge}
+                            className="p-1.5 rounded-md text-red-600 hover:text-red-700 hover:bg-red-50 disabled:opacity-30 cursor-pointer transition-colors"
+                        >
+                            <Trash2 size={14} />
+                        </button>
+                    </TooltipTrigger>
+                    <TooltipContent side="left" className="z-[9999] max-w-xs p-2.5 bg-red-950 text-white shadow-xl border border-red-800">
+                        <p className="font-semibold text-xs text-red-200">Hard Delete</p>
+                        <p className="text-[11px] text-gray-200 mt-0.5">
+                            Permanently wipe this user's database records and Supabase Auth identity so the email address can be used for brand-new onboarding testing.
+                        </p>
+                    </TooltipContent>
+                </Tooltip>
+            )}
         </div>
     );
 }
@@ -310,6 +359,7 @@ function SharedModals({
     impersonateTarget, setImpersonateTarget, executeImpersonation,
     banTarget, setBanTarget, executeBanToggle,
     banReasonInput, setBanReasonInput,
+    purgeTarget, setPurgeTarget, executePurgeAccount,
     userDetail, setUserDetail,
     companyDetail, setCompanyDetail,
 }: any) {
@@ -351,6 +401,48 @@ function SharedModals({
                         <Button onClick={() => executeBanToggle(banTarget, banReasonInput, () => setBanTarget(null))}
                             className={banTarget?.isBanned ? "bg-green-600 hover:bg-green-700" : "bg-red-600 hover:bg-red-700"}>
                             {banTarget?.isBanned ? "Unban User" : "Ban User"}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            {/* Hard Delete Dialog (For Testing & Onboarding Reset) */}
+            <Dialog open={purgeTarget !== null} onOpenChange={open => !open && setPurgeTarget?.(null)}>
+                <DialogContent className="max-w-md border-red-200">
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2 text-red-600">
+                            <Trash2 size={18} />
+                            Hard Delete User Account?
+                        </DialogTitle>
+                        <DialogDescription className="text-left text-sm pt-2 space-y-2">
+                            <div>
+                                Are you sure you want to completely erase the account for <strong className="text-gray-900">{purgeTarget?.name}</strong>?
+                            </div>
+                            <div className="p-3 bg-red-50 border border-red-200 rounded-md text-red-900 text-xs leading-relaxed font-normal">
+                                <strong>⚠️ This action is permanent and cannot be undone:</strong>
+                                <ul className="list-disc list-inside mt-1.5 space-y-1 text-red-800">
+                                    <li>Deletes all worker profiles, roles, and company memberships.</li>
+                                    <li>Deletes agreements, onboarding sessions, and preferences.</li>
+                                    <li>Permanently deletes login identity from Supabase Auth.</li>
+                                    <li><strong>The email address will become brand new</strong> so you can test complete fresh user onboarding again.</li>
+                                </ul>
+                            </div>
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter className="gap-2 sm:gap-0">
+                        <Button variant="outline" onClick={() => setPurgeTarget?.(null)}>
+                            Cancel
+                        </Button>
+                        <Button
+                            variant="destructive"
+                            className="bg-red-600 hover:bg-red-700 text-white font-medium"
+                            onClick={() => {
+                                if (purgeTarget && executePurgeAccount) {
+                                    executePurgeAccount(purgeTarget, () => setPurgeTarget?.(null));
+                                }
+                            }}
+                        >
+                            Hard Delete Permanently
                         </Button>
                     </DialogFooter>
                 </DialogContent>
@@ -594,6 +686,7 @@ function AllTable({ dataList, allForCompany, onUserClick, onCompanyClick, action
     const [impersonateTarget, setImpersonateTarget] = useState<any>(null);
     const [banTarget, setBanTarget] = useState<any>(null);
     const [banReasonInput, setBanReasonInput] = useState("");
+    const [purgeTarget, setPurgeTarget] = useState<any>(null);
 
     function SortIcon({ field }: { field: SortField }) {
         if (!sortField || sortField !== field) return <ChevronsUpDown size={11} className="inline ml-1 opacity-30" />;
@@ -683,7 +776,8 @@ function AllTable({ dataList, allForCompany, onUserClick, onCompanyClick, action
                                             <ActionIcons u={u} updating={actions.updating}
                                                 onImpersonate={() => setImpersonateTarget({ id: u.id, name: u.full_name || u.email, email: u.email, avatar_url: u.avatar_url ?? null })}
                                                 onShadowBan={() => actions.handleShadowBanToggle(u.id, u.is_shadow_banned)}
-                                                onBan={() => { setBanTarget({ id: u.id, name: u.full_name || u.email, isBanned: u.is_banned }); setBanReasonInput(""); }} />
+                                                onBan={() => { setBanTarget({ id: u.id, name: u.full_name || u.email, isBanned: u.is_banned }); setBanReasonInput(""); }}
+                                                onPurge={() => setPurgeTarget({ id: u.id, name: u.full_name || u.email })} />
                                         </td>
                                     </tr>
                                 );
@@ -711,6 +805,8 @@ function AllTable({ dataList, allForCompany, onUserClick, onCompanyClick, action
                 banTarget={banTarget} setBanTarget={setBanTarget}
                 executeBanToggle={actions.executeBanToggle}
                 banReasonInput={banReasonInput} setBanReasonInput={setBanReasonInput}
+                purgeTarget={purgeTarget} setPurgeTarget={setPurgeTarget}
+                executePurgeAccount={actions.executePurgeAccount}
                 userDetail={null} setUserDetail={() => {}}
                 companyDetail={null} setCompanyDetail={() => {}}
             />
@@ -744,6 +840,7 @@ function UsersView({ allUsers, allForCompany, actions }: {
     const [impersonateTarget, setImpersonateTarget] = useState<any>(null);
     const [banTarget, setBanTarget] = useState<any>(null);
     const [banReasonInput, setBanReasonInput] = useState("");
+    const [purgeTarget, setPurgeTarget] = useState<any>(null);
 
     function toggleSort(f: typeof sortField) {
         if (sortField === f) setSortDir(d => d === "asc" ? "desc" : "asc");
@@ -921,7 +1018,8 @@ function UsersView({ allUsers, allForCompany, actions }: {
                                             <ActionIcons u={u} updating={actions.updating}
                                                 onImpersonate={() => setImpersonateTarget({ id: u.id, name: u.full_name || u.email, email: u.email, avatar_url: u.avatar_url ?? null })}
                                                 onShadowBan={() => actions.handleShadowBanToggle(u.id, u.is_shadow_banned)}
-                                                onBan={() => { setBanTarget({ id: u.id, name: u.full_name || u.email, isBanned: u.is_banned }); setBanReasonInput(""); }} />
+                                                onBan={() => { setBanTarget({ id: u.id, name: u.full_name || u.email, isBanned: u.is_banned }); setBanReasonInput(""); }}
+                                                onPurge={() => setPurgeTarget({ id: u.id, name: u.full_name || u.email })} />
                                         </td>
                                     </tr>
                                 );
@@ -950,6 +1048,8 @@ function UsersView({ allUsers, allForCompany, actions }: {
                 banTarget={banTarget} setBanTarget={setBanTarget}
                 executeBanToggle={actions.executeBanToggle}
                 banReasonInput={banReasonInput} setBanReasonInput={setBanReasonInput}
+                purgeTarget={purgeTarget} setPurgeTarget={setPurgeTarget}
+                executePurgeAccount={actions.executePurgeAccount}
                 userDetail={userDetail} setUserDetail={setUserDetail}
                 companyDetail={companyDetail} setCompanyDetail={setCompanyDetail}
             />
@@ -1142,15 +1242,6 @@ export function UserManagement() {
                     sortDir={allSortDir}
                     onToggleSort={toggleAllSort}
                 />
-                <SharedModals
-                    impersonateTarget={allImpersonate} setImpersonateTarget={setAllImpersonate}
-                    executeImpersonation={actions.executeImpersonation}
-                    banTarget={allBanTarget} setBanTarget={setAllBanTarget}
-                    executeBanToggle={actions.executeBanToggle}
-                    banReasonInput={allBanReason} setBanReasonInput={setAllBanReason}
-                    userDetail={allUserDetail} setUserDetail={setAllUserDetail}
-                    companyDetail={allCompanyDetail} setCompanyDetail={setAllCompanyDetail}
-                />
             </TabsContent>
 
             {/* ── USERS tab ── */}
@@ -1211,17 +1302,19 @@ export function UserManagement() {
                     sortDir={empSortDir}
                     onToggleSort={toggleEmpSort}
                 />
-                <SharedModals
-                    impersonateTarget={empImpersonate} setImpersonateTarget={setEmpImpersonate}
-                    executeImpersonation={actions.executeImpersonation}
-                    banTarget={empBanTarget} setBanTarget={setEmpBanTarget}
-                    executeBanToggle={actions.executeBanToggle}
-                    banReasonInput={empBanReason} setBanReasonInput={setEmpBanReason}
-                    userDetail={empUserDetail} setUserDetail={setEmpUserDetail}
-                    companyDetail={empCompanyDetail} setCompanyDetail={setEmpCompanyDetail}
-                />
             </TabsContent>
             </Tabs>
+            <SharedModals
+                impersonateTarget={null} setImpersonateTarget={() => {}}
+                executeImpersonation={actions.executeImpersonation}
+                banTarget={null} setBanTarget={() => {}}
+                executeBanToggle={actions.executeBanToggle}
+                banReasonInput="" setBanReasonInput={() => {}}
+                purgeTarget={null} setPurgeTarget={() => {}}
+                executePurgeAccount={actions.executePurgeAccount}
+                userDetail={allUserDetail || empUserDetail} setUserDetail={(u: any) => { setAllUserDetail(u); setEmpUserDetail(u); }}
+                companyDetail={allCompanyDetail || empCompanyDetail} setCompanyDetail={(c: any) => { setAllCompanyDetail(c); setEmpCompanyDetail(c); }}
+            />
         </TooltipProvider>
     );
 }
