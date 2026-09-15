@@ -259,3 +259,100 @@ export async function PATCH(request: NextRequest) {
 
     return NextResponse.json({ success: true });
 }
+
+export async function DELETE(request: NextRequest) {
+    try {
+        const supabaseServer = createClient(
+            process.env.NEXT_PUBLIC_SUPABASE_URL!,
+            process.env.SUPABASE_SERVICE_ROLE_KEY!
+        );
+
+        const { createClient: createLocalClient } = await import("@/lib/supabase/server");
+        const supabase = await createLocalClient();
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+        const { data: memberData } = await supabase
+            .from("company_members")
+            .select("roles")
+            .eq("user_id", user.id)
+            .eq("status", "Active");
+
+        const allRoles = (memberData || []).flatMap((m: any) => m.roles || []);
+        const rolesLower = allRoles.map((r: string) => r.toLowerCase());
+        const isSuperAdmin = rolesLower.some((r: string) => r === "superadmin");
+        if (!isSuperAdmin) {
+            return NextResponse.json({ error: "Forbidden: Super Admin only" }, { status: 403 });
+        }
+
+        const { userId } = await request.json();
+        if (!userId) {
+            return NextResponse.json({ error: "User ID is required" }, { status: 400 });
+        }
+
+        if (userId === user.id) {
+            return NextResponse.json({ error: "Cannot purge your own superadmin account." }, { status: 400 });
+        }
+
+        // 1. Fetch user roles in worker_roles to clean up specialties first
+        const { data: workerRoles } = await supabaseServer
+            .from('worker_roles')
+            .select('id')
+            .eq('worker_id', userId);
+
+        const roleIds = (workerRoles || []).map((r: any) => r.id);
+        if (roleIds.length > 0) {
+            await supabaseServer
+                .from('worker_role_specialties')
+                .delete()
+                .in('worker_role_id', roleIds);
+        }
+
+        // 2. Fetch email to purge invitations
+        const { data: userRecord } = await supabaseServer
+            .from('users')
+            .select('email')
+            .eq('id', userId)
+            .maybeSingle();
+
+        const userEmail = userRecord?.email;
+
+        // 3. Purge all related relational rows
+        await Promise.all([
+            supabaseServer.from('company_members').delete().eq('user_id', userId),
+            supabaseServer.from('worker_roles').delete().eq('worker_id', userId),
+            supabaseServer.from('worker_certifications').delete().eq('worker_id', userId),
+            supabaseServer.from('worker_profiles').delete().eq('user_id', userId),
+            supabaseServer.from('worker_rates').delete().eq('worker_id', userId),
+            supabaseServer.from('worker_availability').delete().eq('worker_id', userId),
+            supabaseServer.from('user_preferences').delete().eq('user_id', userId),
+            supabaseServer.from('user_agreements').delete().eq('user_id', userId),
+            supabaseServer.from('onboarding_sessions').delete().eq('user_id', userId),
+            supabaseServer.from('favorites').delete().eq('user_id', userId),
+            supabaseServer.from('favorites').delete().eq('worker_id', userId),
+            supabaseServer.from('cart_items').delete().eq('worker_id', userId),
+            supabaseServer.from('notifications').delete().eq('user_id', userId),
+            ...(userEmail ? [
+                supabaseServer.from('company_invitations').delete().ilike('email', userEmail.trim())
+            ] : [])
+        ]);
+
+        // 4. Delete from public.users table
+        await supabaseServer
+            .from('users')
+            .delete()
+            .eq('id', userId);
+
+        // 5. Delete permanently from Supabase Auth (auth.users)
+        const { error: authError } = await supabaseServer.auth.admin.deleteUser(userId);
+        if (authError) {
+            console.error("Error deleting from auth.users:", authError);
+            return NextResponse.json({ error: `Failed to delete auth identity: ${authError.message}` }, { status: 500 });
+        }
+
+        return NextResponse.json({ success: true });
+    } catch (err: any) {
+        console.error("[DELETE /api/admin/users] Error:", err);
+        return NextResponse.json({ error: err.message || "Failed to purge account" }, { status: 500 });
+    }
+}

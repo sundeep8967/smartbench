@@ -1263,6 +1263,100 @@ export async function leaveCompanyAction() {
     return { success: true };
 }
 
+/**
+ * Hard delete / purge current user's entire account:
+ * - Purges all DB records tied to this user across all tables
+ * - Deletes user identity from Supabase Auth (auth.users)
+ * - Allows testing with the exact same email (e.g. Gmail) as a 100% brand-new user
+ */
+export async function purgeUserAccountAction() {
+    const supabase = await createClient();
+    const adminSupabase = await createAdminClient();
+    const { data: { user } } = await supabase.auth.getUser();
+
+    if (!user) throw new Error("Unauthorized");
+
+    // Strictly enforce: Only users with 'superadmin' role can purge accounts
+    const { data: memberData } = await adminSupabase
+        .from('company_members')
+        .select('roles')
+        .eq('user_id', user.id)
+        .eq('status', 'Active');
+
+    const allRoles: string[] = (memberData || []).flatMap((m: any) =>
+        Array.isArray(m.roles) ? m.roles.map((r: any) => String(r).toLowerCase()) : []
+    );
+
+    const isSuperAdmin = allRoles.includes('superadmin');
+    if (!isSuperAdmin) {
+        throw new Error("Access Denied: Only Super Admin users are authorized to delete accounts.");
+    }
+
+    const userId = user.id;
+
+    // 1. Fetch user's roles in worker_roles to clean up worker_role_specialties first
+    const { data: workerRoles } = await adminSupabase
+        .from('worker_roles')
+        .select('id')
+        .eq('worker_id', userId);
+
+    const roleIds = (workerRoles || []).map((r: any) => r.id);
+    if (roleIds.length > 0) {
+        await adminSupabase
+            .from('worker_role_specialties')
+            .delete()
+            .in('worker_role_id', roleIds);
+    }
+
+    // 2. Fetch email to purge invitations
+    const { data: userRecord } = await adminSupabase
+        .from('users')
+        .select('email')
+        .eq('id', userId)
+        .maybeSingle();
+
+    const userEmail = user.email || userRecord?.email;
+
+    // 3. Purge all related relational rows
+    await Promise.all([
+        adminSupabase.from('company_members').delete().eq('user_id', userId),
+        adminSupabase.from('worker_roles').delete().eq('worker_id', userId),
+        adminSupabase.from('worker_certifications').delete().eq('worker_id', userId),
+        adminSupabase.from('worker_profiles').delete().eq('user_id', userId),
+        adminSupabase.from('worker_rates').delete().eq('worker_id', userId),
+        adminSupabase.from('worker_availability').delete().eq('worker_id', userId),
+        adminSupabase.from('user_preferences').delete().eq('user_id', userId),
+        adminSupabase.from('user_agreements').delete().eq('user_id', userId),
+        adminSupabase.from('onboarding_sessions').delete().eq('user_id', userId),
+        adminSupabase.from('favorites').delete().eq('user_id', userId),
+        adminSupabase.from('favorites').delete().eq('worker_id', userId),
+        adminSupabase.from('cart_items').delete().eq('worker_id', userId),
+        adminSupabase.from('notifications').delete().eq('user_id', userId),
+        ...(userEmail ? [
+            adminSupabase.from('company_invitations').delete().ilike('email', userEmail.trim())
+        ] : [])
+    ]);
+
+    // 4. Delete from public.users table
+    const { error: userDeleteError } = await adminSupabase
+        .from('users')
+        .delete()
+        .eq('id', userId);
+
+    if (userDeleteError) {
+        console.error("Error deleting from public.users:", userDeleteError);
+    }
+
+    // 5. Delete permanently from Supabase Auth (auth.users)
+    const { error: authDeleteError } = await adminSupabase.auth.admin.deleteUser(userId);
+    if (authDeleteError) {
+        console.error("Error deleting from auth.users:", authDeleteError);
+        throw new Error(`Failed to delete auth account: ${authDeleteError.message}`);
+    }
+
+    return { success: true };
+}
+
 
 
 

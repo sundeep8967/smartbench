@@ -219,3 +219,93 @@ export async function deleteInviteAction(inviteId: string) {
         return { error: error.message || "Failed to delete invite" };
     }
 }
+
+/**
+ * Super Admin only: Completely purge an employee's account from SmartBench.
+ * - Deletes all user data across all tables
+ * - Deletes user identity from Supabase Auth (auth.users)
+ * - Releases the email so the PO/tester can reuse it as a fresh account
+ */
+export async function hardPurgeEmployeeAccountAction(targetUserId: string) {
+    try {
+        const supabase = await createClient();
+        const { data: { user } } = await supabase.auth.getUser();
+
+        if (!user) throw new Error("Unauthorized");
+
+        const member = await getTenantContext(supabase, user.id);
+        if (!member) throw new Error("Forbidden");
+
+        const roles = (member.roles as string[]).map(r => r.toLowerCase());
+        if (!roles.includes('superadmin')) {
+            throw new Error("Access Denied: Only Super Admin users can permanently purge accounts.");
+        }
+
+        if (targetUserId === user.id) {
+            throw new Error("You cannot purge your own account from the employee list. Use account settings instead.");
+        }
+
+        const adminSupabase = await createAdminClient();
+
+        // 1. Fetch user's roles in worker_roles to clean up worker_role_specialties first
+        const { data: workerRoles } = await adminSupabase
+            .from('worker_roles')
+            .select('id')
+            .eq('worker_id', targetUserId);
+
+        const roleIds = (workerRoles || []).map((r: any) => r.id);
+        if (roleIds.length > 0) {
+            await adminSupabase
+                .from('worker_role_specialties')
+                .delete()
+                .in('worker_role_id', roleIds);
+        }
+
+        // 2. Fetch email to purge invitations
+        const { data: userRecord } = await adminSupabase
+            .from('users')
+            .select('email')
+            .eq('id', targetUserId)
+            .maybeSingle();
+
+        const userEmail = userRecord?.email;
+
+        // 3. Purge all related relational rows
+        await Promise.all([
+            adminSupabase.from('company_members').delete().eq('user_id', targetUserId),
+            adminSupabase.from('worker_roles').delete().eq('worker_id', targetUserId),
+            adminSupabase.from('worker_certifications').delete().eq('worker_id', targetUserId),
+            adminSupabase.from('worker_profiles').delete().eq('user_id', targetUserId),
+            adminSupabase.from('worker_rates').delete().eq('worker_id', targetUserId),
+            adminSupabase.from('worker_availability').delete().eq('worker_id', targetUserId),
+            adminSupabase.from('user_preferences').delete().eq('user_id', targetUserId),
+            adminSupabase.from('user_agreements').delete().eq('user_id', targetUserId),
+            adminSupabase.from('onboarding_sessions').delete().eq('user_id', targetUserId),
+            adminSupabase.from('favorites').delete().eq('user_id', targetUserId),
+            adminSupabase.from('favorites').delete().eq('worker_id', targetUserId),
+            adminSupabase.from('cart_items').delete().eq('worker_id', targetUserId),
+            adminSupabase.from('notifications').delete().eq('user_id', targetUserId),
+            ...(userEmail ? [
+                adminSupabase.from('company_invitations').delete().ilike('email', userEmail.trim())
+            ] : [])
+        ]);
+
+        // 4. Delete from public.users table
+        await adminSupabase
+            .from('users')
+            .delete()
+            .eq('id', targetUserId);
+
+        // 5. Delete permanently from Supabase Auth (auth.users)
+        const { error: authError } = await adminSupabase.auth.admin.deleteUser(targetUserId);
+        if (authError) {
+            console.error("Error deleting from auth.users:", authError);
+            throw new Error(`Failed to delete auth identity: ${authError.message}`);
+        }
+
+        return { success: true };
+    } catch (error: any) {
+        console.error("hardPurgeEmployeeAccountAction error:", error);
+        return { error: error.message || "Failed to purge account" };
+    }
+}
