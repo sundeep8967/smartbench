@@ -85,4 +85,48 @@ describe('Header Component', () => {
         expect(screen.getByText('Employees')).toBeInTheDocument();
         expect(screen.getByText(/Invite Employees/i)).toBeInTheDocument();
     });
+
+    it('should render Submit for Approval as DISABLED if profile is incomplete', async () => {
+        (usePathname as any).mockReturnValue('/app/profile');
+        (useCart as any).mockReturnValue({ cartCount: 0 });
+
+        render(<Header />);
+
+        // Simulate worker profile state broadcast where profile is incomplete
+        await React.act(async () => {
+            window.dispatchEvent(new CustomEvent('profileWorkerState', {
+                detail: {
+                    userState: 'Pending_Profile',
+                    isWorkerOnly: true,
+                    isProfileComplete: false,
+                }
+            }));
+        });
+
+        const btn = screen.getByText('Submit for Approval').closest('button');
+        expect(btn).toBeInTheDocument();
+        expect(btn).toBeDisabled();
+    });
+
+    it('should render Submit for Approval as ENABLED when profile is complete', async () => {
+        (usePathname as any).mockReturnValue('/app/profile');
+        (useCart as any).mockReturnValue({ cartCount: 0 });
+
+        render(<Header />);
+
+        // Simulate worker profile state broadcast where profile is complete
+        await React.act(async () => {
+            window.dispatchEvent(new CustomEvent('profileWorkerState', {
+                detail: {
+                    userState: 'Pending_Profile',
+                    isWorkerOnly: true,
+                    isProfileComplete: true,
+                }
+            }));
+        });
+
+        const btn = screen.getByText('Submit for Approval').closest('button');
+        expect(btn).toBeInTheDocument();
+        expect(btn).not.toBeDisabled();
+    });
 });
