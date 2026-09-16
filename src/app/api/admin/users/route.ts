@@ -317,9 +317,64 @@ export async function DELETE(request: NextRequest) {
 
         const userEmail = userRecord?.email;
 
-        // 3. Purge all related relational rows
+        // 3. Identify any companies where this user is the sole member
+        const { data: userMemberships } = await supabaseServer
+            .from('company_members')
+            .select('company_id')
+            .eq('user_id', userId);
+
+        const companyIds = (userMemberships || []).map((m: any) => m.company_id);
+        const soleCompanyIds: string[] = [];
+
+        for (const cid of companyIds) {
+            const { data: otherMembers } = await supabaseServer
+                .from('company_members')
+                .select('id')
+                .eq('company_id', cid)
+                .neq('user_id', userId);
+
+            if (!otherMembers || otherMembers.length === 0) {
+                soleCompanyIds.push(cid);
+            }
+        }
+
+        // 4. If the user is the sole member of any companies, purge those companies and their related data
+        for (const cid of soleCompanyIds) {
+            await Promise.all([
+                supabaseServer.from('dispute_messages').delete().eq('sender_company_id', cid),
+                supabaseServer.from('saved_searches').delete().eq('borrower_company_id', cid),
+                supabaseServer.from('incident_reports').delete().eq('company_id', cid),
+                supabaseServer.from('bookings').delete().eq('borrower_company_id', cid),
+                supabaseServer.from('bookings').delete().eq('lender_company_id', cid),
+                supabaseServer.from('worker_rates').delete().eq('company_id', cid),
+                supabaseServer.from('favorites').delete().eq('company_id', cid),
+                supabaseServer.from('time_entries').delete().eq('company_id', cid),
+                supabaseServer.from('direct_messages').delete().eq('recipient_company_id', cid),
+                supabaseServer.from('direct_messages').delete().eq('sender_company_id', cid),
+                supabaseServer.from('projects').delete().eq('company_id', cid),
+                supabaseServer.from('company_break_lunch_policies').delete().eq('company_id', cid),
+                supabaseServer.from('cart_items').delete().eq('borrower_company_id', cid),
+                supabaseServer.from('onboarding_sessions').delete().eq('company_id', cid),
+                supabaseServer.from('worker_availability').delete().eq('company_id', cid),
+                supabaseServer.from('insurance_policies').delete().eq('company_id', cid),
+                supabaseServer.from('company_invitations').delete().eq('company_id', cid),
+                supabaseServer.from('company_members').delete().eq('company_id', cid),
+            ]);
+
+            const { error: compDelError } = await supabaseServer
+                .from('companies')
+                .delete()
+                .eq('id', cid);
+
+            if (compDelError) {
+                console.error(`Error deleting company ${cid}:`, compDelError);
+            }
+        }
+
+        // 5. Purge all related user relational rows and foreign key references
         await Promise.all([
             supabaseServer.from('company_members').delete().eq('user_id', userId),
+            supabaseServer.from('company_invitations').delete().eq('invited_by', userId),
             supabaseServer.from('worker_roles').delete().eq('worker_id', userId),
             supabaseServer.from('worker_certifications').delete().eq('worker_id', userId),
             supabaseServer.from('worker_profiles').delete().eq('user_id', userId),
@@ -332,18 +387,31 @@ export async function DELETE(request: NextRequest) {
             supabaseServer.from('favorites').delete().eq('worker_id', userId),
             supabaseServer.from('cart_items').delete().eq('worker_id', userId),
             supabaseServer.from('notifications').delete().eq('user_id', userId),
+            supabaseServer.from('incident_reports').delete().eq('reported_by', userId),
+            supabaseServer.from('overtime_requests').delete().eq('worker_id', userId),
+            supabaseServer.from('overtime_requests').delete().eq('requested_by', userId),
+            supabaseServer.from('direct_messages').delete().eq('sender_user_id', userId),
+            supabaseServer.from('direct_messages').delete().eq('worker_id', userId),
+            supabaseServer.from('bookings').delete().eq('worker_id', userId),
+            supabaseServer.from('bookings').delete().eq('cancelled_by', userId),
+            supabaseServer.from('bookings').delete().eq('primary_site_contact_id', userId),
             ...(userEmail ? [
                 supabaseServer.from('company_invitations').delete().ilike('email', userEmail.trim())
             ] : [])
         ]);
 
-        // 4. Delete from public.users table
-        await supabaseServer
+        // 6. Delete from public.users table
+        const { error: userDeleteError } = await supabaseServer
             .from('users')
             .delete()
             .eq('id', userId);
 
-        // 5. Delete permanently from Supabase Auth (auth.users)
+        if (userDeleteError) {
+            console.error("Error deleting from public.users:", userDeleteError);
+            return NextResponse.json({ error: `Failed to delete from users: ${userDeleteError.message}` }, { status: 500 });
+        }
+
+        // 7. Delete permanently from Supabase Auth (auth.users)
         const { error: authError } = await supabaseServer.auth.admin.deleteUser(userId);
         if (authError) {
             console.error("Error deleting from auth.users:", authError);

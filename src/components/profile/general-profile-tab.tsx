@@ -73,12 +73,13 @@ interface GeneralProfileTabProps {
     };
     hasCompany?: boolean;
     isSuperAdmin?: boolean;
+    isCompanyAdmin?: boolean;
     onDirtyChange?: (isDirty: boolean) => void;
     onSaveSuccess?: () => void;
     children?: React.ReactNode;
 }
 
-export function GeneralProfileTab({ initialData, targetUserId, hasCompany, isSuperAdmin, onDirtyChange, onSaveSuccess, children }: GeneralProfileTabProps) {
+export function GeneralProfileTab({ initialData, targetUserId, hasCompany, isSuperAdmin, isCompanyAdmin, onDirtyChange, onSaveSuccess, children }: GeneralProfileTabProps) {
     const { toast } = useToast();
     const [loading, setLoading] = useState(false);
     const [uploading, setUploading] = useState(false);
@@ -739,7 +740,7 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, isSup
                     </CardTitle>
                 </CardHeader>
                 <CardContent className="pt-4 space-y-4">
-                    {hasCompany && (
+                    {hasCompany && !isCompanyAdmin && (
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl bg-gray-50 border border-gray-200">
                             <div className="space-y-1">
                                 <p className="text-sm font-bold text-gray-900">Leave Company</p>
@@ -751,7 +752,7 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, isSup
                                 type="button"
                                 variant="outline"
                                 onClick={async () => {
-                                    if (!confirm("Are you sure you want to leave your current company? You will be removed from their roster and can join a new company.")) {
+                                    if (!confirm("Are you sure you want to leave your current company?")) {
                                         return;
                                     }
                                     try {

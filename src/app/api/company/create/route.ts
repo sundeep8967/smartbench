@@ -36,20 +36,6 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: 'Company name is required.' }, { status: 400 });
         }
 
-        // Enforce unique name (case-insensitive)
-        const { data: nameConflict } = await adminDb
-            .from('companies')
-            .select('id')
-            .ilike('name', companyName.trim())
-            .maybeSingle();
-
-        if (nameConflict) {
-            return NextResponse.json(
-                { error: 'A company with this name already exists. Please choose a different name.' },
-                { status: 409 }
-            );
-        }
-
         // Derive timezone from coordinates
         let timezone = 'America/Chicago';
         if (lat && lng) {
@@ -83,7 +69,7 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: companyError.message }, { status: 500 });
         }
 
-        // Link user as admin
+        // Link user as admin (superadmin is a special role granted manually by the owner in prod)
         const { error: memberError } = await adminDb
             .from('company_members')
             .insert({

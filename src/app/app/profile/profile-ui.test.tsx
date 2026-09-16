@@ -5,6 +5,8 @@ import { GeneralProfileTab } from '@/components/profile/general-profile-tab';
 import { JobProfileTab } from '@/components/profile/job-profile-tab';
 import { MarketplacePreferencesTab } from '@/components/profile/marketplace-preferences-tab';
 import { CredentialsProfileTab } from '@/components/profile/credentials-profile-tab';
+import { CredentialSection, CredentialItem } from '@/components/profile/credential-section';
+import { Landmark, ScrollText, GraduationCap, Tractor, ShieldAlert } from 'lucide-react';
 import * as actions from '@/app/app/settings/actions';
 
 // Mock server actions
@@ -197,6 +199,34 @@ describe('Profile UI Tabs Functional Tests', () => {
         });
     });
 
+    it('JobProfileTab: renders experience pills with "- yrs exp:" label and "...." placeholder', async () => {
+        (actions.getWorkerRolesAction as any).mockResolvedValueOnce({
+            primaryRole: {
+                id: 'wr-pill',
+                trade_id: '1',
+                role_id: 'r1',
+                years_of_experience: 5,
+                specialties: [],
+                sectors: ['commercial'],
+                sector_years: { commercial: 'yrs' },
+            },
+            secondaryRoles: [],
+            certifications: [],
+        });
+
+        render(
+            <JobProfileTab
+                initialData={{ trade: 'Electrician' }}
+            />
+        );
+
+        await screen.findByText('Primary Role');
+
+        // Verify active sector pill shows "Commercial - yrs exp:" and placeholder "...."
+        expect(screen.getByText('Commercial - yrs exp:')).toBeInTheDocument();
+        expect(screen.getByText('....')).toBeInTheDocument();
+    });
+
 
     it('MarketplacePreferencesTab: changes travel radius and tools, then triggers save action', async () => {
         render(
@@ -362,5 +392,216 @@ describe('Profile UI Tabs Functional Tests', () => {
         expect(screen.getByText('Journeyman Electrician License')).toBeInTheDocument();
         expect(screen.getByText('Master Plumber License')).toBeInTheDocument();
     });
+
+    it('GeneralProfileTab: hides "Leave Company" button when user is company admin', () => {
+        render(
+            <GeneralProfileTab
+                initialData={{
+                    id: 'user-admin',
+                    email: 'admin@company.com',
+                    full_name: 'Admin User',
+                    phone: '555-123-4567',
+                    home_city: 'Chicago',
+                    home_state: 'IL',
+                    home_zip_code: '60601',
+                    languages: [],
+                }}
+                hasCompany={true}
+                isCompanyAdmin={true}
+            />
+        );
+
+        // Leave Company button must NOT be rendered for company admin
+        expect(screen.queryByRole('button', { name: 'Leave Company' })).not.toBeInTheDocument();
+    });
+
+    it('GeneralProfileTab: shows "Leave Company" button when user is NOT company admin', () => {
+        render(
+            <GeneralProfileTab
+                initialData={{
+                    id: 'user-worker',
+                    email: 'worker@company.com',
+                    full_name: 'Worker User',
+                    phone: '555-123-4567',
+                    home_city: 'Chicago',
+                    home_state: 'IL',
+                    home_zip_code: '60601',
+                    languages: [],
+                }}
+                hasCompany={true}
+                isCompanyAdmin={false}
+            />
+        );
+
+        // Leave Company button must be rendered for regular worker
+        expect(screen.getByRole('button', { name: 'Leave Company' })).toBeInTheDocument();
+    });
+
+    it('CredentialSection: handles State & Municipal Licenses with 50-state dropdown and perpetual expiration', () => {
+        const onUpdateItem = vi.fn();
+        const onRemoveItem = vi.fn();
+        const onAddItem = vi.fn();
+
+        const sampleLicense: CredentialItem = {
+            name: 'Journeyman Electrician License',
+            credential_type: 'license',
+            issuing_state: 'Minnesota',
+            cert_number: 'EL-12345',
+            does_not_expire: false,
+            expiration_date: '2027-12-31',
+        };
+
+        render(
+            <CredentialSection
+                title="State & Municipal Licenses"
+                description="State licenses"
+                icon={Landmark}
+                credentialType="license"
+                systemOptions={[{ id: '1', name: 'Journeyman Electrician License', credential_type: 'license' }]}
+                selectedItems={[sampleLicense]}
+                onAddItem={onAddItem}
+                onUpdateItem={onUpdateItem}
+                onRemoveItem={onRemoveItem}
+            />
+        );
+
+        // Verify title & item name
+        expect(screen.getByText('Journeyman Electrician License')).toBeInTheDocument();
+        expect(screen.getByText('State & Municipal Licenses')).toBeInTheDocument();
+
+        // State select dropdown
+        const stateSelect = screen.getByDisplayValue('Minnesota') as HTMLSelectElement;
+        expect(stateSelect).toBeInTheDocument();
+        fireEvent.change(stateSelect, { target: { value: 'Wisconsin' } });
+        expect(onUpdateItem).toHaveBeenCalledWith(0, expect.objectContaining({
+            issuing_state: 'Wisconsin',
+            issuing_org: 'Wisconsin',
+        }));
+
+        // Perpetual checkbox
+        const perpetualCheckbox = screen.getByLabelText(/Does not expire \/ Perpetual/i) as HTMLInputElement;
+        expect(perpetualCheckbox.checked).toBe(false);
+        fireEvent.click(perpetualCheckbox);
+        expect(onUpdateItem).toHaveBeenCalledWith(0, expect.objectContaining({
+            does_not_expire: true,
+            expiration_date: '',
+        }));
+    });
+
+    it('CredentialSection: handles Equipment Experience with stepper, recency, and 3rd-party conditionals', () => {
+        const onUpdateItem = vi.fn();
+        const onRemoveItem = vi.fn();
+        const onAddItem = vi.fn();
+
+        const sampleEquipment: CredentialItem = {
+            name: 'Boom Lift (MEWP Type 3B)',
+            credential_type: 'equipment',
+            years_experience: 3,
+            last_operated: 'Within last 6 months',
+            verification_type: 'self_reported',
+        };
+
+        const { rerender } = render(
+            <CredentialSection
+                title="Equipment & Machinery Experience"
+                description="Equipment experience"
+                icon={Tractor}
+                credentialType="equipment"
+                systemOptions={[{ id: 'eq1', name: 'Boom Lift (MEWP Type 3B)', credential_type: 'equipment' }]}
+                selectedItems={[sampleEquipment]}
+                onAddItem={onAddItem}
+                onUpdateItem={onUpdateItem}
+                onRemoveItem={onRemoveItem}
+            />
+        );
+
+        // Experience stepper
+        const stepper = screen.getByDisplayValue('3') as HTMLInputElement;
+        expect(stepper.value).toBe('3');
+        fireEvent.change(stepper, { target: { value: '5' } });
+        expect(onUpdateItem).toHaveBeenCalledWith(0, expect.objectContaining({
+            years_experience: 5,
+        }));
+
+        // Recency select
+        const recencySelect = screen.getByDisplayValue('Within last 6 months') as HTMLSelectElement;
+        expect(recencySelect).toBeInTheDocument();
+        fireEvent.change(recencySelect, { target: { value: '6–12 months' } });
+        expect(onUpdateItem).toHaveBeenCalledWith(0, expect.objectContaining({
+            last_operated: '6–12 months',
+        }));
+
+        // Verification type radio: self_reported is selected, 3rd party fields are NOT shown
+        expect(screen.queryByPlaceholderText('e.g. NCCCO, Manufacturer')).not.toBeInTheDocument();
+
+        // Switch to 3rd-party certified
+        const thirdPartyRadio = screen.getByLabelText(/3rd-Party \/ Manufacturer Certified/i);
+        fireEvent.click(thirdPartyRadio);
+        expect(onUpdateItem).toHaveBeenCalledWith(0, expect.objectContaining({
+            verification_type: 'third_party',
+        }));
+
+        // Rerender with third_party selected to verify conditional fields appear
+        rerender(
+            <CredentialSection
+                title="Equipment & Machinery Experience"
+                description="Equipment experience"
+                icon={Tractor}
+                credentialType="equipment"
+                systemOptions={[{ id: 'eq1', name: 'Boom Lift (MEWP Type 3B)', credential_type: 'equipment' }]}
+                selectedItems={[{
+                    ...sampleEquipment,
+                    verification_type: 'third_party',
+                }]}
+                onAddItem={onAddItem}
+                onUpdateItem={onUpdateItem}
+                onRemoveItem={onRemoveItem}
+            />
+        );
+
+        expect(screen.getByPlaceholderText('e.g. NCCCO, Manufacturer')).toBeInTheDocument();
+        expect(screen.getByText(/Card \/ Cert #/i)).toBeInTheDocument();
+    });
+
+    it('CredentialSection: handles Employer Designations with OSHA notice banner and appointing employer', () => {
+        const onUpdateItem = vi.fn();
+        const onRemoveItem = vi.fn();
+        const onAddItem = vi.fn();
+
+        const sampleDesignation: CredentialItem = {
+            name: 'Competent Person - Excavation & Trenching',
+            credential_type: 'designation',
+            appointing_employer: 'Acme Builders LLC',
+            issue_date: '2025-05-10',
+        };
+
+        render(
+            <CredentialSection
+                title="Employer Designations & Authorizations"
+                description="Employer designations"
+                icon={ShieldAlert}
+                credentialType="designation"
+                defaultEmployerName="Acme Builders LLC"
+                systemOptions={[{ id: 'des1', name: 'Competent Person - Excavation & Trenching', credential_type: 'designation' }]}
+                selectedItems={[sampleDesignation]}
+                onAddItem={onAddItem}
+                onUpdateItem={onUpdateItem}
+                onRemoveItem={onRemoveItem}
+            />
+        );
+
+        // Verify OSHA notice banner is present
+        expect(screen.getByText(/Competent Person designations are employer-specific and non-portable per OSHA 1926.32/i)).toBeInTheDocument();
+
+        // Appointing Employer defaults / renders correctly
+        const employerInput = screen.getByDisplayValue('Acme Builders LLC') as HTMLInputElement;
+        expect(employerInput).toBeInTheDocument();
+
+        fireEvent.change(employerInput, { target: { value: 'Global Prime Contractors' } });
+        expect(onUpdateItem).toHaveBeenCalledWith(0, expect.objectContaining({
+            appointing_employer: 'Global Prime Contractors',
+        }));
+    });
 });
+
 

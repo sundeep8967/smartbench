@@ -223,14 +223,14 @@ function RoleEditorCard({
                                         >
                                             {active ? (
                                                 <>
-                                                    <span className="whitespace-nowrap">{s.name} -</span>
+                                                    <span className="whitespace-nowrap">{s.name} - yrs exp:</span>
                                                     <DropdownMenu>
                                                         <DropdownMenuTrigger asChild>
                                                             <button
                                                                 type="button"
                                                                 className="underline decoration-dotted underline-offset-2 hover:text-blue-100 font-bold focus:outline-none cursor-pointer"
                                                             >
-                                                                {currentYrs}
+                                                                {currentYrs === "yrs" || !currentYrs ? "...." : currentYrs}
                                                             </button>
                                                         </DropdownMenuTrigger>
                                                         <DropdownMenuContent align="start" className="min-w-[5.5rem] p-1 bg-white border border-gray-200 shadow-lg rounded-md">
@@ -312,14 +312,14 @@ function RoleEditorCard({
                                         >
                                             {active ? (
                                                 <>
-                                                    <span className="whitespace-nowrap">{label} -</span>
+                                                    <span className="whitespace-nowrap">{label} - yrs exp:</span>
                                                     <DropdownMenu>
                                                         <DropdownMenuTrigger asChild>
                                                             <button
                                                                 type="button"
                                                                 className="underline decoration-dotted underline-offset-2 hover:text-blue-100 font-bold focus:outline-none cursor-pointer"
                                                             >
-                                                                {currentYrs}
+                                                                {currentYrs === "yrs" || !currentYrs ? "...." : currentYrs}
                                                             </button>
                                                         </DropdownMenuTrigger>
                                                         <DropdownMenuContent align="start" className="min-w-[5.5rem] p-1 bg-white border border-gray-200 shadow-lg rounded-md">
@@ -392,14 +392,14 @@ function RoleEditorCard({
                                         >
                                             {active ? (
                                                 <>
-                                                    <span className="whitespace-nowrap">{label} -</span>
+                                                    <span className="whitespace-nowrap">{label} - yrs exp:</span>
                                                     <DropdownMenu>
                                                         <DropdownMenuTrigger asChild>
                                                             <button
                                                                 type="button"
                                                                 className="underline decoration-dotted underline-offset-2 hover:text-blue-100 font-bold focus:outline-none cursor-pointer"
                                                             >
-                                                                {currentYrs}
+                                                                {currentYrs === "yrs" || !currentYrs ? "...." : currentYrs}
                                                             </button>
                                                         </DropdownMenuTrigger>
                                                         <DropdownMenuContent align="start" className="min-w-[5.5rem] p-1 bg-white border border-gray-200 shadow-lg rounded-md">

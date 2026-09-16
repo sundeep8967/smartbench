@@ -72,6 +72,7 @@ interface WorkerData {
     tools_equipment: string | null;
     languages: { code: string; level: string }[] | null;
     hourly_rate: number;
+    overtime_rate: number | null;
     shifts_worked: number;
     on_time_pct: number | null;
     overall_rating: string | null;
@@ -300,7 +301,7 @@ export default function MarketplacePage() {
     const [selectedTrialPeriods, setSelectedTrialPeriods] = useState<string[]>([]);
 
     // Overtime, Fallback Mode, Primary Role Only
-    const [overtimeAllowed, setOvertimeAllowed] = useState("any");
+    const [overtimeAllowed, setOvertimeAllowed] = useState("all");
     const [primaryRoleOnly, setPrimaryRoleOnly] = useState(false);
     const [fallbackMode, setFallbackMode] = useState("any");
 
@@ -488,6 +489,12 @@ export default function MarketplacePage() {
                 return hasPt && (r.years_of_experience || 0) >= minYears;
             });
             if (!hasPtWithExp) return false;
+        }
+
+        // Overtime filter
+        if (overtimeAllowed === "willing") {
+            const willingToOT = Boolean(w.overtime_rate && Number(w.overtime_rate) > 0);
+            if (!willingToOT) return false;
         }
 
         return true;
@@ -831,7 +838,7 @@ export default function MarketplacePage() {
                                         setSelectedEnglishProficiency("Any");
                                         setSelectedOtherLanguage("Any");
                                         setSelectedTrialPeriods([]);
-                                        setOvertimeAllowed("any");
+                                        setOvertimeAllowed("all");
                                         setPrimaryRoleOnly(false);
                                         setFallbackMode("any");
                                         setSpecialtySearchText("");
@@ -947,7 +954,7 @@ export default function MarketplacePage() {
                             <Accordion type="multiple" defaultValue={[]} className="w-full divide-y divide-gray-200 border-t border-b border-gray-200">
                                 
                                 {/* 1. Trade & Role */}
-                                <AccordionItem value="trade-role" className="border-b-0 py-1">
+                                <AccordionItem value="trade-role" className="border-b border-gray-200 py-1">
                                     <AccordionTrigger className="hover:no-underline py-2.5 text-[15px] font-bold text-[#1e293b]">
                                         <span>Trade &amp; Role</span>
                                     </AccordionTrigger>
@@ -1003,21 +1010,18 @@ export default function MarketplacePage() {
                                                             </div>
                                                         )}
                                                         <div>
-                                                            <div className="text-[11px] font-bold text-[#1e3a8a] px-2 py-1 border-t border-gray-100 pt-1.5">
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    setSelectedTradeId("All");
+                                                                    setSelectedRoleIds([]);
+                                                                    setSelectedSpecialtyId("All");
+                                                                }}
+                                                                className={`w-full text-left px-2 py-1.5 rounded text-[11px] font-bold border-t border-gray-100 hover:bg-blue-50 truncate transition-colors ${selectedTradeId === "All" ? "text-primary bg-blue-50 font-extrabold" : "text-[#1e3a8a]"}`}
+                                                            >
                                                                 All Trades
-                                                            </div>
+                                                            </button>
                                                             <div className="space-y-0.5">
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() => {
-                                                                        setSelectedTradeId("All");
-                                                                        setSelectedRoleIds([]);
-                                                                        setSelectedSpecialtyId("All");
-                                                                    }}
-                                                                    className={`w-full text-left px-2 py-1.5 rounded text-xs hover:bg-gray-100 truncate ${selectedTradeId === "All" ? "font-bold text-primary bg-blue-50" : "text-gray-700"}`}
-                                                                >
-                                                                    All Trades
-                                                                </button>
                                                                 {searchedOtherTrades.map((t: any) => (
                                                                     <button
                                                                         key={t.id}
@@ -1122,7 +1126,7 @@ export default function MarketplacePage() {
                                 </AccordionItem>
 
                                 {/* 2. Specialties / Skills */}
-                                <AccordionItem value="specialties" className="border-b-0 py-1">
+                                <AccordionItem value="specialties" className="border-b border-gray-200 py-1">
                                     <AccordionTrigger className="hover:no-underline py-2.5 text-[15px] font-bold text-[#1e293b]">
                                         <span>Specialties / Skills</span>
                                     </AccordionTrigger>
@@ -1221,7 +1225,7 @@ export default function MarketplacePage() {
                                 </AccordionItem>
 
                                 {/* 3. Credentials */}
-                                <AccordionItem value="credentials" className="border-b-0 py-1">
+                                <AccordionItem value="credentials" className="border-b border-gray-200 py-1">
                                     <AccordionTrigger className="hover:no-underline py-2.5 text-[15px] font-bold text-[#1e293b]">
                                         <span>Credentials</span>
                                     </AccordionTrigger>
@@ -1320,7 +1324,7 @@ export default function MarketplacePage() {
                                 </AccordionItem>
 
                                 {/* 4. Sector */}
-                                <AccordionItem value="sector" className="border-b-0 py-1">
+                                <AccordionItem value="sector" className="border-b border-gray-200 py-1">
                                     <AccordionTrigger className="hover:no-underline py-2.5 text-[15px] font-bold text-[#1e293b]">
                                         <span>Sector</span>
                                     </AccordionTrigger>
@@ -1370,7 +1374,7 @@ export default function MarketplacePage() {
                                 </AccordionItem>
 
                                 {/* 5. Project Type */}
-                                <AccordionItem value="project-type" className="border-b-0 py-1">
+                                <AccordionItem value="project-type" className="border-b border-gray-200 py-1">
                                     <AccordionTrigger className="hover:no-underline py-2.5 text-[15px] font-bold text-[#1e293b]">
                                         <span>Project Type</span>
                                     </AccordionTrigger>
@@ -1420,7 +1424,7 @@ export default function MarketplacePage() {
                                 </AccordionItem>
 
                                 {/* 6. Hourly Rate */}
-                                <AccordionItem value="hourly-rate" className="border-b-0 py-1">
+                                <AccordionItem value="hourly-rate" className="border-b border-gray-200 py-1">
                                     <AccordionTrigger className="hover:no-underline py-2.5 text-[15px] font-bold text-[#1e293b]">
                                         <span>Hourly Rate</span>
                                     </AccordionTrigger>
@@ -1451,7 +1455,7 @@ export default function MarketplacePage() {
                                 </AccordionItem>
 
                                 {/* 7. Shift Details */}
-                                <AccordionItem value="shift-details" className="border-b-0 py-1">
+                                <AccordionItem value="shift-details" className="border-b border-gray-200 py-1">
                                     <AccordionTrigger className="hover:no-underline py-2.5 text-[15px] font-bold text-[#1e293b]">
                                         <span>Shift Details</span>
                                     </AccordionTrigger>
@@ -1501,7 +1505,7 @@ export default function MarketplacePage() {
                                 </AccordionItem>
 
                                 {/* 8. Languages */}
-                                <AccordionItem value="languages" className="border-b-0 py-1">
+                                <AccordionItem value="languages" className="border-b border-gray-200 py-1">
                                     <AccordionTrigger className="hover:no-underline py-2.5 text-[15px] font-bold text-[#1e293b]">
                                         <span>Languages</span>
                                     </AccordionTrigger>
@@ -1534,7 +1538,7 @@ export default function MarketplacePage() {
                                 </AccordionItem>
 
                                 {/* 9. Trial Period */}
-                                <AccordionItem value="trial-period" className="border-b-0 py-1">
+                                <AccordionItem value="trial-period" className="border-b border-gray-200 py-1">
                                     <AccordionTrigger className="hover:no-underline py-2.5 text-[15px] font-bold text-[#1e293b]">
                                         <span>Trial Period</span>
                                     </AccordionTrigger>
@@ -1564,26 +1568,25 @@ export default function MarketplacePage() {
                                 </AccordionItem>
 
                                 {/* 10. Overtime */}
-                                <AccordionItem value="overtime" className="border-b-0 py-1">
+                                <AccordionItem value="overtime" className="border-b border-gray-200 py-1">
                                     <AccordionTrigger className="hover:no-underline py-2.5 text-[15px] font-bold text-[#1e293b]">
                                         <span>Overtime</span>
                                     </AccordionTrigger>
                                     <AccordionContent className="pt-1 pb-3">
                                         <Select value={overtimeAllowed} onValueChange={setOvertimeAllowed}>
                                             <SelectTrigger className="h-9 w-full px-3 rounded-lg border border-gray-200 bg-white text-xs font-normal text-gray-700 shadow-xs">
-                                                <SelectValue placeholder="Overtime Allowed" />
+                                                <SelectValue placeholder="Show All Workers" />
                                             </SelectTrigger>
                                             <SelectContent>
-                                                <SelectItem value="any">Overtime Allowed (Any)</SelectItem>
-                                                <SelectItem value="yes">Overtime Authorized Only</SelectItem>
-                                                <SelectItem value="no">No Overtime</SelectItem>
+                                                <SelectItem value="all">Show All Workers</SelectItem>
+                                                <SelectItem value="willing">Only Workers Willing To Consider Overtime</SelectItem>
                                             </SelectContent>
                                         </Select>
                                     </AccordionContent>
                                 </AccordionItem>
 
                                 {/* 11. Primary Role Only */}
-                                <AccordionItem value="primary-role-only" className="border-b-0 py-1">
+                                <AccordionItem value="primary-role-only" className="border-b border-gray-200 py-1">
                                     <AccordionTrigger className="hover:no-underline py-2.5 text-[15px] font-bold text-[#1e293b]">
                                         <span>Primary Role Only</span>
                                     </AccordionTrigger>
@@ -1604,7 +1607,7 @@ export default function MarketplacePage() {
                                 </AccordionItem>
 
                                 {/* 12. Long-Term Only */}
-                                <AccordionItem value="long-term-only" className="border-b-0 py-1">
+                                <AccordionItem value="long-term-only" className="border-b border-gray-200 py-1">
                                     <AccordionTrigger className="hover:no-underline py-2.5 text-[15px] font-bold text-[#1e293b]">
                                         <span>Long-Term Only</span>
                                     </AccordionTrigger>
@@ -1625,7 +1628,7 @@ export default function MarketplacePage() {
                                 </AccordionItem>
 
                                 {/* 12. Fallback Mode */}
-                                <AccordionItem value="fallback-mode" className="border-b-0 py-1">
+                                <AccordionItem value="fallback-mode" className="border-b border-gray-200 py-1">
                                     <AccordionTrigger className="hover:no-underline py-2.5 text-[15px] font-bold text-[#1e293b]">
                                         <span>Fallback Mode</span>
                                     </AccordionTrigger>
@@ -1927,21 +1930,18 @@ export default function MarketplacePage() {
 
                                                 {/* All Trades */}
                                                 <div>
-                                                    <div className="text-[11px] font-bold text-[#1e3a8a] px-2 py-1 border-t border-gray-100 pt-1.5">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            setSelectedTradeId("All");
+                                                            setSelectedRoleIds([]);
+                                                            setSelectedSpecialtyId("All");
+                                                        }}
+                                                        className={`w-full text-left px-2 py-1.5 rounded text-[11px] font-bold border-t border-gray-100 hover:bg-blue-50 truncate transition-colors ${selectedTradeId === "All" ? "text-primary bg-blue-50 font-extrabold" : "text-[#1e3a8a]"}`}
+                                                    >
                                                         All Trades
-                                                    </div>
+                                                    </button>
                                                     <div className="space-y-0.5">
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => {
-                                                                setSelectedTradeId("All");
-                                                                setSelectedRoleIds([]);
-                                                                setSelectedSpecialtyId("All");
-                                                            }}
-                                                            className={`w-full text-left px-2 py-1.5 rounded text-xs hover:bg-gray-100 truncate ${selectedTradeId === "All" ? "font-bold text-primary bg-blue-50" : "text-gray-700"}`}
-                                                        >
-                                                            All Trades
-                                                        </button>
                                                         {searchedOtherTrades.map((t: any) => (
                                                             <button
                                                                 key={t.id}

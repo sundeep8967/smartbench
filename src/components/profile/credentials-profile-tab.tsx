@@ -33,6 +33,11 @@ interface Certification {
     document_url?: string;
     years_experience?: number | null;
     appointing_employer?: string;
+    issuing_state?: string;
+    does_not_expire?: boolean;
+    last_operated?: string;
+    verification_type?: string;
+    supporting_course?: string;
 }
 
 interface CredentialsProfileTabProps {
@@ -95,6 +100,7 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
 
     // Snapshot for dirty-detection
     const [initialSnapshot, setInitialSnapshot] = useState("");
+    const [companyName, setCompanyName] = useState("");
 
     // ── Suggestion banner ────────────────────────────────────────────────────
     const [bannerSuggestions, setBannerSuggestions] = useState<Array<{ id: string; name: string; credential_type: string }>>([]);
@@ -154,6 +160,7 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
                 setSavedPrimaryRole(pr);
                 setSavedSecondaryRoles(secRoles);
                 setCertifications(loadedCerts);
+                setCompanyName((rolesRes as any).companyName || "");
                 setInitialSnapshot(JSON.stringify(loadedCerts));
                 setIsLoaded(true);
             } catch (err) {
@@ -511,10 +518,11 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
                 description="Specific safety authority designations appointed by an employer on active jobsites."
                 icon={ShieldAlert}
                 credentialType="designation"
-                disclaimer="These designations are experience indicators and not portable credentials. Borrowing contractors must re-designate independently."
+                disclaimer="Competent Person designations are employer-specific and non-portable per OSHA 1926.32. Borrowing contractors must re-designate independently."
                 systemOptions={scopedSystemCerts}
                 selectedItems={designations}
                 workerId={targetUserId}
+                defaultEmployerName={companyName}
                 onAddItem={handleAddCredential}
                 onUpdateItem={(idx, item) => handleUpdateCredential("designation", idx, item)}
                 onRemoveItem={(idx) => handleRemoveCredential("designation", idx)}

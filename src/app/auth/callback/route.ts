@@ -95,26 +95,23 @@ export async function GET(request: Request) {
 
         // --- MVP: Check if account is soft-deleted / deactivated ---
         if (user) {
-            const { data: userData } = await supabase.from('users').select('is_deleted').eq('id', user.id).single();
+            const { createClient: createAdminClient } = await import("@supabase/supabase-js");
+            const adminDb = createAdminClient(
+                process.env.NEXT_PUBLIC_SUPABASE_URL!,
+                process.env.SUPABASE_SERVICE_ROLE_KEY!
+            );
+            const { data: userData } = await adminDb.from('users').select('is_deleted').eq('id', user.id).maybeSingle();
             if (userData?.is_deleted) {
                 // Ensure auth metadata strictly matches DB
                 if (!user.user_metadata?.is_deleted) {
-                    await supabase.auth.updateUser({ data: { is_deleted: true } });
+                    await adminDb.auth.admin.updateUserById(user.id, { user_metadata: { is_deleted: true } });
                 }
-                // Sign the user out immediately — do NOT leave an active session
-                await supabase.auth.signOut();
-                const redirectUrl = new URL(`/deactivated`, requestUrl.origin);
-                const response = NextResponse.redirect(redirectUrl);
-                // Explicitly clear all auth cookies from browser
-                cookieStore.getAll().forEach(c => {
-                    if (c.name.includes("auth-token") || c.name.startsWith("sb-")) {
-                        response.cookies.delete(c.name);
-                    }
-                });
-                return response;
+                // Do NOT sign out immediately — keep session and send user to /reactivate
+                // where they can choose to reactivate their account or start fresh with a new company
+                return NextResponse.redirect(new URL('/reactivate', requestUrl.origin));
             } else if (user.user_metadata?.is_deleted) {
                 // Self-heal: user is active in DB but metadata says deleted
-                await supabase.auth.updateUser({ data: { is_deleted: false } });
+                await adminDb.auth.admin.updateUserById(user.id, { user_metadata: { is_deleted: false } });
             }
         }
 
