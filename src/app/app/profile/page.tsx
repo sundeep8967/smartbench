@@ -281,12 +281,12 @@ export default function ProfilePage() {
 
             toast({
                 title: "Company Created ✓",
-                description: `${companyForm.companyName} has been created. Taking you to your dashboard…`,
+                description: `${companyForm.companyName} has been created. Redirecting to your dashboard…`,
                 variant: "success",
             });
             setShowStartCompanyModal(false);
             resetCompanyForm();
-            setTimeout(() => { window.location.href = "/app"; }, 1200);
+            window.location.replace("/app");
         } catch (err: any) {
             toast({ title: "Failed to Create Company", description: err.message, variant: "destructive" });
         } finally {
