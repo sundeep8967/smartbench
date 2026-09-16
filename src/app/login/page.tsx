@@ -23,6 +23,8 @@ export default function LoginPage() {
         }
     }, [user, loading, router]);
 
+    const [authMode, setAuthMode] = useState<"login" | "register">("login");
+
     // Use the loading state from context or local state as fallback for the button interaction
     const handleLogin = async () => {
         await signInWithGoogle();
@@ -114,18 +116,49 @@ export default function LoginPage() {
                     className="w-full max-w-md mx-auto"
                 >
                     <div className="bg-black/40 backdrop-blur-xl border border-white/10 shadow-2xl p-8 rounded-2xl ring-1 ring-white/5">
-                        <div className="mb-8 text-center">
+                        <div className="mb-6 text-center">
                             <img src="/Logo-wide.png" alt="SmartBench" className="h-12 mx-auto mb-6" />
-                            <h2 className="text-2xl font-bold text-white tracking-tight">Welcome back</h2>
+                            
+                            {/* Two-Option Segmented Control */}
+                            <div className="flex bg-white/10 p-1 rounded-xl mb-6 border border-white/10">
+                                <button
+                                    type="button"
+                                    onClick={() => setAuthMode("login")}
+                                    className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-all ${
+                                        authMode === "login"
+                                            ? "bg-white text-gray-900 shadow-md"
+                                            : "text-gray-300 hover:text-white"
+                                    }`}
+                                >
+                                    Log In
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setAuthMode("register")}
+                                    className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-all ${
+                                        authMode === "register"
+                                            ? "bg-white text-gray-900 shadow-md"
+                                            : "text-gray-300 hover:text-white"
+                                    }`}
+                                >
+                                    Create New Account
+                                </button>
+                            </div>
+
+                            <h2 className="text-2xl font-bold text-white tracking-tight">
+                                {authMode === "login" ? "Welcome back" : "Create your account"}
+                            </h2>
                             <p className="mt-2 text-sm text-gray-300">
-                                Sign in to access your dashboard
+                                {authMode === "login"
+                                    ? "Sign in to access your dashboard"
+                                    : "Start a new company or join a team on SmartBench"}
                             </p>
                         </div>
 
                         <div className="space-y-6">
                             <Button
                                 variant="ghost"
-                                className="w-full h-12 bg-white hover:bg-gray-100 text-gray-900 font-semibold text-base shadow-lg transition-all flex items-center justify-center gap-3 relative border-0 disabled:opacity-50 disabled:cursor-not-allowed"
+                                className="w-full h-12 bg-white hover:bg-gray-100 text-gray-900 font-semibold text-base shadow-lg transition-all flex items-center justify-center gap-3 relative border-0 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                                 onClick={handleLogin}
                                 disabled={loading}
                             >
@@ -151,13 +184,39 @@ export default function LoginPage() {
                                                 fill="#EA4335"
                                             />
                                         </svg>
-                                        Sign in with Google
+                                        {authMode === "login" ? "Sign in with Google" : "Register with Google"}
                                     </>
                                 )}
                             </Button>
 
-                            <p className="text-center text-xs text-text-tertiary mt-6 leading-relaxed">
-                                By signing in, you agree to our{" "}
+                            <div className="text-center text-xs text-gray-300">
+                                {authMode === "login" ? (
+                                    <span>
+                                        Need a new account?{" "}
+                                        <button
+                                            type="button"
+                                            onClick={() => setAuthMode("register")}
+                                            className="text-blue-400 hover:text-blue-300 font-semibold underline ml-1 cursor-pointer"
+                                        >
+                                            Create one now
+                                        </button>
+                                    </span>
+                                ) : (
+                                    <span>
+                                        Already have an account?{" "}
+                                        <button
+                                            type="button"
+                                            onClick={() => setAuthMode("login")}
+                                            className="text-blue-400 hover:text-blue-300 font-semibold underline ml-1 cursor-pointer"
+                                        >
+                                            Sign in
+                                        </button>
+                                    </span>
+                                )}
+                            </div>
+
+                            <p className="text-center text-xs text-text-tertiary mt-4 leading-relaxed">
+                                By continuing, you agree to our{" "}
                                 <Link href="/terms#wtou" className="underline hover:text-gray-300 text-text-tertiary">Worker Terms of Use</Link>,{" "}
                                 <Link href="/privacy" className="underline hover:text-gray-300 text-text-tertiary">Privacy Policy</Link>, and{" "}
                                 <Link href="/terms#coc" className="underline hover:text-gray-300 text-text-tertiary">Code of Conduct</Link>.
