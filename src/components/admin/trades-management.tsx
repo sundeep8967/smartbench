@@ -59,7 +59,7 @@ export function TradesManagement() {
     const [showGlobalTagsModal, setShowGlobalTagsModal] = useState(false);
     const [showImportModal, setShowImportModal] = useState(false);
     const [showExportModal, setShowExportModal] = useState(false);
-    const [activeExportTab, setActiveExportTab] = useState<"master" | "trades" | "roles" | "specialties" | "credentials">("master");
+    const [activeExportTab, setActiveExportTab] = useState<"trades" | "roles" | "specialties" | "credentials" | "equipment">("trades");
 
     // Drag state
     const [draggedTradeId, setDraggedTradeId] = useState<string | null>(null);
@@ -253,6 +253,7 @@ export function TradesManagement() {
         const rolesRows: any[] = [];
         const specialtiesRows: any[] = [];
         const credentialsRows: any[] = [];
+        const equipmentRows: any[] = [];
 
         trades.forEach((t: any) => {
             const tradeRoles = roles.filter((r: any) => r.trade_id === t.id);
@@ -279,12 +280,21 @@ export function TradesManagement() {
                     const roleCerts = certs.filter((c: any) => linkedCertIds.has(c.id) || c.role_id === r.id);
 
                     roleCerts.forEach((c: any) => {
-                        credentialsRows.push({
-                            Trade: t.name,
-                            Role: r.name,
-                            "Credential Name": c.name,
-                            "Credential Type": c.credential_type || "training_cert",
-                        });
+                        const cType = c.credential_type || "training_cert";
+                        if (cType === "equipment") {
+                            equipmentRows.push({
+                                Trade: t.name,
+                                Role: r.name,
+                                "Equipment Name": c.name,
+                            });
+                        } else {
+                            credentialsRows.push({
+                                Trade: t.name,
+                                Role: r.name,
+                                "Credential Name": c.name,
+                                "Credential Type": cType,
+                            });
+                        }
                     });
 
                     const certsOfType = (type: string) =>
@@ -304,16 +314,28 @@ export function TradesManagement() {
             }
         });
 
-        // Ensure all system certifications (including universal equipment & designations) appear in the Credentials export
+        // Ensure all system certifications (including universal equipment & designations) appear in export
         const exportedCertNames = new Set(credentialsRows.map((row) => row["Credential Name"]?.toLowerCase()));
+        const exportedEquipNames = new Set(equipmentRows.map((row) => row["Equipment Name"]?.toLowerCase()));
         certs.forEach((c: any) => {
-            if (c.name && !exportedCertNames.has(c.name.toLowerCase())) {
-                credentialsRows.push({
-                    Trade: "(Universal / All Trades)",
-                    Role: "(Universal / All Roles)",
-                    "Credential Name": c.name,
-                    "Credential Type": c.credential_type || "training_cert",
-                });
+            const cType = c.credential_type || "training_cert";
+            if (cType === "equipment") {
+                if (c.name && !exportedEquipNames.has(c.name.toLowerCase())) {
+                    equipmentRows.push({
+                        Trade: "(Universal / All Trades)",
+                        Role: "(Universal / All Roles)",
+                        "Equipment Name": c.name,
+                    });
+                }
+            } else {
+                if (c.name && !exportedCertNames.has(c.name.toLowerCase())) {
+                    credentialsRows.push({
+                        Trade: "(Universal / All Trades)",
+                        Role: "(Universal / All Roles)",
+                        "Credential Name": c.name,
+                        "Credential Type": cType,
+                    });
+                }
             }
         });
 
@@ -323,6 +345,7 @@ export function TradesManagement() {
             roles: rolesRows,
             specialties: specialtiesRows,
             credentials: credentialsRows,
+            equipment: equipmentRows,
         };
     }, [trades, roles, specialties, certs, roleCertLinks]);
 
@@ -330,17 +353,17 @@ export function TradesManagement() {
     const handleDownloadExcel = () => {
         const wb = XLSX.utils.book_new();
 
-        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(exportDataset.master), "Master Catalog");
         XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(exportDataset.trades), "Trades");
         XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(exportDataset.roles), "Roles");
         XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(exportDataset.specialties), "Specialties");
         XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(exportDataset.credentials), "Credentials");
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(exportDataset.equipment), "Equipment");
 
         const dateStr = new Date().toISOString().split("T")[0];
         XLSX.writeFile(wb, `SmartBench_Catalog_MultiTab_${dateStr}.xlsx`);
         toast({
             title: "Excel Export Complete",
-            description: "Downloaded multi-tab workbook with separate sheets for Trades, Roles, Specialties, and Credentials.",
+            description: "Downloaded clean multi-tab workbook with separate sheets for Trades, Roles, Specialties, Credentials, and Equipment.",
             variant: "success" as any,
         });
     };
@@ -377,17 +400,19 @@ export function TradesManagement() {
 
                 // Check if it's a multi-tab workbook (like Salesforce) or a single-sheet Excel
                 const sheetNames = wb.SheetNames;
-                const hasMultiTabs = sheetNames.some(s => ["trades", "roles", "specialties", "credentials"].includes(s.toLowerCase().trim()));
+                const hasMultiTabs = sheetNames.some(s => ["trades", "roles", "specialties", "credentials", "equipment"].includes(s.toLowerCase().trim()));
 
                 if (hasMultiTabs) {
                     // Normalized multi-tab merge: assemble unified rows from separate sheets
                     const rolesSheetName = sheetNames.find(s => s.toLowerCase().includes("role")) || sheetNames[0];
                     const specsSheetName = sheetNames.find(s => s.toLowerCase().includes("specialt"));
                     const credsSheetName = sheetNames.find(s => s.toLowerCase().includes("cred") || s.toLowerCase().includes("cert"));
+                    const equipSheetName = sheetNames.find(s => s.toLowerCase().includes("equip"));
 
                     const rawRoles: any[] = XLSX.utils.sheet_to_json(wb.Sheets[rolesSheetName]);
                     const rawSpecs: any[] = specsSheetName ? XLSX.utils.sheet_to_json(wb.Sheets[specsSheetName]) : [];
                     const rawCreds: any[] = credsSheetName ? XLSX.utils.sheet_to_json(wb.Sheets[credsSheetName]) : [];
+                    const rawEquip: any[] = equipSheetName ? XLSX.utils.sheet_to_json(wb.Sheets[equipSheetName]) : [];
 
                     // Group specialties by Trade+Role
                     const specMap = new Map<string, string[]>();
@@ -431,6 +456,20 @@ export function TradesManagement() {
                             const key = `${trade.toLowerCase()}::${role.toLowerCase()}`;
                             if (!credMap.has(key)) credMap.set(key, { license: [], trade_cert: [], training_cert: [], equipment: [], designation: [] });
                             credMap.get(key)![typeKey].push(credName);
+                        }
+                    });
+
+                    rawEquip.forEach((row: any) => {
+                        const trade = (row.Trade || row.trade || "").trim();
+                        const role = (row.Role || row.role || row["Role Title"] || "").trim();
+                        const equipName = (row["Equipment Name"] || row["Credential Name"] || row.Equipment || row.equipment || row.Name || row.name || "").trim();
+                        const isUniversal = !role || role.startsWith("(") || !trade || trade.startsWith("(");
+                        if (isUniversal && equipName) {
+                            standaloneCreds.equipment.push(equipName);
+                        } else if (role && equipName) {
+                            const key = `${trade.toLowerCase()}::${role.toLowerCase()}`;
+                            if (!credMap.has(key)) credMap.set(key, { license: [], trade_cert: [], training_cert: [], equipment: [], designation: [] });
+                            credMap.get(key)!.equipment.push(equipName);
                         }
                     });
 
@@ -1329,11 +1368,11 @@ export function TradesManagement() {
                     <div className="flex items-center justify-between gap-2 border-b border-gray-200 pb-2">
                         <div className="flex items-center gap-1.5 overflow-x-auto">
                             {([
-                                { id: 'master',      label: 'Master Catalog', count: exportDataset.master.length },
                                 { id: 'trades',      label: 'Trades',         count: exportDataset.trades.length },
                                 { id: 'roles',       label: 'Roles',          count: exportDataset.roles.length },
                                 { id: 'specialties', label: 'Specialties',    count: exportDataset.specialties.length },
                                 { id: 'credentials', label: 'Credentials',    count: exportDataset.credentials.length },
+                                { id: 'equipment',   label: 'Equipment',      count: exportDataset.equipment.length },
                             ] as const).map(({ id, label, count }) => (
                                 <button
                                     key={id}
