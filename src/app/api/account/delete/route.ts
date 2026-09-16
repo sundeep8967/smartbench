@@ -30,8 +30,12 @@ export async function POST(req: NextRequest) {
             throw new Error(`Failed to deactivate account: ${updateError.message}`);
         }
 
+        // Fetch existing auth metadata to merge properly
+        const { data: authUserData } = await supabaseAdmin.auth.admin.getUserById(userId);
+        const existingMeta = authUserData?.user?.user_metadata || {};
+
         const { error: metaError } = await supabaseAdmin.auth.admin.updateUserById(userId, {
-            user_metadata: { is_deleted: true }
+            user_metadata: { ...existingMeta, is_deleted: true }
         });
 
         if (metaError) {

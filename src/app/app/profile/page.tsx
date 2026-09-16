@@ -31,7 +31,10 @@ export default function ProfilePage() {
     const router = useRouter();
     const tabParam = searchParams.get("tab");
 
-    const [activeTab, setActiveTab] = useState(tabParam || "General");
+    const [activeTab, setActiveTab] = useState(() => {
+        if (tabParam === "marketplace" || tabParam === "Marketplace" || tabParam === "Marketplace Preferences") return "Marketplace";
+        return tabParam || "General";
+    });
     const { toast } = useToast();
     const [userData, setUserData] = useState<any>(null);
     const [workerProfile, setWorkerProfile] = useState<any>(null);
@@ -73,7 +76,7 @@ export default function ProfilePage() {
         { name: "General", icon: UserCircle },
         { name: "My Job", icon: Briefcase },
         { name: "Credentials", icon: Award },
-        { name: "Marketplace Preferences", icon: Navigation },
+        { name: "Marketplace", icon: Navigation },
         ...(isCompanyAdmin ? [
             { name: "Availability", icon: CalendarDays },
             { name: "Hourly Rate", icon: DollarSign },
@@ -92,84 +95,88 @@ export default function ProfilePage() {
     };
 
     const fetchAll = async () => {
-        const supabase = createClient();
-        const { data: { user } } = await supabase.auth.getUser();
-        if (!user) { setLoadingPage(false); return; }
-
-        const [userRes, profileRes, prefsRes, memberRes, rolesRes, rejectionRes, ratesRes] = await Promise.all([
-            (supabase.from("users") as any).select("id, email, full_name, mobile_number, avatar_url, user_state").eq("id", user.id).maybeSingle(),
-            supabase.from("worker_profiles").select("*").eq("user_id", user.id).maybeSingle(),
-            supabase.from("user_preferences").select("*").eq("user_id", user.id).maybeSingle(),
-            supabase.from("company_members").select("roles, status, company_id").eq("user_id", user.id).eq("status", "Active"),
-            supabase.from("worker_roles").select("id, trade_id, role_id, years_of_experience, role_type").eq("worker_id", user.id),
-            (supabase.from("notifications") as any).select("message, created_at").eq("user_id", user.id).eq("title", "Profile Needs Revision").order("created_at", { ascending: false }).limit(1).maybeSingle(),
-            (supabase.from("worker_rates") as any).select("*").eq("worker_id", user.id).maybeSingle(),
-        ]);
-
-        const currentAvatar = profileRes.data?.photo_url || (userRes.data as any)?.avatar_url || user.user_metadata?.avatar_url || user.user_metadata?.picture || "";
-
-        const membersList = (memberRes.data as any[]) || [];
-        const primaryMember = membersList.find((m: any) => {
-            const r = ((m.roles || []) as string[]).map((x: string) => String(x).toLowerCase());
-            return r.includes('superadmin') || r.includes('admin') || r.includes('manager');
-        }) || membersList[0];
-
-        const memberRoles: string[] = Array.isArray(primaryMember?.roles)
-            ? (primaryMember.roles as any[]).map((r: any) => String(r).toLowerCase())
-            : [];
-
-        const mergedUser = {
-            id: user.id,
-            email: user.email || (userRes.data as any)?.email || "",
-            full_name: (userRes.data as any)?.full_name || user.user_metadata?.full_name || "",
-            phone: (userRes.data as any)?.phone || (userRes.data as any)?.mobile_number || user.user_metadata?.phone || "",
-            avatar_url: currentAvatar,
-            roles: memberRoles,
-            hasCompany: Boolean(primaryMember?.company_id),
-            user_state: (userRes.data as any)?.user_state || "Pending_Profile",
-            isManagerOrAdmin: memberRoles.some((r: string) => ['superadmin', 'admin', 'manager', 'supervisor'].includes(r)),
-            isSuperAdmin: memberRoles.includes('superadmin'),
-            hasPrimaryRole: (rolesRes.data || []).some((r: any) => r.role_type === "primary" && r.trade_id && r.role_id),
-        };
-
-        setUserData(mergedUser);
-        if (profileRes.data) setWorkerProfile(profileRes.data);
-        if (prefsRes.data) setUserPrefs(prefsRes.data);
-        if (ratesRes.data) setWorkerRates(ratesRes.data);
-        if (rejectionRes.data?.message) setRejectionNote(rejectionRes.data.message);
-
-        // Check if user is a designated representative and needs to acknowledge
         try {
-            const delegateStatus = await checkWorkerDelegateStatusAction();
-            setIsDelegate(delegateStatus.isDelegate);
-            setHasAcknowledgedDelegate(delegateStatus.hasAcknowledged);
-        } catch (err) {
-            console.error("Failed to check delegate status:", err);
-        }
+            const supabase = createClient();
+            const { data: { user }, error: userError } = await supabase.auth.getUser();
+            if (userError || !user) { setLoadingPage(false); return; }
 
-        setLoadingPage(false);
+            const [userRes, profileRes, prefsRes, memberRes, rolesRes, rejectionRes, ratesRes] = await Promise.all([
+                (supabase.from("users") as any).select("id, email, full_name, mobile_number, avatar_url, user_state").eq("id", user.id).maybeSingle(),
+                supabase.from("worker_profiles").select("*").eq("user_id", user.id).maybeSingle(),
+                supabase.from("user_preferences").select("*").eq("user_id", user.id).maybeSingle(),
+                supabase.from("company_members").select("roles, status, company_id").eq("user_id", user.id).eq("status", "Active"),
+                supabase.from("worker_roles").select("id, trade_id, role_id, years_of_experience, role_type").eq("worker_id", user.id),
+                (supabase.from("notifications") as any).select("message, created_at").eq("user_id", user.id).eq("title", "Profile Needs Revision").order("created_at", { ascending: false }).limit(1).maybeSingle(),
+                (supabase.from("worker_rates") as any).select("*").eq("worker_id", user.id).maybeSingle(),
+            ]);
 
-        const loadedHasEnglish = Array.isArray(profileRes.data?.languages)
-            ? profileRes.data.languages.some((l: any) => l.name === 'English' && l.proficiency)
-            : false;
-        const initialComplete = Boolean(
-            mergedUser.full_name?.trim() &&
-            mergedUser.phone?.trim() &&
-            (profileRes.data?.home_zip_code?.trim() || profileRes.data?.home_city?.trim()) &&
-            loadedHasEnglish &&
-            mergedUser.hasPrimaryRole
-        );
+            const currentAvatar = profileRes.data?.photo_url || (userRes.data as any)?.avatar_url || user.user_metadata?.avatar_url || user.user_metadata?.picture || "";
 
-        // Broadcast user_state and role info to the global header
-        // so it can show/hide the Submit/Resubmit buttons without its own stale fetch
-        if (typeof window !== "undefined") {
-            window.dispatchEvent(new CustomEvent("profileWorkerState", {
-                detail: {
-                    userState: mergedUser.user_state,
-                    isWorkerOnly: !mergedUser.isManagerOrAdmin && mergedUser.roles.length > 0,
-                    isProfileComplete: initialComplete
-                }
-            }));
+            const membersList = (memberRes.data as any[]) || [];
+            const primaryMember = membersList.find((m: any) => {
+                const r = ((m.roles || []) as string[]).map((x: string) => String(x).toLowerCase());
+                return r.includes('superadmin') || r.includes('admin') || r.includes('manager');
+            }) || membersList[0];
+
+            const memberRoles: string[] = Array.isArray(primaryMember?.roles)
+                ? (primaryMember.roles as any[]).map((r: any) => String(r).toLowerCase())
+                : [];
+
+            const mergedUser = {
+                id: user.id,
+                email: user.email || (userRes.data as any)?.email || "",
+                full_name: (userRes.data as any)?.full_name || user.user_metadata?.full_name || "",
+                phone: (userRes.data as any)?.phone || (userRes.data as any)?.mobile_number || user.user_metadata?.phone || "",
+                avatar_url: currentAvatar,
+                roles: memberRoles,
+                hasCompany: Boolean(primaryMember?.company_id),
+                user_state: (userRes.data as any)?.user_state || "Pending_Profile",
+                isManagerOrAdmin: memberRoles.some((r: string) => ['superadmin', 'admin', 'manager', 'supervisor'].includes(r)),
+                isSuperAdmin: memberRoles.includes('superadmin'),
+                hasPrimaryRole: (rolesRes.data || []).some((r: any) => r.role_type === "primary" && r.trade_id && r.role_id),
+            };
+
+            setUserData(mergedUser);
+            if (profileRes.data) setWorkerProfile(profileRes.data);
+            if (prefsRes.data) setUserPrefs(prefsRes.data);
+            if (ratesRes.data) setWorkerRates(ratesRes.data);
+            if (rejectionRes.data?.message) setRejectionNote(rejectionRes.data.message);
+
+            // Check if user is a designated representative and needs to acknowledge
+            try {
+                const delegateStatus = await checkWorkerDelegateStatusAction();
+                setIsDelegate(delegateStatus.isDelegate);
+                setHasAcknowledgedDelegate(delegateStatus.hasAcknowledged);
+            } catch (err) {
+                console.error("Failed to check delegate status:", err);
+            }
+
+            const loadedHasEnglish = Array.isArray(profileRes.data?.languages)
+                ? profileRes.data.languages.some((l: any) => l.name === 'English' && l.proficiency)
+                : false;
+            const initialComplete = Boolean(
+                mergedUser.full_name?.trim() &&
+                mergedUser.phone?.trim() &&
+                (profileRes.data?.home_zip_code?.trim() || profileRes.data?.home_city?.trim()) &&
+                loadedHasEnglish &&
+                mergedUser.hasPrimaryRole
+            );
+
+            // Broadcast user_state and role info to the global header
+            // so it can show/hide the Submit/Resubmit buttons without its own stale fetch
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("profileWorkerState", {
+                    detail: {
+                        userState: mergedUser.user_state,
+                        isWorkerOnly: !mergedUser.isManagerOrAdmin && mergedUser.roles.length > 0,
+                        isProfileComplete: initialComplete
+                    }
+                }));
+            }
+        } catch (error) {
+            console.error("Profile page fetchAll error:", error);
+        } finally {
+            setLoadingPage(false);
         }
     };
 
@@ -237,6 +244,19 @@ export default function ProfilePage() {
         }
     };
 
+    const resetCompanyForm = () => {
+        setCompanyForm({
+            companyName: "",
+            address: "",
+            city: "",
+            state: "",
+            zipCode: "",
+            contactPhone: "",
+            lat: undefined,
+            lng: undefined,
+        });
+    };
+
     const handleStartCompany = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!companyForm.companyName.trim()) {
@@ -246,7 +266,6 @@ export default function ProfilePage() {
         setStartingCompany(true);
         try {
             const supabase = createClient();
-            await supabase.auth.refreshSession();
             const res = await fetch("/api/company/create", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -254,12 +273,19 @@ export default function ProfilePage() {
             });
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || "Failed to create company");
+
+            // Force a session refresh so the proxy immediately sees is_onboarded=true.
+            // Without this the browser still holds the old JWT, causing the proxy to
+            // redirect back to /onboarding on the first navigation attempt.
+            await supabase.auth.refreshSession();
+
             toast({
                 title: "Company Created ✓",
                 description: `${companyForm.companyName} has been created. Taking you to your dashboard…`,
                 variant: "success",
             });
             setShowStartCompanyModal(false);
+            resetCompanyForm();
             setTimeout(() => { window.location.href = "/app"; }, 1200);
         } catch (err: any) {
             toast({ title: "Failed to Create Company", description: err.message, variant: "destructive" });
@@ -307,7 +333,7 @@ export default function ProfilePage() {
         (activeTab === "General" || activeTab === "My Profile") ? "profile-general-form" :
         activeTab === "My Job" ? "profile-job-form" :
         activeTab === "Credentials" ? "profile-credentials-form" :
-        (activeTab === "Marketplace Preferences" || activeTab === "Work Preferences") ? "profile-preferences-form" :
+        (activeTab === "Marketplace" || activeTab === "Marketplace Preferences" || activeTab === "Work Preferences") ? "profile-preferences-form" :
         "profile-notifications-form";
 
     // Re-broadcast isProfileComplete to header whenever it changes
@@ -599,6 +625,7 @@ export default function ProfilePage() {
                     onSaveSuccess={fetchAll}
                     hasCompany={Boolean(userData?.hasCompany)}
                     isSuperAdmin={Boolean(userData?.isSuperAdmin)}
+                    isCompanyAdmin={isCompanyAdmin}
                     initialData={{
                         id: userData?.id || "",
                         email: userData?.email || "",
@@ -633,8 +660,8 @@ export default function ProfilePage() {
                 />
             )}
 
-            {/* ─── TAB 4: Marketplace Preferences ─── */}
-            {(activeTab === "Marketplace Preferences" || activeTab === "Work Preferences") && (
+            {/* ─── TAB 4: Marketplace ─── */}
+            {(activeTab === "Marketplace" || activeTab === "Marketplace Preferences" || activeTab === "Work Preferences") && (
                 <div className="space-y-6">
                     <MarketplacePreferencesTab
                         targetUserId={userData?.id}
@@ -692,7 +719,7 @@ export default function ProfilePage() {
             )}
 
             {/* ─── Start My Own Company Modal ─── */}
-            <Dialog open={showStartCompanyModal} onOpenChange={(open) => { if (!startingCompany) setShowStartCompanyModal(open); }}>
+            <Dialog open={showStartCompanyModal} onOpenChange={(open) => { if (!startingCompany) { setShowStartCompanyModal(open); if (!open) resetCompanyForm(); } }}>
                 <DialogContent className="max-w-lg">
                     <DialogHeader>
                         <div className="flex items-center gap-2 mb-1">

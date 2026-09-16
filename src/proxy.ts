@@ -87,11 +87,11 @@ export async function proxy(request: NextRequest) {
 
         const isDeleted = user.user_metadata?.is_deleted === true;
 
-        // Force deleted/deactivated users to the /deactivated dead-end page
+        // Force deleted/deactivated users to /reactivate so they can restore or start a new company
         if (isDeleted) {
-            if (!isDeactivatedPage && !isReactivatePage && !isAuthRoute && !isApiRoute) {
+            if (!isReactivatePage && !isDeactivatedPage && !isAuthRoute && !isApiRoute) {
                 const url = request.nextUrl.clone()
-                url.pathname = '/deactivated'
+                url.pathname = '/reactivate'
                 return NextResponse.redirect(url)
             }
         } else {

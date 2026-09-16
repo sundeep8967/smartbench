@@ -22,7 +22,7 @@ import useSWR, { mutate } from "swr";
 import { motion } from "framer-motion";
 import { fetcher } from "@/lib/swr-fetcher";
 
-type TabType = "General" | "My Job" | "Credentials" | "Marketplace Preferences" | "Availability" | "Hourly Rate";
+type TabType = "General" | "My Job" | "Credentials" | "Marketplace" | "Availability" | "Hourly Rate";
 
 export default function EmployeeProfileUnifiedPage() {
     const router = useRouter();
@@ -60,7 +60,7 @@ export default function EmployeeProfileUnifiedPage() {
     const tabParam = searchParams.get("tab");
     const [activeTab, setActiveTab] = useState<TabType>(() => {
         if (tabParam === "job") return "My Job";
-        if (tabParam === "preferences" || tabParam === "marketplace") return "Marketplace Preferences";
+        if (tabParam === "preferences" || tabParam === "marketplace" || tabParam === "Marketplace Preferences") return "Marketplace";
         if (tabParam === "availability") return "Availability";
         if (tabParam === "rates" || tabParam === "hourly_rate") return "Hourly Rate";
         return "General";
@@ -127,7 +127,7 @@ export default function EmployeeProfileUnifiedPage() {
         activeTab === "General" ? "profile-general-form" :
         activeTab === "My Job" ? "profile-job-form" :
         activeTab === "Credentials" ? "profile-credentials-form" :
-        activeTab === "Marketplace Preferences" ? "profile-preferences-form" :
+        activeTab === "Marketplace" ? "profile-preferences-form" :
         "";
 
     const handleApprove = async () => {
@@ -278,7 +278,7 @@ export default function EmployeeProfileUnifiedPage() {
         { name: "General" as TabType, icon: UserCircle },
         { name: "My Job" as TabType, icon: Briefcase },
         { name: "Credentials" as TabType, icon: Award },
-        { name: "Marketplace Preferences" as TabType, icon: Navigation },
+        { name: "Marketplace" as TabType, icon: Navigation },
         { name: "Availability" as TabType, icon: CalendarDays },
         { name: "Hourly Rate" as TabType, icon: DollarSign },
     ];
@@ -439,8 +439,8 @@ export default function EmployeeProfileUnifiedPage() {
                 </div>
             )}
 
-            {/* ─── TAB 3: Marketplace Preferences ─── */}
-            {activeTab === "Marketplace Preferences" && (
+            {/* ─── TAB 3: Marketplace ─── */}
+            {activeTab === "Marketplace" && (
                 <div className="space-y-6">
                     <MarketplacePreferencesTab
                         targetUserId={userId}

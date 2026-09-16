@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useState, useEffect } from "react";
 import { motion, Variants } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
@@ -12,10 +12,14 @@ export default function LoginPage() {
     const { signInWithGoogle, loading, user } = useAuth();
     const router = useRouter();
 
-    // Redirect authenticated users to dashboard
+    // Redirect authenticated users
     useEffect(() => {
         if (user && !loading) {
-            router.push("/app/marketplace");
+            if (user.user_metadata?.is_deleted === true) {
+                router.push("/reactivate");
+            } else {
+                router.push("/app/marketplace");
+            }
         }
     }, [user, loading, router]);
 
@@ -117,8 +121,6 @@ export default function LoginPage() {
                                 Sign in to access your dashboard
                             </p>
                         </div>
-
-                        {/* Banner removed; handled by toast in useEffect */}
 
                         <div className="space-y-6">
                             <Button
