@@ -139,7 +139,7 @@ export async function POST(request: NextRequest) {
 
         for (const { key, type } of CRED_COLUMNS) {
             const colHeader = (mapping as any)[key];
-            if (!roleId || !colHeader) continue;
+            if (!colHeader) continue;
 
             const certNames = splitDelimited(row[colHeader]);
             for (const certName of certNames) {
@@ -160,8 +160,8 @@ export async function POST(request: NextRequest) {
                     }
                 }
 
-                // 4b. Create the role → cert link if it doesn't exist
-                if (certId) {
+                // 4b. Create the role → cert link if roleId is present
+                if (certId && roleId) {
                     const lKey = `${roleId}::${certId}`;
                     if (!linksSet.has(lKey)) {
                         const { error: linkErr } = await adminSupabase

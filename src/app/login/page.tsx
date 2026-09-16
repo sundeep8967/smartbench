@@ -12,17 +12,19 @@ export default function LoginPage() {
     const { signInWithGoogle, loading, user } = useAuth();
     const router = useRouter();
 
-    const [authMode, setAuthMode] = useState<"login" | "signup">("login");
-
-    // Redirect authenticated users to dashboard
+    // Redirect authenticated users
     useEffect(() => {
         if (user && !loading) {
-            router.push("/app/marketplace");
+            if (user.user_metadata?.is_deleted === true) {
+                router.push("/reactivate");
+            } else {
+                router.push("/app/marketplace");
+            }
         }
     }, [user, loading, router]);
 
     // Use the loading state from context or local state as fallback for the button interaction
-    const handleGoogleAuth = async () => {
+    const handleLogin = async () => {
         await signInWithGoogle();
     };
 
@@ -104,7 +106,7 @@ export default function LoginPage() {
                     </motion.div>
                 </motion.div>
 
-                {/* Right Side - Login / Sign Up Card */}
+                {/* Right Side - Login Card */}
                 <motion.div
                     initial={{ opacity: 0, x: 20 }}
                     animate={{ opacity: 1, x: 0 }}
@@ -112,49 +114,19 @@ export default function LoginPage() {
                     className="w-full max-w-md mx-auto"
                 >
                     <div className="bg-black/40 backdrop-blur-xl border border-white/10 shadow-2xl p-8 rounded-2xl ring-1 ring-white/5">
-                        <div className="mb-6 text-center">
+                        <div className="mb-8 text-center">
                             <img src="/Logo-wide.png" alt="SmartBench" className="h-12 mx-auto mb-6" />
-                            <h2 className="text-2xl font-bold text-white tracking-tight">
-                                {authMode === "login" ? "Welcome back" : "Create your account"}
-                            </h2>
+                            <h2 className="text-2xl font-bold text-white tracking-tight">Welcome back</h2>
                             <p className="mt-2 text-sm text-gray-300">
-                                {authMode === "login" 
-                                    ? "Log in to access your dashboard" 
-                                    : "Get started with SmartBench today"}
+                                Sign in to access your dashboard
                             </p>
-                        </div>
-
-                        {/* Dual Option Tabs: 1) Log In with existing account, 2) Create a new account */}
-                        <div className="flex rounded-lg bg-white/10 p-1 mb-6">
-                            <button
-                                type="button"
-                                onClick={() => setAuthMode("login")}
-                                className={`flex-1 py-2 text-xs sm:text-sm font-medium rounded-md transition-all ${
-                                    authMode === "login"
-                                        ? "bg-white text-gray-900 shadow-sm"
-                                        : "text-gray-300 hover:text-white"
-                                }`}
-                            >
-                                Log In
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setAuthMode("signup")}
-                                className={`flex-1 py-2 text-xs sm:text-sm font-medium rounded-md transition-all ${
-                                    authMode === "signup"
-                                        ? "bg-white text-gray-900 shadow-sm"
-                                        : "text-gray-300 hover:text-white"
-                                }`}
-                            >
-                                Create Account
-                            </button>
                         </div>
 
                         <div className="space-y-6">
                             <Button
                                 variant="ghost"
                                 className="w-full h-12 bg-white hover:bg-gray-100 text-gray-900 font-semibold text-base shadow-lg transition-all flex items-center justify-center gap-3 relative border-0 disabled:opacity-50 disabled:cursor-not-allowed"
-                                onClick={handleGoogleAuth}
+                                onClick={handleLogin}
                                 disabled={loading}
                             >
                                 {loading ? (
@@ -179,13 +151,13 @@ export default function LoginPage() {
                                                 fill="#EA4335"
                                             />
                                         </svg>
-                                        {authMode === "login" ? "Sign in with Google" : "Continue with Google"}
+                                        Sign in with Google
                                     </>
                                 )}
                             </Button>
 
                             <p className="text-center text-xs text-text-tertiary mt-6 leading-relaxed">
-                                {authMode === "login" ? "By signing in" : "By creating an account"}, you agree to our{" "}
+                                By signing in, you agree to our{" "}
                                 <Link href="/terms#wtou" className="underline hover:text-gray-300 text-text-tertiary">Worker Terms of Use</Link>,{" "}
                                 <Link href="/privacy" className="underline hover:text-gray-300 text-text-tertiary">Privacy Policy</Link>, and{" "}
                                 <Link href="/terms#coc" className="underline hover:text-gray-300 text-text-tertiary">Code of Conduct</Link>.

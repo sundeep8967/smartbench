@@ -31,7 +31,10 @@ export default function ProfilePage() {
     const router = useRouter();
     const tabParam = searchParams.get("tab");
 
-    const [activeTab, setActiveTab] = useState(tabParam || "General");
+    const [activeTab, setActiveTab] = useState(() => {
+        if (tabParam === "marketplace" || tabParam === "Marketplace" || tabParam === "Marketplace Preferences") return "Marketplace";
+        return tabParam || "General";
+    });
     const { toast } = useToast();
     const [userData, setUserData] = useState<any>(null);
     const [workerProfile, setWorkerProfile] = useState<any>(null);
@@ -73,7 +76,7 @@ export default function ProfilePage() {
         { name: "General", icon: UserCircle },
         { name: "My Job", icon: Briefcase },
         { name: "Credentials", icon: Award },
-        { name: "Marketplace Preferences", icon: Navigation },
+        { name: "Marketplace", icon: Navigation },
         ...(isCompanyAdmin ? [
             { name: "Availability", icon: CalendarDays },
             { name: "Hourly Rate", icon: DollarSign },
@@ -241,6 +244,19 @@ export default function ProfilePage() {
         }
     };
 
+    const resetCompanyForm = () => {
+        setCompanyForm({
+            companyName: "",
+            address: "",
+            city: "",
+            state: "",
+            zipCode: "",
+            contactPhone: "",
+            lat: undefined,
+            lng: undefined,
+        });
+    };
+
     const handleStartCompany = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!companyForm.companyName.trim()) {
@@ -250,7 +266,6 @@ export default function ProfilePage() {
         setStartingCompany(true);
         try {
             const supabase = createClient();
-            await supabase.auth.refreshSession();
             const res = await fetch("/api/company/create", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -258,12 +273,19 @@ export default function ProfilePage() {
             });
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || "Failed to create company");
+
+            // Force a session refresh so the proxy immediately sees is_onboarded=true.
+            // Without this the browser still holds the old JWT, causing the proxy to
+            // redirect back to /onboarding on the first navigation attempt.
+            await supabase.auth.refreshSession();
+
             toast({
                 title: "Company Created ✓",
                 description: `${companyForm.companyName} has been created. Taking you to your dashboard…`,
                 variant: "success",
             });
             setShowStartCompanyModal(false);
+            resetCompanyForm();
             setTimeout(() => { window.location.href = "/app"; }, 1200);
         } catch (err: any) {
             toast({ title: "Failed to Create Company", description: err.message, variant: "destructive" });
@@ -311,7 +333,7 @@ export default function ProfilePage() {
         (activeTab === "General" || activeTab === "My Profile") ? "profile-general-form" :
         activeTab === "My Job" ? "profile-job-form" :
         activeTab === "Credentials" ? "profile-credentials-form" :
-        (activeTab === "Marketplace Preferences" || activeTab === "Work Preferences") ? "profile-preferences-form" :
+        (activeTab === "Marketplace" || activeTab === "Marketplace Preferences" || activeTab === "Work Preferences") ? "profile-preferences-form" :
         "profile-notifications-form";
 
     // Re-broadcast isProfileComplete to header whenever it changes
@@ -603,6 +625,7 @@ export default function ProfilePage() {
                     onSaveSuccess={fetchAll}
                     hasCompany={Boolean(userData?.hasCompany)}
                     isSuperAdmin={Boolean(userData?.isSuperAdmin)}
+                    isCompanyAdmin={isCompanyAdmin}
                     initialData={{
                         id: userData?.id || "",
                         email: userData?.email || "",
@@ -637,8 +660,8 @@ export default function ProfilePage() {
                 />
             )}
 
-            {/* ─── TAB 4: Marketplace Preferences ─── */}
-            {(activeTab === "Marketplace Preferences" || activeTab === "Work Preferences") && (
+            {/* ─── TAB 4: Marketplace ─── */}
+            {(activeTab === "Marketplace" || activeTab === "Marketplace Preferences" || activeTab === "Work Preferences") && (
                 <div className="space-y-6">
                     <MarketplacePreferencesTab
                         targetUserId={userData?.id}
@@ -696,7 +719,7 @@ export default function ProfilePage() {
             )}
 
             {/* ─── Start My Own Company Modal ─── */}
-            <Dialog open={showStartCompanyModal} onOpenChange={(open) => { if (!startingCompany) setShowStartCompanyModal(open); }}>
+            <Dialog open={showStartCompanyModal} onOpenChange={(open) => { if (!startingCompany) { setShowStartCompanyModal(open); if (!open) resetCompanyForm(); } }}>
                 <DialogContent className="max-w-lg">
                     <DialogHeader>
                         <div className="flex items-center gap-2 mb-1">

@@ -12,6 +12,19 @@ export async function GET(request: NextRequest) {
 
     if (!companyId) return NextResponse.json({ error: "Missing companyId" }, { status: 400 });
 
+    // Ensure the caller is an active member of the requested company
+    const { data: member } = await supabase
+        .from('company_members')
+        .select('company_id')
+        .eq('user_id', user.id)
+        .eq('company_id', companyId)
+        .eq('status', 'Active')
+        .maybeSingle();
+
+    if (!member) {
+        return NextResponse.json([]);
+    }
+
     const { data, error } = await supabase
         .from('projects')
         .select('id, name, address, lat, lng, daily_start_time, zip')

@@ -304,6 +304,19 @@ export function TradesManagement() {
             }
         });
 
+        // Ensure all system certifications (including universal equipment & designations) appear in the Credentials export
+        const exportedCertNames = new Set(credentialsRows.map((row) => row["Credential Name"]?.toLowerCase()));
+        certs.forEach((c: any) => {
+            if (c.name && !exportedCertNames.has(c.name.toLowerCase())) {
+                credentialsRows.push({
+                    Trade: "(Universal / All Trades)",
+                    Role: "(Universal / All Roles)",
+                    "Credential Name": c.name,
+                    "Credential Type": c.credential_type || "training_cert",
+                });
+            }
+        });
+
         return {
             master: overviewRows,
             trades: tradesRows,
@@ -391,6 +404,14 @@ export function TradesManagement() {
 
                     // Group credentials by Trade+Role and Type
                     const credMap = new Map<string, Record<string, string[]>>();
+                    const standaloneCreds: Record<string, string[]> = {
+                        license: [],
+                        trade_cert: [],
+                        training_cert: [],
+                        equipment: [],
+                        designation: [],
+                    };
+
                     rawCreds.forEach((row: any) => {
                         const trade = (row.Trade || row.trade || "").trim();
                         const role = (row.Role || row.role || row["Role Title"] || "").trim();
@@ -403,7 +424,10 @@ export function TradesManagement() {
                         else if (rawType.includes("equip")) typeKey = "equipment";
                         else if (rawType.includes("designat")) typeKey = "designation";
 
-                        if (role && credName) {
+                        const isUniversal = !role || role.startsWith("(") || !trade || trade.startsWith("(");
+                        if (isUniversal && credName) {
+                            standaloneCreds[typeKey].push(credName);
+                        } else if (role && credName) {
                             const key = `${trade.toLowerCase()}::${role.toLowerCase()}`;
                             if (!credMap.has(key)) credMap.set(key, { license: [], trade_cert: [], training_cert: [], equipment: [], designation: [] });
                             credMap.get(key)![typeKey].push(credName);
@@ -411,10 +435,12 @@ export function TradesManagement() {
                     });
 
                     // Assemble composite data rows
+                    const matchedKeys = new Set<string>();
                     const consolidatedRows = rawRoles.map((r: any) => {
                         const trade = (r.Trade || r.trade || "").trim();
                         const role = (r.Role || r.role || r["Role Title"] || "").trim();
                         const key = `${trade.toLowerCase()}::${role.toLowerCase()}`;
+                        matchedKeys.add(key);
                         const specs = (specMap.get(key) || []).join(", ");
                         const creds = credMap.get(key) || { license: [], trade_cert: [], training_cert: [], equipment: [], designation: [] };
 
@@ -429,6 +455,38 @@ export function TradesManagement() {
                             Employer_Designations: creds.designation.join(", "),
                         };
                     });
+
+                    // Also append any roles from credMap that were not in rawRoles
+                    credMap.forEach((creds, key) => {
+                        if (!matchedKeys.has(key)) {
+                            const [tradePart, rolePart] = key.split("::");
+                            consolidatedRows.push({
+                                Trade: tradePart,
+                                Role: rolePart,
+                                Specialties: (specMap.get(key) || []).join(", "),
+                                Licenses: creds.license.join(", "),
+                                Trade_Certifications: creds.trade_cert.join(", "),
+                                Training_Certificates: creds.training_cert.join(", "),
+                                Equipment_Experience: creds.equipment.join(", "),
+                                Employer_Designations: creds.designation.join(", "),
+                            });
+                        }
+                    });
+
+                    // Append standalone/universal credentials so they are imported as global library items
+                    const hasStandalone = Object.values(standaloneCreds).some((arr) => arr.length > 0);
+                    if (hasStandalone) {
+                        consolidatedRows.push({
+                            Trade: "",
+                            Role: "",
+                            Specialties: "",
+                            Licenses: standaloneCreds.license.join(", "),
+                            Trade_Certifications: standaloneCreds.trade_cert.join(", "),
+                            Training_Certificates: standaloneCreds.training_cert.join(", "),
+                            Equipment_Experience: standaloneCreds.equipment.join(", "),
+                            Employer_Designations: standaloneCreds.designation.join(", "),
+                        });
+                    }
 
                     const headers = ["Trade", "Role", "Specialties", "Licenses", "Trade_Certifications", "Training_Certificates", "Equipment_Experience", "Employer_Designations"];
                     setCsvHeaders(headers);

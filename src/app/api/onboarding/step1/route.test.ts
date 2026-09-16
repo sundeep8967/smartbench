@@ -118,4 +118,48 @@ describe('/api/onboarding/step1', () => {
         expect(res.status).toBe(200);
         expect(json.companyId).toBe('comp_new_1');
     });
+
+    it('should permit creating a company with the same name as an existing company', async () => {
+        const req = new NextRequest('http://localhost/api/onboarding/step1', {
+            method: 'POST',
+            body: JSON.stringify({
+                companyName: 'Acme Corp',
+                address: '789 Blvd',
+                city: 'Austin',
+                state: 'TX',
+                zipCode: '78701',
+                contactPhone: '5551234567'
+            }),
+        });
+
+        // User has no existing membership
+        mockSupabase.maybeSingle.mockResolvedValueOnce({ data: null, error: null });
+
+        mockSupabase.insert.mockImplementationOnce(() => ({
+            select: () => ({ single: async () => ({ data: { id: 'comp_duplicate_name' }, error: null }) })
+        }));
+        mockSupabase.insert.mockImplementationOnce(async () => ({ error: null }));
+        mockSupabase.auth.updateUser = vi.fn().mockResolvedValue({ data: {}, error: null });
+        mockSupabase.from.mockImplementation((table: string) => {
+            if (table === 'users') {
+                return {
+                    update: () => ({
+                        eq: () => ({
+                            select: () => ({
+                                single: async () => ({ data: { email: 'recreated@example.com', full_name: 'Recreated User' }, error: null })
+                            })
+                        })
+                    })
+                };
+            }
+            return mockSupabase;
+        });
+
+        const res = await POST(req);
+        const json = await res.json();
+
+        expect(res.status).toBe(200);
+        expect(json.companyId).toBe('comp_duplicate_name');
+    });
 });
+

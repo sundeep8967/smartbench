@@ -221,27 +221,50 @@ export async function getWorkerRolesAction(targetUserId?: string) {
             document_url,
             years_experience,
             appointing_employer,
+            custom_name,
+            admin_note,
             system_certification_id,
             system_certifications(id, name, credential_type)
         `)
         .eq('worker_id', effectiveUserId)
         .order('created_at');
 
-    const certifications = (certs || []).map((c: any) => ({
-        id: c.id,
-        name: c.system_certifications?.name || c.custom_name || '',
-        system_certification_id: c.system_certification_id,
-        credential_type: c.credential_type || c.system_certifications?.credential_type || 'training_cert',
-        cert_number: c.cert_number || '',
-        issuing_org: c.issuing_org || '',
-        issue_date: c.issue_date || '',
-        expiration_date: c.expiration_date || '',
-        document_url: c.document_url || '',
-        years_experience: c.years_experience || null,
-        appointing_employer: c.appointing_employer || '',
-    }));
+    const certifications = (certs || []).map((c: any) => {
+        let meta: any = {};
+        if (c.admin_note) {
+            try { meta = JSON.parse(c.admin_note); } catch { /* ignore non-JSON notes */ }
+        }
+        return {
+            id: c.id,
+            name: c.system_certifications?.name || c.custom_name || '',
+            custom_name: c.custom_name || '',
+            system_certification_id: c.system_certification_id,
+            credential_type: c.credential_type || c.system_certifications?.credential_type || 'training_cert',
+            cert_number: c.cert_number || '',
+            issuing_org: c.issuing_org || '',
+            issue_date: c.issue_date || '',
+            expiration_date: c.expiration_date || '',
+            document_url: c.document_url || '',
+            years_experience: c.years_experience || null,
+            appointing_employer: c.appointing_employer || '',
+            issuing_state: c.credential_type === 'license' ? (c.issuing_org || '') : '',
+            does_not_expire: Boolean(meta.does_not_expire),
+            last_operated: meta.last_operated || '',
+            verification_type: meta.verification_type || 'self_reported',
+            supporting_course: c.credential_type === 'designation' ? (c.custom_name || meta.supporting_course || '') : (meta.supporting_course || ''),
+        };
+    });
 
-    return { primaryRole, secondaryRoles, certifications };
+    const { data: member } = await adminSupabase
+        .from('company_members')
+        .select('company_id, companies(name)')
+        .eq('user_id', effectiveUserId)
+        .eq('status', 'Active')
+        .maybeSingle();
+
+    const companyName = (member as any)?.companies?.name || '';
+
+    return { primaryRole, secondaryRoles, certifications, companyName };
 }
 
 export async function saveWorkerRolesAction(data: {
@@ -284,6 +307,11 @@ export async function saveWorkerRolesAction(data: {
         document_url?: string;
         years_experience?: number | null;
         appointing_employer?: string;
+        issuing_state?: string;
+        does_not_expire?: boolean;
+        last_operated?: string;
+        verification_type?: string;
+        supporting_course?: string;
     }> | null;
 }) {
     const supabase = await createClient();
@@ -435,32 +463,51 @@ export async function saveWorkerRolesAction(data: {
             await adminSupabase.from('worker_certifications').delete().in('id', certsToDelete);
         }
 
-        for (const cert of data.certifications) {
+        for (const cert of data.certifications as any[]) {
+            const metaPayload: any = {};
+            if (cert.does_not_expire) metaPayload.does_not_expire = true;
+            if (cert.last_operated) metaPayload.last_operated = cert.last_operated;
+            if (cert.verification_type) metaPayload.verification_type = cert.verification_type;
+            if (cert.supporting_course) metaPayload.supporting_course = cert.supporting_course;
+
+            const adminNoteVal = Object.keys(metaPayload).length > 0 ? JSON.stringify(metaPayload) : null;
+            const issuingOrgVal = cert.credential_type === 'license'
+                ? (cert.issuing_state || cert.issuing_org || null)
+                : (cert.issuing_org || null);
+            const customNameVal = cert.credential_type === 'designation'
+                ? (cert.supporting_course || cert.custom_name || null)
+                : (cert.custom_name || null);
+            const expDateVal = cert.does_not_expire ? null : (cert.expiration_date || null);
+
             if (cert.id) {
                 await adminSupabase
                     .from('worker_certifications')
                     .update({
+                        custom_name: customNameVal,
                         cert_number: cert.cert_number || null,
-                        issuing_org: cert.issuing_org || null,
+                        issuing_org: issuingOrgVal,
                         issue_date: cert.issue_date || null,
-                        expiration_date: cert.expiration_date || null,
+                        expiration_date: expDateVal,
                         document_url: cert.document_url || null,
                         years_experience: cert.years_experience !== undefined ? cert.years_experience : null,
                         appointing_employer: cert.appointing_employer || null,
+                        admin_note: adminNoteVal,
                     })
                     .eq('id', cert.id);
             } else {
                 await adminSupabase.from('worker_certifications').insert({
                     worker_id: effectiveUserId,
                     system_certification_id: cert.system_certification_id || null,
+                    custom_name: customNameVal,
                     credential_type: (cert.credential_type as any) || 'training_cert',
                     cert_number: cert.cert_number || null,
-                    issuing_org: cert.issuing_org || null,
+                    issuing_org: issuingOrgVal,
                     issue_date: cert.issue_date || null,
-                    expiration_date: cert.expiration_date || null,
+                    expiration_date: expDateVal,
                     document_url: cert.document_url || null,
                     years_experience: cert.years_experience !== undefined ? cert.years_experience : null,
                     appointing_employer: cert.appointing_employer || null,
+                    admin_note: adminNoteVal,
                 });
             }
         }
@@ -1317,9 +1364,64 @@ export async function purgeUserAccountAction() {
 
     const userEmail = user.email || userRecord?.email;
 
-    // 3. Purge all related relational rows
+    // 3. Identify any companies where this user is the sole member
+    const { data: userMemberships } = await adminSupabase
+        .from('company_members')
+        .select('company_id')
+        .eq('user_id', userId);
+
+    const companyIds = (userMemberships || []).map((m: any) => m.company_id);
+    const soleCompanyIds: string[] = [];
+
+    for (const cid of companyIds) {
+        const { data: otherMembers } = await adminSupabase
+            .from('company_members')
+            .select('id')
+            .eq('company_id', cid)
+            .neq('user_id', userId);
+
+        if (!otherMembers || otherMembers.length === 0) {
+            soleCompanyIds.push(cid);
+        }
+    }
+
+    // 4. If the user is the sole member of any companies, purge those companies and their related data
+    for (const cid of soleCompanyIds) {
+        await Promise.all([
+            adminSupabase.from('dispute_messages').delete().eq('sender_company_id', cid),
+            adminSupabase.from('saved_searches').delete().eq('borrower_company_id', cid),
+            adminSupabase.from('incident_reports').delete().eq('company_id', cid),
+            adminSupabase.from('bookings').delete().eq('borrower_company_id', cid),
+            adminSupabase.from('bookings').delete().eq('lender_company_id', cid),
+            adminSupabase.from('worker_rates').delete().eq('company_id', cid),
+            adminSupabase.from('favorites').delete().eq('company_id', cid),
+            adminSupabase.from('time_entries').delete().eq('company_id', cid),
+            adminSupabase.from('direct_messages').delete().eq('recipient_company_id', cid),
+            adminSupabase.from('direct_messages').delete().eq('sender_company_id', cid),
+            adminSupabase.from('projects').delete().eq('company_id', cid),
+            adminSupabase.from('company_break_lunch_policies').delete().eq('company_id', cid),
+            adminSupabase.from('cart_items').delete().eq('borrower_company_id', cid),
+            adminSupabase.from('onboarding_sessions').delete().eq('company_id', cid),
+            adminSupabase.from('worker_availability').delete().eq('company_id', cid),
+            adminSupabase.from('insurance_policies').delete().eq('company_id', cid),
+            adminSupabase.from('company_invitations').delete().eq('company_id', cid),
+            adminSupabase.from('company_members').delete().eq('company_id', cid),
+        ]);
+
+        const { error: compDelError } = await adminSupabase
+            .from('companies')
+            .delete()
+            .eq('id', cid);
+
+        if (compDelError) {
+            console.error(`Error deleting company ${cid}:`, compDelError);
+        }
+    }
+
+    // 5. Purge all related user relational rows and foreign key references
     await Promise.all([
         adminSupabase.from('company_members').delete().eq('user_id', userId),
+        adminSupabase.from('company_invitations').delete().eq('invited_by', userId),
         adminSupabase.from('worker_roles').delete().eq('worker_id', userId),
         adminSupabase.from('worker_certifications').delete().eq('worker_id', userId),
         adminSupabase.from('worker_profiles').delete().eq('user_id', userId),
@@ -1332,12 +1434,20 @@ export async function purgeUserAccountAction() {
         adminSupabase.from('favorites').delete().eq('worker_id', userId),
         adminSupabase.from('cart_items').delete().eq('worker_id', userId),
         adminSupabase.from('notifications').delete().eq('user_id', userId),
+        adminSupabase.from('incident_reports').delete().eq('reported_by', userId),
+        adminSupabase.from('overtime_requests').delete().eq('worker_id', userId),
+        adminSupabase.from('overtime_requests').delete().eq('requested_by', userId),
+        adminSupabase.from('direct_messages').delete().eq('sender_user_id', userId),
+        adminSupabase.from('direct_messages').delete().eq('worker_id', userId),
+        adminSupabase.from('bookings').delete().eq('worker_id', userId),
+        adminSupabase.from('bookings').delete().eq('cancelled_by', userId),
+        adminSupabase.from('bookings').delete().eq('primary_site_contact_id', userId),
         ...(userEmail ? [
             adminSupabase.from('company_invitations').delete().ilike('email', userEmail.trim())
         ] : [])
     ]);
 
-    // 4. Delete from public.users table
+    // 6. Delete from public.users table
     const { error: userDeleteError } = await adminSupabase
         .from('users')
         .delete()
@@ -1345,9 +1455,10 @@ export async function purgeUserAccountAction() {
 
     if (userDeleteError) {
         console.error("Error deleting from public.users:", userDeleteError);
+        throw new Error(`Failed to delete from users: ${userDeleteError.message}`);
     }
 
-    // 5. Delete permanently from Supabase Auth (auth.users)
+    // 7. Delete permanently from Supabase Auth (auth.users)
     const { error: authDeleteError } = await adminSupabase.auth.admin.deleteUser(userId);
     if (authDeleteError) {
         console.error("Error deleting from auth.users:", authDeleteError);
