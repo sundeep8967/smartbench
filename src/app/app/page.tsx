@@ -29,12 +29,24 @@ export default async function DashboardPage() {
     }
 
     // Get user's company and role
-    const { data: member } = await supabase
+    let { data: member } = await supabase
         .from('company_members')
         .select('company_id, roles')
         .eq('user_id', user.id)
         .eq('status', 'Active')
         .maybeSingle();
+
+    if (!member) {
+        const { createAdminClient } = await import("@/lib/supabase/server");
+        const adminDb = await createAdminClient();
+        const { data: adminMember } = await adminDb
+            .from('company_members')
+            .select('company_id, roles')
+            .eq('user_id', user.id)
+            .eq('status', 'Active')
+            .maybeSingle();
+        if (adminMember) member = adminMember;
+    }
 
     const rawRoles = (member?.roles as string[]) || [];
     const lowerRoles = rawRoles.map(r => r.toLowerCase());

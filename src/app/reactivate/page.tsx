@@ -104,11 +104,11 @@ export default function ReactivateAccountPage() {
                     </div>
                     
                     <h2 className="text-2xl font-bold text-white tracking-tight mb-2">
-                        Account Deactivated
+                        Create a New Account or Restore
                     </h2>
                     
                     <p className="text-sm text-gray-300 mb-6 leading-relaxed text-balance">
-                        Your account is currently deactivated. How would you like to continue?
+                        Your previous account is currently closed. You can start fresh by creating a new company account, or reactivate your previous profile.
                     </p>
 
                     <div className="space-y-3">
