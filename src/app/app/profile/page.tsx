@@ -92,84 +92,88 @@ export default function ProfilePage() {
     };
 
     const fetchAll = async () => {
-        const supabase = createClient();
-        const { data: { user } } = await supabase.auth.getUser();
-        if (!user) { setLoadingPage(false); return; }
-
-        const [userRes, profileRes, prefsRes, memberRes, rolesRes, rejectionRes, ratesRes] = await Promise.all([
-            (supabase.from("users") as any).select("id, email, full_name, mobile_number, avatar_url, user_state").eq("id", user.id).maybeSingle(),
-            supabase.from("worker_profiles").select("*").eq("user_id", user.id).maybeSingle(),
-            supabase.from("user_preferences").select("*").eq("user_id", user.id).maybeSingle(),
-            supabase.from("company_members").select("roles, status, company_id").eq("user_id", user.id).eq("status", "Active"),
-            supabase.from("worker_roles").select("id, trade_id, role_id, years_of_experience, role_type").eq("worker_id", user.id),
-            (supabase.from("notifications") as any).select("message, created_at").eq("user_id", user.id).eq("title", "Profile Needs Revision").order("created_at", { ascending: false }).limit(1).maybeSingle(),
-            (supabase.from("worker_rates") as any).select("*").eq("worker_id", user.id).maybeSingle(),
-        ]);
-
-        const currentAvatar = profileRes.data?.photo_url || (userRes.data as any)?.avatar_url || user.user_metadata?.avatar_url || user.user_metadata?.picture || "";
-
-        const membersList = (memberRes.data as any[]) || [];
-        const primaryMember = membersList.find((m: any) => {
-            const r = ((m.roles || []) as string[]).map((x: string) => String(x).toLowerCase());
-            return r.includes('superadmin') || r.includes('admin') || r.includes('manager');
-        }) || membersList[0];
-
-        const memberRoles: string[] = Array.isArray(primaryMember?.roles)
-            ? (primaryMember.roles as any[]).map((r: any) => String(r).toLowerCase())
-            : [];
-
-        const mergedUser = {
-            id: user.id,
-            email: user.email || (userRes.data as any)?.email || "",
-            full_name: (userRes.data as any)?.full_name || user.user_metadata?.full_name || "",
-            phone: (userRes.data as any)?.phone || (userRes.data as any)?.mobile_number || user.user_metadata?.phone || "",
-            avatar_url: currentAvatar,
-            roles: memberRoles,
-            hasCompany: Boolean(primaryMember?.company_id),
-            user_state: (userRes.data as any)?.user_state || "Pending_Profile",
-            isManagerOrAdmin: memberRoles.some((r: string) => ['superadmin', 'admin', 'manager', 'supervisor'].includes(r)),
-            isSuperAdmin: memberRoles.includes('superadmin'),
-            hasPrimaryRole: (rolesRes.data || []).some((r: any) => r.role_type === "primary" && r.trade_id && r.role_id),
-        };
-
-        setUserData(mergedUser);
-        if (profileRes.data) setWorkerProfile(profileRes.data);
-        if (prefsRes.data) setUserPrefs(prefsRes.data);
-        if (ratesRes.data) setWorkerRates(ratesRes.data);
-        if (rejectionRes.data?.message) setRejectionNote(rejectionRes.data.message);
-
-        // Check if user is a designated representative and needs to acknowledge
         try {
-            const delegateStatus = await checkWorkerDelegateStatusAction();
-            setIsDelegate(delegateStatus.isDelegate);
-            setHasAcknowledgedDelegate(delegateStatus.hasAcknowledged);
-        } catch (err) {
-            console.error("Failed to check delegate status:", err);
-        }
+            const supabase = createClient();
+            const { data: { user }, error: userError } = await supabase.auth.getUser();
+            if (userError || !user) { setLoadingPage(false); return; }
 
-        setLoadingPage(false);
+            const [userRes, profileRes, prefsRes, memberRes, rolesRes, rejectionRes, ratesRes] = await Promise.all([
+                (supabase.from("users") as any).select("id, email, full_name, mobile_number, avatar_url, user_state").eq("id", user.id).maybeSingle(),
+                supabase.from("worker_profiles").select("*").eq("user_id", user.id).maybeSingle(),
+                supabase.from("user_preferences").select("*").eq("user_id", user.id).maybeSingle(),
+                supabase.from("company_members").select("roles, status, company_id").eq("user_id", user.id).eq("status", "Active"),
+                supabase.from("worker_roles").select("id, trade_id, role_id, years_of_experience, role_type").eq("worker_id", user.id),
+                (supabase.from("notifications") as any).select("message, created_at").eq("user_id", user.id).eq("title", "Profile Needs Revision").order("created_at", { ascending: false }).limit(1).maybeSingle(),
+                (supabase.from("worker_rates") as any).select("*").eq("worker_id", user.id).maybeSingle(),
+            ]);
 
-        const loadedHasEnglish = Array.isArray(profileRes.data?.languages)
-            ? profileRes.data.languages.some((l: any) => l.name === 'English' && l.proficiency)
-            : false;
-        const initialComplete = Boolean(
-            mergedUser.full_name?.trim() &&
-            mergedUser.phone?.trim() &&
-            (profileRes.data?.home_zip_code?.trim() || profileRes.data?.home_city?.trim()) &&
-            loadedHasEnglish &&
-            mergedUser.hasPrimaryRole
-        );
+            const currentAvatar = profileRes.data?.photo_url || (userRes.data as any)?.avatar_url || user.user_metadata?.avatar_url || user.user_metadata?.picture || "";
 
-        // Broadcast user_state and role info to the global header
-        // so it can show/hide the Submit/Resubmit buttons without its own stale fetch
-        if (typeof window !== "undefined") {
-            window.dispatchEvent(new CustomEvent("profileWorkerState", {
-                detail: {
-                    userState: mergedUser.user_state,
-                    isWorkerOnly: !mergedUser.isManagerOrAdmin && mergedUser.roles.length > 0,
-                    isProfileComplete: initialComplete
-                }
-            }));
+            const membersList = (memberRes.data as any[]) || [];
+            const primaryMember = membersList.find((m: any) => {
+                const r = ((m.roles || []) as string[]).map((x: string) => String(x).toLowerCase());
+                return r.includes('superadmin') || r.includes('admin') || r.includes('manager');
+            }) || membersList[0];
+
+            const memberRoles: string[] = Array.isArray(primaryMember?.roles)
+                ? (primaryMember.roles as any[]).map((r: any) => String(r).toLowerCase())
+                : [];
+
+            const mergedUser = {
+                id: user.id,
+                email: user.email || (userRes.data as any)?.email || "",
+                full_name: (userRes.data as any)?.full_name || user.user_metadata?.full_name || "",
+                phone: (userRes.data as any)?.phone || (userRes.data as any)?.mobile_number || user.user_metadata?.phone || "",
+                avatar_url: currentAvatar,
+                roles: memberRoles,
+                hasCompany: Boolean(primaryMember?.company_id),
+                user_state: (userRes.data as any)?.user_state || "Pending_Profile",
+                isManagerOrAdmin: memberRoles.some((r: string) => ['superadmin', 'admin', 'manager', 'supervisor'].includes(r)),
+                isSuperAdmin: memberRoles.includes('superadmin'),
+                hasPrimaryRole: (rolesRes.data || []).some((r: any) => r.role_type === "primary" && r.trade_id && r.role_id),
+            };
+
+            setUserData(mergedUser);
+            if (profileRes.data) setWorkerProfile(profileRes.data);
+            if (prefsRes.data) setUserPrefs(prefsRes.data);
+            if (ratesRes.data) setWorkerRates(ratesRes.data);
+            if (rejectionRes.data?.message) setRejectionNote(rejectionRes.data.message);
+
+            // Check if user is a designated representative and needs to acknowledge
+            try {
+                const delegateStatus = await checkWorkerDelegateStatusAction();
+                setIsDelegate(delegateStatus.isDelegate);
+                setHasAcknowledgedDelegate(delegateStatus.hasAcknowledged);
+            } catch (err) {
+                console.error("Failed to check delegate status:", err);
+            }
+
+            const loadedHasEnglish = Array.isArray(profileRes.data?.languages)
+                ? profileRes.data.languages.some((l: any) => l.name === 'English' && l.proficiency)
+                : false;
+            const initialComplete = Boolean(
+                mergedUser.full_name?.trim() &&
+                mergedUser.phone?.trim() &&
+                (profileRes.data?.home_zip_code?.trim() || profileRes.data?.home_city?.trim()) &&
+                loadedHasEnglish &&
+                mergedUser.hasPrimaryRole
+            );
+
+            // Broadcast user_state and role info to the global header
+            // so it can show/hide the Submit/Resubmit buttons without its own stale fetch
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("profileWorkerState", {
+                    detail: {
+                        userState: mergedUser.user_state,
+                        isWorkerOnly: !mergedUser.isManagerOrAdmin && mergedUser.roles.length > 0,
+                        isProfileComplete: initialComplete
+                    }
+                }));
+            }
+        } catch (error) {
+            console.error("Profile page fetchAll error:", error);
+        } finally {
+            setLoadingPage(false);
         }
     };
 

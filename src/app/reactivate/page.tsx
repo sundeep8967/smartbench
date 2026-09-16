@@ -19,11 +19,15 @@ export default function ReactivateAccountPage() {
         process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
     );
 
+    const [isStartingFresh, setIsStartingFresh] = useState(false);
+
     const handleReactivate = async () => {
         setIsLoading(true);
         try {
             const res = await fetch("/api/account/reactivate", {
-                method: "POST"
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ mode: "reactivate" })
             });
             const data = await res.json();
             
@@ -35,7 +39,7 @@ export default function ReactivateAccountPage() {
             });
             
             // Full refresh to clear proxy cache and route correctly
-            window.location.href = "/app";
+            window.location.href = data.redirectUrl || "/app";
         } catch (error: any) {
             toast({
                 title: "Reactivation Failed",
@@ -43,6 +47,34 @@ export default function ReactivateAccountPage() {
                 variant: "destructive"
             });
             setIsLoading(false);
+        }
+    };
+
+    const handleStartFresh = async () => {
+        setIsStartingFresh(true);
+        try {
+            const res = await fetch("/api/account/reactivate", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ mode: "start_fresh" })
+            });
+            const data = await res.json();
+
+            if (!res.ok) throw new Error(data.error);
+
+            toast({
+                title: "Starting Fresh!",
+                description: "Let's set up your new company.",
+            });
+
+            window.location.href = data.redirectUrl || "/onboarding/step-1";
+        } catch (error: any) {
+            toast({
+                title: "Setup Failed",
+                description: error.message || "An unexpected error occurred.",
+                variant: "destructive"
+            });
+            setIsStartingFresh(false);
         }
     };
 
@@ -71,29 +103,39 @@ export default function ReactivateAccountPage() {
                         </div>
                     </div>
                     
-                    <h2 className="text-2xl font-bold text-white tracking-tight mb-4">
-                        Reactivate your account
+                    <h2 className="text-2xl font-bold text-white tracking-tight mb-2">
+                        Account Deactivated
                     </h2>
                     
-                    <p className="text-sm text-gray-300 mb-8 leading-relaxed text-balance">
-                        Your account is currently deactivated. By clicking below, you can instantly restore your profile, data, and dashboard access.
+                    <p className="text-sm text-gray-300 mb-6 leading-relaxed text-balance">
+                        Your account is currently deactivated. How would you like to continue?
                     </p>
 
-                    <div className="space-y-4">
+                    <div className="space-y-3">
                         <Button
-                            onClick={handleReactivate}
-                            disabled={isLoading}
+                            onClick={handleStartFresh}
+                            disabled={isStartingFresh || isLoading}
                             className="w-full h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-base shadow-lg transition-all"
                         >
+                            {isStartingFresh ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                            {isStartingFresh ? "Setting up..." : "Create a New Company / Start Fresh"}
+                        </Button>
+
+                        <Button
+                            onClick={handleReactivate}
+                            disabled={isLoading || isStartingFresh}
+                            variant="outline"
+                            className="w-full h-12 bg-white/10 hover:bg-white/20 text-white border-white/20 font-semibold text-base transition-all"
+                        >
                             {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                            {isLoading ? "Restoring..." : "Reactivate Account"}
+                            {isLoading ? "Restoring..." : "Reactivate Previous Account"}
                         </Button>
                         
                         <Button
                             onClick={handleLogout}
                             variant="ghost"
-                            className="w-full h-12 text-text-tertiary font-medium hover:text-white hover:bg-white/10 border-0"
-                            disabled={isLoading}
+                            className="w-full h-11 text-text-tertiary font-medium hover:text-white hover:bg-white/10 border-0"
+                            disabled={isLoading || isStartingFresh}
                         >
                             Sign out instead
                         </Button>
