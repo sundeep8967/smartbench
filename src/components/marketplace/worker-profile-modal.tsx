@@ -9,7 +9,7 @@ import { WorkerData, WorkerRole } from "@/components/marketplace/marketplace-wor
 import {
     Star, Shield, Briefcase, Calendar as CalendarIcon,
     ShoppingCart, Loader2, CheckCircle2, ChevronRight, ChevronLeft,
-    Building2, X, AlertTriangle, MessageSquare, Heart, Zap
+    Building2, X, AlertTriangle, MessageSquare, Heart, Zap, Info
 } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import { ToastAction } from "@/components/ui/toast";
@@ -23,6 +23,7 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 interface WorkerProfileModalProps {
     worker: WorkerData | null;
@@ -38,6 +39,23 @@ interface WorkerProfileModalProps {
     selectedCertifications?: string[];
     selectedRoles?: string[];
     selectedRoleIds?: string[];
+}
+
+function InfoTooltip({ text, side = "top" }: { text: string; side?: "top" | "bottom" | "left" | "right" }) {
+    return (
+        <TooltipProvider delayDuration={100}>
+            <Tooltip>
+                <TooltipTrigger asChild>
+                    <span className="inline-flex items-center justify-center h-3.5 w-3.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-700 cursor-help shrink-0 transition-colors" aria-label="More info">
+                        <Info size={10} strokeWidth={2.5} />
+                    </span>
+                </TooltipTrigger>
+                <TooltipContent side={side} className="max-w-xs text-xs leading-relaxed bg-gray-900 text-white px-3 py-2 rounded-lg shadow-xl border-0 font-normal">
+                    {text}
+                </TooltipContent>
+            </Tooltip>
+        </TooltipProvider>
+    );
 }
 
 export function WorkerProfileModal({
@@ -77,9 +95,9 @@ export function WorkerProfileModal({
     });
 
     const [isAdding, setIsAdding] = useState(false);
-    const [selectedSpecialty, setSelectedSpecialty] = useState<string>("all");
-    const [selectedSector, setSelectedSector] = useState<string>("all");
-    const [selectedProjectType, setSelectedProjectType] = useState<string>("all");
+    const [selectedSpecialty, setSelectedSpecialty] = useState<string>("");
+    const [selectedSector, setSelectedSector] = useState<string>("");
+    const [selectedProjectType, setSelectedProjectType] = useState<string>("");
 
     // Reset booking selection whenever a new worker profile is opened
     useEffect(() => {
@@ -87,9 +105,13 @@ export function WorkerProfileModal({
             setBookingStructure(null);
             setSelectedDates([]);
             setSelectedRoleType("primary");
-            setSelectedSpecialty("all");
-            setSelectedSector("all");
-            setSelectedProjectType("all");
+            const role = worker.primary_role || worker.secondary_roles?.[0] || null;
+            const initialSpec = role?.specialties?.[0]?.id || role?.specialties?.[0]?.name || "";
+            const initialSec = role?.sectors?.[0] || "Commercial";
+            const initialPt = role?.project_types?.[0] || "New Construction";
+            setSelectedSpecialty(initialSpec);
+            setSelectedSector(initialSec);
+            setSelectedProjectType(initialPt);
             setShiftLengthHours(worker.minimum_shift_length_hours || 8);
             const d = new Date();
             d.setHours(0, 0, 0, 0);
@@ -97,6 +119,52 @@ export function WorkerProfileModal({
             setCalendarStartDay(d);
         }
     }, [isOpen, worker?.id, worker?.user_id]);
+
+    const allRoles: { label: string; role: WorkerRole; type: "primary" | "secondary" }[] = [];
+    if (worker?.primary_role) {
+        allRoles.push({
+            label: `${worker.primary_role.role_name} (Primary)`,
+            role: worker.primary_role,
+            type: "primary",
+        });
+    }
+    (worker?.secondary_roles || []).forEach((sr) => {
+        allRoles.push({
+            label: `${sr.role_name} (Secondary)`,
+            role: sr,
+            type: "secondary",
+        });
+    });
+
+    const activeRole = allRoles.find((r) => r.type === selectedRoleType)?.role || allRoles[0]?.role || null;
+
+    // Automatically sync selected scope fields when role changes to ensure valid options
+    useEffect(() => {
+        if (!activeRole) return;
+        const availableSpecs = activeRole.specialties || [];
+        if (availableSpecs.length > 0) {
+            const hasMatch = availableSpecs.some(s => s.id === selectedSpecialty || s.name === selectedSpecialty);
+            if (!hasMatch) {
+                setSelectedSpecialty(availableSpecs[0].id || availableSpecs[0].name);
+            }
+        } else {
+            setSelectedSpecialty("");
+        }
+
+        const availableSectors = activeRole.sectors && activeRole.sectors.length > 0
+            ? activeRole.sectors
+            : ["Commercial", "Residential", "Industrial"];
+        if (!availableSectors.includes(selectedSector)) {
+            setSelectedSector(availableSectors[0]);
+        }
+
+        const availablePts = activeRole.project_types && activeRole.project_types.length > 0
+            ? activeRole.project_types
+            : ["New Construction", "Renovation / Remodel", "Service & Repair"];
+        if (!availablePts.includes(selectedProjectType)) {
+            setSelectedProjectType(availablePts[0]);
+        }
+    }, [activeRole?.id, activeRole?.role_id, selectedRoleType]);
 
     if (!worker) return null;
 
@@ -129,24 +197,6 @@ export function WorkerProfileModal({
         }
         return false;
     };
-
-    const allRoles: { label: string; role: WorkerRole; type: "primary" | "secondary" }[] = [];
-    if (worker.primary_role) {
-        allRoles.push({
-            label: `${worker.primary_role.role_name} (Primary)`,
-            role: worker.primary_role,
-            type: "primary",
-        });
-    }
-    (worker.secondary_roles || []).forEach((sr) => {
-        allRoles.push({
-            label: `${sr.role_name} (Secondary)`,
-            role: sr,
-            type: "secondary",
-        });
-    });
-
-    const activeRole = allRoles.find((r) => r.type === selectedRoleType)?.role || allRoles[0]?.role || null;
 
     // Minimum billable hours constraint
     const minHours = worker.minimum_shift_length_hours || 4;
@@ -379,9 +429,9 @@ export function WorkerProfileModal({
                     role_id: activeRole?.role_id,
                     trade_id: activeRole?.trade_id,
                     role_title: activeRole?.role_name || worker.primary_role?.role_name || worker.trade || "Tradesperson",
-                    specialty: selectedSpecialty !== "all" ? (activeRole?.specialties?.find(s => s.id === selectedSpecialty || s.name === selectedSpecialty)?.name || selectedSpecialty) : (activeRole?.specialties?.[0]?.name || "General"),
-                    sector: selectedSector !== "all" ? selectedSector : (activeRole?.sectors?.[0] || "Commercial"),
-                    project_type: selectedProjectType !== "all" ? selectedProjectType : (activeRole?.project_types?.[0] || "New Construction"),
+                    specialty: (activeRole?.specialties?.find(s => s.id === selectedSpecialty || s.name === selectedSpecialty)?.name || selectedSpecialty || activeRole?.specialties?.[0]?.name || "General"),
+                    sector: selectedSector || (activeRole?.sectors?.[0] || "Commercial"),
+                    project_type: selectedProjectType || (activeRole?.project_types?.[0] || "New Construction"),
                     selected_dates: sortedDates,
                 }),
             });
@@ -567,7 +617,7 @@ export function WorkerProfileModal({
     const renderVettingPane = () => (
         <div className="flex-1 flex flex-col min-h-0">
             {/* Header */}
-            <div className="flex items-start gap-3.5 pb-4 border-b border-gray-100">
+            <div className="flex items-start gap-3.5 p-4 sm:p-5 lg:p-6 pb-4 border-b border-gray-100 shrink-0">
                 <div className="h-16 w-16 rounded-2xl bg-slate-900 text-white font-bold text-lg border-2 border-white shadow-md overflow-hidden shrink-0 relative flex items-center justify-center">
                     {worker.photo_url ? (
                         <PixelatedImage src={worker.photo_url} alt={worker.display_name} sampleSize={12} className="w-full h-full" />
@@ -625,12 +675,12 @@ export function WorkerProfileModal({
             </div>
 
             {/* Underlined Tab Navigation */}
-            <div className="border-b border-gray-200 my-3 shrink-0">
+            <div className="border-b border-gray-200 px-4 sm:px-5 lg:px-6 shrink-0">
                 <nav className="flex space-x-6">
                     <button
                         type="button"
                         onClick={() => setActiveTab("roles")}
-                        className={`pb-2.5 text-sm font-bold border-b-2 transition-all cursor-pointer ${
+                        className={`py-3 text-sm font-bold border-b-2 transition-all cursor-pointer ${
                             activeTab === "roles"
                                 ? "border-primary text-primary font-extrabold"
                                 : "border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"
@@ -641,7 +691,7 @@ export function WorkerProfileModal({
                     <button
                         type="button"
                         onClick={() => setActiveTab("credentials")}
-                        className={`pb-2.5 text-sm font-bold border-b-2 transition-all cursor-pointer ${
+                        className={`py-3 text-sm font-bold border-b-2 transition-all cursor-pointer ${
                             activeTab === "credentials"
                                 ? "border-primary text-primary font-extrabold"
                                 : "border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"
@@ -652,7 +702,7 @@ export function WorkerProfileModal({
                     <button
                         type="button"
                         onClick={() => setActiveTab("reviews")}
-                        className={`pb-2.5 text-sm font-bold border-b-2 transition-all cursor-pointer ${
+                        className={`py-3 text-sm font-bold border-b-2 transition-all cursor-pointer ${
                             activeTab === "reviews"
                                 ? "border-primary text-primary font-extrabold"
                                 : "border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"
@@ -663,8 +713,8 @@ export function WorkerProfileModal({
                 </nav>
             </div>
 
-            {/* Tab Body */}
-            <div className="space-y-3 flex-1 overflow-y-auto pb-2">
+            {/* Tab Body - Clean scrolling area with right padding so cards don't touch scrollbar */}
+            <div className="space-y-4 flex-1 overflow-y-auto p-4 sm:p-5 lg:p-6 pr-4 sm:pr-5 lg:pr-5">
                 {activeTab === "roles" && (
                     <div className="space-y-4">
                         {/* Primary Role Section */}
@@ -927,6 +977,14 @@ export function WorkerProfileModal({
         const hasStructureSelected = Boolean(bookingStructure);
         const hasDateSelected = selectedDates.length > 0;
 
+        // Scope of Work validation: role, specialty, sector, and project type must all be selected
+        const hasScopeOfWorkSelected = Boolean(
+            activeRole &&
+            selectedSpecialty && selectedSpecialty.trim() !== "" && selectedSpecialty !== "all" &&
+            selectedSector && selectedSector.trim() !== "" && selectedSector !== "all" &&
+            selectedProjectType && selectedProjectType.trim() !== "" && selectedProjectType !== "all"
+        );
+
         // Validation for Ongoing booking:
         // Must have start date and satisfy 7 green days out of next 10 business days
         const isOngoingValid = bookingStructure === "ongoing" ? (hasDateSelected && ongoingEligibility.isValid) : true;
@@ -935,6 +993,7 @@ export function WorkerProfileModal({
             isAdding ||
             isInCart ||
             allRoles.length === 0 ||
+            !hasScopeOfWorkSelected ||
             !hasStructureSelected ||
             !hasDateSelected ||
             (bookingStructure === "ongoing" && !isOngoingValid);
@@ -995,11 +1054,14 @@ export function WorkerProfileModal({
                         </div>
                     )}
 
-                    {/* 1. Select Booking Scope */}
+                    {/* 1. Select Scope of Work */}
                     <div className="space-y-1.5">
-                        <label className="text-xs font-bold text-gray-800 block">
-                            1. Select Booking Scope
-                        </label>
+                        <div className="flex items-center gap-1.5">
+                            <label className="text-xs font-bold text-gray-800">
+                                1. Select Scope of Work
+                            </label>
+                            <InfoTooltip text="These four fields are used to define the scope of work for this booking." />
+                        </div>
                         <div className="grid grid-cols-2 gap-2">
                             <div>
                                 <span className="text-[10px] text-gray-500 font-medium block mb-1">Role</span>
@@ -1028,12 +1090,11 @@ export function WorkerProfileModal({
                                     onValueChange={setSelectedSpecialty}
                                 >
                                     <SelectTrigger className="w-full text-xs font-semibold h-9 border-gray-300 rounded-lg px-2.5 bg-white text-gray-900">
-                                        <SelectValue placeholder="Specialty" />
+                                        <SelectValue placeholder="Select Specialty" />
                                     </SelectTrigger>
                                     <SelectContent className="z-[1000] bg-white border border-gray-200 shadow-lg rounded-lg">
-                                        <SelectItem value="all" className="text-xs font-medium">Any Specialty</SelectItem>
-                                        {(activeRole?.specialties || []).map((s, idx) => (
-                                            <SelectItem key={idx} value={s.id || s.name} className="text-xs font-medium">
+                                        {(activeRole?.specialties && activeRole.specialties.length > 0 ? activeRole.specialties : [{ id: "General", name: "General" }]).map((s, idx) => (
+                                            <SelectItem key={idx} value={s.id || s.name} className="text-xs font-medium cursor-pointer">
                                                 {s.name}
                                             </SelectItem>
                                         ))}
@@ -1048,12 +1109,11 @@ export function WorkerProfileModal({
                                     onValueChange={setSelectedSector}
                                 >
                                     <SelectTrigger className="w-full text-xs font-semibold h-9 border-gray-300 rounded-lg px-2.5 bg-white text-gray-900">
-                                        <SelectValue placeholder="Sector" />
+                                        <SelectValue placeholder="Select Sector" />
                                     </SelectTrigger>
                                     <SelectContent className="z-[1000] bg-white border border-gray-200 shadow-lg rounded-lg">
-                                        <SelectItem value="all" className="text-xs font-medium">Any Sector</SelectItem>
-                                        {(activeRole?.sectors || ["Commercial", "Residential", "Industrial"]).map((sec, idx) => (
-                                            <SelectItem key={idx} value={sec} className="text-xs font-medium">
+                                        {(activeRole?.sectors && activeRole.sectors.length > 0 ? activeRole.sectors : ["Commercial", "Residential", "Industrial"]).map((sec, idx) => (
+                                            <SelectItem key={idx} value={sec} className="text-xs font-medium cursor-pointer">
                                                 {sec}
                                             </SelectItem>
                                         ))}
@@ -1068,12 +1128,11 @@ export function WorkerProfileModal({
                                     onValueChange={setSelectedProjectType}
                                 >
                                     <SelectTrigger className="w-full text-xs font-semibold h-9 border-gray-300 rounded-lg px-2.5 bg-white text-gray-900">
-                                        <SelectValue placeholder="Project Type" />
+                                        <SelectValue placeholder="Select Project" />
                                     </SelectTrigger>
                                     <SelectContent className="z-[1000] bg-white border border-gray-200 shadow-lg rounded-lg">
-                                        <SelectItem value="all" className="text-xs font-medium">Any Project</SelectItem>
-                                        {(activeRole?.project_types || ["New Construction", "Renovation / Remodel", "Service & Repair"]).map((pt, idx) => (
-                                            <SelectItem key={idx} value={pt} className="text-xs font-medium">
+                                        {(activeRole?.project_types && activeRole.project_types.length > 0 ? activeRole.project_types : ["New Construction", "Renovation / Remodel", "Service & Repair"]).map((pt, idx) => (
+                                            <SelectItem key={idx} value={pt} className="text-xs font-medium cursor-pointer">
                                                 {pt}
                                             </SelectItem>
                                         ))}
@@ -1083,56 +1142,70 @@ export function WorkerProfileModal({
                         </div>
                     </div>
 
-                    {/* 2. Select Booking Structure (2-Model Contract: Fixed Dates vs Ongoing) */}
-                    <div className="space-y-1.5">
-                        <label className="text-xs font-bold text-gray-800 block">
-                            2. Select Booking Structure
-                        </label>
-                        <div className="grid grid-cols-2 gap-2">
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setBookingStructure("fixed");
-                                    setSelectedDates([]);
-                                }}
-                                className={`p-3 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center min-h-[58px] ${
-                                    bookingStructure === "fixed"
-                                        ? "bg-primary/10 border-primary text-primary font-bold shadow-xs ring-1 ring-primary/30"
-                                        : "bg-white border-gray-200 text-gray-700 hover:border-gray-300"
-                                }`}
-                            >
-                                <span className="text-xs font-bold leading-tight flex items-center gap-1">
-                                    {bookingStructure === "fixed" && <span className="text-primary text-xs">●</span>}
-                                    Fixed Dates
-                                </span>
-                                <span className="text-[10px] text-gray-500 mt-0.5 leading-tight">Choose specific days</span>
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setBookingStructure("ongoing");
-                                    setSelectedDates([]);
-                                }}
-                                disabled={!worker.long_term_eligible}
-                                className={`p-3 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center min-h-[58px] ${
-                                    bookingStructure === "ongoing"
-                                        ? "bg-primary/10 border-primary text-primary font-bold shadow-xs ring-1 ring-primary/30"
-                                        : worker.long_term_eligible
-                                        ? "bg-white border-gray-200 text-gray-700 hover:border-gray-300"
-                                        : "bg-gray-50 text-gray-400 border-gray-100 cursor-not-allowed opacity-60"
-                                }`}
-                            >
-                                <span className="text-xs font-bold leading-tight flex items-center gap-1">
-                                    {bookingStructure === "ongoing" && <span className="text-primary text-xs">●</span>}
-                                    Ongoing
-                                </span>
-                                <span className="text-[10px] text-gray-500 mt-0.5 leading-tight">3-Day Recall Policy</span>
-                            </button>
+                    {/* Informative prompt when Scope of Work is not completed */}
+                    {!hasScopeOfWorkSelected && (
+                        <div className="rounded-xl border border-dashed border-gray-300 bg-white p-6 text-center text-xs text-gray-500 space-y-1.5 animate-in fade-in duration-200">
+                            <p className="font-semibold text-gray-700">
+                                Complete Scope of Work above
+                            </p>
+                            <p className="text-[11px] text-gray-500 leading-relaxed">
+                                Please select a Role, Specialty, Sector, and Project Type to define what the worker will be doing.
+                            </p>
                         </div>
-                    </div>
+                    )}
 
-                    {/* State 1: Initial State Prompt (when booking structure is not selected) */}
-                    {!hasStructureSelected && (
+                    {/* 2. Select Booking Structure (Only visible when Scope of Work is valid) */}
+                    {hasScopeOfWorkSelected && (
+                        <div className="space-y-1.5 animate-in fade-in duration-200">
+                            <label className="text-xs font-bold text-gray-800 block">
+                                2. Select Booking Structure
+                            </label>
+                            <div className="grid grid-cols-2 gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setBookingStructure("fixed");
+                                        setSelectedDates([]);
+                                    }}
+                                    className={`p-3 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center min-h-[58px] ${
+                                        bookingStructure === "fixed"
+                                            ? "bg-primary/10 border-primary text-primary font-bold shadow-xs ring-1 ring-primary/30"
+                                            : "bg-white border-gray-200 text-gray-700 hover:border-gray-300"
+                                    }`}
+                                >
+                                    <span className="text-xs font-bold leading-tight flex items-center gap-1">
+                                        {bookingStructure === "fixed" && <span className="text-primary text-xs">●</span>}
+                                        Fixed Dates
+                                    </span>
+                                    <span className="text-[10px] text-gray-500 mt-0.5 leading-tight">Choose specific days</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setBookingStructure("ongoing");
+                                        setSelectedDates([]);
+                                    }}
+                                    disabled={!worker.long_term_eligible}
+                                    className={`p-3 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center min-h-[58px] ${
+                                        bookingStructure === "ongoing"
+                                            ? "bg-primary/10 border-primary text-primary font-bold shadow-xs ring-1 ring-primary/30"
+                                            : worker.long_term_eligible
+                                            ? "bg-white border-gray-200 text-gray-700 hover:border-gray-300"
+                                            : "bg-gray-50 text-gray-400 border-gray-100 cursor-not-allowed opacity-60"
+                                    }`}
+                                >
+                                    <span className="text-xs font-bold leading-tight flex items-center gap-1">
+                                        {bookingStructure === "ongoing" && <span className="text-primary text-xs">●</span>}
+                                        Ongoing
+                                    </span>
+                                    <span className="text-[10px] text-gray-500 mt-0.5 leading-tight">3-Day Recall Policy</span>
+                                </button>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* State 1: Initial State Prompt (when booking structure is not selected, but Scope of Work is valid) */}
+                    {hasScopeOfWorkSelected && !hasStructureSelected && (
                         <div className="rounded-xl border border-dashed border-gray-300 bg-white p-6 text-center text-xs text-gray-500 space-y-1.5 animate-in fade-in duration-200">
                             <p className="font-semibold text-gray-700">
                                 Select a booking structure above
@@ -1144,7 +1217,7 @@ export function WorkerProfileModal({
                     )}
 
                     {/* 3. Shift Details (Visible in State 2 & State 3) */}
-                    {hasStructureSelected && (
+                    {hasScopeOfWorkSelected && hasStructureSelected && (
                         <div className="space-y-1.5 animate-in fade-in duration-200">
                             <label className="text-xs font-bold text-gray-800 block">
                                 3. Shift Details
@@ -1360,6 +1433,11 @@ export function WorkerProfileModal({
                                 <ShoppingCart size={16} />
                                 <span>Proceed to Checkout (Ongoing)</span>
                             </>
+                        ) : !hasScopeOfWorkSelected ? (
+                            <>
+                                <ShoppingCart size={16} />
+                                <span>Complete Scope of Work</span>
+                            </>
                         ) : (
                             <>
                                 <ShoppingCart size={16} />
@@ -1378,11 +1456,9 @@ export function WorkerProfileModal({
                 <DialogTitle className="sr-only">Worker Profile — {worker.display_name}</DialogTitle>
                 <DialogDescription className="sr-only">Detailed profile and booking rail for {worker.display_name}</DialogDescription>
 
-                {/* Desktop 60% Left Pane / Mobile Vetting */}
+                {/* Desktop Left Pane / Mobile Vetting */}
                 <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
-                    <div className="flex-1 p-4 sm:p-5 lg:p-[25px] flex flex-col min-h-0 overflow-y-auto">
-                        {renderVettingPane()}
-                    </div>
+                    {renderVettingPane()}
 
                     {/* Mobile Bottom Booking Bar - Full bleed footer */}
                     <div className="lg:hidden border-t border-gray-200 bg-white px-5 py-3 flex items-center justify-between shrink-0 shadow-lg">
