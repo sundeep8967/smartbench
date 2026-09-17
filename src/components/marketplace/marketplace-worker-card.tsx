@@ -26,8 +26,11 @@ export interface WorkerRole {
     years_of_experience: number;
     average_rating: number | null;
     sectors?: string[];
+    sector_years?: Record<string, string>;
     project_types?: string[];
+    project_type_years?: Record<string, string>;
     specialties?: { id: string; name: string }[];
+    specialty_years?: Record<string, string>;
 }
 
 export interface WorkerData {

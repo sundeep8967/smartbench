@@ -695,30 +695,44 @@ export async function GET(request: NextRequest) {
             home_zip_code: w.home_zip_code,
 
             // Structured roles
-            primary_role: primaryRole ? {
-                id: primaryRole.id,
-                trade_id: primaryRole.trade_id,
-                trade_name: primaryRole.trades?.name || "",
-                role_id: primaryRole.role_id,
-                role_name: primaryRole.roles?.name || "",
-                years_of_experience: primaryRole.years_of_experience || 0,
-                average_rating: primaryRole.average_rating,
-                sectors: primaryRole.sectors || [],
-                project_types: primaryRole.project_types || [],
-                specialties: primaryRole.specialties || [],
-            } : null,
-            secondary_roles: secondaryRoles.map((r: any) => ({
-                id: r.id,
-                trade_id: r.trade_id,
-                trade_name: r.trades?.name || "",
-                role_id: r.role_id,
-                role_name: r.roles?.name || "",
-                years_of_experience: r.years_of_experience || 0,
-                average_rating: r.average_rating,
-                sectors: r.sectors || [],
-                project_types: r.project_types || [],
-                specialties: r.specialties || [],
-            })),
+            primary_role: primaryRole ? (() => {
+                const storedExp = (w.years_of_experience && typeof w.years_of_experience === 'object') ? w.years_of_experience : {};
+                const primaryExp = storedExp.primary || {};
+                return {
+                    id: primaryRole.id,
+                    trade_id: primaryRole.trade_id,
+                    trade_name: primaryRole.trades?.name || "",
+                    role_id: primaryRole.role_id,
+                    role_name: primaryRole.roles?.name || "",
+                    years_of_experience: primaryRole.years_of_experience || 0,
+                    average_rating: primaryRole.average_rating,
+                    sectors: primaryRole.sectors || [],
+                    sector_years: primaryExp.sectors || {},
+                    project_types: primaryRole.project_types || [],
+                    project_type_years: primaryExp.project_types || {},
+                    specialties: primaryRole.specialties || [],
+                    specialty_years: primaryExp.specialties || {},
+                };
+            })() : null,
+            secondary_roles: secondaryRoles.map((r: any) => {
+                const storedExp = (w.years_of_experience && typeof w.years_of_experience === 'object') ? w.years_of_experience : {};
+                const secExp = storedExp.secondary?.[r.id] || {};
+                return {
+                    id: r.id,
+                    trade_id: r.trade_id,
+                    trade_name: r.trades?.name || "",
+                    role_id: r.role_id,
+                    role_name: r.roles?.name || "",
+                    years_of_experience: r.years_of_experience || 0,
+                    average_rating: r.average_rating,
+                    sectors: r.sectors || [],
+                    sector_years: secExp.sectors || {},
+                    project_types: r.project_types || [],
+                    project_type_years: secExp.project_types || {},
+                    specialties: r.specialties || [],
+                    specialty_years: secExp.specialties || {},
+                };
+            }),
 
             // Certifications
             certifications: certs,
