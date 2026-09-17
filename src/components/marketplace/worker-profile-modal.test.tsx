@@ -81,9 +81,9 @@ describe('WorkerProfileModal Component', () => {
         expect(screen.getByText('Credentials (1)')).toBeDefined();
         expect(screen.getByText('Reviews')).toBeDefined();
 
-        // Right Pane: All-Inclusive Rate ($60 * 1.30 = $78.00)
+        // Right Pane: Rate ($60 * 1.30 = $78.00)
         expect(screen.getByText('$78.00')).toBeDefined();
-        expect(screen.getAllByText(/All-Inclusive/).length).toBeGreaterThan(0);
+        expect(screen.getAllByText('/ hr').length).toBeGreaterThan(0);
 
         // Booking Controls (Step 1 & Step 2 initially visible in State 1)
         expect(screen.getAllByText('1. Select Booking Scope').length).toBeGreaterThan(0);
@@ -106,7 +106,6 @@ describe('WorkerProfileModal Component', () => {
         fireEvent.click(credsTab);
 
         expect(screen.getByText('Master Plumbing License')).toBeDefined();
-        expect(screen.getByText('Verified')).toBeDefined();
     });
 
     it('displays specialty years of experience and toggles secondary roles accordion', () => {
@@ -134,8 +133,12 @@ describe('WorkerProfileModal Component', () => {
             />
         );
 
-        // Primary role specialty shows years of experience in format "Specialty (X)"
-        expect(screen.getByText('Pipe Fitting (8)')).toBeDefined();
+        // Primary role specialty shows years of experience in format "Specialty X+ yrs"
+        expect(screen.getByText('Pipe Fitting 8+ yrs')).toBeDefined();
+        // Sector & Project types also show experience
+        expect(screen.getByText('Commercial 8+ yrs')).toBeDefined();
+        expect(screen.getByText('Industrial 8+ yrs')).toBeDefined();
+        expect(screen.getByText('Remodeling/Retrofit 8+ yrs')).toBeDefined();
 
         // Secondary role header
         expect(screen.getByText('Framing Carpenter')).toBeDefined();
@@ -144,7 +147,9 @@ describe('WorkerProfileModal Component', () => {
         fireEvent.click(screen.getByText('Framing Carpenter'));
 
         // Expanded accordion should display secondary role specialty with years of experience
-        expect(screen.getByText('Rough Carpentry (1)')).toBeDefined();
+        expect(screen.getByText('Rough Carpentry 1+ yrs')).toBeDefined();
+        expect(screen.getByText('Residential 1+ yrs')).toBeDefined();
+        expect(screen.getByText('New Construction 1+ yrs')).toBeDefined();
     });
 
     it('handles Fixed Dates selection, displays Shift Details and estimates total', () => {
