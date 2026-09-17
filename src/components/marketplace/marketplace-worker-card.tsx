@@ -69,7 +69,12 @@ export interface WorkerData {
     distance: number | null;
     lender_company_id: string | null;
     lender_break_policy: string | null;
+    lender_break_duration_minutes?: number | null;
+    lender_break_required_after_hours?: number | null;
     lender_lunch_policy: string | null;
+    lender_lunch_duration_minutes?: number | null;
+    lender_lunch_required_after_hours?: number | null;
+    lender_break_policy_details?: string | null;
     lender_insurances: any;
     fulfillment_score: number | null;
     reliable_partner: boolean;
