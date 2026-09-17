@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { GET, POST } from './route';
 import { NextRequest } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, createAdminClient } from '@/lib/supabase/server';
 
 vi.mock('@/lib/supabase/server', () => ({
     createClient: vi.fn(),
@@ -26,10 +26,11 @@ describe('/api/cart', () => {
             in: vi.fn().mockReturnThis(),
             order: vi.fn().mockReturnThis(),
             single: vi.fn().mockResolvedValue({ data: { company_id: 'comp_1', roles: ['Admin'] } }),
-            maybeSingle: vi.fn().mockResolvedValue({ data: { company_id: 'comp_1', roles: ['Admin'] } }),
+            maybeSingle: vi.fn().mockResolvedValue({ data: { company_id: 'comp_1', roles: ['Admin'], companies: { id: 'comp_2', is_banned: false }, is_banned: false } }),
         };
 
         (createClient as any).mockResolvedValue(mockSupabase);
+        (createAdminClient as any).mockResolvedValue(mockSupabase);
     });
 
     describe('GET', () => {
@@ -103,6 +104,8 @@ describe('/api/cart', () => {
             const mockInsertedData = { id: 'new_item_1' };
             mockSupabase.maybeSingle
                 .mockResolvedValueOnce({ data: { company_id: 'comp_1', roles: ['Admin'] } }) // For getTenantContext
+                .mockResolvedValueOnce({ data: { id: 'w_1', is_banned: false } }) // For workerCheck
+                .mockResolvedValueOnce({ data: { company_id: 'comp_2', status: 'Active', companies: { id: 'comp_2', is_banned: false } } }) // For memberCheck
                 .mockResolvedValueOnce({ data: null }) // For existing check
                 .mockResolvedValueOnce({ data: mockInsertedData, error: null }); // For insert query
 
@@ -118,6 +121,7 @@ describe('/api/cart', () => {
                 method: 'POST',
                 body: JSON.stringify({
                     employee_id: 'w_1',
+                    hourly_rate: 20,
                     start_date: '2026-01-01',
                     end_date: '2026-01-31'
                 }),
@@ -125,6 +129,8 @@ describe('/api/cart', () => {
 
             mockSupabase.maybeSingle
                 .mockResolvedValueOnce({ data: { company_id: 'comp_1', roles: ['Admin'] } }) // For getTenantContext
+                .mockResolvedValueOnce({ data: { id: 'w_1', is_banned: false } }) // For workerCheck
+                .mockResolvedValueOnce({ data: { company_id: 'comp_2', status: 'Active', companies: { id: 'comp_2', is_banned: false } } }) // For memberCheck
                 .mockResolvedValueOnce({ data: { id: 'existing_item_1' } }); // For existing check
 
             const res = await POST(req);
@@ -148,6 +154,49 @@ describe('/api/cart', () => {
             expect(res.status).toBe(403);
             const json = await res.json();
             expect(json.error).toContain('Forbidden');
+        });
+
+        it('should return 400 if lending company no longer exists or is inactive', async () => {
+            const req = new NextRequest('http://localhost/api/cart', {
+                method: 'POST',
+                body: JSON.stringify({
+                    employee_id: 'w_deleted_comp',
+                    hourly_rate: 65,
+                    start_date: '2026-09-20',
+                    end_date: '2026-09-25'
+                }),
+            });
+
+            mockSupabase.maybeSingle
+                .mockResolvedValueOnce({ data: { company_id: 'comp_1', roles: ['Admin'] } }) // For getTenantContext
+                .mockResolvedValueOnce({ data: { id: 'w_deleted_comp', is_banned: false } }) // For workerCheck
+                .mockResolvedValueOnce({ data: null }); // memberCheck fails (company inactive or deleted)
+
+            const res = await POST(req);
+            expect(res.status).toBe(400);
+            const json = await res.json();
+            expect(json.error).toBe("The lending company supplying this worker no longer exists or is inactive");
+        });
+
+        it('should return 400 if worker is banned or not listed', async () => {
+            const req = new NextRequest('http://localhost/api/cart', {
+                method: 'POST',
+                body: JSON.stringify({
+                    employee_id: 'w_banned',
+                    hourly_rate: 65,
+                    start_date: '2026-09-20',
+                    end_date: '2026-09-25'
+                }),
+            });
+
+            mockSupabase.maybeSingle
+                .mockResolvedValueOnce({ data: { company_id: 'comp_1', roles: ['Admin'] } }) // For getTenantContext
+                .mockResolvedValueOnce({ data: { id: 'w_banned', is_banned: true } }); // workerCheck shows banned
+
+            const res = await POST(req);
+            expect(res.status).toBe(400);
+            const json = await res.json();
+            expect(json.error).toBe("This worker is no longer listed or active on SmartBench");
         });
     });
 });

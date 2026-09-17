@@ -162,6 +162,9 @@ describe('WorkerProfileModal Component', () => {
 
         // Steps 3 & 4 become visible
         expect(screen.getByText('3. Shift Details')).toBeDefined();
+        expect(screen.getByText('Proposed Shift Details')).toBeDefined();
+        expect(screen.getByText('Paid Break Time')).toBeDefined();
+        expect(screen.getByText('Unpaid Break Time')).toBeDefined();
         expect(screen.getByText('4. Select Dates (Click to add/remove)')).toBeDefined();
     });
 

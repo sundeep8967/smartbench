@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { getTenantContext } from "@/lib/auth/get-tenant-context";
 
 export async function GET(request: NextRequest) {
@@ -218,6 +218,30 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
 
+    // Verify worker exists and is active
+    const adminDb = await createAdminClient();
+    const { data: workerCheck } = await adminDb
+        .from('users')
+        .select('id, is_banned')
+        .eq('id', employee_id)
+        .maybeSingle();
+
+    if (!workerCheck || workerCheck.is_banned) {
+        return NextResponse.json({ error: "This worker is no longer listed or active on SmartBench" }, { status: 400 });
+    }
+
+    // Verify lending company exists and is active
+    const { data: memberCheck } = await adminDb
+        .from('company_members')
+        .select('company_id, status, companies:companies!company_members_company_id_fkey(id, is_banned)')
+        .eq('user_id', employee_id)
+        .eq('status', 'Active')
+        .maybeSingle();
+
+    if (!memberCheck || !memberCheck.companies || (memberCheck.companies as any).is_banned) {
+        return NextResponse.json({ error: "The lending company supplying this worker no longer exists or is inactive" }, { status: 400 });
+    }
+
     // Check for existing duplicate to prevent "Same person two times in cart"
     const { data: existing } = await supabase
         .from('cart_items')
@@ -230,6 +254,16 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "Employee is already in cart" }, { status: 409 });
     }
 
+    // Extract scope and dates
+    const {
+        booking_type,
+        role_title,
+        specialty,
+        sector,
+        project_type,
+        selected_dates,
+    } = body;
+
     // Insert
     const { data, error } = await supabase
         .from('cart_items')
@@ -241,6 +275,12 @@ export async function POST(request: NextRequest) {
             end_date,
             ...(shift_start_time ? { shift_start_time } : {}),
             ...(shift_end_time ? { shift_end_time } : {}),
+            booking_type: booking_type === 'long' || booking_type === 'Long-Term' ? 'Long-Term' : 'Short-Term',
+            ...(role_title ? { role_title } : {}),
+            ...(specialty ? { specialty } : {}),
+            ...(sector ? { sector } : {}),
+            ...(project_type ? { project_type } : {}),
+            selected_dates: Array.isArray(selected_dates) ? selected_dates : [],
         })
         .select()
         .maybeSingle();

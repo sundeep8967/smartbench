@@ -87,7 +87,7 @@ export async function GET(request: NextRequest) {
             end_date,
             blocked_dates,
             available_dates,
-            companies(id, name, break_policy_type, lunch_policy_type, is_shadow_banned, city, state, business_hours_start, business_hours_end, quiet_hours_start, quiet_hours_end, timezone, same_day_opt_in, long_term_opt_in)
+            companies(id, name, break_policy_type, break_duration_minutes, break_required_after_hours, lunch_policy_type, lunch_duration_minutes, lunch_required_after_hours, break_policy_details, is_shadow_banned, city, state, business_hours_start, business_hours_end, quiet_hours_start, quiet_hours_end, timezone, same_day_opt_in, long_term_opt_in)
         `)
         .eq('is_active', true)
         .neq('company_id', member.company_id);
@@ -108,7 +108,12 @@ export async function GET(request: NextRequest) {
         company_id: string;
         company_name: string;
         break_policy: string | null;
+        break_duration_minutes: number | null;
+        break_required_after_hours: number | null;
         lunch_policy: string | null;
+        lunch_duration_minutes: number | null;
+        lunch_required_after_hours: number | null;
+        break_policy_details: string | null;
         insurances: any;
         city: string | null;
         state: string | null;
@@ -131,7 +136,12 @@ export async function GET(request: NextRequest) {
             company_id: a.companies?.id || a.company_id,
             company_name: a.companies?.name || "A Partner Company",
             break_policy: a.companies?.break_policy_type || null,
+            break_duration_minutes: a.companies?.break_duration_minutes ?? null,
+            break_required_after_hours: a.companies?.break_required_after_hours ?? null,
             lunch_policy: a.companies?.lunch_policy_type || null,
+            lunch_duration_minutes: a.companies?.lunch_duration_minutes ?? null,
+            lunch_required_after_hours: a.companies?.lunch_required_after_hours ?? null,
+            break_policy_details: a.companies?.break_policy_details || null,
             insurances: null,
             city: a.companies?.city || null,
             state: a.companies?.state || null,
@@ -752,7 +762,12 @@ export async function GET(request: NextRequest) {
             lender_state: avail?.state ?? w.home_state ?? null,
             // NOTE: lender_company_name is intentionally WITHHELD until booking is confirmed
             lender_break_policy: avail?.break_policy ?? null,
+            lender_break_duration_minutes: avail?.break_duration_minutes ?? null,
+            lender_break_required_after_hours: avail?.break_required_after_hours ?? null,
             lender_lunch_policy: avail?.lunch_policy ?? null,
+            lender_lunch_duration_minutes: avail?.lunch_duration_minutes ?? null,
+            lender_lunch_required_after_hours: avail?.lunch_required_after_hours ?? null,
+            lender_break_policy_details: avail?.break_policy_details ?? null,
             lender_insurances: avail?.insurances ?? null,
 
             // Company metrics
