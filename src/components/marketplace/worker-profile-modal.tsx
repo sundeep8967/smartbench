@@ -427,6 +427,14 @@ export function WorkerProfileModal({
             .slice(0, 2);
     };
 
+    const formatPillText = (name: string, expValue?: string | number | null, fallbackYears?: number) => {
+        const raw = expValue !== undefined && expValue !== null && expValue !== "" ? String(expValue).trim() : (fallbackYears ? `${fallbackYears}+` : "");
+        if (!raw) return name;
+        const cleaned = raw.replace(/\s+/g, "");
+        const formattedYears = cleaned.endsWith("+") ? cleaned : `${cleaned}+`;
+        return `${name} ${formattedYears} yrs`;
+    };
+
     // Helper to render role details (Sectors, Project Types, Specialties)
     const renderRoleContent = (role: WorkerRole) => {
         let sectors = role.sectors && role.sectors.length > 0 ? [...role.sectors] : ["Commercial", "Residential"];
@@ -456,9 +464,13 @@ export function WorkerProfileModal({
             return aMatch === bMatch ? 0 : aMatch ? -1 : 1;
         });
 
+        const sectorYearsMap = role.sector_years || {};
+        const ptYearsMap = role.project_type_years || {};
+        const specYearsMap = role.specialty_years || {};
+
         return (
             <div className="space-y-3.5">
-                {/* 2-Column Sectors & Project Types Box (matching original mockup design) */}
+                {/* 2-Column Sectors & Project Types Box */}
                 <div className="bg-slate-50/80 border border-slate-200/90 rounded-xl p-3.5 space-y-3">
                     {/* Sectors */}
                     <div className="space-y-1.5">
@@ -468,6 +480,10 @@ export function WorkerProfileModal({
                         <div className="flex flex-wrap items-center gap-1.5">
                             {sectors.map((sec, idx) => {
                                 const isMatch = isTermMatch(sec);
+                                const secKey = sec.toLowerCase().replace(/[^a-z0-9]+/g, "_");
+                                const secExp = sectorYearsMap[secKey] ?? sectorYearsMap[sec] ?? sectorYearsMap[sec.toLowerCase()];
+                                const pillLabel = formatPillText(sec, secExp, role.years_of_experience);
+
                                 return (
                                     <span
                                         key={`sec-${idx}`}
@@ -478,7 +494,7 @@ export function WorkerProfileModal({
                                         }`}
                                     >
                                         {isMatch && <span className="mr-1 text-[11px] leading-none text-amber-600">★</span>}
-                                        {sec}
+                                        {pillLabel}
                                     </span>
                                 );
                             })}
@@ -493,6 +509,10 @@ export function WorkerProfileModal({
                         <div className="flex flex-wrap items-center gap-1.5">
                             {projectTypes.map((pt, idx) => {
                                 const isMatch = isTermMatch(pt);
+                                const ptKey = pt.toLowerCase().replace(/[^a-z0-9]+/g, "_");
+                                const ptExp = ptYearsMap[ptKey] ?? ptYearsMap[pt] ?? ptYearsMap[pt.toLowerCase()];
+                                const pillLabel = formatPillText(pt, ptExp, role.years_of_experience);
+
                                 return (
                                     <span
                                         key={`pt-${idx}`}
@@ -503,7 +523,7 @@ export function WorkerProfileModal({
                                         }`}
                                     >
                                         {isMatch && <span className="mr-1 text-[11px] leading-none text-amber-600">★</span>}
-                                        {pt}
+                                        {pillLabel}
                                     </span>
                                 );
                             })}
@@ -511,7 +531,7 @@ export function WorkerProfileModal({
                     </div>
                 </div>
 
-                {/* Specialties badge with years of experience: "Pipefitter (2)" */}
+                {/* Specialties badge with years of experience: "Interior 10+ yrs" */}
                 {specs.length > 0 && (
                     <div className="pt-2 border-t border-gray-100">
                         <span className="text-[10.5px] font-black uppercase tracking-wider text-slate-500 block mb-2">
@@ -520,7 +540,9 @@ export function WorkerProfileModal({
                         <div className="flex flex-wrap items-center gap-1.5">
                             {specs.map((s, idx) => {
                                 const isMatch = isTermMatch(s.name, s.id);
-                                const specYears = (s as any).years_of_experience ?? role.years_of_experience ?? 1;
+                                const specExp = (s as any).years_of_experience ?? specYearsMap[s.id] ?? specYearsMap[s.name] ?? specYearsMap[s.name.toLowerCase()];
+                                const pillLabel = formatPillText(s.name, specExp, role.years_of_experience);
+
                                 return (
                                     <span
                                         key={`spec-${idx}`}
@@ -531,7 +553,7 @@ export function WorkerProfileModal({
                                         }`}
                                     >
                                         {isMatch && <span className="mr-1 text-xs text-amber-600">★</span>}
-                                        <span>{s.name} ({specYears})</span>
+                                        <span>{pillLabel}</span>
                                     </span>
                                 );
                             })}
@@ -588,11 +610,10 @@ export function WorkerProfileModal({
                         ) : ""}
                     </p>
                     <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600 mt-2">
-                        <span className="inline-flex items-center gap-1 bg-slate-100 px-2 py-0.5 rounded-md font-medium">
-                            📍 {worker.lender_city && worker.lender_state ? `${worker.lender_city}, ${worker.lender_state}` : worker.home_zip_code ? `Zip ${worker.home_zip_code}` : "Region"}
+                        <span className="inline-flex items-center bg-slate-100 px-2 py-0.5 rounded-md font-medium">
+                            {worker.lender_city && worker.lender_state ? `${worker.lender_city}, ${worker.lender_state}` : worker.home_zip_code ? `Zip ${worker.home_zip_code}` : "Region"}
                         </span>
-                        <span className="inline-flex items-center gap-1 bg-amber-50 border border-amber-200/60 text-amber-900 px-2 py-0.5 rounded-md font-semibold">
-                            <Star size={11} className="fill-amber-400 text-amber-400" />
+                        <span className="inline-flex items-center bg-amber-50 border border-amber-200/60 text-amber-900 px-2 py-0.5 rounded-md font-semibold">
                             {worker.overall_rating || "New"} ({worker.review_count})
                         </span>
                         <span className="inline-flex items-center gap-1 bg-slate-100 px-2 py-0.5 rounded-md font-medium text-slate-700">
@@ -603,35 +624,43 @@ export function WorkerProfileModal({
                 </div>
             </div>
 
-            {/* Segmented Tab Control */}
-            <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-xl my-3 text-xs font-bold shrink-0">
-                <button
-                    type="button"
-                    onClick={() => setActiveTab("roles")}
-                    className={`py-2 px-1 rounded-lg transition-all text-center truncate cursor-pointer ${
-                        activeTab === "roles" ? "bg-white text-slate-900 shadow-xs font-extrabold" : "text-slate-500 hover:text-slate-800"
-                    }`}
-                >
-                    Roles & Specialties
-                </button>
-                <button
-                    type="button"
-                    onClick={() => setActiveTab("credentials")}
-                    className={`py-2 px-1 rounded-lg transition-all text-center truncate cursor-pointer ${
-                        activeTab === "credentials" ? "bg-white text-slate-900 shadow-xs font-extrabold" : "text-slate-500 hover:text-slate-800"
-                    }`}
-                >
-                    Credentials ({worker.certifications?.length || 0})
-                </button>
-                <button
-                    type="button"
-                    onClick={() => setActiveTab("reviews")}
-                    className={`py-2 px-1 rounded-lg transition-all text-center truncate cursor-pointer ${
-                        activeTab === "reviews" ? "bg-white text-slate-900 shadow-xs font-extrabold" : "text-slate-500 hover:text-slate-800"
-                    }`}
-                >
-                    Reviews
-                </button>
+            {/* Underlined Tab Navigation */}
+            <div className="border-b border-gray-200 my-3 shrink-0">
+                <nav className="flex space-x-6">
+                    <button
+                        type="button"
+                        onClick={() => setActiveTab("roles")}
+                        className={`pb-2.5 text-sm font-bold border-b-2 transition-all cursor-pointer ${
+                            activeTab === "roles"
+                                ? "border-primary text-primary font-extrabold"
+                                : "border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"
+                        }`}
+                    >
+                        Roles & Specialties
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setActiveTab("credentials")}
+                        className={`pb-2.5 text-sm font-bold border-b-2 transition-all cursor-pointer ${
+                            activeTab === "credentials"
+                                ? "border-primary text-primary font-extrabold"
+                                : "border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"
+                        }`}
+                    >
+                        Credentials ({worker.certifications?.length || 0})
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setActiveTab("reviews")}
+                        className={`pb-2.5 text-sm font-bold border-b-2 transition-all cursor-pointer ${
+                            activeTab === "reviews"
+                                ? "border-primary text-primary font-extrabold"
+                                : "border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"
+                        }`}
+                    >
+                        Reviews
+                    </button>
+                </nav>
             </div>
 
             {/* Tab Body */}
@@ -651,7 +680,6 @@ export function WorkerProfileModal({
                                 </div>
                                 <div>
                                     <h3 className="text-base font-bold text-gray-900">{worker.primary_role.role_name}</h3>
-                                    <p className="text-xs text-gray-500">{worker.primary_role.trade_name} Division</p>
                                 </div>
 
                                 {renderRoleContent(worker.primary_role)}
@@ -691,7 +719,6 @@ export function WorkerProfileModal({
                                                             {roleMatches && <span className="text-xs text-amber-600">★</span>}
                                                             <span>{sr.role_name}</span>
                                                         </p>
-                                                        <p className="text-xs text-gray-500">{sr.trade_name}</p>
                                                     </div>
                                                 </div>
                                                 <span className="text-xs font-semibold text-gray-600 bg-white px-2 py-0.5 rounded border border-gray-200">
@@ -727,21 +754,15 @@ export function WorkerProfileModal({
                                 return certs.map((c, idx) => {
                                     const isMatch = isTermMatch(c.name, c.id);
                                     return (
-                                        <div key={idx} className={`flex items-start justify-between p-3.5 rounded-xl border ${isMatch ? "border-amber-300 bg-amber-50/70" : "border-gray-200 bg-gray-50"}`}>
-                                            <div className="flex items-start gap-2.5">
-                                                <Shield className={`w-5 h-5 shrink-0 mt-0.5 ${isMatch ? "text-amber-600" : "text-primary"}`} />
-                                                <div>
-                                                    <p className={`text-sm font-bold ${isMatch ? "text-amber-900" : "text-gray-900"}`}>
-                                                        {isMatch ? "★ " : ""}{c.name}
-                                                    </p>
-                                                    <p className={`text-xs capitalize ${isMatch ? "text-amber-700" : "text-gray-500"}`}>
-                                                        {c.credential_type?.replace(/_/g, " ") || "Certification"}
-                                                    </p>
-                                                </div>
+                                        <div key={idx} className={`p-3.5 rounded-xl border ${isMatch ? "border-amber-300 bg-amber-50/70" : "border-gray-200 bg-gray-50"}`}>
+                                            <div>
+                                                <p className={`text-sm font-bold ${isMatch ? "text-amber-900" : "text-gray-900"}`}>
+                                                    {isMatch ? "★ " : ""}{c.name}
+                                                </p>
+                                                <p className={`text-xs capitalize ${isMatch ? "text-amber-700" : "text-gray-500"}`}>
+                                                    {c.credential_type?.replace(/_/g, " ") || "Certification"}
+                                                </p>
                                             </div>
-                                            <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 border border-emerald-200 px-2 py-0.5 rounded-full">
-                                                Verified
-                                            </span>
                                         </div>
                                     );
                                 });
@@ -764,7 +785,6 @@ export function WorkerProfileModal({
                                 <p className="text-xs text-gray-500">On-Time Arrival Rate</p>
                             </div>
                         </div>
-                        <p className="text-xs text-gray-400 italic py-2">Detailed review comments are verified from completed borrower work orders.</p>
                     </div>
                 )}
             </div>
@@ -956,12 +976,12 @@ export function WorkerProfileModal({
                                     BOOK THIS WORKER
                                 </h3>
                                 <p className="text-base font-extrabold text-gray-900">
-                                    ${allInclusiveRate.toFixed(2)} <span className="text-xs font-normal text-gray-500">/ hr (All-Inclusive)</span>
+                                    ${allInclusiveRate.toFixed(2)} <span className="text-xs font-normal text-gray-500">/ hr</span>
                                 </p>
                             </div>
                         </div>
                     ) : (
-                        /* Desktop Header - Matches brief: "BOOK THIS WORKER", "$68.90 / hr (All-Inclusive)" */
+                        /* Desktop Header - Matches brief: "BOOK THIS WORKER", "$68.90 / hr" */
                         <div className="flex items-baseline justify-between border-b border-gray-200 pb-3.5">
                             <span className="text-xs font-extrabold uppercase tracking-wider text-gray-900">
                                 BOOK THIS WORKER
@@ -970,7 +990,7 @@ export function WorkerProfileModal({
                                 <span className="text-xl font-black text-gray-900">
                                     ${allInclusiveRate.toFixed(2)}
                                 </span>
-                                <span className="text-xs font-normal text-gray-500 ml-1">/ hr (All-Inclusive)</span>
+                                <span className="text-xs font-normal text-gray-500 ml-1">/ hr</span>
                             </div>
                         </div>
                     )}
