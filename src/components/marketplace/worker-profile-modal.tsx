@@ -230,6 +230,63 @@ export function WorkerProfileModal({
 
     const isShortNoticeApplied = isShortNotice && worker.same_day_opt_in;
 
+    // Proposed shift calculations (Start Time, End Time, Paid & Unpaid Break Time)
+    const { paidBreakMinutes, unpaidBreakMinutes, formattedEndTime } = (() => {
+        let paidBreak = 0;
+        if (worker.lender_break_policy !== 'None') {
+            const breakReqHours = worker.lender_break_required_after_hours ?? 4;
+            if (shiftLengthHours >= breakReqHours) {
+                if (worker.lender_break_duration_minutes != null) {
+                    paidBreak = worker.lender_break_duration_minutes;
+                } else if (shiftLengthHours >= 8) {
+                    paidBreak = 30; // 2 x 15-min rest breaks
+                } else {
+                    paidBreak = 15; // 1 x 15-min rest break
+                }
+            }
+        }
+
+        let unpaidBreak = 0;
+        if (worker.lender_lunch_policy !== 'None') {
+            const lunchReqHours = worker.lender_lunch_required_after_hours ?? 5;
+            if (shiftLengthHours >= lunchReqHours) {
+                if (worker.lender_lunch_duration_minutes != null) {
+                    unpaidBreak = worker.lender_lunch_duration_minutes;
+                } else if (worker.lender_lunch_policy === '60_Minutes' || worker.lender_lunch_policy === '1_Hour') {
+                    unpaidBreak = 60;
+                } else {
+                    unpaidBreak = 30; // standard 30-min unpaid meal break
+                }
+            }
+        }
+
+        const match = startTime.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+        let start24H = 7;
+        let start24M = 0;
+        if (match) {
+            let hours = parseInt(match[1], 10);
+            const minutes = parseInt(match[2], 10);
+            const ampm = match[3].toUpperCase();
+            if (ampm === "PM" && hours < 12) hours += 12;
+            if (ampm === "AM" && hours === 12) hours = 0;
+            start24H = hours;
+            start24M = minutes;
+        }
+
+        const totalElapsedMin = start24H * 60 + start24M + shiftLengthHours * 60 + unpaidBreak;
+        const endH = Math.floor(totalElapsedMin / 60) % 24;
+        const endM = totalElapsedMin % 60;
+        const endAmpm = endH >= 12 ? "PM" : "AM";
+        const end12H = endH % 12 === 0 ? 12 : endH % 12;
+        const formattedEnd = `${String(end12H).padStart(2, "0")}:${String(endM).padStart(2, "0")} ${endAmpm}`;
+
+        return {
+            paidBreakMinutes: paidBreak,
+            unpaidBreakMinutes: unpaidBreak,
+            formattedEndTime: formattedEnd,
+        };
+    })();
+
     // Financial Calculation for Fixed Dates vs Ongoing
     const dayCount = selectedDates.length;
     const totalHoursFixed = dayCount * shiftLengthHours;
@@ -293,7 +350,7 @@ export function WorkerProfileModal({
             }
 
             const [sh, sm] = start24.split(":").map(Number);
-            const totalMin = sh * 60 + sm + shiftLengthHours * 60;
+            const totalMin = sh * 60 + sm + shiftLengthHours * 60 + unpaidBreakMinutes;
             const endH = Math.floor(totalMin / 60) % 24;
             const endM = totalMin % 60;
             const end24 = `${String(endH).padStart(2, "0")}:${String(endM).padStart(2, "0")}`;
@@ -316,9 +373,16 @@ export function WorkerProfileModal({
                     start_time: startTime,
                     shift_start_time: start24,
                     shift_end_time: end24,
+                    paid_break_minutes: paidBreakMinutes,
+                    unpaid_break_minutes: unpaidBreakMinutes,
                     booking_type: bookingStructure === "ongoing" ? "long" : "short",
                     role_id: activeRole?.role_id,
                     trade_id: activeRole?.trade_id,
+                    role_title: activeRole?.role_name || worker.primary_role?.role_name || worker.trade || "Tradesperson",
+                    specialty: selectedSpecialty !== "all" ? (activeRole?.specialties?.find(s => s.id === selectedSpecialty || s.name === selectedSpecialty)?.name || selectedSpecialty) : (activeRole?.specialties?.[0]?.name || "General"),
+                    sector: selectedSector !== "all" ? selectedSector : (activeRole?.sectors?.[0] || "Commercial"),
+                    project_type: selectedProjectType !== "all" ? selectedProjectType : (activeRole?.project_types?.[0] || "New Construction"),
+                    selected_dates: sortedDates,
                 }),
             });
 
@@ -857,24 +921,6 @@ export function WorkerProfileModal({
 
         // Format start and end times for summary display
         const getFormattedShiftTimes = () => {
-            const match = startTime.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
-            let start24H = 7;
-            let start24M = 0;
-            if (match) {
-                let hours = parseInt(match[1], 10);
-                const minutes = parseInt(match[2], 10);
-                const ampm = match[3].toUpperCase();
-                if (ampm === "PM" && hours < 12) hours += 12;
-                if (ampm === "AM" && hours === 12) hours = 0;
-                start24H = hours;
-                start24M = minutes;
-            }
-            const totalMin = start24H * 60 + start24M + shiftLengthHours * 60;
-            const endH = Math.floor(totalMin / 60) % 24;
-            const endM = totalMin % 60;
-            const endAmpm = endH >= 12 ? "PM" : "AM";
-            const end12H = endH % 12 === 0 ? 12 : endH % 12;
-            const formattedEndTime = `${String(end12H).padStart(2, "0")}:${String(endM).padStart(2, "0")} ${endAmpm}`;
             return `${startTime} – ${formattedEndTime}`;
         };
 
@@ -1116,6 +1162,36 @@ export function WorkerProfileModal({
                                             ))}
                                         </SelectContent>
                                     </Select>
+                                </div>
+                            </div>
+
+                            {/* Proposed Shift Details (Non-editable text) */}
+                            <div className="mt-2.5 p-3 bg-white border border-gray-200 rounded-xl shadow-xs space-y-2">
+                                <div className="flex items-center justify-between border-b border-gray-100 pb-1.5">
+                                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-gray-500">
+                                        Proposed Shift Details
+                                    </span>
+                                    <span className="text-[10px] font-semibold text-gray-400">
+                                        Company Policy
+                                    </span>
+                                </div>
+                                <div className="grid grid-cols-2 gap-2 text-xs">
+                                    <div className="bg-gray-50/80 p-2 rounded-lg border border-gray-100">
+                                        <span className="text-[10px] text-gray-500 font-medium block">Start Time</span>
+                                        <span className="font-bold text-gray-900">{startTime}</span>
+                                    </div>
+                                    <div className="bg-gray-50/80 p-2 rounded-lg border border-gray-100">
+                                        <span className="text-[10px] text-gray-500 font-medium block">End Time</span>
+                                        <span className="font-bold text-gray-900">{formattedEndTime}</span>
+                                    </div>
+                                    <div className="bg-gray-50/80 p-2 rounded-lg border border-gray-100">
+                                        <span className="text-[10px] text-gray-500 font-medium block">Paid Break Time</span>
+                                        <span className="font-bold text-emerald-700">{paidBreakMinutes} Minutes</span>
+                                    </div>
+                                    <div className="bg-gray-50/80 p-2 rounded-lg border border-gray-100">
+                                        <span className="text-[10px] text-gray-500 font-medium block">Unpaid Break Time</span>
+                                        <span className="font-bold text-gray-800">{unpaidBreakMinutes} Minutes</span>
+                                    </div>
                                 </div>
                             </div>
                         </div>
