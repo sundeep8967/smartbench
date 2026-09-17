@@ -86,7 +86,7 @@ describe('WorkerProfileModal Component', () => {
         expect(screen.getAllByText('/ hr').length).toBeGreaterThan(0);
 
         // Booking Controls (Step 1 & Step 2 initially visible in State 1)
-        expect(screen.getAllByText('1. Select Booking Scope').length).toBeGreaterThan(0);
+        expect(screen.getAllByText('1. Select Scope of Work').length).toBeGreaterThan(0);
         expect(screen.getAllByText('2. Select Booking Structure').length).toBeGreaterThan(0);
         expect(screen.getAllByText('Fixed Dates').length).toBeGreaterThan(0);
         expect(screen.getAllByText('Ongoing').length).toBeGreaterThan(0);
