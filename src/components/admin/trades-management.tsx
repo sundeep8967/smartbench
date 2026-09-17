@@ -11,7 +11,9 @@ import { useToast } from "@/components/ui/use-toast";
 import {
     Plus, Trash2, Loader2, ChevronRight, Award, Briefcase, Tag, ShieldCheck,
     UploadCloud, Star, GripVertical, Search, Pencil, Check, X, Settings2,
-    Download, ArrowLeft, ArrowRight, Layers, Eye, FileSpreadsheet
+    Download, ArrowLeft, ArrowRight, Layers, Eye, FileSpreadsheet,
+    AlertTriangle, CheckCircle2, Sparkles, CheckCheck, Maximize2, Minimize2,
+    ChevronDown, ChevronUp, Lock, SlidersHorizontal
 } from "lucide-react";
 import Papa from "papaparse";
 import * as XLSX from "xlsx";
@@ -80,7 +82,26 @@ export function TradesManagement() {
         license: "", trade_cert: "", training_cert: "", equipment: "", designation: "",
     });
     const [importCredTierMap, setImportCredTierMap] = useState<Record<string, string>>({});
+    const [tierValidation, setTierValidation] = useState<{
+        hasTierColumn: boolean;
+        requiredCount: number;
+        optionalCount: number;
+        missingCount: number;
+    } | null>(null);
+    const [detectedSheets, setDetectedSheets] = useState<{
+        fileName: string;
+        tradesCount: number;
+        rolesCount: number;
+        specsCount: number;
+        credsCount: number;
+        equipCount: number;
+    } | null>(null);
+    const [importSummaryData, setImportSummaryData] = useState<any>(null);
+    const [showImportSuccessModal, setShowImportSuccessModal] = useState(false);
     const [importing, setImporting] = useState(false);
+    const [isImportFullScreen, setIsImportFullScreen] = useState(true);
+    const [overrideTierWarning, setOverrideTierWarning] = useState(false);
+    const [showMappingConfig, setShowMappingConfig] = useState(false);
 
     const trades = useMemo(() => data?.trades?.filter((t: any) => t.is_active !== false) || [], [data]);
     const roles = useMemo(() => data?.roles?.filter((r: any) => r.is_active !== false) || [], [data]);
@@ -412,11 +433,13 @@ export function TradesManagement() {
 
                 if (hasMultiTabs) {
                     // Normalized multi-tab merge: assemble unified rows from separate sheets
+                    const tradesSheetName = sheetNames.find(s => s.toLowerCase().includes("trade"));
                     const rolesSheetName = sheetNames.find(s => s.toLowerCase().includes("role")) || sheetNames[0];
                     const specsSheetName = sheetNames.find(s => s.toLowerCase().includes("specialt"));
                     const credsSheetName = sheetNames.find(s => s.toLowerCase().includes("cred") || s.toLowerCase().includes("cert"));
                     const equipSheetName = sheetNames.find(s => s.toLowerCase().includes("equip"));
 
+                    const rawTrades: any[] = tradesSheetName ? XLSX.utils.sheet_to_json(wb.Sheets[tradesSheetName]) : [];
                     const rawRoles: any[] = XLSX.utils.sheet_to_json(wb.Sheets[rolesSheetName]);
                     const rawSpecs: any[] = specsSheetName ? XLSX.utils.sheet_to_json(wb.Sheets[specsSheetName]) : [];
                     const rawCreds: any[] = credsSheetName ? XLSX.utils.sheet_to_json(wb.Sheets[credsSheetName]) : [];
@@ -559,6 +582,45 @@ export function TradesManagement() {
                         });
                     }
 
+                    // Check whether Tier column was provided in the Excel sheet
+                    const hasCredTierCol = rawCreds.some((r: any) => r["Tier"] !== undefined || r.tier !== undefined);
+                    const hasEquipTierCol = rawEquip.some((r: any) => r["Tier"] !== undefined || r.tier !== undefined);
+                    const hasTierColumn = hasCredTierCol || hasEquipTierCol;
+
+                    let fileReqCount = 0;
+                    let fileOptCount = 0;
+                    let fileMissingCount = 0;
+
+                    rawCreds.forEach((r: any) => {
+                        const raw = (r["Tier"] || r.tier || "").toString().trim().toLowerCase();
+                        if (!raw) fileMissingCount++;
+                        else if (raw.includes("req") || raw.includes("mandat")) fileReqCount++;
+                        else fileOptCount++;
+                    });
+
+                    rawEquip.forEach((r: any) => {
+                        const raw = (r["Tier"] || r.tier || "").toString().trim().toLowerCase();
+                        if (!raw) fileMissingCount++;
+                        else if (raw.includes("req") || raw.includes("mandat")) fileReqCount++;
+                        else fileOptCount++;
+                    });
+
+                    setTierValidation({
+                        hasTierColumn,
+                        requiredCount: fileReqCount,
+                        optionalCount: fileOptCount,
+                        missingCount: fileMissingCount,
+                    });
+
+                    setDetectedSheets({
+                        fileName: file.name,
+                        tradesCount: rawTrades.length,
+                        rolesCount: rawRoles.length,
+                        specsCount: rawSpecs.length,
+                        credsCount: rawCreds.length,
+                        equipCount: rawEquip.length,
+                    });
+
                     // Convert credTierMap to a plain object for JSON serialization
                     const credTierObj: Record<string, string> = {};
                     credTierMap.forEach((tier, name) => { credTierObj[name] = tier; });
@@ -590,22 +652,66 @@ export function TradesManagement() {
                 const jsonData: any[] = XLSX.utils.sheet_to_json(firstSheet, { defval: "" });
                 if (jsonData.length > 0) {
                     const headers = Object.keys(jsonData[0]);
-                    handleParseResult({ meta: { fields: headers }, data: jsonData });
+                    handleParseResult({ meta: { fields: headers }, data: jsonData }, file.name);
                 }
             } catch (err: any) {
                 toast({ title: "Excel Parse Error", description: err.message || "Failed to parse Excel file", variant: "destructive" });
             }
         } else {
             // CSV Fallback
-            Papa.parse(file, { header: true, skipEmptyLines: true, complete: handleParseResult });
+            Papa.parse(file, { header: true, skipEmptyLines: true, complete: (res) => handleParseResult(res, file.name) });
         }
     };
 
-    const handleParseResult = (results: any) => {
+    const handleParseResult = (results: any, fileName?: string) => {
         const headers = results.meta.fields || [];
         if (headers.length === 0) { toast({ title: "Invalid Data", description: "Could not parse headers.", variant: "destructive" }); return; }
         setCsvHeaders(headers);
         setCsvData(results.data);
+
+        // Check for Tier column in flat/single-sheet data
+        const hasTierCol = headers.some((h: string) => h.toLowerCase().trim() === 'tier');
+        if (hasTierCol) {
+            let fileReqCount = 0;
+            let fileOptCount = 0;
+            let fileMissingCount = 0;
+            const credTierObj: Record<string, string> = {};
+            results.data.forEach((r: any) => {
+                const tier = (r.Tier || r.tier || "").toString().trim().toLowerCase();
+                if (!tier) fileMissingCount++;
+                else if (tier.includes("req") || tier.includes("mandat")) fileReqCount++;
+                else fileOptCount++;
+
+                const cName = (r.Certification || r.credential || r.Name || r.name || "").trim();
+                if (cName) {
+                    credTierObj[cName.toLowerCase()] = (tier.includes("req") || tier.includes("mandat")) ? "required" : "optional";
+                }
+            });
+            setTierValidation({
+                hasTierColumn: true,
+                requiredCount: fileReqCount,
+                optionalCount: fileOptCount,
+                missingCount: fileMissingCount,
+            });
+            setImportCredTierMap(credTierObj);
+        } else {
+            setTierValidation({
+                hasTierColumn: false,
+                requiredCount: 0,
+                optionalCount: results.data.length,
+                missingCount: results.data.length,
+            });
+        }
+
+        setDetectedSheets({
+            fileName: fileName || "Catalog Spreadsheet",
+            tradesCount: 0,
+            rolesCount: results.data.length,
+            specsCount: 0,
+            credsCount: 0,
+            equipCount: 0,
+        });
+
         const newMapping = { trade: "", role: "", specialty: "", license: "", trade_cert: "", training_cert: "", equipment: "", designation: "" };
         headers.forEach((h: string) => {
             const lower = h.toLowerCase().replace(/\s/g, '_');
@@ -628,6 +734,14 @@ export function TradesManagement() {
             toast({ title: "Mapping Required", description: "Please map at least one column.", variant: "destructive" });
             return;
         }
+        if (tierValidation && !tierValidation.hasTierColumn && !overrideTierWarning) {
+            toast({
+                title: "Import Blocked",
+                description: "Please acknowledge the missing Tier column or re-upload a spreadsheet with tiers defined.",
+                variant: "destructive",
+            });
+            return;
+        }
         setImporting(true);
         try {
             const res = await fetch("/api/admin/import-catalog", {
@@ -638,13 +752,110 @@ export function TradesManagement() {
             const result = await res.json();
             if (!res.ok) throw new Error(result.error || "Failed to import");
             await mutate();
-            toast({ title: "Import Successful", description: `Imported ${result.insertedTrades || 0} trades, ${result.insertedRoles || 0} roles, ${result.insertedSpecialties || 0} specialties, and ${result.insertedCerts || 0} certifications.`, variant: "success" as any });
-            setImportFile(null); setCsvHeaders([]); setCsvData([]); setImportCredTierMap({}); setShowImportModal(false);
+            
+            // Trigger visual, colorful graphical summary modal
+            setImportSummaryData({
+                ...result,
+                totalRecords: csvData.length,
+                tierColumnFound: result.tierColumnFound !== false && (tierValidation?.hasTierColumn ?? false),
+                requiredCount: result.requiredCount || tierValidation?.requiredCount || 0,
+                optionalCount: result.optionalCount || tierValidation?.optionalCount || 0,
+            });
+            setShowImportModal(false);
+            setShowImportSuccessModal(true);
+            setImportFile(null);
+            setCsvHeaders([]);
+            setCsvData([]);
+            setImportCredTierMap({});
+            setTierValidation(null);
+            setDetectedSheets(null);
+            setOverrideTierWarning(false);
+            setShowMappingConfig(false);
         } catch (e: any) {
             toast({ title: "Import Failed", description: e.message, variant: "destructive" });
         } finally {
             setImporting(false);
         }
+    };
+
+    const handleResetFile = () => {
+        setCsvHeaders([]);
+        setCsvData([]);
+        setImportFile(null);
+        setTierValidation(null);
+        setDetectedSheets(null);
+        setImportCredTierMap({});
+        setOverrideTierWarning(false);
+        setShowMappingConfig(false);
+    };
+
+    const renderPreviewSpecialties = (specsStr: string) => {
+        if (!specsStr) return <span className="text-gray-400 italic text-[11px]">—</span>;
+        const items = specsStr.split(",").map(s => s.trim()).filter(Boolean);
+        if (!items.length) return <span className="text-gray-400 italic text-[11px]">—</span>;
+        return (
+            <div className="flex flex-wrap gap-1.5 py-0.5">
+                {items.map((item, idx) => (
+                    <span
+                        key={idx}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/80 shadow-2xs shrink-0"
+                    >
+                        <span>🌿</span>
+                        <span>{item}</span>
+                    </span>
+                ))}
+            </div>
+        );
+    };
+
+    const renderPreviewCreds = (row: any, tradeName: string, roleName: string) => {
+        const catDefs = [
+            { field: mapping.license, icon: "🏛️", label: "License", bg: "bg-blue-50 text-blue-900 border-blue-200/90" },
+            { field: mapping.trade_cert, icon: "📜", label: "Trade Cert", bg: "bg-purple-50 text-purple-900 border-purple-200/90" },
+            { field: mapping.training_cert, icon: "🎓", label: "Safety Cert", bg: "bg-amber-50 text-amber-950 border-amber-200/90" },
+            { field: mapping.equipment, icon: "🚜", label: "Equipment", bg: "bg-orange-50 text-orange-950 border-orange-200/90" },
+            { field: mapping.designation, icon: "🛡️", label: "Designation", bg: "bg-rose-50 text-rose-900 border-rose-200/90" },
+        ];
+
+        const pills: { name: string; icon: string; label: string; bg: string; tier: string }[] = [];
+
+        catDefs.forEach(cat => {
+            if (cat.field && row[cat.field]) {
+                const raw = String(row[cat.field]);
+                const items = raw.split(",").map(s => s.trim()).filter(Boolean);
+                items.forEach(name => {
+                    const cKey = `${(tradeName || "").toLowerCase()}::${(roleName || "").toLowerCase()}::${name.toLowerCase()}`;
+                    const tier = importCredTierMap[cKey] || importCredTierMap[name.toLowerCase()] || "optional";
+                    pills.push({ name, icon: cat.icon, label: cat.label, bg: cat.bg, tier });
+                });
+            }
+        });
+
+        if (!pills.length) return <span className="text-gray-400 italic text-[11px]">—</span>;
+
+        return (
+            <div className="flex flex-wrap gap-1.5 py-0.5">
+                {pills.map((pill, idx) => (
+                    <span
+                        key={idx}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] border shadow-2xs shrink-0 ${pill.bg}`}
+                        title={`${pill.label}: ${pill.name} (${pill.tier === 'required' ? 'Required / Mandatory' : 'Optional / Recommended'})`}
+                    >
+                        <span>{pill.icon}</span>
+                        <span className="font-semibold">{pill.name}</span>
+                        {pill.tier === "required" ? (
+                            <span className="ml-1 px-1.5 py-0.2 text-[8px] font-black rounded bg-red-600 text-white tracking-wider">
+                                REQ
+                            </span>
+                        ) : (
+                            <span className="ml-1 px-1.5 py-0.2 text-[8px] font-bold rounded bg-gray-200 text-gray-700 tracking-wider">
+                                OPT
+                            </span>
+                        )}
+                    </span>
+                ))}
+            </div>
+        );
     };
 
     if (isLoading) {
@@ -1295,122 +1506,637 @@ export function TradesManagement() {
                 </DialogContent>
             </Dialog>
 
-            {/* ── EXCEL IMPORT MODAL WITH PREVIEW ── */}
+            {/* ── EXCEL IMPORT MODAL WITH PREVIEW (VERY BIG & INTUITIVE) ── */}
             <Dialog open={showImportModal} onOpenChange={setShowImportModal}>
-                <DialogContent className="max-w-3xl bg-white max-h-[90vh] flex flex-col">
-                    <DialogHeader>
-                        <DialogTitle className="flex items-center gap-2 text-base font-bold text-gray-900">
-                            <UploadCloud size={16} className="text-primary" />
-                            Import Catalog (Excel)
-                        </DialogTitle>
-                        <DialogDescription className="text-xs text-text-secondary">
-                            Upload a Multi-Tab Excel Workbook (<strong>.xlsx</strong>) with individual rows per item across tabs.
-                        </DialogDescription>
+                <DialogContent className={`bg-white flex flex-col p-4 sm:p-6 shadow-2xl border-gray-200/80 transition-all duration-200 overflow-hidden ${
+                    isImportFullScreen
+                        ? "w-[99vw] max-w-[99vw] h-[98vh] max-h-[98vh] rounded-2xl"
+                        : "max-w-6xl w-[95vw] max-h-[92vh] rounded-2xl"
+                }`}>
+                    <DialogHeader className="pb-2.5 border-b border-gray-100 shrink-0">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div>
+                                <DialogTitle className="flex items-center gap-2.5 text-xl font-black text-gray-900 tracking-tight">
+                                    <div className="h-9 w-9 rounded-xl bg-primary/10 flex items-center justify-center text-primary">
+                                        <UploadCloud size={20} />
+                                    </div>
+                                    Import Catalog Workbook
+                                </DialogTitle>
+                                <DialogDescription className="text-sm text-text-secondary mt-0.5">
+                                    Review data mapping and tier validations before importing your multi-tab Excel spreadsheet.
+                                </DialogDescription>
+                            </div>
+                            <div className="flex items-center gap-2 self-start sm:self-auto">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => setIsImportFullScreen(!isImportFullScreen)}
+                                    className="h-8 px-2.5 text-xs text-gray-700 hover:text-gray-900 bg-white border-gray-200 hover:bg-gray-50 rounded-xl flex items-center gap-1.5 shadow-2xs font-semibold"
+                                    title={isImportFullScreen ? "Restore Normal Size" : "Expand Fullscreen"}
+                                >
+                                    {isImportFullScreen ? (
+                                        <>
+                                            <Minimize2 size={14} className="text-gray-600" />
+                                            <span className="hidden sm:inline">Normal Size</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Maximize2 size={14} className="text-gray-600" />
+                                            <span className="hidden sm:inline">Full Screen</span>
+                                        </>
+                                    )}
+                                </Button>
+                                {csvData.length > 0 && (
+                                    <Badge variant="outline" className="text-xs py-1 px-3 bg-blue-50/80 text-blue-800 border-blue-200 font-bold flex items-center gap-1.5 shadow-2xs">
+                                        <Eye size={13} className="text-blue-600" />
+                                        {csvData.length} Roles Ready to Import
+                                    </Badge>
+                                )}
+                            </div>
+                        </div>
                     </DialogHeader>
 
                     {!csvHeaders.length ? (
-                        <div className="space-y-4 pt-2">
-                            <div className="border-2 border-dashed border-gray-200 rounded-xl p-8 text-center hover:border-primary/50 transition-colors bg-gray-50/50">
-                                <FileSpreadsheet className="mx-auto h-10 w-10 text-primary/70 mb-2" />
-                                <label className="block text-sm font-semibold text-gray-800 mb-1 cursor-pointer">
-                                    Choose Excel (.xlsx) file
+                        <div className="py-8 space-y-6">
+                            {/* Modern Dropzone Card */}
+                            <div className="relative border-2 border-dashed border-blue-200 hover:border-primary rounded-3xl p-10 text-center transition-all bg-gradient-to-b from-blue-50/40 via-white to-indigo-50/20 hover:from-blue-50/70 hover:to-indigo-50/40 cursor-pointer group shadow-sm hover:shadow-md">
+                                <label className="cursor-pointer block">
                                     <input
                                         type="file"
                                         accept=".xlsx,.xls,.csv"
                                         onChange={handleFileUpload}
                                         className="hidden"
                                     />
+                                    <div className="h-20 w-20 mx-auto mb-4 rounded-3xl bg-gradient-to-br from-primary/10 via-blue-500/10 to-indigo-500/10 border border-primary/20 flex items-center justify-center text-primary group-hover:scale-110 group-hover:border-primary/40 transition-all duration-300 shadow-sm">
+                                        <FileSpreadsheet size={38} className="text-primary" />
+                                    </div>
+                                    <h3 className="text-lg font-black text-gray-900 mb-1 tracking-tight group-hover:text-primary transition-colors">
+                                        Upload Catalog Spreadsheet
+                                    </h3>
+                                    <p className="text-xs text-gray-500 max-w-md mx-auto mb-4 leading-relaxed">
+                                        Drag &amp; drop your Multi-Tab Excel workbook here, or click to browse files on your computer.
+                                    </p>
+                                    <div className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-white font-bold text-xs shadow-md group-hover:shadow-lg group-hover:bg-primary/95 transition-all">
+                                        <UploadCloud size={16} />
+                                        Choose File (.xlsx, .xls, .csv)
+                                    </div>
                                 </label>
-                                <p className="text-xs text-gray-400">Click to browse your computer</p>
+                            </div>
+
+                            {/* Informational feature cards strip */}
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                                <div className="p-3.5 rounded-2xl bg-slate-50/80 border border-gray-200/80 flex items-start gap-3">
+                                    <div className="h-8 w-8 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center shrink-0 mt-0.5">
+                                        <Layers size={16} />
+                                    </div>
+                                    <div>
+                                        <h4 className="text-xs font-bold text-gray-900">5-Tab Multi-Sheet Support</h4>
+                                        <p className="text-[11px] text-gray-500 mt-0.5 leading-relaxed">
+                                            Auto-detects <strong>Trades</strong>, <strong>Roles</strong>, <strong>Specialties</strong>, <strong>Credentials</strong>, and <strong>Equipment</strong> sheets.
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div className="p-3.5 rounded-2xl bg-slate-50/80 border border-gray-200/80 flex items-start gap-3">
+                                    <div className="h-8 w-8 rounded-xl bg-red-100 text-red-700 flex items-center justify-center shrink-0 mt-0.5">
+                                        <Award size={16} />
+                                    </div>
+                                    <div>
+                                        <h4 className="text-xs font-bold text-gray-900">2-Tier Credential Validation</h4>
+                                        <p className="text-[11px] text-gray-500 mt-0.5 leading-relaxed">
+                                            Detects 🔴 <strong>Required</strong> (Mandatory) and ⚪ <strong>Optional</strong> tiers automatically.
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div className="p-3.5 rounded-2xl bg-slate-50/80 border border-gray-200/80 flex items-start gap-3">
+                                    <div className="h-8 w-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5">
+                                        <ShieldCheck size={16} />
+                                    </div>
+                                    <div>
+                                        <h4 className="text-xs font-bold text-gray-900">Safe &amp; Non-Destructive</h4>
+                                        <p className="text-[11px] text-gray-500 mt-0.5 leading-relaxed">
+                                            Idempotent Postgres upsert safely updates existing tiers without erasing catalog records.
+                                        </p>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     ) : (
-                        <div className="space-y-3 pt-1 flex-1 overflow-y-auto pr-1">
-                            <div className="flex items-center justify-between bg-blue-50/70 border border-blue-100 px-3 py-2 rounded-lg">
-                                <span className="text-xs font-semibold text-blue-900 flex items-center gap-1.5">
-                                    <Eye size={13} className="text-blue-600" />
-                                    {csvData.length} records ready to import
-                                </span>
-                                <span className="text-[11px] text-blue-700">Confirm column mapping below</span>
-                            </div>
+                        <div className="space-y-3 pt-2 flex-1 flex flex-col min-h-0 overflow-y-auto pr-1">
 
-                            {/* Column Mapping Selectors */}
-                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-gray-50/80 p-3 rounded-lg border border-gray-100">
-                                {([
-                                    { field: 'trade',         label: 'Trade' },
-                                    { field: 'role',          label: 'Role' },
-                                    { field: 'specialty',     label: 'Specialties' },
-                                    { field: 'license',       label: '🏛️ Licenses' },
-                                    { field: 'trade_cert',    label: '📜 Trade Certs' },
-                                    { field: 'training_cert', label: '🎓 Training Certs' },
-                                    { field: 'equipment',     label: '🚜 Equipment' },
-                                    { field: 'designation',   label: '🛡️ Designations' },
-                                ] as const).map(({ field, label }) => (
-                                    <div key={field}>
-                                        <label className="block text-[10px] font-bold text-gray-600 uppercase tracking-wide mb-1">{label}</label>
-                                        <Select
-                                            value={(mapping as any)[field] || "__skip__"}
-                                            onValueChange={v => setMapping((m: any) => ({ ...m, [field]: v === "__skip__" ? "" : v }))}
-                                        >
-                                            <SelectTrigger className="h-7 text-xs bg-white"><SelectValue placeholder="— skip —" /></SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value="__skip__">— skip —</SelectItem>
-                                                {csvHeaders.map(h => <SelectItem key={h} value={h}>{h}</SelectItem>)}
-                                            </SelectContent>
-                                        </Select>
+                            {/* ── DETECTED SHEETS SUMMARY STRIP ── */}
+                            {detectedSheets && (
+                                <div className="flex flex-wrap items-center gap-2 p-2.5 bg-gradient-to-r from-blue-50/60 via-indigo-50/40 to-slate-50 rounded-2xl border border-blue-100 text-xs shadow-2xs">
+                                    <span className="text-[11px] font-bold text-gray-700 flex items-center gap-1.5 mr-1">
+                                        <FileSpreadsheet size={15} className="text-emerald-600" />
+                                        <span className="truncate max-w-[200px] text-gray-900 font-bold">{detectedSheets.fileName}</span>
+                                        <span className="text-gray-400 font-normal">| Tabs Detected:</span>
+                                    </span>
+                                    <Badge variant="outline" className="bg-white border-blue-200 text-blue-900 text-[11px] font-semibold py-0.5 px-2 flex items-center gap-1 shadow-2xs">
+                                        🏢 Trades <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-blue-100 text-blue-900 text-[10px] font-bold">{detectedSheets.tradesCount}</span>
+                                    </Badge>
+                                    <Badge variant="outline" className="bg-white border-indigo-200 text-indigo-900 text-[11px] font-semibold py-0.5 px-2 flex items-center gap-1 shadow-2xs">
+                                        💼 Roles <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-indigo-100 text-indigo-900 text-[10px] font-bold">{detectedSheets.rolesCount}</span>
+                                    </Badge>
+                                    <Badge variant="outline" className="bg-white border-emerald-200 text-emerald-900 text-[11px] font-semibold py-0.5 px-2 flex items-center gap-1 shadow-2xs">
+                                        🌿 Specialties <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-emerald-100 text-emerald-900 text-[10px] font-bold">{detectedSheets.specsCount}</span>
+                                    </Badge>
+                                    <Badge variant="outline" className="bg-white border-amber-200 text-amber-950 text-[11px] font-semibold py-0.5 px-2 flex items-center gap-1 shadow-2xs">
+                                        📜 Credentials <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-950 text-[10px] font-bold">{detectedSheets.credsCount}</span>
+                                    </Badge>
+                                    <Badge variant="outline" className="bg-white border-orange-200 text-orange-950 text-[11px] font-semibold py-0.5 px-2 flex items-center gap-1 shadow-2xs">
+                                        🚜 Equipment <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-orange-100 text-orange-950 text-[10px] font-bold">{detectedSheets.equipCount}</span>
+                                    </Badge>
+                                </div>
+                            )}
+
+                            {/* ── TIER VALIDATION BANNER & STRICT GATE ── */}
+                            {tierValidation && (
+                                tierValidation.hasTierColumn ? (
+                                    <div className="rounded-2xl border-2 border-emerald-200 bg-gradient-to-r from-emerald-50/90 via-emerald-50/60 to-white p-3.5 text-emerald-950 shadow-2xs">
+                                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                                            <div className="flex items-center gap-3">
+                                                <div className="h-9 w-9 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-2xs">
+                                                    <CheckCircle2 size={20} />
+                                                </div>
+                                                <div>
+                                                    <div className="flex items-center gap-2">
+                                                        <h4 className="text-xs font-black text-emerald-950">
+                                                            Tier Column Detected &amp; Validated
+                                                        </h4>
+                                                        <Badge className="bg-emerald-600 text-white text-[10px] py-0 px-2 font-bold">Verified ✓</Badge>
+                                                    </div>
+                                                    <p className="text-[11px] text-emerald-800 mt-0.5">
+                                                        Spreadsheet defines required &amp; optional credentials per role:
+                                                    </p>
+                                                </div>
+                                            </div>
+
+                                            <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-red-100 text-red-900 border border-red-200 shadow-2xs">
+                                                    <span className="h-2 w-2 rounded-full bg-red-600 animate-pulse" />
+                                                    <span className="text-xs font-bold">{tierValidation.requiredCount} Required</span>
+                                                    <span className="text-[10px] text-red-700 font-medium">(Mandatory)</span>
+                                                </div>
+                                                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white text-gray-800 border border-gray-300 shadow-2xs">
+                                                    <span className="h-2 w-2 rounded-full bg-gray-400" />
+                                                    <span className="text-xs font-bold">{tierValidation.optionalCount} Optional</span>
+                                                    <span className="text-[10px] text-gray-500 font-medium">(Recommended)</span>
+                                                </div>
+                                                {tierValidation.missingCount > 0 && (
+                                                    <div className="flex items-center gap-1 px-2 py-0.5 rounded-xl bg-amber-50 text-amber-900 border border-amber-200 text-[11px]">
+                                                        ⚠️ {tierValidation.missingCount} blank &rarr; defaulted to Optional
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </div>
                                     </div>
-                                ))}
+                                ) : (
+                                    <div className="rounded-2xl border-2 border-amber-300 bg-gradient-to-r from-amber-50/95 via-amber-50/70 to-white p-4 text-amber-950 shadow-xs space-y-3">
+                                        <div className="flex items-start justify-between gap-3">
+                                            <div className="flex items-start gap-3">
+                                                <div className="h-10 w-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-2xs mt-0.5">
+                                                    <AlertTriangle size={22} />
+                                                </div>
+                                                <div>
+                                                    <div className="flex items-center gap-2">
+                                                        <h4 className="text-sm font-black text-amber-950">
+                                                            Warning: &quot;Tier&quot; Column Missing in Spreadsheet
+                                                        </h4>
+                                                        <Badge className="bg-amber-600 text-white text-[10px] py-0.5 px-2 font-bold flex items-center gap-1">
+                                                            <Lock size={10} /> Import Locked
+                                                        </Badge>
+                                                    </div>
+                                                    <p className="text-xs text-amber-900 mt-1 leading-relaxed">
+                                                        Your spreadsheet has no <strong>&quot;Tier&quot;</strong> column. Without tiers, all credentials will default to <strong className="bg-white px-1.5 py-0.5 rounded border border-amber-300 text-gray-900">Optional</strong> instead of Required.
+                                                    </p>
+                                                </div>
+                                            </div>
+
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={handleResetFile}
+                                                className="shrink-0 text-xs font-semibold h-8 px-3 rounded-xl border-amber-300 text-amber-900 hover:bg-amber-100/60 bg-white shadow-2xs"
+                                            >
+                                                Upload File with Tiers
+                                            </Button>
+                                        </div>
+
+                                        {/* Strict Gate Acknowledgment Checkbox */}
+                                        <label className={`flex items-start sm:items-center gap-3 p-3 rounded-xl border transition-all cursor-pointer ${
+                                            overrideTierWarning
+                                                ? "bg-emerald-50/80 border-emerald-300 text-emerald-950 shadow-2xs"
+                                                : "bg-white/90 border-amber-300 text-amber-950 hover:bg-white"
+                                        }`}>
+                                            <input
+                                                type="checkbox"
+                                                checked={overrideTierWarning}
+                                                onChange={(e) => setOverrideTierWarning(e.target.checked)}
+                                                className="h-4 w-4 mt-0.5 sm:mt-0 rounded border-gray-300 text-primary focus:ring-primary cursor-pointer shrink-0"
+                                            />
+                                            <div className="text-xs font-semibold">
+                                                <span>I understand the Tier column is missing. </span>
+                                                <span className="font-bold underline decoration-amber-400">
+                                                    Confirm defaulting all credentials to Optional for this import.
+                                                </span>
+                                            </div>
+                                        </label>
+                                    </div>
+                                )
+                            )}
+
+                            {/* ── SLEEK COLLAPSIBLE COLUMN MAPPING STRIP ── */}
+                            <div className="rounded-2xl border border-gray-200/90 bg-gradient-to-r from-gray-50/80 via-white to-gray-50/80 p-2.5 shadow-2xs">
+                                <div className="flex items-center justify-between">
+                                    <div className="flex items-center gap-2 text-xs">
+                                        <div className="h-5 w-5 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-[11px] font-black">
+                                            ✓
+                                        </div>
+                                        <span className="font-bold text-gray-900">
+                                            {Object.values(mapping).filter(Boolean).length} of 8 Columns Auto-Mapped
+                                        </span>
+                                        <span className="text-gray-400 text-[11px] hidden sm:inline">
+                                            (Trade, Role, Specialty, 5 Credential categories)
+                                        </span>
+                                    </div>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() => setShowMappingConfig(!showMappingConfig)}
+                                        className="h-7 text-xs font-bold text-primary hover:text-primary hover:bg-primary/10 flex items-center gap-1 px-2.5 rounded-xl transition-colors"
+                                    >
+                                        <SlidersHorizontal size={13} />
+                                        <span>{showMappingConfig ? "Hide Column Mapping" : "Customize Mapping"}</span>
+                                        {showMappingConfig ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                                    </Button>
+                                </div>
+
+                                {showMappingConfig && (
+                                    <div className="mt-3 pt-3 border-t border-gray-200 grid grid-cols-1 lg:grid-cols-12 gap-3 animate-in fade-in-50 duration-150">
+                                        {/* Group 1: Core Hierarchy (Trade, Role, Specialties) */}
+                                        <div className="lg:col-span-5 p-3 rounded-xl bg-blue-50/30 border border-blue-100 space-y-2">
+                                            <div className="flex items-center justify-between">
+                                                <h5 className="text-[11px] font-extrabold text-blue-950 uppercase tracking-wider flex items-center gap-1.5">
+                                                    <Briefcase size={13} className="text-blue-600" />
+                                                    Core Hierarchy
+                                                </h5>
+                                                <span className="text-[10px] font-bold text-blue-700 bg-blue-100/70 px-2 py-0.2 rounded-full">
+                                                    3 core fields
+                                                </span>
+                                            </div>
+                                            <div className="grid grid-cols-3 gap-2">
+                                                {([
+                                                    { field: 'trade',     label: 'Trade',       icon: '🏢' },
+                                                    { field: 'role',      label: 'Role',        icon: '💼' },
+                                                    { field: 'specialty', label: 'Specialties', icon: '🌿' },
+                                                ] as const).map(({ field, label, icon }) => {
+                                                    const isMapped = Boolean((mapping as any)[field]);
+                                                    return (
+                                                        <div key={field}>
+                                                            <div className="flex items-center justify-between mb-1">
+                                                                <label className="block text-[11px] font-bold text-gray-800 truncate">
+                                                                    {icon} {label}
+                                                                </label>
+                                                                {isMapped && (
+                                                                    <span className="text-[9px] font-black text-emerald-700 bg-emerald-100 px-1 py-0.2 rounded leading-none">
+                                                                        ✓
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                            <Select
+                                                                value={(mapping as any)[field] || "__skip__"}
+                                                                onValueChange={v => setMapping((m: any) => ({ ...m, [field]: v === "__skip__" ? "" : v }))}
+                                                            >
+                                                                <SelectTrigger className={`h-7 text-xs bg-white font-medium shadow-2xs transition-colors ${
+                                                                    isMapped ? "border-blue-300 text-blue-950 font-semibold" : "border-gray-200 text-gray-600"
+                                                                }`}>
+                                                                    <SelectValue placeholder="— skip —" />
+                                                                </SelectTrigger>
+                                                                <SelectContent>
+                                                                    <SelectItem value="__skip__">— skip —</SelectItem>
+                                                                    {csvHeaders.map(h => <SelectItem key={h} value={h}>{h}</SelectItem>)}
+                                                                </SelectContent>
+                                                            </Select>
+                                                        </div>
+                                                    );
+                                                })}
+                                            </div>
+                                        </div>
+
+                                        {/* Group 2: Credential Types (5 Subtypes) */}
+                                        <div className="lg:col-span-7 p-3 rounded-xl bg-purple-50/30 border border-purple-100 space-y-2">
+                                            <div className="flex items-center justify-between">
+                                                <h5 className="text-[11px] font-extrabold text-purple-950 uppercase tracking-wider flex items-center gap-1.5">
+                                                    <Award size={13} className="text-purple-600" />
+                                                    Credential Sub-Types
+                                                </h5>
+                                                <span className="text-[10px] font-bold text-purple-700 bg-purple-100/70 px-2 py-0.2 rounded-full">
+                                                    5 categories
+                                                </span>
+                                            </div>
+                                            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                                                {([
+                                                    { field: 'license',       label: 'Licenses',     icon: '🏛️' },
+                                                    { field: 'trade_cert',    label: 'Trade Certs',  icon: '📜' },
+                                                    { field: 'training_cert', label: 'Safety Certs', icon: '🎓' },
+                                                    { field: 'equipment',     label: 'Equipment',    icon: '🚜' },
+                                                    { field: 'designation',   label: 'Designations', icon: '🛡️' },
+                                                ] as const).map(({ field, label, icon }) => {
+                                                    const isMapped = Boolean((mapping as any)[field]);
+                                                    return (
+                                                        <div key={field}>
+                                                            <div className="flex items-center justify-between mb-1">
+                                                                <label className="block text-[11px] font-bold text-gray-800 truncate" title={label}>
+                                                                    {icon} {label}
+                                                                </label>
+                                                                {isMapped && (
+                                                                    <span className="text-[9px] font-black text-emerald-700 bg-emerald-100 px-1 py-0.2 rounded leading-none">
+                                                                        ✓
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                            <Select
+                                                                value={(mapping as any)[field] || "__skip__"}
+                                                                onValueChange={v => setMapping((m: any) => ({ ...m, [field]: v === "__skip__" ? "" : v }))}
+                                                            >
+                                                                <SelectTrigger className={`h-7 text-xs bg-white font-medium shadow-2xs transition-colors ${
+                                                                    isMapped ? "border-purple-300 text-purple-950 font-semibold" : "border-gray-200 text-gray-600"
+                                                                }`}>
+                                                                    <SelectValue placeholder="— skip —" />
+                                                                </SelectTrigger>
+                                                                <SelectContent>
+                                                                    <SelectItem value="__skip__">— skip —</SelectItem>
+                                                                    {csvHeaders.map(h => <SelectItem key={h} value={h}>{h}</SelectItem>)}
+                                                                </SelectContent>
+                                                            </Select>
+                                                        </div>
+                                                    );
+                                                })}
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
                             </div>
 
-                            {/* Live Import Data Preview Table */}
-                            <div className="space-y-1.5">
-                                <h5 className="text-xs font-bold text-gray-800 flex items-center justify-between">
-                                    <span>Data Preview (First 5 Rows)</span>
-                                    <span className="text-[10px] text-gray-400 font-normal">Total {csvData.length} rows</span>
-                                </h5>
-                                <div className="border border-gray-200 rounded-lg overflow-x-auto max-h-[220px]">
+                            {/* ── BIG SPACIOUS DATA PREVIEW TABLE ── */}
+                            <div className="space-y-1.5 flex-1 flex flex-col min-h-0 pt-0.5">
+                                <div className="flex items-center justify-between shrink-0">
+                                    <h5 className="text-xs font-bold text-gray-800 uppercase tracking-wider flex items-center gap-1.5">
+                                        <Eye size={14} className="text-primary" />
+                                        Data Preview (Showing First 8 Rows)
+                                    </h5>
+                                    <span className="text-xs font-semibold text-gray-500">
+                                        {csvData.length} total records ready to import
+                                    </span>
+                                </div>
+                                <div className="flex-1 min-h-[350px] border border-gray-200 rounded-2xl overflow-auto shadow-2xs bg-white">
                                     <table className="min-w-full divide-y divide-gray-200 text-xs text-left">
-                                        <thead className="bg-gray-50 text-gray-700 font-semibold sticky top-0">
+                                        <thead className="bg-gradient-to-r from-gray-50 via-slate-50 to-gray-50 text-gray-800 font-extrabold sticky top-0 z-10 border-b border-gray-200 shadow-2xs">
                                             <tr>
-                                                <th className="px-2.5 py-1.5">#</th>
-                                                <th className="px-2.5 py-1.5">Trade</th>
-                                                <th className="px-2.5 py-1.5">Role</th>
-                                                <th className="px-2.5 py-1.5">Specialties</th>
-                                                <th className="px-2.5 py-1.5">Credentials</th>
+                                                <th className="px-4 py-2.5 text-[11px] w-12 text-gray-500 font-bold">#</th>
+                                                <th className="px-4 py-2.5 text-[11px] w-48 text-gray-800 font-bold whitespace-nowrap">Trade</th>
+                                                <th className="px-4 py-2.5 text-[11px] w-52 text-gray-800 font-bold whitespace-nowrap">Role</th>
+                                                <th className="px-4 py-2.5 text-[11px] w-80 text-gray-800 font-bold">Specialties</th>
+                                                <th className="px-4 py-2.5 text-[11px] text-gray-800 font-bold">Credentials &amp; Equipment (Color-Coded with Tiers)</th>
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-gray-100 bg-white">
-                                            {csvData.slice(0, 5).map((row: any, i: number) => (
-                                                <tr key={i} className="hover:bg-gray-50/80">
-                                                    <td className="px-2.5 py-1 text-gray-400 font-mono text-[10px]">{i + 1}</td>
-                                                    <td className="px-2.5 py-1 font-medium text-gray-900">{mapping.trade ? row[mapping.trade] : "—"}</td>
-                                                    <td className="px-2.5 py-1 text-gray-800">{mapping.role ? row[mapping.role] : "—"}</td>
-                                                    <td className="px-2.5 py-1 text-gray-600 max-w-[200px] truncate" title={mapping.specialty ? row[mapping.specialty] : ""}>
-                                                        {mapping.specialty ? row[mapping.specialty] : "—"}
-                                                    </td>
-                                                    <td className="px-2.5 py-1 text-gray-600 max-w-[200px] truncate">
-                                                        {[
-                                                            mapping.license && row[mapping.license],
-                                                            mapping.trade_cert && row[mapping.trade_cert],
-                                                            mapping.training_cert && row[mapping.training_cert],
-                                                            mapping.equipment && row[mapping.equipment],
-                                                            mapping.designation && row[mapping.designation],
-                                                        ].filter(Boolean).join(", ") || "—"}
-                                                    </td>
-                                                </tr>
-                                            ))}
+                                            {csvData.slice(0, 8).map((row: any, i: number) => {
+                                                const tradeVal = mapping.trade ? row[mapping.trade] : "";
+                                                const roleVal = mapping.role ? row[mapping.role] : "";
+                                                const specVal = mapping.specialty ? row[mapping.specialty] : "";
+
+                                                return (
+                                                    <tr key={i} className="hover:bg-blue-50/40 transition-colors">
+                                                        <td className="px-4 py-3 text-gray-400 font-mono text-[11px] align-top">{i + 1}</td>
+                                                        <td className="px-4 py-3 align-top font-extrabold text-gray-900 whitespace-nowrap">
+                                                            {tradeVal || <span className="text-gray-400 italic font-normal">—</span>}
+                                                        </td>
+                                                        <td className="px-4 py-3 align-top font-bold text-gray-800 whitespace-nowrap">
+                                                            {roleVal || <span className="text-gray-400 italic font-normal">—</span>}
+                                                        </td>
+                                                        <td className="px-4 py-3 align-top">
+                                                            {renderPreviewSpecialties(specVal)}
+                                                        </td>
+                                                        <td className="px-4 py-3 align-top">
+                                                            {renderPreviewCreds(row, tradeVal, roleVal)}
+                                                        </td>
+                                                    </tr>
+                                                );
+                                            })}
                                         </tbody>
                                     </table>
                                 </div>
                             </div>
 
-                            <div className="flex justify-end gap-2 pt-3 border-t border-gray-100">
-                                <Button variant="outline" size="sm" onClick={() => { setCsvHeaders([]); setCsvData([]); setImportFile(null); }}>
-                                    Reset
-                                </Button>
-                                <Button size="sm" onClick={handleImport} disabled={importing} className="bg-primary hover:bg-primary/90 text-xs font-semibold">
-                                    {importing ? <Loader2 size={13} className="animate-spin mr-1.5" /> : <UploadCloud size={13} className="mr-1.5" />}
-                                    Import {csvData.length} Records
+                            {/* ── BIG ACTION BAR WITH STRICT GATE ── */}
+                            {(() => {
+                                const isImportBlocked = Boolean(tierValidation && !tierValidation.hasTierColumn && !overrideTierWarning);
+                                return (
+                                    <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-gray-100 shrink-0">
+                                        <div className="text-xs text-gray-500 flex items-center gap-2">
+                                            <FileSpreadsheet size={16} className="text-emerald-600" />
+                                            <span>
+                                                {isImportBlocked
+                                                    ? "Import locked: Check acknowledgment above to confirm Optional tier, or upload file with Tiers."
+                                                    : "Workbook parsed successfully. Safe & non-destructive import."}
+                                            </span>
+                                        </div>
+                                        <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end">
+                                            <Button
+                                                variant="outline"
+                                                size="default"
+                                                onClick={handleResetFile}
+                                                className="text-xs font-semibold h-10 px-4 rounded-xl border-gray-300 hover:bg-gray-50"
+                                            >
+                                                Reset File
+                                            </Button>
+                                            <Button
+                                                size="default"
+                                                onClick={handleImport}
+                                                disabled={importing || isImportBlocked}
+                                                className={`text-xs font-bold h-10 px-6 rounded-xl transition-all shadow-md ${
+                                                    isImportBlocked
+                                                        ? "bg-gray-200 hover:bg-gray-200 text-gray-400 cursor-not-allowed border border-gray-300 shadow-none"
+                                                        : "bg-primary hover:bg-primary/90 text-white hover:shadow-lg"
+                                                }`}
+                                            >
+                                                {importing ? (
+                                                    <>
+                                                        <Loader2 size={15} className="animate-spin mr-2" />
+                                                        Importing {csvData.length} Records...
+                                                    </>
+                                                ) : isImportBlocked ? (
+                                                    <>
+                                                        <Lock size={15} className="mr-2 text-amber-600" />
+                                                        Import Locked — Acknowledge Warning Above
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <UploadCloud size={15} className="mr-2" />
+                                                        Import {csvData.length} Records {tierValidation?.hasTierColumn ? "to Catalog" : "as Optional"}
+                                                    </>
+                                                )}
+                                            </Button>
+                                        </div>
+                                    </div>
+                                );
+                            })()}
+                        </div>
+                    )}
+                </DialogContent>
+            </Dialog>
+
+            {/* ── POST-IMPORT GRAPHICAL & VISUAL SUMMARY MODAL ── */}
+            <Dialog open={showImportSuccessModal} onOpenChange={setShowImportSuccessModal}>
+                <DialogContent className="max-w-xl bg-white p-6 rounded-2xl shadow-2xl">
+                    <DialogHeader className="text-center sm:text-left">
+                        <div className="flex items-center gap-3">
+                            <div className="h-10 w-10 rounded-full bg-emerald-100 flex items-center justify-center shrink-0">
+                                <CheckCheck className="h-5 w-5 text-emerald-600" />
+                            </div>
+                            <div>
+                                <DialogTitle className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                                    Catalog Import Complete!
+                                    <Badge className="bg-emerald-500 hover:bg-emerald-600 text-white text-[10px] py-0 px-2">Live</Badge>
+                                </DialogTitle>
+                                <DialogDescription className="text-xs text-text-secondary mt-0.5">
+                                    {importSummaryData?.totalRecords || 0} catalog records successfully processed.
+                                </DialogDescription>
+                            </div>
+                        </div>
+                    </DialogHeader>
+
+                    {importSummaryData && (
+                        <div className="space-y-4 pt-2">
+                            {/* Colorful Metric Grid */}
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                                <div className="p-3 rounded-xl bg-blue-50/70 border border-blue-100 text-center">
+                                    <span className="text-lg font-extrabold text-blue-900 block">
+                                        +{importSummaryData.insertedTrades || 0}
+                                    </span>
+                                    <span className="text-[11px] font-semibold text-blue-700 uppercase tracking-wide">Trades</span>
+                                </div>
+                                <div className="p-3 rounded-xl bg-indigo-50/70 border border-indigo-100 text-center">
+                                    <span className="text-lg font-extrabold text-indigo-900 block">
+                                        +{importSummaryData.insertedRoles || 0}
+                                    </span>
+                                    <span className="text-[11px] font-semibold text-indigo-700 uppercase tracking-wide">Roles</span>
+                                </div>
+                                <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-100 text-center">
+                                    <span className="text-lg font-extrabold text-emerald-900 block">
+                                        +{importSummaryData.insertedSpecialties || 0}
+                                    </span>
+                                    <span className="text-[11px] font-semibold text-emerald-700 uppercase tracking-wide">Specialties</span>
+                                </div>
+                                <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-100 text-center">
+                                    <span className="text-lg font-extrabold text-amber-900 block">
+                                        {importSummaryData.linkedRoleCerts || 0}
+                                    </span>
+                                    <span className="text-[11px] font-semibold text-amber-700 uppercase tracking-wide">Creds Linked</span>
+                                </div>
+                            </div>
+
+                            {/* Tier Distribution Card with Visual Ratio Bar */}
+                            {(() => {
+                                const totalCreds = (importSummaryData.requiredCount || 0) + (importSummaryData.optionalCount || 0);
+                                const reqPercent = totalCreds > 0 ? Math.round(((importSummaryData.requiredCount || 0) / totalCreds) * 100) : 0;
+                                const optPercent = totalCreds > 0 ? 100 - reqPercent : 0;
+
+                                return (
+                                    <div className="p-4 rounded-xl border border-gray-200/90 bg-gradient-to-b from-gray-50/80 to-white space-y-3 shadow-xs">
+                                        <div className="flex items-center justify-between">
+                                            <h6 className="text-xs font-bold text-gray-900 uppercase tracking-wider flex items-center gap-1.5">
+                                                <Sparkles size={13} className="text-primary" />
+                                                Credential Tier Breakdown
+                                            </h6>
+                                            <span className="text-[11px] font-medium text-gray-500">
+                                                {totalCreds} Total Linked
+                                            </span>
+                                        </div>
+
+                                        <div className="grid grid-cols-2 gap-3">
+                                            <div className="p-3 rounded-xl bg-red-50/70 border border-red-200/80 flex items-center justify-between hover:shadow-xs transition-shadow">
+                                                <div>
+                                                    <span className="text-[11px] font-bold text-red-900 block flex items-center gap-1">
+                                                        <span className="h-2 w-2 rounded-full bg-red-500 inline-block" /> Required
+                                                    </span>
+                                                    <span className="text-[10px] text-red-600 font-medium">Mandatory for roles</span>
+                                                </div>
+                                                <span className="text-base font-black text-red-700 bg-white px-2.5 py-0.5 rounded-lg border border-red-200 shadow-xs">
+                                                    {importSummaryData.requiredCount || 0}
+                                                </span>
+                                            </div>
+                                            <div className="p-3 rounded-xl bg-gray-100/70 border border-gray-300/80 flex items-center justify-between hover:shadow-xs transition-shadow">
+                                                <div>
+                                                    <span className="text-[11px] font-bold text-gray-900 block flex items-center gap-1">
+                                                        <span className="h-2 w-2 rounded-full bg-gray-400 inline-block" /> Optional
+                                                    </span>
+                                                    <span className="text-[10px] text-gray-600 font-medium">Recommended / Add-on</span>
+                                                </div>
+                                                <span className="text-base font-black text-gray-700 bg-white px-2.5 py-0.5 rounded-lg border border-gray-300 shadow-xs">
+                                                    {importSummaryData.optionalCount || 0}
+                                                </span>
+                                            </div>
+                                        </div>
+
+                                        {/* Segmented Dual-Color Ratio Progress Bar */}
+                                        {totalCreds > 0 && (
+                                            <div className="space-y-1.5 pt-1">
+                                                <div className="flex items-center justify-between text-[10px] font-bold">
+                                                    <span className="text-red-700">{reqPercent}% Required</span>
+                                                    <span className="text-gray-600">{optPercent}% Optional</span>
+                                                </div>
+                                                <div className="h-2.5 w-full bg-gray-200 rounded-full overflow-hidden flex shadow-inner">
+                                                    <div
+                                                        style={{ width: `${reqPercent}%` }}
+                                                        className="bg-gradient-to-r from-red-500 to-rose-600 transition-all duration-700"
+                                                    />
+                                                    <div
+                                                        style={{ width: `${optPercent}%` }}
+                                                        className="bg-gradient-to-r from-gray-400 to-slate-500 transition-all duration-700"
+                                                    />
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                );
+                            })()}
+
+                            {/* Status Callout / Validation Feedback */}
+                            {importSummaryData.tierColumnFound ? (
+                                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-start gap-2.5 text-xs text-emerald-900">
+                                    <CheckCircle2 size={16} className="text-emerald-600 shrink-0 mt-0.5" />
+                                    <div>
+                                        <p className="font-bold text-emerald-950">Tier Validation: Complete</p>
+                                        <p className="text-emerald-800 text-[11px] mt-0.5 leading-relaxed">
+                                            All credential tiers were explicitly parsed and synchronized from your spreadsheet.
+                                        </p>
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 flex items-start gap-2.5 text-xs text-amber-900">
+                                    <AlertTriangle size={16} className="text-amber-600 shrink-0 mt-0.5" />
+                                    <div>
+                                        <p className="font-bold text-amber-950">Notice: Tier Column Was Missing</p>
+                                        <p className="text-amber-800 text-[11px] mt-0.5 leading-relaxed">
+                                            Because no <strong>Tier</strong> column was found, credentials were set to <strong>Optional</strong> by default. You can change any credential to <strong>Required</strong> anytime by clicking its <strong>OPT</strong> chip in the Catalog Manager.
+                                        </p>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Modal Footer */}
+                            <div className="flex justify-end pt-2">
+                                <Button
+                                    onClick={() => setShowImportSuccessModal(false)}
+                                    className="bg-primary hover:bg-primary/90 text-white font-semibold text-xs h-9 px-6 rounded-lg shadow-sm"
+                                >
+                                    Done — View Updated Catalog
                                 </Button>
                             </div>
                         </div>
