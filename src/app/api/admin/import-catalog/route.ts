@@ -44,6 +44,8 @@ export async function POST(request: NextRequest) {
     let insertedSpecialties = 0;
     let insertedCerts = 0;
     let linkedRoleCerts = 0;
+    let requiredCount = 0;
+    let optionalCount = 0;
 
     // ── Pre-load existing rows for deduplication (in-memory maps keyed by normalized name) ──
     const [
@@ -181,6 +183,8 @@ export async function POST(request: NextRequest) {
                     if (!linkErr) {
                         linksSet.add(lKey);
                         if (isNew) linkedRoleCerts++;
+                        if (tier === 'required') requiredCount++;
+                        else optionalCount++;
                     }
                 }
             }
@@ -193,5 +197,8 @@ export async function POST(request: NextRequest) {
         insertedSpecialties,
         insertedCerts,
         linkedRoleCerts,
+        requiredCount,
+        optionalCount,
+        tierColumnFound: Object.keys(credTierMap).length > 0,
     });
 }
