@@ -87,8 +87,8 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
     const [certifications, setCertifications] = useState<Certification[]>([]);
     // System catalog for typeahead
     const [systemCerts, setSystemCerts] = useState<Array<{ id: string; name: string; credential_type: string; trade_id?: string | null; role_id?: string | null }>>([]);
-    // role_certifications join — for the suggestion banner
-    const [roleCertifications, setRoleCertifications] = useState<Array<{ role_id: string; system_certification_id: string }>>([]);
+    // role_certifications join — for the suggestion banner (includes tier since API update)
+    const [roleCertifications, setRoleCertifications] = useState<Array<{ role_id: string; system_certification_id: string; tier?: string }>>([]);
     // All roles catalog (for banner label lookup)
     const [allRoles, setAllRoles] = useState<Array<{ id: string; name: string; trade_id: string }>>([]);
 
@@ -366,64 +366,110 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
                     );
                     if (unaddedSuggestions.length === 0) return null;
 
-                    return (
-                        <div className="relative rounded-xl border border-blue-200 bg-blue-50 p-4 pr-10">
-                            {/* Close button at top right corner */}
-                            <button
+                    // Split into Required (mandatory) vs Optional (recommended) by tier
+                    const isRequired = (cert: { id: string }) => {
+                        const link = roleCertifications.find(
+                            (rc) => rc.role_id === savedPrimaryRole.role_id && rc.system_certification_id === cert.id
+                        );
+                        return link?.tier === 'required' || link?.tier === 'regulatory';
+                    };
+
+                    const requiredSuggestions = unaddedSuggestions.filter((c) => isRequired(c));
+                    const optionalSuggestions = unaddedSuggestions.filter((c) => !isRequired(c));
+
+                    const renderSuggestionItem = (cert: { id: string; name: string; credential_type: string }, isReq: boolean) => (
+                        <div
+                            key={cert.id}
+                            className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs transition-all shadow-xs ${
+                                isReq
+                                    ? 'border-red-200 bg-white text-gray-900'
+                                    : 'border-blue-200 bg-white text-gray-900'
+                            }`}
+                        >
+                            <span className="font-semibold">{cert.name}</span>
+                            <Button
                                 type="button"
-                                aria-label="Dismiss credential suggestions"
+                                size="sm"
                                 onClick={() => {
-                                    setBannerDismissed(true);
-                                    if (typeof window !== "undefined") {
-                                        localStorage.setItem(`cred_banner_dismissed_${savedPrimaryRole.role_id}`, "true");
-                                    }
+                                    handleAddCredential({
+                                        name: cert.name,
+                                        system_certification_id: cert.id,
+                                        credential_type: cert.credential_type,
+                                        cert_number: "",
+                                        issuing_org: "",
+                                        issue_date: "",
+                                        expiration_date: "",
+                                        document_url: "",
+                                        years_experience: cert.credential_type === "equipment" ? 1 : null,
+                                        appointing_employer: "",
+                                    });
+                                    toast({
+                                        title: "Credential Added",
+                                        description: `Added "${cert.name}" to your credentials. Fill in details below.`,
+                                        variant: "success" as any,
+                                    });
                                 }}
-                                className="absolute top-3.5 right-3.5 text-blue-400 hover:text-blue-600 transition-colors cursor-pointer p-1 rounded-md hover:bg-blue-100/60"
+                                className="h-6 px-2.5 text-[11px] font-semibold flex items-center gap-1 shadow-xs cursor-pointer"
                             >
-                                <X size={16} />
-                            </button>
+                                <Plus size={12} strokeWidth={2.5} />
+                                Add
+                            </Button>
+                        </div>
+                    );
 
-                            <p className="text-sm font-semibold text-blue-900 mb-2.5">
-                                💡 Credentials commonly held by <span className="font-bold">{roleName}</span>
-                            </p>
-                            <div className="flex flex-wrap gap-2.5">
-                                {unaddedSuggestions.map((cert) => (
-                                    <div
-                                        key={cert.id}
-                                        className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-blue-200 bg-white text-gray-900 text-xs transition-all shadow-xs"
-                                    >
-                                        <span className="font-semibold">{cert.name}</span>
-
-                                        <Button
+                    return (
+                        <div className="space-y-3">
+                            {/* Required group — mandatory for this role */}
+                            {requiredSuggestions.length > 0 && (
+                                <div className="relative rounded-xl border border-red-200 bg-red-50 p-4 pr-10">
+                                    {optionalSuggestions.length === 0 && (
+                                        <button
                                             type="button"
-                                            size="sm"
+                                            aria-label="Dismiss credential suggestions"
                                             onClick={() => {
-                                                handleAddCredential({
-                                                    name: cert.name,
-                                                    system_certification_id: cert.id,
-                                                    credential_type: cert.credential_type,
-                                                    cert_number: "",
-                                                    issuing_org: "",
-                                                    issue_date: "",
-                                                    expiration_date: "",
-                                                    document_url: "",
-                                                    years_experience: cert.credential_type === "equipment" ? 1 : null,
-                                                    appointing_employer: "",
-                                                });
-                                                toast({
-                                                    title: "Credential Added",
-                                                    description: `Added "${cert.name}" to your credentials. Fill in details below.`,
-                                                    variant: "success" as any,
-                                                });
+                                                setBannerDismissed(true);
+                                                if (typeof window !== "undefined") {
+                                                    localStorage.setItem(`cred_banner_dismissed_${savedPrimaryRole.role_id}`, "true");
+                                                }
                                             }}
-                                            className="h-6 px-2.5 text-[11px] font-semibold flex items-center gap-1 shadow-xs cursor-pointer"
+                                            className="absolute top-3.5 right-3.5 text-red-400 hover:text-red-600 transition-colors cursor-pointer p-1 rounded-md hover:bg-red-100/60"
                                         >
-                                            <Plus size={12} strokeWidth={2.5} />
-                                            Add
-                                        </Button>
+                                            <X size={16} />
+                                        </button>
+                                    )}
+                                    <p className="text-sm font-semibold text-red-900 mb-2.5 flex items-center gap-2">
+                                        🔴 <span>Required for <span className="font-bold">{roleName}</span> — mandatory to qualify</span>
+                                    </p>
+                                    <div className="flex flex-wrap gap-2.5">
+                                        {requiredSuggestions.map((cert) => renderSuggestionItem(cert, true))}
                                     </div>
-                                ))}
-                            </div>
+                                </div>
+                            )}
+
+                            {/* Optional / Recommended group */}
+                            {optionalSuggestions.length > 0 && (
+                                <div className="relative rounded-xl border border-blue-200 bg-blue-50 p-4 pr-10">
+                                    <button
+                                        type="button"
+                                        aria-label="Dismiss credential suggestions"
+                                        onClick={() => {
+                                            setBannerDismissed(true);
+                                            if (typeof window !== "undefined") {
+                                                localStorage.setItem(`cred_banner_dismissed_${savedPrimaryRole.role_id}`, "true");
+                                            }
+                                        }}
+                                        className="absolute top-3.5 right-3.5 text-blue-400 hover:text-blue-600 transition-colors cursor-pointer p-1 rounded-md hover:bg-blue-100/60"
+                                    >
+                                        <X size={16} />
+                                    </button>
+                                    <p className="text-sm font-semibold text-blue-900 mb-2.5">
+                                        💡 Optional / Recommended for <span className="font-bold">{roleName}</span>
+                                    </p>
+                                    <div className="flex flex-wrap gap-2.5">
+                                        {optionalSuggestions.map((cert) => renderSuggestionItem(cert, false))}
+                                    </div>
+                                </div>
+                            )}
                         </div>
                     );
                 })()

@@ -33,7 +33,7 @@ export async function POST(request: NextRequest) {
 
     const adminSupabase = await createAdminClient();
     const body = await request.json();
-    const { data, mapping } = body;
+    const { data, mapping, credTierMap = {} } = body;
 
     if (!Array.isArray(data)) {
         return NextResponse.json({ error: "Invalid data format" }, { status: 400 });
@@ -160,20 +160,27 @@ export async function POST(request: NextRequest) {
                     }
                 }
 
-                // 4b. Create the role → cert link if roleId is present
+                // 4b. Create or update the role → cert link if roleId is present
                 if (certId && roleId) {
                     const lKey = `${roleId}::${certId}`;
-                    if (!linksSet.has(lKey)) {
-                        const { error: linkErr } = await adminSupabase
-                            .from('role_certifications')
-                            .upsert(
-                                { role_id: roleId, system_certification_id: certId },
-                                { onConflict: 'role_id,system_certification_id' }
-                            );
-                        if (!linkErr) {
-                            linksSet.add(lKey);
-                            linkedRoleCerts++;
-                        }
+                    const isNew = !linksSet.has(lKey);
+
+                    // Look up role-specific compound key first, then fallback to global certName, then default to 'optional'
+                    const specificKey = `${(tradeName || '').toLowerCase()}::${(roleName || '').toLowerCase()}::${certName.toLowerCase()}`;
+                    const rawTier = (credTierMap as Record<string, string>)[specificKey]
+                        || (credTierMap as Record<string, string>)[certName.toLowerCase()]
+                        || 'optional';
+                    const tier = (rawTier === 'required' || rawTier === 'regulatory') ? 'required' : 'optional';
+
+                    const { error: linkErr } = await adminSupabase
+                        .from('role_certifications')
+                        .upsert(
+                            { role_id: roleId, system_certification_id: certId, tier } as any,
+                            { onConflict: 'role_id,system_certification_id' }
+                        );
+                    if (!linkErr) {
+                        linksSet.add(lKey);
+                        if (isNew) linkedRoleCerts++;
                     }
                 }
             }

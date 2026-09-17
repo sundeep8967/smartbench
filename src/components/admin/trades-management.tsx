@@ -79,6 +79,7 @@ export function TradesManagement() {
         trade: "", role: "", specialty: "",
         license: "", trade_cert: "", training_cert: "", equipment: "", designation: "",
     });
+    const [importCredTierMap, setImportCredTierMap] = useState<Record<string, string>>({});
     const [importing, setImporting] = useState(false);
 
     const trades = useMemo(() => data?.trades?.filter((t: any) => t.is_active !== false) || [], [data]);
@@ -281,11 +282,15 @@ export function TradesManagement() {
 
                     roleCerts.forEach((c: any) => {
                         const cType = c.credential_type || "training_cert";
+                        // Look up the tier from the role→cert link (defaults to 'Optional')
+                        const link = roleCertLinks.find((l: any) => l.role_id === r.id && l.system_certification_id === c.id);
+                        const tier = (link?.tier === 'required' || link?.tier === 'regulatory') ? 'Required' : 'Optional';
                         if (cType === "equipment") {
                             equipmentRows.push({
                                 Trade: t.name,
                                 Role: r.name,
                                 "Equipment Name": c.name,
+                                Tier: tier,
                             });
                         } else {
                             credentialsRows.push({
@@ -293,6 +298,7 @@ export function TradesManagement() {
                                 Role: r.name,
                                 "Credential Name": c.name,
                                 "Credential Type": cType,
+                                Tier: tier,
                             });
                         }
                     });
@@ -325,6 +331,7 @@ export function TradesManagement() {
                         Trade: "(Universal / All Trades)",
                         Role: "(Universal / All Roles)",
                         "Equipment Name": c.name,
+                        Tier: "Optional",
                     });
                 }
             } else {
@@ -334,6 +341,7 @@ export function TradesManagement() {
                         Role: "(Universal / All Roles)",
                         "Credential Name": c.name,
                         "Credential Type": cType,
+                        Tier: "Optional",
                     });
                 }
             }
@@ -428,7 +436,9 @@ export function TradesManagement() {
                     });
 
                     // Group credentials by Trade+Role and Type
+                    // Also build a credTierMap so we preserve the Tier column per credential name
                     const credMap = new Map<string, Record<string, string[]>>();
+                    const credTierMap = new Map<string, string>(); // credName.toLowerCase() → tier
                     const standaloneCreds: Record<string, string[]> = {
                         license: [],
                         trade_cert: [],
@@ -442,12 +452,23 @@ export function TradesManagement() {
                         const role = (row.Role || row.role || row["Role Title"] || "").trim();
                         const credName = (row["Credential Name"] || row.Credential || row.Name || row.name || "").trim();
                         const rawType = (row["Credential Type"] || row.Type || row.type || "training_cert").toLowerCase();
+                        const rawTier = (row["Tier"] || row.tier || "optional").toLowerCase().trim();
                         
                         let typeKey = "training_cert";
                         if (rawType.includes("license")) typeKey = "license";
                         else if (rawType.includes("trade")) typeKey = "trade_cert";
                         else if (rawType.includes("equip")) typeKey = "equipment";
                         else if (rawType.includes("designat")) typeKey = "designation";
+
+                        // Normalize tier value — accept 'required', 'req', 'mandatory'
+                        const tierVal = (rawTier.includes("req") || rawTier.includes("mandat")) ? "required" : "optional";
+
+                        if (credName) {
+                            credTierMap.set(credName.toLowerCase(), tierVal);
+                            if (trade && role && !role.startsWith("(") && !trade.startsWith("(")) {
+                                credTierMap.set(`${trade.toLowerCase()}::${role.toLowerCase()}::${credName.toLowerCase()}`, tierVal);
+                            }
+                        }
 
                         const isUniversal = !role || role.startsWith("(") || !trade || trade.startsWith("(");
                         if (isUniversal && credName) {
@@ -463,6 +484,17 @@ export function TradesManagement() {
                         const trade = (row.Trade || row.trade || "").trim();
                         const role = (row.Role || row.role || row["Role Title"] || "").trim();
                         const equipName = (row["Equipment Name"] || row["Credential Name"] || row.Equipment || row.equipment || row.Name || row.name || "").trim();
+                        const rawTier = (row["Tier"] || row.tier || "optional").toLowerCase().trim();
+
+                        const tierVal = (rawTier.includes("req") || rawTier.includes("mandat")) ? "required" : "optional";
+
+                        if (equipName) {
+                            credTierMap.set(equipName.toLowerCase(), tierVal);
+                            if (trade && role && !role.startsWith("(") && !trade.startsWith("(")) {
+                                credTierMap.set(`${trade.toLowerCase()}::${role.toLowerCase()}::${equipName.toLowerCase()}`, tierVal);
+                            }
+                        }
+
                         const isUniversal = !role || role.startsWith("(") || !trade || trade.startsWith("(");
                         if (isUniversal && equipName) {
                             standaloneCreds.equipment.push(equipName);
@@ -527,9 +559,14 @@ export function TradesManagement() {
                         });
                     }
 
+                    // Convert credTierMap to a plain object for JSON serialization
+                    const credTierObj: Record<string, string> = {};
+                    credTierMap.forEach((tier, name) => { credTierObj[name] = tier; });
+
                     const headers = ["Trade", "Role", "Specialties", "Licenses", "Trade_Certifications", "Training_Certificates", "Equipment_Experience", "Employer_Designations"];
                     setCsvHeaders(headers);
                     setCsvData(consolidatedRows);
+                    setImportCredTierMap(credTierObj);
                     setMapping({
                         trade: "Trade",
                         role: "Role",
@@ -596,13 +633,13 @@ export function TradesManagement() {
             const res = await fetch("/api/admin/import-catalog", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ data: csvData, mapping }),
+                body: JSON.stringify({ data: csvData, mapping, credTierMap: importCredTierMap }),
             });
             const result = await res.json();
             if (!res.ok) throw new Error(result.error || "Failed to import");
             await mutate();
             toast({ title: "Import Successful", description: `Imported ${result.insertedTrades || 0} trades, ${result.insertedRoles || 0} roles, ${result.insertedSpecialties || 0} specialties, and ${result.insertedCerts || 0} certifications.`, variant: "success" as any });
-            setImportFile(null); setCsvHeaders([]); setCsvData([]); setShowImportModal(false);
+            setImportFile(null); setCsvHeaders([]); setCsvData([]); setImportCredTierMap({}); setShowImportModal(false);
         } catch (e: any) {
             toast({ title: "Import Failed", description: e.message, variant: "destructive" });
         } finally {
@@ -1091,30 +1128,60 @@ export function TradesManagement() {
                                                 {sectionCerts.length === 0 ? (
                                                     <span className="text-xs text-text-tertiary italic">None mapped yet.</span>
                                                 ) : (
-                                                    sectionCerts.map((c: any) => (
-                                                        <Badge
-                                                            key={c.id}
-                                                            variant="secondary"
-                                                            className={`text-xs py-0.5 px-2 border flex items-center gap-1 rounded-md font-medium ${colorMap[color]}`}
-                                                        >
-                                                            <span>{c.name}</span>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => {
-                                                                    if (activeRole) {
-                                                                        apiCall("unlink_role_certification", "certification", {
-                                                                            role_id: activeRole.id,
-                                                                            system_certification_id: c.id,
-                                                                        });
-                                                                    }
-                                                                }}
-                                                                className={`transition-colors p-0.5 rounded-full cursor-pointer ${xColorMap[color]}`}
-                                                                title="Remove from this role"
+                                                    sectionCerts.map((c: any) => {
+                                                        // Look up tier from the role_certifications junction (roleCertLinks)
+                                                        const link = roleCertLinks.find((l: any) => l.role_id === activeRole?.id && l.system_certification_id === c.id);
+                                                        const isRequired = link?.tier === 'required' || link?.tier === 'regulatory';
+                                                        const tier = isRequired ? 'required' : 'optional';
+                                                        const nextTier = isRequired ? 'optional' : 'required';
+                                                        const tierLabel = isRequired ? 'REQ' : 'OPT';
+                                                        const tierTitle = isRequired
+                                                            ? 'Required credential — click to make Optional'
+                                                            : 'Optional credential — click to make Required';
+                                                        const tierBadgeClass = isRequired
+                                                            ? 'bg-red-100 text-red-700 border border-red-300 hover:bg-red-200'
+                                                            : 'bg-gray-100 text-gray-600 border border-gray-300 hover:bg-gray-200';
+                                                        return (
+                                                            <Badge
+                                                                key={c.id}
+                                                                variant="secondary"
+                                                                className={`text-xs py-0.5 px-2 border flex items-center gap-1.5 rounded-md font-medium ${colorMap[color]}`}
                                                             >
-                                                                <X size={11} />
-                                                            </button>
-                                                        </Badge>
-                                                    ))
+                                                                {/* 2-State Tier Toggle: REQ vs OPT */}
+                                                                <button
+                                                                    type="button"
+                                                                    title={tierTitle}
+                                                                    onClick={() => {
+                                                                        if (activeRole && link) {
+                                                                            apiCall("update_tier", "certification", {
+                                                                                id: link.id,
+                                                                                tier: nextTier,
+                                                                            });
+                                                                        }
+                                                                    }}
+                                                                    className={`text-[9px] font-bold rounded px-1.5 py-0.5 leading-none transition-colors cursor-pointer ${tierBadgeClass}`}
+                                                                >
+                                                                    {tierLabel}
+                                                                </button>
+                                                                <span>{c.name}</span>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => {
+                                                                        if (activeRole) {
+                                                                            apiCall("unlink_role_certification", "certification", {
+                                                                                role_id: activeRole.id,
+                                                                                system_certification_id: c.id,
+                                                                            });
+                                                                        }
+                                                                    }}
+                                                                    className={`transition-colors p-0.5 rounded-full cursor-pointer ${xColorMap[color]}`}
+                                                                    title="Remove from this role"
+                                                                >
+                                                                    <X size={11} />
+                                                                </button>
+                                                            </Badge>
+                                                        );
+                                                    })
                                                 )}
                                             </div>
                                         </div>
