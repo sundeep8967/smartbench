@@ -487,11 +487,13 @@ CREATE TABLE IF NOT EXISTS public.role_certifications (
     id                             uuid                 DEFAULT gen_random_uuid()      NOT NULL,
     role_id                        uuid                 NOT NULL,
     system_certification_id        uuid                 NOT NULL,
+    tier                           VARCHAR              NOT NULL DEFAULT 'optional',
     created_at                     timestamp with time zone DEFAULT now(),
     CONSTRAINT role_certifications_role_id_fkey FOREIGN KEY (role_id) REFERENCES roles(id) ON DELETE CASCADE,
     CONSTRAINT role_certifications_system_certification_id_fkey FOREIGN KEY (system_certification_id) REFERENCES system_certifications(id) ON DELETE CASCADE,
     CONSTRAINT role_certifications_pkey PRIMARY KEY (id),
-    CONSTRAINT role_certifications_role_id_system_certification_id_key UNIQUE (role_id, system_certification_id)
+    CONSTRAINT role_certifications_role_id_system_certification_id_key UNIQUE (role_id, system_certification_id),
+    CONSTRAINT role_certifications_tier_check CHECK (tier IN ('required', 'optional'))
 );
 
 ALTER TABLE public.role_certifications ENABLE ROW LEVEL SECURITY;
