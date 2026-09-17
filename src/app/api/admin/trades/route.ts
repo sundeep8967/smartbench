@@ -60,7 +60,7 @@ export async function GET() {
 
     const { data: roleCertLinks, error: linkErr } = await adminSupabase
         .from('role_certifications')
-        .select('id, role_id, system_certification_id');
+        .select('id, role_id, system_certification_id, tier');
 
     if (linkErr) console.error("Error fetching role_certifications:", linkErr.message);
 
@@ -145,8 +145,9 @@ export async function POST(request: NextRequest) {
                     .from('role_certifications')
                     .upsert({
                         role_id: data.role_id,
-                        system_certification_id: certId
-                    }, { onConflict: 'role_id,system_certification_id' });
+                        system_certification_id: certId,
+                        tier: data.tier || 'optional',
+                    } as any, { onConflict: 'role_id,system_certification_id' });
             }
 
             return NextResponse.json({ certification: { id: certId, name: data.name } });
@@ -159,6 +160,21 @@ export async function POST(request: NextRequest) {
             .delete()
             .eq('role_id', data.role_id)
             .eq('system_certification_id', data.system_certification_id);
+
+        if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+        return NextResponse.json({ success: true });
+    }
+
+    if (action === "update_tier") {
+        // data.id = role_certifications.id, data.tier = new tier value
+        const validTiers = ['required', 'optional'];
+        if (!validTiers.includes(data.tier)) {
+            return NextResponse.json({ error: "Invalid tier value" }, { status: 400 });
+        }
+        const { error } = await adminSupabase
+            .from('role_certifications')
+            .update({ tier: data.tier } as any)
+            .eq('id', data.id);
 
         if (error) return NextResponse.json({ error: error.message }, { status: 400 });
         return NextResponse.json({ success: true });

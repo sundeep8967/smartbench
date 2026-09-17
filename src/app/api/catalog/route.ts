@@ -42,11 +42,11 @@ export async function GET() {
 
         if (certErr) throw certErr;
 
-        // Fetch role→certification mappings so the frontend can suggest credentials
-        // based on the worker's selected Primary Role (no tier column — all linked certs are equal weight)
+        // Fetch role→certification mappings with tier so the frontend can differentiate
+        // required (mandatory to qualify) vs optional (recommended / equipment / bonus skills)
         const { data: roleCertifications, error: rcErr } = await adminSupabase
             .from('role_certifications')
-            .select('role_id, system_certification_id');
+            .select('role_id, system_certification_id, tier');
 
         if (rcErr) throw rcErr;
 
