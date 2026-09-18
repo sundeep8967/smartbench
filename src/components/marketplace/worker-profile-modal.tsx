@@ -617,7 +617,7 @@ export function WorkerProfileModal({
     const renderVettingPane = () => (
         <div className="flex-1 flex flex-col min-h-0">
             {/* Header */}
-            <div className="flex items-start gap-3.5 p-4 sm:p-5 lg:p-6 pb-4 border-b border-gray-100 shrink-0">
+            <div className="flex items-start gap-3.5 p-5 pb-4 border-b border-gray-100 shrink-0">
                 <div className="h-16 w-16 rounded-2xl bg-slate-900 text-white font-bold text-lg border-2 border-white shadow-md overflow-hidden shrink-0 relative flex items-center justify-center">
                     {worker.photo_url ? (
                         <PixelatedImage src={worker.photo_url} alt={worker.display_name} sampleSize={12} className="w-full h-full" />
@@ -675,7 +675,7 @@ export function WorkerProfileModal({
             </div>
 
             {/* Underlined Tab Navigation */}
-            <div className="border-b border-gray-200 px-4 sm:px-5 lg:px-6 shrink-0">
+            <div className="border-b border-gray-200 px-5 shrink-0">
                 <nav className="flex space-x-6">
                     <button
                         type="button"
@@ -713,8 +713,8 @@ export function WorkerProfileModal({
                 </nav>
             </div>
 
-            {/* Tab Body - Clean scrolling area with right padding so cards don't touch scrollbar */}
-            <div className="space-y-4 flex-1 overflow-y-auto p-4 sm:p-5 lg:p-6 pr-4 sm:pr-5 lg:pr-5">
+            {/* Tab Body - Clean scrolling area with breathing room so cards don't touch scrollbar */}
+            <div className="space-y-4 flex-1 overflow-y-auto p-4 sm:p-5 pr-3.5 sm:pr-4">
                 {activeTab === "roles" && (
                     <div className="space-y-4">
                         {/* Primary Role Section */}
@@ -1004,9 +1004,9 @@ export function WorkerProfileModal({
         };
 
         return (
-            <div className={`w-full ${isMobileTray ? "p-0" : "lg:w-[390px] bg-gray-50/70 border-t lg:border-t-0 lg:border-l border-gray-200 shrink-0"} flex flex-col h-full min-h-0`}>
+            <div className={`w-full ${isMobileTray ? "p-0" : "lg:w-[365px] bg-gray-50/70 border-t lg:border-t-0 lg:border-l border-gray-200 shrink-0"} flex flex-col h-full min-h-0`}>
                 {/* Scrollable Form Content */}
-                <div className="flex-1 overflow-y-auto p-5 lg:p-6 space-y-4">
+                <div className="flex-1 overflow-y-auto p-5 lg:p-5.5 space-y-4">
                     {/* Mobile Drawer Top Navigation */}
                     {isMobileTray ? (
                         <div className="space-y-2 pb-3 border-b border-gray-100">
@@ -1452,7 +1452,7 @@ export function WorkerProfileModal({
 
     return (
         <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="w-[calc(100%-2rem)] sm:w-full sm:max-w-4xl !p-0 overflow-hidden rounded-2xl sm:rounded-3xl border border-gray-200 bg-white shadow-2xl flex flex-col lg:flex-row h-[88vh] sm:h-[85vh] max-h-[800px]">
+            <DialogContent className="w-[calc(100%-2rem)] sm:w-full sm:max-w-2xl lg:max-w-[780px] !p-0 overflow-hidden rounded-2xl sm:rounded-3xl border border-gray-200 bg-white shadow-2xl flex flex-col lg:flex-row h-[88vh] sm:h-[85vh] max-h-[760px]">
                 <DialogTitle className="sr-only">Worker Profile — {worker.display_name}</DialogTitle>
                 <DialogDescription className="sr-only">Detailed profile and booking rail for {worker.display_name}</DialogDescription>
 
@@ -1475,8 +1475,8 @@ export function WorkerProfileModal({
                     </div>
                 </div>
 
-                {/* Desktop 40% Right Sticky Rail */}
-                <div className="hidden lg:flex flex-col h-full min-h-0 overflow-hidden">
+                {/* Desktop Right Sticky Rail */}
+                <div className="hidden lg:flex flex-col h-full min-h-0 overflow-hidden shrink-0">
                     {renderBookingRail(false)}
                 </div>
 
