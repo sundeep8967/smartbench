@@ -114,6 +114,25 @@ export function CheckoutOrderSummary({
                     })}
                 </div>
 
+                {/* Lenders Involved */}
+                {uniqueLenders.length > 0 && (
+                    <div className="pt-3 border-t border-gray-100 space-y-1.5">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-gray-400 block">
+                            Lenders Involved
+                        </span>
+                        <div className="space-y-1">
+                            {uniqueLenders.map(([lenderId, lenderName], idx) => (
+                                <div key={lenderId} className="flex items-center justify-between text-xs text-gray-700">
+                                    <span className="font-semibold">{idx + 1}. {lenderName}</span>
+                                    <span className="text-[10px] font-bold text-blue-900 bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded">
+                                        60m SLA
+                                    </span>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                )}
+
                 {/* Total Pre-Authorization */}
                 <div className="pt-4 border-t border-gray-200 space-y-2">
                     <div className="flex items-baseline justify-between">
@@ -126,18 +145,16 @@ export function CheckoutOrderSummary({
                     </div>
                 </div>
 
-                {/* Step 4 Payment Policy Info Callout Box */}
-                {step >= 3 && (
-                    <div className="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200/80 space-y-1.5">
-                        <div className="flex items-center gap-1.5 text-xs font-bold text-blue-950">
-                            <Info size={15} className="text-blue-700 shrink-0" />
-                            <span>Payment Policy</span>
-                        </div>
-                        <p className="text-[11px] text-blue-900 leading-relaxed">
-                            A single temporary pre-authorization hold of <strong>${totalAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong> will be placed on your card today. No funds are captured yet. If a Lending Company or Worker declines, your card is only charged for approved workers, and the remaining hold is released instantly.
-                        </p>
+                {/* Payment Policy Info Callout Box - rendered consistently on all checkout steps */}
+                <div className="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200/80 space-y-1.5">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-blue-950">
+                        <Info size={15} className="text-blue-700 shrink-0" />
+                        <span>Payment Policy</span>
                     </div>
-                )}
+                    <p className="text-[11px] text-blue-900 leading-relaxed">
+                        A single temporary pre-authorization hold of <strong>${totalAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong> will be placed on your card today. No funds are captured yet. If a Lending Company or Worker declines, your card is only charged for approved workers, and the remaining hold is released instantly.
+                    </p>
+                </div>
             </Card>
         </div>
     );

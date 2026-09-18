@@ -8,9 +8,10 @@ interface CartItemCardProps {
     item: any;
     onRemove: (id: string) => void;
     removing?: boolean;
+    onEditSchedule?: (item: any) => void;
 }
 
-export function CartItemCard({ item, onRemove, removing }: CartItemCardProps) {
+export function CartItemCard({ item, onRemove, removing, onEditSchedule }: CartItemCardProps) {
     const fullName = item.employee_user?.full_name || item.employee_profile?.trade || 'Worker';
     const parts = fullName.trim().split(/\s+/);
     const firstName = parts[0] ? parts[0].toUpperCase() : 'WORKER';
@@ -76,6 +77,7 @@ export function CartItemCard({ item, onRemove, removing }: CartItemCardProps) {
 
     let scheduleText = '';
     let shiftCount = 5;
+    let isContinuous = true;
 
     if (isOngoing) {
         const startDateStr = new Date(item.start_date).toLocaleDateString('en-US', {
@@ -89,7 +91,7 @@ export function CartItemCard({ item, onRemove, removing }: CartItemCardProps) {
         shiftCount = datesList.length;
         const sorted = [...datesList].sort();
         
-        let isContinuous = true;
+        isContinuous = true;
         for (let i = 0; i < sorted.length - 1; i++) {
             const d1 = new Date(sorted[i] + 'T00:00:00');
             const d2 = new Date(sorted[i + 1] + 'T00:00:00');
@@ -165,10 +167,32 @@ export function CartItemCard({ item, onRemove, removing }: CartItemCardProps) {
                     <span className="text-[10px] font-black uppercase tracking-wider text-gray-400 block">
                         Schedule
                     </span>
-                    <p className="text-xs text-gray-900 font-semibold leading-snug">
-                        {isOngoing ? "Start Date: " : "Dates: "}
-                        <span className="font-normal text-gray-800">{scheduleText}</span>
-                    </p>
+                    <div className="text-xs text-gray-900 leading-snug">
+                        <span className="font-semibold text-gray-700">{isOngoing ? "Start Date: " : "Dates: "}</span>
+                        {isOngoing ? (
+                            <span className="font-normal text-gray-800">{scheduleText}</span>
+                        ) : isContinuous ? (
+                            <span className="font-normal text-gray-800">{scheduleText}</span>
+                        ) : (
+                            <div className="mt-1 space-y-1">
+                                <div className="flex flex-wrap gap-1">
+                                    {datesList.slice(0, 4).map((d) => (
+                                        <span key={d} className="inline-block bg-slate-100 text-slate-800 px-1.5 py-0.5 rounded text-[11px] font-medium border border-slate-200">
+                                            {new Date(d + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                                        </span>
+                                    ))}
+                                    {datesList.length > 4 && (
+                                        <span className="inline-block bg-blue-50 text-blue-800 px-1.5 py-0.5 rounded text-[11px] font-bold border border-blue-200">
+                                            +{datesList.length - 4} more
+                                        </span>
+                                    )}
+                                </div>
+                                <span className="text-[10.5px] text-gray-500 font-medium block">
+                                    ({shiftCount} Non-continuous Shifts)
+                                </span>
+                            </div>
+                        )}
+                    </div>
                     <p className="text-xs text-gray-600">
                         Shift: {startTimeFormatted} - {endTimeFormatted}
                     </p>
@@ -191,15 +215,26 @@ export function CartItemCard({ item, onRemove, removing }: CartItemCardProps) {
                 </div>
             </div>
 
-            {/* Bottom Row: Edit Schedule Link + Subtotal */}
+            {/* Bottom Row: Edit Scheduled Dates Link + Subtotal */}
             <div className="flex items-center justify-between pt-3.5 border-t border-gray-100">
-                <Link
-                    href={`/app/marketplace?editWorkerId=${item.worker_id}`}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline transition-all"
-                >
-                    <Pencil size={13} />
-                    <span>Edit Schedule / Scope</span>
-                </Link>
+                {onEditSchedule ? (
+                    <button
+                        type="button"
+                        onClick={() => onEditSchedule(item)}
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline transition-all cursor-pointer"
+                    >
+                        <Pencil size={13} />
+                        <span>Edit Scheduled Dates</span>
+                    </button>
+                ) : (
+                    <Link
+                        href={`/app/marketplace?editWorkerId=${item.worker_id}`}
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline transition-all"
+                    >
+                        <Pencil size={13} />
+                        <span>Edit Scheduled Dates</span>
+                    </Link>
+                )}
 
                 <div className="text-right">
                     <span className="text-base sm:text-lg font-black text-gray-900">
