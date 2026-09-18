@@ -9,6 +9,7 @@ import Link from "next/link";
 import { useCart } from "@/lib/contexts/CartContext";
 import { CartItemCard } from "@/components/cart/cart-item-card";
 import { CartValidationDialog } from "@/components/cart/cart-validation-dialog";
+import { EditScheduleModal } from "@/components/cart/edit-schedule-modal";
 
 export default function CartPage() {
     const router = useRouter();
@@ -20,6 +21,7 @@ export default function CartPage() {
     const [invalidItems, setInvalidItems] = useState<Array<{ id: string; worker_id: string; worker_name: string; reason: string }>>([]);
     const [validationDialogOpen, setValidationDialogOpen] = useState(false);
     const [batchRemoving, setBatchRemoving] = useState(false);
+    const [editingItem, setEditingItem] = useState<any | null>(null);
 
     // Stripe status check
     const [stripeStatus, setStripeStatus] = useState<any>(null);
@@ -177,6 +179,7 @@ export default function CartPage() {
                                 item={item}
                                 onRemove={handleRemove}
                                 removing={removingId === item.id}
+                                onEditSchedule={(it) => setEditingItem(it)}
                             />
                         ))}
                     </div>
@@ -233,6 +236,20 @@ export default function CartPage() {
                 invalidItems={invalidItems}
                 onRemoveInvalid={handleRemoveInvalidBatch}
                 removing={batchRemoving}
+            />
+
+            {/* Edit Scheduled Dates Modal */}
+            <EditScheduleModal
+                open={!!editingItem}
+                onClose={() => setEditingItem(null)}
+                cartItem={editingItem}
+                onSaveSuccess={async () => {
+                    await refreshCart();
+                    toast({
+                        title: "Schedule Updated",
+                        description: "Worker scheduled dates have been updated.",
+                    });
+                }}
             />
         </div>
     );

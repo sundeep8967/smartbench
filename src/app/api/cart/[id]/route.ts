@@ -49,9 +49,14 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     const body = await request.json();
     const updates: Record<string, any> = {};
 
-    // Only allow updating shift time fields via PATCH
+    // Allow updating shift time and scheduled dates fields via PATCH
     if ('shift_start_time' in body) updates.shift_start_time = body.shift_start_time || null;
     if ('shift_end_time' in body) updates.shift_end_time = body.shift_end_time || null;
+    if ('selected_dates' in body) {
+        updates.selected_dates = Array.isArray(body.selected_dates) ? body.selected_dates : [];
+    }
+    if ('start_date' in body) updates.start_date = body.start_date;
+    if ('end_date' in body) updates.end_date = body.end_date;
 
     if (Object.keys(updates).length === 0) {
         return NextResponse.json({ error: "No valid fields to update" }, { status: 400 });
