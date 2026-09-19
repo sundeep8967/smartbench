@@ -52,18 +52,36 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: "Forbidden: Only active Lender Admins or Managers can reject bookings" }, { status: 403 });
         }
 
-        // Cancel Stripe Payment if exists
+        const adminSupabase = await createAdminClient();
+
+        // Safe Multi-Booking Stripe Payment Handling:
+        // If other pending or confirmed bookings share this PaymentIntent, do NOT cancel the entire PaymentIntent!
+        // Cancelling the PaymentIntent would kill holds for all other companies.
         if (booking.stripe_payment_intent_id) {
             try {
-                await stripe.paymentIntents.cancel(booking.stripe_payment_intent_id);
+                const { data: siblingBookings } = await adminSupabase
+                    .from('bookings')
+                    .select('id, status')
+                    .eq('stripe_payment_intent_id', booking.stripe_payment_intent_id)
+                    .neq('id', bookingId);
+
+                const activeSiblings = (siblingBookings || []).filter(
+                    (b: any) => b.status?.toLowerCase() === 'pending' || b.status?.toLowerCase() === 'confirmed' || b.status?.toLowerCase() === 'active'
+                );
+
+                // If NO other active or pending bookings share this hold, safely cancel the PaymentIntent
+                if (activeSiblings.length === 0) {
+                    await stripe.paymentIntents.cancel(booking.stripe_payment_intent_id);
+                } else {
+                    console.log(`Preserving PaymentIntent ${booking.stripe_payment_intent_id} for ${activeSiblings.length} remaining active sibling booking(s).`);
+                }
             } catch (stripeErr: any) {
-                console.error("Stripe cancel error:", stripeErr);
-                return NextResponse.json({ error: `Failed to cancel payment: ${stripeErr.message}` }, { status: 400 });
+                console.error("Stripe payment handling error on rejection:", stripeErr);
+                // Do not block rejection if Stripe intent was already cancelled or captured
             }
         }
 
         // Update Booking Status
-        const adminSupabase = await createAdminClient();
         const { error: updateErr } = await adminSupabase
             .from('bookings')
             .update({ status: 'Cancelled' })
