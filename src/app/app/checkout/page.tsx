@@ -67,7 +67,7 @@ function CheckoutContent() {
                 const projRes = await fetch(`/api/projects/list?companyId=${borrowerCompId}`);
                 if (projRes.ok) {
                     const pData = await projRes.json();
-                    const projs = pData.projects || [];
+                    const projs = Array.isArray(pData) ? pData : (pData.projects || []);
                     setProjects(projs);
 
                     // Initialize assignments
