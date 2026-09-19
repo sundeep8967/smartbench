@@ -9,20 +9,42 @@ import { useToast } from "@/components/ui/use-toast";
 import { createClient } from "@/lib/supabase/client";
 import { Loader2, Save, Zap, Clock, CalendarDays, UserCheck, ShieldCheck, FileText, Info } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
 import { SameDaySlaModal } from "@/components/agreements/same-day-sla-modal";
 import { LongTermSlaModal } from "@/components/agreements/long-term-sla-modal";
 import { getSameDaySlaStatusAction, getLongTermSlaStatusAction } from "./agreements-actions";
 
 function InfoTooltip({ content, side = "top" }: { content: React.ReactNode; side?: "top" | "bottom" | "left" | "right" }) {
+    const [open, setOpen] = useState(false);
+
     return (
         <TooltipProvider delayDuration={100}>
-            <Tooltip>
+            <Tooltip open={open} onOpenChange={setOpen}>
                 <TooltipTrigger asChild>
-                    <span className="inline-flex items-center justify-center h-4 w-4 rounded-full bg-blue-100 text-blue-600 hover:bg-blue-200 hover:text-blue-700 cursor-pointer shrink-0 transition-colors ml-1.5" aria-label="More information">
+                    <button
+                        type="button"
+                        onClick={() => setOpen(prev => !prev)}
+                        onMouseEnter={() => setOpen(true)}
+                        onMouseLeave={() => setOpen(false)}
+                        onFocus={() => setOpen(true)}
+                        onBlur={() => setOpen(false)}
+                        className="inline-flex items-center justify-center h-4 w-4 rounded-full bg-blue-100 text-blue-600 hover:bg-blue-200 hover:text-blue-700 cursor-pointer shrink-0 transition-colors ml-1.5 focus:outline-none"
+                        aria-label="More information"
+                    >
                         <Info size={10} strokeWidth={2.5} />
-                    </span>
+                    </button>
                 </TooltipTrigger>
-                <TooltipContent side={side} className="max-w-sm text-xs leading-relaxed bg-slate-900 text-slate-100 p-2.5 rounded-lg shadow-xl border border-slate-700 font-normal">
+                <TooltipContent
+                    side={side}
+                    onPointerDownOutside={() => setOpen(false)}
+                    className="max-w-sm text-xs leading-relaxed bg-slate-900 text-slate-100 p-2.5 rounded-lg shadow-xl border border-slate-700 font-normal z-50 pointer-events-none select-none"
+                >
                     {content}
                 </TooltipContent>
             </Tooltip>
@@ -55,14 +77,24 @@ function Toggle({ value, onChange, activeColor = "bg-primary" }: { value: boolea
     );
 }
 
+const TIME_OPTIONS = Array.from({ length: 48 }, (_, i) => {
+    const hours = Math.floor(i / 2);
+    const minutes = i % 2 === 0 ? "00" : "30";
+    const value = `${String(hours).padStart(2, "0")}:${minutes}`;
+    const period = hours >= 12 ? "PM" : "AM";
+    const displayHour = hours === 0 ? 12 : hours > 12 ? hours - 12 : hours;
+    const label = `${displayHour}:${minutes} ${period}`;
+    return { value, label };
+});
+
 export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettingsTabProps) {
     const { toast } = useToast();
     const [saving, setSaving] = useState(false);
     // Form state
     const [sameDayOptIn, setSameDayOptIn]     = useState<boolean>(company?.same_day_opt_in ?? false);
     const [longTermOptIn, setLongTermOptIn]   = useState<boolean>(company?.long_term_opt_in ?? false);
-    const [businessStart, setBusinessStart]   = useState<string>(company?.business_hours_start?.slice(0, 5) ?? "05:00");
-    const [businessEnd, setBusinessEnd]       = useState<string>(company?.business_hours_end?.slice(0, 5) ?? "16:00");
+    const [businessStart, setBusinessStart]   = useState<string>(company?.business_hours_start?.slice(0, 5) ?? "");
+    const [businessEnd, setBusinessEnd]       = useState<string>(company?.business_hours_end?.slice(0, 5) ?? "");
     const timezone                            = company?.timezone ?? "America/Chicago";
 
     const [minBillableHours, setMinBillableHours]   = useState<number>(Number(company?.min_billable_hours ?? 4));
@@ -105,8 +137,8 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
     const initialSnapshot = useMemo(() => JSON.stringify({
         sameDayOptIn: company?.same_day_opt_in ?? false,
         longTermOptIn: company?.long_term_opt_in ?? false,
-        businessStart: company?.business_hours_start?.slice(0, 5) ?? "05:00",
-        businessEnd: company?.business_hours_end?.slice(0, 5) ?? "16:00",
+        businessStart: company?.business_hours_start?.slice(0, 5) ?? "",
+        businessEnd: company?.business_hours_end?.slice(0, 5) ?? "",
         timezone: company?.timezone ?? "America/Chicago",
         minBillableHours: Number(company?.min_billable_hours ?? 4),
         recallNoticeDays: Math.max(3, Number(company?.long_term_recall_notice_days ?? company?.recall_notice_days ?? 3)),
@@ -255,10 +287,10 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
                     long_term_opt_in: longTermOptIn,
                     recall_notice_days: finalNotice,
                     long_term_recall_notice_days: finalNotice,
-                    business_hours_start: businessStart + ":00",
-                    business_hours_end: businessEnd + ":00",
-                    quiet_hours_start: businessEnd + ":00",
-                    quiet_hours_end: businessStart + ":00",
+                    business_hours_start: (businessStart || "05:00") + ":00",
+                    business_hours_end: (businessEnd || "20:00") + ":00",
+                    quiet_hours_start: (businessEnd || "20:00") + ":00",
+                    quiet_hours_end: (businessStart || "05:00") + ":00",
                     timezone,
                     min_billable_hours: minBillableHours,
                 }),
@@ -515,7 +547,9 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
                         </div>
                         <div className="flex items-center">
                             <CardTitle className="text-sm font-bold text-gray-900">Notification Hours</CardTitle>
-                            <InfoTooltip content="All SLA response timers advance during Business Hours and pause outside of them. All hours outside of Business Hours automatically become Quiet Hours (no calls, SMS, or IVR alerts)." />
+                            <InfoTooltip side="bottom" content="After a company pays to book one of your employees, the last step of the process is for you to review and accept the details of the transaction and the Borrowing Company. If a Booking is made during your Notification Hours, you will immediately receive notification of this Booking Request and you will have 1 hour to approve it (or 30 minutes for a Same-Day Booking). If the Booking Request is made outside of your Notification Hours, the 1 hour (or 30 minute) timer will not start until your Notification Hours start.
+
+For the most booking opportunities, you should set the Start and End times to closely resemble the hours you are awake." />
                         </div>
                     </div>
                 </CardHeader>
@@ -524,16 +558,44 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
                         <div className="space-y-1.5">
                             <div className="flex items-center">
                                 <Label className="text-xs font-semibold text-gray-700">Notifications Start</Label>
-                                <InfoTooltip content="Time when SLA response timers resume and dispatch notifications begin (Default: 5:00 AM)." />
+                                <InfoTooltip content="Time when notification timers resume and dispatch notifications begin (e.g. 5:00 AM)." />
                             </div>
-                            <Input type="time" value={businessStart} onChange={e => setBusinessStart(e.target.value)} className="h-9 text-sm bg-white" />
+                            <Select
+                                value={businessStart}
+                                onValueChange={val => setBusinessStart(val)}
+                            >
+                                <SelectTrigger className={`h-9 text-sm bg-white ${!businessStart ? "text-gray-400 font-normal" : "text-gray-900 font-medium"}`}>
+                                    <SelectValue placeholder="5:00 AM" />
+                                </SelectTrigger>
+                                <SelectContent className="max-h-60 bg-white z-50">
+                                    {TIME_OPTIONS.map(opt => (
+                                        <SelectItem key={`start-${opt.value}`} value={opt.value}>
+                                            {opt.label}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
                         </div>
                         <div className="space-y-1.5">
                             <div className="flex items-center">
                                 <Label className="text-xs font-semibold text-gray-700">Notifications End</Label>
-                                <InfoTooltip content="Time when SLA response timers pause, same-day cutoff occurs, and quiet hours begin (Default: 4:00 PM)." />
+                                <InfoTooltip content="Time when notification timers pause, same-day cutoff occurs, and quiet hours begin (e.g. 8:00 PM)." />
                             </div>
-                            <Input type="time" value={businessEnd} onChange={e => setBusinessEnd(e.target.value)} className="h-9 text-sm bg-white" />
+                            <Select
+                                value={businessEnd}
+                                onValueChange={val => setBusinessEnd(val)}
+                            >
+                                <SelectTrigger className={`h-9 text-sm bg-white ${!businessEnd ? "text-gray-400 font-normal" : "text-gray-900 font-medium"}`}>
+                                    <SelectValue placeholder="8:00 PM" />
+                                </SelectTrigger>
+                                <SelectContent className="max-h-60 bg-white z-50">
+                                    {TIME_OPTIONS.map(opt => (
+                                        <SelectItem key={`end-${opt.value}`} value={opt.value}>
+                                            {opt.label}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
                         </div>
                     </div>
                 </CardContent>
