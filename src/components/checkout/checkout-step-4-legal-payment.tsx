@@ -85,7 +85,34 @@ export function CheckoutStep4LegalPayment({
 
                         const startDateStr = new Date(item.start_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
                         const endDateStr = new Date(item.end_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-                        const scheduleSpan = isOngoing ? `Ongoing starting ${startDateStr} with standard 3-day recall` : `${startDateStr} - ${endDateStr}`;
+                        const formatTime12 = (t?: string | null) => {
+                            if (!t) return null;
+                            const [hStr, mStr] = t.split(':');
+                            const h = parseInt(hStr, 10);
+                            const m = mStr || '00';
+                            if (isNaN(h)) return null;
+                            const ampm = h >= 12 ? 'PM' : 'AM';
+                            const h12 = h % 12 === 0 ? 12 : h % 12;
+                            return `${String(h12).padStart(2, '0')}:${m.slice(0, 2)} ${ampm}`;
+                        };
+                        const shiftWindowStr = (item.shift_start_time && item.shift_end_time)
+                            ? `${formatTime12(item.shift_start_time)} - ${formatTime12(item.shift_end_time)}`
+                            : "07:00 AM - 03:30 PM";
+
+                        let billableHrs = 8;
+                        if (item.shift_start_time && item.shift_end_time) {
+                            const [sh, sm] = item.shift_start_time.split(':').map(Number);
+                            const [eh, em] = item.shift_end_time.split(':').map(Number);
+                            if (!isNaN(sh) && !isNaN(eh)) {
+                                const elapsed = (eh * 60 + (em || 0)) - (sh * 60 + (sm || 0));
+                                const unpaid = elapsed > 5 * 60 ? (elapsed >= 9 * 60 ? 60 : 30) : 0;
+                                billableHrs = Math.max(0, elapsed - unpaid) / 60 || 8;
+                            }
+                        }
+
+                        const scheduleSpan = isOngoing 
+                            ? `Ongoing starting ${startDateStr} with standard 3-day recall; Shift: ${shiftWindowStr} (${billableHrs} billable hrs/shift)` 
+                            : `${startDateStr} - ${endDateStr}; Shift: ${shiftWindowStr} (${billableHrs} billable hrs/shift)`;
 
                         return (
                             <div

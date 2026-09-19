@@ -4,7 +4,8 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
-import { MapPin, User, Phone, ArrowRight } from "lucide-react";
+import { MapPin, User, Phone, ArrowRight, Pencil } from "lucide-react";
+import Link from "next/link";
 
 interface ProjectAssignment {
     projectId: string;
@@ -79,17 +80,26 @@ export function CheckoutStep1Projects({
                             key={item.id}
                             className="p-5 rounded-2xl border border-gray-200 bg-gray-50/40 space-y-4"
                         >
-                            {/* Worker Header */}
-                            <div className="flex items-center gap-3">
-                                <div className="h-10 w-10 rounded-xl bg-blue-100 border border-blue-200 text-blue-800 flex items-center justify-center font-black text-xs shrink-0">
-                                    {initials}
+                            {/* Worker Header & Locked Configuration Tag */}
+                            <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-3">
+                                    <div className="h-10 w-10 rounded-xl bg-blue-100 border border-blue-200 text-blue-800 flex items-center justify-center font-black text-xs shrink-0">
+                                        {initials}
+                                    </div>
+                                    <div>
+                                        <h3 className="font-extrabold text-sm text-gray-900">
+                                            {displayName}
+                                        </h3>
+                                        <p className="text-xs text-gray-500 font-medium">{trade}</p>
+                                    </div>
                                 </div>
-                                <div>
-                                    <h3 className="font-extrabold text-sm text-gray-900">
-                                        {displayName}
-                                    </h3>
-                                    <p className="text-xs text-gray-500 font-medium">{trade}</p>
-                                </div>
+                                <Link
+                                    href="/app/cart"
+                                    className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline transition-all"
+                                >
+                                    <Pencil size={12} />
+                                    <span>Edit Schedule / Scope</span>
+                                </Link>
                             </div>
 
                             {/* Form Fields: Row 1 (Project & Address), Row 2 (Supervisor Name & Phone) */}

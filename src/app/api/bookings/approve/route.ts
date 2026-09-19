@@ -129,12 +129,37 @@ export async function POST(request: NextRequest) {
                 }, { status: 403 });
             }
 
-            // Capture Stripe Payment Intent (release escrow)
+            // Capture Stripe Payment Intent (release escrow) with partial capture support
             if (booking.stripe_payment_intent_id) {
                 try {
-                    await stripe.paymentIntents.capture(booking.stripe_payment_intent_id);
+                    // Check all sibling bookings sharing this PaymentIntent
+                    const { data: siblings } = await adminSupabase
+                        .from('bookings')
+                        .select('id, status, total_amount')
+                        .eq('stripe_payment_intent_id', booking.stripe_payment_intent_id);
+
+                    const siblingList = (siblings || []) as any[];
+                    const hasPendingSiblings = siblingList.some(
+                        (b: any) => b.id !== bookingId && b.status?.toLowerCase() === 'pending'
+                    );
+
+                    // If all siblings are confirmed or this is the only one, capture normally.
+                    // If some sibling bookings are still pending, do a partial capture for the currently confirmed bookings.
+                    if (hasPendingSiblings) {
+                        const approvedTotalCents = siblingList
+                            .filter((b: any) => b.id === bookingId || b.status?.toLowerCase() === 'confirmed' || b.status?.toLowerCase() === 'active')
+                            .reduce((sum: number, b: any) => sum + (Number(b.total_amount) || 0), 0);
+
+                        if (approvedTotalCents > 0) {
+                            await stripe.paymentIntents.capture(booking.stripe_payment_intent_id, {
+                                amount_to_capture: approvedTotalCents,
+                            });
+                        }
+                    } else {
+                        await stripe.paymentIntents.capture(booking.stripe_payment_intent_id);
+                    }
                 } catch (stripeErr: any) {
-                    // Already captured is fine (race condition)
+                    // Already captured is fine (race condition or partial capture already finalized)
                     if (!stripeErr.message?.includes('already captured')) {
                         console.error("Stripe capture error:", stripeErr);
                         return NextResponse.json({ error: `Failed to capture payment: ${stripeErr.message}` }, { status: 400 });
