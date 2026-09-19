@@ -523,14 +523,14 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
                     <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-1.5">
                             <div className="flex items-center">
-                                <Label className="text-xs font-semibold text-gray-700">Business Day Starts</Label>
+                                <Label className="text-xs font-semibold text-gray-700">Notifications Start</Label>
                                 <InfoTooltip content="Time when SLA response timers resume and dispatch notifications begin (Default: 5:00 AM)." />
                             </div>
                             <Input type="time" value={businessStart} onChange={e => setBusinessStart(e.target.value)} className="h-9 text-sm bg-white" />
                         </div>
                         <div className="space-y-1.5">
                             <div className="flex items-center">
-                                <Label className="text-xs font-semibold text-gray-700">Business Day Ends (Cutoff)</Label>
+                                <Label className="text-xs font-semibold text-gray-700">Notifications End</Label>
                                 <InfoTooltip content="Time when SLA response timers pause, same-day cutoff occurs, and quiet hours begin (Default: 4:00 PM)." />
                             </div>
                             <Input type="time" value={businessEnd} onChange={e => setBusinessEnd(e.target.value)} className="h-9 text-sm bg-white" />
