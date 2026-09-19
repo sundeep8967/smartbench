@@ -862,6 +862,7 @@ export default function TimeClockClient({
                         booking={activeBooking}
                         breakPolicy={breakPolicy}
                         isActiveShift={!!optimisticActiveShift}
+                        scheduledShiftHours={scheduledShiftHours}
                     />
                 )}
 
