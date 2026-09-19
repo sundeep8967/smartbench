@@ -9,6 +9,13 @@ import { useToast } from "@/components/ui/use-toast";
 import { createClient } from "@/lib/supabase/client";
 import { Loader2, Save, Zap, Clock, CalendarDays, UserCheck, ShieldCheck, FileText, Info } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
 import { SameDaySlaModal } from "@/components/agreements/same-day-sla-modal";
 import { LongTermSlaModal } from "@/components/agreements/long-term-sla-modal";
 import { getSameDaySlaStatusAction, getLongTermSlaStatusAction } from "./agreements-actions";
@@ -69,6 +76,16 @@ function Toggle({ value, onChange, activeColor = "bg-primary" }: { value: boolea
         </button>
     );
 }
+
+const TIME_OPTIONS = Array.from({ length: 48 }, (_, i) => {
+    const hours = Math.floor(i / 2);
+    const minutes = i % 2 === 0 ? "00" : "30";
+    const value = `${String(hours).padStart(2, "0")}:${minutes}`;
+    const period = hours >= 12 ? "PM" : "AM";
+    const displayHour = hours === 0 ? 12 : hours > 12 ? hours - 12 : hours;
+    const label = `${displayHour}:${minutes} ${period}`;
+    return { value, label };
+});
 
 export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettingsTabProps) {
     const { toast } = useToast();
@@ -543,40 +560,42 @@ For the most booking opportunities, you should set the Start and End times to cl
                                 <Label className="text-xs font-semibold text-gray-700">Notifications Start</Label>
                                 <InfoTooltip content="Time when notification timers resume and dispatch notifications begin (e.g. 5:00 AM)." />
                             </div>
-                            <div className="relative">
-                                <Input
-                                    type="time"
-                                    value={businessStart}
-                                    onChange={e => setBusinessStart(e.target.value)}
-                                    placeholder="05:00"
-                                    className={`h-9 text-sm bg-white ${!businessStart ? "text-gray-400 placeholder:text-gray-400" : "text-gray-900 font-medium"}`}
-                                />
-                                {!businessStart && (
-                                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">
-                                        05:00 AM
-                                    </span>
-                                )}
-                            </div>
+                            <Select
+                                value={businessStart}
+                                onValueChange={val => setBusinessStart(val)}
+                            >
+                                <SelectTrigger className={`h-9 text-sm bg-white ${!businessStart ? "text-gray-400 font-normal" : "text-gray-900 font-medium"}`}>
+                                    <SelectValue placeholder="5:00 AM" />
+                                </SelectTrigger>
+                                <SelectContent className="max-h-60 bg-white z-50">
+                                    {TIME_OPTIONS.map(opt => (
+                                        <SelectItem key={`start-${opt.value}`} value={opt.value}>
+                                            {opt.label}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
                         </div>
                         <div className="space-y-1.5">
                             <div className="flex items-center">
                                 <Label className="text-xs font-semibold text-gray-700">Notifications End</Label>
                                 <InfoTooltip content="Time when notification timers pause, same-day cutoff occurs, and quiet hours begin (e.g. 8:00 PM)." />
                             </div>
-                            <div className="relative">
-                                <Input
-                                    type="time"
-                                    value={businessEnd}
-                                    onChange={e => setBusinessEnd(e.target.value)}
-                                    placeholder="20:00"
-                                    className={`h-9 text-sm bg-white ${!businessEnd ? "text-gray-400 placeholder:text-gray-400" : "text-gray-900 font-medium"}`}
-                                />
-                                {!businessEnd && (
-                                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">
-                                        08:00 PM
-                                    </span>
-                                )}
-                            </div>
+                            <Select
+                                value={businessEnd}
+                                onValueChange={val => setBusinessEnd(val)}
+                            >
+                                <SelectTrigger className={`h-9 text-sm bg-white ${!businessEnd ? "text-gray-400 font-normal" : "text-gray-900 font-medium"}`}>
+                                    <SelectValue placeholder="8:00 PM" />
+                                </SelectTrigger>
+                                <SelectContent className="max-h-60 bg-white z-50">
+                                    {TIME_OPTIONS.map(opt => (
+                                        <SelectItem key={`end-${opt.value}`} value={opt.value}>
+                                            {opt.label}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
                         </div>
                     </div>
                 </CardContent>
