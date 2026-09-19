@@ -696,13 +696,13 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
     useEffect(() => { loadPolicies(); }, [loadPolicies]);
 
     const openModal = (type?: PolicyType) => {
-        setUploadFile(null); setFileChosen(false); setSelfCertified(false); setRenewingType(type || null);
+        setUploadFile(null); setFileChosen(false); setSelfCertified(false); setRenewingType(null);
         setModalStep(1);
         setActivePolicyTab(type || "General_Liability");
         setForms({
-            General_Liability: { ...defaultPolicyForm(), selected: type === "General_Liability" || !type },
-            Workers_Compensation: { ...defaultPolicyForm(), selected: type === "Workers_Compensation" || !type },
-            Automobile_Liability: { ...defaultPolicyForm(), selected: type === "Automobile_Liability" || !type },
+            General_Liability: { ...defaultPolicyForm(), selected: type ? type === "General_Liability" : true },
+            Workers_Compensation: { ...defaultPolicyForm(), selected: type ? type === "Workers_Compensation" : true },
+            Automobile_Liability: { ...defaultPolicyForm(), selected: type ? type === "Automobile_Liability" : true },
         });
         setIsModalOpen(true);
     };
@@ -1172,7 +1172,9 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                                             toast({ title: "Select at least one insurance policy", variant: "destructive" });
                                             return;
                                         }
-                                        setActivePolicyTab(selectedTypes[0]);
+                                        if (!selectedTypes.includes(activePolicyTab)) {
+                                            setActivePolicyTab(selectedTypes[0]);
+                                        }
                                         setModalStep(2);
                                     }}
                                     disabled={selectedTypes.length === 0}
@@ -1388,6 +1390,7 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                                         <Button
                                             type="button"
                                             size="sm"
+                                            disabled={!validatePolicyForm(activePolicyTab, false)}
                                             onClick={() => {
                                                 if (!validatePolicyForm(activePolicyTab, true)) {
                                                     return;
@@ -1397,14 +1400,14 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                                                     setActivePolicyTab(selectedTypes[currentIdx + 1]);
                                                 }
                                             }}
-                                            className="cursor-pointer text-xs bg-primary hover:bg-primary/90 text-white font-semibold px-4"
+                                            className="cursor-pointer text-xs bg-primary hover:bg-primary/90 text-white font-semibold px-4 disabled:opacity-50 disabled:cursor-not-allowed"
                                         >
                                             Next
                                         </Button>
                                     ) : (
                                         <Button type="submit" size="sm"
-                                            disabled={saving || selectedTypes.length === 0 || !selfCertified || !(companyId || resolvedCompanyId)}
-                                            className="cursor-pointer text-xs bg-primary hover:bg-primary/90 text-white">
+                                            disabled={saving || selectedTypes.length === 0 || !selfCertified || !(companyId || resolvedCompanyId) || !selectedTypes.every(t => validatePolicyForm(t, false))}
+                                            className="cursor-pointer text-xs bg-primary hover:bg-primary/90 text-white disabled:opacity-50 disabled:cursor-not-allowed">
                                             {saving ? <Loader2 size={13} className="animate-spin mr-1.5" /> : <Upload size={13} className="mr-1.5" />}
                                             {saving ? "Saving..." : `Submit ${selectedTypes.length > 1 ? selectedTypes.length + " Policies" : "Policy"}`}
                                         </Button>
