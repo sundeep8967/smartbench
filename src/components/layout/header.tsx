@@ -447,24 +447,6 @@ export function Header() {
           </>
         ) : pathname === "/app/projects" ? (
           <div className="flex items-center space-x-2">
-            <Button variant="outline" size="sm" className="hidden md:flex items-center h-9 px-3" onClick={() => {
-                if (typeof window !== 'undefined') {
-                  window.dispatchEvent(new Event('triggerProjectsExport'));
-                }
-              }}
-            >
-              <Download size={16} className="mr-2" />
-              Export
-            </Button>
-            <Button variant="outline" size="sm" className="hidden md:flex items-center h-9 px-3" onClick={() => {
-                if (typeof window !== 'undefined') {
-                  window.dispatchEvent(new Event('triggerProjectsImport'));
-                }
-              }}
-            >
-              <Upload size={16} className="mr-2" />
-              Import
-            </Button>
             <CreateProjectDialog />
           </div>
         ) : pathname.includes("/bookings") ? (

@@ -246,13 +246,31 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
         Papa.parse(file, {
             header: true,
             skipEmptyLines: true,
+            transformHeader: (header) => header.trim().replace(/^\uFEFF/, ''),
             complete: async (results) => {
                 try {
                     const formattedData = results.data.map((row: any) => {
-                        const rawMeeting = (row["Meeting_Point"] || row.Meeting_Point || row.meeting_location_type || "").trim();
-                        let normalizedMeeting: string | null = null;
-                        let instructions = row.Instructions || row.meeting_instructions || null;
+                        const getVal = (aliases: string[]) => {
+                            for (const alias of aliases) {
+                                const matchedKey = Object.keys(row).find(
+                                    k => k.trim().toLowerCase() === alias.toLowerCase()
+                                );
+                                if (matchedKey && row[matchedKey] !== undefined && row[matchedKey] !== null) {
+                                    const val = String(row[matchedKey]).trim();
+                                    if (val) return val;
+                                }
+                            }
+                            return null;
+                        };
 
+                        const name = getVal(["Project Name", "Name", "Project"]);
+                        const address = getVal(["Address", "Site Address", "Street Address"]);
+                        const description = getVal(["Description", "Project Description"]);
+                        const earliestStart = getVal(["Earliest_Start", "Earliest Start", "Daily Start Time", "Start Time"]);
+                        const rawMeeting = (getVal(["Meeting_Point", "Meeting Point", "Meeting Location Type"]) || "").trim();
+                        let instructions = getVal(["Instructions", "Meeting Instructions"]);
+
+                        let normalizedMeeting: string | null = null;
                         if (rawMeeting.toLowerCase() === "front of house" || rawMeeting.toLowerCase() === "front_of_house") {
                             normalizedMeeting = "Front of House";
                         } else if (rawMeeting) {
@@ -263,13 +281,13 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                         }
 
                         return {
-                            name: row["Project Name"] || row.Name || row.name,
-                            address: row.Address || row.address,
-                            project_description: row.Description || row.project_description || null,
-                            daily_start_time: row.Earliest_Start || row.daily_start_time || null,
+                            name,
+                            address,
+                            project_description: description,
+                            daily_start_time: earliestStart,
                             meeting_location_type: normalizedMeeting,
                             meeting_instructions: instructions,
-                            timezone: row.Timezone || row.timezone || "America/Chicago",
+                            timezone: getVal(["Timezone"]) || "America/Chicago",
                             lat: 0,
                             lng: 0,
                         };

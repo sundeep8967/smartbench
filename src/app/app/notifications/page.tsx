@@ -243,62 +243,56 @@ export default function NotificationsPage() {
                                 <h4 className="text-xs font-bold tracking-wider text-text-tertiary ml-2">{groupName}</h4>
                                 <div className="space-y-3">
                                     {groupNotifications.map((notification) => (
-                                        <Card
-                                            noPadding
+                                        <div
                                             key={notification.id}
                                             onClick={() => handleOpenDetail(notification)}
-                                            className={`group relative overflow-hidden transition-all duration-300 rounded-2xl cursor-pointer border
-                                                ${!notification.read 
-                                                    ? "bg-white shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)] border-primary/20 hover:shadow-[0_8px_30px_-4px_rgba(0,0,0,0.1)]" 
-                                                    : "bg-gray-50/50 border-gray-100 shadow-sm hover:shadow-md hover:bg-white hover:border-card-border"}`}
+                                            className="group bg-white rounded-2xl border border-gray-200/80 shadow-[0_2px_8px_-2px_rgba(0,0,0,0.05)] hover:shadow-md hover:border-gray-300 transition-all duration-200 cursor-pointer p-4 sm:p-5 flex items-center justify-between gap-4"
                                         >
-                                            {/* Unread Indicator Line */}
-                                            {!notification.read && (
-                                                <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-primary shadow-[0_0_8px_var(--primary-foreground)]" />
-                                            )}
-
-                                            <div className="p-4 sm:p-5 flex gap-4 sm:gap-6 items-center">
-                                                {/* Icon */}
-                                                <div className={`p-2.5 sm:p-3 rounded-full border flex-shrink-0 shadow-sm transition-transform group-hover:scale-105 ${getIconBg(notification.type)}`}>
-                                                    {getIcon(notification.type)}
+                                            <div className="flex items-start gap-4 min-w-0 flex-1">
+                                                {/* Left Icon Badge */}
+                                                <div className="w-10 h-10 rounded-2xl bg-[#f0f4fc] border border-[#e0e8f6] flex items-center justify-center flex-shrink-0 mt-0.5">
+                                                    {notification.type === 'success' ? (
+                                                        <CheckCircle2 size={18} className="text-[#2b59c3]" />
+                                                    ) : notification.type === 'warning' ? (
+                                                        <AlertCircle size={18} className="text-[#2b59c3]" />
+                                                    ) : notification.type === 'error' ? (
+                                                        <XCircle size={18} className="text-[#2b59c3]" />
+                                                    ) : (
+                                                        <Info size={18} className="text-[#2b59c3]" />
+                                                    )}
                                                 </div>
 
-                                                {/* Content */}
-                                                <div className="flex-1 min-w-0">
-                                                    <div className="flex items-center gap-3 mb-1">
-                                                        <h3 className={`text-[15px] truncate tracking-tight ${!notification.read ? "font-semibold text-slate-800" : "font-medium text-slate-600"}`}>
+                                                {/* Title, Time & Message */}
+                                                <div className="min-w-0 flex-1">
+                                                    <div className="flex items-baseline gap-2.5 flex-wrap">
+                                                        <h3 className="text-[15px] font-semibold text-gray-900 tracking-tight">
                                                             {notification.title}
                                                         </h3>
-                                                        <span className="text-[11px] sm:text-xs font-medium text-slate-400 whitespace-nowrap">
+                                                        <span className="text-[13px] text-gray-400 font-normal">
                                                             {timeAgo(notification.created_at)}
                                                         </span>
                                                     </div>
-                                                    <p className={`text-[13px] sm:text-sm line-clamp-2 leading-relaxed ${!notification.read ? "text-slate-600" : "text-slate-400"}`}>
+                                                    <p className="text-[13px] text-gray-500 mt-1 line-clamp-1 leading-normal">
                                                         {notification.message}
                                                     </p>
                                                 </div>
-                                                
-                                                {/* Right Side Actions */}
-                                                <div className="flex items-center gap-3 flex-shrink-0">
-                                                    <Button
-                                                        size="sm"
-                                                        variant="outline"
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            handleOpenDetail(notification);
-                                                        }}
-                                                        className="text-xs font-semibold text-gray-700 bg-white hover:bg-gray-50 border-gray-200 shadow-xs"
-                                                    >
-                                                        View Details
-                                                    </Button>
-                                                    
-                                                    {/* Unread Dot Indicator */}
-                                                    {!notification.read && (
-                                                        <div className="h-2.5 w-2.5 rounded-full bg-primary shadow-[0_0_12px_var(--primary-foreground)]" />
-                                                    )}
-                                                </div>
                                             </div>
-                                        </Card>
+
+                                            {/* View Details Dark Button */}
+                                            <div className="flex items-center gap-2 flex-shrink-0">
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        handleOpenDetail(notification);
+                                                    }}
+                                                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#0f172a] hover:bg-[#1e293b] text-white text-[13px] font-medium transition-all shadow-xs cursor-pointer"
+                                                >
+                                                    <span>View Details</span>
+                                                    <ExternalLink size={14} className="opacity-90 stroke-[2.2]" />
+                                                </button>
+                                            </div>
+                                        </div>
                                     ))}
                                 </div>
                             </div>
