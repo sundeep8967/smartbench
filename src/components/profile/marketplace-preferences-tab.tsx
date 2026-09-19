@@ -355,15 +355,23 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                 <CardContent className="space-y-4">
                     <div className="flex items-center gap-4">
                         <div className="flex-1 space-y-2">
-                            <input
-                                type="range"
-                                min="5"
-                                max="150"
-                                step="5"
-                                value={travelRadius ?? 0}
-                                onChange={(e) => setTravelRadius(Number(e.target.value))}
-                                className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-primary"
-                            />
+                            <div className="relative py-2">
+                                <SliderPrimitive.Root
+                                    min={5}
+                                    max={150}
+                                    step={5}
+                                    value={[travelRadius ?? 50]}
+                                    onValueChange={(vals) => setTravelRadius(vals[0])}
+                                    className="relative flex w-full touch-none select-none items-center h-5 cursor-pointer"
+                                >
+                                    <SliderPrimitive.Track className="relative h-2.5 w-full grow overflow-hidden rounded-full bg-gray-200">
+                                        <SliderPrimitive.Range className={`absolute h-full rounded-full transition-all ${travelRadius !== null ? 'bg-primary' : 'bg-gray-300'}`} />
+                                    </SliderPrimitive.Track>
+                                    <SliderPrimitive.Thumb className={`block h-5 w-5 rounded-full border-2 bg-white shadow-md ring-offset-white transition-all hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
+                                        travelRadius !== null ? 'border-primary ring-1 ring-primary/30' : 'border-gray-300'
+                                    }`} />
+                                </SliderPrimitive.Root>
+                            </div>
                             <div className="flex justify-between text-xs text-text-tertiary">
                                 <span>5 miles</span>
                                 <span>50 miles</span>
@@ -445,8 +453,12 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                             <SliderPrimitive.Track className="relative h-2.5 w-full grow overflow-hidden rounded-full bg-gray-200">
                                 <SliderPrimitive.Range className={`absolute h-full rounded-full transition-all ${hasTimesSet ? 'bg-primary' : 'bg-gray-300'}`} />
                             </SliderPrimitive.Track>
-                            <SliderPrimitive.Thumb className="block h-5 w-5 rounded-full border-2 border-primary bg-white shadow-md ring-offset-white transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2" />
-                            <SliderPrimitive.Thumb className="block h-5 w-5 rounded-full border-2 border-primary bg-white shadow-md ring-offset-white transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2" />
+                            <SliderPrimitive.Thumb className={`block h-5 w-5 rounded-full border-2 bg-white shadow-md ring-offset-white transition-all hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
+                                hasTimesSet ? 'border-primary ring-1 ring-primary/30' : 'border-gray-300'
+                            }`} />
+                            <SliderPrimitive.Thumb className={`block h-5 w-5 rounded-full border-2 bg-white shadow-md ring-offset-white transition-all hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
+                                hasTimesSet ? 'border-primary ring-1 ring-primary/30' : 'border-gray-300'
+                            }`} />
                         </SliderPrimitive.Root>
 
                         {/* Timeline labels in 12h format */}
@@ -661,20 +673,20 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                 </CardContent>
             </Card>
 
-            {/* Long-Term Eligible Card */}
+            {/* Ongoing Bookings Card */}
             <Card className="border border-card-border shadow-sm">
                 <CardHeader className="pb-3">
                     <CardTitle className="text-lg font-bold text-gray-900 flex items-center gap-2">
                         <CalendarDays className="h-5 w-5 text-primary" />
-                        Long-Term Bookings
+                        Ongoing Bookings
                     </CardTitle>
                 </CardHeader>
                 <CardContent>
                     <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-100">
                         <div>
-                            <p className="text-sm font-semibold text-gray-900">Opt in to Long-Term Bookings</p>
+                            <p className="text-sm font-semibold text-gray-900">Opt in to Ongoing Bookings</p>
                             <p className="text-xs text-text-secondary mt-0.5">
-                                Allow companies to book you for more than one week, subject to {(() => {
+                                Allow companies to book you for ongoing placement, subject to {(() => {
                                     const days = ltSlaStatus.companyRecallDays || 3;
                                     const article = [8, 11, 18, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89].includes(days) ? "an" : "a";
                                     return days === 3 ? "a three business day recall." : `${article} ${days} business day recall.`;
@@ -742,7 +754,7 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                     {/* ── Inline disable-confirm prompt ── */}
                     {longTermConfirmOff && (
                         <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 mt-3">
-                            <span className="font-medium">Disabling will hide you from long-term search results. Confirm?</span>
+                            <span className="font-medium">Disabling will hide you from ongoing search results. Confirm?</span>
                             <div className="flex items-center gap-2 shrink-0">
                                 <button
                                     type="button"
@@ -767,7 +779,7 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
 
                     {longTermEligible && !ltSlaStatus.companyAccepted && !longTermConfirmOff && (
                         <p className="text-[11.5px] text-amber-800 bg-amber-50/80 border border-amber-200 rounded-lg px-3 py-2 mt-3 leading-relaxed">
-                            ⏳ <strong>Awaiting Company Activation:</strong> You have opted in, but your company administrator must also enable Long-Term Bookings in Company Settings before your profile will appear in live long-term searches.
+                            ⏳ <strong>Awaiting Company Activation:</strong> You have opted in, but your company administrator must also enable Ongoing Bookings in Company Settings before your profile will appear in live ongoing searches.
                         </p>
                     )}
                     {longTermEligible && !longTermConfirmOff && (

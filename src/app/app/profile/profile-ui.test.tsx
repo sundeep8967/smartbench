@@ -411,8 +411,9 @@ describe('Profile UI Tabs Functional Tests', () => {
             />
         );
 
-        // Leave Company button must NOT be rendered for company admin
+        // Leave Company button and entire My Account card must NOT be rendered for company admin
         expect(screen.queryByRole('button', { name: 'Leave Company' })).not.toBeInTheDocument();
+        expect(screen.queryByText('My Account')).not.toBeInTheDocument();
     });
 
     it('GeneralProfileTab: shows "Leave Company" button when user is NOT company admin', () => {
@@ -433,8 +434,9 @@ describe('Profile UI Tabs Functional Tests', () => {
             />
         );
 
-        // Leave Company button must be rendered for regular worker
+        // Leave Company button and My Account card must be rendered for regular worker
         expect(screen.getByRole('button', { name: 'Leave Company' })).toBeInTheDocument();
+        expect(screen.getByText('My Account')).toBeInTheDocument();
     });
 
     it('CredentialSection: handles State & Municipal Licenses with 50-state dropdown and perpetual expiration', () => {

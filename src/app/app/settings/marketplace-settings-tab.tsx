@@ -309,7 +309,7 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
                             <Zap className="h-4 w-4 text-primary" />
                         </div>
                         <div className="flex items-center">
-                            <CardTitle className="text-sm font-bold text-gray-900">Same-Day Listings</CardTitle>
+                            <CardTitle className="text-sm font-bold text-gray-900">Same-Day Bookings</CardTitle>
                             <InfoTooltip content="Allow your workers to appear in urgent same-day searches (posted after your business day cutoff)." />
                         </div>
                     </div>
@@ -321,25 +321,7 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
                                 <p className="text-sm font-semibold text-gray-900">Enable Same-Day Opt-In</p>
                                 <InfoTooltip content="Workers who individually opt-in will appear in same-day marketplace searches." />
                             </div>
-                            {slaStatus.accepted ? (
-                                <div className="flex items-center gap-2 pt-0.5">
-                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
-                                        <ShieldCheck className="h-3 w-3 text-emerald-600" />
-                                        Company SLA Accepted ({slaStatus.version ? `v${slaStatus.version}` : 'v1.0'})
-                                    </span>
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                             setSlaModalReadOnly(true);
-                                            setSlaModalOpen(true);
-                                        }}
-                                        className="text-[11px] text-primary hover:underline font-semibold flex items-center gap-0.5 cursor-pointer"
-                                    >
-                                        <FileText className="h-3 w-3" />
-                                        View Agreement
-                                    </button>
-                                </div>
-                            ) : (
+                            {!slaStatus.accepted && (
                                 <div className="flex items-center gap-2 pt-0.5">
                                     <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md">
                                         Company SLA Acceptance Required
@@ -394,14 +376,16 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
                             <span className="text-emerald-600">·</span>
                             <span>Accepted on {slaStatus.acceptedAt ? new Date(slaStatus.acceptedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "–"}</span>
                             <span className="text-emerald-600">·</span>
-                            <a
-                                href="/agreements/same-day-sla"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="font-semibold text-emerald-700 underline hover:text-emerald-900 inline-flex items-center gap-0.5"
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setSlaModalReadOnly(true);
+                                    setSlaModalOpen(true);
+                                }}
+                                className="font-semibold text-emerald-700 underline hover:text-emerald-900 inline-flex items-center gap-0.5 cursor-pointer"
                             >
-                                View SLA ↗
-                            </a>
+                                View Agreement
+                            </button>
                         </p>
                     )}
 
@@ -414,7 +398,7 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
                 </CardContent>
             </Card>
 
-            {/* ─── Long-Term Opt-In ─── */}
+            {/* ─── Long-Term (Ongoing) Opt-In ─── */}
             <Card className="border border-card-border shadow-sm">
                 <CardHeader className="pb-3">
                     <div className="flex items-center gap-2">
@@ -422,7 +406,7 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
                             <CalendarDays className="h-4 w-4 text-primary" />
                         </div>
                         <div className="flex items-center">
-                            <CardTitle className="text-sm font-bold text-gray-900">Long-Term Bookings</CardTitle>
+                            <CardTitle className="text-sm font-bold text-gray-900">Ongoing Bookings</CardTitle>
                             <InfoTooltip content={`Allow companies to book your workers for more than one week, subject to ${(() => {
                                 const days = Number(recallNoticeDays) || 3;
                                 const article = [8, 11, 18, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89].includes(days) ? "an" : "a";
@@ -435,28 +419,10 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
                     <div className="flex items-center justify-between p-3.5 bg-gray-50 rounded-xl border border-gray-100">
                         <div className="space-y-1">
                             <div className="flex items-center">
-                                <p className="text-sm font-semibold text-gray-900">Enable Long-Term Opt-In</p>
+                                <p className="text-sm font-semibold text-gray-900">Enable Ongoing Opt-In</p>
                                 <InfoTooltip content="Allow companies to book your workers for extended engagements beyond standard single-week shifts." />
                             </div>
-                            {ltSlaStatus.accepted ? (
-                                <div className="flex items-center gap-2 pt-0.5">
-                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
-                                        <ShieldCheck className="h-3 w-3 text-emerald-600" />
-                                        Company SLA Accepted ({ltSlaStatus.version ? `v${ltSlaStatus.version}` : 'v1.0'})
-                                    </span>
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setLtSlaModalReadOnly(true);
-                                            setLtSlaModalOpen(true);
-                                        }}
-                                        className="text-[11px] text-primary hover:underline font-semibold flex items-center gap-0.5 cursor-pointer"
-                                    >
-                                        <FileText className="h-3 w-3" />
-                                        View Agreement
-                                    </button>
-                                </div>
-                            ) : (
+                            {!ltSlaStatus.accepted && (
                                 <div className="flex items-center gap-2 pt-0.5">
                                     <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md">
                                         Company SLA Acceptance Required
@@ -477,15 +443,29 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
                         </div>
                         <Toggle value={longTermOptIn} onChange={handleToggleLongTerm} activeColor="bg-primary" />
                     </div>
+
+                    {/* ── SLA Active confirmation banner ── */}
+                    {longTermOptIn && ltSlaStatus.accepted && (
+                        <p className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 mt-3 flex items-center gap-1.5 flex-wrap">
+                            <span className="font-semibold">✓ Ongoing SLA Active</span>
+                            <span className="text-emerald-600">·</span>
+                            <span>Accepted on {ltSlaStatus.acceptedAt ? new Date(ltSlaStatus.acceptedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "–"}</span>
+                            <span className="text-emerald-600">·</span>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setLtSlaModalReadOnly(true);
+                                    setLtSlaModalOpen(true);
+                                }}
+                                className="font-semibold text-emerald-700 underline hover:text-emerald-900 inline-flex items-center gap-0.5 cursor-pointer"
+                            >
+                                View Agreement
+                            </button>
+                        </p>
+                    )}
+
                     {longTermOptIn && (
                         <div className="mt-3 space-y-3">
-                            <p className="text-xs text-primary bg-primary/5 border border-primary/20 rounded-lg px-3 py-2">
-                                📅 Long-Term Bookings are enabled. You retain {(() => {
-                                    const days = Number(recallNoticeDays) || 3;
-                                    const article = [8, 11, 18, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89].includes(days) ? "an" : "a";
-                                    return `${article} ${days}-business-day recall right to bring back any worker from a placement.`;
-                                })()}
-                            </p>
                             <div className="space-y-1.5 p-3.5 bg-gray-50/80 rounded-xl border border-gray-200">
                                 <div className="flex items-center justify-between">
                                     <div className="flex items-center">
@@ -495,9 +475,6 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
                                         </Label>
                                         <InfoTooltip content="Minimum: 3 days. You can increase this number, but not make it smaller than 3 days." />
                                     </div>
-                                    <span className="text-xs font-bold text-primary bg-primary/10 border border-primary/20 rounded px-2 py-0.5">
-                                        {Number(recallNoticeDays) || 3} day{Number(recallNoticeDays) !== 1 ? "s" : ""}
-                                    </span>
                                 </div>
                                 <div className="flex items-center gap-3">
                                     <Input
@@ -529,7 +506,7 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
                 </CardContent>
             </Card>
 
-            {/* ─── Business Hours ─── */}
+            {/* ─── Notification Hours ─── */}
             <Card className="border border-card-border shadow-sm">
                 <CardHeader className="pb-3">
                     <div className="flex items-center gap-2">
@@ -537,7 +514,7 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
                             <Clock className="h-4 w-4 text-green-600" />
                         </div>
                         <div className="flex items-center">
-                            <CardTitle className="text-sm font-bold text-gray-900">Business Hours (Absolute SLA Window)</CardTitle>
+                            <CardTitle className="text-sm font-bold text-gray-900">Notification Hours</CardTitle>
                             <InfoTooltip content="All SLA response timers advance during Business Hours and pause outside of them. All hours outside of Business Hours automatically become Quiet Hours (no calls, SMS, or IVR alerts)." />
                         </div>
                     </div>
@@ -546,14 +523,14 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
                     <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-1.5">
                             <div className="flex items-center">
-                                <Label className="text-xs font-semibold text-gray-700">Business Day Starts</Label>
+                                <Label className="text-xs font-semibold text-gray-700">Notifications Start</Label>
                                 <InfoTooltip content="Time when SLA response timers resume and dispatch notifications begin (Default: 5:00 AM)." />
                             </div>
                             <Input type="time" value={businessStart} onChange={e => setBusinessStart(e.target.value)} className="h-9 text-sm bg-white" />
                         </div>
                         <div className="space-y-1.5">
                             <div className="flex items-center">
-                                <Label className="text-xs font-semibold text-gray-700">Business Day Ends (Cutoff)</Label>
+                                <Label className="text-xs font-semibold text-gray-700">Notifications End</Label>
                                 <InfoTooltip content="Time when SLA response timers pause, same-day cutoff occurs, and quiet hours begin (Default: 4:00 PM)." />
                             </div>
                             <Input type="time" value={businessEnd} onChange={e => setBusinessEnd(e.target.value)} className="h-9 text-sm bg-white" />
