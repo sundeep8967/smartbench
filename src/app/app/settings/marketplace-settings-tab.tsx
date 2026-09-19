@@ -506,7 +506,7 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
                 </CardContent>
             </Card>
 
-            {/* ─── Business Hours ─── */}
+            {/* ─── Notification Hours ─── */}
             <Card className="border border-card-border shadow-sm">
                 <CardHeader className="pb-3">
                     <div className="flex items-center gap-2">
@@ -514,7 +514,7 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
                             <Clock className="h-4 w-4 text-green-600" />
                         </div>
                         <div className="flex items-center">
-                            <CardTitle className="text-sm font-bold text-gray-900">Business Hours (Absolute SLA Window)</CardTitle>
+                            <CardTitle className="text-sm font-bold text-gray-900">Notification Hours</CardTitle>
                             <InfoTooltip content="All SLA response timers advance during Business Hours and pause outside of them. All hours outside of Business Hours automatically become Quiet Hours (no calls, SMS, or IVR alerts)." />
                         </div>
                     </div>
