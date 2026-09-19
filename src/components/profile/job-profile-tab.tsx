@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/components/ui/use-toast";
 import { getWorkerRolesAction, saveWorkerRolesAction } from "@/app/app/settings/actions";
-import { Briefcase, Plus, X, Loader2, Trash2, Info, Save } from "lucide-react";
+import { Briefcase, Plus, X, Loader2, Trash2, Info, Save, Search, ChevronDown } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 function InfoTooltip({ text, side = "top" }: { text: string; side?: "top" | "bottom" | "left" | "right" }) {
@@ -39,6 +39,7 @@ const EXPERIENCE_OPTIONS = ["0 - 1", "1 +", "2 +", "3 +", "5 +", "8 +", "10 +", 
 interface TradeItem {
     id: string;
     name: string;
+    is_favorite?: boolean;
 }
 
 interface RoleItem {
@@ -116,6 +117,36 @@ function RoleEditorCard({
     const availableRoles = rolesForTrade(role.trade_id);
     const availableSpecialties = specialtiesForRole(role.trade_id, role.role_id);
 
+    const [tradeSearchText, setTradeSearchText] = useState("");
+    const [isTradeMenuOpen, setIsTradeMenuOpen] = useState(false);
+
+    // Popular trades configuration matching the Marketplace pattern
+    const POPULAR_TRADE_NAMES = ["HVAC", "Plumbing", "Electrical", "Carpentry"];
+    const popularTrades = trades.filter((t) =>
+        POPULAR_TRADE_NAMES.some((p) => p.toLowerCase() === t.name?.toLowerCase()) || Boolean(t.is_favorite)
+    ).sort((a, b) => {
+        const idxA = POPULAR_TRADE_NAMES.findIndex((p) => p.toLowerCase() === a.name?.toLowerCase());
+        const idxB = POPULAR_TRADE_NAMES.findIndex((p) => p.toLowerCase() === b.name?.toLowerCase());
+        if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+        if (idxA !== -1) return -1;
+        if (idxB !== -1) return 1;
+        return a.name.localeCompare(b.name);
+    });
+
+    const popularTradeIds = new Set(popularTrades.map((t) => t.id));
+    const otherTrades = trades
+        .filter((t) => !popularTradeIds.has(t.id))
+        .sort((a, b) => a.name.localeCompare(b.name));
+
+    const searchedPopularTrades = popularTrades.filter((t) =>
+        !tradeSearchText.trim() || t.name.toLowerCase().includes(tradeSearchText.trim().toLowerCase())
+    );
+    const searchedOtherTrades = otherTrades.filter((t) =>
+        !tradeSearchText.trim() || t.name.toLowerCase().includes(tradeSearchText.trim().toLowerCase())
+    );
+
+    const selectedTradeName = trades.find((t) => t.id === role.trade_id)?.name;
+
     return (
         <Card className="border border-card-border shadow-sm">
             <CardHeader className="pb-3 border-b border-gray-100 bg-gray-50/50">
@@ -143,22 +174,101 @@ function RoleEditorCard({
             </CardHeader>
             <CardContent className="p-5 space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-start">
-                    {/* Trade Selector */}
+                    {/* Trade Selector - Searchable, Scrollable, with Popular Trades */}
                     <div className="sm:col-span-4 space-y-1.5">
                         <Label className="text-xs font-bold text-gray-700">Trade {isRequired && <span className="text-red-500">*</span>}</Label>
-                        <Select
-                            value={role.trade_id || ""}
-                            onValueChange={(val) => onChange({ ...role, trade_id: val, role_id: "", specialty_ids: [] })}
+                        <DropdownMenu
+                            open={isTradeMenuOpen}
+                            onOpenChange={(open) => {
+                                setIsTradeMenuOpen(open);
+                                if (!open) setTradeSearchText("");
+                            }}
                         >
-                            <SelectTrigger className="w-full bg-white">
-                                <SelectValue placeholder="Select trade..." />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {trades.map((t) => (
-                                    <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
+                            <DropdownMenuTrigger asChild>
+                                <button
+                                    type="button"
+                                    className="flex h-10 w-full items-center justify-between rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm ring-offset-white placeholder:text-neutral-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:ring-offset-1 text-left cursor-pointer hover:border-gray-400 transition-colors"
+                                >
+                                    <span className={`block truncate ${selectedTradeName ? "text-neutral-900 font-medium" : "text-neutral-500"}`}>
+                                        {selectedTradeName || "Select trade..."}
+                                    </span>
+                                    <ChevronDown className="h-4 w-4 opacity-50 shrink-0 ml-1.5" />
+                                </button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="start" className="w-[calc(100vw-2rem)] sm:w-72 p-2 bg-white rounded-lg shadow-xl border border-gray-200 z-50">
+                                {/* Search All input */}
+                                <div className="relative mb-2">
+                                    <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                                    <Input
+                                        placeholder="Search All"
+                                        value={tradeSearchText}
+                                        onChange={(e) => setTradeSearchText(e.target.value)}
+                                        className="h-8 pl-8 pr-2 text-xs"
+                                        autoFocus
+                                    />
+                                </div>
+
+                                {/* Scrollable list with max-height and custom scrollbar */}
+                                <div className="max-h-60 overflow-y-auto space-y-2 pr-1">
+                                    {/* Popular Trades */}
+                                    {searchedPopularTrades.length > 0 && (
+                                        <div>
+                                            <div className="text-[11px] font-bold text-[#1e3a8a] px-2 py-1 uppercase tracking-wider">
+                                                Popular
+                                            </div>
+                                            <div className="space-y-0.5">
+                                                {searchedPopularTrades.map((t) => (
+                                                    <button
+                                                        key={t.id}
+                                                        type="button"
+                                                        onClick={() => {
+                                                            onChange({ ...role, trade_id: t.id, role_id: "", specialty_ids: [] });
+                                                            setIsTradeMenuOpen(false);
+                                                            setTradeSearchText("");
+                                                        }}
+                                                        className={`w-full text-left px-2 py-1.5 rounded text-xs hover:bg-gray-100 truncate cursor-pointer transition-colors ${
+                                                            role.trade_id === t.id ? "font-bold text-primary bg-blue-50" : "text-gray-700"
+                                                        }`}
+                                                    >
+                                                        {t.name}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {/* All Trades */}
+                                    <div>
+                                        <div className="text-[11px] font-bold text-gray-500 px-2 py-1 uppercase tracking-wider border-t border-gray-100 mt-1 pt-1.5">
+                                            All Trades
+                                        </div>
+                                        <div className="space-y-0.5">
+                                            {searchedOtherTrades.map((t) => (
+                                                <button
+                                                    key={t.id}
+                                                    type="button"
+                                                    onClick={() => {
+                                                        onChange({ ...role, trade_id: t.id, role_id: "", specialty_ids: [] });
+                                                        setIsTradeMenuOpen(false);
+                                                        setTradeSearchText("");
+                                                    }}
+                                                    className={`w-full text-left px-2 py-1.5 rounded text-xs hover:bg-gray-100 truncate cursor-pointer transition-colors ${
+                                                        role.trade_id === t.id ? "font-bold text-primary bg-blue-50" : "text-gray-700"
+                                                    }`}
+                                                >
+                                                    {t.name}
+                                                </button>
+                                            ))}
+                                            {searchedPopularTrades.length === 0 && searchedOtherTrades.length === 0 && (
+                                                <div className="p-3 text-xs text-gray-500 text-center">
+                                                    No trades match &ldquo;{tradeSearchText}&rdquo;
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
                     </div>
 
                     {/* Role Selector */}

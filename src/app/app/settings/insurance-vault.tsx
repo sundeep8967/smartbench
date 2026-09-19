@@ -458,10 +458,7 @@ function ComplianceBadge({ status, policies = [] }: { status: string; policies?:
     if (status === "verified_unrestricted") return (
         <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200">
             <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-            <div>
-                <p className="text-xs font-bold text-emerald-800">Verified — Unrestricted</p>
-                <p className="text-[10px] text-emerald-700">Can list workers openly and execute bookings immediately.</p>
-            </div>
+            <p className="text-xs font-bold text-emerald-800">Active Insurance Policies Meet SmartBench Requirements</p>
         </div>
     );
     if (status === "verified_restricted") return (
