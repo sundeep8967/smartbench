@@ -157,7 +157,7 @@ function PillCategorySection({
     title,
     items,
     emptyFallback = "None",
-    maxVisible = 4,
+    maxVisible = 3,
 }: PillCategorySectionProps) {
     // Sort items so matches come first
     const sorted = [...items].sort((a, b) => {
@@ -165,18 +165,17 @@ function PillCategorySection({
         return a.isMatch ? -1 : 1;
     });
 
-    // 2-row clamp: Allows Row 1 and Row 2 to be utilized. If > 4 items, shows 4 items across 2 rows + "+n More" pill!
-    const shouldClamp = sorted.length > 4;
-    const visibleCount = shouldClamp ? maxVisible : sorted.length;
-    const visibleItems = sorted.slice(0, visibleCount);
-    const hiddenItems = sorted.slice(visibleCount);
+    // Pure JS-controlled visibility: show up to maxVisible items, then a "+n More" pill.
+    // Do NOT use CSS max-h/overflow-hidden clipping — that hides items without counting them.
+    const visibleItems = sorted.slice(0, maxVisible);
+    const hiddenItems = sorted.slice(maxVisible);
 
     return (
         <div className="space-y-1">
             <p className="text-[10px] font-bold text-slate-400 tracking-wider uppercase">
                 {title}
             </p>
-            <div className="flex flex-wrap items-center gap-1.5 min-h-[22px] max-h-[58px] overflow-hidden">
+            <div className="flex flex-wrap items-center gap-1.5 min-h-[22px]">
                 {visibleItems.length > 0 ? (
                     visibleItems.map((item, idx) => (
                         <span
@@ -497,7 +496,7 @@ export const MarketplaceWorkerCard = forwardRef<HTMLDivElement, MarketplaceWorke
                         title="SECTOR & PROJECT TYPE"
                         items={sectorItems}
                         emptyFallback="COMMERCIAL"
-                        maxVisible={4}
+                        maxVisible={3}
                     />
 
                     {/* ── ROW 4: Category 2 - SPECIALTIES ── */}
@@ -505,7 +504,7 @@ export const MarketplaceWorkerCard = forwardRef<HTMLDivElement, MarketplaceWorke
                         title="SPECIALTIES"
                         items={specialtyItems}
                         emptyFallback="STANDARD TRADE SCOPE"
-                        maxVisible={4}
+                        maxVisible={3}
                     />
 
                     {/* ── ROW 5: Category 3 - CREDENTIALS ── */}
@@ -513,7 +512,7 @@ export const MarketplaceWorkerCard = forwardRef<HTMLDivElement, MarketplaceWorke
                         title="CREDENTIALS"
                         items={certItems}
                         emptyFallback="VERIFIED ID & INSURANCE"
-                        maxVisible={4}
+                        maxVisible={3}
                     />
 
                     {/* ── ROW 6: Role Inversion (SECONDARY ROLES vs PRIMARY ROLE) ── */}
