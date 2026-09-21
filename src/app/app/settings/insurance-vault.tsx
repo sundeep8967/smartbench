@@ -695,11 +695,23 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
     const openModal = (type?: PolicyType) => {
         setUploadFile(null); setFileChosen(false); setSelfCertified(false); setRenewingType(null);
         setModalStep(1);
-        setActivePolicyTab(type || "General_Liability");
+
+        // If a specific type was requested (e.g. from empty state button), select only that type.
+        // Otherwise, if some policies already exist, default to only the missing policies so active policies aren't accidentally overwritten.
+        // If no policies exist at all, select all 3 (standard initial ACORD 25 upload).
+        const hasMissing = missingTypes.length > 0;
+        const defaultSelected = (t: PolicyType) => {
+            if (type) return t === type;
+            if (policies.length > 0 && hasMissing) return missingTypes.includes(t);
+            return true;
+        };
+
+        const initialTab = type || (policies.length > 0 && hasMissing ? missingTypes[0] : "General_Liability");
+        setActivePolicyTab(initialTab);
         setForms({
-            General_Liability: { ...defaultPolicyForm(), selected: type ? type === "General_Liability" : true },
-            Workers_Compensation: { ...defaultPolicyForm(), selected: type ? type === "Workers_Compensation" : true },
-            Automobile_Liability: { ...defaultPolicyForm(), selected: type ? type === "Automobile_Liability" : true },
+            General_Liability: { ...defaultPolicyForm(), selected: defaultSelected("General_Liability") },
+            Workers_Compensation: { ...defaultPolicyForm(), selected: defaultSelected("Workers_Compensation") },
+            Automobile_Liability: { ...defaultPolicyForm(), selected: defaultSelected("Automobile_Liability") },
         });
         setIsModalOpen(true);
     };
@@ -940,6 +952,7 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
         const targetCompanyId = companyId || resolvedCompanyId;
         if (!targetCompanyId) return;
         if (selectedTypes.length === 0) { toast({ title: "Select at least one policy type", variant: "destructive" }); return; }
+        if (!uploadFile) { toast({ title: "Certificate PDF Required", description: "You must attach a PDF certificate to complete insurance upload.", variant: "destructive" }); return; }
         if (!selfCertified) { toast({ title: "Self-Certification Required", variant: "destructive" }); return; }
         for (const type of selectedTypes) {
             const f = forms[type];
@@ -1132,16 +1145,20 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                                 </div>
 
                                 <div className="space-y-3">
-                                    <Label className="text-xs font-semibold text-gray-700">Please choose the insurance policies defined in this PDF.</Label>
+                                    <div className="flex items-center justify-between">
+                                        <Label className="text-xs font-semibold text-gray-700">Please choose the insurance policies defined in this PDF.</Label>
+                                        <span className="text-[11px] text-gray-500">PDF is required to proceed</span>
+                                    </div>
                                     <div className="space-y-2">
                                         {ALL_TYPES.map(type => {
                                             const meta = POLICY_META[type];
                                             const isSelected = forms[type].selected;
+                                            const isAlreadyActive = coveredTypes.includes(type);
                                             return (
                                                 <div key={type}
                                                     role="button"
                                                     tabIndex={0}
-                                                    className={`flex items-center gap-2.5 px-3 py-2 rounded-lg border transition-colors cursor-pointer select-none ${isSelected ? "bg-blue-50 border-blue-200" : "bg-gray-50 border-gray-200 hover:border-gray-300"}`}
+                                                    className={`flex items-center justify-between px-3 py-2 rounded-lg border transition-colors cursor-pointer select-none ${isSelected ? "bg-blue-50 border-blue-200" : "bg-gray-50 border-gray-200 hover:border-gray-300"}`}
                                                     onClick={() => setForm(type, { ...forms[type], selected: !isSelected })}
                                                     onKeyDown={(e) => {
                                                         if (e.key === "Enter" || e.key === " ") {
@@ -1149,9 +1166,11 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                                                             setForm(type, { ...forms[type], selected: !isSelected });
                                                         }
                                                     }}>
-                                                    <Checkbox checked={isSelected} className="pointer-events-none" tabIndex={-1} />
-                                                    <span className={`text-xs font-semibold ${meta.color}`}>{meta.short}</span>
-                                                    <span className="text-xs text-gray-600">{meta.label}</span>
+                                                    <div className="flex items-center gap-2.5">
+                                                        <Checkbox checked={isSelected} className="pointer-events-none" tabIndex={-1} />
+                                                        <span className={`text-xs font-semibold ${meta.color}`}>{meta.short}</span>
+                                                        <span className="text-xs text-gray-600">{meta.label}</span>
+                                                    </div>
                                                 </div>
                                             );
                                         })}
@@ -1165,6 +1184,10 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                                     type="button"
                                     size="sm"
                                     onClick={() => {
+                                        if (!uploadFile) {
+                                            toast({ title: "Certificate PDF Required", description: "Please attach your insurance certificate PDF document to proceed.", variant: "destructive" });
+                                            return;
+                                        }
                                         if (selectedTypes.length === 0) {
                                             toast({ title: "Select at least one insurance policy", variant: "destructive" });
                                             return;
@@ -1174,8 +1197,8 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
                                         }
                                         setModalStep(2);
                                     }}
-                                    disabled={selectedTypes.length === 0}
-                                    className="cursor-pointer text-xs bg-primary hover:bg-primary/90 text-white font-semibold px-4"
+                                    disabled={!uploadFile || selectedTypes.length === 0}
+                                    className="cursor-pointer text-xs bg-primary hover:bg-primary/90 text-white font-semibold px-4 disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
                                     Next
                                 </Button>

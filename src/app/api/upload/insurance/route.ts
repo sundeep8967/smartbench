@@ -145,14 +145,17 @@ export async function POST(req: NextRequest) {
 
         let publicUrl: string | null = null;
 
-        if (file) {
-            if (!expirationDate) {
-                return NextResponse.json({ error: "Expiration date is required" }, { status: 400 });
-            }
+        if (!file) {
+            return NextResponse.json({ error: "Insurance certificate PDF file is required" }, { status: 400 });
+        }
 
-            const safeFileName = `${member.company_id}/${insuranceType}_${Date.now()}.pdf`;
-            const arrayBuffer = await file.arrayBuffer();
-            const buffer = new Uint8Array(arrayBuffer);
+        if (!expirationDate) {
+            return NextResponse.json({ error: "Expiration date is required" }, { status: 400 });
+        }
+
+        const safeFileName = `${member.company_id}/${insuranceType}_${Date.now()}.pdf`;
+        const arrayBuffer = await file.arrayBuffer();
+        const buffer = new Uint8Array(arrayBuffer);
 
             let bucket = "insurance-docs";
             const { error: e1 } = await adminSupabase.storage
@@ -171,7 +174,6 @@ export async function POST(req: NextRequest) {
 
             const { data: urlData } = adminSupabase.storage.from(bucket).getPublicUrl(safeFileName);
             publicUrl = urlData.publicUrl;
-        }
 
         // Deactivate existing active policies of this type for this company
         await adminSupabase
