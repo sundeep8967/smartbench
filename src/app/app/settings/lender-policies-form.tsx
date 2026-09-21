@@ -290,19 +290,16 @@ export function LenderPoliciesForm({ company, initialData, companyId, onSaved }:
                                 </Select>
                             </div>
 
-                            {/* 3. Minimum Billable Hours */}
+                            {/* 3. No-Show Fee */}
                             <div className="space-y-2">
                                 <div className="flex items-center gap-1.5">
-                                    <Label className="text-sm font-semibold text-gray-900">Minimum Billable Hours</Label>
+                                    <Label className="text-sm font-semibold text-gray-900">No-Show Fee</Label>
                                     <InfoTooltip
                                         side="top"
                                         content={
                                             <div className="space-y-1.5">
                                                 <p className="font-semibold text-white">No-Show Fee Policy:</p>
-                                                <p className="text-slate-300">Billable hours charged when a worker or supervisor fails to show (up to a maximum of 8 hours).</p>
-                                                <p className="text-amber-300 font-medium">
-                                                    <span className="font-semibold text-amber-200">Important Note:</span> The No-Show Fee should never exceed the amount of hours of the Booking. If the No-Show Fee is applied to a Borrower, then the Borrower will also be responsible for paying the full SmartBench Fee for the original booking.
-                                                </p>
+                                                <p className="text-slate-300">Billable hours charged when a worker or supervisor fails to show.</p>
                                             </div>
                                         }
                                     />

@@ -97,8 +97,6 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
     const [businessEnd, setBusinessEnd]       = useState<string>(company?.business_hours_end?.slice(0, 5) ?? "");
     const timezone                            = company?.timezone ?? "America/Chicago";
 
-    const [minBillableHours, setMinBillableHours]   = useState<number>(Number(company?.min_billable_hours ?? 4));
-
     // SLA Agreement Modal & Status State (Same-Day)
     const [slaStatus, setSlaStatus] = useState<{
         accepted: boolean;
@@ -140,7 +138,6 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
         businessStart: company?.business_hours_start?.slice(0, 5) ?? "",
         businessEnd: company?.business_hours_end?.slice(0, 5) ?? "",
         timezone: company?.timezone ?? "America/Chicago",
-        minBillableHours: Number(company?.min_billable_hours ?? 4),
         recallNoticeDays: Math.max(3, Number(company?.long_term_recall_notice_days ?? company?.recall_notice_days ?? 3)),
     }), [company]);
 
@@ -152,7 +149,6 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
         businessStart,
         businessEnd,
         timezone,
-        minBillableHours,
         recallNoticeDays,
     }), [
         sameDayOptIn,
@@ -160,7 +156,6 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
         businessStart,
         businessEnd,
         timezone,
-        minBillableHours,
         recallNoticeDays,
     ]);
 
@@ -292,7 +287,6 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
                     quiet_hours_start: (businessEnd || "20:00") + ":00",
                     quiet_hours_end: (businessStart || "05:00") + ":00",
                     timezone,
-                    min_billable_hours: minBillableHours,
                 }),
             });
             if (!res.ok) {
@@ -597,35 +591,6 @@ For the most booking opportunities, you should set the Start and End times to cl
                                 </SelectContent>
                             </Select>
                         </div>
-                    </div>
-                </CardContent>
-            </Card>
-
-            {/* ─── Minimum Billable Hours Floor ─── */}
-            <Card className="border border-card-border shadow-sm">
-                <CardHeader className="pb-3">
-                    <div className="flex items-center gap-2">
-                        <div className="h-8 w-8 rounded-lg bg-emerald-50 flex items-center justify-center">
-                            <Clock className="h-4 w-4 text-emerald-600" />
-                        </div>
-                        <div className="flex items-center">
-                            <CardTitle className="text-sm font-bold text-gray-900">Minimum Billable Hours Floor</CardTitle>
-                            <InfoTooltip content="Minimum guaranteed billable hours per shift for your dispatched workers (e.g. 4.0 hours). Short shifts below this floor will still bill for this minimum duration to protect worker wages and contractor overhead." />
-                        </div>
-                    </div>
-                </CardHeader>
-                <CardContent className="pt-0">
-                    <div className="flex items-center gap-3">
-                        <Input
-                            type="number"
-                            min="1"
-                            max="12"
-                            step="0.5"
-                            value={minBillableHours}
-                            onChange={e => setMinBillableHours(parseFloat(e.target.value) || 4)}
-                            className="h-9 w-32 text-sm bg-white font-semibold"
-                        />
-                        <span className="text-xs font-medium text-gray-700">hours minimum per shift</span>
                     </div>
                 </CardContent>
             </Card>
