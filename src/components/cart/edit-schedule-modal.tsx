@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
     Dialog,
     DialogContent,
@@ -37,7 +37,88 @@ export function EditScheduleModal({
     const [saving, setSaving] = useState(false);
     const [currentMonthOffset, setCurrentMonthOffset] = useState(0);
 
+    // Availability data
+    const [availableDatesList, setAvailableDatesList] = useState<string[] | null>(
+        cartItem.worker_availability?.available_dates || null
+    );
+    const [blockedDatesList, setBlockedDatesList] = useState<string[]>(
+        cartItem.worker_availability?.blocked_dates || []
+    );
+    const [bookedDatesList, setBookedDatesList] = useState<string[]>([]);
+    const [availStartDate, setAvailStartDate] = useState<string | null>(
+        cartItem.worker_availability?.start_date || null
+    );
+    const [availEndDate, setAvailEndDate] = useState<string | null>(
+        cartItem.worker_availability?.end_date || null
+    );
+    const [loadingAvail, setLoadingAvail] = useState(false);
+
+    // Reset selected dates & offset when opening or cartItem changes
+    useEffect(() => {
+        if (open && cartItem) {
+            const freshDates = Array.isArray(cartItem.selected_dates) && cartItem.selected_dates.length > 0
+                ? [...cartItem.selected_dates].sort()
+                : cartItem.start_date
+                ? [cartItem.start_date.split('T')[0]]
+                : [];
+            setSelectedDates(freshDates);
+            setCurrentMonthOffset(0);
+
+            // Fetch live availability & booked dates for this worker
+            const workerId = cartItem.worker_id || cartItem.employee_id;
+            if (workerId) {
+                setLoadingAvail(true);
+                fetch(`/api/employees/availability?worker_id=${workerId}`)
+                    .then(res => res.json())
+                    .then(data => {
+                        if (data.booked_dates) {
+                            setBookedDatesList(data.booked_dates);
+                        }
+                        if (data.availability && data.availability.length > 0) {
+                            const av = data.availability[0];
+                            setAvailableDatesList(av.available_dates || null);
+                            setBlockedDatesList(av.blocked_dates || []);
+                            setAvailStartDate(av.start_date || null);
+                            setAvailEndDate(av.end_date || null);
+                        } else if (cartItem.worker_availability) {
+                            setAvailableDatesList(cartItem.worker_availability.available_dates || null);
+                            setBlockedDatesList(cartItem.worker_availability.blocked_dates || []);
+                            setAvailStartDate(cartItem.worker_availability.start_date || null);
+                            setAvailEndDate(cartItem.worker_availability.end_date || null);
+                        }
+                    })
+                    .catch(() => {
+                        if (cartItem.worker_availability) {
+                            setAvailableDatesList(cartItem.worker_availability.available_dates || null);
+                            setBlockedDatesList(cartItem.worker_availability.blocked_dates || []);
+                            setAvailStartDate(cartItem.worker_availability.start_date || null);
+                            setAvailEndDate(cartItem.worker_availability.end_date || null);
+                        }
+                    })
+                    .finally(() => {
+                        setLoadingAvail(false);
+                    });
+            }
+        }
+    }, [open, cartItem?.id, cartItem?.worker_id, cartItem?.employee_id]);
+
     const isOngoing = cartItem.booking_type === 'Long-Term' || cartItem.booking_type === 'long';
+
+    // Availability checker: matches marketplace logic
+    const isDateAvailable = (dateStr: string) => {
+        // If worker has explicit available_dates list defined, date must be in it
+        if (availableDatesList && availableDatesList.length > 0 && !availableDatesList.includes(dateStr)) {
+            return false;
+        }
+        // Check worker start/end boundaries if present
+        if (availStartDate && dateStr < availStartDate.slice(0, 10)) return false;
+        if (availEndDate && dateStr > availEndDate.slice(0, 10)) return false;
+        // Check blocked dates
+        if (blockedDatesList && blockedDatesList.includes(dateStr)) return false;
+        // Check existing bookings
+        if (bookedDatesList && bookedDatesList.includes(dateStr)) return false;
+        return true;
+    };
 
     // Calendar generation for 4 weeks from today + currentMonthOffset
     const baseDate = new Date();
@@ -62,7 +143,9 @@ export function EditScheduleModal({
         return `${year}-${month}-${day}`;
     };
 
-    const toggleDate = (dateStr: string) => {
+    const toggleDate = (dateStr: string, isAvail: boolean) => {
+        if (!isAvail && !selectedDates.includes(dateStr)) return;
+
         if (isOngoing) {
             // For ongoing, only single start date
             setSelectedDates([dateStr]);
@@ -170,28 +253,68 @@ export function EditScheduleModal({
                             const dateStr = formatDateIso(dateObj);
                             const isPast = dateObj < today;
                             const isSelected = selectedDates.includes(dateStr);
-                            const isWeekend = dateObj.getDay() === 0 || dateObj.getDay() === 6;
+                            const isAvail = !isPast && isDateAvailable(dateStr);
+                            const canInteract = !isPast && (isAvail || isSelected);
+
+                            let dayStyle = "";
+                            if (isPast) {
+                                dayStyle = "text-gray-300 bg-gray-50/50 cursor-not-allowed border border-transparent";
+                            } else if (isSelected) {
+                                // Navy / primary selected (matching marketplace #1e3a8a / primary)
+                                dayStyle = "bg-[#1e3a8a] text-white font-bold border-[#1e3a8a] shadow-xs cursor-pointer ring-2 ring-blue-900/30";
+                            } else if (isAvail) {
+                                // Light Pale Green Color: Worker Is Available this day
+                                dayStyle = "bg-[#dcfce7] text-[#14532d] border-[#bbf7d0] hover:bg-[#bbf7d0] font-semibold cursor-pointer shadow-2xs";
+                            } else {
+                                // Not available
+                                dayStyle = "bg-transparent text-gray-300 hover:bg-gray-50/60 cursor-not-allowed border border-transparent";
+                            }
 
                             return (
                                 <button
                                     key={idx}
                                     type="button"
-                                    disabled={isPast}
-                                    onClick={() => toggleDate(dateStr)}
-                                    className={`h-9 rounded-lg text-xs font-bold transition-all flex flex-col items-center justify-center cursor-pointer ${
+                                    disabled={!canInteract}
+                                    onClick={() => toggleDate(dateStr, isAvail)}
+                                    title={
                                         isPast
-                                            ? "text-gray-300 bg-gray-50/50 cursor-not-allowed"
+                                            ? `Past date: ${dateStr}`
                                             : isSelected
-                                            ? "bg-primary text-white shadow-xs ring-2 ring-primary/40"
-                                            : isWeekend
-                                            ? "text-gray-400 bg-slate-50 hover:bg-slate-100"
-                                            : "text-gray-800 bg-white border border-gray-200 hover:border-primary hover:text-primary"
-                                    }`}
+                                            ? `Selected: ${dateStr}`
+                                            : isAvail
+                                            ? `Available: ${dateStr}`
+                                            : `Unavailable: ${dateStr}`
+                                    }
+                                    className={`h-9 rounded-lg text-xs font-bold transition-all flex flex-col items-center justify-center ${dayStyle}`}
                                 >
                                     <span>{dateObj.getDate()}</span>
                                 </button>
                             );
                         })}
+                    </div>
+
+                    {/* Legend */}
+                    <div className="flex items-center justify-between px-1 py-1 text-[11px] text-gray-600 border-t border-gray-100">
+                        <div className="flex items-center gap-3">
+                            <span className="flex items-center gap-1.5 font-medium">
+                                <span className="w-3.5 h-3.5 rounded bg-[#1e3a8a] border border-[#1e3a8a]" />
+                                Selected
+                            </span>
+                            <span className="flex items-center gap-1.5 font-medium">
+                                <span className="w-3.5 h-3.5 rounded bg-[#dcfce7] border border-[#bbf7d0]" />
+                                Available
+                            </span>
+                            <span className="flex items-center gap-1.5 font-medium text-gray-400">
+                                <span className="w-3.5 h-3.5 rounded bg-transparent border border-gray-200" />
+                                Unavailable
+                            </span>
+                        </div>
+                        {loadingAvail && (
+                            <span className="flex items-center gap-1 text-gray-400 text-[10px]">
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                                Checking availability...
+                            </span>
+                        )}
                     </div>
 
                     {/* Currently selected summary */}
