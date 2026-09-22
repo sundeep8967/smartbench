@@ -94,111 +94,145 @@ export function CheckoutStep2Insurance({
                             {isExpanded && (
                                 <div className="p-5 sm:p-6 space-y-4 bg-white border-t border-gray-100">
                                     {/* Policy 1: Commercial General Liability */}
-                                    <div className="p-4 rounded-xl border border-gray-200 bg-gray-50/40 space-y-3">
-                                        <div className="flex items-center justify-between">
-                                            <span className="text-xs font-bold uppercase tracking-wider text-gray-900">
-                                                COMMERCIAL GENERAL LIABILITY
-                                            </span>
-                                            <span className="text-xs text-gray-500 font-medium">
-                                                Carrier: <strong className="text-gray-700 font-semibold">Travelers</strong> | Exp: <strong className="text-gray-700 font-semibold">11/15/2026</strong>
-                                            </span>
-                                        </div>
+                                    {(() => {
+                                        const cgl = group.policies?.find((p: any) => 
+                                            p.insurance_type?.toLowerCase().includes('general') || 
+                                            p.insurance_type?.toLowerCase().includes('liability') ||
+                                            p.insurance_type === 'Commercial General Liability'
+                                        );
+                                        const cglDocUrl = cgl?.document_url || "/sample-coi.pdf";
+                                        const cglExp = cgl?.expiration_date ? new Date(cgl.expiration_date).toLocaleDateString('en-US') : "11/15/2026";
 
-                                        <div className="space-y-1 text-xs">
-                                            <span className="text-[10px] font-bold uppercase text-gray-400 block tracking-wider">
-                                                SELF-ATTESTED:
-                                            </span>
-                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-gray-700">
-                                                <p>• Per Occurrence: <strong className="font-semibold text-gray-900">$1,000,000</strong></p>
-                                                <p>• General Aggregate: <strong className="font-semibold text-gray-900">$2,000,000</strong></p>
-                                                <p>• Additional Insured: <strong className="font-semibold text-gray-900">Blanket Policy</strong></p>
-                                                <p>• Waiver of Subrogation: <strong className="font-semibold text-gray-900">Yes</strong></p>
+                                        return (
+                                            <div className="p-4 rounded-xl border border-gray-200 bg-gray-50/40 space-y-3">
+                                                <div className="flex items-center justify-between">
+                                                    <span className="text-xs font-bold uppercase tracking-wider text-gray-900">
+                                                        COMMERCIAL GENERAL LIABILITY
+                                                    </span>
+                                                    <span className="text-xs text-gray-500 font-medium">
+                                                        Carrier: <strong className="text-gray-700 font-semibold">Travelers</strong> | Exp: <strong className="text-gray-700 font-semibold">{cglExp}</strong>
+                                                    </span>
+                                                </div>
+
+                                                <div className="space-y-1 text-xs">
+                                                    <span className="text-[10px] font-bold uppercase text-gray-400 block tracking-wider">
+                                                        SELF-ATTESTED:
+                                                    </span>
+                                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-gray-700">
+                                                        <p>• Per Occurrence: <strong className="font-semibold text-gray-900">$1,000,000</strong></p>
+                                                        <p>• General Aggregate: <strong className="font-semibold text-gray-900">$2,000,000</strong></p>
+                                                        <p>• Additional Insured: <strong className="font-semibold text-gray-900">Blanket Policy</strong></p>
+                                                        <p>• Waiver of Subrogation: <strong className="font-semibold text-gray-900">Yes</strong></p>
+                                                    </div>
+                                                </div>
+
+                                                <div className="pt-1">
+                                                    <a
+                                                        href={cglDocUrl}
+                                                        target="_blank"
+                                                        rel="noreferrer"
+                                                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+                                                    >
+                                                        <FileText size={14} />
+                                                        <span>View COI Document (PDF)</span>
+                                                    </a>
+                                                </div>
                                             </div>
-                                        </div>
-
-                                        <div className="pt-1">
-                                            <a
-                                                href="/sample-coi.pdf"
-                                                target="_blank"
-                                                rel="noreferrer"
-                                                className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
-                                            >
-                                                <FileText size={14} />
-                                                <span>View COI Document (PDF)</span>
-                                            </a>
-                                        </div>
-                                    </div>
+                                        );
+                                    })()}
 
                                     {/* Policy 2: Workers' Compensation */}
-                                    <div className="p-4 rounded-xl border border-gray-200 bg-gray-50/40 space-y-3">
-                                        <div className="flex items-center justify-between">
-                                            <span className="text-xs font-bold uppercase tracking-wider text-gray-900">
-                                                WORKERS' COMPENSATION
-                                            </span>
-                                            <span className="text-xs text-gray-500 font-medium">
-                                                Carrier: <strong className="text-gray-700 font-semibold">Travelers</strong> | Exp: <strong className="text-gray-700 font-semibold">11/15/2026</strong>
-                                            </span>
-                                        </div>
+                                    {(() => {
+                                        const wc = group.policies?.find((p: any) => 
+                                            p.insurance_type?.toLowerCase().includes('comp') ||
+                                            p.insurance_type === "Workers' Compensation"
+                                        );
+                                        const wcDocUrl = wc?.document_url || "/sample-coi.pdf";
+                                        const wcExp = wc?.expiration_date ? new Date(wc.expiration_date).toLocaleDateString('en-US') : "11/15/2026";
 
-                                        <div className="space-y-1 text-xs">
-                                            <span className="text-[10px] font-bold uppercase text-gray-400 block tracking-wider">
-                                                SELF-ATTESTED:
-                                            </span>
-                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-gray-700">
-                                                <p>• Part 1: <strong className="font-semibold text-gray-900">Statutory (MN, WI)</strong></p>
-                                                <p>• Part 2: <strong className="font-semibold text-gray-900">$1,000,000</strong></p>
-                                                <p>• Alternate Employer Endorsement: <strong className="font-semibold text-gray-900">Blanket</strong></p>
-                                                <p>• Waiver of Subrogation: <strong className="font-semibold text-gray-900">Yes</strong></p>
+                                        return (
+                                            <div className="p-4 rounded-xl border border-gray-200 bg-gray-50/40 space-y-3">
+                                                <div className="flex items-center justify-between">
+                                                    <span className="text-xs font-bold uppercase tracking-wider text-gray-900">
+                                                        WORKERS' COMPENSATION
+                                                    </span>
+                                                    <span className="text-xs text-gray-500 font-medium">
+                                                        Carrier: <strong className="text-gray-700 font-semibold">Travelers</strong> | Exp: <strong className="text-gray-700 font-semibold">{wcExp}</strong>
+                                                    </span>
+                                                </div>
+
+                                                <div className="space-y-1 text-xs">
+                                                    <span className="text-[10px] font-bold uppercase text-gray-400 block tracking-wider">
+                                                        SELF-ATTESTED:
+                                                    </span>
+                                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-gray-700">
+                                                        <p>• Part 1: <strong className="font-semibold text-gray-900">Statutory (MN, WI)</strong></p>
+                                                        <p>• Part 2: <strong className="font-semibold text-gray-900">$1,000,000</strong></p>
+                                                        <p>• Alternate Employer Endorsement: <strong className="font-semibold text-gray-900">Blanket</strong></p>
+                                                        <p>• Waiver of Subrogation: <strong className="font-semibold text-gray-900">Yes</strong></p>
+                                                    </div>
+                                                </div>
+
+                                                <div className="pt-1">
+                                                    <a
+                                                        href={wcDocUrl}
+                                                        target="_blank"
+                                                        rel="noreferrer"
+                                                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+                                                    >
+                                                        <FileText size={14} />
+                                                        <span>View COI Document (PDF)</span>
+                                                    </a>
+                                                </div>
                                             </div>
-                                        </div>
-
-                                        <div className="pt-1">
-                                            <a
-                                                href="/sample-coi.pdf"
-                                                target="_blank"
-                                                rel="noreferrer"
-                                                className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
-                                            >
-                                                <FileText size={14} />
-                                                <span>View COI Document (PDF)</span>
-                                            </a>
-                                        </div>
-                                    </div>
+                                        );
+                                    })()}
 
                                     {/* Policy 3: Commercial Automobile */}
-                                    <div className="p-4 rounded-xl border border-gray-200 bg-gray-50/40 space-y-3">
-                                        <div className="flex items-center justify-between">
-                                            <span className="text-xs font-bold uppercase tracking-wider text-gray-900">
-                                                COMMERCIAL AUTOMOBILE
-                                            </span>
-                                            <span className="text-xs text-gray-500 font-medium">
-                                                Carrier: <strong className="text-gray-700 font-semibold">Progressive</strong> | Exp: <strong className="text-gray-700 font-semibold">09/30/2026</strong>
-                                            </span>
-                                        </div>
+                                    {(() => {
+                                        const auto = group.policies?.find((p: any) => 
+                                            p.insurance_type?.toLowerCase().includes('auto') ||
+                                            p.insurance_type === "Commercial Automobile"
+                                        );
+                                        const autoDocUrl = auto?.document_url || "/sample-coi.pdf";
+                                        const autoExp = auto?.expiration_date ? new Date(auto.expiration_date).toLocaleDateString('en-US') : "09/30/2026";
 
-                                        <div className="space-y-1 text-xs">
-                                            <span className="text-[10px] font-bold uppercase text-gray-400 block tracking-wider">
-                                                SELF-ATTESTED:
-                                            </span>
-                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-gray-700">
-                                                <p>• Covered Autos: <strong className="font-semibold text-gray-900">Any Auto</strong></p>
-                                                <p>• Combined Single Limit: <strong className="font-semibold text-gray-900">$1,000,000</strong></p>
-                                                <p>• Additional Insured: <strong className="font-semibold text-gray-900">Blanket</strong></p>
+                                        return (
+                                            <div className="p-4 rounded-xl border border-gray-200 bg-gray-50/40 space-y-3">
+                                                <div className="flex items-center justify-between">
+                                                    <span className="text-xs font-bold uppercase tracking-wider text-gray-900">
+                                                        COMMERCIAL AUTOMOBILE
+                                                    </span>
+                                                    <span className="text-xs text-gray-500 font-medium">
+                                                        Carrier: <strong className="text-gray-700 font-semibold">Progressive</strong> | Exp: <strong className="text-gray-700 font-semibold">{autoExp}</strong>
+                                                    </span>
+                                                </div>
+
+                                                <div className="space-y-1 text-xs">
+                                                    <span className="text-[10px] font-bold uppercase text-gray-400 block tracking-wider">
+                                                        SELF-ATTESTED:
+                                                    </span>
+                                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-gray-700">
+                                                        <p>• Covered Autos: <strong className="font-semibold text-gray-900">Any Auto</strong></p>
+                                                        <p>• Combined Single Limit: <strong className="font-semibold text-gray-900">$1,000,000</strong></p>
+                                                        <p>• Additional Insured: <strong className="font-semibold text-gray-900">Blanket</strong></p>
+                                                    </div>
+                                                </div>
+
+                                                <div className="pt-1">
+                                                    <a
+                                                        href={autoDocUrl}
+                                                        target="_blank"
+                                                        rel="noreferrer"
+                                                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+                                                    >
+                                                        <FileText size={14} />
+                                                        <span>View COI Document (PDF)</span>
+                                                    </a>
+                                                </div>
                                             </div>
-                                        </div>
-
-                                        <div className="pt-1">
-                                            <a
-                                                href="/sample-coi.pdf"
-                                                target="_blank"
-                                                rel="noreferrer"
-                                                className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
-                                            >
-                                                <FileText size={14} />
-                                                <span>View COI Document (PDF)</span>
-                                            </a>
-                                        </div>
-                                    </div>
+                                        );
+                                    })()}
                                 </div>
                             )}
                         </div>
