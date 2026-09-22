@@ -97,6 +97,25 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
     const [businessEnd, setBusinessEnd]       = useState<string>(company?.business_hours_end?.slice(0, 5) ?? "");
     const timezone                            = company?.timezone ?? "America/Chicago";
 
+    // Synchronize form state whenever company prop updates
+    useEffect(() => {
+        if (company) {
+            setSameDayOptIn(company.same_day_opt_in ?? false);
+            setLongTermOptIn(company.long_term_opt_in ?? false);
+            setBusinessStart(company.business_hours_start?.slice(0, 5) ?? "");
+            setBusinessEnd(company.business_hours_end?.slice(0, 5) ?? "");
+            setRecallNoticeDays(Math.max(3, Number(company.long_term_recall_notice_days ?? company.recall_notice_days ?? 3)));
+            setBaselineSnapshot(JSON.stringify({
+                sameDayOptIn: company.same_day_opt_in ?? false,
+                longTermOptIn: company.long_term_opt_in ?? false,
+                businessStart: company.business_hours_start?.slice(0, 5) ?? "",
+                businessEnd: company.business_hours_end?.slice(0, 5) ?? "",
+                timezone: company.timezone ?? "America/Chicago",
+                recallNoticeDays: Math.max(3, Number(company.long_term_recall_notice_days ?? company.recall_notice_days ?? 3)),
+            }));
+        }
+    }, [company?.id, company?.business_hours_start, company?.business_hours_end]);
+
     // SLA Agreement Modal & Status State (Same-Day)
     const [slaStatus, setSlaStatus] = useState<{
         accepted: boolean;
@@ -282,10 +301,10 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
                     long_term_opt_in: longTermOptIn,
                     recall_notice_days: finalNotice,
                     long_term_recall_notice_days: finalNotice,
-                    business_hours_start: (businessStart || "05:00") + ":00",
-                    business_hours_end: (businessEnd || "20:00") + ":00",
-                    quiet_hours_start: (businessEnd || "20:00") + ":00",
-                    quiet_hours_end: (businessStart || "05:00") + ":00",
+                    business_hours_start: (businessStart || "05:30") + ":00",
+                    business_hours_end: (businessEnd || "21:00") + ":00",
+                    quiet_hours_start: (businessEnd || "21:00") + ":00",
+                    quiet_hours_end: (businessStart || "05:30") + ":00",
                     timezone,
                 }),
             });
@@ -550,16 +569,13 @@ For the most booking opportunities, you should set the Start and End times to cl
                 <CardContent className="pt-0">
                     <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-1.5">
-                            <div className="flex items-center">
-                                <Label className="text-xs font-semibold text-gray-700">Notifications Start</Label>
-                                <InfoTooltip content="Time when notification timers resume and dispatch notifications begin (e.g. 5:00 AM)." />
-                            </div>
+                            <Label className="text-xs font-semibold text-gray-700">Notifications Start</Label>
                             <Select
                                 value={businessStart}
                                 onValueChange={val => setBusinessStart(val)}
                             >
-                                <SelectTrigger className={`h-9 text-sm bg-white ${!businessStart ? "text-gray-400 font-normal" : "text-gray-900 font-medium"}`}>
-                                    <SelectValue placeholder="5:00 AM" />
+                                <SelectTrigger className={`h-9 text-sm bg-white ${!businessStart ? "[&>span]:!text-gray-400 [&>span]:!font-normal text-gray-400 font-normal" : "[&>span]:!text-gray-900 text-gray-900 font-medium"}`}>
+                                    <SelectValue placeholder="5:30 AM" />
                                 </SelectTrigger>
                                 <SelectContent className="max-h-60 bg-white z-50">
                                     {TIME_OPTIONS.map(opt => (
@@ -571,16 +587,13 @@ For the most booking opportunities, you should set the Start and End times to cl
                             </Select>
                         </div>
                         <div className="space-y-1.5">
-                            <div className="flex items-center">
-                                <Label className="text-xs font-semibold text-gray-700">Notifications End</Label>
-                                <InfoTooltip content="Time when notification timers pause, same-day cutoff occurs, and quiet hours begin (e.g. 8:00 PM)." />
-                            </div>
+                            <Label className="text-xs font-semibold text-gray-700">Notifications End</Label>
                             <Select
                                 value={businessEnd}
                                 onValueChange={val => setBusinessEnd(val)}
                             >
-                                <SelectTrigger className={`h-9 text-sm bg-white ${!businessEnd ? "text-gray-400 font-normal" : "text-gray-900 font-medium"}`}>
-                                    <SelectValue placeholder="8:00 PM" />
+                                <SelectTrigger className={`h-9 text-sm bg-white ${!businessEnd ? "[&>span]:!text-gray-400 [&>span]:!font-normal text-gray-400 font-normal" : "[&>span]:!text-gray-900 text-gray-900 font-medium"}`}>
+                                    <SelectValue placeholder="9:00 PM" />
                                 </SelectTrigger>
                                 <SelectContent className="max-h-60 bg-white z-50">
                                     {TIME_OPTIONS.map(opt => (

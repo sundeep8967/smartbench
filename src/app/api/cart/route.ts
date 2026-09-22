@@ -145,12 +145,25 @@ export async function GET(request: NextRequest) {
             }
         });
 
+        // Fetch worker availability (Legal.md §2, available_dates for calendar display)
+        const { data: availabilityRecords } = await supabase
+            .from('worker_availability')
+            .select('worker_id, available_dates, blocked_dates, start_date, end_date')
+            .in('worker_id', employeeIds)
+            .eq('is_active', true);
+
+        const availabilityMap = new Map<string, any>();
+        (availabilityRecords || []).forEach((av: any) => {
+            availabilityMap.set(av.worker_id, av);
+        });
+
         // Map for frontend consistency
         const responseData = cartItems.map(item => ({
             ...item,
             employee_id: item.worker_id,
             employee_profile: item.employee_profile,
             employee_roles: workerRolesMap.get(item.worker_id) || [],
+            worker_availability: availabilityMap.get(item.worker_id) || null,
             lender_company: lenderCompanyMap.get(item.worker_id) || null,
             certifications: certsMap.get(item.worker_id) || [],
             employee_user: {
