@@ -591,10 +591,8 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, isSup
                     <CardTitle className="text-lg font-bold text-gray-900 flex items-center gap-2">
                         <Globe className="h-5 w-5 text-primary" />
                         Languages
+                        <InfoTooltip text="List the languages you speak to match with bilingual job sites and crews." />
                     </CardTitle>
-                    <CardDescription>
-                        List the languages you speak to match with bilingual job sites and crews.
-                    </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
                     {/* English Proficiency — Required */}
@@ -634,9 +632,6 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, isSup
                     }`}>
                         <div>
                             <h3 className="text-sm font-bold text-gray-900">Additional Languages <span className="text-text-tertiary font-normal text-xs">(Optional)</span></h3>
-                            <p className="text-xs text-text-secondary mt-0.5">
-                                Add other languages you speak to match with bilingual crews and job sites.
-                            </p>
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start max-w-2xl">
                             <div className="sm:col-span-5 space-y-1.5">
