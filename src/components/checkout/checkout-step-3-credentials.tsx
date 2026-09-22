@@ -79,6 +79,32 @@ export function CheckoutStep3Credentials({
                             {/* Accordion Details */}
                             {isExpanded && (
                                 <div className="p-5 sm:p-6 space-y-5 bg-white border-t border-gray-100 text-xs">
+                                    {/* If cart item has actual certifications, display them */}
+                                    {Array.isArray(item.certifications) && item.certifications.length > 0 && (
+                                        <div className="space-y-3 pb-4 border-b border-gray-100">
+                                            <span className="text-[10px] font-extrabold uppercase tracking-wider text-gray-400 block">
+                                                VERIFIED &amp; UPLOADED CERTIFICATIONS
+                                            </span>
+                                            <div className="space-y-2">
+                                                {item.certifications.map((c: any) => {
+                                                    const docUrl = c.document_url || "/sample-cert.pdf";
+                                                    const expStr = c.expiration_date ? new Date(c.expiration_date).toLocaleDateString('en-US') : "Active";
+                                                    return (
+                                                        <div key={c.id || c.name} className="flex items-start justify-between bg-gray-50/60 p-3 rounded-xl border border-gray-200">
+                                                            <div>
+                                                                <p className="font-bold text-gray-900">{c.name}</p>
+                                                                <p className="text-gray-500 mt-0.5">Expires: <strong>{expStr}</strong></p>
+                                                            </div>
+                                                            <a href={docUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline font-semibold shrink-0">
+                                                                <FileText size={13} /> View Certificate (PDF)
+                                                            </a>
+                                                        </div>
+                                                    );
+                                                })}
+                                            </div>
+                                        </div>
+                                    )}
+
                                     {/* 1. State & Municipal Licenses */}
                                     <div className="space-y-1.5 pb-4 border-b border-gray-100">
                                         <span className="text-[10px] font-extrabold uppercase tracking-wider text-gray-400 block">
