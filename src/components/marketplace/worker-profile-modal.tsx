@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { formatSectorName, formatProjectTypeName } from "@/lib/utils/format-trade-scope";
 
 interface WorkerProfileModalProps {
     worker: WorkerData | null;
@@ -107,8 +108,8 @@ export function WorkerProfileModal({
             setSelectedRoleType("primary");
             const role = worker.primary_role || worker.secondary_roles?.[0] || null;
             const initialSpec = role?.specialties?.[0]?.id || role?.specialties?.[0]?.name || "";
-            const initialSec = role?.sectors?.[0] || "Commercial";
-            const initialPt = role?.project_types?.[0] || "New Construction";
+            const initialSec = formatSectorName(role?.sectors?.[0] || "Commercial");
+            const initialPt = formatProjectTypeName(role?.project_types?.[0] || "New Construction");
             setSelectedSpecialty(initialSpec);
             setSelectedSector(initialSec);
             setSelectedProjectType(initialPt);
@@ -151,16 +152,16 @@ export function WorkerProfileModal({
             setSelectedSpecialty("");
         }
 
-        const availableSectors = activeRole.sectors && activeRole.sectors.length > 0
+        const availableSectors = (activeRole.sectors && activeRole.sectors.length > 0
             ? activeRole.sectors
-            : ["Commercial", "Residential", "Industrial"];
+            : ["Commercial", "Residential", "Industrial"]).map(sec => formatSectorName(sec));
         if (!availableSectors.includes(selectedSector)) {
             setSelectedSector(availableSectors[0]);
         }
 
-        const availablePts = activeRole.project_types && activeRole.project_types.length > 0
+        const availablePts = (activeRole.project_types && activeRole.project_types.length > 0
             ? activeRole.project_types
-            : ["New Construction", "Renovation / Remodel", "Service & Repair"];
+            : ["New Construction", "Renovation", "Service & Repair"]).map(pt => formatProjectTypeName(pt));
         if (!availablePts.includes(selectedProjectType)) {
             setSelectedProjectType(availablePts[0]);
         }
@@ -488,25 +489,25 @@ export function WorkerProfileModal({
     // Helper to render role details (Sectors, Project Types, Specialties)
     const renderRoleContent = (role: WorkerRole) => {
         let sectors = role.sectors && role.sectors.length > 0 ? [...role.sectors] : ["Commercial", "Residential"];
-        let projectTypes = role.project_types && role.project_types.length > 0 ? [...role.project_types] : ["Remodeling/Retrofit", "New Construction"];
+        let projectTypes = role.project_types && role.project_types.length > 0 ? [...role.project_types] : ["Renovation", "New Construction"];
         let specs = role.specialties ? [...role.specialties] : [];
 
         // Sort items so matches come first
         sectors.sort((a, b) => {
-            const aMatch = isTermMatch(a);
-            const bMatch = isTermMatch(b);
+            const aLabel = formatSectorName(a);
+            const bLabel = formatSectorName(b);
+            const aMatch = isTermMatch(aLabel, undefined, [a]);
+            const bMatch = isTermMatch(bLabel, undefined, [b]);
             return aMatch === bMatch ? 0 : aMatch ? -1 : 1;
         });
 
         projectTypes.sort((a, b) => {
-            const aMatch = isTermMatch(ptClean(a));
-            const bMatch = isTermMatch(ptClean(b));
+            const aLabel = formatProjectTypeName(a);
+            const bLabel = formatProjectTypeName(b);
+            const aMatch = isTermMatch(aLabel, undefined, [a]);
+            const bMatch = isTermMatch(bLabel, undefined, [b]);
             return aMatch === bMatch ? 0 : aMatch ? -1 : 1;
         });
-
-        function ptClean(t: string) {
-            return t;
-        }
 
         specs.sort((a, b) => {
             const aMatch = isTermMatch(a.name, a.id);
@@ -529,10 +530,11 @@ export function WorkerProfileModal({
                         </span>
                         <div className="flex flex-wrap items-center gap-1.5">
                             {sectors.map((sec, idx) => {
-                                const isMatch = isTermMatch(sec);
+                                const formattedSec = formatSectorName(sec);
+                                const isMatch = isTermMatch(formattedSec, undefined, [sec]);
                                 const secKey = sec.toLowerCase().replace(/[^a-z0-9]+/g, "_");
-                                const secExp = sectorYearsMap[secKey] ?? sectorYearsMap[sec] ?? sectorYearsMap[sec.toLowerCase()];
-                                const pillLabel = formatPillText(sec, secExp, role.years_of_experience);
+                                const secExp = sectorYearsMap[secKey] ?? sectorYearsMap[sec] ?? sectorYearsMap[sec.toLowerCase()] ?? sectorYearsMap[formattedSec.toLowerCase()];
+                                const pillLabel = formatPillText(formattedSec, secExp, role.years_of_experience);
 
                                 return (
                                     <span
@@ -558,10 +560,11 @@ export function WorkerProfileModal({
                         </span>
                         <div className="flex flex-wrap items-center gap-1.5">
                             {projectTypes.map((pt, idx) => {
-                                const isMatch = isTermMatch(pt);
+                                const formattedPt = formatProjectTypeName(pt);
+                                const isMatch = isTermMatch(formattedPt, undefined, [pt]);
                                 const ptKey = pt.toLowerCase().replace(/[^a-z0-9]+/g, "_");
-                                const ptExp = ptYearsMap[ptKey] ?? ptYearsMap[pt] ?? ptYearsMap[pt.toLowerCase()];
-                                const pillLabel = formatPillText(pt, ptExp, role.years_of_experience);
+                                const ptExp = ptYearsMap[ptKey] ?? ptYearsMap[pt] ?? ptYearsMap[pt.toLowerCase()] ?? ptYearsMap[formattedPt.toLowerCase()];
+                                const pillLabel = formatPillText(formattedPt, ptExp, role.years_of_experience);
 
                                 return (
                                     <span
@@ -1112,7 +1115,7 @@ export function WorkerProfileModal({
                                         <SelectValue placeholder="Select Sector" />
                                     </SelectTrigger>
                                     <SelectContent className="z-[1000] bg-white border border-gray-200 shadow-lg rounded-lg">
-                                        {(activeRole?.sectors && activeRole.sectors.length > 0 ? activeRole.sectors : ["Commercial", "Residential", "Industrial"]).map((sec, idx) => (
+                                        {Array.from(new Set((activeRole?.sectors && activeRole.sectors.length > 0 ? activeRole.sectors : ["Commercial", "Residential", "Industrial"]).map(sec => formatSectorName(sec)))).map((sec, idx) => (
                                             <SelectItem key={idx} value={sec} className="text-xs font-medium cursor-pointer">
                                                 {sec}
                                             </SelectItem>
@@ -1131,7 +1134,7 @@ export function WorkerProfileModal({
                                         <SelectValue placeholder="Select Project" />
                                     </SelectTrigger>
                                     <SelectContent className="z-[1000] bg-white border border-gray-200 shadow-lg rounded-lg">
-                                        {(activeRole?.project_types && activeRole.project_types.length > 0 ? activeRole.project_types : ["New Construction", "Renovation / Remodel", "Service & Repair"]).map((pt, idx) => (
+                                        {Array.from(new Set((activeRole?.project_types && activeRole.project_types.length > 0 ? activeRole.project_types : ["New Construction", "Renovation", "Service & Repair"]).map(pt => formatProjectTypeName(pt)))).map((pt, idx) => (
                                             <SelectItem key={idx} value={pt} className="text-xs font-medium cursor-pointer">
                                                 {pt}
                                             </SelectItem>

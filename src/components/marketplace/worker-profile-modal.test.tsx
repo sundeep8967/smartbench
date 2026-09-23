@@ -138,7 +138,7 @@ describe('WorkerProfileModal Component', () => {
         // Sector & Project types also show experience
         expect(screen.getByText('Commercial 8+ yrs')).toBeDefined();
         expect(screen.getByText('Industrial 8+ yrs')).toBeDefined();
-        expect(screen.getByText('Remodeling/Retrofit 8+ yrs')).toBeDefined();
+        expect(screen.getByText('Renovation 8+ yrs')).toBeDefined();
 
         // Secondary role header
         expect(screen.getByText('Framing Carpenter')).toBeDefined();

@@ -1386,8 +1386,8 @@ export default function MarketplacePage() {
                                     <AccordionContent className="pt-1 pb-3 space-y-2">
                                         {[
                                             { value: "new_construction", label: "New Construction" },
-                                            { value: "renovation", label: "Remodel / Renovation" },
-                                            { value: "service_repair", label: "Service / Repair" }
+                                            { value: "renovation", label: "Renovation" },
+                                            { value: "service_repair", label: "Service & Repair" }
                                         ].map(pt => {
                                             const isChecked = selectedProjectTypes.includes(pt.value);
                                             const yrs = projectTypeYearsExp[pt.value] || "Any";
