@@ -85,12 +85,13 @@ describe('WorkerProfileModal Component', () => {
         expect(screen.getByText('$78.00')).toBeDefined();
         expect(screen.getAllByText('/ hr').length).toBeGreaterThan(0);
 
-        // Booking Controls (Step 1 & Step 2 initially visible in State 1)
+        // Booking Controls: Step 1 Scope of Work with "Select One" placeholder by default
         expect(screen.getAllByText('1. Select Scope of Work').length).toBeGreaterThan(0);
-        expect(screen.getAllByText('2. Select Booking Structure').length).toBeGreaterThan(0);
-        expect(screen.getAllByText('Fixed Dates').length).toBeGreaterThan(0);
-        expect(screen.getAllByText('Ongoing').length).toBeGreaterThan(0);
-        expect(screen.getByText('Select a booking structure above')).toBeDefined();
+        expect(screen.getAllByText('Select One').length).toBe(4);
+
+        // Since Scope of Work is not completed yet, prompt is displayed
+        expect(screen.getByText('Complete Scope of Work above')).toBeDefined();
+        expect(screen.getByText('Complete Scope of Work')).toBeDefined();
     });
 
     it('switches between vetting tabs', () => {
@@ -152,7 +153,7 @@ describe('WorkerProfileModal Component', () => {
         expect(screen.getByText('New Construction 1+ yrs')).toBeDefined();
     });
 
-    it('handles Fixed Dates selection, displays Shift Details and estimates total', () => {
+    it('handles Fixed Dates selection, displays Shift Details and estimates total after Scope of Work is selected', () => {
         render(
             <WorkerProfileModal
                 worker={mockWorker}
@@ -160,6 +161,34 @@ describe('WorkerProfileModal Component', () => {
                 onClose={vi.fn()}
             />
         );
+
+        // Select Scope of Work options
+        const selectTriggers = screen.getAllByRole('combobox');
+        expect(selectTriggers.length).toBe(4);
+
+        // Select Role
+        fireEvent.click(selectTriggers[0]);
+        const roleOption = screen.getByText('Master Plumber (Primary)');
+        fireEvent.click(roleOption);
+
+        // Select Specialty
+        fireEvent.click(selectTriggers[1]);
+        const specOption = screen.getByText('Pipe Fitting');
+        fireEvent.click(specOption);
+
+        // Select Sector
+        fireEvent.click(selectTriggers[2]);
+        const sectorOption = screen.getByText('Commercial');
+        fireEvent.click(sectorOption);
+
+        // Select Project Type
+        fireEvent.click(selectTriggers[3]);
+        const projectOption = screen.getByText('Renovation');
+        fireEvent.click(projectOption);
+
+        // Now Step 2 becomes visible
+        expect(screen.getByText('2. Select Booking Structure')).toBeDefined();
+        expect(screen.getByText('Select a booking structure above')).toBeDefined();
 
         // Click Fixed Dates
         const fixedBtn = screen.getAllByText('Fixed Dates')[0];
@@ -194,6 +223,20 @@ describe('WorkerProfileModal Component', () => {
                 onClose={vi.fn()}
             />
         );
+
+        // Select Scope of Work options
+        const selectTriggers = screen.getAllByRole('combobox');
+        fireEvent.click(selectTriggers[0]);
+        fireEvent.click(screen.getByText('Master Plumber (Primary)'));
+
+        fireEvent.click(selectTriggers[1]);
+        fireEvent.click(screen.getByText('Pipe Fitting'));
+
+        fireEvent.click(selectTriggers[2]);
+        fireEvent.click(screen.getByText('Commercial'));
+
+        fireEvent.click(selectTriggers[3]);
+        fireEvent.click(screen.getByText('Renovation'));
 
         // Click Ongoing
         const ongoingBtn = screen.getAllByText('Ongoing')[0];

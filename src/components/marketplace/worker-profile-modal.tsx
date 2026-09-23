@@ -83,7 +83,7 @@ export function WorkerProfileModal({
     const [expandedSecondaryIdx, setExpandedSecondaryIdx] = useState<number | null>(null);
 
     // Dynamic Booking Rail State (Developer Brief: 2-contract structure: Fixed Dates vs Ongoing)
-    const [selectedRoleType, setSelectedRoleType] = useState<string>("primary");
+    const [selectedRoleType, setSelectedRoleType] = useState<string>("");
     const [shiftLengthHours, setShiftLengthHours] = useState<number>(8);
     const [startTime, setStartTime] = useState<string>("07:00 AM");
     const [bookingStructure, setBookingStructure] = useState<"fixed" | "ongoing" | null>(null);
@@ -105,14 +105,10 @@ export function WorkerProfileModal({
         if (isOpen && worker) {
             setBookingStructure(null);
             setSelectedDates([]);
-            setSelectedRoleType("primary");
-            const role = worker.primary_role || worker.secondary_roles?.[0] || null;
-            const initialSpec = role?.specialties?.[0]?.id || role?.specialties?.[0]?.name || "";
-            const initialSec = formatSectorName(role?.sectors?.[0] || "Commercial");
-            const initialPt = formatProjectTypeName(role?.project_types?.[0] || "New Construction");
-            setSelectedSpecialty(initialSpec);
-            setSelectedSector(initialSec);
-            setSelectedProjectType(initialPt);
+            setSelectedRoleType("");
+            setSelectedSpecialty("");
+            setSelectedSector("");
+            setSelectedProjectType("");
             setShiftLengthHours(worker.minimum_shift_length_hours || 8);
             const d = new Date();
             d.setHours(0, 0, 0, 0);
@@ -143,27 +139,25 @@ export function WorkerProfileModal({
     useEffect(() => {
         if (!activeRole) return;
         const availableSpecs = activeRole.specialties || [];
-        if (availableSpecs.length > 0) {
+        if (selectedSpecialty) {
             const hasMatch = availableSpecs.some(s => s.id === selectedSpecialty || s.name === selectedSpecialty);
             if (!hasMatch) {
-                setSelectedSpecialty(availableSpecs[0].id || availableSpecs[0].name);
+                setSelectedSpecialty("");
             }
-        } else {
-            setSelectedSpecialty("");
         }
 
         const availableSectors = (activeRole.sectors && activeRole.sectors.length > 0
             ? activeRole.sectors
             : ["Commercial", "Residential", "Industrial"]).map(sec => formatSectorName(sec));
-        if (!availableSectors.includes(selectedSector)) {
-            setSelectedSector(availableSectors[0]);
+        if (selectedSector && !availableSectors.includes(selectedSector)) {
+            setSelectedSector("");
         }
 
         const availablePts = (activeRole.project_types && activeRole.project_types.length > 0
             ? activeRole.project_types
             : ["New Construction", "Renovation", "Service & Repair"]).map(pt => formatProjectTypeName(pt));
-        if (!availablePts.includes(selectedProjectType)) {
-            setSelectedProjectType(availablePts[0]);
+        if (selectedProjectType && !availablePts.includes(selectedProjectType)) {
+            setSelectedProjectType("");
         }
     }, [activeRole?.id, activeRole?.role_id, selectedRoleType]);
 
@@ -982,6 +976,7 @@ export function WorkerProfileModal({
 
         // Scope of Work validation: role, specialty, sector, and project type must all be selected
         const hasScopeOfWorkSelected = Boolean(
+            selectedRoleType && selectedRoleType.trim() !== "" &&
             activeRole &&
             selectedSpecialty && selectedSpecialty.trim() !== "" && selectedSpecialty !== "all" &&
             selectedSector && selectedSector.trim() !== "" && selectedSector !== "all" &&
@@ -1069,12 +1064,12 @@ export function WorkerProfileModal({
                             <div>
                                 <span className="text-[10px] text-gray-500 font-medium block mb-1">Role</span>
                                 <Select
-                                    value={selectedRoleType}
+                                    value={selectedRoleType || ""}
                                     onValueChange={(val) => setSelectedRoleType(val)}
                                     disabled={allRoles.length === 0}
                                 >
-                                    <SelectTrigger className="w-full text-xs font-semibold h-9 border-gray-300 rounded-lg px-2.5 bg-white text-gray-900">
-                                        <SelectValue placeholder="Role" />
+                                    <SelectTrigger data-placeholder={!selectedRoleType ? "" : undefined} className="w-full text-xs font-semibold h-9 border-gray-300 rounded-lg px-2.5 bg-white text-gray-900">
+                                        <SelectValue placeholder="Select One" />
                                     </SelectTrigger>
                                     <SelectContent className="z-[1000] bg-white border border-gray-200 shadow-lg rounded-lg">
                                         {allRoles.map((r, idx) => (
@@ -1089,11 +1084,11 @@ export function WorkerProfileModal({
                             <div>
                                 <span className="text-[10px] text-gray-500 font-medium block mb-1">Specialty</span>
                                 <Select
-                                    value={selectedSpecialty}
+                                    value={selectedSpecialty || ""}
                                     onValueChange={setSelectedSpecialty}
                                 >
-                                    <SelectTrigger className="w-full text-xs font-semibold h-9 border-gray-300 rounded-lg px-2.5 bg-white text-gray-900">
-                                        <SelectValue placeholder="Select Specialty" />
+                                    <SelectTrigger data-placeholder={!selectedSpecialty ? "" : undefined} className="w-full text-xs font-semibold h-9 border-gray-300 rounded-lg px-2.5 bg-white text-gray-900">
+                                        <SelectValue placeholder="Select One" />
                                     </SelectTrigger>
                                     <SelectContent className="z-[1000] bg-white border border-gray-200 shadow-lg rounded-lg">
                                         {(activeRole?.specialties && activeRole.specialties.length > 0 ? activeRole.specialties : [{ id: "General", name: "General" }]).map((s, idx) => (
@@ -1108,11 +1103,11 @@ export function WorkerProfileModal({
                             <div>
                                 <span className="text-[10px] text-gray-500 font-medium block mb-1">Sector</span>
                                 <Select
-                                    value={selectedSector}
+                                    value={selectedSector || ""}
                                     onValueChange={setSelectedSector}
                                 >
-                                    <SelectTrigger className="w-full text-xs font-semibold h-9 border-gray-300 rounded-lg px-2.5 bg-white text-gray-900">
-                                        <SelectValue placeholder="Select Sector" />
+                                    <SelectTrigger data-placeholder={!selectedSector ? "" : undefined} className="w-full text-xs font-semibold h-9 border-gray-300 rounded-lg px-2.5 bg-white text-gray-900">
+                                        <SelectValue placeholder="Select One" />
                                     </SelectTrigger>
                                     <SelectContent className="z-[1000] bg-white border border-gray-200 shadow-lg rounded-lg">
                                         {Array.from(new Set((activeRole?.sectors && activeRole.sectors.length > 0 ? activeRole.sectors : ["Commercial", "Residential", "Industrial"]).map(sec => formatSectorName(sec)))).map((sec, idx) => (
@@ -1127,11 +1122,11 @@ export function WorkerProfileModal({
                             <div>
                                 <span className="text-[10px] text-gray-500 font-medium block mb-1">Project Type</span>
                                 <Select
-                                    value={selectedProjectType}
+                                    value={selectedProjectType || ""}
                                     onValueChange={setSelectedProjectType}
                                 >
-                                    <SelectTrigger className="w-full text-xs font-semibold h-9 border-gray-300 rounded-lg px-2.5 bg-white text-gray-900">
-                                        <SelectValue placeholder="Select Project" />
+                                    <SelectTrigger data-placeholder={!selectedProjectType ? "" : undefined} className="w-full text-xs font-semibold h-9 border-gray-300 rounded-lg px-2.5 bg-white text-gray-900">
+                                        <SelectValue placeholder="Select One" />
                                     </SelectTrigger>
                                     <SelectContent className="z-[1000] bg-white border border-gray-200 shadow-lg rounded-lg">
                                         {Array.from(new Set((activeRole?.project_types && activeRole.project_types.length > 0 ? activeRole.project_types : ["New Construction", "Renovation", "Service & Repair"]).map(pt => formatProjectTypeName(pt)))).map((pt, idx) => (
