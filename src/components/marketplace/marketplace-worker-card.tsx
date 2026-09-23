@@ -16,6 +16,7 @@ import {
     Star, Heart, MessageSquare, MoreVertical,
     Zap, Clock, Briefcase, User
 } from "lucide-react";
+import { formatSectorName, formatProjectTypeName } from "@/lib/utils/format-trade-scope";
 
 export interface WorkerRole {
     id: string;
@@ -330,19 +331,21 @@ export const MarketplaceWorkerCard = forwardRef<HTMLDivElement, MarketplaceWorke
             : ["COMMERCIAL", "RESIDENTIAL"];
 
         rawSectors.forEach((sec, idx) => {
+            const formattedSec = formatSectorName(sec);
             sectorItems.push({
                 id: `sec-${idx}`,
-                label: sec.toUpperCase(),
-                isMatch: isTermMatch(sec),
+                label: formattedSec.toUpperCase(),
+                isMatch: isTermMatch(formattedSec, undefined, [sec]),
             });
         });
 
         const rawProjectTypes = displayRole?.project_types || worker.primary_role?.project_types || [];
         rawProjectTypes.forEach((pt, idx) => {
+            const formattedPt = formatProjectTypeName(pt);
             sectorItems.push({
                 id: `pt-${idx}`,
-                label: pt.toUpperCase(),
-                isMatch: isTermMatch(pt),
+                label: formattedPt.toUpperCase(),
+                isMatch: isTermMatch(formattedPt, undefined, [pt]),
             });
         });
 

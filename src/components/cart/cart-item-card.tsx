@@ -3,6 +3,7 @@
 import { Card } from "@/components/ui/card";
 import { Trash2, Pencil } from "lucide-react";
 import Link from "next/link";
+import { formatSectorName, formatProjectTypeName } from "@/lib/utils/format-trade-scope";
 
 interface CartItemCardProps {
     item: any;
@@ -35,8 +36,8 @@ export function CartItemCard({ item, onRemove, removing, onEditSchedule }: CartI
     // Scope details
     const roleTitle = item.role_title || item.employee_roles?.[0]?.role_name || item.employee_profile?.trade || 'General Tradesperson';
     const specialty = item.specialty || item.employee_roles?.[0]?.specialties?.[0] || 'Interior / General';
-    const sector = item.sector || item.employee_roles?.[0]?.sectors?.[0] || 'Commercial';
-    const projectType = item.project_type || item.employee_roles?.[0]?.project_types?.[0] || 'Remodeling';
+    const sector = formatSectorName(item.sector || item.employee_roles?.[0]?.sectors?.[0] || 'Commercial');
+    const projectType = formatProjectTypeName(item.project_type || item.employee_roles?.[0]?.project_types?.[0] || 'New Construction');
 
     // Booking & Rate
     const isOngoing = item.booking_type === 'Long-Term' || item.booking_type === 'long';
