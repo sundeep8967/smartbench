@@ -51,8 +51,8 @@ export function QuickCalendarPopover({
     // Formatted date string for lookup: YYYY-MM-DD
     const isDateBlocked = (day: number) => {
         const dStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-        // If specific available_dates are specified, day must be included
-        if (availableDates && availableDates.length > 0 && !availableDates.includes(dStr)) {
+        // If worker has no available dates marked, or date is not in available_dates, mark blocked
+        if (!availableDates || availableDates.length === 0 || !availableDates.includes(dStr)) {
             return true;
         }
         if (startDate && dStr < startDate.slice(0, 10)) return true;
