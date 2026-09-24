@@ -106,8 +106,8 @@ export function EditScheduleModal({
 
     // Availability checker: matches marketplace logic
     const isDateAvailable = (dateStr: string) => {
-        // If worker has explicit available_dates list defined, date must be in it
-        if (availableDatesList && availableDatesList.length > 0 && !availableDatesList.includes(dateStr)) {
+        // If worker has no available dates marked, or date is not in available_dates, mark unavailable
+        if (!availableDatesList || availableDatesList.length === 0 || !availableDatesList.includes(dateStr)) {
             return false;
         }
         // Check worker start/end boundaries if present
