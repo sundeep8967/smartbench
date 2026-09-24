@@ -253,5 +253,45 @@ describe('WorkerProfileModal Component', () => {
         expect(screen.getByText('Schedule Threshold Not Met')).toBeDefined();
         expect(screen.getByText(/minimum 7 required for Ongoing/)).toBeDefined();
     });
+
+    it('renders all calendar days as unavailable (0 available days) when worker has no available_dates', () => {
+        const workerWithNoDates: WorkerData = {
+            ...mockWorker,
+            available_dates: [],
+        };
+
+        render(
+            <WorkerProfileModal
+                worker={workerWithNoDates}
+                isOpen={true}
+                onClose={vi.fn()}
+            />
+        );
+
+        // Select Scope of Work options to open booking steps
+        const selectTriggers = screen.getAllByRole('combobox');
+        fireEvent.click(selectTriggers[0]);
+        fireEvent.click(screen.getByText('Master Plumber (Primary)'));
+
+        fireEvent.click(selectTriggers[1]);
+        fireEvent.click(screen.getByText('Pipe Fitting'));
+
+        fireEvent.click(selectTriggers[2]);
+        fireEvent.click(screen.getByText('Commercial'));
+
+        fireEvent.click(selectTriggers[3]);
+        fireEvent.click(screen.getByText('Renovation'));
+
+        // Click Fixed Dates to show calendar
+        const fixedBtn = screen.getAllByText('Fixed Dates')[0];
+        fireEvent.click(fixedBtn);
+
+        // Ensure 0 days have the "Available: " title and all days have "Not available: "
+        const availableButtons = screen.queryAllByTitle(/^Available:/);
+        expect(availableButtons.length).toBe(0);
+
+        const notAvailableButtons = screen.getAllByTitle(/^Not available:/);
+        expect(notAvailableButtons.length).toBeGreaterThan(0);
+    });
 });
 

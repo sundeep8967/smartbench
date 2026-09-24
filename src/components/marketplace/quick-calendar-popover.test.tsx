@@ -32,4 +32,23 @@ describe('QuickCalendarPopover Component', () => {
         expect(screen.getByText('Available')).toBeDefined();
         expect(screen.getByText('Booked / Off')).toBeDefined();
     });
+
+    it('marks all days as booked/off when availableDates is empty or not provided', () => {
+        render(
+            <QuickCalendarPopover
+                workerName="Jane Doe"
+                availableDates={[]}
+            />
+        );
+
+        const trigger = screen.getByText('View Calendar');
+        fireEvent.click(trigger);
+
+        // When availableDates is empty, all day tiles should have the blocked title
+        const availableTiles = screen.queryAllByTitle(/: Available$/);
+        expect(availableTiles.length).toBe(0);
+
+        const bookedTiles = screen.getAllByTitle(/: Booked \/ Unavailable$/);
+        expect(bookedTiles.length).toBeGreaterThan(0);
+    });
 });

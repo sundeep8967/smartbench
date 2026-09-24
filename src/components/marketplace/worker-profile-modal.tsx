@@ -201,8 +201,8 @@ export function WorkerProfileModal({
 
     // Date Availability check
     const isDateBlockedOrUnavailable = (dateStr: string) => {
-        // If worker has explicit available_dates list defined, date must be in it
-        if (worker.available_dates && worker.available_dates.length > 0 && !worker.available_dates.includes(dateStr)) {
+        // If worker has no available dates marked, or date is not in available_dates, mark blocked/unavailable
+        if (!worker.available_dates || worker.available_dates.length === 0 || !worker.available_dates.includes(dateStr)) {
             return true;
         }
         // Check worker start/end boundaries if present
