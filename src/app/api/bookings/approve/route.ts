@@ -55,10 +55,10 @@ export async function POST(request: NextRequest) {
                 );
             }
         } else if (signatureRole === 'WORKER') {
-            // Worker (Row 10) can only sign after Lender Admin has already confirmed the booking
-            if (currentStatus !== 'confirmed') {
+            // Worker (Row 10) can sign during Pending or Confirmed state as part of the 3-party agreement
+            if (currentStatus !== 'pending' && currentStatus !== 'confirmed') {
                 return NextResponse.json(
-                    { error: currentStatus === 'pending' ? "Lender Admin must approve the booking before you can sign your dispatch acceptance" : "Booking is not in a signable state" },
+                    { error: "Booking is not in an active or pending state for dispatch acceptance" },
                     { status: 400 }
                 );
             }
