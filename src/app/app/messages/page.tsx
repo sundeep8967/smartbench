@@ -99,17 +99,21 @@ export default function MessagesPage() {
                 }
             }
         } else if (convs.length > 0) {
-            // Auto open the first conversation when loading for the first time
-            setSelected(convs[0]);
-            // Do NOT setShowList(false) here so mobile users start on the conversation list.
-            if (convs[0].unread_count > 0) {
+            // Check if URL specifies a target company or booking
+            const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+            const targetCompany = params?.get("other_company_id");
+            const matchedConv = targetCompany ? convs.find(c => c.other_company_id === targetCompany) : null;
+            const targetConv = matchedConv || convs[0];
+
+            setSelected(targetConv);
+            if (targetConv.unread_count > 0) {
                 fetch("/api/messages", {
                     method: "PATCH",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ other_company_id: convs[0].other_company_id }),
+                    body: JSON.stringify({ other_company_id: targetConv.other_company_id }),
                 });
                 setConversations(prev => prev.map(c =>
-                    c.other_company_id === convs[0].other_company_id
+                    c.other_company_id === targetConv.other_company_id
                         ? { ...c, unread_count: 0, messages: c.messages.map(m => ({ ...m, is_read: true })) }
                         : c
                 ));

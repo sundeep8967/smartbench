@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { useToast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui/button";
-import { Loader2, ShieldCheck, FileText, CheckCircle2, X } from "lucide-react";
+import { Loader2, ShieldCheck, FileText, CheckCircle2, X, Clock } from "lucide-react";
 
 interface CoiVerificationModalProps {
     booking: {
@@ -98,111 +98,173 @@ export function CoiVerificationModal({ booking, onVerified, onClose }: CoiVerifi
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#F3EFE0]/50 backdrop-blur-sm p-4 font-serif">
-            <div className="bg-[#EFEADB] rounded border border-[#D5CDBD] shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto text-[#4A4438]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
+            <div className="bg-white rounded-2xl border border-card-border shadow-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto text-gray-900 flex flex-col">
 
                 {/* Header Section */}
-                <div className="relative px-8 pt-8 pb-4">
+                <div className="relative p-6 border-b border-gray-100 flex items-start justify-between">
+                    <div className="flex items-start gap-3">
+                        <div className="h-10 w-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0 border border-primary/20">
+                            <ShieldCheck className="h-5 w-5 text-primary" />
+                        </div>
+                        <div>
+                            <div className="flex items-center gap-2">
+                                <h3 className="text-base font-bold text-gray-900">
+                                    Insurance & COI Verification
+                                </h3>
+                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
+                                    <Clock className="w-3 h-3" />
+                                    T-{String(mins).padStart(2, '0')}:{String(secs).padStart(2, '0')}
+                                </span>
+                            </div>
+                            <p className="text-xs text-text-tertiary mt-0.5">
+                                Verify certificates of insurance prior to confirming dispatch assignment.
+                            </p>
+                        </div>
+                    </div>
+
                     {onClose && (
-                        <button onClick={onClose} className="absolute top-4 right-4 text-[#8A8170] hover:text-[#4A4438] transition-colors">
+                        <button
+                            onClick={onClose}
+                            className="p-1 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
+                        >
                             <X size={18} />
                         </button>
                     )}
-                    
-                    <div className="flex items-center gap-2 text-xs font-bold text-[#A83232] tracking-wider mb-6 border-b border-[#D5CDBD] pb-2">
-                        <ShieldCheck className="h-4 w-4" />
-                        URGENT SAME-DAY START: LONG-TERM PLACEMENT
-                    </div>
+                </div>
 
-                    <div className="space-y-1 text-[13px] border-b border-[#D5CDBD] pb-6">
-                        <div className="flex">
-                            <span className="w-40 text-[#6B6354]">Host Employer:</span>
-                            <span className="font-medium">{booking.borrower_company_name || 'Benchmark Builders LLC'}</span>
+                {/* Booking Context Banner */}
+                <div className="px-6 pt-5 pb-2">
+                    <div className="bg-gray-50/80 border border-card-border rounded-xl p-3.5 space-y-2 text-xs">
+                        <div className="flex items-center justify-between">
+                            <span className="text-text-tertiary">Host Borrower:</span>
+                            <span className="font-semibold text-gray-900">{booking.borrower_company_name || 'Borrowing Company'}</span>
                         </div>
-                        <div className="flex">
-                            <span className="w-40 text-[#6B6354]">Day 1 Start:</span>
-                            <span className="font-medium">Today (Commute Buffer Applied: Earliest 10:00 AM)</span>
+                        {booking.worker_name && (
+                            <div className="flex items-center justify-between">
+                                <span className="text-text-tertiary">Assigned Employee:</span>
+                                <span className="font-medium text-gray-900">{booking.worker_name}</span>
+                            </div>
+                        )}
+                        <div className="flex items-center justify-between">
+                            <span className="text-text-tertiary">Day 1 Schedule:</span>
+                            <span className="font-medium text-gray-900">Earliest 10:00 AM (Commute Buffer Applied)</span>
                         </div>
-                        <div className="flex">
-                            <span className="w-40 text-[#6B6354]">Recall Protection:</span>
-                            <span className="font-medium">3-Business-Day Owner Recall Active</span>
+                        <div className="flex items-center justify-between">
+                            <span className="text-text-tertiary">Recall Protection:</span>
+                            <span className="font-medium text-gray-900">3-Business-Day Owner Recall Active</span>
                         </div>
                     </div>
                 </div>
 
-                {/* Body Section */}
-                <div className="px-8 py-2 space-y-6">
-
+                {/* Body: Checklist Section */}
+                <div className="px-6 py-4 space-y-5">
                     <div>
-                        <div className="text-[13px] font-bold tracking-widest text-[#4A4438] mb-4">
-                            ADMINISTRATIVE INSURANCE VERIFICATION:
-                        </div>
+                        <label className="text-xs font-bold uppercase tracking-wider text-text-tertiary block mb-2.5">
+                            Administrative Insurance Checklist
+                        </label>
                         
-                        <div className="space-y-2 border-b border-[#D5CDBD] pb-6">
+                        <div className="space-y-2.5">
                             {COI_CHECKS.map((item) => {
                                 const isChecked = checks[item.key];
                                 return (
-                                    <button
+                                    <div
                                         key={item.key}
-                                        type="button"
                                         onClick={() => toggle(item.key)}
-                                        className="w-full text-left flex items-center gap-3 py-1 group"
+                                        className={`flex items-start gap-3 p-3 rounded-xl border transition-all cursor-pointer select-none ${
+                                            isChecked
+                                                ? 'bg-primary/5 border-primary/30'
+                                                : 'bg-white border-card-border hover:border-gray-300'
+                                        }`}
                                     >
-                                        <div className={`h-4 w-4 rounded-sm border flex items-center justify-center flex-shrink-0 transition-colors ${
-                                            isChecked ? 'bg-[#4A4438] border-[#4A4438]' : 'border-[#A39B8B] bg-transparent group-hover:border-[#4A4438]'
+                                        <div className={`mt-0.5 h-4 w-4 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
+                                            isChecked
+                                                ? 'bg-primary border-primary text-white'
+                                                : 'border-gray-300 bg-white'
                                         }`}>
-                                            {isChecked && <CheckCircle2 size={12} className="text-[#EFEADB]" />}
+                                            {isChecked && <CheckCircle2 size={13} className="text-white" />}
                                         </div>
-                                        <span className={`text-[13px] ${isChecked ? 'font-medium text-[#4A4438]' : 'text-[#6B6354]'}`}>
+                                        <span className={`text-xs leading-relaxed ${
+                                            isChecked ? 'font-medium text-gray-900' : 'text-gray-600'
+                                        }`}>
                                             {item.label}
                                         </span>
-                                    </button>
+                                    </div>
                                 );
                             })}
                         </div>
                     </div>
 
-                    <div className="space-y-4">
-                        <a
-                            href={booking.borrower_insurance_url || "#"}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-2 text-[13px] font-medium text-[#4A4438] hover:text-[#A83232] transition-colors"
-                        >
-                            <FileText size={14} />
-                            [ View Uploaded ACORD 25 & Policy PDFs ]
-                        </a>
-
-                        <button
-                            type="button"
-                            onClick={() => setConfirmed(v => !v)}
-                            className="w-full flex items-start gap-3 py-2 group"
-                        >
-                            <div className={`mt-0.5 h-4 w-4 rounded-sm border flex items-center justify-center flex-shrink-0 transition-colors ${
-                                confirmed ? 'bg-[#4A4438] border-[#4A4438]' : 'border-[#A39B8B] bg-transparent group-hover:border-[#4A4438]'
-                            }`}>
-                                {confirmed && <CheckCircle2 size={12} className="text-[#EFEADB]" />}
+                    {/* PDF Document Link & Confirmation */}
+                    <div className="space-y-3 pt-1">
+                        {booking.borrower_insurance_url ? (
+                            <a
+                                href={booking.borrower_insurance_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-2 text-xs font-medium text-primary hover:underline bg-primary/5 px-3 py-2 rounded-lg border border-primary/20 transition-colors"
+                            >
+                                <FileText size={15} />
+                                View Uploaded ACORD 25 & Policy PDFs
+                            </a>
+                        ) : (
+                            <div className="inline-flex items-center gap-2 text-xs text-text-tertiary bg-gray-50 px-3 py-2 rounded-lg border border-card-border">
+                                <FileText size={15} />
+                                ACORD 25 & Policies On File in Company Vault
                             </div>
-                            <p className={`text-[13px] text-left ${confirmed ? 'font-medium text-[#4A4438]' : 'text-[#6B6354]'}`}>
-                                I confirm that I have reviewed the insurance fields above against the attached PDFs and accept this booking's terms.
-                            </p>
-                        </button>
-                    </div>
+                        )}
 
+                        <div
+                            onClick={() => setConfirmed(v => !v)}
+                            className={`flex items-start gap-3 p-3 rounded-xl border transition-all cursor-pointer select-none ${
+                                confirmed
+                                    ? 'bg-primary/5 border-primary/30'
+                                    : 'bg-white border-card-border hover:border-gray-300'
+                            }`}
+                        >
+                            <div className={`mt-0.5 h-4 w-4 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
+                                confirmed
+                                    ? 'bg-primary border-primary text-white'
+                                    : 'border-gray-300 bg-white'
+                            }`}>
+                                {confirmed && <CheckCircle2 size={13} className="text-white" />}
+                            </div>
+                            <p className={`text-xs leading-relaxed text-left ${
+                                confirmed ? 'font-medium text-gray-900' : 'text-text-secondary'
+                            }`}>
+                                I confirm that I have reviewed the insurance fields above against the certificate/policy documents and accept this booking's secondment terms.
+                            </p>
+                        </div>
+                    </div>
                 </div>
 
                 {/* Footer Section */}
-                <div className="px-8 pb-8 pt-4">
-                    <button
+                <div className="p-6 pt-3 border-t border-gray-100 flex items-center gap-3">
+                    <Button
+                        variant="outline"
+                        onClick={onClose}
+                        disabled={submitting}
+                        className="w-1/3"
+                    >
+                        Cancel
+                    </Button>
+                    <Button
                         onClick={handleVerify}
                         disabled={!allChecked || !confirmed || submitting || isExpired}
-                        className="w-full bg-[#EFEADB] border border-[#A39B8B] text-[#4A4438] hover:bg-[#D5CDBD] hover:text-[#4A4438] disabled:opacity-50 disabled:cursor-not-allowed font-medium text-[13px] py-3 rounded-none transition-colors uppercase tracking-widest flex items-center justify-center gap-2"
+                        className="w-2/3 bg-primary hover:bg-primary/90 text-white font-medium"
                     >
-                        {submitting
-                            ? <><Loader2 size={14} className="animate-spin" /> CONFIRMING...</>
-                            : <>[ VERIFY & ACCEPT DISPATCH (T-{String(mins).padStart(2, '0')}:{String(secs).padStart(2, '0')} Remaining) ]</>
-                        }
-                    </button>
+                        {submitting ? (
+                            <>
+                                <Loader2 size={15} className="animate-spin mr-2" />
+                                Verifying...
+                            </>
+                        ) : (
+                            <>
+                                <ShieldCheck size={16} className="mr-2" />
+                                Verify & Accept Dispatch
+                            </>
+                        )}
+                    </Button>
                 </div>
 
             </div>

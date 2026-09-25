@@ -424,14 +424,14 @@ export async function POST(request: NextRequest) {
                     });
                 }
 
-                // ── Also notify the WORKER concurrently (v3.0 spec §2.D) ──────────
+                // ── Also notify the WORKER concurrently (Three-Party Agreement: Row 10) ──
                 await adminSupabase.from('notifications').insert({
                     user_id: inserted.worker_id,
                     title: `${urgencyLabel}: Shift Booking`,
-                    message: `You have a new shift request from ${borrowerName} for ${inserted.start_date}. Your employer has ${slaMinutes} min to approve. Stand by — you'll be notified as soon as it's confirmed.`,
+                    message: `You have a new shift request from ${borrowerName} for ${inserted.start_date}. As part of the three-party agreement, you must review and accept the dispatch order.`,
                     type: isSameDay ? 'warning' : 'info',
                     read: false,
-                    action_url: '/app/profile',
+                    action_url: '/app/bookings',
                 });
             }
         } catch (notifErr) {

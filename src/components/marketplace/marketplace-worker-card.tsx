@@ -38,6 +38,7 @@ export interface WorkerData {
     id: string;
     user_id: string;
     display_name: string;
+    full_name?: string;
     photo_url: string | null;
     home_zip_code: string | null;
     lender_city?: string | null;
@@ -80,6 +81,7 @@ export interface WorkerData {
     lender_lunch_required_after_hours?: number | null;
     lender_break_policy_details?: string | null;
     lender_insurances: any;
+    company_name?: string | null;
     fulfillment_score: number | null;
     reliable_partner: boolean;
 }
