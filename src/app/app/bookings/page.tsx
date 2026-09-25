@@ -37,11 +37,13 @@ function CancelDialog({
     const [fault, setFault] = useState<"borrower" | "lender">("borrower");
     const [reason, setReason] = useState("");
     const startDate = new Date(booking.start_date);
-    const hoursUntilStart = (startDate.getTime() - Date.now()) / (1000 * 60 * 60);
+    const now = Date.now();
+    const hoursUntilStart = (startDate.getTime() - now) / (1000 * 60 * 60);
+    const shiftStarted = now >= startDate.getTime();
     const totalCents = Number(booking.total_amount) || 0;
     const serviceFeeCents = Number(booking.service_fee_amount) || 0;
 
-    // Trial Period Fee Waiver (CEO Policy)
+    // Trial Period Fee Waiver (CEO Policy): Strictly applies if worker does not meet expectations AFTER shift starts
     const trialPolicy = booking.trial_policy_snapshot || "None";
     const trialMinutesMap: Record<string, number> = {
         "None": 0, "30_Minutes": 30, "1_Hour": 60, "1.5_Hours": 90, "2_Hours": 120, "3_Hours": 180, "4_Hours": 240
@@ -49,13 +51,14 @@ function CancelDialog({
     const trialDurationMinutes = trialMinutesMap[trialPolicy] ?? 0;
     const hasTrial = trialDurationMinutes > 0;
 
-    const isTrialCandidate = hasTrial && (booking.status === "Active" || booking.status === "Confirmed");
+    // Must be Active booking and shift must have already started
+    const isTrialCandidate = hasTrial && shiftStarted && booking.status === "Active";
 
     const expectedRefundCents = fault === "lender"
         ? totalCents
         : isTrialCandidate
             ? totalCents
-            : hoursUntilStart >= 24 ? totalCents : totalCents - serviceFeeCents;
+            : hoursUntilStart >= 24 ? totalCents : Math.max(0, totalCents - serviceFeeCents);
 
     return (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
@@ -178,6 +181,7 @@ export default function BookingsPage() {
     const [rejectTarget, setRejectTarget] = useState<any | null>(null);
     const [overtimeTarget, setOvertimeTarget] = useState<any | null>(null);
     const [profileWorker, setProfileWorker] = useState<WorkerData | null>(null);
+    const [profileBooking, setProfileBooking] = useState<any | null>(null);
     const [isProfileOpen, setIsProfileOpen] = useState(false);
     const [profileLoadingId, setProfileLoadingId] = useState<string | null>(null);
     const [actionLoading, setActionLoading] = useState(false);
@@ -304,6 +308,7 @@ export default function BookingsPage() {
             } else {
                 setProfileWorker(data.worker);
             }
+            setProfileBooking(booking);
             setIsProfileOpen(true);
         } catch (err: any) {
             toast({ title: "Error", description: err.message || "Failed to load worker profile.", variant: "destructive" });
@@ -483,10 +488,12 @@ export default function BookingsPage() {
             {profileWorker && (
                 <WorkerProfileModal
                     worker={profileWorker}
+                    booking={profileBooking}
                     isOpen={isProfileOpen}
                     onClose={() => {
                         setIsProfileOpen(false);
                         setProfileWorker(null);
+                        setProfileBooking(null);
                     }}
                     hideBookingRail={true}
                 />

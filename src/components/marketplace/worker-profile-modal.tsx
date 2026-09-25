@@ -9,7 +9,8 @@ import { WorkerData, WorkerRole } from "@/components/marketplace/marketplace-wor
 import {
     Star, Shield, Briefcase, Calendar as CalendarIcon,
     ShoppingCart, Loader2, CheckCircle2, ChevronRight, ChevronLeft,
-    Building2, X, AlertTriangle, MessageSquare, Heart, Zap, Info
+    Building2, X, AlertTriangle, MessageSquare, Heart, Zap, Info,
+    ExternalLink, MapPin, Clock, FileText, Check
 } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import { ToastAction } from "@/components/ui/toast";
@@ -28,6 +29,7 @@ import { formatSectorName, formatProjectTypeName } from "@/lib/utils/format-trad
 
 interface WorkerProfileModalProps {
     worker: WorkerData | null;
+    booking?: any;
     isOpen: boolean;
     onClose: () => void;
     hideBookingRail?: boolean;
@@ -62,6 +64,7 @@ function InfoTooltip({ text, side = "top" }: { text: string; side?: "top" | "bot
 
 export function WorkerProfileModal({
     worker,
+    booking,
     isOpen,
     onClose,
     hideBookingRail = false,
@@ -80,7 +83,11 @@ export function WorkerProfileModal({
     const router = useRouter();
     const { refreshCart, cartItems } = useCart();
 
-    const [activeTab, setActiveTab] = useState<"roles" | "credentials" | "reviews">("roles");
+    const [activeTab, setActiveTab] = useState<"roles" | "credentials" | "company" | "project" | "schedule" | "review" | "reviews">("roles");
+    const [reviewRatings, setReviewRatings] = useState({ punctuality: 0, attitude: 0, effort: 0, teamwork: 0 });
+    const [reviewTestimonial, setReviewTestimonial] = useState("");
+    const [reviewSubmitting, setReviewSubmitting] = useState(false);
+    const [reviewSubmitted, setReviewSubmitted] = useState(false);
     const [isMobileTrayOpen, setIsMobileTrayOpen] = useState(false);
     const [expandedSecondaryIdx, setExpandedSecondaryIdx] = useState<number | null>(null);
 
@@ -619,36 +626,53 @@ export function WorkerProfileModal({
             <div className="flex items-start gap-3.5 p-5 pb-4 border-b border-gray-100 shrink-0">
                 <div className="h-16 w-16 rounded-2xl bg-slate-900 text-white font-bold text-lg border-2 border-white shadow-md overflow-hidden shrink-0 relative flex items-center justify-center">
                     {worker.photo_url ? (
-                        <PixelatedImage src={worker.photo_url} alt={worker.display_name} sampleSize={12} className="w-full h-full" />
+                        booking ? (
+                            <img src={worker.photo_url} alt={booking.worker?.full_name || worker.full_name || worker.display_name} className="w-full h-full object-cover rounded-2xl" />
+                        ) : (
+                            <PixelatedImage src={worker.photo_url} alt={worker.display_name} sampleSize={12} className="w-full h-full" />
+                        )
                     ) : (
-                        <span className="text-xl tracking-wider text-slate-100">{getInitials(worker.display_name)}</span>
+                        <span className="text-xl tracking-wider text-slate-100">{getInitials(booking?.worker?.full_name || worker.full_name || worker.display_name)}</span>
                     )}
                 </div>
                 <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between">
                         <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 leading-tight truncate">
-                            {formatPrivacyName(worker.display_name)}
+                            {booking ? (booking.worker?.full_name || worker.full_name || worker.display_name) : formatPrivacyName(worker.display_name)}
                         </h2>
                         <div className="flex items-center gap-1">
-                            {onDm && (
+                            {booking ? (
                                 <button
                                     type="button"
-                                    onClick={() => onDm(worker)}
+                                    onClick={() => router.push(`/app/messages?other_company_id=${booking.lender_company_id || worker.lender_company_id}&worker_id=${booking.worker_id || worker.user_id}`)}
                                     className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
-                                    title="Message Lender"
+                                    title="Open Messages"
                                 >
                                     <MessageSquare size={16} />
                                 </button>
-                            )}
-                            {onFavorite && (
-                                <button
-                                    type="button"
-                                    onClick={() => onFavorite(worker)}
-                                    className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-slate-100 transition-colors cursor-pointer"
-                                    title="Save Worker"
-                                >
-                                    <Heart size={16} className={isFavorite ? "fill-red-500 text-red-500" : ""} />
-                                </button>
+                            ) : (
+                                <>
+                                    {onDm && (
+                                        <button
+                                            type="button"
+                                            onClick={() => onDm(worker)}
+                                            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                                            title="Message Lender"
+                                        >
+                                            <MessageSquare size={16} />
+                                        </button>
+                                    )}
+                                    {onFavorite && (
+                                        <button
+                                            type="button"
+                                            onClick={() => onFavorite(worker)}
+                                            className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-slate-100 transition-colors cursor-pointer"
+                                            title="Save Worker"
+                                        >
+                                            <Heart size={16} className={isFavorite ? "fill-red-500 text-red-500" : ""} />
+                                        </button>
+                                    )}
+                                </>
                             )}
                         </div>
                     </div>
@@ -674,12 +698,12 @@ export function WorkerProfileModal({
             </div>
 
             {/* Underlined Tab Navigation */}
-            <div className="border-b border-gray-200 px-5 shrink-0">
+            <div className="border-b border-gray-200 px-5 shrink-0 overflow-x-auto">
                 <nav className="flex space-x-6">
                     <button
                         type="button"
                         onClick={() => setActiveTab("roles")}
-                        className={`py-3 text-sm font-bold border-b-2 transition-all cursor-pointer ${
+                        className={`py-3 text-sm font-bold border-b-2 whitespace-nowrap transition-all cursor-pointer ${
                             activeTab === "roles"
                                 ? "border-primary text-primary font-extrabold"
                                 : "border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"
@@ -690,7 +714,7 @@ export function WorkerProfileModal({
                     <button
                         type="button"
                         onClick={() => setActiveTab("credentials")}
-                        className={`py-3 text-sm font-bold border-b-2 transition-all cursor-pointer ${
+                        className={`py-3 text-sm font-bold border-b-2 whitespace-nowrap transition-all cursor-pointer ${
                             activeTab === "credentials"
                                 ? "border-primary text-primary font-extrabold"
                                 : "border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"
@@ -698,17 +722,69 @@ export function WorkerProfileModal({
                     >
                         Credentials ({worker.certifications?.length || 0})
                     </button>
-                    <button
-                        type="button"
-                        onClick={() => setActiveTab("reviews")}
-                        className={`py-3 text-sm font-bold border-b-2 transition-all cursor-pointer ${
-                            activeTab === "reviews"
-                                ? "border-primary text-primary font-extrabold"
-                                : "border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"
-                        }`}
-                    >
-                        Reviews
-                    </button>
+
+                    {booking && (
+                        <>
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab("company")}
+                                className={`py-3 text-sm font-bold border-b-2 whitespace-nowrap transition-all cursor-pointer ${
+                                    activeTab === "company"
+                                        ? "border-primary text-primary font-extrabold"
+                                        : "border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"
+                                }`}
+                            >
+                                Company
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab("project")}
+                                className={`py-3 text-sm font-bold border-b-2 whitespace-nowrap transition-all cursor-pointer ${
+                                    activeTab === "project"
+                                        ? "border-primary text-primary font-extrabold"
+                                        : "border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"
+                                }`}
+                            >
+                                Project
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab("schedule")}
+                                className={`py-3 text-sm font-bold border-b-2 whitespace-nowrap transition-all cursor-pointer ${
+                                    activeTab === "schedule"
+                                        ? "border-primary text-primary font-extrabold"
+                                        : "border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"
+                                }`}
+                            >
+                                Schedule
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab("review")}
+                                className={`py-3 text-sm font-bold border-b-2 whitespace-nowrap transition-all cursor-pointer ${
+                                    activeTab === "review"
+                                        ? "border-primary text-primary font-extrabold"
+                                        : "border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"
+                                }`}
+                            >
+                                Review
+                            </button>
+                        </>
+                    )}
+
+                    {!booking && (
+                        <button
+                            type="button"
+                            onClick={() => setActiveTab("reviews")}
+                            className={`py-3 text-sm font-bold border-b-2 whitespace-nowrap transition-all cursor-pointer ${
+                                activeTab === "reviews"
+                                    ? "border-primary text-primary font-extrabold"
+                                    : "border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"
+                            }`}
+                        >
+                            Reviews
+                        </button>
+                    )}
                 </nav>
             </div>
 
@@ -803,15 +879,27 @@ export function WorkerProfileModal({
                                 return certs.map((c, idx) => {
                                     const isMatch = isTermMatch(c.name, c.id);
                                     return (
-                                        <div key={idx} className={`p-3.5 rounded-xl border ${isMatch ? "border-amber-300 bg-amber-50/70" : "border-gray-200 bg-gray-50"}`}>
-                                            <div>
-                                                <p className={`text-sm font-bold ${isMatch ? "text-amber-900" : "text-gray-900"}`}>
+                                        <div key={idx} className={`p-3.5 rounded-xl border flex items-center justify-between gap-3 ${isMatch ? "border-amber-300 bg-amber-50/70" : "border-gray-200 bg-gray-50"}`}>
+                                            <div className="min-w-0 flex-1">
+                                                <p className={`text-sm font-bold truncate ${isMatch ? "text-amber-900" : "text-gray-900"}`}>
                                                     {isMatch ? "★ " : ""}{c.name}
                                                 </p>
                                                 <p className={`text-xs capitalize ${isMatch ? "text-amber-700" : "text-gray-500"}`}>
                                                     {c.credential_type?.replace(/_/g, " ") || "Certification"}
+                                                    {c.expiration_date ? ` · Expires ${new Date(c.expiration_date).toLocaleDateString()}` : ""}
                                                 </p>
                                             </div>
+                                            {c.document_url && (
+                                                <a
+                                                    href={c.document_url}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary/80 bg-white border border-card-border px-2.5 py-1.5 rounded-lg shadow-2xs hover:bg-gray-50 transition-colors shrink-0"
+                                                >
+                                                    <ExternalLink size={13} />
+                                                    <span>View</span>
+                                                </a>
+                                            )}
                                         </div>
                                     );
                                 });
@@ -822,7 +910,294 @@ export function WorkerProfileModal({
                     </div>
                 )}
 
-                {activeTab === "reviews" && (
+                {/* Company Tab — Approved Lending Company Details */}
+                {activeTab === "company" && (
+                    <div className="space-y-4">
+                        <div className="bg-white border border-gray-200 rounded-xl p-4 space-y-4 shadow-xs">
+                            <div className="flex items-center justify-between pb-3 border-b border-gray-100">
+                                <div>
+                                    <h3 className="text-base font-bold text-gray-900">
+                                        {booking?.lender_company?.name || worker.company_name || "Lending Company"}
+                                    </h3>
+                                    <p className="text-xs text-gray-500 mt-0.5">Approved Lending Partner</p>
+                                </div>
+                                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
+                                    <Check size={12} /> Approved
+                                </span>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                                <div className="p-3 bg-gray-50 rounded-lg border border-gray-100 space-y-1">
+                                    <span className="font-bold text-gray-500 uppercase tracking-wider text-[10px] block">Break Policy</span>
+                                    <p className="font-semibold text-gray-900">
+                                        {booking?.lender_company?.break_policy_type || worker.lender_break_policy || "Standard Policy"}
+                                    </p>
+                                    <p className="text-gray-500">
+                                        {booking?.lender_company?.break_duration_minutes || worker.lender_break_duration_minutes || 15} min rest break
+                                    </p>
+                                </div>
+
+                                <div className="p-3 bg-gray-50 rounded-lg border border-gray-100 space-y-1">
+                                    <span className="font-bold text-gray-500 uppercase tracking-wider text-[10px] block">Lunch Policy</span>
+                                    <p className="font-semibold text-gray-900">
+                                        {booking?.lender_company?.lunch_policy_type || worker.lender_lunch_policy || "Standard Policy"}
+                                    </p>
+                                    <p className="text-gray-500">
+                                        {booking?.lender_company?.lunch_duration_minutes || worker.lender_lunch_duration_minutes || 30} min meal break
+                                    </p>
+                                </div>
+
+                                <div className="p-3 bg-gray-50 rounded-lg border border-gray-100 space-y-1">
+                                    <span className="font-bold text-gray-500 uppercase tracking-wider text-[10px] block">Employee Recall Policy</span>
+                                    <p className="font-semibold text-gray-900">
+                                        {booking?.lender_company?.long_term_recall_notice_days || 3}-Day Recall Notice
+                                    </p>
+                                    <p className="text-gray-500">Notice required before employee recall</p>
+                                </div>
+
+                                <div className="p-3 bg-gray-50 rounded-lg border border-gray-100 space-y-1">
+                                    <span className="font-bold text-gray-500 uppercase tracking-wider text-[10px] block">Trial Period Policy</span>
+                                    <p className="font-semibold text-gray-900">
+                                        {booking?.trial_policy_snapshot?.replace(/_/g, " ") || booking?.lender_company?.trial_policy?.replace(/_/g, " ") || "CEO Policy Active"}
+                                    </p>
+                                    <p className="text-gray-500">Protected trial period after shift start</p>
+                                </div>
+                            </div>
+
+                            {booking?.lender_company?.address && (
+                                <div className="pt-2 text-xs text-gray-600 flex items-start gap-2">
+                                    <MapPin size={14} className="mt-0.5 text-gray-400 shrink-0" />
+                                    <span>{booking.lender_company.address}</span>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                )}
+
+                {/* Project Tab — Address, Pin, Attire, Meeting Location */}
+                {activeTab === "project" && (
+                    <div className="space-y-4">
+                        <div className="bg-white border border-gray-200 rounded-xl p-4 space-y-4 shadow-xs">
+                            <div className="pb-3 border-b border-gray-100">
+                                <h3 className="text-base font-bold text-gray-900">
+                                    {booking?.project?.name || "Assigned Project Site"}
+                                </h3>
+                                {booking?.project?.project_description && (
+                                    <p className="text-xs text-gray-600 mt-1 leading-relaxed">
+                                        {booking.project.project_description}
+                                    </p>
+                                )}
+                            </div>
+
+                            <div className="space-y-3 text-xs">
+                                <div className="p-3 bg-gray-50 rounded-lg border border-gray-100 space-y-1.5">
+                                    <span className="font-bold text-gray-500 uppercase tracking-wider text-[10px] flex items-center gap-1">
+                                        <MapPin size={12} className="text-primary" /> Address & Location
+                                    </span>
+                                    <p className="font-semibold text-gray-900">
+                                        {booking?.project?.address || "Address on file"}
+                                        {booking?.project?.city ? `, ${booking.project.city}` : ""}
+                                        {booking?.project?.state ? `, ${booking.project.state}` : ""}
+                                        {booking?.project?.zip ? ` ${booking.project.zip}` : ""}
+                                    </p>
+                                    {(booking?.project?.lat != null && booking?.project?.lng != null) && (
+                                        <div className="flex items-center gap-2 pt-1">
+                                            <span className="inline-flex items-center text-[10px] font-mono text-gray-500 bg-white border px-2 py-0.5 rounded">
+                                                📍 Pin: {Number(booking.project.lat).toFixed(4)}, {Number(booking.project.lng).toFixed(4)}
+                                            </span>
+                                            <a
+                                                href={`https://www.google.com/maps?q=${booking.project.lat},${booking.project.lng}`}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline font-semibold"
+                                            >
+                                                <ExternalLink size={11} /> Open in Maps
+                                            </a>
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div className="p-3 bg-gray-50 rounded-lg border border-gray-100 space-y-1">
+                                        <span className="font-bold text-gray-500 uppercase tracking-wider text-[10px] block">Meeting Location</span>
+                                        <p className="font-semibold text-gray-900">
+                                            {booking?.project?.meeting_location_type?.replace(/_/g, " ") || "Main Site Entrance"}
+                                        </p>
+                                        {booking?.project?.meeting_instructions && (
+                                            <p className="text-gray-500 text-[11px] mt-0.5">
+                                                {booking.project.meeting_instructions}
+                                            </p>
+                                        )}
+                                    </div>
+
+                                    <div className="p-3 bg-gray-50 rounded-lg border border-gray-100 space-y-1">
+                                        <span className="font-bold text-gray-500 uppercase tracking-wider text-[10px] block">Required Attire</span>
+                                        <p className="font-semibold text-gray-900">
+                                            {booking?.project?.required_attire?.replace(/_/g, " ") || "Standard PPE / Boots"}
+                                        </p>
+                                        {booking?.project?.required_attire_details && (
+                                            <p className="text-gray-500 text-[11px] mt-0.5">
+                                                {booking.project.required_attire_details}
+                                            </p>
+                                        )}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* Schedule Tab — Dates, Daily Shift Times */}
+                {activeTab === "schedule" && (
+                    <div className="space-y-4">
+                        <div className="bg-white border border-gray-200 rounded-xl p-4 space-y-3 shadow-xs">
+                            <div className="flex items-center justify-between pb-3 border-b border-gray-100">
+                                <div>
+                                    <h3 className="text-base font-bold text-gray-900">Shift Schedule</h3>
+                                    <p className="text-xs text-gray-500 mt-0.5">Assigned Shift Hours and Dates</p>
+                                </div>
+                                <span className="text-xs font-bold text-primary bg-primary/10 px-2.5 py-1 rounded-md">
+                                    {booking?.booking_type === "ongoing" ? "Ongoing" : "Fixed Dates"}
+                                </span>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                                <div className="p-3 bg-gray-50 rounded-lg border border-gray-100 space-y-1">
+                                    <span className="font-bold text-gray-500 uppercase tracking-wider text-[10px] flex items-center gap-1">
+                                        <CalendarIcon size={12} className="text-primary" /> Start Date
+                                    </span>
+                                    <p className="font-semibold text-gray-900">
+                                        {booking?.start_date ? new Date(booking.start_date).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" }) : "—"}
+                                    </p>
+                                </div>
+
+                                <div className="p-3 bg-gray-50 rounded-lg border border-gray-100 space-y-1">
+                                    <span className="font-bold text-gray-500 uppercase tracking-wider text-[10px] flex items-center gap-1">
+                                        <CalendarIcon size={12} className="text-primary" /> End Date
+                                    </span>
+                                    <p className="font-semibold text-gray-900">
+                                        {booking?.end_date ? new Date(booking.end_date).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" }) : "—"}
+                                    </p>
+                                </div>
+
+                                <div className="p-3 bg-gray-50 rounded-lg border border-gray-100 space-y-1">
+                                    <span className="font-bold text-gray-500 uppercase tracking-wider text-[10px] flex items-center gap-1">
+                                        <Clock size={12} className="text-primary" /> Daily Shift Time
+                                    </span>
+                                    <p className="font-semibold text-gray-900">
+                                        {booking?.shift_start_time || booking?.project?.daily_start_time || "07:00 AM"}
+                                        {booking?.shift_end_time ? ` – ${booking.shift_end_time}` : " (Standard 8-hr shift)"}
+                                    </p>
+                                </div>
+
+                                <div className="p-3 bg-gray-50 rounded-lg border border-gray-100 space-y-1">
+                                    <span className="font-bold text-gray-500 uppercase tracking-wider text-[10px] block">Minimum Shift Length</span>
+                                    <p className="font-semibold text-gray-900">
+                                        {booking?.project?.minimum_shift_length_hours || worker.minimum_shift_length_hours || 4} Hours / Day
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* Review Tab — In-Modal Employee Rating Form */}
+                {activeTab === "review" && (
+                    <div className="space-y-4">
+                        <div className="bg-white border border-gray-200 rounded-xl p-5 space-y-4 shadow-xs">
+                            <div className="pb-3 border-b border-gray-100">
+                                <h3 className="text-base font-bold text-gray-900">
+                                    Review {booking?.worker?.full_name || worker.full_name || worker.display_name}
+                                </h3>
+                                <p className="text-xs text-gray-500 mt-0.5">
+                                    Provide verified performance feedback for this booking.
+                                </p>
+                            </div>
+
+                            {reviewSubmitted ? (
+                                <div className="p-6 bg-emerald-50 border border-emerald-200 rounded-xl text-center space-y-2">
+                                    <CheckCircle2 size={32} className="text-emerald-600 mx-auto" />
+                                    <h4 className="font-bold text-emerald-950 text-sm">Review Submitted Successfully</h4>
+                                    <p className="text-xs text-emerald-800">Thank you for rating this employee.</p>
+                                </div>
+                            ) : (
+                                <div className="space-y-4 text-xs">
+                                    {(["punctuality", "attitude", "effort", "teamwork"] as const).map((dim) => (
+                                        <div key={dim} className="flex items-center justify-between py-1 border-b border-gray-50 last:border-0">
+                                            <span className="font-semibold capitalize text-gray-800 text-sm">{dim}</span>
+                                            <div className="flex gap-1.5">
+                                                {[1, 2, 3, 4, 5].map((star) => (
+                                                    <Star
+                                                        key={star}
+                                                        size={22}
+                                                        className={`cursor-pointer transition-transform hover:scale-110 ${
+                                                            star <= reviewRatings[dim] ? "fill-amber-400 text-amber-400" : "text-gray-200"
+                                                        }`}
+                                                        onClick={() => setReviewRatings(prev => ({ ...prev, [dim]: star }))}
+                                                    />
+                                                ))}
+                                            </div>
+                                        </div>
+                                    ))}
+
+                                    <div className="pt-2 space-y-1.5">
+                                        <label className="font-semibold text-gray-700 text-xs">Testimonial / Notes (optional)</label>
+                                        <textarea
+                                            value={reviewTestimonial}
+                                            onChange={e => setReviewTestimonial(e.target.value)}
+                                            placeholder="Write honest feedback about this employee's work..."
+                                            className="w-full border border-gray-200 rounded-xl p-3 text-xs text-gray-800 focus:outline-none focus:ring-2 focus:ring-primary/20"
+                                            rows={3}
+                                        />
+                                    </div>
+
+                                    <Button
+                                        onClick={async () => {
+                                            const hasAllRatings = Object.values(reviewRatings).every(v => v > 0);
+                                            if (!hasAllRatings) {
+                                                toast({ title: "Incomplete Rating", description: "Please rate all 4 categories before submitting.", variant: "destructive" });
+                                                return;
+                                            }
+                                            setReviewSubmitting(true);
+                                            const aggregate = (reviewRatings.punctuality + reviewRatings.attitude + reviewRatings.effort + reviewRatings.teamwork) / 4;
+                                            try {
+                                                const res = await fetch(`/api/employees/${worker.user_id || booking?.worker_id}/reviews`, {
+                                                    method: "POST",
+                                                    headers: { "Content-Type": "application/json" },
+                                                    body: JSON.stringify({
+                                                        bookingId: booking?.id,
+                                                        aggregateRating: aggregate,
+                                                        punctualityRating: reviewRatings.punctuality,
+                                                        attitudeRating: reviewRatings.attitude,
+                                                        effortRating: reviewRatings.effort,
+                                                        teamworkRating: reviewRatings.teamwork,
+                                                        testimonialText: reviewTestimonial.trim() || undefined
+                                                    })
+                                                });
+                                                const data = await res.json();
+                                                if (!res.ok) throw new Error(data.error || "Failed to submit review");
+                                                setReviewSubmitted(true);
+                                                toast({ title: "Review Submitted", description: `Thank you for rating ${booking?.worker?.full_name || worker.display_name}` });
+                                            } catch (err: any) {
+                                                toast({ title: "Submission Failed", description: err.message, variant: "destructive" });
+                                            } finally {
+                                                setReviewSubmitting(false);
+                                            }
+                                        }}
+                                        disabled={reviewSubmitting || Object.values(reviewRatings).some(v => v === 0)}
+                                        className="w-full bg-primary hover:bg-primary/90 text-white font-bold py-2.5 rounded-xl shadow-xs"
+                                    >
+                                        {reviewSubmitting ? <Loader2 size={16} className="animate-spin mr-2" /> : <Star size={16} className="mr-2" />}
+                                        Submit Review
+                                    </Button>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                )}
+
+                {/* Marketplace Reviews List Tab */}
+                {!booking && activeTab === "reviews" && (
                     <div className="space-y-3">
                         <div className="bg-gray-50 rounded-xl p-4 border border-gray-200 flex items-center justify-between">
                             <div>

@@ -23,10 +23,10 @@ export async function GET(request: NextRequest) {
         .from('bookings')
         .select(`
             *,
-            project:projects(name, address),
+            project:projects(*),
             worker:users!bookings_worker_id_fkey(full_name, email),
-            borrower_company:companies!bookings_borrower_company_id_fkey(name),
-            lender_company:companies!bookings_lender_company_id_fkey(name)
+            borrower_company:companies!bookings_borrower_company_id_fkey(id, name, address, break_policy_type, break_duration_minutes, lunch_policy_type, lunch_duration_minutes),
+            lender_company:companies!bookings_lender_company_id_fkey(id, name, address, break_policy_type, break_duration_minutes, lunch_policy_type, lunch_duration_minutes, break_policy_details, long_term_recall_notice_days, trial_policy)
         `);
 
     if (isWorker) {

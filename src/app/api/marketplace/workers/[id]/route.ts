@@ -248,6 +248,7 @@ export async function GET(
         id: availability.id, // using availability record id as main list id
         user_id: workerId,
         display_name: displayName,
+        full_name: workerUser?.full_name || displayName,
         photo_url: profile?.photo_url || null,
         home_zip_code: profile?.home_zip_code || null,
         primary_role: primaryRole || null,
