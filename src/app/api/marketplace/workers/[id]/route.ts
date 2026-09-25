@@ -18,8 +18,8 @@ export async function GET(
 
     if (!requesterMember) return NextResponse.json({ error: "No active company" }, { status: 403 });
 
-    // Pull availability record directly
-    const { data: availability, error } = await adminSupabase
+    // Pull availability record directly (active preferred, fallback to any)
+    let { data: availability, error } = await adminSupabase
         .from('worker_availability')
         .select(`
             id,
@@ -46,16 +46,69 @@ export async function GET(
         .limit(1)
         .maybeSingle();
 
+    if (!availability) {
+        const { data: anyAvailability } = await adminSupabase
+            .from('worker_availability')
+            .select(`
+                id,
+                company_id,
+                start_date,
+                end_date,
+                minimum_shift_length_hours,
+                is_active,
+                companies (
+                    id,
+                    name,
+                    break_policy_type,
+                    break_duration_minutes,
+                    break_required_after_hours,
+                    lunch_policy_type,
+                    lunch_duration_minutes,
+                    lunch_required_after_hours,
+                    break_policy_details,
+                    is_shadow_banned
+                )
+            `)
+            .eq('worker_id', workerId)
+            .order('created_at', { ascending: false })
+            .limit(1)
+            .maybeSingle();
+        availability = anyAvailability;
+    }
+
+    let lenderCompanyId = availability?.company_id;
+
+    if (!lenderCompanyId) {
+        // Fallback to worker's company membership
+        const { data: membership } = await adminSupabase
+            .from('company_members')
+            .select('company_id, companies(id, name, break_policy_type, break_duration_minutes, break_required_after_hours, lunch_policy_type, lunch_duration_minutes, lunch_required_after_hours, break_policy_details, is_shadow_banned)')
+            .eq('user_id', workerId)
+            .limit(1)
+            .maybeSingle();
+
+        if (membership) {
+            lenderCompanyId = membership.company_id;
+            availability = {
+                id: workerId,
+                company_id: membership.company_id,
+                start_date: null,
+                end_date: null,
+                minimum_shift_length_hours: 4,
+                is_active: false,
+                companies: membership.companies,
+            } as any;
+        }
+    }
+
     if (error) {
         console.error("Error fetching worker availability:", error);
     }
 
-    // If they aren't available, or shadow banned, they don't exist in the marketplace
-    if (!availability || (availability.companies as any)?.is_shadow_banned) {
-        return NextResponse.json({ error: "Worker not found or unavailable in marketplace." }, { status: 404 });
+    // If still no company or worker, return 404
+    if (!availability || !lenderCompanyId || (availability.companies as any)?.is_shadow_banned) {
+        return NextResponse.json({ error: "Worker not found or unavailable." }, { status: 404 });
     }
-
-    const lenderCompanyId = availability.company_id;
 
     // Get the worker's user profile (masked)
     const { data: workerUser } = await adminSupabase

@@ -42,19 +42,40 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
+    // Fetch worker acceptance logs for these bookings to know which are worker-signed
+    const bookingIds = (bookings || []).map(b => b.id);
+    const workerSignedBookingIds = new Set<string>();
+
+    if (bookingIds.length > 0) {
+        const { data: workerAgreements } = await (supabaseAdmin
+            .from('user_agreements') as any)
+            .select('booking_id, agreement_type, signer_role')
+            .in('booking_id', bookingIds)
+            .or('signer_role.eq.WORKER,agreement_type.ilike.%Worker_Acceptance%');
+
+        (workerAgreements || []).forEach((a: any) => {
+            if (a.booking_id) workerSignedBookingIds.add(a.booking_id);
+        });
+    }
+
     const decoratedBookings = bookings?.map(b => {
+        const isWorkerDispatched = b.worker_id === user.id;
+        const workerSigned = workerSignedBookingIds.has(b.id);
+
         if (isWorker) {
             const { labor_burden_rate, markup_rate, service_fee_amount, total_amount, ...cleanBooking } = b as any;
             return {
                 ...cleanBooking,
                 is_lender: false,
-                is_worker: true
+                is_worker: true,
+                worker_signed: workerSigned,
             };
         }
         return {
             ...b,
             is_lender: b.lender_company_id === member.company_id,
-            is_worker: b.worker_id === user.id
+            is_worker: isWorkerDispatched,
+            worker_signed: workerSigned,
         };
     }) || [];
 

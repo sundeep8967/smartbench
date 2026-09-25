@@ -15,6 +15,8 @@ import { LeaveReviewDialog } from "@/components/bookings/leave-review-dialog";
 import { EndBookingModal } from "@/components/dashboard/bookings/end-booking-modal";
 import { CoiVerificationModal } from "@/components/bookings/coi-verification-modal";
 import { RequestOvertimeModal } from "@/components/bookings/request-overtime-modal";
+import { WorkerProfileModal } from "@/components/marketplace/worker-profile-modal";
+import { WorkerData } from "@/components/marketplace/marketplace-worker-card";
 import { Check } from "lucide-react";
 import Papa from "papaparse";
 import { TablePagination } from "@/components/ui/table-pagination";
@@ -175,6 +177,9 @@ export default function BookingsPage() {
     const [coiTarget, setCoiTarget] = useState<any | null>(null);
     const [rejectTarget, setRejectTarget] = useState<any | null>(null);
     const [overtimeTarget, setOvertimeTarget] = useState<any | null>(null);
+    const [profileWorker, setProfileWorker] = useState<WorkerData | null>(null);
+    const [isProfileOpen, setIsProfileOpen] = useState(false);
+    const [profileLoadingId, setProfileLoadingId] = useState<string | null>(null);
     const [actionLoading, setActionLoading] = useState(false);
     const { toast } = useToast();
 
@@ -239,6 +244,73 @@ export default function BookingsPage() {
         window.addEventListener('triggerBookingsExport', handleExportEvent);
         return () => window.removeEventListener('triggerBookingsExport', handleExportEvent);
     }, [filteredBookings]);
+
+    const handleOpenWorkerProfile = async (booking: any) => {
+        if (!booking?.worker_id) {
+            toast({ title: "No worker assigned", description: "Worker profile is not available for this booking.", variant: "destructive" });
+            return;
+        }
+
+        setProfileLoadingId(booking.id);
+        try {
+            const res = await fetch(`/api/marketplace/workers/${booking.worker_id}`);
+            const data = await res.json();
+
+            if (!res.ok || !data.worker) {
+                // If detailed marketplace record not available, build a fallback WorkerData object
+                const fallbackWorker: WorkerData = {
+                    id: booking.worker_id,
+                    user_id: booking.worker_id,
+                    display_name: booking.worker?.full_name || "Worker",
+                    photo_url: null,
+                    home_zip_code: null,
+                    lender_city: null,
+                    lender_state: null,
+                    primary_role: {
+                        id: `role-${booking.id}`,
+                        trade_name: booking.project?.name || "Tradesperson",
+                        role_name: booking.project?.name || "General Laborer",
+                        years_of_experience: 3,
+                        average_rating: 5.0,
+                        specialties: [],
+                    },
+                    secondary_roles: [],
+                    certifications: [],
+                    trade: "Tradesperson",
+                    skills: [],
+                    tools_equipment: null,
+                    languages: null,
+                    hourly_rate: Number(booking.hourly_rate || booking.total_amount ? (Number(booking.total_amount) / 800) : 45),
+                    shifts_worked: 1,
+                    on_time_pct: 100,
+                    overall_rating: "5.0",
+                    review_count: 0,
+                    long_term_eligible: false,
+                    same_day_opt_in: false,
+                    reliability_score: 100,
+                    avg_response_time_minutes: null,
+                    minimum_shift_length_hours: 4,
+                    start_date: booking.start_date,
+                    end_date: booking.end_date,
+                    distance: null,
+                    lender_company_id: booking.lender_company_id || null,
+                    lender_break_policy: null,
+                    lender_lunch_policy: null,
+                    lender_insurances: [],
+                    fulfillment_score: null,
+                    reliable_partner: false,
+                };
+                setProfileWorker(fallbackWorker);
+            } else {
+                setProfileWorker(data.worker);
+            }
+            setIsProfileOpen(true);
+        } catch (err: any) {
+            toast({ title: "Error", description: err.message || "Failed to load worker profile.", variant: "destructive" });
+        } finally {
+            setProfileLoadingId(null);
+        }
+    };
 
     const handleCancelConfirm = async (fault: "borrower" | "lender", reason: string) => {
         if (!cancelTarget) return;
@@ -404,6 +476,19 @@ export default function BookingsPage() {
                     onOpenChange={(open) => !open && setOvertimeTarget(null)}
                     booking={overtimeTarget}
                     onSuccess={() => { mutate(); setOvertimeTarget(null); }}
+                />
+            )}
+
+            {/* Worker Profile Modal (without right-side booking rail) */}
+            {profileWorker && (
+                <WorkerProfileModal
+                    worker={profileWorker}
+                    isOpen={isProfileOpen}
+                    onClose={() => {
+                        setIsProfileOpen(false);
+                        setProfileWorker(null);
+                    }}
+                    hideBookingRail={true}
                 />
             )}
 
@@ -655,13 +740,35 @@ export default function BookingsPage() {
                     ) : currentBookings.map((booking) => (
                         <Card key={booking.id} noPadding={true} className="p-dynamic border border-card-border hover:shadow-md transition-all">
                             <div className="flex justify-between items-start mb-4">
-                                <div className="flex items-center gap-3">
-                                    <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-sm flex-shrink-0">
-                                        {booking.worker?.full_name?.charAt(0) || "W"}
-                                    </div>
+                                <div className="flex items-center gap-3 min-w-0">
+                                    <button
+                                        type="button"
+                                        onClick={() => handleOpenWorkerProfile(booking)}
+                                        className="h-10 w-10 rounded-full bg-primary/10 hover:bg-primary/20 flex items-center justify-center text-primary font-bold text-sm flex-shrink-0 transition-colors cursor-pointer"
+                                        title="View Worker Profile"
+                                    >
+                                        {profileLoadingId === booking.id ? (
+                                            <Loader2 className="w-4 h-4 animate-spin text-primary" />
+                                        ) : (
+                                            booking.worker?.full_name?.charAt(0) || "W"
+                                        )}
+                                    </button>
                                     <div className="min-w-0">
-                                        <p className="font-bold text-gray-900 truncate">{booking.project?.name || "Marketplace Booking"}</p>
-                                        <p className="text-sm text-text-secondary">{booking.borrower_company?.name || "Client Company"}</p>
+                                        <div className="flex items-center gap-2">
+                                            <p className="font-bold text-gray-900 truncate">{booking.project?.name || "Marketplace Booking"}</p>
+                                        </div>
+                                        <div className="flex items-center gap-2 text-sm text-text-secondary">
+                                            <button
+                                                type="button"
+                                                onClick={() => handleOpenWorkerProfile(booking)}
+                                                className="font-bold text-xs text-primary hover:underline cursor-pointer"
+                                                title="View Worker Profile"
+                                            >
+                                                #{booking.id.slice(0, 8)}
+                                            </button>
+                                            <span>•</span>
+                                            <span className="truncate">{booking.borrower_company?.name || "Client Company"}</span>
+                                        </div>
                                     </div>
                                 </div>
                                 <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold shrink-0 ${statusBadgeClass(booking.status)}`}>
@@ -678,6 +785,24 @@ export default function BookingsPage() {
                                     <span>{new Date(booking.start_date).toLocaleDateString()} - {new Date(booking.end_date).toLocaleDateString()}</span>
                                 </div>
                                 <div className="flex justify-between items-center pt-3 border-t mt-3">
+                                    {/* Worker Approval & Status Actions */}
+                                    {booking.worker_id === userId && (
+                                        <div className="flex items-center gap-1.5">
+                                            {booking.worker_signed ? (
+                                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                                                    <Check size={12} /> Accepted
+                                                </span>
+                                            ) : (['pending', 'confirmed'].includes(booking.status?.toLowerCase())) ? (
+                                                <button
+                                                    onClick={() => setApproveTarget(booking)}
+                                                    className="text-xs text-white bg-blue-600 hover:bg-blue-700 font-semibold px-2.5 py-1 rounded shadow-xs flex items-center gap-1 transition-colors"
+                                                >
+                                                    <Check size={12} /> Review & Accept
+                                                </button>
+                                            ) : null}
+                                        </div>
+                                    )}
+
                                     {!isWorkerOnly && booking.total_amount && (
                                         <span className="font-bold text-gray-900">${(booking.total_amount / 100).toFixed(2)}</span>
                                     )}
@@ -764,23 +889,34 @@ export default function BookingsPage() {
                                 <tr>
                                     <th className="px-dynamic py-3">Booking ID</th>
                                     <th className="px-dynamic py-3">Project</th>
-                                    <th className="px-dynamic py-3">{isWorkerOnly ? "Company" : (activeTab === "borrowing" ? "Lending Company" : "Borrowing Company")}</th>
+                                    <th className="px-dynamic py-3">{isWorkerOnly ? "Borrower" : (activeTab === "borrowing" ? "Lending Company" : "Borrowing Company")}</th>
                                     {!isWorkerOnly && <th className="px-dynamic py-3">{activeTab === "borrowing" ? "Worker" : "Employee"}</th>}
                                     <th className="px-dynamic py-3 hidden md:table-cell">Schedule</th>
                                     {!isWorkerOnly && <th className="px-dynamic py-3 hidden lg:table-cell">Total</th>}
                                     <th className="px-dynamic py-3">Status</th>
-                                    {!isWorkerOnly && <th className="px-dynamic py-3 w-10" />}
+                                    <th className="px-dynamic py-3 text-right">Actions</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-table-border bg-white">
                                 {loading ? (
-                                    <tr><td colSpan={isWorkerOnly ? 5 : 8} className="px-6 py-12 text-center text-text-secondary">Loading...</td></tr>
+                                    <tr><td colSpan={isWorkerOnly ? 6 : 8} className="px-6 py-12 text-center text-text-secondary">Loading...</td></tr>
                                 ) : currentBookings.length === 0 ? (
-                                    <tr><td colSpan={isWorkerOnly ? 5 : 8} className="px-6 py-12 text-center text-text-secondary">{bookings.length === 0 ? "No bookings found." : "No matches."}</td></tr>
+                                    <tr><td colSpan={isWorkerOnly ? 6 : 8} className="px-6 py-12 text-center text-text-secondary">{bookings.length === 0 ? "No bookings found." : "No matches."}</td></tr>
                                 ) : currentBookings.map((booking) => (
                                     <tr key={booking.id} className="hover:bg-gray-50 transition-colors">
                                         <td className="px-dynamic py-3">
-                                            <span className="font-medium text-primary">#{booking.id.slice(0, 8)}</span>
+                                            <button
+                                                type="button"
+                                                onClick={() => handleOpenWorkerProfile(booking)}
+                                                disabled={profileLoadingId === booking.id}
+                                                className="inline-flex items-center gap-1.5 font-bold text-primary hover:underline hover:text-primary/80 focus:outline-none transition-colors cursor-pointer text-left"
+                                                title="View Worker Profile"
+                                            >
+                                                {profileLoadingId === booking.id && (
+                                                    <Loader2 className="w-3 h-3 animate-spin text-primary" />
+                                                )}
+                                                <span>#{booking.id.slice(0, 8)}</span>
+                                            </button>
                                         </td>
                                         <td className="px-dynamic py-3">
                                             <p className="font-medium text-gray-900">{booking.project?.name || "Marketplace Booking"}</p>
@@ -797,14 +933,19 @@ export default function BookingsPage() {
                                         </td>
                                         {!isWorkerOnly && (
                                             <td className="px-dynamic py-3">
-                                                <div className="flex items-center gap-3">
-                                                    <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-xs shrink-0">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleOpenWorkerProfile(booking)}
+                                                    className="flex items-center gap-3 group text-left cursor-pointer"
+                                                    title="View Worker Profile"
+                                                >
+                                                    <div className="h-8 w-8 rounded-full bg-primary/10 group-hover:bg-primary/20 flex items-center justify-center text-primary font-bold text-xs shrink-0 transition-colors">
                                                         {booking.worker?.full_name?.charAt(0) || "W"}
                                                     </div>
                                                     <div>
-                                                        <p className="font-medium text-primary">{booking.worker?.full_name || "Unknown"}</p>
+                                                        <p className="font-medium text-primary group-hover:underline">{booking.worker?.full_name || "Unknown"}</p>
                                                     </div>
-                                                </div>
+                                                </button>
                                             </td>
                                         )}
                                         <td className="px-6 py-3 hidden md:table-cell">
@@ -820,77 +961,97 @@ export default function BookingsPage() {
                                                 {booking.status}
                                             </span>
                                         </td>
-                                        {!isWorkerOnly && (
-                                            <td className="px-dynamic py-3">
-                                                {booking.status?.toLowerCase() === "active" && (
+                                        <td className="px-dynamic py-3 text-right">
+                                            {/* Worker Dispatch Action (Row 10) */}
+                                            {booking.worker_id === userId ? (
+                                                booking.worker_signed ? (
+                                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                                                        <Check size={12} /> Accepted
+                                                    </span>
+                                                ) : (['pending', 'confirmed'].includes(booking.status?.toLowerCase())) ? (
                                                     <button
-                                                        onClick={() => setEndBookingTarget(booking)}
-                                                        className="text-orange-500 hover:text-orange-700 transition-colors p-1 rounded bg-orange-50 mr-2"
-                                                        title="End Active Booking"
+                                                        onClick={() => setApproveTarget(booking)}
+                                                        className="text-xs text-white bg-blue-600 hover:bg-blue-700 font-semibold px-2.5 py-1 rounded shadow-xs inline-flex items-center gap-1 transition-colors"
                                                     >
-                                                        <AlertTriangle size={16} />
+                                                        <Check size={12} /> Review & Accept
                                                     </button>
-                                                )}
+                                                ) : (
+                                                    <span className="text-xs text-text-tertiary">—</span>
+                                                )
+                                            ) : null}
 
-                                                {booking.status?.toLowerCase() === "pending" && booking.is_lender && (
-                                                    <div className="flex items-center gap-1">
+                                            {!isWorkerOnly && (
+                                                <>
+                                                    {booking.status?.toLowerCase() === "active" && (
                                                         <button
-                                                            onClick={() => booking.sla_deadline_at ? setCoiTarget(booking) : setApproveTarget(booking)}
-                                                            className="text-green-600 hover:text-green-800 transition-colors p-1 rounded bg-green-50"
-                                                            title={booking.sla_deadline_at ? 'Verify COI & Approve' : 'Approve Booking'}
+                                                            onClick={() => setEndBookingTarget(booking)}
+                                                            className="text-orange-500 hover:text-orange-700 transition-colors p-1 rounded bg-orange-50 mr-2"
+                                                            title="End Active Booking"
                                                         >
-                                                            {booking.sla_deadline_at ? <span className="text-xs px-1">🛡️</span> : <Check size={16} />}
+                                                            <AlertTriangle size={16} />
                                                         </button>
-                                                        <button
-                                                            onClick={() => setRejectTarget(booking)}
-                                                            className="text-red-600 hover:text-red-800 transition-colors p-1 rounded bg-red-50"
-                                                            title="Reject Booking"
-                                                        >
-                                                            <X size={16} />
-                                                        </button>
-                                                    </div>
-                                                )}
+                                                    )}
 
-                                                {!booking.is_lender && ['confirmed', 'active'].includes(booking.status?.toLowerCase()) && (
-                                                    <button
-                                                        onClick={() => setOvertimeTarget(booking)}
-                                                        className="text-primary hover:text-primary/80 transition-colors p-1 rounded hover:bg-primary/5"
-                                                        title="Request Overtime"
-                                                    >
-                                                        <Clock size={16} />
-                                                    </button>
-                                                )}
+                                                    {booking.status?.toLowerCase() === "pending" && booking.is_lender && (
+                                                        <div className="inline-flex items-center gap-1">
+                                                            <button
+                                                                onClick={() => booking.sla_deadline_at ? setCoiTarget(booking) : setApproveTarget(booking)}
+                                                                className="text-green-600 hover:text-green-800 transition-colors p-1 rounded bg-green-50"
+                                                                title={booking.sla_deadline_at ? 'Verify COI & Approve' : 'Approve Booking'}
+                                                            >
+                                                                {booking.sla_deadline_at ? <span className="text-xs px-1">🛡️</span> : <Check size={16} />}
+                                                            </button>
+                                                            <button
+                                                                onClick={() => setRejectTarget(booking)}
+                                                                className="text-red-600 hover:text-red-800 transition-colors p-1 rounded bg-red-50"
+                                                                title="Reject Booking"
+                                                            >
+                                                                <X size={16} />
+                                                            </button>
+                                                        </div>
+                                                    )}
 
-                                                {!booking.is_lender && !['cancelled', 'completed'].includes(booking.status?.toLowerCase()) && (
-                                                    booking.status?.toLowerCase() === 'active' ? (
+                                                    {!booking.is_lender && ['confirmed', 'active'].includes(booking.status?.toLowerCase()) && (
                                                         <button
-                                                            onClick={() => setCancelTarget(booking)}
-                                                            className="text-blue-600 hover:text-blue-800 transition-colors p-1 rounded bg-blue-50 ml-1"
-                                                            title="Send Worker Back (Trial Period)"
+                                                            onClick={() => setOvertimeTarget(booking)}
+                                                            className="text-primary hover:text-primary/80 transition-colors p-1 rounded hover:bg-primary/5"
+                                                            title="Request Overtime"
                                                         >
-                                                            🛡️
+                                                            <Clock size={16} />
                                                         </button>
-                                                    ) : (
+                                                    )}
+
+                                                    {!booking.is_lender && !['cancelled', 'completed'].includes(booking.status?.toLowerCase()) && (
+                                                        booking.status?.toLowerCase() === 'active' ? (
+                                                            <button
+                                                                onClick={() => setCancelTarget(booking)}
+                                                                className="text-blue-600 hover:text-blue-800 transition-colors p-1 rounded bg-blue-50 ml-1"
+                                                                title="Send Worker Back (Trial Period)"
+                                                            >
+                                                                🛡️
+                                                            </button>
+                                                        ) : (
+                                                            <button
+                                                                onClick={() => setCancelTarget(booking)}
+                                                                className="text-text-tertiary hover:text-red-500 transition-colors p-1 rounded"
+                                                                title="Cancel booking"
+                                                            >
+                                                                <X size={16} />
+                                                            </button>
+                                                        )
+                                                    )}
+                                                    {booking.status?.toLowerCase() === "completed" && (
                                                         <button
-                                                            onClick={() => setCancelTarget(booking)}
-                                                            className="text-text-tertiary hover:text-red-500 transition-colors p-1 rounded"
-                                                            title="Cancel booking"
+                                                            onClick={() => setReviewTarget(booking)}
+                                                            className="text-text-tertiary hover:text-primary transition-colors p-1 rounded"
+                                                            title="Leave Review"
                                                         >
-                                                            <X size={16} />
+                                                            <Star size={16} />
                                                         </button>
-                                                    )
-                                                )}
-                                                {booking.status?.toLowerCase() === "completed" && (
-                                                    <button
-                                                        onClick={() => setReviewTarget(booking)}
-                                                        className="text-text-tertiary hover:text-primary transition-colors p-1 rounded"
-                                                        title="Leave Review"
-                                                    >
-                                                        <Star size={16} />
-                                                    </button>
-                                                )}
-                                            </td>
-                                        )}
+                                                    )}
+                                                </>
+                                            )}
+                                        </td>
                                     </tr>
                                 ))}
                             </tbody>

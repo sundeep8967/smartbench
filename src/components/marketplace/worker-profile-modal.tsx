@@ -30,6 +30,7 @@ interface WorkerProfileModalProps {
     worker: WorkerData | null;
     isOpen: boolean;
     onClose: () => void;
+    hideBookingRail?: boolean;
     onDm?: (worker: WorkerData) => void;
     onFavorite?: (worker: WorkerData) => void;
     isFavorite?: boolean;
@@ -63,6 +64,7 @@ export function WorkerProfileModal({
     worker,
     isOpen,
     onClose,
+    hideBookingRail = false,
     onDm,
     onFavorite,
     isFavorite = false,
@@ -1450,7 +1452,7 @@ export function WorkerProfileModal({
 
     return (
         <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="w-[calc(100%-2rem)] sm:w-full sm:max-w-2xl lg:max-w-[780px] !p-0 overflow-hidden rounded-2xl sm:rounded-3xl border border-gray-200 bg-white shadow-2xl flex flex-col lg:flex-row h-[88vh] sm:h-[85vh] max-h-[760px]">
+            <DialogContent className={`w-[calc(100%-2rem)] sm:w-full ${hideBookingRail ? "max-w-2xl" : "sm:max-w-2xl lg:max-w-[780px]"} !p-0 overflow-hidden rounded-2xl sm:rounded-3xl border border-gray-200 bg-white shadow-2xl flex flex-col ${hideBookingRail ? "" : "lg:flex-row"} h-[88vh] sm:h-[85vh] max-h-[760px]`}>
                 <DialogTitle className="sr-only">Worker Profile — {worker.display_name}</DialogTitle>
                 <DialogDescription className="sr-only">Detailed profile and booking rail for {worker.display_name}</DialogDescription>
 
@@ -1458,28 +1460,32 @@ export function WorkerProfileModal({
                 <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
                     {renderVettingPane()}
 
-                    {/* Mobile Bottom Booking Bar - Full bleed footer */}
-                    <div className="lg:hidden border-t border-gray-200 bg-white px-5 py-3 flex items-center justify-between shrink-0 shadow-lg">
-                        <div>
-                            <p className="text-base font-extrabold text-gray-900 leading-none">${allInclusiveRate.toFixed(2)} / hr</p>
-                            <p className="text-[10px] text-gray-500 font-medium mt-0.5">All-Inclusive Rate</p>
+                    {/* Mobile Bottom Booking Bar - Full bleed footer (only when booking rail is enabled) */}
+                    {!hideBookingRail && (
+                        <div className="lg:hidden border-t border-gray-200 bg-white px-5 py-3 flex items-center justify-between shrink-0 shadow-lg">
+                            <div>
+                                <p className="text-base font-extrabold text-gray-900 leading-none">${allInclusiveRate.toFixed(2)} / hr</p>
+                                <p className="text-[10px] text-gray-500 font-medium mt-0.5">All-Inclusive Rate</p>
+                            </div>
+                            <Button
+                                onClick={() => setIsMobileTrayOpen(true)}
+                                className="font-bold text-xs h-10 px-6 rounded-xl cursor-pointer shadow-sm bg-primary hover:bg-primary/90 text-white"
+                            >
+                                Book Worker
+                            </Button>
                         </div>
-                        <Button
-                            onClick={() => setIsMobileTrayOpen(true)}
-                            className="font-bold text-xs h-10 px-6 rounded-xl cursor-pointer shadow-sm bg-primary hover:bg-primary/90 text-white"
-                        >
-                            Book Worker
-                        </Button>
-                    </div>
+                    )}
                 </div>
 
                 {/* Desktop Right Sticky Rail */}
-                <div className="hidden lg:flex flex-col h-full min-h-0 overflow-hidden shrink-0">
-                    {renderBookingRail(false)}
-                </div>
+                {!hideBookingRail && (
+                    <div className="hidden lg:flex flex-col h-full min-h-0 overflow-hidden shrink-0">
+                        {renderBookingRail(false)}
+                    </div>
+                )}
 
                 {/* Mobile Slide-Up Tray Modal */}
-                {isMobileTrayOpen && (
+                {!hideBookingRail && isMobileTrayOpen && (
                     <div className="lg:hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end">
                         <div className="w-full bg-white rounded-t-[28px] p-5 max-h-[92vh] overflow-y-auto space-y-4 relative shadow-2xl animate-in slide-in-from-bottom duration-200">
                             <div className="w-10 h-1 rounded-full bg-gray-200 mx-auto -mt-1 mb-2 shrink-0" />
