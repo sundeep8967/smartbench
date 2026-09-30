@@ -4,12 +4,32 @@ import { useState, useEffect } from "react";
 import {
     Dialog,
     DialogContent,
-    DialogFooter,
-    DialogHeader,
     DialogTitle,
+    DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Calendar, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { formatSectorName, formatProjectTypeName } from "@/lib/utils/format-trade-scope";
+import {
+    Calendar as CalendarIcon,
+    Briefcase,
+    ChevronLeft,
+    ChevronRight,
+    Loader2,
+    CheckCircle2,
+    AlertTriangle,
+    Zap,
+    Info,
+    X,
+} from "lucide-react";
+import { useToast } from "@/components/ui/use-toast";
 
 interface EditScheduleModalProps {
     open: boolean;
@@ -18,65 +38,150 @@ interface EditScheduleModalProps {
     onSaveSuccess: () => Promise<void>;
 }
 
+function InfoTooltip({ text }: { text: string }) {
+    return (
+        <TooltipProvider delayDuration={100}>
+            <Tooltip>
+                <TooltipTrigger asChild>
+                    <span className="inline-flex items-center justify-center h-3.5 w-3.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-700 cursor-help shrink-0 transition-colors" aria-label="More info">
+                        <Info size={10} strokeWidth={2.5} />
+                    </span>
+                </TooltipTrigger>
+                <TooltipContent side="top" className="max-w-xs text-xs leading-relaxed bg-gray-900 text-white px-3 py-2 rounded-lg shadow-xl border-0 font-normal">
+                    {text}
+                </TooltipContent>
+            </Tooltip>
+        </TooltipProvider>
+    );
+}
+
 export function EditScheduleModal({
     open,
     onClose,
     cartItem,
     onSaveSuccess,
 }: EditScheduleModalProps) {
-    if (!cartItem) return null;
+    const { toast } = useToast();
 
-    const initialDates: string[] = Array.isArray(cartItem.selected_dates) && cartItem.selected_dates.length > 0
-        ? [...cartItem.selected_dates].sort()
-        : cartItem.start_date
-        ? [cartItem.start_date.split('T')[0]]
-        : [];
+    // Primary & Secondary roles from cart item or employee roles
+    const employeeRoles = cartItem?.employee_roles || [];
+    const allRoles: { label: string; role: any; type: "primary" | "secondary" }[] = [];
 
-    const [selectedDates, setSelectedDates] = useState<string[]>(initialDates);
+    const primaryRole = employeeRoles.find((r: any) => r.role_type === "primary") || employeeRoles[0];
+    if (primaryRole) {
+        allRoles.push({
+            label: `${primaryRole.role_name} (Primary)`,
+            role: primaryRole,
+            type: "primary",
+        });
+    }
+
+    employeeRoles
+        .filter((r: any) => r !== primaryRole)
+        .forEach((sr: any) => {
+            allRoles.push({
+                label: `${sr.role_name} (Secondary)`,
+                role: sr,
+                type: "secondary",
+            });
+        });
+
+    // If no roles list is populated on cartItem, create fallback role from cartItem values
+    if (allRoles.length === 0 && cartItem) {
+        allRoles.push({
+            label: `${cartItem.role_title || "General Tradesperson"} (Assigned)`,
+            role: {
+                role_name: cartItem.role_title || "General Tradesperson",
+                specialties: cartItem.specialty ? [{ id: cartItem.specialty, name: cartItem.specialty }] : [{ id: "General", name: "General" }],
+                sectors: [cartItem.sector || "Commercial"],
+                project_types: [cartItem.project_type || "New Construction"],
+            },
+            type: "primary",
+        });
+    }
+
+    const [selectedRoleType, setSelectedRoleType] = useState<string>("primary");
+    const [selectedSpecialty, setSelectedSpecialty] = useState<string>("");
+    const [selectedSector, setSelectedSector] = useState<string>("");
+    const [selectedProjectType, setSelectedProjectType] = useState<string>("");
+
+    const [bookingStructure, setBookingStructure] = useState<"fixed" | "ongoing">("fixed");
+    const [shiftLengthHours, setShiftLengthHours] = useState<number>(8);
+    const [startTime, setStartTime] = useState<string>("07:00 AM");
+    const [selectedDates, setSelectedDates] = useState<string[]>([]);
+
+    // Calendar month display (Sunday-first, full monthly grid)
+    const [displayDate, setDisplayDate] = useState<Date>(() => new Date());
+
+    // Worker availability data
+    const [availableDatesList, setAvailableDatesList] = useState<string[] | null>(null);
+    const [blockedDatesList, setBlockedDatesList] = useState<string[]>([]);
+    const [bookedDatesList, setBookedDatesList] = useState<string[]>([]);
+    const [availStartDate, setAvailStartDate] = useState<string | null>(null);
+    const [availEndDate, setAvailEndDate] = useState<string | null>(null);
+    const [loadingAvail, setLoadingAvail] = useState(false);
     const [saving, setSaving] = useState(false);
 
-    // Availability data
-    const [availableDatesList, setAvailableDatesList] = useState<string[] | null>(
-        cartItem.worker_availability?.available_dates || null
-    );
-    const [blockedDatesList, setBlockedDatesList] = useState<string[]>(
-        cartItem.worker_availability?.blocked_dates || []
-    );
-    const [bookedDatesList, setBookedDatesList] = useState<string[]>([]);
-    const [availStartDate, setAvailStartDate] = useState<string | null>(
-        cartItem.worker_availability?.start_date || null
-    );
-    const [availEndDate, setAvailEndDate] = useState<string | null>(
-        cartItem.worker_availability?.end_date || null
-    );
-    const [loadingAvail, setLoadingAvail] = useState(false);
+    // Active role derived
+    const activeRole = allRoles.find((r) => r.type === selectedRoleType)?.role || allRoles[0]?.role || null;
 
-    // Month state: initialized to the first selected date or today
-    const [displayDate, setDisplayDate] = useState<Date>(() => {
-        const initial = cartItem.selected_dates?.[0] || cartItem.start_date;
-        if (initial) {
-            const parts = initial.split('T')[0].split('-');
-            if (parts.length === 3) {
-                return new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, 1);
-            }
-        }
-        const d = new Date();
-        return new Date(d.getFullYear(), d.getMonth(), 1);
-    });
-
-    // Reset selected dates & month when opening or cartItem changes
+    // Reset and initialize state when opened
     useEffect(() => {
         if (open && cartItem) {
+            // Initial dates
             const freshDates = Array.isArray(cartItem.selected_dates) && cartItem.selected_dates.length > 0
                 ? [...cartItem.selected_dates].sort()
                 : cartItem.start_date
-                ? [cartItem.start_date.split('T')[0]]
+                ? [cartItem.start_date.split("T")[0]]
                 : [];
             setSelectedDates(freshDates);
-            
-            const initial = freshDates[0];
-            if (initial) {
-                const parts = initial.split('-');
+
+            // Structure
+            const isLong = cartItem.booking_type === "Long-Term" || cartItem.booking_type === "long";
+            setBookingStructure(isLong ? "ongoing" : "fixed");
+
+            // Role selection
+            const matchedRole = allRoles.find(r => r.role?.role_name === cartItem.role_title);
+            setSelectedRoleType(matchedRole ? matchedRole.type : (allRoles[0]?.type || "primary"));
+
+            setSelectedSpecialty(cartItem.specialty || "");
+            setSelectedSector(cartItem.sector ? formatSectorName(cartItem.sector) : "");
+            setSelectedProjectType(cartItem.project_type ? formatProjectTypeName(cartItem.project_type) : "");
+
+            // Shift times
+            if (cartItem.shift_start_time) {
+                const [hStr, mStr] = cartItem.shift_start_time.split(":");
+                const h = parseInt(hStr, 10);
+                if (!isNaN(h)) {
+                    const ampm = h >= 12 ? "PM" : "AM";
+                    const h12 = h % 12 === 0 ? 12 : h % 12;
+                    setStartTime(`${String(h12).padStart(2, "0")}:${(mStr || "00").slice(0, 2)} ${ampm}`);
+                }
+            } else if (cartItem.start_time) {
+                setStartTime(cartItem.start_time);
+            } else {
+                setStartTime("07:00 AM");
+            }
+
+            // Shift hours
+            let calculatedHours = 8;
+            if (cartItem.shift_start_time && cartItem.shift_end_time) {
+                const [sh, sm] = cartItem.shift_start_time.split(":").map(Number);
+                const [eh, em] = cartItem.shift_end_time.split(":").map(Number);
+                if (!isNaN(sh) && !isNaN(eh)) {
+                    const elapsed = (eh * 60 + (em || 0)) - (sh * 60 + (sm || 0));
+                    const unpaid = elapsed > 5 * 60 ? (elapsed >= 9 * 60 ? 60 : 30) : 0;
+                    calculatedHours = Math.round(Math.max(4, (elapsed - unpaid) / 60));
+                }
+            } else if (cartItem.shift_hours) {
+                calculatedHours = Number(cartItem.shift_hours);
+            }
+            setShiftLengthHours(calculatedHours || 8);
+
+            // Initialize calendar month from first selected date or today
+            const firstDateStr = freshDates[0] || cartItem.start_date;
+            if (firstDateStr) {
+                const parts = firstDateStr.split("T")[0].split("-");
                 if (parts.length === 3) {
                     setDisplayDate(new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, 1));
                 }
@@ -85,13 +190,13 @@ export function EditScheduleModal({
                 setDisplayDate(new Date(d.getFullYear(), d.getMonth(), 1));
             }
 
-            // Fetch live availability & booked dates for this worker
+            // Fetch live availability
             const workerId = cartItem.worker_id || cartItem.employee_id;
             if (workerId) {
                 setLoadingAvail(true);
                 fetch(`/api/employees/availability?worker_id=${workerId}`)
-                    .then(res => res.json())
-                    .then(data => {
+                    .then((res) => res.json())
+                    .then((data) => {
                         if (data.booked_dates) {
                             setBookedDatesList(data.booked_dates);
                         }
@@ -123,28 +228,204 @@ export function EditScheduleModal({
         }
     }, [open, cartItem?.id, cartItem?.worker_id, cartItem?.employee_id]);
 
-    const isOngoing = cartItem.booking_type === 'Long-Term' || cartItem.booking_type === 'long';
+    // Keep scope fields valid on role change
+    useEffect(() => {
+        if (!activeRole) return;
+        const availableSpecs = activeRole.specialties || [];
+        if (selectedSpecialty) {
+            const hasMatch = availableSpecs.some((s: any) => s.id === selectedSpecialty || s.name === selectedSpecialty);
+            if (!hasMatch && availableSpecs.length > 0) {
+                setSelectedSpecialty(availableSpecs[0].name || availableSpecs[0].id);
+            }
+        } else if (availableSpecs.length > 0) {
+            setSelectedSpecialty(availableSpecs[0].name || availableSpecs[0].id);
+        }
 
-    // Availability checker: matches marketplace logic
+        const availableSectors = (activeRole.sectors && activeRole.sectors.length > 0
+            ? activeRole.sectors
+            : ["Commercial", "Residential", "Industrial"]).map((sec: string) => formatSectorName(sec));
+        if (selectedSector && !availableSectors.includes(selectedSector)) {
+            setSelectedSector(availableSectors[0]);
+        } else if (!selectedSector && availableSectors.length > 0) {
+            setSelectedSector(availableSectors[0]);
+        }
+
+        const availablePts = (activeRole.project_types && activeRole.project_types.length > 0
+            ? activeRole.project_types
+            : ["New Construction", "Renovation", "Service & Repair"]).map((pt: string) => formatProjectTypeName(pt));
+        if (selectedProjectType && !availablePts.includes(selectedProjectType)) {
+            setSelectedProjectType(availablePts[0]);
+        } else if (!selectedProjectType && availablePts.length > 0) {
+            setSelectedProjectType(availablePts[0]);
+        }
+    }, [activeRole?.id, activeRole?.role_id, selectedRoleType]);
+
+    if (!cartItem) return null;
+
+    // Rate calculations
+    const hourlyRate = cartItem.hourly_rate || 0;
+    const allInclusiveRate = hourlyRate * 1.30;
+    const minHours = cartItem.employee_profile?.minimum_shift_length_hours || 4;
+
+    // Timezone-safe local date string formatter (YYYY-MM-DD)
+    const formatLocalDate = (d: Date): string => {
+        const year = d.getFullYear();
+        const month = String(d.getMonth() + 1).padStart(2, "0");
+        const day = String(d.getDate()).padStart(2, "0");
+        return `${year}-${month}-${day}`;
+    };
+
+    // Date Availability check
     const isDateAvailable = (dateStr: string) => {
-        // If worker has no available dates marked, or date is not in available_dates, mark unavailable
+        const todayStr = formatLocalDate(new Date());
+        if (dateStr < todayStr) return false;
         if (!availableDatesList || availableDatesList.length === 0 || !availableDatesList.includes(dateStr)) {
             return false;
         }
-        // Check worker start/end boundaries if present
         if (availStartDate && dateStr < availStartDate.slice(0, 10)) return false;
         if (availEndDate && dateStr > availEndDate.slice(0, 10)) return false;
-        // Check blocked dates
         if (blockedDatesList && blockedDatesList.includes(dateStr)) return false;
-        // Check existing bookings
         if (bookedDatesList && bookedDatesList.includes(dateStr)) return false;
         return true;
     };
 
-    // Calendar generation for current display month
+    // Next 10 business days for Ongoing check
+    const getNext10BusinessDays = (startDateStr: string): string[] => {
+        const dates: string[] = [];
+        const cur = new Date(startDateStr + "T00:00:00");
+        while (dates.length < 10) {
+            const dayOfWeek = cur.getDay(); // 0 = Sun, 6 = Sat
+            if (dayOfWeek !== 0 && dayOfWeek !== 6) {
+                dates.push(formatLocalDate(cur));
+            }
+            cur.setDate(cur.getDate() + 1);
+        }
+        return dates;
+    };
+
+    // Ongoing eligibility (7 green days out of 10)
+    const ongoingEligibility = (() => {
+        if (bookingStructure !== "ongoing" || selectedDates.length === 0) {
+            return { isValid: true, availableCount: 0, total: 10, conflictDates: [] };
+        }
+        const bDays = getNext10BusinessDays(selectedDates[0]);
+        const availableBDays = bDays.filter((d) => isDateAvailable(d));
+        const conflictBDays = bDays.filter((d) => !isDateAvailable(d));
+        return {
+            isValid: availableBDays.length >= 7,
+            availableCount: availableBDays.length,
+            total: 10,
+            conflictDates: conflictBDays,
+        };
+    })();
+
+    // Short Notice Calculation
+    const isShortNotice = (() => {
+        if (selectedDates.length === 0) return false;
+        const today = new Date();
+        const todayStr = formatLocalDate(today);
+        const tomorrow = new Date(today);
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        const tomorrowStr = formatLocalDate(tomorrow);
+        const earliestDate = [...selectedDates].sort()[0];
+        return earliestDate === todayStr || earliestDate === tomorrowStr;
+    })();
+
+    const sameDayOptIn = Boolean(cartItem.employee_profile?.same_day_opt_in);
+    const isShortNoticeApplied = isShortNotice && sameDayOptIn;
+
+    // Shift Calculations (Paid/Unpaid breaks and formatted end time)
+    const { paidBreakMinutes, unpaidBreakMinutes, formattedEndTime } = (() => {
+        let paidBreak = 0;
+        const lenderBreakPolicy = cartItem.employee_profile?.lender_break_policy;
+        if (lenderBreakPolicy !== "None") {
+            const breakReqHours = cartItem.employee_profile?.lender_break_required_after_hours ?? 4;
+            if (shiftLengthHours >= breakReqHours) {
+                paidBreak = cartItem.employee_profile?.lender_break_duration_minutes ?? (shiftLengthHours >= 8 ? 30 : 15);
+            }
+        }
+
+        let unpaidBreak = 0;
+        const lenderLunchPolicy = cartItem.employee_profile?.lender_lunch_policy;
+        if (lenderLunchPolicy !== "None") {
+            const lunchReqHours = cartItem.employee_profile?.lender_lunch_required_after_hours ?? 5;
+            if (shiftLengthHours >= lunchReqHours) {
+                unpaidBreak = cartItem.employee_profile?.lender_lunch_duration_minutes ?? (lenderLunchPolicy === "60_Minutes" ? 60 : 30);
+            }
+        }
+
+        const match = startTime.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+        let start24H = 7;
+        let start24M = 0;
+        if (match) {
+            let hours = parseInt(match[1], 10);
+            const minutes = parseInt(match[2], 10);
+            const ampm = match[3].toUpperCase();
+            if (ampm === "PM" && hours < 12) hours += 12;
+            if (ampm === "AM" && hours === 12) hours = 0;
+            start24H = hours;
+            start24M = minutes;
+        }
+
+        const totalElapsedMin = start24H * 60 + start24M + shiftLengthHours * 60 + unpaidBreak;
+        const endH = Math.floor(totalElapsedMin / 60) % 24;
+        const endM = totalElapsedMin % 60;
+        const endAmpm = endH >= 12 ? "PM" : "AM";
+        const end12H = endH % 12 === 0 ? 12 : endH % 12;
+        const formattedEnd = `${String(end12H).padStart(2, "0")}:${String(endM).padStart(2, "0")} ${endAmpm}`;
+
+        return {
+            paidBreakMinutes: paidBreak,
+            unpaidBreakMinutes: unpaidBreak,
+            formattedEndTime: formattedEnd,
+        };
+    })();
+
+    // Financial totals
+    const dayCount = selectedDates.length;
+    const totalHoursFixed = dayCount * shiftLengthHours;
+    const estimatedTotalFixed = totalHoursFixed * allInclusiveRate;
+
+    const ongoingFirstWeekShifts = (() => {
+        if (bookingStructure !== "ongoing" || selectedDates.length === 0) return 5;
+        const bDays = getNext10BusinessDays(selectedDates[0]).slice(0, 5);
+        const availCount = bDays.filter((d) => isDateAvailable(d)).length;
+        return availCount > 0 ? availCount : 5;
+    })();
+    const ongoingFirstWeekEst = ongoingFirstWeekShifts * shiftLengthHours * allInclusiveRate;
+
+    // Date Toggle
+    const handleDateToggle = (dateStr: string) => {
+        if (bookingStructure === "ongoing") {
+            setSelectedDates([dateStr]);
+        } else {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const targetDate = new Date(dateStr + "T00:00:00");
+            const diffDaysFromToday = Math.ceil((targetDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+
+            if (diffDaysFromToday > 30) {
+                toast({
+                    title: "Advance Horizon Notice",
+                    description: "Fixed dates can be scheduled up to 30 days in advance.",
+                    variant: "destructive",
+                });
+                return;
+            }
+
+            if (selectedDates.includes(dateStr)) {
+                if (selectedDates.length === 1) return; // Keep at least one date
+                setSelectedDates(selectedDates.filter((d) => d !== dateStr));
+            } else {
+                setSelectedDates([...selectedDates, dateStr].sort());
+            }
+        }
+    };
+
+    // Calendar navigation & rendering
     const year = displayDate.getFullYear();
-    const month = displayDate.getMonth(); // 0-indexed
-    const firstDayOfWeek = new Date(year, month, 1).getDay(); // 0=Sunday
+    const month = displayDate.getMonth();
+    const firstDayOfWeek = new Date(year, month, 1).getDay(); // 0 = Sunday
     const daysInMonth = new Date(year, month + 1, 0).getDate();
 
     const calendarSlots: (Date | null)[] = [];
@@ -166,216 +447,526 @@ export function EditScheduleModal({
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    const formatDateIso = (d: Date) => {
-        const y = d.getFullYear();
-        const m = String(d.getMonth() + 1).padStart(2, '0');
-        const day = String(d.getDate()).padStart(2, '0');
-        return `${y}-${m}-${day}`;
-    };
-
-    const toggleDate = (dateStr: string, isAvail: boolean) => {
-        if (!isAvail && !selectedDates.includes(dateStr)) return;
-
-        if (isOngoing) {
-            // For ongoing, only single start date
-            setSelectedDates([dateStr]);
-            return;
-        }
-
-        if (selectedDates.includes(dateStr)) {
-            if (selectedDates.length === 1) return; // Must keep at least 1 day
-            setSelectedDates(selectedDates.filter(d => d !== dateStr));
-        } else {
-            setSelectedDates([...selectedDates, dateStr].sort());
-        }
-    };
-
+    // Save Updates
     const handleSave = async () => {
         if (selectedDates.length === 0) return;
         setSaving(true);
         try {
-            const sorted = [...selectedDates].sort();
-            const startIso = sorted[0];
-            const endIso = sorted[sorted.length - 1];
+            const match = startTime.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+            let start24 = "07:00";
+            if (match) {
+                let hours = parseInt(match[1], 10);
+                const minutes = match[2];
+                const ampm = match[3].toUpperCase();
+                if (ampm === "PM" && hours < 12) hours += 12;
+                if (ampm === "AM" && hours === 12) hours = 0;
+                start24 = `${String(hours).padStart(2, "0")}:${minutes}`;
+            }
+
+            const [sh, sm] = start24.split(":").map(Number);
+            const totalMin = sh * 60 + sm + shiftLengthHours * 60 + unpaidBreakMinutes;
+            const endH = Math.floor(totalMin / 60) % 24;
+            const endM = totalMin % 60;
+            const end24 = `${String(endH).padStart(2, "0")}:${String(endM).padStart(2, "0")}`;
+
+            const sortedDates = [...selectedDates].sort();
+            const startIso = sortedDates[0] ? new Date(sortedDates[0] + "T00:00:00").toISOString() : new Date().toISOString();
+            const endIso = sortedDates[sortedDates.length - 1]
+                ? new Date(sortedDates[sortedDates.length - 1] + "T23:59:59").toISOString()
+                : startIso;
 
             const res = await fetch(`/api/cart/${cartItem.id}`, {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    selected_dates: sorted,
+                    selected_dates: sortedDates,
                     start_date: startIso,
-                    end_date: endIso,
+                    end_date: bookingStructure === "ongoing" ? new Date(new Date(startIso).getTime() + 30 * 24 * 60 * 60 * 1000).toISOString() : endIso,
+                    shift_hours: shiftLengthHours,
+                    shift_start_time: start24,
+                    shift_end_time: end24,
+                    booking_type: bookingStructure === "ongoing" ? "long" : "short",
+                    role_title: activeRole?.role_name || cartItem.role_title,
+                    specialty: selectedSpecialty,
+                    sector: selectedSector,
+                    project_type: selectedProjectType,
                 }),
             });
 
             if (!res.ok) {
-                const err = await res.json();
-                throw new Error(err.error || "Failed to update scheduled dates");
+                const err = await res.json().catch(() => ({}));
+                throw new Error(err.error || "Failed to update schedule");
             }
 
             await onSaveSuccess();
             onClose();
-        } catch (error: any) {
-            alert(error.message || "Failed to update schedule");
+        } catch (err: any) {
+            toast({
+                title: "Update Failed",
+                description: err.message || "Failed to save schedule changes",
+                variant: "destructive",
+            });
         } finally {
             setSaving(false);
         }
     };
 
-    const displayName = cartItem.employee_user?.full_name || cartItem.employee_profile?.trade || 'Worker';
+    const hasDates = selectedDates.length > 0;
+    const isSaveDisabled = saving || !hasDates || (bookingStructure === "ongoing" && !ongoingEligibility.isValid);
+
+    const displayName = cartItem.employee_user?.full_name || cartItem.employee_profile?.trade || "Worker";
 
     return (
-        <Dialog open={open} onOpenChange={isOpen => !isOpen && onClose()}>
-            <DialogContent className="sm:max-w-[520px]">
-                <DialogHeader>
-                    <div className="flex items-center gap-2 text-primary mb-0.5">
-                        <Calendar className="h-5 w-5" />
-                        <DialogTitle className="text-base font-extrabold text-gray-900">
-                            Edit Scheduled Dates
-                        </DialogTitle>
-                    </div>
-                </DialogHeader>
+        <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
+            <DialogContent className="sm:max-w-[460px] !p-0 overflow-hidden rounded-2xl sm:rounded-3xl border border-gray-200 bg-white shadow-2xl flex flex-col max-h-[92vh]">
+                <DialogTitle className="sr-only">Edit Schedule — {displayName}</DialogTitle>
+                <DialogDescription className="sr-only">Configure Scope of Work, Booking Structure, Shift Details, and Dates</DialogDescription>
 
-                <div className="py-2 space-y-3">
-                    {/* Month Navigation */}
-                    <div className="flex items-center justify-between px-1">
-                        <span className="text-sm font-bold text-gray-800">
-                            {displayDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+                {/* Modal Header */}
+                <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-gray-100 shrink-0">
+                    <div>
+                        <span className="text-xs font-black uppercase tracking-wider text-gray-900 block">
+                            EDIT SCHEDULE &amp; SCOPE
                         </span>
-                        <div className="flex items-center gap-1">
-                            <button
-                                type="button"
-                                onClick={prevMonth}
-                                className="p-1 rounded-md text-gray-500 hover:bg-gray-100 cursor-pointer"
-                                title="Previous Month"
-                            >
-                                <ChevronLeft size={16} />
-                            </button>
-                            <button
-                                type="button"
-                                onClick={nextMonth}
-                                className="p-1 rounded-md text-gray-500 hover:bg-gray-100 cursor-pointer"
-                                title="Next Month"
-                            >
-                                <ChevronRight size={16} />
-                            </button>
-                        </div>
+                        <p className="text-xs text-gray-500 font-medium mt-0.5">{displayName}</p>
                     </div>
-
-                    {/* Day of week labels */}
-                    <div className="grid grid-cols-7 gap-1 text-center">
-                        {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map(day => (
-                            <span key={day} className="text-[10px] font-bold text-gray-400 uppercase py-1">
-                                {day}
-                            </span>
-                        ))}
-                    </div>
-
-                    {/* Date buttons grid */}
-                    <div className="grid grid-cols-7 gap-1.5">
-                        {calendarSlots.map((dateObj, idx) => {
-                            if (!dateObj) {
-                                return <div key={`empty-${idx}`} className="h-9" />;
-                            }
-
-                            const dateStr = formatDateIso(dateObj);
-                            const isPast = dateObj < today;
-                            const isSelected = selectedDates.includes(dateStr);
-                            const isAvail = !isPast && isDateAvailable(dateStr);
-                            const canInteract = !isPast && (isAvail || isSelected);
-
-                            let dayStyle = "";
-                            if (isPast) {
-                                dayStyle = "text-gray-300 bg-gray-50/50 cursor-not-allowed border border-transparent";
-                            } else if (isSelected) {
-                                // Navy / primary selected (matching marketplace #1e3a8a / primary)
-                                dayStyle = "bg-[#1e3a8a] text-white font-bold border-[#1e3a8a] shadow-xs cursor-pointer ring-2 ring-blue-900/30";
-                            } else if (isAvail) {
-                                // Light Pale Green Color: Worker Is Available this day
-                                dayStyle = "bg-[#dcfce7] text-[#14532d] border-[#bbf7d0] hover:bg-[#bbf7d0] font-semibold cursor-pointer shadow-2xs";
-                            } else {
-                                // Not available
-                                dayStyle = "bg-transparent text-gray-300 hover:bg-gray-50/60 cursor-not-allowed border border-transparent";
-                            }
-
-                            return (
-                                <button
-                                    key={dateStr}
-                                    type="button"
-                                    disabled={!canInteract}
-                                    onClick={() => toggleDate(dateStr, isAvail)}
-                                    title={
-                                        isPast
-                                            ? `Past date: ${dateStr}`
-                                            : isSelected
-                                            ? `Selected: ${dateStr}`
-                                            : isAvail
-                                            ? `Available: ${dateStr}`
-                                            : `Unavailable: ${dateStr}`
-                                    }
-                                    className={`h-9 rounded-lg text-xs font-bold transition-all flex flex-col items-center justify-center ${dayStyle}`}
-                                >
-                                    <span>{dateObj.getDate()}</span>
-                                </button>
-                            );
-                        })}
-                    </div>
-
-                    {/* Legend */}
-                    <div className="flex items-center justify-between px-1 py-1 text-[11px] text-gray-600 border-t border-gray-100">
-                        <div className="flex items-center gap-3">
-                            <span className="flex items-center gap-1.5 font-medium">
-                                <span className="w-3.5 h-3.5 rounded bg-[#1e3a8a] border border-[#1e3a8a]" />
-                                Selected
-                            </span>
-                            <span className="flex items-center gap-1.5 font-medium">
-                                <span className="w-3.5 h-3.5 rounded bg-[#dcfce7] border border-[#bbf7d0]" />
-                                Available
-                            </span>
-                            <span className="flex items-center gap-1.5 font-medium text-gray-400">
-                                <span className="w-3.5 h-3.5 rounded bg-transparent border border-gray-200" />
-                                Unavailable
-                            </span>
-                        </div>
-                        {loadingAvail && (
-                            <span className="flex items-center gap-1 text-gray-400 text-[10px]">
-                                <Loader2 className="h-3 w-3 animate-spin" />
-                                Checking availability...
-                            </span>
-                        )}
-                    </div>
-
-                    {/* Currently selected summary */}
-                    <div className="p-3 bg-blue-50/60 rounded-xl border border-blue-200/60 text-xs space-y-1">
-                        <span className="font-extrabold text-blue-950 block">
-                            {isOngoing ? "Start Date:" : `Selected Dates (${selectedDates.length} Shifts):`}
+                    <div className="text-right">
+                        <span className="text-lg font-black text-gray-900">
+                            ${allInclusiveRate.toFixed(2)}
                         </span>
-                        <p className="text-[11px] text-blue-900 leading-snug">
-                            {selectedDates.length > 0
-                                ? selectedDates.map(d => new Date(d + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })).join(', ')
-                                : "No dates selected"}
-                        </p>
+                        <span className="text-xs font-normal text-gray-500 ml-1">/ hr</span>
                     </div>
                 </div>
 
-                <DialogFooter className="flex items-center justify-end gap-2 pt-2">
+                {/* Scrollable Form Body (All details of VIEW PROFILE > RIGHT PANEL) */}
+                <div className="flex-1 overflow-y-auto p-5 space-y-4">
+                    {/* 1. Select Scope of Work */}
+                    <div className="space-y-1.5">
+                        <div className="flex items-center gap-1.5">
+                            <label className="text-xs font-bold text-gray-800">
+                                1. Scope of Work
+                            </label>
+                            <InfoTooltip text="These four fields define the scope of work for this booking." />
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                            <div>
+                                <span className="text-[10px] text-gray-500 font-medium block mb-1">Role</span>
+                                <Select
+                                    value={selectedRoleType || "primary"}
+                                    onValueChange={(val) => setSelectedRoleType(val)}
+                                    disabled={allRoles.length <= 1}
+                                >
+                                    <SelectTrigger className="w-full text-xs font-semibold h-9 border-gray-300 rounded-lg px-2.5 bg-white text-gray-900">
+                                        <SelectValue placeholder="Select Role" />
+                                    </SelectTrigger>
+                                    <SelectContent className="z-[1100] bg-white border border-gray-200 shadow-lg rounded-lg">
+                                        {allRoles.map((r, idx) => (
+                                            <SelectItem key={idx} value={r.type} className="text-xs font-medium cursor-pointer">
+                                                {r.label}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+
+                            <div>
+                                <span className="text-[10px] text-gray-500 font-medium block mb-1">Specialty</span>
+                                <Select
+                                    value={selectedSpecialty || ""}
+                                    onValueChange={setSelectedSpecialty}
+                                >
+                                    <SelectTrigger className="w-full text-xs font-semibold h-9 border-gray-300 rounded-lg px-2.5 bg-white text-gray-900">
+                                        <SelectValue placeholder="Select Specialty" />
+                                    </SelectTrigger>
+                                    <SelectContent className="z-[1100] bg-white border border-gray-200 shadow-lg rounded-lg">
+                                        {(activeRole?.specialties && activeRole.specialties.length > 0
+                                            ? activeRole.specialties
+                                            : [{ id: "General", name: "General" }]
+                                        ).map((s: any, idx: number) => (
+                                            <SelectItem key={idx} value={s.id || s.name} className="text-xs font-medium cursor-pointer">
+                                                {s.name}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+
+                            <div>
+                                <span className="text-[10px] text-gray-500 font-medium block mb-1">Sector</span>
+                                <Select
+                                    value={selectedSector || ""}
+                                    onValueChange={setSelectedSector}
+                                >
+                                    <SelectTrigger className="w-full text-xs font-semibold h-9 border-gray-300 rounded-lg px-2.5 bg-white text-gray-900">
+                                        <SelectValue placeholder="Select Sector" />
+                                    </SelectTrigger>
+                                    <SelectContent className="z-[1100] bg-white border border-gray-200 shadow-lg rounded-lg">
+                                        {Array.from(new Set<string>((activeRole?.sectors && activeRole.sectors.length > 0
+                                            ? activeRole.sectors
+                                            : ["Commercial", "Residential", "Industrial"]
+                                        ).map((sec: string) => formatSectorName(sec)))).map((sec: string, idx: number) => (
+                                            <SelectItem key={idx} value={sec} className="text-xs font-medium cursor-pointer">
+                                                {sec}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+
+                            <div>
+                                <span className="text-[10px] text-gray-500 font-medium block mb-1">Project Type</span>
+                                <Select
+                                    value={selectedProjectType || ""}
+                                    onValueChange={setSelectedProjectType}
+                                >
+                                    <SelectTrigger className="w-full text-xs font-semibold h-9 border-gray-300 rounded-lg px-2.5 bg-white text-gray-900">
+                                        <SelectValue placeholder="Select Project Type" />
+                                    </SelectTrigger>
+                                    <SelectContent className="z-[1100] bg-white border border-gray-200 shadow-lg rounded-lg">
+                                        {Array.from(new Set<string>((activeRole?.project_types && activeRole.project_types.length > 0
+                                            ? activeRole.project_types
+                                            : ["New Construction", "Renovation", "Service & Repair"]
+                                        ).map((pt: string) => formatProjectTypeName(pt)))).map((pt: string, idx: number) => (
+                                            <SelectItem key={idx} value={pt} className="text-xs font-medium cursor-pointer">
+                                                {pt}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* 2. Select Booking Structure */}
+                    <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-gray-800 block">
+                            2. Booking Structure
+                        </label>
+                        <div className="grid grid-cols-2 gap-2">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setBookingStructure("fixed");
+                                }}
+                                className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center min-h-[52px] ${
+                                    bookingStructure === "fixed"
+                                        ? "bg-primary/10 border-primary text-primary font-bold shadow-xs ring-1 ring-primary/30"
+                                        : "bg-white border-gray-200 text-gray-700 hover:border-gray-300"
+                                }`}
+                            >
+                                <span className="text-xs font-bold leading-tight flex items-center gap-1">
+                                    {bookingStructure === "fixed" && <span className="text-primary text-xs">●</span>}
+                                    Fixed Dates
+                                </span>
+                                <span className="text-[10px] text-gray-500 mt-0.5 leading-tight">Choose specific days</span>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setBookingStructure("ongoing");
+                                    if (selectedDates.length > 1) {
+                                        setSelectedDates([selectedDates[0]]);
+                                    }
+                                }}
+                                className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center min-h-[52px] ${
+                                    bookingStructure === "ongoing"
+                                        ? "bg-primary/10 border-primary text-primary font-bold shadow-xs ring-1 ring-primary/30"
+                                        : "bg-white border-gray-200 text-gray-700 hover:border-gray-300"
+                                }`}
+                            >
+                                <span className="text-xs font-bold leading-tight flex items-center gap-1">
+                                    {bookingStructure === "ongoing" && <span className="text-primary text-xs">●</span>}
+                                    Ongoing
+                                </span>
+                                <span className="text-[10px] text-gray-500 mt-0.5 leading-tight">3-Day Recall Policy</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* 3. Shift Details */}
+                    <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-gray-800 block">
+                            3. Shift Details
+                        </label>
+                        <div className="grid grid-cols-2 gap-2">
+                            <div>
+                                <span className="text-[10px] text-gray-500 font-medium block mb-1">Start Time</span>
+                                <Select value={startTime} onValueChange={(val) => setStartTime(val)}>
+                                    <SelectTrigger className="w-full text-xs font-semibold h-9 border-gray-300 rounded-lg px-2.5 bg-white text-gray-900">
+                                        <SelectValue placeholder="Start Time" />
+                                    </SelectTrigger>
+                                    <SelectContent className="z-[1100] bg-white border border-gray-200 shadow-lg rounded-lg">
+                                        {["06:00 AM", "06:30 AM", "07:00 AM", "07:30 AM", "08:00 AM", "08:30 AM", "09:00 AM"].map((t) => (
+                                            <SelectItem key={t} value={t} className="text-xs font-medium cursor-pointer">
+                                                {t}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <div>
+                                <span className="text-[10px] text-gray-500 font-medium block mb-1">Shift Length</span>
+                                <Select
+                                    value={String(shiftLengthHours)}
+                                    onValueChange={(val) => setShiftLengthHours(Number(val))}
+                                >
+                                    <SelectTrigger className="w-full text-xs font-semibold h-9 border-gray-300 rounded-lg px-2.5 bg-white text-gray-900">
+                                        <SelectValue placeholder="Shift Length" />
+                                    </SelectTrigger>
+                                    <SelectContent className="z-[1100] bg-white border border-gray-200 shadow-lg rounded-lg">
+                                        {[4, 5, 6, 7, 8, 9, 10].filter((h) => h >= minHours).map((h) => (
+                                            <SelectItem key={h} value={String(h)} className="text-xs font-medium cursor-pointer">
+                                                {h} Hours
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        </div>
+
+                        {/* Proposed Shift Details Cards */}
+                        <div className="mt-2 p-2.5 bg-gray-50 border border-gray-200 rounded-xl space-y-1.5">
+                            <div className="flex items-center justify-between border-b border-gray-200 pb-1">
+                                <span className="text-[10px] font-extrabold uppercase tracking-wider text-gray-500">
+                                    Proposed Shift Details
+                                </span>
+                                <span className="text-[10px] font-semibold text-gray-400">
+                                    Company Policy
+                                </span>
+                            </div>
+                            <div className="grid grid-cols-2 gap-1.5 text-xs">
+                                <div className="bg-white p-2 rounded-lg border border-gray-100">
+                                    <span className="text-[10px] text-gray-500 font-medium block">Start Time</span>
+                                    <span className="font-bold text-gray-900">{startTime}</span>
+                                </div>
+                                <div className="bg-white p-2 rounded-lg border border-gray-100">
+                                    <span className="text-[10px] text-gray-500 font-medium block">End Time</span>
+                                    <span className="font-bold text-gray-900">{formattedEndTime}</span>
+                                </div>
+                                <div className="bg-white p-2 rounded-lg border border-gray-100">
+                                    <span className="text-[10px] text-gray-500 font-medium block">Paid Break</span>
+                                    <span className="font-bold text-emerald-700">{paidBreakMinutes} Minutes</span>
+                                </div>
+                                <div className="bg-white p-2 rounded-lg border border-gray-100">
+                                    <span className="text-[10px] text-gray-500 font-medium block">Unpaid Break</span>
+                                    <span className="font-bold text-gray-800">{unpaidBreakMinutes} Minutes</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* 4. Select Dates */}
+                    <div className="space-y-1.5">
+                        <div className="flex items-center justify-between">
+                            <label className="text-xs font-bold text-gray-800">
+                                {bookingStructure === "fixed" ? "4. Select Dates" : "4. Select Start Date"}
+                                {bookingStructure === "fixed" && selectedDates.length > 0 && (
+                                    <span className="ml-1.5 text-[11px] font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded-full">
+                                        {selectedDates.length} {selectedDates.length === 1 ? "shift" : "shifts"}
+                                    </span>
+                                )}
+                            </label>
+                            {selectedDates.length > 1 && bookingStructure === "fixed" && (
+                                <button
+                                    type="button"
+                                    onClick={() => setSelectedDates([selectedDates[0]])}
+                                    className="text-[10.5px] font-semibold text-primary hover:underline cursor-pointer"
+                                >
+                                    Reset
+                                </button>
+                            )}
+                        </div>
+
+                        {/* Calendar */}
+                        <div className="bg-white border border-gray-200 rounded-xl p-3 space-y-2 shadow-xs">
+                            <div className="flex items-center justify-between pb-1.5 border-b border-gray-100">
+                                <button
+                                    type="button"
+                                    onClick={prevMonth}
+                                    className="p-1 rounded hover:bg-gray-100 text-gray-600 transition-colors cursor-pointer"
+                                    title="Previous month"
+                                >
+                                    <ChevronLeft size={16} />
+                                </button>
+                                <span className="text-xs font-bold text-gray-800">
+                                    {displayDate.toLocaleDateString("en-US", { month: "long", year: "numeric" })}
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={nextMonth}
+                                    className="p-1 rounded hover:bg-gray-100 text-gray-600 transition-colors cursor-pointer"
+                                    title="Next month"
+                                >
+                                    <ChevronRight size={16} />
+                                </button>
+                            </div>
+
+                            {/* Day names */}
+                            <div className="grid grid-cols-7 gap-1 text-center">
+                                {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((d) => (
+                                    <span key={d} className="text-[10px] font-bold text-gray-400">
+                                        {d}
+                                    </span>
+                                ))}
+                            </div>
+
+                            {/* Dates grid */}
+                            <div className="grid grid-cols-7 gap-1 text-center">
+                                {calendarSlots.map((dateObj, idx) => {
+                                    if (!dateObj) {
+                                        return <div key={`empty-${idx}`} className="h-8" />;
+                                    }
+
+                                    const dateStr = formatLocalDate(dateObj);
+                                    const isPast = dateObj < today;
+                                    const isSelected = selectedDates.includes(dateStr);
+                                    const isAvail = !isPast && isDateAvailable(dateStr);
+                                    const canInteract = !isPast && (isAvail || isSelected);
+
+                                    let dayStyle = "bg-transparent text-gray-400 border-transparent cursor-not-allowed";
+                                    if (isPast) {
+                                        dayStyle = "bg-gray-50/50 text-gray-300 border-transparent cursor-not-allowed";
+                                    } else if (isSelected) {
+                                        dayStyle = "bg-[#1e3a8a] text-white font-bold border-[#1e3a8a] shadow-xs cursor-pointer";
+                                    } else if (isAvail) {
+                                        dayStyle = "bg-[#dcfce7] text-[#14532d] border-[#bbf7d0] hover:bg-[#bbf7d0] font-semibold cursor-pointer";
+                                    } else {
+                                        dayStyle = "bg-transparent text-gray-300 hover:bg-gray-50 cursor-not-allowed border-transparent";
+                                    }
+
+                                    return (
+                                        <button
+                                            key={dateStr}
+                                            type="button"
+                                            onClick={() => handleDateToggle(dateStr)}
+                                            disabled={!canInteract}
+                                            className={`h-8 w-full rounded text-xs flex items-center justify-center transition-colors border ${dayStyle}`}
+                                            title={
+                                                isSelected
+                                                    ? `Selected: ${dateStr}`
+                                                    : isAvail
+                                                    ? `Available: ${dateStr}`
+                                                    : `Not available: ${dateStr}`
+                                            }
+                                        >
+                                            {dateObj.getDate()}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+
+                            {/* Legend */}
+                            <div className="flex items-center justify-between px-1 py-1 text-[10.5px] text-gray-600 border-t border-gray-100">
+                                <div className="flex items-center gap-2.5">
+                                    <span className="flex items-center gap-1 font-medium">
+                                        <span className="w-3 h-3 rounded bg-[#1e3a8a] border border-[#1e3a8a]" />
+                                        Selected
+                                    </span>
+                                    <span className="flex items-center gap-1 font-medium">
+                                        <span className="w-3 h-3 rounded bg-[#dcfce7] border border-[#bbf7d0]" />
+                                        Available
+                                    </span>
+                                    <span className="flex items-center gap-1 font-medium text-gray-400">
+                                        <span className="w-3 h-3 rounded bg-transparent border border-gray-200" />
+                                        Off
+                                    </span>
+                                </div>
+                                {loadingAvail && (
+                                    <span className="flex items-center gap-1 text-gray-400 text-[10px]">
+                                        <Loader2 className="h-3 w-3 animate-spin" />
+                                        Checking...
+                                    </span>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* Short Notice Alert */}
+                        {isShortNoticeApplied && (
+                            <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-200 rounded-lg p-2">
+                                <Zap size={13} className="text-amber-600 shrink-0 fill-amber-500" />
+                                <span>⚡ Short-Notice Dispatch applied for upcoming shift</span>
+                            </div>
+                        )}
+
+                        {/* Ongoing threshold guardrail */}
+                        {bookingStructure === "ongoing" && hasDates && !ongoingEligibility.isValid && (
+                            <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-900 space-y-1">
+                                <div className="flex items-start gap-1.5">
+                                    <AlertTriangle size={14} className="text-red-600 shrink-0 mt-0.5" />
+                                    <p className="text-[11px] text-red-800 leading-snug">
+                                        Only {ongoingEligibility.availableCount} of the next 10 business days are available (minimum 7 required for Ongoing). Please select another start date or switch to <strong>Fixed Dates</strong>.
+                                    </p>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* 5. Summary */}
+                    {hasDates && (
+                        <div className="space-y-1.5">
+                            <label className="text-xs font-bold text-gray-800 block">
+                                {bookingStructure === "fixed" ? "5. Summary" : "5. Summary & Terms"}
+                            </label>
+
+                            {bookingStructure === "fixed" ? (
+                                <div className="bg-white rounded-xl p-3 border border-gray-200 space-y-1.5 text-xs">
+                                    <div className="flex items-center gap-2 text-gray-700">
+                                        <CalendarIcon size={13} className="text-gray-400 shrink-0" />
+                                        <span>Selected Shifts: <strong className="text-gray-900">{dayCount} Days ({totalHoursFixed.toFixed(1)} Hours)</strong></span>
+                                    </div>
+                                    <div className="flex items-center gap-2 text-gray-700">
+                                        <Briefcase size={13} className="text-gray-400 shrink-0" />
+                                        <span>Shift Times: <strong className="text-gray-900">{startTime} – {formattedEndTime}</strong></span>
+                                    </div>
+                                    <div className="pt-2 border-t border-gray-100 flex items-baseline justify-between font-black text-gray-900 text-sm">
+                                        <span className="text-xs font-bold text-gray-700">Estimated Total:</span>
+                                        <span className="text-base font-black text-gray-900">${estimatedTotalFixed.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="bg-white rounded-xl p-3 border border-gray-200 space-y-1.5 text-xs">
+                                    <div className="flex items-center gap-2 text-gray-700">
+                                        <CalendarIcon size={13} className="text-gray-400 shrink-0" />
+                                        <span>Schedule: <strong className="text-gray-900">Monday – Friday, {shiftLengthHours} hrs/day</strong></span>
+                                    </div>
+                                    <div className="flex items-center gap-2 text-gray-700">
+                                        <Briefcase size={13} className="text-gray-400 shrink-0" />
+                                        <span>Policy: <strong className="text-gray-900">3-day recall notice to release</strong></span>
+                                    </div>
+                                    <div className="pt-2 border-t border-gray-100 flex items-baseline justify-between font-black text-gray-900 text-sm">
+                                        <span className="text-xs font-bold text-gray-700">First Week Est:</span>
+                                        <div className="text-right">
+                                            <span className="text-base font-black text-gray-900">${ongoingFirstWeekEst.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                                            <p className="text-[10px] text-gray-500 font-normal">({ongoingFirstWeekShifts} shifts, billed weekly)</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    )}
+                </div>
+
+                {/* Modal Footer / Save Action */}
+                <div className="p-4 border-t border-gray-200 bg-white shrink-0 flex items-center justify-end gap-2">
                     <Button
+                        type="button"
                         variant="outline"
                         onClick={onClose}
                         disabled={saving}
-                        className="text-xs"
+                        className="text-xs h-10 px-4 rounded-xl"
                     >
                         Cancel
                     </Button>
                     <Button
+                        type="button"
                         onClick={handleSave}
-                        disabled={saving || selectedDates.length === 0}
-                        className="bg-primary hover:bg-primary/90 text-white text-xs flex items-center gap-1.5"
+                        disabled={isSaveDisabled}
+                        className="bg-[#1e3a8a] hover:bg-[#172554] text-white text-xs font-bold h-10 px-5 rounded-xl flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
-                        {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                        {saving ? "Saving Changes..." : "Save Scheduled Dates"}
+                        {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+                        <span>{saving ? "Saving Changes..." : "Save Changes"}</span>
                     </Button>
-                </DialogFooter>
+                </div>
             </DialogContent>
         </Dialog>
     );

@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
     Calendar, Search, MapPin, LayoutGrid,
-    List, X, AlertTriangle, Loader2, Star, ChevronDown, CloudRain, Clock
+    List, X, AlertTriangle, Loader2, Star, ChevronDown, CloudRain, Clock, UserCheck
 } from "lucide-react";
 import useSWR from "swr";
 import { fetcher } from "@/lib/swr-fetcher";
@@ -524,6 +524,19 @@ export default function BookingsPage() {
                                         <span className="text-text-tertiary">Worksite:</span>
                                         <span className="font-medium text-gray-900">{approveTarget.project?.address || "Designated Project Site"}</span>
                                     </div>
+                                    {(approveTarget.primary_site_contact || approveTarget.ot_terms_snapshot?.assigned_supervisor_name) && (
+                                        <div className="flex justify-between pt-1 border-t border-gray-200/60">
+                                            <span className="text-text-tertiary">Field Supervisor:</span>
+                                            <span className="font-semibold text-blue-900">
+                                                {approveTarget.primary_site_contact?.full_name || approveTarget.ot_terms_snapshot?.assigned_supervisor_name}
+                                                {(approveTarget.primary_site_contact?.mobile_number || approveTarget.ot_terms_snapshot?.assigned_supervisor_phone) && (
+                                                    <span className="text-gray-500 font-normal ml-1">
+                                                        ({approveTarget.primary_site_contact?.mobile_number || approveTarget.ot_terms_snapshot?.assigned_supervisor_phone})
+                                                    </span>
+                                                )}
+                                            </span>
+                                        </div>
+                                    )}
                                 </div>
 
                                 {/* Row 3: Worker First Dispatch to New Borrower Reaffirmation */}
@@ -791,6 +804,19 @@ export default function BookingsPage() {
                                     <Calendar className="h-4 w-4 mr-2 mt-0.5 flex-shrink-0" />
                                     <span>{new Date(booking.start_date).toLocaleDateString()} - {new Date(booking.end_date).toLocaleDateString()}</span>
                                 </div>
+                                {(booking.primary_site_contact || booking.ot_terms_snapshot?.assigned_supervisor_name) && (
+                                    <div className="flex items-start text-text-secondary text-xs">
+                                        <UserCheck className="h-3.5 w-3.5 mr-2 mt-0.5 flex-shrink-0 text-blue-600" />
+                                        <span className="truncate">
+                                            Supervisor: <strong className="text-gray-900">{booking.primary_site_contact?.full_name || booking.ot_terms_snapshot?.assigned_supervisor_name}</strong>
+                                            {(booking.primary_site_contact?.mobile_number || booking.ot_terms_snapshot?.assigned_supervisor_phone) && (
+                                                <span className="text-gray-500 ml-1">
+                                                    ({booking.primary_site_contact?.mobile_number || booking.ot_terms_snapshot?.assigned_supervisor_phone})
+                                                </span>
+                                            )}
+                                        </span>
+                                    </div>
+                                )}
                                 <div className="flex justify-between items-center pt-3 border-t mt-3">
                                     {/* Worker Approval & Status Actions */}
                                     {booking.worker_id === userId && (

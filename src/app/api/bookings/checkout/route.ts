@@ -228,6 +228,17 @@ export async function POST(request: NextRequest) {
             // ────────────────────────────────────────────────────────────────────
 
             const assignedProjId = projectAssignments?.[item.id]?.projectId || item.project_id || projectId;
+            const assignment = projectAssignments?.[item.id];
+            const supervisorId = assignment?.supervisorId || null;
+
+            // Merge supervisor details into ot_terms_snapshot so lender and worker can access them even if primary_site_contact_id is null
+            const updatedTermsSnapshot = {
+                ...(otTermsSnapshot || {}),
+                assigned_supervisor_id: supervisorId,
+                assigned_supervisor_name: assignment?.supervisorName || null,
+                assigned_supervisor_phone: assignment?.supervisorPhone || null,
+            };
+
             const booking: any = {
                 project_id: assignedProjId,
                 worker_id: item.worker_id,
@@ -242,7 +253,8 @@ export async function POST(request: NextRequest) {
                 service_fee_amount: fees.serviceFee,
                 worker_payout_amount: fees.workerPayout,
                 booking_type: bookingType,
-                ot_terms_snapshot: otTermsSnapshot,
+                ot_terms_snapshot: updatedTermsSnapshot,
+                primary_site_contact_id: supervisorId,
                 sla_type: slaType,
                 sla_deadline_at: slaDeadlineAt.toISOString(),
                 // Spec §3.2 — Earliest Possible Arrival stored at checkout for later reference
