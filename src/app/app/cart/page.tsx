@@ -194,7 +194,7 @@ export default function CartPage() {
                                 ${totalEstimated.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                             </p>
                             <p className="text-xs text-slate-500">
-                                Pre-authorization hold. Card is only charged after Lender &amp; Worker acceptance.
+                                Your card will be authorized first and only charged after the Lending Company and Worker approve the Booking.
                             </p>
                         </div>
 

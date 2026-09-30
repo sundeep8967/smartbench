@@ -126,7 +126,7 @@ export function LocationPickerMap({ lat, lng, onChange }: LocationPickerMapProps
                 </GoogleMap>
             </div>
             <div className="text-sm font-medium text-text-tertiary text-center">
-                {isDragging ? <span className="text-purple-600">Updating address...</span> : 'First, drag the pin to select the exact location. Then, click the confirm button.'}
+                {isDragging ? <span className="text-purple-600">Updating address...</span> : 'First, drag the pin to the exact location. Then, click the confirm button.'}
             </div>
         </div>
     );

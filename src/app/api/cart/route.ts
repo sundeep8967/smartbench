@@ -34,13 +34,14 @@ export async function GET(request: NextRequest) {
     if (cartItems && cartItems.length > 0) {
         const employeeIds = cartItems.map(item => item.worker_id);
 
-        // Fetch worker names separately (join on users via FK silently fails due to RLS)
+        // Fetch worker names and avatars separately (join on users via FK silently fails due to RLS)
         const { data: workerUsers } = await supabase
             .from('users')
-            .select('id, full_name')
+            .select('id, full_name, avatar_url')
             .in('id', employeeIds);
 
         const namesMap = new Map((workerUsers || []).map(u => [u.id, u.full_name]));
+        const avatarsMap = new Map((workerUsers || []).map(u => [u.id, u.avatar_url]));
 
         const { data: currentRates } = await supabase
             .from('worker_rates')
@@ -168,6 +169,7 @@ export async function GET(request: NextRequest) {
             certifications: certsMap.get(item.worker_id) || [],
             employee_user: {
                 full_name: namesMap.get(item.worker_id) || null,
+                avatar_url: avatarsMap.get(item.worker_id) || null,
             }
         }));
 
@@ -179,7 +181,7 @@ export async function GET(request: NextRequest) {
         ...item,
         employee_id: item.worker_id,
         employee_profile: item.employee_profile,
-        employee_user: { full_name: null }
+        employee_user: { full_name: null, avatar_url: null }
     }));
 
     return NextResponse.json(responseData);

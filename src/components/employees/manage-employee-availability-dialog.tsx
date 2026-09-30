@@ -32,8 +32,8 @@ export function ManageAvailabilityDialog({ employeeId, employeeName, trigger }: 
                         Set the start date, optional end date, and block out specific days for {employeeName}.
                     </DialogDescription>
                 </DialogHeader>
-                <div className="p-0 bg-gray-50/20 max-h-[80vh] overflow-y-auto">
-                    <WorkerAvailabilityCalendar workerId={employeeId} />
+                <div className="p-0 bg-white max-h-[calc(85vh-100px)] overflow-y-auto [scrollbar-width:thin] [scrollbar-color:#cbd5e1_transparent] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:bg-gray-300 [&::-webkit-scrollbar-thumb]:rounded-full">
+                    <WorkerAvailabilityCalendar workerId={employeeId} borderless />
                 </div>
             </DialogContent>
         </Dialog>

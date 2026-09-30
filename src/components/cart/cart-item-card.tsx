@@ -4,6 +4,7 @@ import { Card } from "@/components/ui/card";
 import { Trash2, Pencil } from "lucide-react";
 import Link from "next/link";
 import { formatSectorName, formatProjectTypeName } from "@/lib/utils/format-trade-scope";
+import { PixelatedImage } from "@/components/ui/pixelated-image";
 
 interface CartItemCardProps {
     item: any;
@@ -13,11 +14,13 @@ interface CartItemCardProps {
 }
 
 export function CartItemCard({ item, onRemove, removing, onEditSchedule }: CartItemCardProps) {
-    const fullName = item.employee_user?.full_name || item.employee_profile?.trade || 'Worker';
-    const parts = fullName.trim().split(/\s+/);
-    const firstName = parts[0] ? parts[0].toUpperCase() : 'WORKER';
+    const rawName = item.employee_user?.full_name || item.employee_profile?.trade || 'Worker';
+    const parts = rawName.trim().split(/\s+/);
+    const toTitle = (s: string) => s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : '';
+    const firstName = toTitle(parts[0] || 'Worker');
     const lastInitial = parts.length > 1 ? `${parts[parts.length - 1][0].toUpperCase()}.` : '';
     const displayName = `${firstName} ${lastInitial}`.trim();
+    const photoUrl = item.employee_profile?.photo_url || item.employee_user?.avatar_url || null;
 
     const initials = (
         (parts[0]?.[0] || 'W') + (parts.length > 1 ? parts[parts.length - 1][0] : '')
@@ -30,7 +33,7 @@ export function CartItemCard({ item, onRemove, removing, onEditSchedule }: CartI
         { bg: "bg-emerald-100", text: "text-emerald-800", border: "border-emerald-200" },
         { bg: "bg-purple-100", text: "text-purple-800", border: "border-purple-200" },
     ];
-    const themeIdx = (fullName.charCodeAt(0) || 0) % colorThemes.length;
+    const themeIdx = (rawName.charCodeAt(0) || 0) % colorThemes.length;
     const theme = colorThemes[themeIdx];
 
     // Scope details
@@ -130,8 +133,14 @@ export function CartItemCard({ item, onRemove, removing, onEditSchedule }: CartI
             {/* Header: Avatar, Name, Remove */}
             <div className="flex items-center justify-between pb-3.5 border-b border-gray-100">
                 <div className="flex items-center gap-3">
-                    <div className={`h-10 w-10 rounded-lg ${theme.bg} ${theme.border} border flex items-center justify-center font-black text-xs ${theme.text}`}>
-                        {initials}
+                    <div className="h-12 w-12 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs ring-1 ring-slate-200/80 shadow-xs overflow-hidden shrink-0 relative flex items-center justify-center">
+                        {photoUrl ? (
+                            <PixelatedImage src={photoUrl} alt={displayName} sampleSize={12} className="w-full h-full object-cover" />
+                        ) : (
+                            <div className={`h-full w-full ${theme.bg} ${theme.text} flex items-center justify-center font-black text-xs`}>
+                                {initials}
+                            </div>
+                        )}
                     </div>
                     <h3 className="font-extrabold text-base tracking-wide text-gray-900">
                         {displayName}
@@ -144,7 +153,7 @@ export function CartItemCard({ item, onRemove, removing, onEditSchedule }: CartI
                     className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-500 hover:text-red-700 transition-colors cursor-pointer disabled:opacity-50"
                 >
                     <Trash2 size={15} />
-                    <span>Remove Item</span>
+                    <span>Remove Worker</span>
                 </button>
             </div>
 

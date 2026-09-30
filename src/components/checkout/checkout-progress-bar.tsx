@@ -7,24 +7,28 @@ interface CheckoutProgressBarProps {
 }
 
 const STEPS = [
-    { number: 1, title: "Projects", subtitle: "Site Assigned" },
-    { number: 2, title: "Insurance", subtitle: "COI Verified" },
-    { number: 3, title: "Credentials", subtitle: "Licenses & Badges" },
-    { number: 4, title: "Legal & Payment", subtitle: "Labor Contract & Hold" },
+    { number: 1, title: "Projects" },
+    { number: 2, title: "Insurance" },
+    { number: 3, title: "Credentials" },
+    { number: 4, title: "Legal & Payment" },
 ];
 
 export function CheckoutProgressBar({ currentStep }: CheckoutProgressBarProps) {
+    // Percentage width for the active line strictly spanning between step 1 center (0%) and step 4 center (100%)
+    const progressPercent = Math.min(100, Math.max(0, ((currentStep - 1) / (STEPS.length - 1)) * 100));
+
     return (
         <div className="bg-white border border-gray-200 rounded-2xl p-4 sm:p-5 shadow-xs mb-8">
-            <div className="relative flex items-center justify-between max-w-3xl mx-auto px-4 sm:px-8">
-                {/* Background Connecting Line */}
-                <div className="absolute left-8 right-8 top-4 -translate-y-1/2 h-0.5 bg-gray-200 -z-0" />
+            <div className="relative flex items-center justify-between max-w-3xl mx-auto px-6 sm:px-10 [--offset:24px] sm:[--offset:40px]">
+                {/* Background Connecting Line - starts and ends exactly at step 1 and step 4 circle centers */}
+                {/* Note: circle width is 32px (w-8), center is at offset + 16px */}
+                <div className="absolute left-[calc(var(--offset)+16px)] right-[calc(var(--offset)+16px)] top-4 -translate-y-1/2 h-0.5 bg-gray-200 -z-0" />
                 
                 {/* Active Progress Line */}
                 <div
-                    className="absolute left-8 top-4 -translate-y-1/2 h-0.5 bg-[#1e3a8a] transition-all duration-300 -z-0"
+                    className="absolute left-[calc(var(--offset)+16px)] top-4 -translate-y-1/2 h-0.5 bg-[#1e3a8a] transition-all duration-300 -z-0"
                     style={{
-                        width: `${Math.min(100, Math.max(0, ((currentStep - 1) / (STEPS.length - 1)) * 100))}%`,
+                        width: `calc((100% - (var(--offset) * 2 + 32px)) * ${progressPercent / 100})`,
                     }}
                 />
 
@@ -50,10 +54,7 @@ export function CheckoutProgressBar({ currentStep }: CheckoutProgressBarProps) {
                             {/* Label */}
                             <div className="mt-2 text-center">
                                 <p className={`text-xs font-bold ${isCurrent ? "text-gray-900" : isCompleted ? "text-gray-800" : "text-gray-400"}`}>
-                                    {isCompleted ? `[✓] ${s.title}` : isCurrent ? `(${s.number}) ${s.title}` : s.title}
-                                </p>
-                                <p className="text-[10px] text-gray-500 font-medium hidden sm:block">
-                                    {s.subtitle}
+                                    {s.title}
                                 </p>
                             </div>
                         </div>

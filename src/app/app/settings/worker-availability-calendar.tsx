@@ -22,7 +22,7 @@ function getMonthDays(year: number, month: number): (Date | null)[] {
 const MONTHS = ["January", "February", "March", "April", "May", "June",
     "July", "August", "September", "October", "November", "December"];
 
-export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: string }) {
+export default function WorkerAvailabilityCalendar({ workerId, borderless = false }: { workerId?: string; borderless?: boolean }) {
     const { toast } = useToast();
     const today = new Date();
     const [year, setYear] = useState(today.getFullYear());
@@ -165,8 +165,8 @@ export default function WorkerAvailabilityCalendar({ workerId }: { workerId?: st
     const bookedCount = bookedDates.size;
 
     return (
-        <Card className="shadow-sm border-card-border w-full">
-            <CardHeader className="border-b border-card-border bg-gray-50/50 pb-4">
+        <Card className={`w-full ${borderless ? "shadow-none border-0 rounded-none bg-transparent" : "shadow-sm border-card-border"}`}>
+            <CardHeader className={`pb-4 ${borderless ? "border-b border-gray-100 bg-white px-5 pt-4" : "border-b border-card-border bg-gray-50/50"}`}>
                 <div className="flex items-center justify-between">
                     <CardTitle className="text-base font-bold text-gray-900 flex items-center">
                         <Calendar size={18} className="mr-2 text-primary" />
