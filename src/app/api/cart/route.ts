@@ -34,8 +34,10 @@ export async function GET(request: NextRequest) {
     if (cartItems && cartItems.length > 0) {
         const employeeIds = cartItems.map(item => item.worker_id);
 
-        // Fetch worker names and avatars separately (join on users via FK silently fails due to RLS)
-        const { data: workerUsers } = await supabase
+        const adminSupabase = await createAdminClient();
+
+        // Fetch worker names and avatars separately using admin client (join on users via FK silently fails due to RLS)
+        const { data: workerUsers } = await adminSupabase
             .from('users')
             .select('id, full_name, avatar_url')
             .in('id', employeeIds);
@@ -43,7 +45,7 @@ export async function GET(request: NextRequest) {
         const namesMap = new Map((workerUsers || []).map(u => [u.id, u.full_name]));
         const avatarsMap = new Map((workerUsers || []).map(u => [u.id, u.avatar_url]));
 
-        const { data: currentRates } = await supabase
+        const { data: currentRates } = await adminSupabase
             .from('worker_rates')
             .select('worker_id, hourly_rate')
             .in('worker_id', employeeIds);
@@ -59,7 +61,7 @@ export async function GET(request: NextRequest) {
                     .eq('id', item.id)
                     .then();
             }}
-        const { data: certsData } = await supabase
+        const { data: certsData } = await adminSupabase
             .from('worker_certifications')
             .select(`
                 id,
@@ -85,7 +87,7 @@ export async function GET(request: NextRequest) {
         });
 
         // Fetch worker roles, trades, specialties, sectors, and project types (Legal.md §6)
-        const { data: workerRolesData } = await supabase
+        const { data: workerRolesData } = await adminSupabase
             .from('worker_roles')
             .select(`
                 id,
@@ -104,7 +106,7 @@ export async function GET(request: NextRequest) {
         const workerRoleIds = (workerRolesData || []).map((r: any) => r.id);
         let workerSpecialties: any[] = [];
         if (workerRoleIds.length > 0) {
-            const { data: specs } = await supabase
+            const { data: specs } = await adminSupabase
                 .from('worker_role_specialties')
                 .select(`
                     worker_role_id,
@@ -132,10 +134,10 @@ export async function GET(request: NextRequest) {
             workerRolesMap.set(role.worker_id, arr);
         });
 
-        // Fetch lender company settings (business hours, timezone) (Legal.md §2)
-        const { data: lenderMembers } = await supabase
+        // Fetch lender company settings (business hours, timezone) via admin client (RLS prevents borrower from reading lender company_members)
+        const { data: lenderMembers } = await adminSupabase
             .from('company_members')
-            .select('user_id, company_id, companies(id, name, timezone, business_hours_start, business_hours_end, quiet_hours_start, quiet_hours_end)')
+            .select('user_id, company_id, companies:companies!company_members_company_id_fkey(id, name, timezone, business_hours_start, business_hours_end, quiet_hours_start, quiet_hours_end)')
             .in('user_id', employeeIds)
             .eq('status', 'Active');
 

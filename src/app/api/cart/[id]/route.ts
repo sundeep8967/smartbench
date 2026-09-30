@@ -49,7 +49,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     const body = await request.json();
     const updates: Record<string, any> = {};
 
-    // Allow updating shift time and scheduled dates fields via PATCH
+    // Allow updating shift time, scheduled dates, and scope fields via PATCH
     if ('shift_start_time' in body) updates.shift_start_time = body.shift_start_time || null;
     if ('shift_end_time' in body) updates.shift_end_time = body.shift_end_time || null;
     if ('selected_dates' in body) {
@@ -57,6 +57,16 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     }
     if ('start_date' in body) updates.start_date = body.start_date;
     if ('end_date' in body) updates.end_date = body.end_date;
+    if ('role_title' in body) updates.role_title = body.role_title;
+    if ('specialty' in body) updates.specialty = body.specialty;
+    if ('sector' in body) updates.sector = body.sector;
+    if ('project_type' in body) updates.project_type = body.project_type;
+    if ('booking_type' in body) {
+        updates.booking_type = body.booking_type === 'long' || body.booking_type === 'Long-Term' ? 'Long-Term' : 'Short-Term';
+    }
+    if ('hourly_rate' in body && typeof body.hourly_rate === 'number') {
+        updates.hourly_rate = body.hourly_rate;
+    }
 
     if (Object.keys(updates).length === 0) {
         return NextResponse.json({ error: "No valid fields to update" }, { status: 400 });

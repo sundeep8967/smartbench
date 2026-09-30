@@ -6,11 +6,14 @@ import { useToast } from "@/components/ui/use-toast";
 import { Loader2 } from "lucide-react";
 import { CheckoutProgressBar } from "@/components/checkout/checkout-progress-bar";
 import { CheckoutOrderSummary } from "@/components/checkout/checkout-order-summary";
-import { CheckoutStep1Projects } from "@/components/checkout/checkout-step-1-projects";
+import { CheckoutStep1Projects, SupervisorOption } from "@/components/checkout/checkout-step-1-projects";
 import { CheckoutStep2Insurance } from "@/components/checkout/checkout-step-2-insurance";
 import { CheckoutStep3Credentials } from "@/components/checkout/checkout-step-3-credentials";
 import { CheckoutStep4LegalPayment } from "@/components/checkout/checkout-step-4-legal-payment";
 import { CheckoutStep5Success } from "@/components/checkout/checkout-step-5-success";
+import { EditScheduleModal } from "@/components/cart/edit-schedule-modal";
+import { fetchCompanySettingsDataAction } from "@/app/app/settings/actions";
+import { formatPhoneNumber } from "@/components/profile/general-profile-tab";
 
 function CheckoutContent() {
     const router = useRouter();
@@ -21,12 +24,15 @@ function CheckoutContent() {
     const [processing, setProcessing] = useState(false);
     const [cartItems, setCartItems] = useState<any[]>([]);
     const [projects, setProjects] = useState<any[]>([]);
+    const [supervisors, setSupervisors] = useState<SupervisorOption[]>([]);
+    const [editingCartItem, setEditingCartItem] = useState<any | null>(null);
 
-    // Step 1: Project assignments per cart item { [itemId]: { projectId, projectName, siteAddress, supervisorName, supervisorPhone } }
+    // Step 1: Project assignments per cart item { [itemId]: { projectId, projectName, siteAddress, supervisorId, supervisorName, supervisorPhone } }
     const [projectAssignments, setProjectAssignments] = useState<Record<string, {
         projectId: string;
         projectName: string;
         siteAddress: string;
+        supervisorId?: string;
         supervisorName: string;
         supervisorPhone: string;
     }>>({});
@@ -61,8 +67,40 @@ function CheckoutContent() {
                 return;
             }
 
-            // 2. Fetch Borrower Projects
+            // 2. Fetch Borrower Projects & Company Team Members for Supervisors
             const borrowerCompId = items[0]?.borrower_company_id;
+            let loadedSupervisors: SupervisorOption[] = [];
+            try {
+                const settingsData = await fetchCompanySettingsDataAction();
+                if (settingsData?.members && settingsData.members.length > 0) {
+                    loadedSupervisors = settingsData.members.map((m: any) => {
+                        const roles: string[] = Array.isArray(m.roles) ? m.roles : (typeof m.roles === "string" ? [m.roles] : []);
+                        const roleLabel = roles.includes("supervisor") 
+                            ? "Field Supervisor" 
+                            : roles.includes("manager") 
+                            ? "Office Manager" 
+                            : roles.includes("admin") 
+                            ? "Admin" 
+                            : roles.includes("superadmin") 
+                            ? "Super Admin" 
+                            : "Team Member";
+
+                        const rawPhone = m.users?.mobile_number || "";
+                        const formattedPhone = formatPhoneNumber(rawPhone);
+                        return {
+                            id: m.user_id,
+                            name: m.users?.full_name || "Team Member",
+                            phone: formattedPhone,
+                            email: m.users?.email || "",
+                            role: roleLabel,
+                        };
+                    });
+                    setSupervisors(loadedSupervisors);
+                }
+            } catch (err) {
+                console.warn("Could not fetch company members for supervisor selection:", err);
+            }
+
             if (borrowerCompId) {
                 const projRes = await fetch(`/api/projects/list?companyId=${borrowerCompId}`);
                 if (projRes.ok) {
@@ -70,7 +108,8 @@ function CheckoutContent() {
                     const projs = Array.isArray(pData) ? pData : (pData.projects || []);
                     setProjects(projs);
 
-                    // Initialize assignments
+                    // Initialize assignments with default project & default supervisor (if available)
+                    const defaultSup = loadedSupervisors[0] || null;
                     const initAssignments: Record<string, any> = {};
                     items.forEach((item: any) => {
                         const defaultProj = projs.find((p: any) => p.id === item.project_id) || projs[0];
@@ -81,8 +120,9 @@ function CheckoutContent() {
                             projectId: defaultProj?.id || '',
                             projectName: defaultProj?.name || '',
                             siteAddress: addressStr,
-                            supervisorName: '',
-                            supervisorPhone: '',
+                            supervisorId: defaultSup?.id || '',
+                            supervisorName: defaultSup?.name || '',
+                            supervisorPhone: defaultSup?.phone || '',
                         };
                     });
                     setProjectAssignments(initAssignments);
@@ -113,7 +153,7 @@ function CheckoutContent() {
         }
     };
 
-    const handleUpdateAssignment = (itemId: string, updates: Partial<{ projectId: string; projectName: string; siteAddress: string; supervisorName: string; supervisorPhone: string }>) => {
+    const handleUpdateAssignment = (itemId: string, updates: Partial<{ projectId: string; projectName: string; siteAddress: string; supervisorId: string; supervisorName: string; supervisorPhone: string }>) => {
         setProjectAssignments(prev => ({
             ...prev,
             [itemId]: { ...prev[itemId], ...updates },
@@ -212,9 +252,11 @@ function CheckoutContent() {
                             <CheckoutStep1Projects
                                 cartItems={cartItems}
                                 projects={projects}
+                                supervisors={supervisors}
                                 assignments={projectAssignments}
                                 onUpdateAssignment={handleUpdateAssignment}
                                 onNext={() => setStep(2)}
+                                onEditSchedule={(item) => setEditingCartItem(item)}
                             />
                         )}
 
@@ -265,6 +307,20 @@ function CheckoutContent() {
                     </div>
                 </div>
             )}
+
+            {/* Edit Schedule Modal (VIEW PROFILE > RIGHT PANEL Details) */}
+            <EditScheduleModal
+                open={!!editingCartItem}
+                onClose={() => setEditingCartItem(null)}
+                cartItem={editingCartItem}
+                onSaveSuccess={async () => {
+                    await initCheckout();
+                    toast({
+                        title: "Schedule & Scope Updated",
+                        description: "Worker schedule and scope changes have been saved.",
+                    });
+                }}
+            />
         </div>
     );
 }

@@ -78,7 +78,7 @@ export function CheckoutStep4LegalPayment({
                     {cartItems.map((item, idx) => {
                         const swoNum = idx + 1;
                         const fullName = item.employee_user?.full_name || 'Worker';
-                        const lenderName = item.lender_company?.name || "Apex Coatings LLC";
+                        const lenderName = item.lender_company?.name || `${fullName.split(' ')[0]}'s Lending Partner` || "Lending Company";
                         const assignment = projectAssignments[item.id];
                         const projectName = assignment?.projectName || "Assigned Site";
                         const isOngoing = item.booking_type === 'Long-Term' || item.booking_type === 'long';
