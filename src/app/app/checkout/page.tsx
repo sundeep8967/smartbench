@@ -11,6 +11,7 @@ import { CheckoutStep2Insurance } from "@/components/checkout/checkout-step-2-in
 import { CheckoutStep3Credentials } from "@/components/checkout/checkout-step-3-credentials";
 import { CheckoutStep4LegalPayment } from "@/components/checkout/checkout-step-4-legal-payment";
 import { CheckoutStep5Success } from "@/components/checkout/checkout-step-5-success";
+import { EditScheduleModal } from "@/components/cart/edit-schedule-modal";
 
 function CheckoutContent() {
     const router = useRouter();
@@ -21,6 +22,7 @@ function CheckoutContent() {
     const [processing, setProcessing] = useState(false);
     const [cartItems, setCartItems] = useState<any[]>([]);
     const [projects, setProjects] = useState<any[]>([]);
+    const [editingCartItem, setEditingCartItem] = useState<any | null>(null);
 
     // Step 1: Project assignments per cart item { [itemId]: { projectId, projectName, siteAddress, supervisorName, supervisorPhone } }
     const [projectAssignments, setProjectAssignments] = useState<Record<string, {
@@ -215,6 +217,7 @@ function CheckoutContent() {
                                 assignments={projectAssignments}
                                 onUpdateAssignment={handleUpdateAssignment}
                                 onNext={() => setStep(2)}
+                                onEditSchedule={(item) => setEditingCartItem(item)}
                             />
                         )}
 
@@ -265,6 +268,20 @@ function CheckoutContent() {
                     </div>
                 </div>
             )}
+
+            {/* Edit Schedule Modal (VIEW PROFILE > RIGHT PANEL Details) */}
+            <EditScheduleModal
+                open={!!editingCartItem}
+                onClose={() => setEditingCartItem(null)}
+                cartItem={editingCartItem}
+                onSaveSuccess={async () => {
+                    await initCheckout();
+                    toast({
+                        title: "Schedule & Scope Updated",
+                        description: "Worker schedule and scope changes have been saved.",
+                    });
+                }}
+            />
         </div>
     );
 }

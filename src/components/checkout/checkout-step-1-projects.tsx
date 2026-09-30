@@ -21,6 +21,7 @@ interface Step1ProjectsProps {
     assignments: Record<string, ProjectAssignment>;
     onUpdateAssignment: (workerId: string, updates: Partial<ProjectAssignment>) => void;
     onNext: () => void;
+    onEditSchedule?: (item: any) => void;
 }
 
 export function CheckoutStep1Projects({
@@ -29,6 +30,7 @@ export function CheckoutStep1Projects({
     assignments,
     onUpdateAssignment,
     onNext,
+    onEditSchedule,
 }: Step1ProjectsProps) {
     // Check if all workers have project, supervisor name, and supervisor phone
     const isStepComplete = cartItems.every((item) => {
@@ -63,18 +65,6 @@ export function CheckoutStep1Projects({
                         supervisorPhone: '',
                     };
 
-                    const handleProjectChange = (projId: string) => {
-                        const proj = projects.find(p => p.id === projId);
-                        const addressStr = proj
-                            ? `${proj.address_line1 || proj.address || ''}${proj.city ? `, ${proj.city}` : ''}${proj.state ? `, ${proj.state}` : ''}${proj.postal_code ? ` ${proj.postal_code}` : ''}`
-                            : '';
-                        onUpdateAssignment(item.id, {
-                            projectId: projId,
-                            projectName: proj?.name || 'Assigned Project',
-                            siteAddress: addressStr,
-                        });
-                    };
-
                     return (
                         <div
                             key={item.id}
@@ -93,38 +83,38 @@ export function CheckoutStep1Projects({
                                         <p className="text-xs text-gray-500 font-medium">{trade}</p>
                                     </div>
                                 </div>
-                                <Link
-                                    href="/app/cart"
-                                    className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline transition-all"
-                                >
-                                    <Pencil size={12} />
-                                    <span>Edit Schedule / Scope</span>
-                                </Link>
+                                {onEditSchedule ? (
+                                    <button
+                                        type="button"
+                                        onClick={() => onEditSchedule(item)}
+                                        className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline transition-all cursor-pointer"
+                                    >
+                                        <Pencil size={12} />
+                                        <span>Edit Schedule</span>
+                                    </button>
+                                ) : (
+                                    <Link
+                                        href="/app/cart"
+                                        className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline transition-all"
+                                    >
+                                        <Pencil size={12} />
+                                        <span>Edit Schedule</span>
+                                    </Link>
+                                )}
                             </div>
 
                             {/* Form Fields: Row 1 (Project & Address), Row 2 (Supervisor Name & Phone) */}
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                                {/* Assign Project */}
+                                {/* Assigned Project (Read-Only) */}
                                 <div className="space-y-1.5">
                                     <label className="text-xs font-bold text-gray-800 flex items-center gap-1">
-                                        <span>Assign Project</span>
-                                        <span className="text-red-500">*</span>
+                                        <span>Assigned Project</span>
                                     </label>
-                                    <Select
-                                        value={currentAssignment.projectId}
-                                        onValueChange={handleProjectChange}
-                                    >
-                                        <SelectTrigger className="w-full bg-white text-xs h-10 border-gray-300 rounded-xl">
-                                            <SelectValue placeholder="Select Project" />
-                                        </SelectTrigger>
-                                        <SelectContent className="z-[1000] bg-white border border-gray-200 rounded-xl">
-                                            {projects.map((p) => (
-                                                <SelectItem key={p.id} value={p.id} className="text-xs cursor-pointer">
-                                                    {p.name}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
+                                    <Input
+                                        readOnly
+                                        value={currentAssignment.projectName || item.project?.name || 'Assigned Project'}
+                                        className="bg-gray-100/80 text-xs h-10 border-gray-200 text-gray-800 font-semibold cursor-not-allowed rounded-xl"
+                                    />
                                 </div>
 
                                 {/* Site Address (Auto-filled) */}
@@ -136,7 +126,7 @@ export function CheckoutStep1Projects({
                                         <MapPin size={15} className="absolute left-3 top-3 text-gray-400" />
                                         <Input
                                             readOnly
-                                            value={currentAssignment.siteAddress || 'Select a project to load site address'}
+                                            value={currentAssignment.siteAddress || 'Site address on file'}
                                             placeholder="Site address will appear here"
                                             className="pl-8 bg-gray-100/80 text-xs h-10 border-gray-200 text-gray-700 cursor-not-allowed font-mono rounded-xl"
                                         />
