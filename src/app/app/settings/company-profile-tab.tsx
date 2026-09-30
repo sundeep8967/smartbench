@@ -337,16 +337,15 @@ export function CompanyProfileTab({
 
             <Card className="shadow-sm border-red-200 bg-red-50/30">
                 <CardHeader className="border-b border-red-100 pb-4">
-                    <CardTitle className="text-base font-bold text-red-700">Danger Zone</CardTitle>
+                    <CardTitle className="text-base font-bold text-red-700">Close Company Account</CardTitle>
                 </CardHeader>
-                <CardContent className="p-6 flex items-center justify-between">
-                    <div>
-                        <p className="font-bold text-gray-900">Close Account</p>
-                        <p className="text-sm text-text-secondary text-balance max-w-md">
-                            Deactivate your account and revoke your access immediately. Your data will be kept on record per our retention policies.
-                        </p>
+                <CardContent className="p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+                    <p className="text-sm text-text-secondary flex-1 max-w-3xl leading-relaxed">
+                        By closing your company account, you and your employees (if any) will permanently lose access to SmartBench. Data will be retained based on our retention policy.
+                    </p>
+                    <div className="shrink-0">
+                        <DeleteAccountModal />
                     </div>
-                    <DeleteAccountModal />
                 </CardContent>
             </Card>
         </div>
