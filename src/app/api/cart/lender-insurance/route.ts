@@ -25,21 +25,10 @@ export async function GET(request: NextRequest) {
     const adminSupabase = await createAdminClient();
 
     try {
-        // Get cart items to find which lender companies are involved
+        // Get cart items to find which workers are involved
         const { data: cartItems, error: cartError } = await adminSupabase
             .from('cart_items')
-            .select(`
-                id,
-                worker_id,
-                worker:users!cart_items_worker_id_fkey(
-                    full_name,
-                    company_members(
-                        company_id,
-                        status,
-                        company:companies!company_members_company_id_fkey(id, name)
-                    )
-                )
-            `)
+            .select('id, worker_id')
             .eq('borrower_company_id', member.company_id);
 
         if (cartError) {
@@ -50,17 +39,33 @@ export async function GET(request: NextRequest) {
             return NextResponse.json({ lenderInsurance: [] });
         }
 
+        const employeeIds = cartItems.map(item => item.worker_id);
+
+        // Fetch lender companies directly from company_members using adminSupabase
+        const { data: lenderMembers, error: membersError } = await adminSupabase
+            .from('company_members')
+            .select(`
+                user_id,
+                company_id,
+                status,
+                company:companies!company_members_company_id_fkey(id, name)
+            `)
+            .in('user_id', employeeIds)
+            .eq('status', 'Active');
+
+        if (membersError) {
+            console.error("[/api/cart/lender-insurance] Lender members query error:", membersError);
+        }
+
         // Extract unique lender company IDs
         const lenderCompanyIds = new Set<string>();
         const lenderCompanyNames: Record<string, string> = {};
 
-        for (const item of cartItems) {
-            const workerData = item.worker as any;
-            const companyMembers: any[] = workerData?.company_members || [];
-            const companyMember = companyMembers.find((cm: any) => cm.status === 'Active') || companyMembers[0];
-            if (companyMember?.company_id) {
-                lenderCompanyIds.add(companyMember.company_id);
-                lenderCompanyNames[companyMember.company_id] = companyMember.company?.name || 'Lender Partner';
+        for (const lm of (lenderMembers || [])) {
+            const comp = lm.company as any;
+            if (lm.company_id) {
+                lenderCompanyIds.add(lm.company_id);
+                lenderCompanyNames[lm.company_id] = comp?.name || 'Lending Company';
             }
         }
 
@@ -69,13 +74,36 @@ export async function GET(request: NextRequest) {
         }
 
     // Fetch active insurance policies for each lender company using Admin client to bypass RLS
-    const { data: policies, error: policiesError } = await adminSupabase
-        .from('insurance_policies')
-        .select('id, company_id, insurance_type, expiration_date, document_url, is_self_certified_by_lender, is_active')
+    const { data: rawPolicies, error: policiesError } = await (adminSupabase
+        .from('insurance_policies') as any)
+        .select(`
+            id,
+            company_id,
+            insurance_type,
+            expiration_date,
+            document_url,
+            is_self_certified_by_lender,
+            is_active,
+            carrier_name,
+            policy_number,
+            blanket_waiver_of_subrogation,
+            per_occurrence_limit,
+            general_aggregate_limit,
+            additional_insured_type,
+            wc_part1_type,
+            wc_part2_employer_liability_limit,
+            wc_part3_other_states,
+            wc_specific_states,
+            aee_coverage_type,
+            auto_covered_autos,
+            auto_csl_limit,
+            auto_additional_insured
+        `)
         .in('company_id', Array.from(lenderCompanyIds))
         .eq('is_active', true);
 
     if (policiesError) return NextResponse.json({ error: policiesError.message }, { status: 500 });
+    const policies: any[] = rawPolicies || [];
 
     // Generate signed URLs for policies that have documents
     if (policies && policies.length > 0) {

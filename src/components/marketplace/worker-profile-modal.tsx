@@ -10,7 +10,7 @@ import {
     Star, Shield, Briefcase, Calendar as CalendarIcon,
     ShoppingCart, Loader2, CheckCircle2, ChevronRight, ChevronLeft,
     Building2, X, AlertTriangle, MessageSquare, Heart, Zap, Info,
-    ExternalLink, MapPin, Clock, FileText, Check
+    ExternalLink, MapPin, Clock, FileText, Check, User, Phone
 } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import { ToastAction } from "@/components/ui/toast";
@@ -1042,6 +1042,36 @@ export function WorkerProfileModal({
                                         )}
                                     </div>
                                 </div>
+
+                                {/* On-Site Field Supervisor Details (Visible to Lender and Worker) */}
+                                {(booking?.primary_site_contact || booking?.ot_terms_snapshot?.assigned_supervisor_name) && (
+                                    <div className="p-3.5 bg-blue-50/50 rounded-lg border border-blue-200/80 space-y-2">
+                                        <span className="font-bold text-blue-900 uppercase tracking-wider text-[10px] flex items-center gap-1.5">
+                                            <User size={13} className="text-blue-700" /> Assigned Field Supervisor
+                                        </span>
+                                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-0.5">
+                                            <div>
+                                                <p className="font-extrabold text-sm text-gray-900">
+                                                    {booking?.primary_site_contact?.full_name || booking?.ot_terms_snapshot?.assigned_supervisor_name || "Field Supervisor"}
+                                                </p>
+                                                {booking?.borrower_company?.name && (
+                                                    <p className="text-[11px] text-gray-600 font-medium">
+                                                        {booking.borrower_company.name} (Borrower On-Site Lead)
+                                                    </p>
+                                                )}
+                                            </div>
+                                            {(booking?.primary_site_contact?.mobile_number || booking?.ot_terms_snapshot?.assigned_supervisor_phone) && (
+                                                <a
+                                                    href={`tel:${booking?.primary_site_contact?.mobile_number || booking?.ot_terms_snapshot?.assigned_supervisor_phone}`}
+                                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-blue-200 text-blue-700 font-bold text-xs hover:bg-blue-50 transition-colors shadow-xs w-fit"
+                                                >
+                                                    <Phone size={13} />
+                                                    <span>{booking?.primary_site_contact?.mobile_number || booking?.ot_terms_snapshot?.assigned_supervisor_phone}</span>
+                                                </a>
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
                             </div>
                         </div>
                     </div>
