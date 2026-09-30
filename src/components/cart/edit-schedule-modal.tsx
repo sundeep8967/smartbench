@@ -4,7 +4,6 @@ import { useState, useEffect } from "react";
 import {
     Dialog,
     DialogContent,
-    DialogDescription,
     DialogFooter,
     DialogHeader,
     DialogTitle,
@@ -35,7 +34,6 @@ export function EditScheduleModal({
 
     const [selectedDates, setSelectedDates] = useState<string[]>(initialDates);
     const [saving, setSaving] = useState(false);
-    const [currentMonthOffset, setCurrentMonthOffset] = useState(0);
 
     // Availability data
     const [availableDatesList, setAvailableDatesList] = useState<string[] | null>(
@@ -53,7 +51,20 @@ export function EditScheduleModal({
     );
     const [loadingAvail, setLoadingAvail] = useState(false);
 
-    // Reset selected dates & offset when opening or cartItem changes
+    // Month state: initialized to the first selected date or today
+    const [displayDate, setDisplayDate] = useState<Date>(() => {
+        const initial = cartItem.selected_dates?.[0] || cartItem.start_date;
+        if (initial) {
+            const parts = initial.split('T')[0].split('-');
+            if (parts.length === 3) {
+                return new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, 1);
+            }
+        }
+        const d = new Date();
+        return new Date(d.getFullYear(), d.getMonth(), 1);
+    });
+
+    // Reset selected dates & month when opening or cartItem changes
     useEffect(() => {
         if (open && cartItem) {
             const freshDates = Array.isArray(cartItem.selected_dates) && cartItem.selected_dates.length > 0
@@ -62,7 +73,17 @@ export function EditScheduleModal({
                 ? [cartItem.start_date.split('T')[0]]
                 : [];
             setSelectedDates(freshDates);
-            setCurrentMonthOffset(0);
+            
+            const initial = freshDates[0];
+            if (initial) {
+                const parts = initial.split('-');
+                if (parts.length === 3) {
+                    setDisplayDate(new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, 1));
+                }
+            } else {
+                const d = new Date();
+                setDisplayDate(new Date(d.getFullYear(), d.getMonth(), 1));
+            }
 
             // Fetch live availability & booked dates for this worker
             const workerId = cartItem.worker_id || cartItem.employee_id;
@@ -120,27 +141,36 @@ export function EditScheduleModal({
         return true;
     };
 
-    // Calendar generation for 4 weeks from today + currentMonthOffset
-    const baseDate = new Date();
-    baseDate.setDate(baseDate.getDate() + currentMonthOffset * 28);
-    baseDate.setHours(0, 0, 0, 0);
+    // Calendar generation for current display month
+    const year = displayDate.getFullYear();
+    const month = displayDate.getMonth(); // 0-indexed
+    const firstDayOfWeek = new Date(year, month, 1).getDay(); // 0=Sunday
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+    const calendarSlots: (Date | null)[] = [];
+    for (let i = 0; i < firstDayOfWeek; i++) {
+        calendarSlots.push(null);
+    }
+    for (let d = 1; d <= daysInMonth; d++) {
+        calendarSlots.push(new Date(year, month, d));
+    }
+
+    const prevMonth = () => {
+        setDisplayDate(new Date(year, month - 1, 1));
+    };
+
+    const nextMonth = () => {
+        setDisplayDate(new Date(year, month + 1, 1));
+    };
 
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    // Days grid for 4 weeks (28 days)
-    const calendarDays: Date[] = [];
-    for (let i = 0; i < 28; i++) {
-        const d = new Date(baseDate);
-        d.setDate(baseDate.getDate() + i);
-        calendarDays.push(d);
-    }
-
     const formatDateIso = (d: Date) => {
-        const year = d.getFullYear();
-        const month = String(d.getMonth() + 1).padStart(2, '0');
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
         const day = String(d.getDate()).padStart(2, '0');
-        return `${year}-${month}-${day}`;
+        return `${y}-${m}-${day}`;
     };
 
     const toggleDate = (dateStr: string, isAvail: boolean) => {
@@ -204,34 +234,28 @@ export function EditScheduleModal({
                             Edit Scheduled Dates
                         </DialogTitle>
                     </div>
-                    <DialogDescription className="text-xs text-gray-600">
-                        {isOngoing
-                            ? `Select the start date for ${displayName}'s ongoing secondment.`
-                            : `Select or deselect discrete shift dates for ${displayName}. Booked days do not need to be continuous.`}
-                    </DialogDescription>
                 </DialogHeader>
 
                 <div className="py-2 space-y-3">
                     {/* Month Navigation */}
                     <div className="flex items-center justify-between px-1">
-                        <span className="text-xs font-bold text-gray-800">
-                            {calendarDays[0]?.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
-                            {' — '}
-                            {calendarDays[calendarDays.length - 1]?.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
+                        <span className="text-sm font-bold text-gray-800">
+                            {displayDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
                         </span>
                         <div className="flex items-center gap-1">
                             <button
                                 type="button"
-                                onClick={() => setCurrentMonthOffset(prev => Math.max(0, prev - 1))}
-                                disabled={currentMonthOffset === 0}
-                                className="p-1 rounded-md text-gray-500 hover:bg-gray-100 disabled:opacity-30 cursor-pointer"
+                                onClick={prevMonth}
+                                className="p-1 rounded-md text-gray-500 hover:bg-gray-100 cursor-pointer"
+                                title="Previous Month"
                             >
                                 <ChevronLeft size={16} />
                             </button>
                             <button
                                 type="button"
-                                onClick={() => setCurrentMonthOffset(prev => prev + 1)}
+                                onClick={nextMonth}
                                 className="p-1 rounded-md text-gray-500 hover:bg-gray-100 cursor-pointer"
+                                title="Next Month"
                             >
                                 <ChevronRight size={16} />
                             </button>
@@ -249,7 +273,11 @@ export function EditScheduleModal({
 
                     {/* Date buttons grid */}
                     <div className="grid grid-cols-7 gap-1.5">
-                        {calendarDays.map((dateObj, idx) => {
+                        {calendarSlots.map((dateObj, idx) => {
+                            if (!dateObj) {
+                                return <div key={`empty-${idx}`} className="h-9" />;
+                            }
+
                             const dateStr = formatDateIso(dateObj);
                             const isPast = dateObj < today;
                             const isSelected = selectedDates.includes(dateStr);
@@ -272,7 +300,7 @@ export function EditScheduleModal({
 
                             return (
                                 <button
-                                    key={idx}
+                                    key={dateStr}
                                     type="button"
                                     disabled={!canInteract}
                                     onClick={() => toggleDate(dateStr, isAvail)}

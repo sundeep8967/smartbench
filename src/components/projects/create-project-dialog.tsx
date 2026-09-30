@@ -7,13 +7,37 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/components/ui/use-toast";
 import { Plus, X, Check } from "lucide-react";
 import { AddressInput } from "@/components/ui/address-input";
 import { LocationPickerMap } from "@/components/ui/location-picker-map";
 import { createProjectAction } from "@/app/app/projects/actions";
 import tzlookup from "tz-lookup";
+import * as SliderPrimitive from "@radix-ui/react-slider";
+
+// Time helpers for working hours slider (matching Marketplace preferences)
+function timeStringToNumber(timeStr: string | null | undefined): number {
+    if (!timeStr) return 7;
+    const parts = timeStr.split(":");
+    const hours = parseInt(parts[0], 10) || 0;
+    const minutes = parseInt(parts[1], 10) || 0;
+    return hours + minutes / 60;
+}
+
+function numberToTimeString(num: number): string {
+    const hours = Math.floor(num);
+    const minutes = Math.round((num - hours) * 60);
+    return `${hours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}`;
+}
+
+function formatTimeDisplay12h(num: number): string {
+    const totalMinutes = Math.round(num * 60);
+    const hours24 = Math.floor(totalMinutes / 60) % 24;
+    const minutes = totalMinutes % 60;
+    const period = hours24 < 12 ? "AM" : "PM";
+    const hours12 = hours24 % 12 === 0 ? 12 : hours24 % 12;
+    return `${hours12}:${minutes.toString().padStart(2, "0")} ${period}`;
+}
 
 export function CreateProjectDialog({ onProjectCreated, trigger }: { onProjectCreated?: () => void, trigger?: React.ReactNode } = {}) {
     const router = useRouter();
@@ -25,6 +49,10 @@ export function CreateProjectDialog({ onProjectCreated, trigger }: { onProjectCr
 
     const [isPinMoved, setIsPinMoved] = useState(false);
     const [isPinConfirmed, setIsPinConfirmed] = useState(false);
+
+    // Working hours range (defaults: 6:00 AM - 5:00 PM = 6 to 17)
+    const [startHour, setStartHour] = useState<number>(6);
+    const [endHour, setEndHour] = useState<number>(17);
 
     useEffect(() => {
         if (searchParams.get("action") === "create") {
@@ -50,7 +78,7 @@ export function CreateProjectDialog({ onProjectCreated, trigger }: { onProjectCr
         lat: undefined as number | undefined,
         lng: undefined as number | undefined,
         timezone: "America/Chicago",
-        daily_start_time: "07:00",
+        daily_start_time: "06:00",
         meeting_location_type: "Front of House",
         meeting_instructions: "",
         required_attire: "Street Clothes",
@@ -60,6 +88,17 @@ export function CreateProjectDialog({ onProjectCreated, trigger }: { onProjectCr
     const handleChange = (field: string, value: any) => {
         setFormData(prev => ({ ...prev, [field]: value }));
     };
+
+    const handleSliderChange = (vals: number[]) => {
+        if (vals.length === 2) {
+            const [s, e] = vals;
+            setStartHour(s);
+            setEndHour(e);
+            handleChange("daily_start_time", numberToTimeString(s));
+        }
+    };
+
+    const totalHours = Math.round((endHour - startHour) * 10) / 10;
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -88,6 +127,7 @@ export function CreateProjectDialog({ onProjectCreated, trigger }: { onProjectCr
 
             await createProjectAction({
                 ...formData,
+                daily_start_time: numberToTimeString(startHour),
             });
 
             toast({ title: "Success", description: "Project created successfully." });
@@ -102,12 +142,14 @@ export function CreateProjectDialog({ onProjectCreated, trigger }: { onProjectCr
                 lat: undefined,
                 lng: undefined,
                 timezone: "America/Chicago",
-                daily_start_time: "07:00",
+                daily_start_time: "06:00",
                 meeting_location_type: "Front of House",
                 meeting_instructions: "",
                 required_attire: "Street Clothes",
                 required_attire_details: ""
             });
+            setStartHour(6);
+            setEndHour(17);
             if (onProjectCreated) onProjectCreated();
         } catch (error: any) {
             toast({ title: "Error", description: error.message, variant: "destructive" });
@@ -122,7 +164,7 @@ export function CreateProjectDialog({ onProjectCreated, trigger }: { onProjectCr
                 {trigger || <Button><Plus className="mr-2 h-4 w-4" /> Create Project</Button>}
             </DialogTrigger>
             <DialogContent
-                className="sm:max-w-[525px]"
+                className="sm:max-w-[480px] p-6 max-h-[90vh] overflow-y-auto"
                 onInteractOutside={(e) => {
                     const target = e.target as HTMLElement;
                     if (target.closest('.pac-container')) {
@@ -130,17 +172,27 @@ export function CreateProjectDialog({ onProjectCreated, trigger }: { onProjectCr
                     }
                 }}
             >
-                <DialogHeader>
-                    <DialogTitle>Create New Project</DialogTitle>
+                <DialogHeader className="pb-2">
+                    <DialogTitle className="text-xl font-bold text-gray-900 text-left">Create New Project</DialogTitle>
                 </DialogHeader>
+
                 <form onSubmit={handleSubmit} className="space-y-4">
-                    <div className="space-y-2">
-                        <Label htmlFor="name">Project Name</Label>
-                        <Input id="name" value={formData.name} onChange={(e) => handleChange('name', e.target.value)} placeholder="e.g. Downtown Office Complex" required />
+                    {/* Project Name */}
+                    <div className="space-y-1.5">
+                        <Label htmlFor="name" className="text-sm font-bold text-gray-800">Project Name</Label>
+                        <Input
+                            id="name"
+                            value={formData.name}
+                            onChange={(e) => handleChange('name', e.target.value)}
+                            placeholder="Wegier Kitchen"
+                            className="h-10 text-sm border-gray-300 rounded-lg focus-visible:ring-primary font-medium"
+                            required
+                        />
                     </div>
 
-                    <div className="space-y-2">
-                        <Label htmlFor="address">Site Address</Label>
+                    {/* Site Address */}
+                    <div className="space-y-1.5">
+                        <Label htmlFor="address" className="text-sm font-bold text-gray-800">Site Address</Label>
                         <AddressInput
                             value={formData.address}
                             onChange={(address, components) => {
@@ -174,112 +226,133 @@ export function CreateProjectDialog({ onProjectCreated, trigger }: { onProjectCr
                         />
                     </div>
 
+                    {/* Confirm Meeting Location / Map */}
                     {formData.lat !== undefined && formData.lng !== undefined && (
-                        <div className="space-y-4 mt-4">
-                            <div className="space-y-2">
-                                <div className="flex items-center justify-between">
-                                    <Label>Confirm Pin Location</Label>
-                                    <Button type="button" size="sm" variant={isPinConfirmed ? "outline" : "default"} className={isPinConfirmed ? "border-green-500 text-green-700 bg-green-50 hover:bg-green-100 hover:text-green-800" : ""} disabled={!isPinMoved || isPinConfirmed} onClick={() => setIsPinConfirmed(true)}
-                                    >
-                                        {isPinConfirmed ? "Confirmed ✓" : "Confirm Pin"}
-                                    </Button>
-                                </div>
-                                <LocationPickerMap
-                                    lat={formData.lat}
-                                    lng={formData.lng}
-                                    onChange={(lat, lng, address, components) => {
-                                        setIsPinMoved(true);
-                                        setIsPinConfirmed(false);
-                                        setFormData(prev => ({
-                                            ...prev,
-                                            lat,
-                                            lng,
-                                            ...(address ? { address } : {}),
-                                            ...(components?.city ? { city: components.city } : {}),
-                                            ...(components?.state ? { state: components.state } : {}),
-                                            ...(components?.zipCode ? { zip: components.zipCode } : {}),
-                                            timezone: (lat && lng) ? tzlookup(lat, lng) : "America/Chicago"
-                                        }))
-                                    }}
-                                />
+                        <div className="space-y-2 pt-1">
+                            <div className="flex items-center justify-between">
+                                <Label className="text-sm font-bold text-gray-800">Confirm Meeting Location</Label>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant={isPinConfirmed ? "outline" : "default"}
+                                    className={`h-8 px-3 rounded-lg text-xs font-semibold ${
+                                        isPinConfirmed
+                                            ? "border-green-500 text-green-700 bg-green-50 hover:bg-green-100 hover:text-green-800 font-bold"
+                                            : "bg-primary text-white hover:bg-primary/90"
+                                    }`}
+                                    disabled={!isPinMoved || isPinConfirmed}
+                                    onClick={() => setIsPinConfirmed(true)}
+                                >
+                                    {isPinConfirmed ? "Confirmed ✓" : "Confirm Pin"}
+                                </Button>
                             </div>
-
-
-                        </div>
-                    )}
-
-                    <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                            <Label htmlFor="daily_start_time">Earliest Start Time</Label>
-                            <Input
-                                id="daily_start_time"
-                                type="time"
-                                value={formData.daily_start_time}
-                                onChange={(e) => handleChange('daily_start_time', e.target.value)}
-                                onClick={(e) => {
-                                    if ('showPicker' in e.currentTarget) {
-                                        (e.currentTarget as any).showPicker();
-                                    }
+                            <LocationPickerMap
+                                lat={formData.lat}
+                                lng={formData.lng}
+                                onChange={(lat, lng, address, components) => {
+                                    setIsPinMoved(true);
+                                    setIsPinConfirmed(false);
+                                    setFormData(prev => ({
+                                        ...prev,
+                                        lat,
+                                        lng,
+                                        ...(address ? { address } : {}),
+                                        ...(components?.city ? { city: components.city } : {}),
+                                        ...(components?.state ? { state: components.state } : {}),
+                                        ...(components?.zipCode ? { zip: components.zipCode } : {}),
+                                        timezone: (lat && lng) ? tzlookup(lat, lng) : "America/Chicago"
+                                    }))
                                 }}
-                                required
-                            />
-                        </div>
-
-                        <div className="space-y-2">
-                            <Label htmlFor="meeting_location_type">Meeting Point</Label>
-                            <Select value={formData.meeting_location_type} onValueChange={(v) => handleChange('meeting_location_type', v)}>
-                                <SelectTrigger> <SelectValue /> </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="Front of House">Front of House</SelectItem>
-                                    <SelectItem value="Other">Other</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-                    </div>
-
-                    {formData.meeting_location_type === 'Other' && (
-                        <div className="space-y-2">
-                            <Label htmlFor="meeting_instructions">Arrival Instructions</Label>
-                            <Input id="meeting_instructions" value={formData.meeting_instructions} onChange={(e) => handleChange('meeting_instructions', e.target.value)} placeholder="e.g. Go to the back alley and text me" />
-                        </div>
-                    )}
-
-                    <div className="space-y-2">
-                        <Label htmlFor="project_description">Project Description</Label>
-                        <Textarea id="project_description" value={formData.project_description} onChange={(e) => handleChange('project_description', e.target.value)} placeholder="Brief details about the project scope..." />
-                    </div>
-
-                    <div className="space-y-2">
-                        <Label htmlFor="required_attire">Required Attire</Label>
-                        <Select value={formData.required_attire} onValueChange={(v) => handleChange('required_attire', v)}>
-                            <SelectTrigger id="required_attire">
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="Street Clothes">Street Clothes</SelectItem>
-                                <SelectItem value="Other">Other</SelectItem>
-                            </SelectContent>
-                        </Select>
-                    </div>
-
-                    {formData.required_attire === "Other" && (
-                        <div className="space-y-2">
-                            <Label htmlFor="required_attire_details">Attire Details</Label>
-                            <Input
-                                id="required_attire_details"
-                                value={formData.required_attire_details}
-                                onChange={(e) => handleChange('required_attire_details', e.target.value)}
-                                placeholder="e.g. Hi-vis vest, hard hat, steel-toed boots"
                             />
                         </div>
                     )}
 
-                    <DialogFooter>
-                        <Button type="button" variant="outline" onClick={() => setOpen(false)}><X className="mr-2 h-4 w-4" /> Cancel</Button>
-                        <Button type="submit" disabled={loading || (formData.lat !== undefined && !isPinConfirmed)}>
-                            {loading ? <><Check className="mr-2 h-4 w-4" /> Creating...</> : <><Check className="mr-2 h-4 w-4" /> Create Project</>}
+                    {/* Project Working Hours (Dual Range Slider) */}
+                    <div className="space-y-3 pt-2">
+                        <Label className="text-sm font-bold text-gray-800">Project Working Hours</Label>
+                        <div className="flex items-center justify-between">
+                            <span className="text-sm font-extrabold text-gray-900 tracking-tight">
+                                {formatTimeDisplay12h(startHour)} - {formatTimeDisplay12h(endHour)}
+                            </span>
+                            <span className="text-xs font-bold text-primary bg-primary/10 border border-primary/20 px-2.5 py-1 rounded-full">
+                                {totalHours} hours total
+                            </span>
+                        </div>
+
+                        {/* Interactive Slider */}
+                        <div className="relative px-1 py-2">
+                            <SliderPrimitive.Root
+                                min={0}
+                                max={24}
+                                step={0.5}
+                                value={[startHour, endHour]}
+                                onValueChange={handleSliderChange}
+                                className="relative flex w-full touch-none select-none items-center h-5 cursor-pointer"
+                            >
+                                <SliderPrimitive.Track className="relative h-2 w-full grow overflow-hidden rounded-full bg-gray-200">
+                                    <SliderPrimitive.Range className="absolute h-full rounded-full bg-primary" />
+                                </SliderPrimitive.Track>
+                                <SliderPrimitive.Thumb className="block h-5 w-5 rounded-full border-2 border-primary bg-white shadow-md ring-offset-white transition-all hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2" />
+                                <SliderPrimitive.Thumb className="block h-5 w-5 rounded-full border-2 border-primary bg-white shadow-md ring-offset-white transition-all hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2" />
+                            </SliderPrimitive.Root>
+
+                            {/* Timeline labels */}
+                            <div className="flex justify-between text-[11px] font-bold text-gray-400 mt-2 px-0.5">
+                                <span>12 AM</span>
+                                <span>6 AM</span>
+                                <span>12 PM</span>
+                                <span>6 PM</span>
+                                <span>12 AM</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Project Description */}
+                    <div className="space-y-1.5 pt-1">
+                        <Label htmlFor="project_description" className="text-sm font-bold text-gray-800">Project Description</Label>
+                        <Textarea
+                            id="project_description"
+                            value={formData.project_description}
+                            onChange={(e) => handleChange('project_description', e.target.value)}
+                            placeholder={"Ex: Kitchen remodel in 1920's home\nEx: Interior tenant improvement of 3,500 SF commercial space"}
+                            className="min-h-[72px] text-xs font-normal border-gray-300 rounded-lg placeholder:text-gray-400 leading-relaxed resize-y"
+                        />
+                    </div>
+
+                    {/* Specific Instructions */}
+                    <div className="space-y-1.5 pt-1">
+                        <Label htmlFor="meeting_instructions" className="text-sm font-bold text-gray-800">Specific Instructions</Label>
+                        <Textarea
+                            id="meeting_instructions"
+                            value={formData.meeting_instructions}
+                            onChange={(e) => handleChange('meeting_instructions', e.target.value)}
+                            placeholder="Help workers prepare for and locate your site: PPE, attire, tools, parking instructions, where to go if meeting inside, etc."
+                            className="min-h-[72px] text-xs font-normal border-gray-300 rounded-lg placeholder:text-gray-400 leading-relaxed resize-y"
+                        />
+                    </div>
+
+                    {/* Footer Buttons */}
+                    <div className="flex items-center justify-end gap-3 pt-3">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setOpen(false)}
+                            className="h-10 px-5 text-sm font-semibold border-gray-300 text-gray-700 hover:bg-gray-50 rounded-lg"
+                        >
+                            <X className="mr-1.5 h-4 w-4" /> Cancel
                         </Button>
-                    </DialogFooter>
+                        <Button
+                            type="submit"
+                            disabled={loading || (formData.lat !== undefined && !isPinConfirmed)}
+                            className="h-10 px-5 text-sm font-semibold bg-primary hover:bg-primary/90 text-white rounded-lg shadow-sm"
+                        >
+                            {loading ? (
+                                <><Check className="mr-1.5 h-4 w-4" /> Creating...</>
+                            ) : (
+                                <><Check className="mr-1.5 h-4 w-4" /> Create Project</>
+                            )}
+                        </Button>
+                    </div>
                 </form>
             </DialogContent>
         </Dialog>
