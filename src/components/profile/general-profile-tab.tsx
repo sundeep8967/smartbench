@@ -116,6 +116,10 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, isSup
         if (initialData.home_zip_code) setZipCode(initialData.home_zip_code);
         if (initialData.lat !== undefined) setLat(initialData.lat ?? undefined);
         if (initialData.lng !== undefined) setLng(initialData.lng ?? undefined);
+        const formatted = initialData.home_city && initialData.home_state
+            ? `${initialData.home_city}, ${initialData.home_state} ${initialData.home_zip_code || ""}`.trim()
+            : initialData.home_zip_code || "";
+        if (formatted) setAddressQuery(formatted);
     }, [initialData.home_city, initialData.home_state, initialData.home_zip_code, initialData.lat, initialData.lng]);
 
     useEffect(() => {
@@ -552,7 +556,7 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, isSup
                         />
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div className="space-y-1.5">
                             <Label htmlFor="city" className="text-xs font-bold text-gray-700">City <span className="text-red-500">*</span></Label>
                             <Input
@@ -569,16 +573,6 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, isSup
                                 value={state}
                                 onChange={(e) => setState(e.target.value)}
                                 placeholder="MN"
-                            />
-                        </div>
-                        <div className="space-y-1.5">
-                            <Label htmlFor="zipCode" className="text-xs font-bold text-gray-700">Zip Code</Label>
-                            <Input
-                                id="zipCode"
-                                value={zipCode}
-                                onChange={(e) => setZipCode(e.target.value.replace(/\D/g, "").slice(0, 5))}
-                                placeholder="55401"
-                                maxLength={5}
                             />
                         </div>
                     </div>
