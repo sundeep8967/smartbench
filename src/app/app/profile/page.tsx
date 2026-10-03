@@ -673,6 +673,7 @@ export default function ProfilePage() {
                             earliest_start_time: workerProfile?.earliest_start_time ?? null,
                             latest_end_time: workerProfile?.latest_end_time ?? null,
                             tools_equipment: workerProfile?.tools_equipment || "",
+                            about_me: workerProfile?.about_me || "",
                             same_day_opt_in: workerProfile?.same_day_opt_in ?? false,
                             same_day_notice_hours: workerProfile?.same_day_notice_hours ? Number(workerProfile.same_day_notice_hours) : 1.5,
                             long_term_eligible: workerProfile?.long_term_eligible ?? false,

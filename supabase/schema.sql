@@ -849,6 +849,7 @@ CREATE TABLE IF NOT EXISTS public.worker_profiles (
     home_timezone                  VARCHAR,
     home_street_address            TEXT,
     home_formatted_address         TEXT,
+    about_me                       TEXT,
     same_day_opt_in                boolean              DEFAULT false,
     same_day_notice_hours          numeric              DEFAULT 1.5,
     long_term_eligible             boolean              DEFAULT false,
