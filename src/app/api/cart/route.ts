@@ -24,7 +24,8 @@ export async function GET(request: NextRequest) {
         .from('cart_items')
         .select(`
             *,
-            employee_profile:worker_profiles(*)
+            employee_profile:worker_profiles(*),
+            project:projects(id, name, address, zip)
         `)
         .eq('borrower_company_id', member.company_id)
         .order('created_at', { ascending: false });
@@ -301,6 +302,7 @@ export async function POST(request: NextRequest) {
         sector,
         project_type,
         selected_dates,
+        project_id,
     } = body;
 
     // Insert
@@ -319,6 +321,7 @@ export async function POST(request: NextRequest) {
             ...(specialty ? { specialty } : {}),
             ...(sector ? { sector } : {}),
             ...(project_type ? { project_type } : {}),
+            ...(project_id ? { project_id } : {}),
             selected_dates: Array.isArray(selected_dates) ? selected_dates : [],
         })
         .select()

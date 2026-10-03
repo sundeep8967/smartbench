@@ -247,6 +247,11 @@ export function CartItemCard({ item, onRemove, removing, onEditSchedule }: CartI
                     <p className="text-xs text-gray-600">
                         Project Type: <span className="text-gray-900 font-medium">{projectType}</span>
                     </p>
+                    {item.project?.name && (
+                        <p className="text-xs text-gray-600">
+                            Project: <span className="text-gray-900 font-medium">{item.project.name}</span>
+                        </p>
+                    )}
                 </div>
 
                 {/* Column 2: BOOKING INFO */}

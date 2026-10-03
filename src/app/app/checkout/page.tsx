@@ -108,17 +108,18 @@ function CheckoutContent() {
                     const projs = Array.isArray(pData) ? pData : (pData.projects || []);
                     setProjects(projs);
 
-                    // Initialize assignments with default project & default supervisor (if available)
+                    // Initialize assignments with worker assigned project & default supervisor (if available)
                     const defaultSup = loadedSupervisors[0] || null;
                     const initAssignments: Record<string, any> = {};
                     items.forEach((item: any) => {
-                        const defaultProj = projs.find((p: any) => p.id === item.project_id) || projs[0];
-                        const addressStr = defaultProj
-                            ? `${defaultProj.address_line1 || defaultProj.address || ''}${defaultProj.city ? `, ${defaultProj.city}` : ''}${defaultProj.state ? `, ${defaultProj.state}` : ''}${defaultProj.postal_code ? ` ${defaultProj.postal_code}` : ''}`
+                        const assignedProjId = item.project_id || item.project?.id;
+                        const workerProj = projs.find((p: any) => p.id === assignedProjId) || (item.project?.name ? item.project : projs[0]);
+                        const addressStr = workerProj
+                            ? `${workerProj.address_line1 || workerProj.address || ''}${workerProj.city ? `, ${workerProj.city}` : ''}${workerProj.state ? `, ${workerProj.state}` : ''}${workerProj.postal_code || workerProj.zip ? ` ${workerProj.postal_code || workerProj.zip}` : ''}`
                             : '';
                         initAssignments[item.id] = {
-                            projectId: defaultProj?.id || '',
-                            projectName: defaultProj?.name || '',
+                            projectId: workerProj?.id || '',
+                            projectName: workerProj?.name || '',
                             siteAddress: addressStr,
                             supervisorId: defaultSup?.id || '',
                             supervisorName: defaultSup?.name || '',

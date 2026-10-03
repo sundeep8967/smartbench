@@ -45,21 +45,18 @@ export function CheckoutStep1Projects({
     onNext,
     onEditSchedule,
 }: Step1ProjectsProps) {
-    // Check if all workers have project, supervisor name, and supervisor phone
+    // Check if all workers have project and an assigned supervisor
     const isStepComplete = cartItems.every((item) => {
         const a = assignments[item.id];
-        return a && a.projectId && a.supervisorName?.trim() && a.supervisorPhone?.trim();
+        return a && a.projectId && (a.supervisorName?.trim() || a.supervisorId);
     });
 
     return (
         <Card className="border border-card-border bg-white rounded-2xl shadow-sm p-6 sm:p-8 space-y-6">
             <div>
                 <h2 className="text-xl font-extrabold text-gray-900">
-                    1. Assign Workers to Projects / Job Sites
+                    Assign Supervisors to Workers
                 </h2>
-                <p className="text-xs text-gray-500 mt-1">
-                    Select a job site and provide on-site field supervisor contact details for each dispatched worker.
-                </p>
             </div>
 
             <div className="space-y-6">
@@ -154,10 +151,10 @@ export function CheckoutStep1Projects({
                                     />
                                 </div>
 
-                                {/* Site Address (Auto-filled) */}
+                                {/* Site Address */}
                                 <div className="space-y-1.5">
                                     <label className="text-xs font-medium text-gray-600">
-                                        Site Address <span className="text-[10px] text-gray-400 font-normal">(Auto-filled from project)</span>
+                                        Site Address
                                     </label>
                                     <div className="relative">
                                         <MapPin size={15} className="absolute left-3 top-3 text-gray-400" />
@@ -216,12 +213,10 @@ export function CheckoutStep1Projects({
                                     </div>
                                 </div>
 
-                                {/* Field Supervisor Phone (Auto-filled from profile) */}
+                                {/* Field Supervisor Phone */}
                                 <div className="space-y-1.5">
                                     <label className="text-xs font-medium text-gray-600 flex items-center gap-1">
                                         <span>Field Supervisor Phone</span>
-                                        <span className="text-[10px] text-gray-400 font-normal">(Auto-filled from profile)</span>
-                                        <span className="text-red-500">*</span>
                                     </label>
                                     <div className="relative">
                                         <Phone size={15} className="absolute left-3 top-3 text-gray-400" />

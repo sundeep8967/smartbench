@@ -18,6 +18,7 @@ import { useToast } from "@/components/ui/use-toast";
 import { ToastAction } from "@/components/ui/toast";
 import { useRouter } from "next/navigation";
 import { useCart } from "@/lib/contexts/CartContext";
+import { useAuth } from "@/lib/contexts/AuthContext";
 import {
     Select,
     SelectContent,
@@ -106,10 +107,26 @@ export function WorkerProfileModal({
         return d;
     });
 
+    const { companyId } = useAuth();
     const [isAdding, setIsAdding] = useState(false);
     const [selectedSpecialty, setSelectedSpecialty] = useState<string>("");
     const [selectedSector, setSelectedSector] = useState<string>("");
     const [selectedProjectType, setSelectedProjectType] = useState<string>("");
+    const [companyProjects, setCompanyProjects] = useState<any[]>([]);
+    const [selectedProjectId, setSelectedProjectId] = useState<string>("");
+
+    // Fetch projects for user company
+    useEffect(() => {
+        if (companyId) {
+            fetch(`/api/projects/list?companyId=${companyId}`)
+                .then(res => res.json())
+                .then(data => {
+                    const projs = Array.isArray(data) ? data : (data.projects || []);
+                    setCompanyProjects(projs);
+                })
+                .catch(() => {});
+        }
+    }, [companyId]);
 
     // Reset booking selection whenever a new worker profile is opened
     useEffect(() => {
@@ -120,6 +137,7 @@ export function WorkerProfileModal({
             setSelectedSpecialty("");
             setSelectedSector("");
             setSelectedProjectType("");
+            setSelectedProjectId("");
             setShiftLengthHours(worker.minimum_shift_length_hours || 8);
             const d = new Date();
             d.setHours(0, 0, 0, 0);
@@ -438,6 +456,7 @@ export function WorkerProfileModal({
                     specialty: (activeRole?.specialties?.find(s => s.id === selectedSpecialty || s.name === selectedSpecialty)?.name || selectedSpecialty || activeRole?.specialties?.[0]?.name || "General"),
                     sector: selectedSector || (activeRole?.sectors?.[0] || "Commercial"),
                     project_type: selectedProjectType || (activeRole?.project_types?.[0] || "New Construction"),
+                    project_id: selectedProjectId || null,
                     selected_dates: sortedDates,
                 }),
             });
@@ -1593,6 +1612,30 @@ export function WorkerProfileModal({
                                     </SelectContent>
                                 </Select>
                             </div>
+                        </div>
+
+                        {/* Project / Job Site Selection */}
+                        <div className="pt-1.5">
+                            <span className="text-[10px] text-gray-500 font-medium block mb-1">Assigned Project / Job Site</span>
+                            <Select
+                                value={selectedProjectId || ""}
+                                onValueChange={setSelectedProjectId}
+                            >
+                                <SelectTrigger data-placeholder={!selectedProjectId ? "" : undefined} className="w-full text-xs font-semibold h-9 border-gray-300 rounded-lg px-2.5 bg-white text-gray-900">
+                                    <SelectValue placeholder="Select Project (Optional)" />
+                                </SelectTrigger>
+                                <SelectContent className="z-[1000] bg-white border border-gray-200 shadow-lg rounded-lg">
+                                    {companyProjects.length === 0 ? (
+                                        <div className="p-2 text-xs text-gray-500 text-center">No projects found</div>
+                                    ) : (
+                                        companyProjects.map((p: any) => (
+                                            <SelectItem key={p.id} value={p.id} className="text-xs font-medium cursor-pointer">
+                                                {p.name} {p.address ? `(${p.address})` : ''}
+                                            </SelectItem>
+                                        ))
+                                    )}
+                                </SelectContent>
+                            </Select>
                         </div>
                     </div>
 
