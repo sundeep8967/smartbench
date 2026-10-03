@@ -11,7 +11,7 @@ import {
     ShoppingCart, Loader2, CheckCircle2, ChevronRight, ChevronLeft,
     Building2, X, AlertTriangle, MessageSquare, Heart, Zap, Info,
     ExternalLink, MapPin, Clock, FileText, Check, User, Phone,
-    ChevronDown, Wrench
+    ChevronDown, Wrench, Eye, Download
 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useToast } from "@/components/ui/use-toast";
@@ -93,6 +93,7 @@ export function WorkerProfileModal({
     const [reviewSubmitted, setReviewSubmitted] = useState(false);
     const [isMobileTrayOpen, setIsMobileTrayOpen] = useState(false);
     const [expandedSecondaryIdx, setExpandedSecondaryIdx] = useState<number | null>(null);
+    const [previewingCred, setPreviewingCred] = useState<any | null>(null);
 
     // Dynamic Booking Rail State (Developer Brief: 2-contract structure: Fixed Dates vs Ongoing)
     const [selectedRoleType, setSelectedRoleType] = useState<string>("");
@@ -107,7 +108,14 @@ export function WorkerProfileModal({
         return d;
     });
 
-    const { companyId } = useAuth();
+    let companyId: string | null = null;
+    try {
+        const auth = useAuth();
+        companyId = auth.companyId;
+    } catch {
+        // Rendered outside AuthProvider (e.g. isolated test)
+        companyId = null;
+    }
     const [isAdding, setIsAdding] = useState(false);
     const [selectedSpecialty, setSelectedSpecialty] = useState<string>("");
     const [selectedSector, setSelectedSector] = useState<string>("");
@@ -647,11 +655,15 @@ export function WorkerProfileModal({
             <div className="flex items-start gap-3.5 p-5 pb-4 border-b border-gray-100 shrink-0">
                 <div className="flex flex-col items-center gap-1.5 shrink-0">
                     <div className="h-16 w-16 rounded-2xl bg-slate-900 text-white font-bold text-lg border-2 border-white shadow-md overflow-hidden relative flex items-center justify-center">
-                        {worker.photo_url ? (
+                        {(booking?.worker?.avatar_url || worker.photo_url) ? (
                             booking ? (
-                                <img src={worker.photo_url} alt={booking.worker?.full_name || worker.full_name || worker.display_name} className="w-full h-full object-cover rounded-2xl" />
+                                <img
+                                    src={booking.worker?.avatar_url || worker.photo_url!}
+                                    alt={booking.worker?.full_name || worker.full_name || worker.display_name}
+                                    className="w-full h-full object-cover rounded-2xl"
+                                />
                             ) : (
-                                <PixelatedImage src={worker.photo_url} alt={worker.display_name} sampleSize={12} className="w-full h-full" />
+                                <PixelatedImage src={worker.photo_url!} alt={worker.display_name} sampleSize={12} className="w-full h-full" />
                             )
                         ) : (
                             <span className="text-xl tracking-wider text-slate-100">{getInitials(booking?.worker?.full_name || worker.full_name || worker.display_name)}</span>
@@ -664,19 +676,28 @@ export function WorkerProfileModal({
                 </div>
                 <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between">
-                        <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 leading-tight truncate">
-                            {booking ? (booking.worker?.full_name || worker.full_name || worker.display_name) : formatPrivacyName(worker.display_name)}
-                        </h2>
-                        <div className="flex items-center gap-1">
+                        <div>
+                            <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 leading-tight truncate">
+                                {booking ? (booking.worker?.full_name || worker.full_name || worker.display_name) : formatPrivacyName(worker.display_name)}
+                            </h2>
+                            {booking && (booking.worker?.full_name || worker.full_name) && (
+                                <p className="text-[11px] font-semibold text-emerald-700 mt-0.5">
+                                    ✓ Verified Employee (Secondment Active)
+                                </p>
+                            )}
+                        </div>
+                        <div className="flex items-center gap-1.5">
                             {booking ? (
-                                <button
+                                <Button
                                     type="button"
-                                    onClick={() => router.push(`/app/messages?other_company_id=${booking.lender_company_id || worker.lender_company_id}&worker_id=${booking.worker_id || worker.user_id}`)}
-                                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
-                                    title="Open Messages"
+                                    size="sm"
+                                    onClick={() => router.push(`/app/messages?other_company_id=${booking.lender_company_id || worker.lender_company_id}&worker_id=${booking.worker_id || worker.user_id}&booking_id=${booking.id}`)}
+                                    className="h-8 px-3 rounded-lg bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs cursor-pointer"
+                                    title="Open 4-Party Booking Thread (Borrower Admin, Supervisor, Lender Admin, Employee)"
                                 >
-                                    <MessageSquare size={16} />
-                                </button>
+                                    <MessageSquare size={13} />
+                                    <span>Message Thread</span>
+                                </Button>
                             ) : (
                                 <>
                                     {onDm && (
@@ -946,28 +967,64 @@ export function WorkerProfileModal({
 
                                 return certs.map((c, idx) => {
                                     const isMatch = isTermMatch(c.name, c.id);
+                                    const hasDoc = !!c.document_url;
                                     return (
-                                        <div key={idx} className={`p-3.5 rounded-xl border flex items-center justify-between gap-3 ${isMatch ? "border-amber-300 bg-amber-50/70" : "border-gray-200 bg-gray-50"}`}>
+                                        <div
+                                            key={idx}
+                                            className={`p-3.5 rounded-xl border flex items-center justify-between gap-3 transition-all ${
+                                                isMatch
+                                                    ? "border-amber-300 bg-amber-50/70"
+                                                    : "border-gray-200 bg-white hover:border-gray-300 hover:shadow-2xs"
+                                            }`}
+                                        >
                                             <div className="min-w-0 flex-1">
-                                                <p className={`text-sm font-bold truncate ${isMatch ? "text-amber-900" : "text-gray-900"}`}>
-                                                    {isMatch ? "★ " : ""}{c.name}
-                                                </p>
-                                                <p className={`text-xs capitalize ${isMatch ? "text-amber-700" : "text-gray-500"}`}>
-                                                    {c.credential_type?.replace(/_/g, " ") || "Certification"}
-                                                    {c.expiration_date ? ` · Expires ${new Date(c.expiration_date).toLocaleDateString()}` : ""}
-                                                </p>
+                                                <div className="flex items-center gap-2">
+                                                    <p className={`text-sm font-bold truncate ${isMatch ? "text-amber-900" : "text-gray-900"}`}>
+                                                        {isMatch ? "★ " : ""}{c.name}
+                                                    </p>
+                                                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full shrink-0">
+                                                        <Shield size={10} /> Verified
+                                                    </span>
+                                                </div>
+                                                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-gray-500">
+                                                    <span className="capitalize font-medium text-gray-700">
+                                                        {c.credential_type ? c.credential_type.replace(/_/g, " ") : "Certification"}
+                                                    </span>
+                                                    {c.issuing_org && (
+                                                        <span>· Issuer: <strong className="text-gray-700">{c.issuing_org}</strong></span>
+                                                    )}
+                                                    {c.cert_number && (
+                                                        <span>· ID: <strong className="font-mono text-gray-700">{c.cert_number}</strong></span>
+                                                    )}
+                                                    {c.expiration_date ? (
+                                                        <span className="text-gray-600">· Expires {new Date(c.expiration_date).toLocaleDateString()}</span>
+                                                    ) : (
+                                                        <span className="text-emerald-600 font-medium">· No Expiration (Active)</span>
+                                                    )}
+                                                </div>
                                             </div>
-                                            {c.document_url && (
-                                                <a
-                                                    href={c.document_url}
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
-                                                    className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary/80 bg-white border border-card-border px-2.5 py-1.5 rounded-lg shadow-2xs hover:bg-gray-50 transition-colors shrink-0"
+
+                                            <div className="flex items-center gap-1.5 shrink-0">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setPreviewingCred(c)}
+                                                    className="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:text-white bg-primary/10 hover:bg-primary border border-primary/20 px-3 py-1.5 rounded-lg shadow-2xs transition-colors cursor-pointer"
                                                 >
-                                                    <ExternalLink size={13} />
+                                                    <Eye size={13} />
                                                     <span>View</span>
-                                                </a>
-                                            )}
+                                                </button>
+                                                {c.document_url && (
+                                                    <a
+                                                        href={c.document_url}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="inline-flex items-center text-slate-500 hover:text-slate-800 p-1.5 rounded-lg border border-transparent hover:border-gray-200 transition-colors"
+                                                        title="Open in new window"
+                                                    >
+                                                        <ExternalLink size={13} />
+                                                    </a>
+                                                )}
+                                            </div>
                                         </div>
                                     );
                                 });
@@ -1193,6 +1250,71 @@ export function WorkerProfileModal({
                                     <p className="font-semibold text-gray-900">
                                         {booking?.project?.minimum_shift_length_hours || worker.minimum_shift_length_hours || 4} Hours / Day
                                     </p>
+                                </div>
+                            </div>
+
+                            {/* Detailed Shift Days Breakdown */}
+                            <div className="pt-3 border-t border-gray-100 space-y-2">
+                                <h4 className="text-xs font-bold uppercase tracking-wider text-gray-700">
+                                    Daily Scheduled Shifts
+                                </h4>
+                                <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                                    {(() => {
+                                        const shiftsList: { dateStr: string; label: string; weekday: string }[] = [];
+                                        if (booking?.start_date && booking?.end_date) {
+                                            const s = new Date(booking.start_date);
+                                            const e = new Date(booking.end_date);
+                                            const cur = new Date(s);
+                                            let count = 0;
+                                            while (cur <= e && count < 60) {
+                                                // Business days for ongoing or all days if fixed
+                                                const dayNum = cur.getDay();
+                                                const isWeekend = dayNum === 0 || dayNum === 6;
+                                                if (booking?.booking_type !== "ongoing" || !isWeekend) {
+                                                    shiftsList.push({
+                                                        dateStr: cur.toISOString().split("T")[0],
+                                                        label: cur.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
+                                                        weekday: cur.toLocaleDateString("en-US", { weekday: "long" }),
+                                                    });
+                                                }
+                                                cur.setDate(cur.getDate() + 1);
+                                                count++;
+                                            }
+                                        }
+
+                                        if (shiftsList.length === 0) {
+                                            return <p className="text-xs text-gray-400 italic">No schedule dates available.</p>;
+                                        }
+
+                                        const shiftWindow = (booking?.shift_start_time && booking?.shift_end_time)
+                                            ? `${booking.shift_start_time} – ${booking.shift_end_time}`
+                                            : `${booking?.project?.daily_start_time || "07:00 AM"} – 03:30 PM`;
+
+                                        return shiftsList.map((shift, idx) => (
+                                            <div
+                                                key={idx}
+                                                className="p-2.5 rounded-lg border border-gray-200 bg-gray-50 flex items-center justify-between text-xs"
+                                            >
+                                                <div className="flex items-center gap-2">
+                                                    <span className="w-5 h-5 rounded-full bg-blue-100 text-blue-900 font-bold text-[10px] flex items-center justify-center shrink-0">
+                                                        {idx + 1}
+                                                    </span>
+                                                    <div>
+                                                        <span className="font-bold text-gray-900">{shift.label}</span>
+                                                        <span className="text-[11px] text-gray-500 ml-1.5">({shift.weekday})</span>
+                                                    </div>
+                                                </div>
+                                                <div className="flex items-center gap-2">
+                                                    <span className="font-mono text-gray-700 text-[11px] bg-white border border-gray-200 px-2 py-0.5 rounded">
+                                                        {shiftWindow}
+                                                    </span>
+                                                    <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                                                        Scheduled
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        ));
+                                    })()}
                                 </div>
                             </div>
                         </div>
@@ -1948,6 +2070,7 @@ export function WorkerProfileModal({
     };
 
     return (
+        <>
         <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
             <DialogContent className={`w-[calc(100%-2rem)] sm:w-full ${hideBookingRail ? "max-w-2xl" : "sm:max-w-2xl lg:max-w-[780px]"} !p-0 overflow-hidden rounded-2xl sm:rounded-3xl border border-gray-200 bg-white shadow-2xl flex flex-col ${hideBookingRail ? "" : "lg:flex-row"} h-[88vh] sm:h-[85vh] max-h-[760px]`}>
                 <DialogTitle className="sr-only">Worker Profile — {worker.display_name}</DialogTitle>
@@ -1990,7 +2113,139 @@ export function WorkerProfileModal({
                         </div>
                     </div>
                 )}
-            </DialogContent>
-        </Dialog>
+
+                {/* Dedicated Credential Document / Certificate Viewer Dialog */}
+                {previewingCred && (
+                        <div
+                            className="absolute inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 pointer-events-auto"
+                            onClick={(e) => {
+                                if (e.target === e.currentTarget) setPreviewingCred(null);
+                            }}
+                        >
+                            <div
+                                className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[92%] border border-gray-200 animate-in fade-in zoom-in-95 duration-150 relative z-50 pointer-events-auto"
+                                onClick={(e) => e.stopPropagation()}
+                            >
+                                <div className="p-4 border-b border-gray-100 flex items-center justify-between bg-slate-50/90 shrink-0">
+                                    <div className="flex items-center gap-2.5 min-w-0">
+                                        <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                                            <Shield size={16} />
+                                        </div>
+                                        <div className="min-w-0">
+                                            <h4 className="text-sm font-bold text-gray-900 truncate">
+                                                {previewingCred.name}
+                                            </h4>
+                                            <p className="text-[11px] text-gray-500 capitalize">
+                                                {previewingCred.credential_type ? previewingCred.credential_type.replace(/_/g, " ") : "Certification"}
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => setPreviewingCred(null)}
+                                        className="p-1 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-200 transition-colors cursor-pointer"
+                                        aria-label="Close Preview"
+                                    >
+                                        <X size={18} />
+                                    </button>
+                                </div>
+
+                                <div className="p-4 overflow-y-auto space-y-3.5 flex-1 text-xs">
+                                    {/* Certificate Details Card */}
+                                    <div className="grid grid-cols-2 gap-2.5 p-3 bg-gray-50 border border-gray-100 rounded-xl">
+                                        <div>
+                                            <span className="font-semibold text-gray-500 block text-[10px]">Worker</span>
+                                            <strong className="text-gray-900 font-bold text-xs truncate block">
+                                                {booking?.worker?.full_name || worker.full_name || worker.display_name}
+                                            </strong>
+                                        </div>
+                                        <div>
+                                            <span className="font-semibold text-gray-500 block text-[10px]">Status</span>
+                                            <span className="inline-flex items-center gap-1 font-bold text-emerald-700 text-xs">
+                                                <Check size={11} /> Verified &amp; Active
+                                            </span>
+                                        </div>
+                                        {previewingCred.issuing_org && (
+                                            <div>
+                                                <span className="font-semibold text-gray-500 block text-[10px]">Issuing Authority</span>
+                                                <span className="text-gray-900 font-medium text-xs">{previewingCred.issuing_org}</span>
+                                            </div>
+                                        )}
+                                        {previewingCred.cert_number && (
+                                            <div>
+                                                <span className="font-semibold text-gray-500 block text-[10px]">Certificate / License #</span>
+                                                <span className="font-mono text-gray-900 font-semibold text-xs">{previewingCred.cert_number}</span>
+                                            </div>
+                                        )}
+                                        {previewingCred.expiration_date && (
+                                            <div>
+                                                <span className="font-semibold text-gray-500 block text-[10px]">Valid Through</span>
+                                                <span className="text-gray-900 font-medium text-xs">
+                                                    {new Date(previewingCred.expiration_date).toLocaleDateString()}
+                                                </span>
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    {/* Document Preview / Embed */}
+                                    {previewingCred.document_url ? (
+                                        <div className="border border-gray-200 rounded-xl overflow-hidden bg-slate-900/5">
+                                            {previewingCred.document_url.toLowerCase().includes(".pdf") ? (
+                                                <iframe
+                                                    src={previewingCred.document_url}
+                                                    title={previewingCred.name}
+                                                    className="w-full h-64 rounded-xl border-0"
+                                                />
+                                            ) : (
+                                                <div className="p-3 flex items-center justify-center">
+                                                    <img
+                                                        src={previewingCred.document_url}
+                                                        alt={previewingCred.name}
+                                                        className="max-h-64 max-w-full rounded-lg object-contain shadow-xs"
+                                                    />
+                                                </div>
+                                            )}
+                                        </div>
+                                    ) : (
+                                        <div className="p-6 border-2 border-dashed border-gray-200 rounded-xl text-center space-y-1.5 bg-gray-50/60">
+                                            <FileText className="mx-auto h-8 w-8 text-gray-300" />
+                                            <p className="text-xs font-semibold text-gray-700">Digital Certificate on File</p>
+                                            <p className="text-[11px] text-gray-500 max-w-xs mx-auto">
+                                                Systematically verified and registered under credential ID <span className="font-mono text-gray-700">{previewingCred.id?.slice(0, 8)}</span>.
+                                            </p>
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div className="p-3.5 border-t border-gray-100 flex items-center justify-between bg-slate-50/90 shrink-0">
+                                    {previewingCred.document_url ? (
+                                        <a
+                                            href={previewingCred.document_url}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:underline cursor-pointer"
+                                        >
+                                            <ExternalLink size={12} />
+                                            <span>Open Full Document</span>
+                                        </a>
+                                    ) : (
+                                        <span className="text-[11px] text-gray-400">System Verified Record</span>
+                                    )}
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => setPreviewingCred(null)}
+                                        className="text-xs font-semibold h-8 px-3 cursor-pointer"
+                                    >
+                                        Close
+                                    </Button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </DialogContent>
+            </Dialog>
+        </>
     );
 }

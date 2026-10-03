@@ -191,6 +191,9 @@ export async function GET(
             custom_name,
             expiration_date,
             document_url,
+            credential_type,
+            cert_number,
+            issuing_org,
             system_certification_id,
             system_certifications(id, name)
         `)
@@ -201,6 +204,9 @@ export async function GET(
         id: c.id,
         name: c.system_certifications?.name || c.custom_name || 'Unnamed',
         is_system: !!c.system_certification_id,
+        credential_type: c.credential_type || 'training_cert',
+        cert_number: c.cert_number || null,
+        issuing_org: c.issuing_org || null,
         expiration_date: c.expiration_date,
         document_url: c.document_url,
     }));

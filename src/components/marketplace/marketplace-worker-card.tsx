@@ -49,6 +49,8 @@ export interface WorkerData {
         id: string;
         name: string;
         credential_type?: string;
+        cert_number?: string | null;
+        issuing_org?: string | null;
         expiration_date: string | null;
         document_url: string | null;
     }[];
