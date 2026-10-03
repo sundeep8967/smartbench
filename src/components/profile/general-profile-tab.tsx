@@ -567,7 +567,7 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, isSup
                 </CardHeader>
                 <CardContent className="space-y-4">
                     <div className="space-y-1.5">
-                        <Label className="text-xs font-bold text-gray-700">Home Address <span className="text-red-500">*</span></Label>
+                        <Label className="text-xs font-bold text-gray-700">Address <span className="text-red-500">*</span></Label>
                         <AddressInput
                             value={addressQuery}
                             onChange={handleAddressChange}
