@@ -10,8 +10,10 @@ import {
     Star, Shield, Briefcase, Calendar as CalendarIcon,
     ShoppingCart, Loader2, CheckCircle2, ChevronRight, ChevronLeft,
     Building2, X, AlertTriangle, MessageSquare, Heart, Zap, Info,
-    ExternalLink, MapPin, Clock, FileText, Check, User, Phone
+    ExternalLink, MapPin, Clock, FileText, Check, User, Phone,
+    ChevronDown, Wrench
 } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useToast } from "@/components/ui/use-toast";
 import { ToastAction } from "@/components/ui/toast";
 import { useRouter } from "next/navigation";
@@ -624,16 +626,22 @@ export function WorkerProfileModal({
         <div className="flex-1 flex flex-col min-h-0">
             {/* Header */}
             <div className="flex items-start gap-3.5 p-5 pb-4 border-b border-gray-100 shrink-0">
-                <div className="h-16 w-16 rounded-2xl bg-slate-900 text-white font-bold text-lg border-2 border-white shadow-md overflow-hidden shrink-0 relative flex items-center justify-center">
-                    {worker.photo_url ? (
-                        booking ? (
-                            <img src={worker.photo_url} alt={booking.worker?.full_name || worker.full_name || worker.display_name} className="w-full h-full object-cover rounded-2xl" />
+                <div className="flex flex-col items-center gap-1.5 shrink-0">
+                    <div className="h-16 w-16 rounded-2xl bg-slate-900 text-white font-bold text-lg border-2 border-white shadow-md overflow-hidden relative flex items-center justify-center">
+                        {worker.photo_url ? (
+                            booking ? (
+                                <img src={worker.photo_url} alt={booking.worker?.full_name || worker.full_name || worker.display_name} className="w-full h-full object-cover rounded-2xl" />
+                            ) : (
+                                <PixelatedImage src={worker.photo_url} alt={worker.display_name} sampleSize={12} className="w-full h-full" />
+                            )
                         ) : (
-                            <PixelatedImage src={worker.photo_url} alt={worker.display_name} sampleSize={12} className="w-full h-full" />
-                        )
-                    ) : (
-                        <span className="text-xl tracking-wider text-slate-100">{getInitials(booking?.worker?.full_name || worker.full_name || worker.display_name)}</span>
-                    )}
+                            <span className="text-xl tracking-wider text-slate-100">{getInitials(booking?.worker?.full_name || worker.full_name || worker.display_name)}</span>
+                        )}
+                    </div>
+                    {/* City, State below avatar */}
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-700 max-w-[110px] truncate text-center">
+                        {worker.lender_city && worker.lender_state ? `${worker.lender_city}, ${worker.lender_state}` : worker.home_zip_code ? `Zip ${worker.home_zip_code}` : "Region"}
+                    </span>
                 </div>
                 <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between">
@@ -682,17 +690,58 @@ export function WorkerProfileModal({
                             <span className="text-slate-500 font-normal"> • {worker.primary_role.years_of_experience} yrs exp</span>
                         ) : ""}
                     </p>
-                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600 mt-2">
-                        <span className="inline-flex items-center bg-slate-100 px-2 py-0.5 rounded-md font-medium">
-                            {worker.lender_city && worker.lender_state ? `${worker.lender_city}, ${worker.lender_state}` : worker.home_zip_code ? `Zip ${worker.home_zip_code}` : "Region"}
-                        </span>
-                        <span className="inline-flex items-center bg-amber-50 border border-amber-200/60 text-amber-900 px-2 py-0.5 rounded-md font-semibold">
-                            {worker.overall_rating || "New"} ({worker.review_count})
-                        </span>
-                        <span className="inline-flex items-center gap-1 bg-slate-100 px-2 py-0.5 rounded-md font-medium text-slate-700">
-                            <CheckCircle2 size={11} className="text-slate-500" />
-                            {worker.shifts_worked || 0} shifts
-                        </span>
+                    <div className="flex flex-wrap items-center gap-2 mt-2">
+                        {/* Tools Pill */}
+                        <Popover>
+                            <PopoverTrigger asChild>
+                                <button
+                                    type="button"
+                                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-blue-700 bg-blue-50/80 border border-blue-200 hover:bg-blue-100/70 transition-colors cursor-pointer shadow-2xs"
+                                >
+                                    <span>Tools</span>
+                                    <ChevronDown size={12} className="text-blue-500" />
+                                </button>
+                            </PopoverTrigger>
+                            <PopoverContent
+                                className="w-80 p-3.5 bg-white shadow-xl border border-gray-200 rounded-xl z-50 text-xs"
+                                align="start"
+                                side="bottom"
+                            >
+                                <div className="flex items-center gap-1.5 pb-2 border-b border-gray-100 mb-2 font-bold text-slate-800 text-xs">
+                                    <Wrench size={13} className="text-blue-600" />
+                                    <span>Tools &amp; Equipment</span>
+                                </div>
+                                <p className="text-slate-600 text-xs leading-relaxed whitespace-pre-wrap">
+                                    {worker.tools_equipment?.trim() ? worker.tools_equipment : "No specific tools or equipment listed for this worker."}
+                                </p>
+                            </PopoverContent>
+                        </Popover>
+
+                        {/* About Me Pill */}
+                        <Popover>
+                            <PopoverTrigger asChild>
+                                <button
+                                    type="button"
+                                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-blue-700 bg-blue-50/80 border border-blue-200 hover:bg-blue-100/70 transition-colors cursor-pointer shadow-2xs"
+                                >
+                                    <span>About Me</span>
+                                    <ChevronDown size={12} className="text-blue-500" />
+                                </button>
+                            </PopoverTrigger>
+                            <PopoverContent
+                                className="w-84 max-w-[340px] p-3.5 bg-white shadow-xl border border-gray-200 rounded-xl z-50 text-xs"
+                                align="start"
+                                side="bottom"
+                            >
+                                <div className="flex items-center gap-1.5 pb-2 border-b border-gray-100 mb-2 font-bold text-slate-800 text-xs">
+                                    <User size={13} className="text-blue-600" />
+                                    <span>About Me</span>
+                                </div>
+                                <p className="text-slate-600 text-xs leading-relaxed whitespace-pre-wrap max-h-60 overflow-y-auto">
+                                    {worker.about_me?.trim() ? worker.about_me : "No background or experience summary provided yet."}
+                                </p>
+                            </PopoverContent>
+                        </Popover>
                     </div>
                 </div>
             </div>

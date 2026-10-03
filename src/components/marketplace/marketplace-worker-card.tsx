@@ -55,6 +55,7 @@ export interface WorkerData {
     trade: string | null;
     skills: string[] | null;
     tools_equipment: string | null;
+    about_me?: string | null;
     languages: { code: string; level: string }[] | null;
     hourly_rate: number;
     shifts_worked: number;
@@ -183,11 +184,10 @@ function PillCategorySection({
                     visibleItems.map((item, idx) => (
                         <span
                             key={`${item.id}-${idx}`}
-                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10.5px] tracking-wide uppercase transition-colors ${
-                                item.isMatch
+                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10.5px] tracking-wide uppercase transition-colors ${item.isMatch
                                     ? "bg-blue-50/90 text-blue-700 border border-blue-300 font-semibold shadow-xs"
                                     : "bg-white text-slate-600 border border-slate-200/90 font-medium"
-                            }`}
+                                }`}
                         >
                             {item.isMatch && <span className="mr-1 text-[11px] leading-none">☆</span>}
                             <span className="truncate max-w-[140px]">{item.label}</span>
@@ -317,8 +317,8 @@ export const MarketplaceWorkerCard = forwardRef<HTMLDivElement, MarketplaceWorke
         const locationStr = worker.lender_city && worker.lender_state
             ? `${worker.lender_city}, ${worker.lender_state}`
             : worker.home_zip_code
-            ? `Zip ${worker.home_zip_code}`
-            : "Minneapolis, MN";
+                ? `Zip ${worker.home_zip_code}`
+                : "Minneapolis, MN";
 
         // Display years of experience
         const displayExp = displayRole?.years_of_experience || (isSecondaryMatch ? 1 : 10);
@@ -329,8 +329,8 @@ export const MarketplaceWorkerCard = forwardRef<HTMLDivElement, MarketplaceWorke
         const rawSectors = (displayRole?.sectors && displayRole.sectors.length > 0)
             ? displayRole.sectors
             : (worker.primary_role?.sectors && worker.primary_role.sectors.length > 0)
-            ? worker.primary_role.sectors
-            : ["COMMERCIAL", "RESIDENTIAL"];
+                ? worker.primary_role.sectors
+                : ["COMMERCIAL", "RESIDENTIAL"];
 
         rawSectors.forEach((sec, idx) => {
             const formattedSec = formatSectorName(sec);
@@ -356,8 +356,8 @@ export const MarketplaceWorkerCard = forwardRef<HTMLDivElement, MarketplaceWorke
         const rawSpecialties = (displayRole?.specialties && displayRole.specialties.length > 0)
             ? displayRole.specialties
             : (worker.primary_role?.specialties && worker.primary_role.specialties.length > 0)
-            ? worker.primary_role.specialties
-            : [];
+                ? worker.primary_role.specialties
+                : [];
 
         if (rawSpecialties.length > 0) {
             rawSpecialties.forEach((sp) => {

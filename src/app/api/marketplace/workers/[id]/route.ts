@@ -234,7 +234,7 @@ export async function GET(
         .from('worker_reviews')
         .select('aggregate_rating')
         .eq('worker_id', workerId);
-    
+
     let dbOverall = null;
     let reviewCount = 0;
     if (reviewStats && reviewStats.length > 0) {
