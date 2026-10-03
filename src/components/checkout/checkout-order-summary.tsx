@@ -151,24 +151,9 @@ export function CheckoutOrderSummary({
                                     )}
                                 </div>
 
-                                {/* Assigned Project pill */}
-                                {assignment?.projectName && (
-                                    <div className="flex items-center gap-1.5 text-[11px] text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200/60 font-medium">
-                                        <CheckCircle2 size={12} className="shrink-0 text-emerald-600" />
-                                        <span className="truncate">{assignment.projectName}</span>
-                                    </div>
-                                )}
 
-                                {/* Google Search Test Button (from mockup) */}
-                                <a
-                                    href={`https://www.google.com/search?q=${encodeURIComponent(fullName + ' ' + (item.lender_company?.name || ''))}`}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="w-full flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200/70 text-xs font-semibold transition-colors"
-                                >
-                                    <CheckCircle2 size={13} className="text-emerald-600 shrink-0" />
-                                    <span>Google Search Test</span>
-                                </a>
+
+
 
                                 {/* Lender SLA */}
                                 <div className="flex items-center justify-between pt-0.5">
