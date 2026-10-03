@@ -67,6 +67,9 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     if ('hourly_rate' in body && typeof body.hourly_rate === 'number') {
         updates.hourly_rate = body.hourly_rate;
     }
+    if ('project_id' in body) {
+        updates.project_id = body.project_id || null;
+    }
 
     if (Object.keys(updates).length === 0) {
         return NextResponse.json({ error: "No valid fields to update" }, { status: 400 });

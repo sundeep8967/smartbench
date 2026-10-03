@@ -406,6 +406,8 @@ export default function EmployeeProfileUnifiedPage() {
                             home_city: employee.home_city || "",
                             home_state: employee.home_state || "",
                             home_zip_code: employee.home_zip_code || "",
+                            home_street_address: (employee as any).home_street_address || "",
+                            home_formatted_address: (employee as any).home_formatted_address || "",
                             lat: employee.lat,
                             lng: employee.lng,
                             languages: employee.languages || [],
@@ -456,6 +458,7 @@ export default function EmployeeProfileUnifiedPage() {
                             tools_equipment: Array.isArray(employee.tools_equipment)
                                 ? employee.tools_equipment.join(", ")
                                 : (employee.tools_equipment || ""),
+                            about_me: employee.about_me || "",
                             same_day_opt_in: employee.same_day_opt_in ?? false,
                             same_day_notice_hours: employee.same_day_notice_hours ? Number(employee.same_day_notice_hours) : 1.5,
                             long_term_eligible: employee.long_term_eligible ?? false,

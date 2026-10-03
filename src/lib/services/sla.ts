@@ -138,12 +138,25 @@ export function classifyAndComputeSla(
     const bhEnd      = parseHHMM(cfg.businessHoursEnd);
     const todayLocal = localDateStr(cfg.timezone, now);
 
-    // Determine SLA type:
-    // → SAME_DAY_EMERGENCY if booking start is today, OR if current time >= business_hours_end
-    const isSameDay  = bookingStart === todayLocal;
-    const isAfterBiz = currentH >= bhEnd;
+    // Normalize bookingStart to "YYYY-MM-DD" in case ISO string is passed
+    const cleanBookingStart = (bookingStart || "").includes("T")
+        ? bookingStart.split("T")[0]
+        : (bookingStart || "").trim();
 
-    const slaType: SlaType = (isSameDay || isAfterBiz)
+    // Tomorrow's date string in lender's local timezone
+    const tomorrowLocal = (() => {
+        const d = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+        return localDateStr(cfg.timezone, d);
+    })();
+
+    // Determine SLA type per spec Table 2.1:
+    // - SAME_DAY_EMERGENCY: Booked for today's date, OR booked after business_hours_end for tomorrow
+    // - STANDARD_PLANNED: Any booking for 2+ days in advance, or booked before business_hours_end for tomorrow+
+    const isSameDay  = cleanBookingStart === todayLocal;
+    const isTomorrow = cleanBookingStart === tomorrowLocal;
+    const isAfterBizForTomorrow = isTomorrow && currentH >= bhEnd;
+
+    const slaType: SlaType = (isSameDay || isAfterBizForTomorrow)
         ? 'SAME_DAY_EMERGENCY'
         : 'STANDARD_PLANNED';
 

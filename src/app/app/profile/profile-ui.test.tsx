@@ -240,7 +240,7 @@ describe('Profile UI Tabs Functional Tests', () => {
             />
         );
 
-        const toolsInput = screen.getByLabelText(/Available Gear & Equipment/i);
+        const toolsInput = screen.getByLabelText(/Tools & Equipment/i);
         fireEvent.change(toolsInput, { target: { value: 'Cordless tools, 8ft ladder, safety gear' } });
 
         const prefForm = document.getElementById('profile-preferences-form')!;

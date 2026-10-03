@@ -41,6 +41,8 @@ export async function updateGeneralProfileAction(data: {
     home_city?: string;
     home_state?: string;
     home_zip_code?: string;
+    home_street_address?: string;
+    home_formatted_address?: string;
     lat?: number;
     lng?: number;
 }) {
@@ -101,6 +103,8 @@ export async function updateGeneralProfileAction(data: {
     if (data.home_city !== undefined) workerUpdates.home_city = data.home_city || null;
     if (data.home_state !== undefined) workerUpdates.home_state = data.home_state || null;
     if (data.home_zip_code !== undefined) workerUpdates.home_zip_code = data.home_zip_code || null;
+    if (data.home_street_address !== undefined) workerUpdates.home_street_address = data.home_street_address || null;
+    if (data.home_formatted_address !== undefined) workerUpdates.home_formatted_address = data.home_formatted_address || null;
     if (data.lat !== undefined) workerUpdates.lat = data.lat || null;
     if (data.lng !== undefined) workerUpdates.lng = data.lng || null;
     if (data.lat && data.lng) {
@@ -559,6 +563,7 @@ export async function updateMarketplacePreferencesAction(data: {
     earliest_start_time: string;
     latest_end_time: string;
     tools_equipment?: string;
+    about_me?: string;
     same_day_opt_in?: boolean;
     same_day_notice_hours?: number;
     long_term_eligible?: boolean;
@@ -580,6 +585,7 @@ export async function updateMarketplacePreferencesAction(data: {
             earliest_start_time: data.earliest_start_time,
             latest_end_time: data.latest_end_time,
             tools_equipment: data.tools_equipment || null,
+            about_me: data.about_me || null,
             same_day_opt_in: data.same_day_opt_in ?? false,
             same_day_notice_hours: data.same_day_notice_hours ?? 1.5,
             long_term_eligible: data.long_term_eligible ?? false,

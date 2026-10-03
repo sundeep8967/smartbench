@@ -18,10 +18,12 @@ const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY!
 
 export function StripeCheckoutForm({
     clientSecret,
-    onSuccess
+    onSuccess,
+    onResetClientSecret,
 }: {
     clientSecret: string,
-    onSuccess: (paymentMethodId: string) => void
+    onSuccess: (paymentMethodId: string) => void,
+    onResetClientSecret?: () => void,
 }) {
     const stripe = useStripe();
     const elements = useElements();
@@ -55,6 +57,10 @@ export function StripeCheckoutForm({
 
         if (error) {
             toast({ title: "Card Error", description: error.message, variant: "destructive" });
+            // If setup intent failed or cannot be reused, trigger fresh setup intent
+            if (onResetClientSecret) {
+                onResetClientSecret();
+            }
         } else if (setupIntent && setupIntent.status === 'succeeded') {
             // Success! The card is saved to the Stripe Customer. 
             // The setupIntent contains the generated payment_method string.
@@ -65,6 +71,9 @@ export function StripeCheckoutForm({
             }
         } else {
             toast({ title: "Error", description: "Something went wrong saving your card.", variant: "destructive" });
+            if (onResetClientSecret) {
+                onResetClientSecret();
+            }
         }
 
         setIsLoading(false);
@@ -82,9 +91,9 @@ export function StripeCheckoutForm({
 
 export function CheckoutStripeProvider({ onSuccess }: { onSuccess: (paymentMethodId: string) => void }) {
     const [clientSecret, setClientSecret] = useState<string | null>(null);
+    const [sessionKey, setSessionKey] = useState(0);
 
-    useEffect(() => {
-        // Fetch the SetupIntent client secret
+    const loadSetupIntent = () => {
         fetch("/api/stripe/setup-intent", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -92,15 +101,28 @@ export function CheckoutStripeProvider({ onSuccess }: { onSuccess: (paymentMetho
             .then((res) => res.json())
             .then((data) => setClientSecret(data.clientSecret))
             .catch(err => console.error("Error fetching setup intent:", err));
-    }, []);
+    };
+
+    useEffect(() => {
+        loadSetupIntent();
+    }, [sessionKey]);
+
+    const handleReset = () => {
+        setClientSecret(null);
+        setSessionKey(prev => prev + 1);
+    };
 
     if (!clientSecret) {
         return <div className="p-4 text-center text-sm text-text-secondary">Loading secure payment form...</div>;
     }
 
     return (
-        <Elements stripe={stripePromise} options={{ clientSecret }}>
-            <StripeCheckoutForm clientSecret={clientSecret} onSuccess={onSuccess} />
+        <Elements key={clientSecret} stripe={stripePromise} options={{ clientSecret }}>
+            <StripeCheckoutForm
+                clientSecret={clientSecret}
+                onSuccess={onSuccess}
+                onResetClientSecret={handleReset}
+            />
         </Elements>
     );
 }

@@ -532,7 +532,7 @@ export async function GET(request: NextRequest) {
                     // Parse requested shift start time on search date into Date
                     const [reqH, reqM] = requestedStartTimeStr.split(':').map(Number);
                     const reqShiftTimeStr = `${String(reqH).padStart(2, '0')}:${String(reqM || 0).padStart(2, '0')}:00`;
-                    
+
                     // Format earliestArrival to local time string "HH:MM" in lender's timezone
                     const earliestArrivalLocalParts = new Intl.DateTimeFormat('en-US', {
                         timeZone: tz,
