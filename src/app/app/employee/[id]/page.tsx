@@ -406,6 +406,8 @@ export default function EmployeeProfileUnifiedPage() {
                             home_city: employee.home_city || "",
                             home_state: employee.home_state || "",
                             home_zip_code: employee.home_zip_code || "",
+                            home_street_address: (employee as any).home_street_address || "",
+                            home_formatted_address: (employee as any).home_formatted_address || "",
                             lat: employee.lat,
                             lng: employee.lng,
                             languages: employee.languages || [],

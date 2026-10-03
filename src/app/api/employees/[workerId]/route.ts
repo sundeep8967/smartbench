@@ -165,6 +165,8 @@ export async function GET(
         home_city: profile?.home_city || '',
         home_state: profile?.home_state || '',
         home_zip_code: profile?.home_zip_code || null,
+        home_street_address: (profile as any)?.home_street_address || null,
+        home_formatted_address: (profile as any)?.home_formatted_address || null,
         lat: profile?.lat ?? null,
         lng: profile?.lng ?? null,
         languages: profile?.languages || [],

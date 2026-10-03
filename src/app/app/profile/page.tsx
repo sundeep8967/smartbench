@@ -635,6 +635,8 @@ export default function ProfilePage() {
                         home_city: workerProfile?.home_city || "",
                         home_state: workerProfile?.home_state || "",
                         home_zip_code: workerProfile?.home_zip_code || "",
+                        home_street_address: (workerProfile as any)?.home_street_address || "",
+                        home_formatted_address: (workerProfile as any)?.home_formatted_address || "",
                         lat: workerProfile?.lat,
                         lng: workerProfile?.lng,
                         languages: workerProfile?.languages || [],

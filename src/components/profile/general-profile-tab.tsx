@@ -67,6 +67,8 @@ interface GeneralProfileTabProps {
         home_city?: string | null;
         home_state?: string | null;
         home_zip_code?: string | null;
+        home_street_address?: string | null;
+        home_formatted_address?: string | null;
         lat?: number | null;
         lng?: number | null;
         languages?: Language[];
@@ -114,13 +116,19 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, isSup
         if (initialData.home_city) setCity(initialData.home_city);
         if (initialData.home_state) setState(initialData.home_state);
         if (initialData.home_zip_code) setZipCode(initialData.home_zip_code);
+        if (initialData.home_street_address) setStreetAddress(initialData.home_street_address);
+        if (initialData.home_formatted_address) setFormattedAddress(initialData.home_formatted_address);
         if (initialData.lat !== undefined) setLat(initialData.lat ?? undefined);
         if (initialData.lng !== undefined) setLng(initialData.lng ?? undefined);
-        const formatted = initialData.home_city && initialData.home_state
-            ? `${initialData.home_city}, ${initialData.home_state} ${initialData.home_zip_code || ""}`.trim()
-            : initialData.home_zip_code || "";
-        if (formatted) setAddressQuery(formatted);
-    }, [initialData.home_city, initialData.home_state, initialData.home_zip_code, initialData.lat, initialData.lng]);
+        const resolvedAddress = initialData.home_formatted_address || (
+            initialData.home_street_address
+                ? `${initialData.home_street_address}, ${initialData.home_city || ""}, ${initialData.home_state || ""} ${initialData.home_zip_code || ""}`.trim()
+                : (initialData.home_city && initialData.home_state
+                    ? `${initialData.home_city}, ${initialData.home_state} ${initialData.home_zip_code || ""}`.trim()
+                    : initialData.home_zip_code || "")
+        );
+        if (resolvedAddress) setAddressQuery(resolvedAddress);
+    }, [initialData.home_city, initialData.home_state, initialData.home_zip_code, initialData.home_street_address, initialData.home_formatted_address, initialData.lat, initialData.lng]);
 
     useEffect(() => {
         if (initialData.languages && Array.isArray(initialData.languages)) {
@@ -155,6 +163,8 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, isSup
     const [city, setCity] = useState(initialData.home_city || "");
     const [state, setState] = useState(initialData.home_state || "");
     const [zipCode, setZipCode] = useState(initialData.home_zip_code || "");
+    const [streetAddress, setStreetAddress] = useState(initialData.home_street_address || "");
+    const [formattedAddress, setFormattedAddress] = useState(initialData.home_formatted_address || "");
     const [lat, setLat] = useState<number | undefined>(initialData.lat ?? undefined);
     const [lng, setLng] = useState<number | undefined>(initialData.lng ?? undefined);
 
@@ -252,19 +262,24 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, isSup
     };
 
     // Address query state
-    const [addressQuery, setAddressQuery] = useState(
-        initialData.home_city && initialData.home_state 
-            ? `${initialData.home_city}, ${initialData.home_state} ${initialData.home_zip_code || ""}`.trim()
-            : initialData.home_zip_code || ""
+    const initialResolvedQuery = initialData.home_formatted_address || (
+        initialData.home_street_address
+            ? `${initialData.home_street_address}, ${initialData.home_city || ""}, ${initialData.home_state || ""} ${initialData.home_zip_code || ""}`.trim()
+            : (initialData.home_city && initialData.home_state 
+                ? `${initialData.home_city}, ${initialData.home_state} ${initialData.home_zip_code || ""}`.trim()
+                : initialData.home_zip_code || "")
     );
+    const [addressQuery, setAddressQuery] = useState(initialResolvedQuery);
 
     // Address selection from autocomplete
-    const handleAddressChange = (formattedAddress: string, components?: any) => {
-        setAddressQuery(formattedAddress);
+    const handleAddressChange = (formatted: string, components?: any) => {
+        setAddressQuery(formatted);
+        setFormattedAddress(formatted);
         if (components) {
             setZipCode(components.zipCode || "");
             setCity(components.city || "");
             setState(components.state || "");
+            setStreetAddress(components.street || "");
             if (components.lat && components.lng) {
                 setLat(components.lat);
                 setLng(components.lng);
@@ -281,6 +296,8 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, isSup
         city !== (initialData.home_city || "") ||
         state !== (initialData.home_state || "") ||
         zipCode !== (initialData.home_zip_code || "") ||
+        streetAddress !== (initialData.home_street_address || "") ||
+        formattedAddress !== (initialData.home_formatted_address || "") ||
         lat !== (initialData.lat ?? undefined) ||
         lng !== (initialData.lng ?? undefined) ||
         JSON.stringify(languages) !== JSON.stringify(initialData.languages || []);
@@ -327,6 +344,8 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, isSup
                 home_city: city.trim(),
                 home_state: state.trim(),
                 home_zip_code: zipCode.trim(),
+                home_street_address: streetAddress.trim(),
+                home_formatted_address: (formattedAddress || addressQuery).trim(),
                 lat,
                 lng,
             });
@@ -548,33 +567,12 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, isSup
                 </CardHeader>
                 <CardContent className="space-y-4">
                     <div className="space-y-1.5">
-                        <Label className="text-xs font-bold text-gray-700">Search Address <span className="text-red-500">*</span></Label>
+                        <Label className="text-xs font-bold text-gray-700">Home Address <span className="text-red-500">*</span></Label>
                         <AddressInput
                             value={addressQuery}
                             onChange={handleAddressChange}
                             placeholder="Type to search your home address..."
                         />
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div className="space-y-1.5">
-                            <Label htmlFor="city" className="text-xs font-bold text-gray-700">City <span className="text-red-500">*</span></Label>
-                            <Input
-                                id="city"
-                                value={city}
-                                onChange={(e) => setCity(e.target.value)}
-                                placeholder="Minneapolis"
-                            />
-                        </div>
-                        <div className="space-y-1.5">
-                            <Label htmlFor="state" className="text-xs font-bold text-gray-700">State <span className="text-red-500">*</span></Label>
-                            <Input
-                                id="state"
-                                value={state}
-                                onChange={(e) => setState(e.target.value)}
-                                placeholder="MN"
-                            />
-                        </div>
                     </div>
                 </CardContent>
             </Card>
