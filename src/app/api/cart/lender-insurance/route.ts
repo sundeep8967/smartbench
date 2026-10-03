@@ -41,31 +41,51 @@ export async function GET(request: NextRequest) {
 
         const employeeIds = cartItems.map(item => item.worker_id);
 
-        // Fetch lender companies directly from company_members using adminSupabase
-        const { data: lenderMembers, error: membersError } = await adminSupabase
-            .from('company_members')
-            .select(`
-                user_id,
-                company_id,
-                status,
-                company:companies!company_members_company_id_fkey(id, name)
-            `)
-            .in('user_id', employeeIds)
-            .eq('status', 'Active');
+        // Fetch lender companies directly from company_members and worker_availability using adminSupabase
+        const [membersRes, availRes] = await Promise.all([
+            adminSupabase
+                .from('company_members')
+                .select(`
+                    user_id,
+                    company_id,
+                    status,
+                    company:companies!company_members_company_id_fkey(id, name)
+                `)
+                .in('user_id', employeeIds)
+                .eq('status', 'Active'),
+            adminSupabase
+                .from('worker_availability')
+                .select(`
+                    worker_id,
+                    company_id,
+                    company:companies(id, name)
+                `)
+                .in('worker_id', employeeIds)
+                .eq('is_active', true)
+        ]);
 
-        if (membersError) {
-            console.error("[/api/cart/lender-insurance] Lender members query error:", membersError);
-        }
+        const lenderMembers = membersRes.data || [];
+        const workerAvail = availRes.data || [];
 
         // Extract unique lender company IDs
         const lenderCompanyIds = new Set<string>();
         const lenderCompanyNames: Record<string, string> = {};
 
-        for (const lm of (lenderMembers || [])) {
+        for (const lm of lenderMembers) {
             const comp = lm.company as any;
             if (lm.company_id) {
                 lenderCompanyIds.add(lm.company_id);
-                lenderCompanyNames[lm.company_id] = comp?.name || 'Lending Company';
+                lenderCompanyNames[lm.company_id] = comp?.name || lenderCompanyNames[lm.company_id] || 'Lending Company';
+            }
+        }
+
+        for (const wa of workerAvail) {
+            const comp = wa.company as any;
+            if (wa.company_id) {
+                lenderCompanyIds.add(wa.company_id);
+                if (!lenderCompanyNames[wa.company_id]) {
+                    lenderCompanyNames[wa.company_id] = comp?.name || 'Lending Company';
+                }
             }
         }
 

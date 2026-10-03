@@ -83,50 +83,121 @@ export function CartItemCard({ item, onRemove, removing, onEditSchedule }: CartI
     let shiftCount = 5;
     let isContinuous = true;
 
-    if (isOngoing) {
-        const startDateStr = new Date(item.start_date).toLocaleDateString('en-US', {
-            month: 'short',
-            day: 'numeric',
-            year: 'numeric',
-        });
-        scheduleText = `${startDateStr} (3-day recall)`;
-        shiftCount = 5; // 1st week estimate
-    } else if (datesList.length > 0) {
-        shiftCount = datesList.length;
-        const sorted = [...datesList].sort();
-        
-        isContinuous = true;
-        for (let i = 0; i < sorted.length - 1; i++) {
-            const d1 = new Date(sorted[i] + 'T00:00:00');
-            const d2 = new Date(sorted[i + 1] + 'T00:00:00');
-            const diff = Math.round((d2.getTime() - d1.getTime()) / (1000 * 60 * 60 * 24));
-            // If consecutive (1) or over weekend (3)
-            if (diff === 1 || (d1.getDay() === 5 && diff === 3)) {
-                continue;
-            } else {
-                isContinuous = false;
-                break;
-            }
-        }
+    // Trial period display
+    const rawTrial = item.trial_policy || item.lender_company?.trial_policy || item.employee_profile?.trial_policy || 'None';
+    const formatTrialPeriod = (policy: string) => {
+        if (!policy || policy === 'None' || policy === 'none') return 'None';
+        const formatted = policy.replace(/_/g, ' ');
+        return formatted;
+    };
+    const trialPeriodText = formatTrialPeriod(rawTrial);
 
-        if (isContinuous && sorted.length > 1) {
-            const s = new Date(sorted[0] + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-            const e = new Date(sorted[sorted.length - 1] + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-            scheduleText = `${s} - ${e} (${sorted.length} Shifts)`;
-        } else {
-            const formatted = sorted.map(d => new Date(d + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })).join(', ');
-            scheduleText = `${formatted} (${sorted.length} Shift${sorted.length > 1 ? 's' : ''})`;
-        }
-    } else {
-        const s = new Date(item.start_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-        const e = new Date(item.end_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-        const diff = Math.ceil(Math.abs(new Date(item.end_date).getTime() - new Date(item.start_date).getTime()) / (1000 * 60 * 60 * 24)) + 1;
-        shiftCount = Math.max(1, diff);
-        scheduleText = `${s} - ${e} (${shiftCount} Shifts)`;
+    // Weather dependent status
+    // If a Booking is "Weather Dependent", show at the bottom of the "BOOKING INFO" column
+    const isWeatherDependent = Boolean(
+        item.weather_dependent ??
+        item.is_weather_dependent ??
+        item.weather_condition ??
+        item.weather_conditions ??
+        // Enabled for testing demonstration if worker has outdoor trades or set in metadata
+        (item.employee_profile?.is_weather_dependent ?? true)
+    );
+    const weatherCondition = item.weather_condition || item.weather_conditions || item.employee_profile?.weather_condition || 'Rain / Below 32°F';
+
+    // Shifts and schedules formatting
+    // Helper to format shift time string
+    const shiftTimeRangeStr = `${startTimeFormatted} – ${endTimeFormatted}`;
+    const shiftHoursStr = `(${Math.round(billableHoursPerShift)} hrs)`;
+
+    // Compute schedule this period / schedule dates
+    interface ScheduleRow {
+        dateLabel: string;
+        timeRange: string;
+        hoursLabel: string;
     }
 
-    const totalHours = shiftCount * billableHoursPerShift;
-    const subtotal = totalHours * allInclusiveRate;
+    const scheduleRows: ScheduleRow[] = [];
+
+    if (isOngoing) {
+        // For ongoing: list upcoming scheduled shifts in this period starting from start_date
+        const curDate = new Date(item.start_date + 'T00:00:00');
+        // If selected_dates are given, use them; otherwise next 4-5 business days starting from start_date
+        if (datesList.length > 0) {
+            datesList.slice(0, 5).forEach((dStr) => {
+                const d = new Date(dStr + 'T00:00:00');
+                const mShort = d.toLocaleDateString('en-US', { month: 'short' });
+                const dayNum = d.getDate();
+                scheduleRows.push({
+                    dateLabel: `${mShort} ${dayNum}:`,
+                    timeRange: shiftTimeRangeStr,
+                    hoursLabel: shiftHoursStr,
+                });
+            });
+        } else {
+            // Generate next available business days starting from start_date
+            let count = 0;
+            const d = new Date(curDate);
+            while (count < 4) {
+                const dayOfWeek = d.getDay();
+                if (dayOfWeek !== 0 && dayOfWeek !== 6) {
+                    const mShort = d.toLocaleDateString('en-US', { month: 'short' });
+                    const dayNum = d.getDate();
+                    scheduleRows.push({
+                        dateLabel: `${mShort} ${dayNum}:`,
+                        timeRange: shiftTimeRangeStr,
+                        hoursLabel: shiftHoursStr,
+                    });
+                    count++;
+                }
+                d.setDate(d.getDate() + 1);
+            }
+        }
+    } else {
+        // Fixed dates: list each date in datesList or range
+        if (datesList.length > 0) {
+            const sorted = [...datesList].sort();
+            sorted.forEach((dStr) => {
+                const d = new Date(dStr + 'T00:00:00');
+                const mShort = d.toLocaleDateString('en-US', { month: 'short' });
+                const dayNum = d.getDate();
+                scheduleRows.push({
+                    dateLabel: `${mShort} ${dayNum}:`,
+                    timeRange: shiftTimeRangeStr,
+                    hoursLabel: shiftHoursStr,
+                });
+            });
+        } else {
+            const d = new Date(item.start_date + 'T00:00:00');
+            const mShort = d.toLocaleDateString('en-US', { month: 'short' });
+            const dayNum = d.getDate();
+            scheduleRows.push({
+                dateLabel: `${mShort} ${dayNum}:`,
+                timeRange: shiftTimeRangeStr,
+                hoursLabel: shiftHoursStr,
+            });
+        }
+    }
+
+    // Shift counts & hours
+    const shiftsThisPeriod = isOngoing ? (scheduleRows.length || 4) : (datesList.length || 1);
+    const hoursThisPeriod = shiftsThisPeriod * billableHoursPerShift;
+
+    // Recurring weekly shifts for ongoing
+    const recurringWeeklyShifts = 5;
+    const recurringWeeklyHours = recurringWeeklyShifts * billableHoursPerShift;
+
+    // Days of week for recurring schedule
+    const recurringDays = [
+        { day: 'Mon', active: true },
+        { day: 'Tue', active: true },
+        { day: 'Wed', active: true },
+        { day: 'Thur', active: true },
+        { day: 'Fri', active: true },
+        { day: 'Sat', active: false },
+        { day: 'Sun', active: false },
+    ];
+
+    const subtotal = (isOngoing ? hoursThisPeriod : (shiftsThisPeriod * billableHoursPerShift)) * allInclusiveRate;
 
     return (
         <Card className="border border-card-border bg-white rounded-2xl shadow-xs overflow-hidden p-5 sm:p-6 space-y-4">
@@ -157,72 +228,123 @@ export function CartItemCard({ item, onRemove, removing, onEditSchedule }: CartI
                 </button>
             </div>
 
-            {/* 3-Column Body */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5 text-xs py-1">
-                {/* Column 1: Scope of Work */}
+            {/* Grid Body: 4 columns for ongoing, 3 columns for fixed */}
+            <div className={`grid grid-cols-1 ${isOngoing ? 'lg:grid-cols-4 md:grid-cols-2' : 'md:grid-cols-3'} gap-6 text-xs py-1`}>
+                {/* Column 1: SCOPE OF WORK */}
                 <div className="space-y-1.5">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-gray-400 block">
-                        Scope of Work
+                    <span className="text-[10px] font-black uppercase tracking-wider text-gray-400 block mb-2">
+                        SCOPE OF WORK
                     </span>
                     <p className="text-xs text-gray-900 leading-snug">
-                        Assigned Role: <strong className="font-bold">{roleTitle}</strong>
+                        Role: <strong className="font-bold">{roleTitle}</strong>
                     </p>
-                    <p className="text-xs text-gray-600">Specialty: {specialty}</p>
-                    <p className="text-xs text-gray-600">Sector: {sector}</p>
-                    <p className="text-xs text-gray-600">Project Type: {projectType}</p>
+                    <p className="text-xs text-gray-600">
+                        Specialty: <span className="text-gray-900 font-medium">{specialty}</span>
+                    </p>
+                    <p className="text-xs text-gray-600">
+                        Sector: <span className="text-gray-900 font-medium">{sector}</span>
+                    </p>
+                    <p className="text-xs text-gray-600">
+                        Project Type: <span className="text-gray-900 font-medium">{projectType}</span>
+                    </p>
+                    {item.project?.name && (
+                        <p className="text-xs text-gray-600">
+                            Project: <span className="text-gray-900 font-medium">{item.project.name}</span>
+                        </p>
+                    )}
                 </div>
 
-                {/* Column 2: Schedule */}
+                {/* Column 2: BOOKING INFO */}
                 <div className="space-y-1.5">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-gray-400 block">
-                        Schedule
+                    <span className="text-[10px] font-black uppercase tracking-wider text-gray-400 block mb-2">
+                        BOOKING INFO
                     </span>
-                    <div className="text-xs text-gray-900 leading-snug">
-                        <span className="font-semibold text-gray-700">{isOngoing ? "Start Date: " : "Dates: "}</span>
-                        {isOngoing ? (
-                            <span className="font-normal text-gray-800">{scheduleText}</span>
-                        ) : isContinuous ? (
-                            <span className="font-normal text-gray-800">{scheduleText}</span>
-                        ) : (
-                            <div className="mt-1 space-y-1">
-                                <div className="flex flex-wrap gap-1">
-                                    {datesList.slice(0, 4).map((d) => (
-                                        <span key={d} className="inline-block bg-slate-100 text-slate-800 px-1.5 py-0.5 rounded text-[11px] font-medium border border-slate-200">
-                                            {new Date(d + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                                        </span>
-                                    ))}
-                                    {datesList.length > 4 && (
-                                        <span className="inline-block bg-blue-50 text-blue-800 px-1.5 py-0.5 rounded text-[11px] font-bold border border-blue-200">
-                                            +{datesList.length - 4} more
-                                        </span>
+                    <p className="text-xs text-gray-900 leading-snug">
+                        Type: <strong className="font-bold">{isOngoing ? "Ongoing" : "Fixed Dates"}</strong>
+                    </p>
+                    <p className="text-xs text-gray-900 leading-snug">
+                        Rate: <strong className="font-bold">${allInclusiveRate.toFixed(2)}/hr</strong>
+                    </p>
+
+                    {isOngoing ? (
+                        <>
+                            <p className="text-xs text-gray-600">
+                                Shifts This Period: <strong className="text-gray-900 font-bold">{shiftsThisPeriod}</strong>
+                            </p>
+                            <p className="text-xs text-gray-600">
+                                Hours This Period: <strong className="text-gray-900 font-bold">{hoursThisPeriod}</strong>
+                            </p>
+                            <p className="text-xs text-gray-600">
+                                Reoccuring Weekly Shifts: <strong className="text-gray-900 font-bold">{recurringWeeklyShifts}</strong>
+                            </p>
+                            <p className="text-xs text-gray-600">
+                                Reoccuring Weekly Hours: <strong className="text-gray-900 font-bold">{recurringWeeklyHours}</strong>
+                            </p>
+                            <p className="text-xs text-gray-600">
+                                Trial Period: <span className="text-gray-900 font-medium">{trialPeriodText}</span>
+                            </p>
+                        </>
+                    ) : (
+                        <>
+                            <p className="text-xs text-gray-600">
+                                Total Shifts: <strong className="text-gray-900 font-bold">{shiftsThisPeriod}</strong>
+                            </p>
+                            <p className="text-xs text-gray-600">
+                                Total Hours: <strong className="text-gray-900 font-bold">{hoursThisPeriod}</strong>
+                            </p>
+                            <p className="text-xs text-gray-600">
+                                Trial Period: <span className="text-gray-900 font-medium">{trialPeriodText}</span>
+                            </p>
+                        </>
+                    )}
+
+                    {/* Weather Dependent line at bottom of BOOKING INFO if applicable */}
+                    {isWeatherDependent && (
+                        <p className="text-xs text-amber-700 font-medium pt-1">
+                            Weather Dependent: <span className="font-bold text-gray-900">{weatherCondition}</span>
+                        </p>
+                    )}
+                </div>
+
+                {/* Column 3: SCHEDULE / SCHEDULE THIS PERIOD */}
+                <div className="space-y-1.5">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-gray-400 block mb-2">
+                        {isOngoing ? "SCHEDULE THIS PERIOD" : "SCHEDULE"}
+                    </span>
+                    <div className="space-y-1 text-xs">
+                        {scheduleRows.map((row, idx) => (
+                            <div key={idx} className="flex items-center gap-2 text-gray-800">
+                                <span className="font-semibold min-w-[42px] text-gray-700">{row.dateLabel}</span>
+                                <span className="text-gray-900">{row.timeRange}</span>
+                                <span className="text-gray-500 font-medium">{row.hoursLabel}</span>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+
+                {/* Column 4: REOCCURING SCHEDULE (Only on Ongoing) */}
+                {isOngoing && (
+                    <div className="space-y-1.5">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-gray-400 block mb-2">
+                            REOCCURING SCHEDULE
+                        </span>
+                        <div className="space-y-1 text-xs">
+                            {recurringDays.map((rd) => (
+                                <div key={rd.day} className="flex items-center gap-2 text-gray-800">
+                                    <span className="font-semibold min-w-[34px] text-gray-700">{rd.day}</span>
+                                    {rd.active ? (
+                                        <>
+                                            <span className="text-gray-900">{shiftTimeRangeStr}</span>
+                                            <span className="text-gray-500 font-medium">{shiftHoursStr}</span>
+                                        </>
+                                    ) : (
+                                        <span className="text-gray-500 font-medium">(0 hrs)</span>
                                     )}
                                 </div>
-                                <span className="text-[10.5px] text-gray-500 font-medium block">
-                                    ({shiftCount} Non-continuous Shifts)
-                                </span>
-                            </div>
-                        )}
+                            ))}
+                        </div>
                     </div>
-                    <p className="text-xs text-gray-600">
-                        Shift: {startTimeFormatted} - {endTimeFormatted}
-                    </p>
-                    <p className="text-xs text-gray-500 font-medium">
-                        ({billableHoursPerShift} billable hrs)
-                    </p>
-                </div>
-
-                {/* Column 3: Booking Info */}
-                <div className="space-y-1.5">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-gray-400 block">
-                        Booking Info
-                    </span>
-                    <p className="text-xs text-gray-900 leading-snug">
-                        Type: <strong className="font-semibold">{isOngoing ? "Ongoing Booking" : `Fixed Dates (${totalHours} hrs total)`}</strong>
-                    </p>
-                    <p className="text-xs text-gray-800 font-semibold">
-                        Rate: <span className="font-bold">${allInclusiveRate.toFixed(2)}/hr</span>
-                    </p>
-                </div>
+                )}
             </div>
 
             {/* Bottom Row: Edit Scheduled Dates Link + Subtotal */}
@@ -248,8 +370,7 @@ export function CartItemCard({ item, onRemove, removing, onEditSchedule }: CartI
 
                 <div className="text-right">
                     <span className="text-base sm:text-lg font-black text-gray-900">
-                        {isOngoing ? "Subtotal (1st Week): " : "Subtotal: "}
-                        ${subtotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        Subtotal: ${subtotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </span>
                 </div>
             </div>

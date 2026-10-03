@@ -109,6 +109,8 @@ export function EditScheduleModal({
     const [shiftLengthHours, setShiftLengthHours] = useState<number>(8);
     const [startTime, setStartTime] = useState<string>("07:00 AM");
     const [selectedDates, setSelectedDates] = useState<string[]>([]);
+    const [companyProjects, setCompanyProjects] = useState<any[]>([]);
+    const [selectedProjectId, setSelectedProjectId] = useState<string>("");
 
     // Calendar month display (Sunday-first, full monthly grid)
     const [displayDate, setDisplayDate] = useState<Date>(() => new Date());
@@ -147,6 +149,19 @@ export function EditScheduleModal({
             setSelectedSpecialty(cartItem.specialty || "");
             setSelectedSector(cartItem.sector ? formatSectorName(cartItem.sector) : "");
             setSelectedProjectType(cartItem.project_type ? formatProjectTypeName(cartItem.project_type) : "");
+            setSelectedProjectId(cartItem.project_id || cartItem.project?.id || "");
+
+            // Fetch user company projects
+            const borrowerCompId = cartItem.borrower_company_id;
+            if (borrowerCompId) {
+                fetch(`/api/projects/list?companyId=${borrowerCompId}`)
+                    .then(res => res.json())
+                    .then(data => {
+                        const projs = Array.isArray(data) ? data : (data.projects || []);
+                        setCompanyProjects(projs);
+                    })
+                    .catch(() => {});
+            }
 
             // Shift times
             if (cartItem.shift_start_time) {
@@ -490,6 +505,7 @@ export function EditScheduleModal({
                     specialty: selectedSpecialty,
                     sector: selectedSector,
                     project_type: selectedProjectType,
+                    project_id: selectedProjectId || null,
                 }),
             });
 
@@ -634,6 +650,30 @@ export function EditScheduleModal({
                                     </SelectContent>
                                 </Select>
                             </div>
+                        </div>
+
+                        {/* Project / Job Site Assignment */}
+                        <div className="pt-1.5">
+                            <span className="text-[10px] text-gray-500 font-medium block mb-1">Assigned Project / Job Site</span>
+                            <Select
+                                value={selectedProjectId || ""}
+                                onValueChange={setSelectedProjectId}
+                            >
+                                <SelectTrigger className="w-full text-xs font-semibold h-9 border-gray-300 rounded-lg px-2.5 bg-white text-gray-900">
+                                    <SelectValue placeholder="Select Project" />
+                                </SelectTrigger>
+                                <SelectContent className="z-[1100] bg-white border border-gray-200 shadow-lg rounded-lg">
+                                    {companyProjects.length === 0 ? (
+                                        <div className="p-2 text-xs text-gray-500 text-center">No projects found</div>
+                                    ) : (
+                                        companyProjects.map((proj: any) => (
+                                            <SelectItem key={proj.id} value={proj.id} className="text-xs font-medium cursor-pointer">
+                                                {proj.name} {proj.address ? `(${proj.address})` : ''}
+                                            </SelectItem>
+                                        ))
+                                    )}
+                                </SelectContent>
+                            </Select>
                         </div>
                     </div>
 

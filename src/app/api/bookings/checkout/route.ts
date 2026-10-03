@@ -297,10 +297,33 @@ export async function POST(request: NextRequest) {
         }
 
         // 5. Create PaymentIntent to hold funds in Escrow
+        // Retrieve the PaymentMethod to verify its customer ownership
+        let effectiveCustomerId = companyData.stripe_customer_id;
+        try {
+            const pm = await stripe.paymentMethods.retrieve(paymentMethodId);
+            if (pm.customer) {
+                if (pm.customer !== effectiveCustomerId) {
+                    // Update company's stripe_customer_id to match the active payment method's customer
+                    await (adminSupabase as any)
+                        .from('companies')
+                        .update({ stripe_customer_id: pm.customer })
+                        .eq('id', member.company_id);
+                    effectiveCustomerId = pm.customer as string;
+                }
+            } else {
+                // If unattached, attach to the company customer
+                await stripe.paymentMethods.attach(paymentMethodId, {
+                    customer: effectiveCustomerId,
+                });
+            }
+        } catch (pmErr: any) {
+            console.warn("Payment method verification notice:", pmErr.message);
+        }
+
         const paymentIntent = await stripe.paymentIntents.create({
             amount: totalCartAmountCents,
             currency: 'usd',
-            customer: companyData.stripe_customer_id,
+            customer: effectiveCustomerId,
             payment_method: paymentMethodId,
             confirm: true,
             capture_method: 'manual', // Hold Escrow
@@ -414,12 +437,14 @@ export async function POST(request: NextRequest) {
                     }
                 }
 
+                const formattedDate = inserted.start_date ? inserted.start_date.split('T')[0] : 'upcoming shift';
+
                 // In-app notification to Company Rep
                 if (recipientUserId) {
                     await adminSupabase.from('notifications').insert({
                         user_id: recipientUserId,
                         title: `${urgencyLabel}: Action Required`,
-                        message: `${borrowerName} has booked one of your workers for ${inserted.start_date}. You have ${slaMinutes} minutes to approve or the booking auto-cancels (deadline: ${deadlineStr}).`,
+                        message: `${borrowerName} has booked one of your workers for ${formattedDate}. You have ${slaMinutes} minutes to approve or the booking auto-cancels (deadline: ${deadlineStr}).`,
                         type: isSameDay ? 'warning' : 'info',
                         read: false,
                         action_url: '/app/bookings',
@@ -440,7 +465,7 @@ export async function POST(request: NextRequest) {
                 await adminSupabase.from('notifications').insert({
                     user_id: inserted.worker_id,
                     title: `${urgencyLabel}: Shift Booking`,
-                    message: `You have a new shift request from ${borrowerName} for ${inserted.start_date}. As part of the three-party agreement, you must review and accept the dispatch order.`,
+                    message: `You have a new shift request from ${borrowerName} for ${formattedDate}. As part of the three-party agreement, you must review and accept the dispatch order.`,
                     type: isSameDay ? 'warning' : 'info',
                     read: false,
                     action_url: '/app/bookings',

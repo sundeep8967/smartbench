@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/use-toast";
 import { updateMarketplacePreferencesAction } from "@/app/app/settings/actions";
-import { Navigation, Clock, Wrench, Info, Save, Loader2, Zap, CalendarDays, ShieldCheck, FileText } from "lucide-react";
+import { Navigation, Clock, Wrench, Info, Save, Loader2, Zap, CalendarDays, ShieldCheck, FileText, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -24,6 +24,7 @@ interface MarketplacePreferencesTabProps {
         earliest_start_time?: string | null;
         latest_end_time?: string | null;
         tools_equipment?: string | null;
+        about_me?: string | null;
         same_day_opt_in?: boolean | null;
         same_day_notice_hours?: number | null;
         long_term_eligible?: boolean | null;
@@ -88,6 +89,7 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
         earliestStartTime: initialData.earliest_start_time ?? null,
         latestEndTime: initialData.latest_end_time ?? null,
         toolsEquipment: initialData.tools_equipment || "",
+        aboutMe: initialData.about_me || "",
         sameDayOptIn: initialData.same_day_opt_in ?? false,
         sameDayNoticeHours: clampNoticeHours(initialData.same_day_notice_hours),
         longTermEligible: initialData.long_term_eligible ?? false,
@@ -97,6 +99,7 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
     const [earliestStartTime, setEarliestStartTime] = useState<string | null>(savedData.earliestStartTime);
     const [latestEndTime, setLatestEndTime] = useState<string | null>(savedData.latestEndTime);
     const [toolsEquipment, setToolsEquipment] = useState<string>(savedData.toolsEquipment);
+    const [aboutMe, setAboutMe] = useState<string>(savedData.aboutMe);
     const [sameDayOptIn, setSameDayOptIn] = useState<boolean>(savedData.sameDayOptIn);
     const [sameDayNoticeHours, setSameDayNoticeHours] = useState<number>(savedData.sameDayNoticeHours);
     const [longTermEligible, setLongTermEligible] = useState<boolean>(savedData.longTermEligible);
@@ -107,6 +110,7 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
             earliestStartTime: initialData.earliest_start_time ?? null,
             latestEndTime: initialData.latest_end_time ?? null,
             toolsEquipment: initialData.tools_equipment || "",
+            aboutMe: initialData.about_me || "",
             sameDayOptIn: initialData.same_day_opt_in ?? false,
             sameDayNoticeHours: clampNoticeHours(initialData.same_day_notice_hours),
             longTermEligible: initialData.long_term_eligible ?? false,
@@ -116,6 +120,7 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
         setEarliestStartTime(nextSaved.earliestStartTime);
         setLatestEndTime(nextSaved.latestEndTime);
         setToolsEquipment(nextSaved.toolsEquipment);
+        setAboutMe(nextSaved.aboutMe);
         setSameDayOptIn(nextSaved.sameDayOptIn);
         setSameDayNoticeHours(nextSaved.sameDayNoticeHours);
         setLongTermEligible(nextSaved.longTermEligible);
@@ -124,6 +129,7 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
         initialData.earliest_start_time,
         initialData.latest_end_time,
         initialData.tools_equipment,
+        initialData.about_me,
         initialData.same_day_opt_in,
         initialData.same_day_notice_hours,
         initialData.long_term_eligible,
@@ -258,6 +264,7 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
         earliestStartTime !== savedData.earliestStartTime ||
         latestEndTime !== savedData.latestEndTime ||
         toolsEquipment !== savedData.toolsEquipment ||
+        aboutMe !== savedData.aboutMe ||
         sameDayOptIn !== savedData.sameDayOptIn ||
         sameDayNoticeHours !== savedData.sameDayNoticeHours ||
         longTermEligible !== savedData.longTermEligible;
@@ -303,6 +310,7 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                 earliest_start_time: earliestStartTime,
                 latest_end_time: latestEndTime,
                 tools_equipment: toolsEquipment.trim(),
+                about_me: aboutMe.trim(),
                 same_day_opt_in: sameDayOptIn,
                 same_day_notice_hours: sameDayNoticeHours,
                 long_term_eligible: longTermEligible,
@@ -313,6 +321,7 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                 earliestStartTime,
                 latestEndTime,
                 toolsEquipment,
+                aboutMe,
                 sameDayOptIn,
                 sameDayNoticeHours,
                 longTermEligible,
@@ -483,19 +492,37 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                     </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                    <div className="space-y-1.5">
-                        <Label htmlFor="tools_equipment" className="text-xs font-bold text-gray-700">
-                            Available Gear &amp; Equipment
-                        </Label>
-                        <Textarea
-                            id="tools_equipment"
-                            value={toolsEquipment}
-                            onChange={(e) => setToolsEquipment(e.target.value)}
-                            placeholder="e.g. Standard electrician hand tool pouch, cordless drills (DeWalt 20V), 6ft step ladder, multimeter, PPE hardhat & boots, reliable pickup truck..."
-                            rows={4}
-                            className="font-medium text-sm leading-relaxed"
-                        />
-                    </div>
+                    <Textarea
+                        id="tools_equipment"
+                        aria-label="Tools & Equipment"
+                        value={toolsEquipment}
+                        onChange={(e) => setToolsEquipment(e.target.value)}
+                        placeholder="e.g. Standard electrician hand tool pouch, cordless drills (DeWalt 20V), 6ft step ladder, multimeter, PPE hardhat & boots, reliable pickup truck..."
+                        rows={4}
+                        className="font-medium text-sm leading-relaxed"
+                    />
+                </CardContent>
+            </Card>
+
+            {/* About Me Card */}
+            <Card className="border border-card-border shadow-sm">
+                <CardHeader>
+                    <CardTitle className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                        <User className="h-5 w-5 text-primary" />
+                        About Me
+                        <InfoTooltip text="Provide information about your overall construction experience, daily work in your current job, and your core skills." />
+                    </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                    <Textarea
+                        id="about_me"
+                        aria-label="About Me"
+                        value={aboutMe}
+                        onChange={(e) => setAboutMe(e.target.value)}
+                        placeholder="Provide a little information about your overall construction experience. What do you do daily in your current job? What are your core skills?"
+                        rows={4}
+                        className="font-medium text-sm leading-relaxed"
+                    />
                 </CardContent>
             </Card>
 

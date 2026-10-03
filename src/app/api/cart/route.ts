@@ -24,7 +24,8 @@ export async function GET(request: NextRequest) {
         .from('cart_items')
         .select(`
             *,
-            employee_profile:worker_profiles(*)
+            employee_profile:worker_profiles(*),
+            project:projects(id, name, address, zip)
         `)
         .eq('borrower_company_id', member.company_id)
         .order('created_at', { ascending: false });
@@ -69,19 +70,41 @@ export async function GET(request: NextRequest) {
                 custom_name,
                 document_url,
                 expiration_date,
+                credential_type,
+                cert_number,
+                issuing_org,
+                issue_date,
+                years_experience,
+                appointing_employer,
+                admin_note,
                 system_certification_id,
-                system_certifications(id, name)
+                system_certifications(id, name, credential_type)
             `)
             .in('worker_id', employeeIds);
 
         const certsMap = new Map<string, any[]>();
         (certsData || []).forEach((c: any) => {
+            let meta: any = {};
+            if (c.admin_note) {
+                try { meta = JSON.parse(c.admin_note); } catch { /* ignore non-JSON */ }
+            }
             const arr = certsMap.get(c.worker_id) || [];
             arr.push({
                 id: c.id,
                 name: c.system_certifications?.name || c.custom_name || 'Unnamed',
+                custom_name: c.custom_name,
                 document_url: c.document_url,
                 expiration_date: c.expiration_date,
+                credential_type: c.credential_type || c.system_certifications?.credential_type || 'training_cert',
+                cert_number: c.cert_number,
+                issuing_org: c.issuing_org,
+                issue_date: c.issue_date,
+                years_experience: c.years_experience,
+                appointing_employer: c.appointing_employer,
+                does_not_expire: Boolean(meta.does_not_expire),
+                last_operated: meta.last_operated,
+                verification_type: meta.verification_type,
+                supporting_course: meta.supporting_course,
             });
             certsMap.set(c.worker_id, arr);
         });
@@ -137,7 +160,7 @@ export async function GET(request: NextRequest) {
         // Fetch lender company settings (business hours, timezone) via admin client (RLS prevents borrower from reading lender company_members)
         const { data: lenderMembers } = await adminSupabase
             .from('company_members')
-            .select('user_id, company_id, companies:companies!company_members_company_id_fkey(id, name, timezone, business_hours_start, business_hours_end, quiet_hours_start, quiet_hours_end)')
+            .select('user_id, company_id, companies:companies!company_members_company_id_fkey(id, name, timezone, business_hours_start, business_hours_end, quiet_hours_start, quiet_hours_end, trial_policy)')
             .in('user_id', employeeIds)
             .eq('status', 'Active');
 
@@ -279,6 +302,7 @@ export async function POST(request: NextRequest) {
         sector,
         project_type,
         selected_dates,
+        project_id,
     } = body;
 
     // Insert
@@ -297,6 +321,7 @@ export async function POST(request: NextRequest) {
             ...(specialty ? { specialty } : {}),
             ...(sector ? { sector } : {}),
             ...(project_type ? { project_type } : {}),
+            ...(project_id ? { project_id } : {}),
             selected_dates: Array.isArray(selected_dates) ? selected_dates : [],
         })
         .select()

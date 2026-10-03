@@ -26,10 +26,18 @@ export function CheckoutStep2Insurance({
     // Map cart items by lender company
     const lenderGroupsMap = new Map<string, { companyId: string; companyName: string; workers: string[]; policies: any[] }>();
 
-    cartItems.forEach((item) => {
-        const companyId = item.lender_company?.id || item.borrower_company_id || "lender-1";
-        // Check if lenderInsurance from API has the company name
-        const apiCompanyInfo = lenderInsurance.find(li => li.company_id === companyId);
+    cartItems.forEach((item, itemIdx) => {
+        // Resolve lender company ID from item.lender_company or matching lenderInsurance
+        const matchedLenderByItem = lenderInsurance.find(li => 
+            li.company_id === item.lender_company?.id || 
+            (li.company_name && item.lender_company?.name && li.company_name.toLowerCase() === item.lender_company.name.toLowerCase())
+        );
+
+        // Fallback: if lenderInsurance has entries and we only have 1 lender in insurance, associate it
+        const fallbackLender = lenderInsurance.length === 1 ? lenderInsurance[0] : (lenderInsurance[itemIdx] || null);
+
+        const companyId = item.lender_company?.id || matchedLenderByItem?.company_id || fallbackLender?.company_id || item.borrower_company_id || "lender-1";
+        const apiCompanyInfo = lenderInsurance.find(li => li.company_id === companyId) || matchedLenderByItem || fallbackLender;
         const companyName = item.lender_company?.name || apiCompanyInfo?.company_name || `${item.employee_user?.full_name?.split(' ')[0] || 'Worker'}'s Lending Partner`;
         const workerName = item.employee_user?.full_name || "Worker";
         const trade = item.role_title || item.employee_profile?.trade || "General Labor";
@@ -45,8 +53,24 @@ export function CheckoutStep2Insurance({
         } else {
             const group = lenderGroupsMap.get(companyId)!;
             group.workers.push(`${workerName} (${trade})`);
+            if (group.policies.length === 0 && apiCompanyInfo?.policies?.length > 0) {
+                group.policies = apiCompanyInfo.policies;
+            }
         }
     });
+
+    // If lenderGroupsMap has groups without policies but lenderInsurance has entries, attach them
+    if (lenderInsurance.length > 0) {
+        lenderGroupsMap.forEach((group) => {
+            if (!group.policies || group.policies.length === 0) {
+                const matched = lenderInsurance.find(li => li.company_id === group.companyId || (li.company_name && group.companyName && li.company_name.toLowerCase() === group.companyName.toLowerCase())) || lenderInsurance[0];
+                if (matched && matched.policies?.length > 0) {
+                    group.policies = matched.policies;
+                    if (matched.company_name) group.companyName = matched.company_name;
+                }
+            }
+        });
+    }
 
     const lenderGroups = Array.from(lenderGroupsMap.values());
     const [expandedLenderIdx, setExpandedLenderIdx] = useState<number | null>(0);
