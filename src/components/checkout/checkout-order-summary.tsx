@@ -75,15 +75,31 @@ export function CheckoutOrderSummary({
                         const subtotal = totalHours * rate;
                         const assignment = projectAssignments[item.id];
 
+                        const rawTrial = item.trial_policy || item.lender_company?.trial_policy || item.employee_profile?.trial_policy || 'None';
+                        const formatTrialPeriod = (policy: string) => {
+                            if (!policy || policy === 'None' || policy === 'none') return 'None';
+                            return policy.replace(/_/g, ' ');
+                        };
+                        const trialPeriodText = formatTrialPeriod(rawTrial);
+
+                        const isWeatherDependent = Boolean(
+                            item.weather_dependent ??
+                            item.is_weather_dependent ??
+                            item.weather_condition ??
+                            item.weather_conditions ??
+                            (item.employee_profile?.is_weather_dependent ?? true)
+                        );
+                        const weatherCondition = item.weather_condition || item.weather_conditions || item.employee_profile?.weather_condition || 'Rain / Adverse Conditions';
+
                         return (
-                            <div key={item.id} className="pt-3 first:pt-0 space-y-1.5">
+                            <div key={item.id} className="pt-3.5 first:pt-0 space-y-2">
                                 <div className="flex items-start justify-between">
                                     <div>
                                         <h4 className="font-extrabold text-sm text-gray-900">
                                             {displayName}
                                         </h4>
-                                        <p className="text-xs text-gray-500">
-                                            {roleTitle} • {isOngoing ? "Ongoing (1st Week)" : `Fixed Dates (${totalHours} hrs)`}
+                                        <p className="text-xs text-gray-600 font-medium">
+                                            {roleTitle} • {item.specialty || 'General'}
                                         </p>
                                     </div>
                                     <div className="text-right">
@@ -94,6 +110,47 @@ export function CheckoutOrderSummary({
                                     </div>
                                 </div>
 
+                                {/* Booking Info Details */}
+                                <div className="bg-gray-50/70 p-2.5 rounded-xl border border-gray-100 text-xs space-y-1">
+                                    <div className="flex items-center justify-between text-gray-700">
+                                        <span>Type:</span>
+                                        <span className="font-bold text-gray-900">{isOngoing ? "Ongoing" : "Fixed Dates"}</span>
+                                    </div>
+                                    <div className="flex items-center justify-between text-gray-700">
+                                        <span>Rate:</span>
+                                        <span className="font-bold text-gray-900">${rate.toFixed(2)}/hr</span>
+                                    </div>
+                                    {isOngoing ? (
+                                        <>
+                                            <div className="flex items-center justify-between text-gray-700">
+                                                <span>Shifts This Period:</span>
+                                                <span className="font-bold text-gray-900">{shiftCount} ({totalHours} hrs)</span>
+                                            </div>
+                                            <div className="flex items-center justify-between text-gray-700">
+                                                <span>Reoccuring:</span>
+                                                <span className="font-bold text-gray-900">5 Shifts / 40 hrs wk</span>
+                                            </div>
+                                        </>
+                                    ) : (
+                                        <div className="flex items-center justify-between text-gray-700">
+                                            <span>Schedule:</span>
+                                            <span className="font-bold text-gray-900">{shiftCount} Shifts ({totalHours} hrs)</span>
+                                        </div>
+                                    )}
+                                    <div className="flex items-center justify-between text-gray-700">
+                                        <span>Trial Period:</span>
+                                        <span className="font-medium text-gray-900">{trialPeriodText}</span>
+                                    </div>
+
+                                    {/* Weather Dependent line at the bottom */}
+                                    {isWeatherDependent && (
+                                        <div className="flex items-center justify-between pt-1 border-t border-gray-200/60 text-amber-700">
+                                            <span className="font-medium">Weather Dependent:</span>
+                                            <span className="font-bold text-gray-900">{weatherCondition}</span>
+                                        </div>
+                                    )}
+                                </div>
+
                                 {/* Assigned Project pill */}
                                 {assignment?.projectName && (
                                     <div className="flex items-center gap-1.5 text-[11px] text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200/60 font-medium">
@@ -102,8 +159,19 @@ export function CheckoutOrderSummary({
                                     </div>
                                 )}
 
+                                {/* Google Search Test Button (from mockup) */}
+                                <a
+                                    href={`https://www.google.com/search?q=${encodeURIComponent(fullName + ' ' + (item.lender_company?.name || ''))}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="w-full flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200/70 text-xs font-semibold transition-colors"
+                                >
+                                    <CheckCircle2 size={13} className="text-emerald-600 shrink-0" />
+                                    <span>Google Search Test</span>
+                                </a>
+
                                 {/* Lender SLA */}
-                                <div className="flex items-center justify-between pt-1">
+                                <div className="flex items-center justify-between pt-0.5">
                                     <span className="text-[11px] text-gray-500 font-medium">Lender SLA:</span>
                                     <span className="text-[10px] font-bold text-blue-900 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded">
                                         60m Response SLA
