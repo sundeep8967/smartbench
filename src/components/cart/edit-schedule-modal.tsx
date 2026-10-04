@@ -735,8 +735,15 @@ export function EditScheduleModal({
                                     <SelectTrigger className="w-full text-xs font-semibold h-9 border-gray-300 rounded-lg px-2.5 bg-white text-gray-900">
                                         <SelectValue placeholder="Start Time" />
                                     </SelectTrigger>
-                                    <SelectContent className="z-[1100] bg-white border border-gray-200 shadow-lg rounded-lg">
-                                        {["06:00 AM", "06:30 AM", "07:00 AM", "07:30 AM", "08:00 AM", "08:30 AM", "09:00 AM"].map((t) => (
+                                    <SelectContent className="z-[1100] max-h-60 overflow-y-auto bg-white border border-gray-200 shadow-lg rounded-lg">
+                                        {Array.from({ length: 48 }, (_, i) => {
+                                            const totalMinutes = i * 30;
+                                            const h24 = Math.floor(totalMinutes / 60);
+                                            const m = totalMinutes % 60;
+                                            const ampm = h24 >= 12 ? "PM" : "AM";
+                                            const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+                                            return `${String(h12).padStart(2, "0")}:${String(m).padStart(2, "0")} ${ampm}`;
+                                        }).map((t) => (
                                             <SelectItem key={t} value={t} className="text-xs font-medium cursor-pointer">
                                                 {t}
                                             </SelectItem>
