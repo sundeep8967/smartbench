@@ -578,7 +578,11 @@ export default function MarketplacePage() {
             const res = await fetch("/api/marketplace/dm", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ worker_id: dmTarget.user_id, message: dmMessage }),
+                body: JSON.stringify({
+                    worker_id: dmTarget.user_id,
+                    recipient_company_id: dmTarget.lender_company_id || undefined,
+                    message: dmMessage,
+                }),
             });
             if (!res.ok) throw new Error((await res.json()).error);
             toast({ title: "Message Sent", description: "Your inquiry has been sent to the lending company." });
@@ -1477,11 +1481,20 @@ export default function MarketplacePage() {
                                                     </span>
                                                     <Clock size={14} className="text-gray-400 shrink-0" />
                                                 </SelectTrigger>
-                                                <SelectContent>
+                                                <SelectContent className="max-h-60 overflow-y-auto">
                                                     <SelectItem value="Any">Any Start Time</SelectItem>
-                                                    <SelectItem value="7:00 AM">7:00 AM</SelectItem>
-                                                    <SelectItem value="8:00 AM">8:00 AM</SelectItem>
-                                                    <SelectItem value="9:00 AM">9:00 AM</SelectItem>
+                                                    {Array.from({ length: 48 }, (_, i) => {
+                                                        const totalMinutes = i * 30;
+                                                        const h24 = Math.floor(totalMinutes / 60);
+                                                        const m = totalMinutes % 60;
+                                                        const ampm = h24 >= 12 ? "PM" : "AM";
+                                                        const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+                                                        return `${String(h12).padStart(2, "0")}:${String(m).padStart(2, "0")} ${ampm}`;
+                                                    }).map((t) => (
+                                                        <SelectItem key={t} value={t} className="text-xs font-medium cursor-pointer">
+                                                            {t}
+                                                        </SelectItem>
+                                                    ))}
                                                 </SelectContent>
                                             </Select>
                                         </div>

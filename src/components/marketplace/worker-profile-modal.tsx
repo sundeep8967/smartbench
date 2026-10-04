@@ -11,7 +11,7 @@ import {
     ShoppingCart, Loader2, CheckCircle2, ChevronRight, ChevronLeft,
     Building2, X, AlertTriangle, MessageSquare, Heart, Zap, Info,
     ExternalLink, MapPin, Clock, FileText, Check, User, Phone,
-    ChevronDown, Wrench, Eye, Download
+    ChevronDown, Wrench, Eye, Download, Pencil
 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useToast } from "@/components/ui/use-toast";
@@ -95,12 +95,20 @@ export function WorkerProfileModal({
     const [expandedSecondaryIdx, setExpandedSecondaryIdx] = useState<number | null>(null);
     const [previewingCred, setPreviewingCred] = useState<any | null>(null);
 
+    // In-Modal Direct Message to Lending Company Admin
+    const [isDmOpen, setIsDmOpen] = useState(false);
+    const [dmMessage, setDmMessage] = useState("");
+    const [sendingDm, setSendingDm] = useState(false);
+    const [dmError, setDmError] = useState("");
+
     // Dynamic Booking Rail State (Developer Brief: 2-contract structure: Fixed Dates vs Ongoing)
     const [selectedRoleType, setSelectedRoleType] = useState<string>("");
     const [shiftLengthHours, setShiftLengthHours] = useState<number>(8);
     const [startTime, setStartTime] = useState<string>("07:00 AM");
     const [bookingStructure, setBookingStructure] = useState<"fixed" | "ongoing" | null>(null);
     const [selectedDates, setSelectedDates] = useState<string[]>([]);
+    const [shiftOverrides, setShiftOverrides] = useState<Record<string, { startTime?: string; shiftLengthHours?: number }>>({});
+    const [editingShiftDate, setEditingShiftDate] = useState<string | null>(null);
     const [calendarStartDay, setCalendarStartDay] = useState<Date>(() => {
         const d = new Date();
         d.setHours(0, 0, 0, 0);
@@ -141,6 +149,8 @@ export function WorkerProfileModal({
         if (isOpen && worker) {
             setBookingStructure(null);
             setSelectedDates([]);
+            setShiftOverrides({});
+            setEditingShiftDate(null);
             setSelectedRoleType("");
             setSelectedSpecialty("");
             setSelectedSector("");
@@ -369,9 +379,63 @@ export function WorkerProfileModal({
         };
     })();
 
-    // Financial Calculation for Fixed Dates vs Ongoing
+    // Helper: Compute shift start, end, and billable hours for a specific date (incorporating shiftOverrides)
+    const getShiftInfoForDate = (dateStr: string) => {
+        const override = shiftOverrides[dateStr];
+        const sTime = override?.startTime || startTime;
+        const sHours = override?.shiftLengthHours ?? shiftLengthHours;
+
+        // Calculate unpaid meal break for this shift length based on company policy
+        let unpaidBreak = 0;
+        if (worker.lender_lunch_policy !== 'None') {
+            const lunchReqHours = worker.lender_lunch_required_after_hours ?? 5;
+            if (sHours >= lunchReqHours) {
+                if (worker.lender_lunch_duration_minutes != null) {
+                    unpaidBreak = worker.lender_lunch_duration_minutes;
+                } else if (worker.lender_lunch_policy === '60_Minutes' || worker.lender_lunch_policy === '1_Hour') {
+                    unpaidBreak = 60;
+                } else {
+                    unpaidBreak = 30;
+                }
+            }
+        }
+
+        const match = sTime.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+        let start24H = 7;
+        let start24M = 0;
+        if (match) {
+            let hours = parseInt(match[1], 10);
+            const minutes = parseInt(match[2], 10);
+            const ampm = match[3].toUpperCase();
+            if (ampm === "PM" && hours < 12) hours += 12;
+            if (ampm === "AM" && hours === 12) hours = 0;
+            start24H = hours;
+            start24M = minutes;
+        }
+
+        const totalElapsedMin = start24H * 60 + start24M + sHours * 60 + unpaidBreak;
+        const endH = Math.floor(totalElapsedMin / 60) % 24;
+        const endM = totalElapsedMin % 60;
+        const endAmpm = endH >= 12 ? "PM" : "AM";
+        const end12H = endH % 12 === 0 ? 12 : endH % 12;
+        const formattedEndTimeStr = `${String(end12H).padStart(2, "0")}:${String(endM).padStart(2, "0")} ${endAmpm}`;
+
+        return {
+            startTime: sTime,
+            shiftHours: sHours,
+            formattedEndTime: formattedEndTimeStr,
+            timeRangeStr: `${sTime} – ${formattedEndTimeStr}`,
+            start24: `${String(start24H).padStart(2, "0")}:${String(start24M).padStart(2, "0")}`,
+            end24: `${String(endH).padStart(2, "0")}:${String(endM).padStart(2, "0")}`,
+        };
+    };
+
+    // Financial Calculation for Fixed Dates vs Ongoing (incorporating per-shift overrides)
     const dayCount = selectedDates.length;
-    const totalHoursFixed = dayCount * shiftLengthHours;
+    const totalHoursFixed = selectedDates.reduce((sum, d) => {
+        const info = getShiftInfoForDate(d);
+        return sum + info.shiftHours;
+    }, 0);
     const estimatedTotalFixed = totalHoursFixed * allInclusiveRate;
 
     // Ongoing First Week Estimate: calculate available shifts in first 5 business days from start date
@@ -443,6 +507,17 @@ export function WorkerProfileModal({
                 ? new Date(sortedDates[sortedDates.length - 1] + "T23:59:59").toISOString()
                 : startIso;
 
+            // Build shift schedules map for per-shift custom hours
+            const shiftSchedulesMap: Record<string, { start_time: string; end_time: string; hours: number }> = {};
+            sortedDates.forEach((d) => {
+                const sInfo = getShiftInfoForDate(d);
+                shiftSchedulesMap[d] = {
+                    start_time: sInfo.start24,
+                    end_time: sInfo.end24,
+                    hours: sInfo.shiftHours,
+                };
+            });
+
             const res = await fetch("/api/cart", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -466,6 +541,7 @@ export function WorkerProfileModal({
                     project_type: selectedProjectType || (activeRole?.project_types?.[0] || "New Construction"),
                     project_id: selectedProjectId || null,
                     selected_dates: sortedDates,
+                    shift_schedules: shiftSchedulesMap,
                 }),
             });
 
@@ -700,16 +776,19 @@ export function WorkerProfileModal({
                                 </Button>
                             ) : (
                                 <>
-                                    {onDm && (
-                                        <button
-                                            type="button"
-                                            onClick={() => onDm(worker)}
-                                            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
-                                            title="Message Lender"
-                                        >
-                                            <MessageSquare size={16} />
-                                        </button>
-                                    )}
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setDmMessage("");
+                                            setDmError("");
+                                            setIsDmOpen(true);
+                                            if (onDm) onDm(worker);
+                                        }}
+                                        className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                                        title="Message Lending Company Admin"
+                                    >
+                                        <MessageSquare size={16} />
+                                    </button>
                                     {onFavorite && (
                                         <button
                                             type="button"
@@ -1848,8 +1927,15 @@ export function WorkerProfileModal({
                                         <SelectTrigger className="w-full text-xs font-semibold h-9 border-gray-300 rounded-lg px-2.5 bg-white text-gray-900">
                                             <SelectValue placeholder="Start Time" />
                                         </SelectTrigger>
-                                        <SelectContent className="z-[1000] bg-white border border-gray-200 shadow-lg rounded-lg">
-                                            {["06:00 AM", "06:30 AM", "07:00 AM", "07:30 AM", "08:00 AM", "08:30 AM", "09:00 AM"].map((t) => (
+                                        <SelectContent className="z-[1000] max-h-60 overflow-y-auto bg-white border border-gray-200 shadow-lg rounded-lg">
+                                            {Array.from({ length: 48 }, (_, i) => {
+                                                const totalMinutes = i * 30;
+                                                const h24 = Math.floor(totalMinutes / 60);
+                                                const m = totalMinutes % 60;
+                                                const ampm = h24 >= 12 ? "PM" : "AM";
+                                                const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+                                                return `${String(h12).padStart(2, "0")}:${String(m).padStart(2, "0")} ${ampm}`;
+                                            }).map((t) => (
                                                 <SelectItem key={t} value={t} className="text-xs font-medium cursor-pointer">
                                                     {t}
                                                 </SelectItem>
@@ -1986,18 +2072,116 @@ export function WorkerProfileModal({
                             </label>
 
                             {bookingStructure === "fixed" ? (
-                                <div className="bg-white rounded-xl p-3.5 border border-gray-200 space-y-2 text-xs">
-                                    <div className="flex items-center gap-2 text-gray-700">
-                                        <CalendarIcon size={14} className="text-gray-400 shrink-0" />
-                                        <span>• Selected Shifts: <strong className="text-gray-900">{dayCount} Days ({totalHoursFixed.toFixed(1)} Hours)</strong></span>
+                                <div className="bg-white rounded-xl p-3.5 border border-gray-200 space-y-2.5 text-xs">
+                                    {/* Header: Selected Shifts on left, Total Hours on right */}
+                                    <div className="flex items-center justify-between text-xs text-gray-700 pb-1 border-b border-gray-100">
+                                        <span>Selected Shifts: <strong className="text-gray-900 font-bold">{dayCount}</strong></span>
+                                        <span>Total Hours: <strong className="text-gray-900 font-bold">{totalHoursFixed.toFixed(1)}</strong></span>
                                     </div>
-                                    <div className="flex items-center gap-2 text-gray-700">
-                                        <Briefcase size={14} className="text-gray-400 shrink-0" />
-                                        <span>• Shift Times: <strong className="text-gray-900">{getFormattedShiftTimes()}</strong></span>
+
+                                    {/* Per-shift breakdown rows */}
+                                    <div className="space-y-2 py-0.5">
+                                        {[...selectedDates].sort().map((dateStr) => {
+                                            const dObj = new Date(dateStr + "T00:00:00");
+                                            const monthShort = dObj.toLocaleDateString("en-US", { month: "short" });
+                                            const dayNum = dObj.getDate();
+                                            const dateLabel = `${monthShort} ${dayNum}:`;
+                                            const shiftInfo = getShiftInfoForDate(dateStr);
+                                            const isEditingThisShift = editingShiftDate === dateStr;
+
+                                            return (
+                                                <div key={dateStr} className="space-y-1.5">
+                                                    <div className="flex items-center justify-between text-gray-800 text-[12px]">
+                                                        <div className="flex items-center gap-1.5">
+                                                            <span className="font-semibold text-gray-700 min-w-[46px]">{dateLabel}</span>
+                                                            <span className="text-gray-900">{shiftInfo.timeRangeStr}</span>
+                                                            <span className="text-gray-500 font-medium">({shiftInfo.shiftHours} hrs)</span>
+                                                        </div>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setEditingShiftDate(isEditingThisShift ? null : dateStr)}
+                                                            className={`p-1 rounded-md transition-colors cursor-pointer ${
+                                                                isEditingThisShift
+                                                                    ? "text-primary bg-primary/10"
+                                                                    : "text-blue-500 hover:text-blue-700 hover:bg-gray-100"
+                                                            }`}
+                                                            title={isEditingThisShift ? "Close shift editor" : "Edit shift hours"}
+                                                        >
+                                                            <Pencil size={13} />
+                                                        </button>
+                                                    </div>
+
+                                                    {/* DURING EDIT: Inline dropdowns matching mockup */}
+                                                    {isEditingThisShift && (
+                                                        <div className="flex items-center justify-center gap-2.5 py-1.5 animate-in fade-in duration-150">
+                                                            <div>
+                                                                <Select
+                                                                    value={shiftInfo.startTime}
+                                                                    onValueChange={(val) => {
+                                                                        setShiftOverrides(prev => ({
+                                                                            ...prev,
+                                                                            [dateStr]: {
+                                                                                startTime: val,
+                                                                                shiftLengthHours: prev[dateStr]?.shiftLengthHours ?? shiftInfo.shiftHours,
+                                                                            }
+                                                                        }));
+                                                                    }}
+                                                                >
+                                                                    <SelectTrigger className="w-auto min-w-[110px] h-7 px-3.5 rounded-full border border-gray-200 bg-white text-gray-700 text-xs font-normal shadow-xs hover:border-gray-300 focus:ring-1 focus:ring-blue-500">
+                                                                        <SelectValue placeholder="Start Time" />
+                                                                    </SelectTrigger>
+                                                                    <SelectContent className="z-[1100] max-h-60 overflow-y-auto bg-white border border-gray-200 shadow-lg rounded-lg">
+                                                                        {Array.from({ length: 48 }, (_, i) => {
+                                                                            const totalMinutes = i * 30;
+                                                                            const h24 = Math.floor(totalMinutes / 60);
+                                                                            const m = totalMinutes % 60;
+                                                                            const ampm = h24 >= 12 ? "PM" : "AM";
+                                                                            const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+                                                                            return `${String(h12).padStart(2, "0")}:${String(m).padStart(2, "0")} ${ampm}`;
+                                                                        }).map((t) => (
+                                                                            <SelectItem key={t} value={t} className="text-xs font-medium cursor-pointer">
+                                                                                {t}
+                                                                            </SelectItem>
+                                                                        ))}
+                                                                    </SelectContent>
+                                                                </Select>
+                                                            </div>
+                                                            <div>
+                                                                <Select
+                                                                    value={String(shiftInfo.shiftHours)}
+                                                                    onValueChange={(val) => {
+                                                                        setShiftOverrides(prev => ({
+                                                                            ...prev,
+                                                                            [dateStr]: {
+                                                                                startTime: prev[dateStr]?.startTime ?? shiftInfo.startTime,
+                                                                                shiftLengthHours: Number(val),
+                                                                            }
+                                                                        }));
+                                                                    }}
+                                                                >
+                                                                    <SelectTrigger className="w-auto min-w-[110px] h-7 px-3.5 rounded-full border border-gray-200 bg-white text-gray-700 text-xs font-normal shadow-xs hover:border-gray-300 focus:ring-1 focus:ring-blue-500">
+                                                                        <SelectValue placeholder="Shift Length" />
+                                                                    </SelectTrigger>
+                                                                    <SelectContent className="z-[1100] bg-white border border-gray-200 shadow-lg rounded-lg">
+                                                                        {[4, 5, 6, 7, 8, 9, 10].filter((h) => h >= minHours).map((h) => (
+                                                                            <SelectItem key={h} value={String(h)} className="text-xs font-medium cursor-pointer">
+                                                                                {h} Hours
+                                                                            </SelectItem>
+                                                                        ))}
+                                                                    </SelectContent>
+                                                                </Select>
+                                                            </div>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            );
+                                        })}
                                     </div>
-                                    <div className="pt-2 border-t border-gray-100 flex items-baseline justify-between font-black text-gray-900 text-sm">
-                                        <span className="text-xs font-bold text-gray-700">• Estimated Total:</span>
-                                        <span className="text-lg font-black text-gray-900">${estimatedTotalFixed.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+
+                                    {/* Estimated Total Footer matching mockup */}
+                                    <div className="pt-2.5 border-t border-gray-100 flex items-baseline justify-between font-black text-gray-900 text-sm">
+                                        <span className="text-xs font-bold text-gray-700">Estimated Total:</span>
+                                        <span className="text-xl font-black text-gray-900">${estimatedTotalFixed.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                                     </div>
                                 </div>
                             ) : (
@@ -2239,6 +2423,118 @@ export function WorkerProfileModal({
                                         className="text-xs font-semibold h-8 px-3 cursor-pointer"
                                     >
                                         Close
+                                    </Button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* In-Modal Direct Message to Lending Company Admin Dialog */}
+                    {isDmOpen && (
+                        <div className="absolute inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-150 pointer-events-auto">
+                            <div className="bg-white rounded-2xl shadow-2xl border border-gray-200 w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-150 flex flex-col">
+                                <div className="p-4 border-b border-gray-100 flex items-center justify-between bg-slate-50/80">
+                                    <div className="flex items-center gap-2">
+                                        <div className="h-8 w-8 rounded-lg bg-blue-50 text-blue-900 flex items-center justify-center font-bold">
+                                            <MessageSquare size={16} />
+                                        </div>
+                                        <div>
+                                            <h3 className="text-sm font-bold text-gray-900">Message Lending Company Admin</h3>
+                                            <p className="text-[11px] text-gray-500">
+                                                Regarding {worker.full_name || worker.display_name} ({worker.primary_role?.role_name || worker.trade || "Worker"})
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => { setIsDmOpen(false); setDmError(""); }}
+                                        className="h-7 w-7 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-200/60 flex items-center justify-center transition-colors cursor-pointer"
+                                    >
+                                        <X size={16} />
+                                    </button>
+                                </div>
+
+                                <div className="p-4 space-y-3 bg-white">
+                                    <div className="rounded-lg bg-blue-50/70 border border-blue-100 p-2.5 text-[11px] text-blue-900 leading-relaxed">
+                                        Before booking, inquiries are sent directly to the <strong>Lending Company Admin</strong> (or assigned representative). Communications with the seconded employee are unlocked once a booking is confirmed.
+                                    </div>
+
+                                    {dmError && (
+                                        <div className="rounded-lg bg-red-50 border border-red-200 p-2.5 text-xs text-red-700 flex items-center gap-2">
+                                            <AlertTriangle size={14} className="shrink-0 text-red-600" />
+                                            <span>{dmError}</span>
+                                        </div>
+                                    )}
+
+                                    <textarea
+                                        value={dmMessage}
+                                        onChange={(e) => {
+                                            setDmMessage(e.target.value);
+                                            if (dmError) setDmError("");
+                                        }}
+                                        placeholder={`Hi, I have a question regarding ${worker.display_name}'s availability for an upcoming project...`}
+                                        rows={4}
+                                        className="w-full text-xs p-3 rounded-xl border border-gray-200 focus:border-blue-900 focus:ring-1 focus:ring-blue-900 outline-none resize-none placeholder:text-gray-400"
+                                    />
+                                </div>
+
+                                <div className="p-3.5 border-t border-gray-100 flex items-center justify-end gap-2 bg-slate-50/90 shrink-0">
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => { setIsDmOpen(false); setDmError(""); }}
+                                        className="text-xs font-semibold h-8 px-3 cursor-pointer"
+                                    >
+                                        Cancel
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        disabled={sendingDm}
+                                        onClick={async () => {
+                                            if (!dmMessage.trim()) {
+                                                setDmError("Please enter a message.");
+                                                return;
+                                            }
+                                            setSendingDm(true);
+                                            setDmError("");
+                                            try {
+                                                const res = await fetch("/api/marketplace/dm", {
+                                                    method: "POST",
+                                                    headers: { "Content-Type": "application/json" },
+                                                    body: JSON.stringify({
+                                                        worker_id: worker.user_id,
+                                                        recipient_company_id: worker.lender_company_id || undefined,
+                                                        message: dmMessage.trim(),
+                                                    }),
+                                                });
+                                                if (!res.ok) {
+                                                    const errData = await res.json().catch(() => ({}));
+                                                    throw new Error(errData.error || "Failed to send message.");
+                                                }
+                                                toast({
+                                                    title: "Message Sent",
+                                                    description: "Your inquiry has been sent to the Lending Company Admin.",
+                                                });
+                                                setIsDmOpen(false);
+                                                setDmMessage("");
+                                            } catch (err: any) {
+                                                setDmError(err.message || "Failed to send message. Please try again.");
+                                            } finally {
+                                                setSendingDm(false);
+                                            }
+                                        }}
+                                        className="text-xs font-bold h-8 px-4 bg-blue-900 hover:bg-blue-800 text-white cursor-pointer"
+                                    >
+                                        {sendingDm ? (
+                                            <>
+                                                <Loader2 size={13} className="animate-spin mr-1.5" />
+                                                <span>Sending...</span>
+                                            </>
+                                        ) : (
+                                            <span>Send Message</span>
+                                        )}
                                     </Button>
                                 </div>
                             </div>
