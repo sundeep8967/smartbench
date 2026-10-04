@@ -28,6 +28,7 @@ import {
     Zap,
     Info,
     X,
+    Pencil,
 } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 
@@ -109,6 +110,8 @@ export function EditScheduleModal({
     const [shiftLengthHours, setShiftLengthHours] = useState<number>(8);
     const [startTime, setStartTime] = useState<string>("07:00 AM");
     const [selectedDates, setSelectedDates] = useState<string[]>([]);
+    const [shiftOverrides, setShiftOverrides] = useState<Record<string, { startTime?: string; shiftLengthHours?: number }>>({});
+    const [editingShiftDate, setEditingShiftDate] = useState<string | null>(null);
     const [companyProjects, setCompanyProjects] = useState<any[]>([]);
     const [selectedProjectId, setSelectedProjectId] = useState<string>("");
 
@@ -137,6 +140,31 @@ export function EditScheduleModal({
                 ? [cartItem.start_date.split("T")[0]]
                 : [];
             setSelectedDates(freshDates);
+
+            // Populate initial shiftOverrides if present on cartItem
+            const initialOverrides: Record<string, { startTime?: string; shiftLengthHours?: number }> = {};
+            if (cartItem.shift_schedules && typeof cartItem.shift_schedules === "object") {
+                Object.entries(cartItem.shift_schedules).forEach(([dStr, sched]: [string, any]) => {
+                    if (sched) {
+                        let stFormatted: string | undefined = undefined;
+                        if (sched.start_time) {
+                            const [hStr, mStr] = sched.start_time.split(":");
+                            const h = parseInt(hStr, 10);
+                            if (!isNaN(h)) {
+                                const ampm = h >= 12 ? "PM" : "AM";
+                                const h12 = h % 12 === 0 ? 12 : h % 12;
+                                stFormatted = `${String(h12).padStart(2, "0")}:${(mStr || "00").slice(0, 2)} ${ampm}`;
+                            }
+                        }
+                        initialOverrides[dStr] = {
+                            ...(stFormatted ? { startTime: stFormatted } : {}),
+                            ...(sched.hours ? { shiftLengthHours: Number(sched.hours) } : {}),
+                        };
+                    }
+                });
+            }
+            setShiftOverrides(initialOverrides);
+            setEditingShiftDate(null);
 
             // Structure
             const isLong = cartItem.booking_type === "Long-Term" || cartItem.booking_type === "long";
@@ -396,9 +424,57 @@ export function EditScheduleModal({
         };
     })();
 
-    // Financial totals
+    // Helper: Compute shift start, end, and billable hours for a specific date (incorporating shiftOverrides)
+    const getShiftInfoForDate = (dateStr: string) => {
+        const override = shiftOverrides[dateStr];
+        const sTime = override?.startTime || startTime;
+        const sHours = override?.shiftLengthHours ?? shiftLengthHours;
+
+        let unpaidBreak = 0;
+        const lenderLunchPolicy = cartItem.employee_profile?.lender_lunch_policy;
+        if (lenderLunchPolicy !== "None") {
+            const lunchReqHours = cartItem.employee_profile?.lender_lunch_required_after_hours ?? 5;
+            if (sHours >= lunchReqHours) {
+                unpaidBreak = cartItem.employee_profile?.lender_lunch_duration_minutes ?? (lenderLunchPolicy === "60_Minutes" ? 60 : 30);
+            }
+        }
+
+        const match = sTime.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+        let start24H = 7;
+        let start24M = 0;
+        if (match) {
+            let hours = parseInt(match[1], 10);
+            const minutes = parseInt(match[2], 10);
+            const ampm = match[3].toUpperCase();
+            if (ampm === "PM" && hours < 12) hours += 12;
+            if (ampm === "AM" && hours === 12) hours = 0;
+            start24H = hours;
+            start24M = minutes;
+        }
+
+        const totalElapsedMin = start24H * 60 + start24M + sHours * 60 + unpaidBreak;
+        const endH = Math.floor(totalElapsedMin / 60) % 24;
+        const endM = totalElapsedMin % 60;
+        const endAmpm = endH >= 12 ? "PM" : "AM";
+        const end12H = endH % 12 === 0 ? 12 : endH % 12;
+        const formattedEndTimeStr = `${String(end12H).padStart(2, "0")}:${String(endM).padStart(2, "0")} ${endAmpm}`;
+
+        return {
+            startTime: sTime,
+            shiftHours: sHours,
+            formattedEndTime: formattedEndTimeStr,
+            timeRangeStr: `${sTime} – ${formattedEndTimeStr}`,
+            start24: `${String(start24H).padStart(2, "0")}:${String(start24M).padStart(2, "0")}`,
+            end24: `${String(endH).padStart(2, "0")}:${String(endM).padStart(2, "0")}`,
+        };
+    };
+
+    // Financial totals (incorporating per-shift overrides)
     const dayCount = selectedDates.length;
-    const totalHoursFixed = dayCount * shiftLengthHours;
+    const totalHoursFixed = selectedDates.reduce((sum, d) => {
+        const info = getShiftInfoForDate(d);
+        return sum + info.shiftHours;
+    }, 0);
     const estimatedTotalFixed = totalHoursFixed * allInclusiveRate;
 
     const ongoingFirstWeekShifts = (() => {
@@ -490,11 +566,23 @@ export function EditScheduleModal({
                 ? new Date(sortedDates[sortedDates.length - 1] + "T23:59:59").toISOString()
                 : startIso;
 
+            // Build shift schedules map for per-shift custom hours
+            const shiftSchedulesMap: Record<string, { start_time: string; end_time: string; hours: number }> = {};
+            sortedDates.forEach((d) => {
+                const sInfo = getShiftInfoForDate(d);
+                shiftSchedulesMap[d] = {
+                    start_time: sInfo.start24,
+                    end_time: sInfo.end24,
+                    hours: sInfo.shiftHours,
+                };
+            });
+
             const res = await fetch(`/api/cart/${cartItem.id}`, {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     selected_dates: sortedDates,
+                    shift_schedules: shiftSchedulesMap,
                     start_date: startIso,
                     end_date: bookingStructure === "ongoing" ? new Date(new Date(startIso).getTime() + 30 * 24 * 60 * 60 * 1000).toISOString() : endIso,
                     shift_hours: shiftLengthHours,
@@ -735,8 +823,15 @@ export function EditScheduleModal({
                                     <SelectTrigger className="w-full text-xs font-semibold h-9 border-gray-300 rounded-lg px-2.5 bg-white text-gray-900">
                                         <SelectValue placeholder="Start Time" />
                                     </SelectTrigger>
-                                    <SelectContent className="z-[1100] bg-white border border-gray-200 shadow-lg rounded-lg">
-                                        {["06:00 AM", "06:30 AM", "07:00 AM", "07:30 AM", "08:00 AM", "08:30 AM", "09:00 AM"].map((t) => (
+                                    <SelectContent className="z-[1100] max-h-60 overflow-y-auto bg-white border border-gray-200 shadow-lg rounded-lg">
+                                        {Array.from({ length: 48 }, (_, i) => {
+                                            const totalMinutes = i * 30;
+                                            const h24 = Math.floor(totalMinutes / 60);
+                                            const m = totalMinutes % 60;
+                                            const ampm = h24 >= 12 ? "PM" : "AM";
+                                            const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+                                            return `${String(h12).padStart(2, "0")}:${String(m).padStart(2, "0")} ${ampm}`;
+                                        }).map((t) => (
                                             <SelectItem key={t} value={t} className="text-xs font-medium cursor-pointer">
                                                 {t}
                                             </SelectItem>
@@ -949,18 +1044,116 @@ export function EditScheduleModal({
                             </label>
 
                             {bookingStructure === "fixed" ? (
-                                <div className="bg-white rounded-xl p-3 border border-gray-200 space-y-1.5 text-xs">
-                                    <div className="flex items-center gap-2 text-gray-700">
-                                        <CalendarIcon size={13} className="text-gray-400 shrink-0" />
-                                        <span>Selected Shifts: <strong className="text-gray-900">{dayCount} Days ({totalHoursFixed.toFixed(1)} Hours)</strong></span>
+                                <div className="bg-white rounded-xl p-3 border border-gray-200 space-y-2 text-xs">
+                                    {/* Header: Selected Shifts on left, Total Hours on right */}
+                                    <div className="flex items-center justify-between text-xs text-gray-700 pb-1 border-b border-gray-100">
+                                        <span>Selected Shifts: <strong className="text-gray-900 font-bold">{dayCount}</strong></span>
+                                        <span>Total Hours: <strong className="text-gray-900 font-bold">{totalHoursFixed.toFixed(1)}</strong></span>
                                     </div>
-                                    <div className="flex items-center gap-2 text-gray-700">
-                                        <Briefcase size={13} className="text-gray-400 shrink-0" />
-                                        <span>Shift Times: <strong className="text-gray-900">{startTime} – {formattedEndTime}</strong></span>
+
+                                    {/* Per-shift breakdown rows */}
+                                    <div className="space-y-2 py-0.5">
+                                        {[...selectedDates].sort().map((dateStr) => {
+                                            const dObj = new Date(dateStr + "T00:00:00");
+                                            const monthShort = dObj.toLocaleDateString("en-US", { month: "short" });
+                                            const dayNum = dObj.getDate();
+                                            const dateLabel = `${monthShort} ${dayNum}:`;
+                                            const shiftInfo = getShiftInfoForDate(dateStr);
+                                            const isEditingThisShift = editingShiftDate === dateStr;
+
+                                            return (
+                                                <div key={dateStr} className="space-y-1.5">
+                                                    <div className="flex items-center justify-between text-gray-800 text-[12px]">
+                                                        <div className="flex items-center gap-1.5">
+                                                            <span className="font-semibold text-gray-700 min-w-[46px]">{dateLabel}</span>
+                                                            <span className="text-gray-900">{shiftInfo.timeRangeStr}</span>
+                                                            <span className="text-gray-500 font-medium">({shiftInfo.shiftHours} hrs)</span>
+                                                        </div>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setEditingShiftDate(isEditingThisShift ? null : dateStr)}
+                                                            className={`p-1 rounded-md transition-colors cursor-pointer ${
+                                                                isEditingThisShift
+                                                                    ? "text-primary bg-primary/10"
+                                                                    : "text-blue-500 hover:text-blue-700 hover:bg-gray-100"
+                                                            }`}
+                                                            title={isEditingThisShift ? "Close shift editor" : "Edit shift hours"}
+                                                        >
+                                                            <Pencil size={13} />
+                                                        </button>
+                                                    </div>
+
+                                                    {/* DURING EDIT: Inline dropdowns matching mockup */}
+                                                    {isEditingThisShift && (
+                                                        <div className="flex items-center justify-center gap-2.5 py-1.5 animate-in fade-in duration-150">
+                                                            <div>
+                                                                <Select
+                                                                    value={shiftInfo.startTime}
+                                                                    onValueChange={(val) => {
+                                                                        setShiftOverrides(prev => ({
+                                                                            ...prev,
+                                                                            [dateStr]: {
+                                                                                startTime: val,
+                                                                                shiftLengthHours: prev[dateStr]?.shiftLengthHours ?? shiftInfo.shiftHours,
+                                                                            }
+                                                                        }));
+                                                                    }}
+                                                                >
+                                                                    <SelectTrigger className="w-auto min-w-[110px] h-7 px-3.5 rounded-full border border-gray-200 bg-white text-gray-700 text-xs font-normal shadow-xs hover:border-gray-300 focus:ring-1 focus:ring-blue-500">
+                                                                        <SelectValue placeholder="Start Time" />
+                                                                    </SelectTrigger>
+                                                                    <SelectContent className="z-[1100] max-h-60 overflow-y-auto bg-white border border-gray-200 shadow-lg rounded-lg">
+                                                                        {Array.from({ length: 48 }, (_, i) => {
+                                                                            const totalMinutes = i * 30;
+                                                                            const h24 = Math.floor(totalMinutes / 60);
+                                                                            const m = totalMinutes % 60;
+                                                                            const ampm = h24 >= 12 ? "PM" : "AM";
+                                                                            const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+                                                                            return `${String(h12).padStart(2, "0")}:${String(m).padStart(2, "0")} ${ampm}`;
+                                                                        }).map((t) => (
+                                                                            <SelectItem key={t} value={t} className="text-xs font-medium cursor-pointer">
+                                                                                {t}
+                                                                            </SelectItem>
+                                                                        ))}
+                                                                    </SelectContent>
+                                                                </Select>
+                                                            </div>
+                                                            <div>
+                                                                <Select
+                                                                    value={String(shiftInfo.shiftHours)}
+                                                                    onValueChange={(val) => {
+                                                                        setShiftOverrides(prev => ({
+                                                                            ...prev,
+                                                                            [dateStr]: {
+                                                                                startTime: prev[dateStr]?.startTime ?? shiftInfo.startTime,
+                                                                                shiftLengthHours: Number(val),
+                                                                            }
+                                                                        }));
+                                                                    }}
+                                                                >
+                                                                    <SelectTrigger className="w-auto min-w-[110px] h-7 px-3.5 rounded-full border border-gray-200 bg-white text-gray-700 text-xs font-normal shadow-xs hover:border-gray-300 focus:ring-1 focus:ring-blue-500">
+                                                                        <SelectValue placeholder="Shift Length" />
+                                                                    </SelectTrigger>
+                                                                    <SelectContent className="z-[1100] bg-white border border-gray-200 shadow-lg rounded-lg">
+                                                                        {[4, 5, 6, 7, 8, 9, 10].filter((h) => h >= minHours).map((h) => (
+                                                                            <SelectItem key={h} value={String(h)} className="text-xs font-medium cursor-pointer">
+                                                                                {h} Hours
+                                                                            </SelectItem>
+                                                                        ))}
+                                                                    </SelectContent>
+                                                                </Select>
+                                                            </div>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            );
+                                        })}
                                     </div>
+
+                                    {/* Estimated Total Footer matching mockup */}
                                     <div className="pt-2 border-t border-gray-100 flex items-baseline justify-between font-black text-gray-900 text-sm">
                                         <span className="text-xs font-bold text-gray-700">Estimated Total:</span>
-                                        <span className="text-base font-black text-gray-900">${estimatedTotalFixed.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                                        <span className="text-lg font-black text-gray-900">${estimatedTotalFixed.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                                     </div>
                                 </div>
                             ) : (

@@ -142,13 +142,21 @@ export default function CartPage() {
             }
         }
 
-        const shiftCount = isOngoing
-            ? 5
-            : Array.isArray(item.selected_dates) && item.selected_dates.length > 0
-            ? item.selected_dates.length
-            : Math.max(1, Math.ceil(Math.abs(new Date(item.end_date).getTime() - new Date(item.start_date).getTime()) / (1000 * 60 * 60 * 24)) + 1);
+        if (isOngoing) {
+            return sum + (5 * billableHours * rate);
+        }
 
-        return sum + (shiftCount * billableHours * rate);
+        const dates = Array.isArray(item.selected_dates) && item.selected_dates.length > 0 ? item.selected_dates : [];
+        if (dates.length > 0) {
+            const itemTotalHours = dates.reduce((hSum: number, dStr: string) => {
+                const custom = item.shift_schedules?.[dStr];
+                return hSum + (custom?.hours != null ? Number(custom.hours) : billableHours);
+            }, 0);
+            return sum + (itemTotalHours * rate);
+        }
+
+        const diffDays = Math.max(1, Math.ceil(Math.abs(new Date(item.end_date).getTime() - new Date(item.start_date).getTime()) / (1000 * 60 * 60 * 24)) + 1);
+        return sum + (diffDays * billableHours * rate);
     }, 0);
 
     return (
