@@ -160,10 +160,24 @@ export function CartItemCard({ item, onRemove, removing, onEditSchedule }: CartI
                 const d = new Date(dStr + 'T00:00:00');
                 const mShort = d.toLocaleDateString('en-US', { month: 'short' });
                 const dayNum = d.getDate();
+
+                // Check for per-shift schedule override
+                const customShift = item.shift_schedules?.[dStr];
+                let rowTimeRange = shiftTimeRangeStr;
+                let rowHoursLabel = shiftHoursStr;
+
+                if (customShift) {
+                    const cStartFormatted = formatTime12(customShift.start_time) || startTimeFormatted;
+                    const cEndFormatted = formatTime12(customShift.end_time) || endTimeFormatted;
+                    rowTimeRange = `${cStartFormatted} – ${cEndFormatted}`;
+                    const customHours = customShift.hours != null ? Number(customShift.hours) : billableHoursPerShift;
+                    rowHoursLabel = `(${Math.round(customHours)} hrs)`;
+                }
+
                 scheduleRows.push({
                     dateLabel: `${mShort} ${dayNum}:`,
-                    timeRange: shiftTimeRangeStr,
-                    hoursLabel: shiftHoursStr,
+                    timeRange: rowTimeRange,
+                    hoursLabel: rowHoursLabel,
                 });
             });
         } else {
@@ -180,7 +194,14 @@ export function CartItemCard({ item, onRemove, removing, onEditSchedule }: CartI
 
     // Shift counts & hours
     const shiftsThisPeriod = isOngoing ? (scheduleRows.length || 4) : (datesList.length || 1);
-    const hoursThisPeriod = shiftsThisPeriod * billableHoursPerShift;
+    const hoursThisPeriod = isOngoing
+        ? shiftsThisPeriod * billableHoursPerShift
+        : datesList.length > 0
+        ? datesList.reduce((sum, dStr) => {
+            const custom = item.shift_schedules?.[dStr];
+            return sum + (custom?.hours != null ? Number(custom.hours) : billableHoursPerShift);
+        }, 0)
+        : billableHoursPerShift;
 
     // Recurring weekly shifts for ongoing
     const recurringWeeklyShifts = 5;
@@ -197,7 +218,7 @@ export function CartItemCard({ item, onRemove, removing, onEditSchedule }: CartI
         { day: 'Sun', active: false },
     ];
 
-    const subtotal = (isOngoing ? hoursThisPeriod : (shiftsThisPeriod * billableHoursPerShift)) * allInclusiveRate;
+    const subtotal = hoursThisPeriod * allInclusiveRate;
 
     return (
         <Card className="border border-card-border bg-white rounded-2xl shadow-xs overflow-hidden p-5 sm:p-6 space-y-4">

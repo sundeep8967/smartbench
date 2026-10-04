@@ -38,6 +38,18 @@ export async function POST(request: NextRequest) {
             .eq('status', 'Active')
             .maybeSingle();
         resolvedRecipientCompanyId = workerMember?.company_id || null;
+
+        // Fallback: Check worker_availability if not found directly in company_members
+        if (!resolvedRecipientCompanyId) {
+            const { data: workerAvail } = await adminSupabase
+                .from('worker_availability')
+                .select('company_id')
+                .eq('worker_id', worker_id)
+                .order('created_at', { ascending: false })
+                .limit(1)
+                .maybeSingle();
+            resolvedRecipientCompanyId = workerAvail?.company_id || null;
+        }
     }
 
     if (!resolvedRecipientCompanyId) {

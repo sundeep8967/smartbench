@@ -578,7 +578,11 @@ export default function MarketplacePage() {
             const res = await fetch("/api/marketplace/dm", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ worker_id: dmTarget.user_id, message: dmMessage }),
+                body: JSON.stringify({
+                    worker_id: dmTarget.user_id,
+                    recipient_company_id: dmTarget.lender_company_id || undefined,
+                    message: dmMessage,
+                }),
             });
             if (!res.ok) throw new Error((await res.json()).error);
             toast({ title: "Message Sent", description: "Your inquiry has been sent to the lending company." });
