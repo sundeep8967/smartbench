@@ -129,4 +129,35 @@ describe('Header Component', () => {
         expect(btn).toBeInTheDocument();
         expect(btn).not.toBeDisabled();
     });
+
+    it('should render Cart button on non-marketplace pages when cart has items', () => {
+        (usePathname as any).mockReturnValue('/app/employees');
+        (useCart as any).mockReturnValue({ cartCount: 2 });
+
+        render(<Header />);
+
+        expect(screen.getByText('Employees')).toBeInTheDocument();
+        expect(screen.getByText(/Cart/i)).toBeInTheDocument();
+        expect(screen.getByText('2')).toBeInTheDocument();
+    });
+
+    it('should NOT render Cart button on non-marketplace pages when cart is empty', () => {
+        (usePathname as any).mockReturnValue('/app/employees');
+        (useCart as any).mockReturnValue({ cartCount: 0 });
+
+        render(<Header />);
+
+        expect(screen.getByText('Employees')).toBeInTheDocument();
+        expect(screen.queryByText(/Cart/i)).not.toBeInTheDocument();
+    });
+
+    it('should NOT render duplicate Cart button when already on /app/cart', () => {
+        (usePathname as any).mockReturnValue('/app/cart');
+        (useCart as any).mockReturnValue({ cartCount: 2 });
+
+        render(<Header />);
+
+        expect(screen.getByText('Continue Shopping')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /^Cart/i })).not.toBeInTheDocument();
+    });
 });

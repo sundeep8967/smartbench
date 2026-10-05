@@ -336,21 +336,7 @@ export function Header() {
           </DropdownMenu>
         )}
 
-        {isMarketplace ? (
-          <>
-            <Link href="/app/cart">
-              <Button size="sm" className="flex items-center shadow-sm relative h-9 px-3 sm:px-4">
-                <ShoppingCart size={16} className="sm:mr-2" />
-                <span className="hidden sm:inline">Cart</span>
-                {cartCount > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 h-5 w-5 bg-orange-500 text-white text-[10px] flex items-center justify-center rounded-full font-bold border-2 border-white">
-                    {cartCount}
-                  </span>
-                )}
-              </Button>
-            </Link>
-          </>
-        ) : isEmployeeProfile ? (
+        {isEmployeeProfile ? (
           <>
             {/* Reject / Approve Profile buttons — shown when worker has submitted for approval */}
             {isCurrentAdmin && isPendingEmployeeApproval && (
@@ -574,6 +560,21 @@ export function Header() {
           </Button>
         ) : (
           null
+        )}
+
+        {/* Global Cart Button: Always shown on Marketplace, or on any page when cartCount > 0 (except on /app/cart itself) */}
+        {(isMarketplace || (cartCount > 0 && pathname !== "/app/cart")) && (
+          <Link href="/app/cart">
+            <Button size="sm" className="flex items-center shadow-sm relative h-9 px-3 sm:px-4">
+              <ShoppingCart size={16} className="sm:mr-2" />
+              <span className="hidden sm:inline">Cart</span>
+              {cartCount > 0 && (
+                <span className="absolute -top-1.5 -right-1.5 h-5 w-5 bg-orange-500 text-white text-[10px] flex items-center justify-center rounded-full font-bold border-2 border-white">
+                  {cartCount}
+                </span>
+              )}
+            </Button>
+          </Link>
         )}
       </div>
     </header>
