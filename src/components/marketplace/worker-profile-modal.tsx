@@ -328,13 +328,10 @@ export function WorkerProfileModal({
         if (worker.lender_break_policy !== 'None') {
             const breakReqHours = worker.lender_break_required_after_hours ?? 4;
             if (shiftLengthHours >= breakReqHours) {
-                if (worker.lender_break_duration_minutes != null) {
-                    paidBreak = worker.lender_break_duration_minutes;
-                } else if (shiftLengthHours >= 8) {
-                    paidBreak = 30; // 2 x 15-min rest breaks
-                } else {
-                    paidBreak = 15; // 1 x 15-min rest break
-                }
+                const singleBreakDuration = worker.lender_break_duration_minutes ?? 15;
+                // Standard Scheduled Break Rules: 1 rest break for shifts < 8h, 2 rest breaks for shifts >= 8h, 3 for shifts >= 12h
+                const restBreaksCount = shiftLengthHours >= 12 ? 3 : shiftLengthHours >= 8 ? 2 : 1;
+                paidBreak = restBreaksCount * singleBreakDuration;
             }
         }
 
