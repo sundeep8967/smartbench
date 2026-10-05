@@ -28,6 +28,8 @@ interface PolicyData {
     no_show_fee_hours: number | string;
     long_term_recall_notice_days: number | string;
     minimum_shift_length_hours: number;
+    // Policy §6: Cancellation Tier selection
+    cancellation_tier_id?: string;
     // Legal.md §5: Insurance fallback policy toggle
     allow_fallback_borrower_extra_time: boolean;
     acord_fallback_penalty_hours: number;
@@ -56,9 +58,11 @@ const buildFormValues = (data?: any): PolicyData => ({
     no_show_fee_hours: data?.no_show_fee_hours !== undefined && data?.no_show_fee_hours !== null && data?.no_show_fee_hours !== '' ? Number(data.no_show_fee_hours) : 4.0,
     long_term_recall_notice_days: data?.long_term_recall_notice_days !== undefined && data?.long_term_recall_notice_days !== null && data?.long_term_recall_notice_days !== '' ? Number(data.long_term_recall_notice_days) : 3,
     minimum_shift_length_hours: data?.minimum_shift_length_hours ?? 8,
+    cancellation_tier_id: data?.cancellation_tier_id || '',
     allow_fallback_borrower_extra_time: data?.allow_fallback_borrower_extra_time ?? false,
     acord_fallback_penalty_hours: data?.acord_fallback_penalty_hours ? Number(data.acord_fallback_penalty_hours) : 4,
 });
+
 
 function InfoTooltip({ content, side = "top" }: { content: React.ReactNode; side?: "top" | "bottom" | "left" | "right" }) {
     return (
@@ -86,8 +90,38 @@ export function LenderPoliciesForm({ company, initialData, companyId, onSaved }:
     const sourceData = company || initialData;
     const targetCompanyId = companyId || company?.id || sourceData?.id;
 
-    const [baselineData, setBaselineData] = useState<PolicyData>(() => buildFormValues(sourceData));
-    const [formData, setFormData] = useState<PolicyData>(() => buildFormValues(sourceData));
+    const [baselineData, setBaselineData] = useState<PolicyData>(() => {
+        const initial = buildFormValues(sourceData);
+        if (typeof window !== "undefined") {
+            const savedTier = localStorage.getItem(`smartbench_cancellation_tier_${targetCompanyId}`);
+            if (savedTier && !initial.cancellation_tier_id) {
+                initial.cancellation_tier_id = savedTier;
+            }
+        }
+        return initial;
+    });
+    const [formData, setFormData] = useState<PolicyData>(() => {
+        const initial = buildFormValues(sourceData);
+        if (typeof window !== "undefined") {
+            const savedTier = localStorage.getItem(`smartbench_cancellation_tier_${targetCompanyId}`);
+            if (savedTier && !initial.cancellation_tier_id) {
+                initial.cancellation_tier_id = savedTier;
+            }
+        }
+        return initial;
+    });
+    const [cancellationTiers, setCancellationTiers] = useState<any[]>([]);
+
+    useEffect(() => {
+        fetch("/api/cancellation-tiers")
+            .then(res => res.ok ? res.json() : { tiers: [] })
+            .then(data => {
+                if (data.tiers && Array.isArray(data.tiers)) {
+                    setCancellationTiers(data.tiers);
+                }
+            })
+            .catch(err => console.error("Failed to load cancellation tiers:", err));
+    }, []);
 
     const isDirtyRef = useRef(false);
     const hasInitializedRef = useRef(Boolean(sourceData?.id));
@@ -98,6 +132,12 @@ export function LenderPoliciesForm({ company, initialData, companyId, onSaved }:
         if (!hasInitializedRef.current || !isDirtyRef.current) {
             hasInitializedRef.current = true;
             const updated = buildFormValues(sourceData);
+            if (typeof window !== "undefined") {
+                const savedTier = localStorage.getItem(`smartbench_cancellation_tier_${targetCompanyId}`);
+                if (savedTier && !updated.cancellation_tier_id) {
+                    updated.cancellation_tier_id = savedTier;
+                }
+            }
             setBaselineData(updated);
             setFormData(updated);
         }
@@ -107,18 +147,19 @@ export function LenderPoliciesForm({ company, initialData, companyId, onSaved }:
         setFormData(prev => ({ ...prev, [field]: value }));
     };
 
+
     const isDirty = useMemo(() => {
         return JSON.stringify(formData) !== JSON.stringify(baselineData);
     }, [formData, baselineData]);
 
     isDirtyRef.current = isDirty;
 
-    // Dispatch dirty status so the global header Save button enables/disables (only for admins)
+    // Dispatch dirty status so the global header Save button enables/disables
     useEffect(() => {
         if (typeof window !== "undefined") {
-            window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty: canEdit && isDirty } }));
+            window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty } }));
         }
-    }, [isDirty, canEdit]);
+    }, [isDirty]);
 
     // Clean up dirty state on unmount
     useEffect(() => {
@@ -177,10 +218,14 @@ export function LenderPoliciesForm({ company, initialData, companyId, onSaved }:
             setSaving(false);
             setBaselineData(formData);
             if (typeof window !== "undefined") {
+                if (formData.cancellation_tier_id) {
+                    localStorage.setItem(`smartbench_cancellation_tier_${targetCompanyId}`, formData.cancellation_tier_id);
+                }
                 window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: false } }));
                 window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty: false } }));
             }
             toast({ title: "Policies Saved ✓", description: "Your company policies have been updated successfully.", variant: "success" });
+
 
             // Trigger background parent refresh non-blocking so it never keeps the save button spinning
             if (onSaved) {
@@ -326,6 +371,82 @@ export function LenderPoliciesForm({ company, initialData, companyId, onSaved }:
                         </div>
                     </CardContent>
                 </Card>
+
+                {/* Cancellation & Reliability Policy Tier */}
+                <Card className="shadow-sm border-card-border">
+                    <CardHeader className="border-b border-card-border bg-gray-50/50 pb-3">
+                        <div className="flex items-center gap-1.5">
+                            <CardTitle className="text-base font-bold text-gray-900">Cancellation & Reliability Policy</CardTitle>
+                            <InfoTooltip
+                                side="top"
+                                content="Set the cancellation fee schedule for your listings. Levels range from Flexible (Level 1) to Strict (Level 6), with dynamically derived recall notice windows."
+                            />
+                        </div>
+                    </CardHeader>
+                    <CardContent className="p-5 space-y-4">
+                        <div className="space-y-2 max-w-xl">
+                            <Label className="text-sm font-semibold text-gray-900">Cancellation Policy Tier</Label>
+                            <Select
+                                value={formData.cancellation_tier_id || ""}
+                                onValueChange={v => handleChange('cancellation_tier_id', v)}
+                            >
+                                <SelectTrigger className="bg-white h-9 text-sm w-full">
+                                    <SelectValue placeholder="Select Tier (Level 1 - Level 6)" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {cancellationTiers.length === 0 ? (
+                                        <SelectItem value="none" disabled>Loading tiers...</SelectItem>
+                                    ) : (
+                                        cancellationTiers.map(t => (
+                                            <SelectItem key={t.id} value={t.id}>
+                                                Level {t.level}: {t.name} (Min Notice: {t.min_notice_hours}h)
+                                            </SelectItem>
+                                        ))
+                                    )}
+                                </SelectContent>
+                            </Select>
+                        </div>
+
+                        {/* Selected Tier Penalty Rate Matrix Preview */}
+                        {(() => {
+                            const selectedTier = cancellationTiers.find(t => t.id === formData.cancellation_tier_id);
+                            if (!selectedTier) return null;
+                            return (
+                                <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs space-y-2">
+                                    <div className="flex items-center justify-between font-semibold text-slate-800">
+                                        <span>Penalty Rates Schedule</span>
+                                        <span className="text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200 font-bold">
+                                            Recall Window: {selectedTier.min_notice_hours} Hours Notice
+                                        </span>
+                                    </div>
+                                    <div className="grid grid-cols-5 gap-2 text-center pt-1 text-[11px]">
+                                        <div className="bg-white p-1.5 rounded border border-slate-200">
+                                            <span className="text-slate-500 block">&gt; 72h</span>
+                                            <span className="font-bold text-slate-900">{selectedTier.fee_percent_gt_72h}%</span>
+                                        </div>
+                                        <div className="bg-white p-1.5 rounded border border-slate-200">
+                                            <span className="text-slate-500 block">48 – 72h</span>
+                                            <span className="font-bold text-slate-900">{selectedTier.fee_percent_48_72h}%</span>
+                                        </div>
+                                        <div className="bg-white p-1.5 rounded border border-slate-200">
+                                            <span className="text-slate-500 block">24 – 48h</span>
+                                            <span className="font-bold text-slate-900">{selectedTier.fee_percent_24_48h}%</span>
+                                        </div>
+                                        <div className="bg-white p-1.5 rounded border border-slate-200">
+                                            <span className="text-slate-500 block">12 – 24h</span>
+                                            <span className="font-bold text-slate-900">{selectedTier.fee_percent_12_24h}%</span>
+                                        </div>
+                                        <div className="bg-white p-1.5 rounded border border-slate-200">
+                                            <span className="text-slate-500 block">&lt; 12h</span>
+                                            <span className="font-bold text-slate-900">{selectedTier.fee_percent_lt_12h}%</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            );
+                        })()}
+                    </CardContent>
+                </Card>
+
                 {/* Overtime */}
                 <Card className="shadow-sm border-card-border">
                     <CardHeader className="border-b border-card-border bg-gray-50/50 pb-3">
@@ -460,7 +581,31 @@ export function LenderPoliciesForm({ company, initialData, companyId, onSaved }:
                         )}
                     </CardContent>
                 </Card>
+
+                {/* Bottom Action Bar */}
+                <div className="flex items-center justify-between p-4 bg-white border border-gray-200 rounded-xl shadow-xs">
+                    <div className="text-xs text-gray-500">
+                        {isDirty ? (
+                            <span className="text-amber-600 font-semibold flex items-center gap-1.5">
+                                <span className="inline-block w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+                                Unsaved changes detected
+                            </span>
+                        ) : (
+                            <span className="text-gray-400">All policy changes saved</span>
+                        )}
+                    </div>
+                    <div className="flex items-center gap-3">
+                        <button
+                            type="submit"
+                            disabled={saving || !isDirty}
+                            className="inline-flex items-center justify-center px-5 py-2 text-xs font-bold uppercase tracking-wider text-white bg-primary hover:bg-primary/90 rounded-lg shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                        >
+                            {saving ? "Saving Policies..." : "Save Policies"}
+                        </button>
+                    </div>
+                </div>
             </fieldset>
         </form>
     );
 }
+

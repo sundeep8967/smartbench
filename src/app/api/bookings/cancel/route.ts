@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
         if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
         const body = await req.json();
-        const { booking_id, fault, reason } = body;
+        const { booking_id, fault, reason, reason_code, evidence } = body;
 
         if (!booking_id || !fault) {
             return NextResponse.json({ error: "booking_id and fault required" }, { status: 400 });
@@ -98,6 +98,7 @@ export async function POST(req: NextRequest) {
         let refundAmountCents = 0;
         let refundReason = "";
         let stripeRefundId: string | null = null;
+        const adminSupabase = await createAdminClient();
 
         if (booking.status?.toLowerCase() === "pending") {
             // Uncaptured payment intent. Just cancel it fully.
@@ -225,14 +226,60 @@ export async function POST(req: NextRequest) {
                     // ✅ Trial waiver applies — full refund, platform fee waived by SmartBench
                     refundAmountCents = totalAmountCents;
                     refundReason = `Trial period cancellation (within ${trialDurationMinutes}-minute window, first booking with this worker) — platform fee waived. Full refund issued. Stripe processing fee retained by Stripe.`;
-                } else if (hoursUntilStart >= 24) {
-                    // Standard: 24+ hours notice → full refund
-                    refundAmountCents = totalAmountCents;
-                    refundReason = "Borrower cancellation with 24h+ notice — full refund issued";
+                } else if (reason_code === 'weather_related') {
+                    // Spec §9 & §12.3.4: Metric-Neutral Weather Waiver (97% Shift Refund for borrower, Stripe retains ~3% processing fee)
+                    const processingFeeCents = Math.round(totalAmountCents * 0.03);
+                    refundAmountCents = Math.max(0, totalAmountCents - processingFeeCents);
+                    refundReason = `Weather cancellation waiver applied (Spec §9) — 97% refund issued ($${(refundAmountCents / 100).toFixed(2)}), platform penalty waived.`;
                 } else {
-                    // Standard: <24 hours → retain service fee as penalty
-                    refundAmountCents = totalAmountCents - serviceFeeAmountCents;
-                    refundReason = `Borrower cancellation <24h before start — service fee retained ($${(serviceFeeAmountCents / 100).toFixed(2)})`;
+                    // Fetch tier if available on booking snapshot or lender company
+                    let tierConfig: any = booking.cancellation_tier_snapshot;
+                    if (!tierConfig && booking.lender_company_id) {
+                        try {
+                            const query = adminSupabase
+                                .from('companies')
+                                .select('cancellation_tier_id, cancellation_tiers(*)');
+                            if (query && typeof query.eq === 'function') {
+                                const eqQuery = query.eq('id', booking.lender_company_id);
+                                const { data: lenderCo } = typeof eqQuery?.maybeSingle === 'function' ? await eqQuery.maybeSingle() : { data: null };
+                                tierConfig = (lenderCo as any)?.cancellation_tiers;
+                            }
+                        } catch {
+                            tierConfig = null;
+                        }
+                    }
+
+                    if (tierConfig) {
+                        // Compute tiered fee percentage
+                        let feePercentage = 0;
+                        if (hoursUntilStart < 12) feePercentage = tierConfig.fee_pct_lt_12h ?? 50;
+                        else if (hoursUntilStart < 24) feePercentage = tierConfig.fee_pct_12_24h ?? 0;
+                        else if (hoursUntilStart < 48) feePercentage = tierConfig.fee_pct_24_48h ?? 0;
+                        else if (hoursUntilStart < 72) feePercentage = tierConfig.fee_pct_48_72h ?? 0;
+                        else feePercentage = tierConfig.fee_pct_gt_72h ?? 0;
+
+                        if (feePercentage > 0) {
+                            const penaltyCents = Math.round((feePercentage / 100) * totalAmountCents);
+                            refundAmountCents = Math.max(0, totalAmountCents - penaltyCents);
+                            refundReason = `Borrower late cancellation (${feePercentage}% tier penalty) — refunded $${(refundAmountCents / 100).toFixed(2)}`;
+                        } else if (hoursUntilStart >= 24) {
+                            // 0% tier window with 24h+ notice -> full refund
+                            refundAmountCents = totalAmountCents;
+                            refundReason = "Borrower cancellation with 24h+ notice — full refund issued";
+                        } else {
+                            // <24h with 0% tier: retain service fee baseline
+                            refundAmountCents = Math.max(0, totalAmountCents - serviceFeeAmountCents);
+                            refundReason = `Borrower cancellation <24h before start — service fee retained ($${(serviceFeeAmountCents / 100).toFixed(2)})`;
+                        }
+                    } else if (hoursUntilStart >= 24) {
+                        // Standard: 24+ hours notice → full refund
+                        refundAmountCents = totalAmountCents;
+                        refundReason = "Borrower cancellation with 24h+ notice — full refund issued";
+                    } else {
+                        // Standard: <24 hours → retain service fee as penalty
+                        refundAmountCents = Math.max(0, totalAmountCents - serviceFeeAmountCents);
+                        refundReason = `Borrower cancellation <24h before start — service fee retained ($${(serviceFeeAmountCents / 100).toFixed(2)})`;
+                    }
                 }
             }
 
@@ -254,16 +301,49 @@ export async function POST(req: NextRequest) {
             }
         }
 
+        // Apply Account Health Score deductions (§8) (Except for Weather Waivers and Trial Waivers which are Metric-Neutral §9)
+        if (booking.status?.toLowerCase() !== 'pending' && fault && reason_code !== 'weather_related') {
+            const atFaultCompanyId = fault === 'borrower' ? booking.borrower_company_id : booking.lender_company_id;
+            const isLate = hoursUntilStart < 24;
+            const penaltyType = isLate ? 'Late_Cancellation' : 'Early_Cancellation';
+            const delta = isLate ? -15 : -5;
+
+            try {
+                const query = adminSupabase.from('companies').select('account_health_score').eq('id', atFaultCompanyId);
+                const { data: coData } = typeof query.maybeSingle === 'function' ? await query.maybeSingle() : { data: null };
+
+                const curScore = Number((coData as any)?.account_health_score ?? 100);
+                const newScore = Math.max(0, Math.min(100, curScore + delta));
+
+                await (adminSupabase as any).from('companies').update({
+                    account_health_score: newScore,
+                }).eq('id', atFaultCompanyId);
+
+                await (adminSupabase as any).from('account_health_ledger').insert({
+                    company_id: atFaultCompanyId,
+                    booking_id,
+                    user_id: user.id,
+                    event_type: penaltyType,
+                    score_delta: delta,
+                    score_before: curScore,
+                    score_after: newScore,
+                    reason: reason || refundReason,
+                });
+            } catch (healthErr: any) {
+                console.warn("Health score update skipped:", healthErr.message);
+            }
+        }
+
         // Update booking status to Cancelled
         // Use admin client to bypass RLS — bookings table has no UPDATE policy.
         // Authorization has already been verified above (membership check).
-        const adminSupabase = await createAdminClient();
         const { error: updateError } = await adminSupabase
             .from("bookings")
             .update({
                 status: "Cancelled",
                 cancelled_at: now.toISOString(),
                 cancelled_by: user.id,
+                cancellation_reason: reason || refundReason,
             })
             .eq("id", booking_id);
 

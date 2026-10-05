@@ -1639,3 +1639,83 @@ CREATE INDEX IF NOT EXISTS idx_worker_profiles_user_id ON public.worker_profiles
 CREATE UNIQUE INDEX IF NOT EXISTS idx_worker_primary_role ON public.worker_roles USING btree (worker_id) WHERE ((role_type)::text = 'primary'::text);
 
 CREATE INDEX IF NOT EXISTS idx_zip_codes_coordinates ON public.zip_codes USING btree (latitude, longitude);
+
+-- -----------------------------------------------------------------------------
+-- TABLE: public.cancellation_tiers
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.cancellation_tiers (
+    id                             uuid                 DEFAULT gen_random_uuid()      NOT NULL,
+    name                           VARCHAR              NOT NULL UNIQUE,
+    tier_level                     integer              NOT NULL UNIQUE,
+    fee_pct_lt_12h                 numeric              NOT NULL DEFAULT 50,
+    fee_pct_12_24h                 numeric              NOT NULL DEFAULT 0,
+    fee_pct_24_48h                 numeric              NOT NULL DEFAULT 0,
+    fee_pct_48_72h                 numeric              NOT NULL DEFAULT 0,
+    fee_pct_gt_72h                 numeric              NOT NULL DEFAULT 0,
+    recall_notice_window           VARCHAR              NOT NULL DEFAULT '12h_to_24h',
+    is_active                      boolean              DEFAULT true                   NOT NULL,
+    created_at                     timestamp with time zone DEFAULT now()              NOT NULL,
+    updated_at                     timestamp with time zone DEFAULT now()              NOT NULL,
+    CONSTRAINT cancellation_tiers_pkey PRIMARY KEY (id)
+);
+
+ALTER TABLE public.cancellation_tiers ENABLE ROW LEVEL SECURITY;
+
+-- -----------------------------------------------------------------------------
+-- TABLE: public.account_health_ledger
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.account_health_ledger (
+    id                             uuid                 DEFAULT gen_random_uuid()      NOT NULL,
+    company_id                     uuid                 NOT NULL,
+    booking_id                     uuid,
+    user_id                        uuid,
+    event_type                     VARCHAR              NOT NULL,
+    score_delta                    integer              NOT NULL,
+    score_before                   integer              NOT NULL,
+    score_after                    integer              NOT NULL,
+    reason                         text,
+    created_at                     timestamp with time zone DEFAULT now()              NOT NULL,
+    CONSTRAINT account_health_ledger_company_id_fkey FOREIGN KEY (company_id) REFERENCES companies(id),
+    CONSTRAINT account_health_ledger_booking_id_fkey FOREIGN KEY (booking_id) REFERENCES bookings(id),
+    CONSTRAINT account_health_ledger_pkey PRIMARY KEY (id)
+);
+
+ALTER TABLE public.account_health_ledger ENABLE ROW LEVEL SECURITY;
+
+-- -----------------------------------------------------------------------------
+-- TABLE: public.booking_shifts
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.booking_shifts (
+    id                             uuid                 DEFAULT gen_random_uuid()      NOT NULL,
+    booking_id                     uuid                 NOT NULL,
+    shift_date                     date                 NOT NULL,
+    start_time                     time without time zone NOT NULL,
+    end_time                       time without time zone NOT NULL,
+    scheduled_hours                numeric              NOT NULL DEFAULT 8,
+    actual_hours_worked            numeric              NOT NULL DEFAULT 0,
+    status                         VARCHAR              NOT NULL DEFAULT 'Scheduled',
+    cancelled_at                   timestamp with time zone,
+    cancelled_by                   uuid,
+    cancellation_reason_code       VARCHAR,
+    cancellation_fault             VARCHAR,
+    fee_percentage                 numeric              DEFAULT 0,
+    shift_labor_value_cents        bigint               NOT NULL DEFAULT 0,
+    refund_amount_cents            bigint               NOT NULL DEFAULT 0,
+    penalty_amount_cents           bigint               NOT NULL DEFAULT 0,
+    is_weather_flagged             boolean              NOT NULL DEFAULT false,
+    contest_deadline_at            timestamp with time zone,
+    attendance_confirmed_at        timestamp with time zone,
+    supervisor_clock_in_at         timestamp with time zone,
+    worker_clock_in_at             timestamp with time zone,
+    created_at                     timestamp with time zone DEFAULT now()              NOT NULL,
+    updated_at                     timestamp with time zone DEFAULT now()              NOT NULL,
+    CONSTRAINT booking_shifts_booking_id_fkey FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE CASCADE,
+    CONSTRAINT booking_shifts_pkey PRIMARY KEY (id)
+);
+
+ALTER TABLE public.booking_shifts ENABLE ROW LEVEL SECURITY;
+
+CREATE INDEX IF NOT EXISTS idx_booking_shifts_booking_id ON public.booking_shifts(booking_id);
+CREATE INDEX IF NOT EXISTS idx_booking_shifts_shift_date ON public.booking_shifts(shift_date);
+CREATE INDEX IF NOT EXISTS idx_account_health_ledger_company_id ON public.account_health_ledger(company_id);
+

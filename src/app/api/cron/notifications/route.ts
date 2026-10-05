@@ -48,14 +48,43 @@ export async function GET(req: NextRequest) {
         return p[`${channel}_enabled`] !== false;
     };
 
-    // ─── PRE-SHIFT: T-16h reminders ─────────────────────────────────────────
-    const t16hStart = new Date(now.getTime() + 15 * 60 * 60 * 1000);
-    const t16hEnd = new Date(now.getTime() + 17 * 60 * 60 * 1000);
+    // ─── PRE-SHIFT: T-18h Attendance Confirmation Request (§11.1) ───────────
+    const t18hStart = new Date(now.getTime() + 17 * 60 * 60 * 1000);
+    const t18hEnd = new Date(now.getTime() + 19 * 60 * 60 * 1000);
 
-    const { data: upcoming16h } = await adminDb
+    const { data: upcoming18h } = await adminDb
         .from("bookings")
         .select(`
-            id, start_date,
+            id, start_date, shift_start_time,
+            worker:users!bookings_worker_id_fkey(
+                id, full_name, email, phone_number,
+                user_preferences(email_enabled, sms_enabled, notification_settings)
+            ),
+            lender_company:companies!bookings_lender_company_id_fkey(id, name),
+            project:projects(name, address)
+        `)
+        .eq("status", "Confirmed")
+        .gte("start_date", t18hStart.toISOString().split("T")[0])
+        .lte("start_date", t18hEnd.toISOString().split("T")[0])
+        .not("worker", "is", null);
+
+    const upcoming18hBookings = (upcoming18h || []) as any[];
+    const emailBatch18h = upcoming18hBookings.filter(b => checkPref(b.worker, "Shift Reminders", "email"));
+
+    await Promise.all([
+        sendBulkShiftReminderEmail(emailBatch18h, 16)
+    ]);
+    results.preShift16h = upcoming18hBookings.length;
+
+
+    // ─── PRE-SHIFT: T-90m Urgent Attendance Confirmation (§11.1) ────────────
+    const t90mStart = new Date(now.getTime() + 80 * 60 * 1000);
+    const t90mEnd = new Date(now.getTime() + 100 * 60 * 1000);
+
+    const { data: upcoming90m } = await adminDb
+        .from("bookings")
+        .select(`
+            id, start_date, shift_start_time,
             worker:users!bookings_worker_id_fkey(
                 id, full_name, email, phone_number,
                 user_preferences(email_enabled, sms_enabled, notification_settings)
@@ -63,47 +92,56 @@ export async function GET(req: NextRequest) {
             project:projects(name, address)
         `)
         .eq("status", "Confirmed")
-        .gte("start_date", t16hStart.toISOString().split("T")[0])
-        .lte("start_date", t16hEnd.toISOString().split("T")[0])
         .not("worker", "is", null);
 
-    const upcoming16hBookings = (upcoming16h || []) as any[];
-    
-    const emailBatch16h = upcoming16hBookings.filter(b => checkPref(b.worker, "Shift Reminders", "email"));
+    // Filter bookings whose scheduled start is in 80-100 mins
+    const filtered90m = (upcoming90m || []).filter((b: any) => {
+        const shiftStartStr = b.shift_start_time || "07:00:00";
+        const dateStr = b.start_date;
+        const shiftStart = new Date(`${dateStr}T${shiftStartStr}`);
+        const diffMs = shiftStart.getTime() - now.getTime();
+        return diffMs >= 80 * 60 * 1000 && diffMs <= 100 * 60 * 1000;
+    });
 
+    const emailBatch90m = filtered90m.filter((b: any) => checkPref(b.worker, "Shift Reminders", "email"));
     await Promise.all([
-        sendBulkShiftReminderEmail(emailBatch16h, 16)
+        sendBulkShiftReminderEmail(emailBatch90m, 1)
     ]);
-    results.preShift16h = upcoming16hBookings.length;
+    results.preShift1h = filtered90m.length;
 
 
-    // ─── PRE-SHIFT: T-1h reminders ──────────────────────────────────────────
-    const t1hStart = new Date(now.getTime() + 45 * 60 * 1000);
-    const t1hEnd = new Date(now.getTime() + 75 * 60 * 1000);
-
-    const { data: upcoming1h } = await adminDb
+    // ─── PRE-SHIFT: T-60m Auto-Cancel for Non-Confirmation (§11.1) ───────────
+    // If within 60 mins of shift start and attendance has not been acknowledged, auto-cancel
+    const { data: unconfirmed60m } = await adminDb
         .from("bookings")
         .select(`
-            id, start_date,
-            worker:users!bookings_worker_id_fkey(
-                id, full_name, email, phone_number,
-                user_preferences(email_enabled, sms_enabled, notification_settings)
-            ),
-            project:projects(name, address)
+            id, start_date, shift_start_time, borrower_company_id, lender_company_id,
+            worker:users!bookings_worker_id_fkey(id, full_name, email)
         `)
-        .eq("status", "Confirmed")
-        .gte("start_date", t1hStart.toISOString())
-        .lte("start_date", t1hEnd.toISOString())
-        .not("worker", "is", null);
+        .eq("status", "Confirmed");
 
-    const upcoming1hBookings = (upcoming1h || []) as any[];
+    if (unconfirmed60m && unconfirmed60m.length > 0) {
+        for (const b of unconfirmed60m as any[]) {
+            const shiftStartStr = b.shift_start_time || "07:00:00";
+            const shiftStart = new Date(`${b.start_date}T${shiftStartStr}`);
+            const diffMinutes = (shiftStart.getTime() - now.getTime()) / (1000 * 60);
 
-    const emailBatch1h = upcoming1hBookings.filter(b => checkPref(b.worker, "Shift Reminders", "email"));
+            // If under 60 minutes until start and marked unconfirmed or lacking confirmation
+            if (diffMinutes <= 60 && diffMinutes > 0 && b.attendance_confirmed === false) {
+                await adminDb.from('bookings').update({
+                    status: 'Cancelled',
+                    cancellation_reason: 'Pre-Shift Worker Attendance Confirmation Timeout (Spec §11.1)',
+                    cancelled_at: now.toISOString(),
+                }).eq('id', b.id);
 
-    await Promise.all([
-        sendBulkShiftReminderEmail(emailBatch1h, 1)
-    ]);
-    results.preShift1h = upcoming1hBookings.length;
+                await adminDb.from('system_logs').insert({
+                    level: 'warning',
+                    service: 'cron_notifications',
+                    message: `Booking ${b.id} auto-cancelled under 60m attendance confirmation timeout (Spec §11.1).`,
+                });
+            }
+        }
+    }
 
 
     // ─── POST-SHIFT T+1h: "Please verify" to supervisor ─────────────────────
