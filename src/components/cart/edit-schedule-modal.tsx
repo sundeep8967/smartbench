@@ -384,7 +384,9 @@ export function EditScheduleModal({
         if (lenderBreakPolicy !== "None") {
             const breakReqHours = cartItem.employee_profile?.lender_break_required_after_hours ?? 4;
             if (shiftLengthHours >= breakReqHours) {
-                paidBreak = cartItem.employee_profile?.lender_break_duration_minutes ?? (shiftLengthHours >= 8 ? 30 : 15);
+                const singleBreakDuration = cartItem.employee_profile?.lender_break_duration_minutes ?? 15;
+                const restBreaksCount = shiftLengthHours >= 12 ? 3 : shiftLengthHours >= 8 ? 2 : 1;
+                paidBreak = restBreaksCount * singleBreakDuration;
             }
         }
 

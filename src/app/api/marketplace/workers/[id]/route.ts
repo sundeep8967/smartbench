@@ -130,7 +130,7 @@ export async function GET(
     // Get their listed hourly rate for this lending company
     const { data: rate } = await adminSupabase
         .from('worker_rates')
-        .select('hourly_rate')
+        .select('hourly_rate, overtime_rate')
         .eq('worker_id', workerId)
         .eq('company_id', lenderCompanyId)
         .maybeSingle();
@@ -286,6 +286,10 @@ export async function GET(
         lender_insurances: lenderInsurances,
         fulfillment_score: companyMetrics ? Number(companyMetrics.shifts_completed) / (Number(companyMetrics.shifts_completed) + Number(companyMetrics.shifts_cancelled)) * 100 : null,
         reliable_partner: companyMetrics ? (Number(companyMetrics.shifts_completed) / (Number(companyMetrics.shifts_completed) + Number(companyMetrics.shifts_cancelled)) * 100) > 95 : false,
+        earliest_start_time: profile?.earliest_start_time || null,
+        latest_end_time: profile?.latest_end_time || null,
+        overtime_available: Boolean(rate?.overtime_rate),
+        travel_radius_miles: profile?.travel_radius_miles || profile?.max_travel_distance_miles || 50,
     };
 
     return NextResponse.json({ worker: workerData });

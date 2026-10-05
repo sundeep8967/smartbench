@@ -97,6 +97,10 @@ interface WorkerData {
     lender_insurances: any;
     fulfillment_score: number | null;
     reliable_partner: boolean;
+    earliest_start_time?: string | null;
+    latest_end_time?: string | null;
+    overtime_available?: boolean | null;
+    travel_radius_miles?: number | null;
 }
 
 type SavedSearch = {

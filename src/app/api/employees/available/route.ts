@@ -787,6 +787,12 @@ export async function GET(request: NextRequest) {
             // Company metrics
             fulfillment_score: companyMetrics?.fulfillment_score ?? null,
             reliable_partner: companyMetrics?.reliable_partner ?? false,
+
+            // Shift requirements & preferences
+            earliest_start_time: w.earliest_start_time ?? null,
+            latest_end_time: w.latest_end_time ?? null,
+            overtime_available: Boolean(rate?.overtime_rate),
+            travel_radius_miles: w.travel_radius_miles ?? w.max_travel_distance_miles ?? 50,
         };
     });
 
