@@ -202,7 +202,7 @@ function CancelDialog({
                         <div className="bg-blue-50/70 border border-blue-200 rounded-lg p-3.5 space-y-2">
                             <div className="flex items-center gap-2 text-xs font-semibold text-blue-900">
                                 <CloudRain size={16} className="text-blue-600" />
-                                <span>Weather Category (Spec §9 Waiver Criteria)</span>
+                                <span>Weather Category (Waiver Criteria)</span>
                             </div>
                             <select
                                 value={weatherCategory}
@@ -788,7 +788,7 @@ export default function BookingsPage() {
                         <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-xs text-red-950 space-y-1.5">
                             <p className="font-semibold flex items-center gap-1.5">
                                 <Clock size={13} className="text-red-600" />
-                                30-Minute Check-In Threshold Enforced (§12.1)
+                                30-Minute Check-In Threshold Enforced
                             </p>
                             <p className="text-[11px] text-red-900 leading-relaxed">
                                 Worker has not clocked in 30+ minutes past the scheduled shift start time. Reporting a No-Show initiates a full refund to the borrower and activates a 4-hour contest window for the lender.
@@ -1077,7 +1077,7 @@ export default function BookingsPage() {
                                         <p className="font-bold text-sm text-gray-950 flex items-center gap-2">
                                             {isWorkerNoShow ? "🚨 Worker No-Show Reported — 4-Hour Contest Window" : "⏳ 4-Hour Financial Contest Window Active"}
                                             <span className="bg-amber-200 text-amber-900 text-[10px] font-extrabold px-2 py-0.5 rounded-full uppercase tracking-wider">
-                                                Spec §10.1
+                                                Active Hold
                                             </span>
                                         </p>
                                         <p className="text-xs text-amber-900/90 mt-0.5">
