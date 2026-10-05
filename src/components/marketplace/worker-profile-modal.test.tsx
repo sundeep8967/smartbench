@@ -15,7 +15,12 @@ vi.mock('@/lib/contexts/CartContext', () => ({
 vi.mock('next/navigation', () => ({
     useRouter: () => ({
         push: vi.fn(),
+        replace: vi.fn(),
     }),
+    useSearchParams: () => ({
+        get: vi.fn().mockReturnValue(null),
+    }),
+    usePathname: () => '/app/marketplace',
 }));
 
 const mockWorker: WorkerData = {
@@ -85,13 +90,18 @@ describe('WorkerProfileModal Component', () => {
         expect(screen.getByText('$78.00')).toBeDefined();
         expect(screen.getAllByText('/ hr').length).toBeGreaterThan(0);
 
-        // Booking Controls: Step 1 Scope of Work with "Select One" placeholder by default
-        expect(screen.getAllByText('1. Select Scope of Work').length).toBeGreaterThan(0);
-        expect(screen.getAllByText('Select One').length).toBe(4);
+        // Worker's Shift Requirements Card
+        expect(screen.getByText("Worker's Shift Requirements")).toBeDefined();
+        expect(screen.getByText('Earliest Start Time')).toBeDefined();
+        expect(screen.getByText('Latest End Time')).toBeDefined();
 
-        // Since Scope of Work is not completed yet, prompt is displayed
-        expect(screen.getByText('Complete Scope of Work above')).toBeDefined();
-        expect(screen.getByText('Complete Scope of Work')).toBeDefined();
+        // 1. Select Project & 2. Select Booking Structure
+        expect(screen.getByText('1. Select Project')).toBeDefined();
+        expect(screen.getByText('2. Select Booking Structure')).toBeDefined();
+
+        // 5. Select Scope of Work with "Select One" placeholder by default
+        expect(screen.getAllByText('5. Select Scope of Work').length).toBeGreaterThan(0);
+        expect(screen.getAllByText('Select One').length).toBe(4);
     });
 
     it('switches between vetting tabs', () => {
@@ -162,35 +172,12 @@ describe('WorkerProfileModal Component', () => {
             />
         );
 
-        // Select Scope of Work options
-        const selectTriggers = screen.getAllByRole('combobox');
-        expect(selectTriggers.length).toBeGreaterThanOrEqual(4);
-
-        // Select Role
-        fireEvent.click(selectTriggers[0]);
-        const roleOption = screen.getByText('Master Plumber (Primary)');
-        fireEvent.click(roleOption);
-
-        // Select Specialty
-        fireEvent.click(selectTriggers[1]);
-        const specOption = screen.getByText('Pipe Fitting');
-        fireEvent.click(specOption);
-
-        // Select Sector
-        fireEvent.click(selectTriggers[2]);
-        const sectorOption = screen.getByText('Commercial');
-        fireEvent.click(sectorOption);
-
-        // Select Project Type
-        fireEvent.click(selectTriggers[3]);
-        const projectOption = screen.getByText('Renovation');
-        fireEvent.click(projectOption);
-
-        // Now Step 2 becomes visible
+        // Step 1 Project and Step 2 Booking Structure are visible
+        expect(screen.getByText('1. Select Project')).toBeDefined();
         expect(screen.getByText('2. Select Booking Structure')).toBeDefined();
         expect(screen.getByText('Select a booking structure above')).toBeDefined();
 
-        // Click Fixed Dates
+        // Click Fixed Dates in Step 2
         const fixedBtn = screen.getAllByText('Fixed Dates')[0];
         fireEvent.click(fixedBtn);
 
@@ -200,6 +187,9 @@ describe('WorkerProfileModal Component', () => {
         expect(screen.getByText('Paid Break Time')).toBeDefined();
         expect(screen.getByText('Unpaid Break Time')).toBeDefined();
         expect(screen.getByText('4. Select Dates (Click to add/remove)')).toBeDefined();
+
+        // Step 5 Scope of Work is also visible
+        expect(screen.getByText('5. Select Scope of Work')).toBeDefined();
     });
 
     it('enforces Ongoing guardrail: requires at least 7 available days out of 10 business days', () => {
@@ -224,18 +214,18 @@ describe('WorkerProfileModal Component', () => {
             />
         );
 
-        // Select Scope of Work options
+        // Step 1: selectTriggers[0] is Project dropdown. Scope of work is selectTriggers[1..4]
         const selectTriggers = screen.getAllByRole('combobox');
-        fireEvent.click(selectTriggers[0]);
+        fireEvent.click(selectTriggers[1]);
         fireEvent.click(screen.getByText('Master Plumber (Primary)'));
 
-        fireEvent.click(selectTriggers[1]);
+        fireEvent.click(selectTriggers[2]);
         fireEvent.click(screen.getByText('Pipe Fitting'));
 
-        fireEvent.click(selectTriggers[2]);
+        fireEvent.click(selectTriggers[3]);
         fireEvent.click(screen.getByText('Commercial'));
 
-        fireEvent.click(selectTriggers[3]);
+        fireEvent.click(selectTriggers[4]);
         fireEvent.click(screen.getByText('Renovation'));
 
         // Click Ongoing
@@ -270,16 +260,16 @@ describe('WorkerProfileModal Component', () => {
 
         // Select Scope of Work options to open booking steps
         const selectTriggers = screen.getAllByRole('combobox');
-        fireEvent.click(selectTriggers[0]);
+        fireEvent.click(selectTriggers[1]);
         fireEvent.click(screen.getByText('Master Plumber (Primary)'));
 
-        fireEvent.click(selectTriggers[1]);
+        fireEvent.click(selectTriggers[2]);
         fireEvent.click(screen.getByText('Pipe Fitting'));
 
-        fireEvent.click(selectTriggers[2]);
+        fireEvent.click(selectTriggers[3]);
         fireEvent.click(screen.getByText('Commercial'));
 
-        fireEvent.click(selectTriggers[3]);
+        fireEvent.click(selectTriggers[4]);
         fireEvent.click(screen.getByText('Renovation'));
 
         // Click Fixed Dates to show calendar
