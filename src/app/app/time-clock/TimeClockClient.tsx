@@ -494,6 +494,15 @@ export default function TimeClockClient({
 
     return (
         <div className="w-full space-y-dynamic">
+            {/* Hidden file input for clock-in photo verification */}
+            <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                className="hidden"
+                onChange={handleFileChange}
+            />
 
             {/* ── Status Bar (GPS, offline, date) Portaled to Header ── */}
             {portalTarget && createPortal(

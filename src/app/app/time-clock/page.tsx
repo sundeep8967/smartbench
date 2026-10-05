@@ -51,7 +51,7 @@ export default async function TimeClockPage() {
             .from('bookings')
             .select('id, start_date, end_date, status, lender_company_id, shift_start_time, shift_end_time, project:projects(id, name, address)')
             .eq('worker_id', user.id)
-            .in('status', ['Confirmed', 'Active'])
+            .in('status', ['Confirmed', 'Active', 'confirmed', 'active'])
             .lte('start_date', todayStr)
             .gte('end_date', todayStr)
             .order('start_date', { ascending: false })
