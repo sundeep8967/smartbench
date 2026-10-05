@@ -1830,12 +1830,7 @@ export function WorkerProfileModal({
                             onValueChange={setSelectedProjectId}
                         >
                             <SelectTrigger data-placeholder={!selectedProjectId ? "" : undefined} className="w-full text-xs font-semibold h-9 border-gray-300 rounded-lg px-2.5 bg-white text-gray-900">
-                                <SelectValue placeholder="Select Project (Required)">
-                                    {(() => {
-                                        const p = companyProjects.find((proj: any) => proj.id === selectedProjectId);
-                                        return p ? `${p.name}${p.address ? ` (${p.address})` : ""}` : undefined;
-                                    })()}
-                                </SelectValue>
+                                <SelectValue placeholder="Select Project (Required)" />
                             </SelectTrigger>
                             <SelectContent className="z-[1000] bg-white border border-gray-200 shadow-lg rounded-lg">
                                 {companyProjects.length === 0 ? (
