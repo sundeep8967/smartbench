@@ -61,7 +61,7 @@ export async function timeClockAction(
                     .select('id, insurance_status')
                     .eq('worker_id', user.id)
                     .eq('project_id', projectId)
-                    .in('status', ['Confirmed', 'Active'])
+                    .in('status', ['Confirmed', 'Active', 'confirmed', 'active'])
                     .lte('start_date', todayStr)
                     .gte('end_date', todayStr)
                     .maybeSingle() as any);
