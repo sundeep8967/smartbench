@@ -15,41 +15,41 @@ interface Props {
     onSuccess: () => void;
 }
 
-// Canonical Mid-Shift Disruption Reason Codes (Spec §12.3 & §15.2)
+// Canonical Mid-Shift Disruption Reason Codes
 const DISRUPTION_REASONS = [
     {
         value: "convenience_job_finished",
-        label: "Borrower Convenience / Job Finished Early (§12.3.1)",
-        description: "Work completed early or no longer needed. Borrower pays 100% worked + <12h% tier penalty on unworked hours.",
+        label: "Borrower Convenience / Job Finished Early",
+        description: "Work completed early or no longer needed. Borrower pays 100% worked + tier penalty on unworked hours.",
         type: "convenience",
     },
     {
         value: "dismissed_for_cause",
-        label: "Dismissed for Cause / Performance / Misconduct (§12.3.2)",
+        label: "Dismissed for Cause / Performance / Misconduct",
         description: "Unacceptable conduct, safety breach or no-show. Lender is penalized; triggers 4-hour financial contest hold.",
         type: "cause",
     },
     {
         value: "trial_period_rejection",
-        label: "Trial Period Guarantee Rejection (§12.2)",
+        label: "Trial Period Guarantee Rejection",
         description: "Sent back during trial window. 100% full shift refund; SmartBench waives platform fee.",
         type: "trial",
     },
     {
         value: "weather_conditions",
-        label: "Severe Weather / Worksite Suspension (§12.3.4 & §9.3)",
+        label: "Severe Weather / Worksite Suspension",
         description: "Inclement rain, extreme heat or wind. Pay actual worked hours; 97% refund on unworked hours.",
         type: "weather",
     },
     {
         value: "worker_walked_off",
-        label: "Worker Walked Off / Left Site Without Authorization (§12.3.3)",
+        label: "Worker Walked Off / Left Site Without Authorization",
         description: "Worker departed early unexcused. Lender penalized for unworked; triggers 4-hour financial contest hold.",
         type: "walkoff",
     },
     {
         value: "jobsite_hazard_or_equipment_failure",
-        label: "Jobsite Hazard / Equipment Breakdown (§15.2)",
+        label: "Jobsite Hazard / Equipment Breakdown",
         description: "Power failure, structural hazard or tool breakdown. Strict pay-for-hours-worked.",
         type: "hazard",
     },
@@ -196,7 +196,7 @@ export function EndBookingModal({ booking, open, onOpenChange, onSuccess }: Prop
                 <div className="space-y-4 py-2">
                     {/* Reason Code Selection */}
                     <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold text-gray-700">Disruption Reason (§15.2)</Label>
+                        <Label className="text-xs font-semibold text-gray-700">Disruption Reason</Label>
                         <select
                             value={reasonCode}
                             onChange={(e) => setReasonCode(e.target.value)}
@@ -274,7 +274,7 @@ export function EndBookingModal({ booking, open, onOpenChange, onSuccess }: Prop
                     <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2.5 text-xs">
                         <div className="flex items-center justify-between pb-2 border-b border-slate-200">
                             <span className="font-bold text-slate-800 flex items-center gap-1.5">
-                                <ShieldCheck size={14} className="text-blue-600" /> Settlement Breakdown (§12.3)
+                                <ShieldCheck size={14} className="text-blue-600" /> Settlement Breakdown
                             </span>
                             <span className="bg-blue-100 text-blue-800 text-[10px] font-bold px-2 py-0.5 rounded">
                                 Tier &lt;12h: {lt12hPct}%
