@@ -39,7 +39,7 @@ function formatTimeDisplay12h(num: number): string {
     return `${hours12}:${minutes.toString().padStart(2, "0")} ${period}`;
 }
 
-export function CreateProjectDialog({ onProjectCreated, trigger }: { onProjectCreated?: () => void, trigger?: React.ReactNode } = {}) {
+export function CreateProjectDialog({ onProjectCreated, trigger }: { onProjectCreated?: (project?: any) => void, trigger?: React.ReactNode } = {}) {
     const router = useRouter();
     const searchParams = useSearchParams();
     const pathname = usePathname();
@@ -125,7 +125,7 @@ export function CreateProjectDialog({ onProjectCreated, trigger }: { onProjectCr
                 return;
             }
 
-            await createProjectAction({
+            const createdProject = await createProjectAction({
                 ...formData,
                 daily_start_time: numberToTimeString(startHour),
             });
@@ -150,7 +150,7 @@ export function CreateProjectDialog({ onProjectCreated, trigger }: { onProjectCr
             });
             setStartHour(6);
             setEndHour(17);
-            if (onProjectCreated) onProjectCreated();
+            if (onProjectCreated) onProjectCreated(createdProject);
         } catch (error: any) {
             toast({ title: "Error", description: error.message, variant: "destructive" });
         } finally {

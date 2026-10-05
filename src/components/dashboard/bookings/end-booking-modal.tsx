@@ -1,17 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { AlertTriangle, XCircle, Info, UploadCloud, Loader2 } from "lucide-react";
+import { AlertTriangle, Clock, ShieldCheck, CloudRain, UserX, Info, Loader2 } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
-
-type Step = 'DECISION' | 'CONVENIENCE' | 'CAUSE_FORM' | 'CRITICAL_FORK' | 'SAFETY_CHECK';
-type Severity = 'Warning' | 'Critical';
-type IncidentType = 'Injury' | 'Property_Damage' | 'Tardiness' | 'Workmanship' | 'Conduct';
 
 interface Props {
     booking: any;
@@ -20,269 +15,331 @@ interface Props {
     onSuccess: () => void;
 }
 
+// Canonical Mid-Shift Disruption Reason Codes (Spec §12.3 & §15.2)
+const DISRUPTION_REASONS = [
+    {
+        value: "convenience_job_finished",
+        label: "Borrower Convenience / Job Finished Early (§12.3.1)",
+        description: "Work completed early or no longer needed. Borrower pays 100% worked + <12h% tier penalty on unworked hours.",
+        type: "convenience",
+    },
+    {
+        value: "dismissed_for_cause",
+        label: "Dismissed for Cause / Performance / Misconduct (§12.3.2)",
+        description: "Unacceptable conduct, safety breach or no-show. Lender is penalized; triggers 4-hour financial contest hold.",
+        type: "cause",
+    },
+    {
+        value: "trial_period_rejection",
+        label: "Trial Period Guarantee Rejection (§12.2)",
+        description: "Sent back during trial window. 100% full shift refund; SmartBench waives platform fee.",
+        type: "trial",
+    },
+    {
+        value: "weather_conditions",
+        label: "Severe Weather / Worksite Suspension (§12.3.4 & §9.3)",
+        description: "Inclement rain, extreme heat or wind. Pay actual worked hours; 97% refund on unworked hours.",
+        type: "weather",
+    },
+    {
+        value: "worker_walked_off",
+        label: "Worker Walked Off / Left Site Without Authorization (§12.3.3)",
+        description: "Worker departed early unexcused. Lender penalized for unworked; triggers 4-hour financial contest hold.",
+        type: "walkoff",
+    },
+    {
+        value: "jobsite_hazard_or_equipment_failure",
+        label: "Jobsite Hazard / Equipment Breakdown (§15.2)",
+        description: "Power failure, structural hazard or tool breakdown. Strict pay-for-hours-worked.",
+        type: "hazard",
+    },
+];
+
 export function EndBookingModal({ booking, open, onOpenChange, onSuccess }: Props) {
-    const [step, setStep] = useState<Step>('DECISION');
-    const [loading, setLoading] = useState(false);
     const { toast } = useToast();
+    const [loading, setLoading] = useState(false);
 
-    // Form State
-    const [severity, setSeverity] = useState<Severity>('Warning');
-    const [type, setType] = useState<IncidentType>('Conduct');
-    const [notes, setNotes] = useState('');
-    const [photos, setPhotos] = useState<File[]>([]);
+    // Default 8-hour shift, 5 hours actual default for testing convenience
+    const scheduledHours = 8;
+    const [actualHours, setActualHours] = useState<number>(5);
+    const [reasonCode, setReasonCode] = useState<string>("convenience_job_finished");
+    const [workerAgreed, setWorkerAgreed] = useState<boolean>(true);
+    const [notes, setNotes] = useState<string>("");
+    const [causeSubReason, setCauseSubReason] = useState<string>("poor_workmanship");
 
-    const reset = () => {
-        setStep('DECISION');
-        setSeverity('Warning');
-        setType('Conduct');
-        setNotes('');
-        setPhotos([]);
+    // Tier lookup (snapshot or Level 2 default: 50% <12h)
+    const tier = booking.cancellation_tier_snapshot || {
+        tier_level: 2,
+        name: "Level 2 (Standard)",
+        fee_pct_lt_12h: 50,
     };
+    const lt12hPct = Number(tier.fee_pct_lt_12h ?? 50);
+
+    // Hourly rates estimation
+    const totalAmountCents = Number(booking.total_amount) || 0;
+    const hourlyBorrowerRate = totalAmountCents > 0
+        ? (totalAmountCents / 100) / scheduledHours
+        : 45; // sensible construction default
+
+    const unworkedHours = Math.max(0, scheduledHours - actualHours);
+
+    // Dynamic Financial Preview based on Spec §12.3
+    const calculation = useMemo(() => {
+        let billedHours = actualHours;
+        let borrowerOwed = 0;
+        let borrowerRefund = 0;
+        let requiresHold = false;
+        let holdReason = "";
+
+        const fullCost = scheduledHours * hourlyBorrowerRate;
+
+        if (reasonCode === "trial_period_rejection") {
+            billedHours = 0;
+            borrowerOwed = 0;
+            borrowerRefund = fullCost;
+            requiresHold = false;
+        } else if (reasonCode === "convenience_job_finished") {
+            // §12.3.1: Actual + (<12h% of unworked)
+            const unworkedPenaltyHours = (lt12hPct / 100) * unworkedHours;
+            billedHours = actualHours + unworkedPenaltyHours;
+            borrowerOwed = billedHours * hourlyBorrowerRate;
+            borrowerRefund = Math.max(0, fullCost - borrowerOwed);
+            requiresHold = !workerAgreed;
+            if (requiresHold) holdReason = "Worker did not sign mutual early release on-site.";
+        } else if (reasonCode === "dismissed_for_cause" || reasonCode === "worker_walked_off") {
+            // §12.3.2 / §12.3.3: Actual minus Lender penalty (<12h% of unworked)
+            const actualCost = actualHours * hourlyBorrowerRate;
+            const lenderPenalty = (lt12hPct / 100) * unworkedHours * hourlyBorrowerRate;
+            borrowerOwed = Math.max(0, actualCost - lenderPenalty);
+            borrowerRefund = Math.max(0, fullCost - borrowerOwed);
+            requiresHold = true;
+            holdReason = "Mandatory 4-hour contest window allows displaced party to verify incident report.";
+        } else {
+            // Weather / Hazard: Pay strictly for actual worked, 97% refund on unworked (absorbing PPF)
+            const actualCost = actualHours * hourlyBorrowerRate;
+            const unworkedValue = unworkedHours * hourlyBorrowerRate;
+            const unworkedRefund = Math.max(0, unworkedValue * 0.97);
+            borrowerOwed = actualCost + (unworkedValue - unworkedRefund);
+            borrowerRefund = unworkedRefund;
+            requiresHold = reasonCode === "weather_conditions" ? !workerAgreed : false;
+        }
+
+        return {
+            billedHours: Math.round(billedHours * 10) / 10,
+            borrowerOwed: Math.round(borrowerOwed * 100) / 100,
+            borrowerRefund: Math.round(borrowerRefund * 100) / 100,
+            requiresHold,
+            holdReason,
+        };
+    }, [actualHours, reasonCode, workerAgreed, scheduledHours, hourlyBorrowerRate, lt12hPct, unworkedHours]);
 
     const handleClose = () => {
-        reset();
+        setActualHours(5);
+        setReasonCode("convenience_job_finished");
+        setWorkerAgreed(true);
+        setNotes("");
         onOpenChange(false);
     };
 
-    const submitIncident = async (finalSeverity: Severity) => {
+    const handleSubmit = async () => {
         setLoading(true);
         try {
-            // NOTE: In a full implementation we would upload photos to Supabase Storage here and get URLs back.
-            // For MVP we send empty array.
-
             const payload = {
-                reason: "Cause",
-                incidentData: {
-                    severity: finalSeverity,
-                    type,
-                    notes,
-                    photoUrls: [] // Placeholder
-                }
+                reason_code: reasonCode,
+                actual_hours_worked: Number(actualHours),
+                scheduled_hours: scheduledHours,
+                notes: notes.trim() || undefined,
+                cause_sub_reason: reasonCode === "dismissed_for_cause" ? causeSubReason : undefined,
+                worker_agreed: workerAgreed,
             };
 
-            const res = await fetch(`/api/bookings/${booking.id}/end`, {
+            const res = await fetch(`/api/bookings/${booking.id}/disruptions/end-shift`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(payload),
             });
 
             const data = await res.json();
-            if (!res.ok) throw new Error(data.error || "Failed to submit incident");
+            if (!res.ok) throw new Error(data.error || "Failed to record disruption");
 
-            toast({ title: "Incident Reported", description: `Booking status updated to ${data.bookingStatus}` });
+            toast({
+                title: data.requires_four_hour_hold ? "Disruption Submitted — 4-Hour Contest Hold" : "Shift Ended & Settled",
+                description: data.requires_four_hour_hold
+                    ? "Financial settlement is paused for 4 hours. Displaced party may accept or contest."
+                    : `Settlement completed. Refund of $${data.settlement?.borrowerRefundAmount?.toFixed(2) ?? '0.00'} processed.`,
+            });
+
             onSuccess();
             handleClose();
         } catch (err: any) {
-            toast({ title: "Error", description: err.message, variant: "destructive" });
+            toast({ title: "Submission Error", description: err.message, variant: "destructive" });
+        } finally {
+            setLoading(false);
         }
-        setLoading(false);
     };
 
-    // Render Steps
-    const renderDecision = () => (
-        <div className="space-y-4">
-            <DialogDescription>
-                Why are you ending this booking? Your selection determines the refund and penalty rules.
-            </DialogDescription>
-            <div className="grid gap-4 mt-4">
-                <button
-                    onClick={() => setStep('CONVENIENCE')}
-                    className="flex flex-col text-left p-4 border rounded-xl hover:bg-gray-50 hover:border-primary/20 transition-all gap-1"
-                >
-                    <div className="flex items-center text-primary font-semibold gap-2">
-                        <Info size={18} /> End for Convenience
-                    </div>
-                    <span className="text-sm text-text-secondary">
-                        Project finished early, no longer needed, scheduling conflict.
-                        Subject to 24-hour notice periods and cancellation fees.
-                    </span>
-                </button>
-                <button
-                    onClick={() => setStep('CAUSE_FORM')}
-                    className="flex flex-col text-left p-4 border rounded-xl hover:bg-red-50 hover:border-red-300 border-red-100 transition-all gap-1"
-                >
-                    <div className="flex items-center text-red-700 font-semibold gap-2">
-                        <AlertTriangle size={18} /> End for Cause (Incident Report)
-                    </div>
-                    <span className="text-sm text-text-tertiary">
-                        Safety issue, severe misconduct, or property damage.
-                        Triggers immediate investigation and fast-track dispute.
-                    </span>
-                </button>
-            </div>
-        </div>
-    );
-
-    const renderConvenience = () => (
-        <div className="space-y-4 py-4">
-            <div className="bg-yellow-50 p-4 rounded-lg flex gap-3 text-yellow-800">
-                <Info className="flex-shrink-0 mt-0.5" size={18} />
-                <div className="text-sm">
-                    <strong>Standard Cancellation Rules Apply</strong>
-                    <p className="mt-1">For Convenience cancellations, please use the standard "Cancel" button on the booking card, which calculates the exact refund amount based on notice periods.</p>
-                </div>
-            </div>
-            <DialogFooter className="mt-4">
-                <Button variant="outline" onClick={() => setStep('DECISION')}>Go Back</Button>
-                <Button onClick={handleClose}>Got it, close</Button>
-            </DialogFooter>
-        </div>
-    );
-
-    const renderCauseForm = () => (
-        <div className="space-y-5 py-2">
-            <DialogDescription>
-                File an official incident report. This acts as a Fast-Track Dispute, skipping the normal timesheet approval loop.
-            </DialogDescription>
-
-            <div className="space-y-2">
-                <Label>Incident Type</Label>
-                <Select value={type} onValueChange={(val: IncidentType) => setType(val)}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="Safety">Safety Violation</SelectItem>
-                        <SelectItem value="Conduct">Severe Misconduct</SelectItem>
-                        <SelectItem value="Tardiness">Chronic Tardiness / No Show</SelectItem>
-                        <SelectItem value="Workmanship">Grossly Poor Workmanship</SelectItem>
-                        <SelectItem value="Property_Damage">Property Damage</SelectItem>
-                    </SelectContent>
-                </Select>
-            </div>
-
-            <div className="space-y-2">
-                <Label>Severity Level</Label>
-                <div className="grid grid-cols-2 gap-3">
-                    <button
-                        onClick={() => setSeverity('Warning')}
-                        className={`p-3 border rounded-lg text-sm text-left ${severity === 'Warning' ? 'bg-orange-50 border-orange-500' : 'hover:bg-gray-50'}`}
-                    >
-                        <strong className="block text-orange-700 mb-1">Warning (Level 1)</strong>
-                        <span className="text-text-secondary text-xs">Worker continues shift, but formal warning is documented.</span>
-                    </button>
-                    <button
-                        onClick={() => setSeverity('Critical')}
-                        className={`p-3 border rounded-lg text-sm text-left ${severity === 'Critical' ? 'bg-red-50 border-red-500' : 'hover:bg-gray-50'}`}
-                    >
-                        <strong className="block text-red-700 mb-1">Critical (Level 2)</strong>
-                        <span className="text-text-secondary text-xs">Severe violation requiring immediate removal from site.</span>
-                    </button>
-                </div>
-            </div>
-
-            <div className="space-y-2">
-                <Label>Detailed Notes (Required)</Label>
-                <Textarea
-                    value={notes}
-                    onChange={e => setNotes(e.target.value)}
-                    placeholder="Describe exactly what happened..."
-                    className="h-24"
-                />
-            </div>
-
-            <div className="space-y-2">
-                <Label>Evidence Photos (Optional)</Label>
-                <div className="border-2 border-dashed border-card-border rounded-lg p-6 text-center text-text-secondary text-sm flex flex-col items-center">
-                    <UploadCloud className="h-8 w-8 text-text-tertiary mb-2" />
-                    <span>Click to upload evidence photos</span>
-                    <span className="text-xs mt-1">Maximum 3 photos (MVP constraint)</span>
-                </div>
-            </div>
-
-            <DialogFooter>
-                <Button variant="outline" onClick={() => setStep('DECISION')}>Back</Button>
-                <Button  disabled={!notes.trim()} onClick={() => {
-                        if (severity === 'Critical') setStep('SAFETY_CHECK');
-                        else submitIncident('Warning');
-                    }}
-                >
-                    {severity === 'Warning' ? "Submit Warning" : "Continue"}
-                </Button>
-            </DialogFooter>
-        </div>
-    );
-
-    const renderSafetyCheck = () => (
-        <div className="space-y-6 py-4">
-            <div className="bg-red-50 text-red-800 p-5 rounded-xl border border-red-200 text-center">
-                <AlertTriangle className="h-10 w-10 mx-auto text-red-600 mb-3" />
-                <h3 className="text-lg font-bold mb-2">Safety Protocol Stop</h3>
-                <p className="text-sm">
-                    You are about to file a Critical Incident Report.
-                    Have you or your site supervisor physically notified the worker to stop working and leave the site?
-                </p>
-            </div>
-            <DialogFooter className="flex gap-3">
-                <Button variant="outline" className="flex-1" onClick={() => setStep('CAUSE_FORM')}>No, Go Back</Button>
-                <Button variant="destructive" className="flex-1" onClick={() => setStep('CRITICAL_FORK')}>Yes, Worker Notified</Button>
-            </DialogFooter>
-        </div>
-    );
-
-    const renderCriticalFork = () => (
-        <div className="space-y-4 py-2">
-            <DialogDescription>
-                You have filed a Critical Incident. The worker has been removed from site. How do you want to handle the booking?
-            </DialogDescription>
-
-            <div className="grid gap-4 mt-4">
-                <button
-                    onClick={() => submitIncident('Critical')} // Keeps booking active, just pauses payment
-                    disabled={loading}
-                    className="flex flex-col text-left p-4 border rounded-xl hover:bg-primary/5 border-primary/20 transition-all gap-1"
-                >
-                    <div className="flex items-center text-primary font-semibold gap-2">
-                        Option A: Dispute Shift Only (Keep Booking)
-                    </div>
-                    <span className="text-sm text-text-tertiary">
-                        Dispute today's timesheet but keep the worker scheduled for future days on this booking.
-                        Funds are paused in escrow until admin review.
-                    </span>
-                </button>
-                <button
-                    onClick={() => submitIncident('Critical')} // NOTE: In prod, this would also TERMINATE booking status to 'Cancelled'
-                    disabled={loading}
-                    className="flex flex-col text-left p-4 border rounded-xl hover:bg-red-50 border-red-200 transition-all gap-1"
-                >
-                    <div className="flex items-center text-red-700 font-semibold gap-2">
-                        Option B: End Booking & Dispute
-                    </div>
-                    <span className="text-sm text-text-tertiary">
-                        Terminate the entire booking immediately and dispute today's timesheet.
-                        Worker is released back to marketplace.
-                    </span>
-                </button>
-            </div>
-            {loading && <div className="text-center text-sm text-text-secondary py-2"><Loader2 className="animate-spin inline mr-2" /> Processing Incident...</div>}
-        </div>
-    );
-
-    let content = renderDecision();
-    let title = "End Booking";
-
-    if (step === 'CONVENIENCE') {
-        title = "End for Convenience";
-        content = renderConvenience();
-    } else if (step === 'CAUSE_FORM') {
-        title = "File Incident Report";
-        content = renderCauseForm();
-    } else if (step === 'SAFETY_CHECK') {
-        title = "Safety Protocol";
-        content = renderSafetyCheck();
-    } else if (step === 'CRITICAL_FORK') {
-        title = "Fork in the Road";
-        content = renderCriticalFork();
-    }
+    const selectedReasonObj = DISRUPTION_REASONS.find(r => r.value === reasonCode);
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="max-w-md">
+            <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
-                    <DialogTitle className="flex items-center gap-2">
-                        {step === 'CAUSE_FORM' || step === 'CRITICAL_FORK' || step === 'SAFETY_CHECK' ? <AlertTriangle className="text-red-500" size={20} /> : null}
-                        {title}
+                    <DialogTitle className="flex items-center gap-2 text-lg font-bold text-gray-900">
+                        <AlertTriangle className="text-orange-500" size={20} />
+                        Report Mid-Shift Disruption / End Shift Early
                     </DialogTitle>
+                    <DialogDescription className="text-xs text-text-secondary">
+                        Booking #{booking?.id?.slice(0, 8)} · Worker: {booking?.worker?.full_name}
+                    </DialogDescription>
                 </DialogHeader>
-                {content}
+
+                <div className="space-y-4 py-2">
+                    {/* Reason Code Selection */}
+                    <div className="space-y-1.5">
+                        <Label className="text-xs font-semibold text-gray-700">Disruption Reason (§15.2)</Label>
+                        <select
+                            value={reasonCode}
+                            onChange={(e) => setReasonCode(e.target.value)}
+                            className="w-full border border-card-border rounded-lg px-3 py-2 text-xs font-medium bg-white focus:outline-none focus:ring-2 focus:ring-blue-400"
+                        >
+                            {DISRUPTION_REASONS.map((r) => (
+                                <option key={r.value} value={r.value}>
+                                    {r.label}
+                                </option>
+                            ))}
+                        </select>
+                        <p className="text-[11px] text-text-tertiary">
+                            {selectedReasonObj?.description}
+                        </p>
+                    </div>
+
+                    {/* Cause sub-reason if Dismissed for Cause */}
+                    {reasonCode === "dismissed_for_cause" && (
+                        <div className="space-y-1.5 bg-red-50 p-3 rounded-lg border border-red-200">
+                            <Label className="text-xs font-semibold text-red-900">Cause Sub-Classification</Label>
+                            <select
+                                value={causeSubReason}
+                                onChange={(e) => setCauseSubReason(e.target.value)}
+                                className="w-full border border-red-300 rounded px-2.5 py-1.5 text-xs bg-white text-gray-900 focus:outline-none focus:ring-1 focus:ring-red-400"
+                            >
+                                <option value="poor_workmanship">Poor Workmanship / Skill Mismatch</option>
+                                <option value="safety_violation">Jobsite Safety Violation</option>
+                                <option value="misconduct_harassment">Misconduct / Harassment / Insubordination</option>
+                                <option value="unauthorized_substance">Intoxication / Controlled Substance</option>
+                            </select>
+                        </div>
+                    )}
+
+                    {/* Hours Worked Numeric Input */}
+                    <div className="grid grid-cols-2 gap-3 bg-gray-50 p-3 rounded-lg border border-card-border">
+                        <div>
+                            <Label className="text-xs font-semibold text-gray-700">Scheduled Hours</Label>
+                            <div className="mt-1 h-9 flex items-center px-3 bg-white border border-card-border rounded text-xs font-medium text-gray-500">
+                                {scheduledHours} hrs (Shift Total)
+                            </div>
+                        </div>
+                        <div>
+                            <Label className="text-xs font-semibold text-gray-700 flex items-center gap-1">
+                                <Clock size={12} className="text-blue-600" /> Actual Worked Hours
+                            </Label>
+                            <input
+                                type="number"
+                                step="0.5"
+                                min="0"
+                                max={scheduledHours}
+                                value={actualHours}
+                                onChange={(e) => setActualHours(Math.max(0, Math.min(scheduledHours, parseFloat(e.target.value) || 0)))}
+                                className="mt-1 w-full h-9 px-3 border border-card-border rounded text-xs font-bold text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-400"
+                            />
+                        </div>
+                    </div>
+
+                    {/* Mutual Agreement Checkbox */}
+                    {(reasonCode === "convenience_job_finished" || reasonCode === "weather_conditions") && (
+                        <div className="flex items-start gap-2 p-2.5 bg-blue-50/70 border border-blue-200 rounded-lg">
+                            <input
+                                type="checkbox"
+                                id="worker_agreed"
+                                checked={workerAgreed}
+                                onChange={(e) => setWorkerAgreed(e.target.checked)}
+                                className="mt-0.5 rounded text-blue-600 focus:ring-blue-500 cursor-pointer"
+                            />
+                            <label htmlFor="worker_agreed" className="text-xs text-blue-900 cursor-pointer leading-tight">
+                                <strong>Mutual On-Site Release:</strong> Worker verbally acknowledged and consented to early departure. (Enables immediate financial settlement without 4-hour hold).
+                            </label>
+                        </div>
+                    )}
+
+                    {/* Dynamic Financial Settlement Matrix */}
+                    <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2.5 text-xs">
+                        <div className="flex items-center justify-between pb-2 border-b border-slate-200">
+                            <span className="font-bold text-slate-800 flex items-center gap-1.5">
+                                <ShieldCheck size={14} className="text-blue-600" /> Settlement Breakdown (§12.3)
+                            </span>
+                            <span className="bg-blue-100 text-blue-800 text-[10px] font-bold px-2 py-0.5 rounded">
+                                Tier &lt;12h: {lt12hPct}%
+                            </span>
+                        </div>
+
+                        <div className="space-y-1.5 text-slate-600">
+                            <div className="flex justify-between">
+                                <span>Actual Worked Hours:</span>
+                                <span className="font-semibold text-slate-900">{actualHours} hrs</span>
+                            </div>
+                            <div className="flex justify-between">
+                                <span>Unworked Hours:</span>
+                                <span className="text-slate-700">{unworkedHours.toFixed(1)} hrs</span>
+                            </div>
+                            <div className="flex justify-between">
+                                <span>Effective Billed Hours to Borrower:</span>
+                                <span className="font-bold text-slate-900">{calculation.billedHours} hrs</span>
+                            </div>
+                            <div className="flex justify-between border-t border-slate-200 pt-1.5 font-bold text-slate-900">
+                                <span>Final Amount Billed:</span>
+                                <span className="text-slate-900">${calculation.borrowerOwed.toFixed(2)}</span>
+                            </div>
+                            <div className="flex justify-between font-bold text-emerald-700">
+                                <span>Borrower Refund Credit:</span>
+                                <span>${calculation.borrowerRefund.toFixed(2)}</span>
+                            </div>
+                        </div>
+
+                        {/* 4-Hour Contest Hold Notice */}
+                        {calculation.requiresHold ? (
+                            <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded p-2 text-[11px] leading-relaxed">
+                                ⏳ <strong>4-Hour Financial Hold Triggered:</strong> {calculation.holdReason} Funds and penalties are held in escrow for 4 hours to allow either party to accept or contest.
+                            </div>
+                        ) : (
+                            <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded p-2 text-[11px]">
+                                ✅ <strong>Immediate Settlement:</strong> Mutual agreement verified. Stripe refund and wage distributions execute instantly.
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Notes Field */}
+                    <div className="space-y-1">
+                        <Label className="text-xs font-semibold text-gray-700">Supervisor Notes / Explanation</Label>
+                        <Textarea
+                            value={notes}
+                            onChange={(e) => setNotes(e.target.value)}
+                            placeholder="Provide details on reasons for early departure..."
+                            className="text-xs h-20"
+                        />
+                    </div>
+                </div>
+
+                <DialogFooter className="gap-2 sm:gap-0">
+                    <Button variant="outline" onClick={handleClose} disabled={loading} className="text-xs">
+                        Cancel
+                    </Button>
+                    <Button
+                        onClick={handleSubmit}
+                        disabled={loading}
+                        className="bg-orange-600 hover:bg-orange-700 text-xs text-white"
+                    >
+                        {loading ? <><Loader2 size={13} className="mr-1.5 animate-spin" /> Submitting...</> : "Submit Mid-Shift Disruption"}
+                    </Button>
+                </DialogFooter>
             </DialogContent>
         </Dialog>
     );

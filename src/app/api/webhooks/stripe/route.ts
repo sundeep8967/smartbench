@@ -49,6 +49,41 @@ export async function POST(req: NextRequest) {
             const defenseResult = await submitStripeDisputeEvidence(stripe, supabase, dispute);
             console.log(`[Stripe Webhook] Automated evidence defense result for ${dispute.id}:`, defenseResult);
         }
+    } else if (event.type === 'charge.refunded' || event.type === 'charge.updated') {
+        // Stripe Radar Interventions (§4.4.1)
+        const charge = event.data.object as any;
+        const isFraud = charge.outcome?.risk_level === 'highest' || charge.fraud_details?.user_report === 'fraudulent';
+        const isRadarIntervention = isFraud || (event.type === 'charge.refunded' && charge.refunds?.data?.[0]?.reason === 'fraudulent');
+
+        if (isRadarIntervention) {
+            console.warn(`[Stripe Radar] Fraud intervention detected for charge ${charge.id}. Auto-cancelling affected bookings.`);
+            const paymentIntentId = charge.payment_intent;
+
+            if (paymentIntentId) {
+                const { data: affectedBookings } = await supabase
+                    .from('bookings')
+                    .select('id, borrower_company_id, lender_company_id, status')
+                    .eq('stripe_payment_intent_id', paymentIntentId)
+                    .in('status', ['Confirmed', 'Active']);
+
+                if (affectedBookings && affectedBookings.length > 0) {
+                    for (const b of affectedBookings) {
+                        await supabase.from('bookings').update({
+                            status: 'Cancelled',
+                            cancellation_reason: 'Stripe Radar Fraud Intervention: charge cancelled by fraud detection system (§4.4.1)',
+                            cancelled_at: new Date().toISOString(),
+                            disruption_status: 'Disputed',
+                        }).eq('id', b.id);
+
+                        await logSystemEvent(supabase, 'critical', 'stripe_radar', `Booking ${b.id} auto-cancelled due to Stripe Radar fraud intervention.`, {
+                            booking_id: b.id,
+                            charge_id: charge.id,
+                            risk_level: charge.outcome?.risk_level,
+                        });
+                    }
+                }
+            }
+        }
     } else if (event.type === 'account.updated') {
         const account = event.data.object as any;
         console.log(`[Stripe Webhook] Connected Account updated: ${account.id}`);

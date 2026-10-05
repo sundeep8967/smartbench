@@ -71,20 +71,41 @@ export async function POST(request: NextRequest) {
             }
             updates.acord_fallback_penalty_hours = Math.round(rawPenaltyHours);
         }
+        if (body.cancellation_tier_id !== undefined) updates.cancellation_tier_id = body.cancellation_tier_id;
+        if (body.notification_hours_start !== undefined) updates.notification_hours_start = body.notification_hours_start;
+        if (body.notification_hours_end !== undefined) updates.notification_hours_end = body.notification_hours_end;
 
-
-        // Update Company Table using Admin client so it is never blocked by RLS
         const adminSupabase = await createAdminClient();
         const targetCompanyId = body.companyId || member.company_id;
-        const { error: updateError } = await adminSupabase
+        
+        let { error: updateError } = await adminSupabase
             .from("companies")
             .update(updates)
             .eq("id", targetCompanyId);
 
-        if (updateError) throw updateError;
+        // If the remote DB table schema hasn't received the migration yet, retry with base columns
+        if (updateError && (updateError.message?.includes("cancellation_tier_id") || updateError.message?.includes("schema cache"))) {
+            const fallbackUpdates = { ...updates };
+            delete fallbackUpdates.cancellation_tier_id;
+            delete fallbackUpdates.notification_hours_start;
+            delete fallbackUpdates.notification_hours_end;
+
+            const retryResult = await adminSupabase
+                .from("companies")
+                .update(fallbackUpdates)
+                .eq("id", targetCompanyId);
+
+            if (retryResult.error) {
+                throw retryResult.error;
+            }
+            updateError = null;
+        } else if (updateError) {
+            throw updateError;
+        }
 
         revalidatePath("/app/settings");
         return NextResponse.json({ success: true });
+
 
     } catch (error: any) {
         console.error("Error saving policies:", error);

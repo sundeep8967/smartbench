@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
     Calendar, Search, MapPin, LayoutGrid,
-    List, X, AlertTriangle, Loader2, Star, ChevronDown, CloudRain, Clock, UserCheck
+    List, X, AlertTriangle, Loader2, Star, ChevronDown, CloudRain, Clock, UserCheck, UserX
 } from "lucide-react";
 import useSWR from "swr";
 import { fetcher } from "@/lib/swr-fetcher";
@@ -22,6 +22,26 @@ import Papa from "papaparse";
 import { TablePagination } from "@/components/ui/table-pagination";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
+// Canonical Reason Codes & Tiers for Pre-Shift Booking Cancellation (Spec §6.1, §9, §15)
+const REASON_CODES_BORROWER = [
+    { value: "project_schedule_change", label: "Project Schedule Change", description: "Internal client timeline or scope modification" },
+    { value: "weather_related", label: "Weather Cancellation (Severe / Inclement)", description: "Extreme rain, wind, heat or freeze warning" },
+    { value: "jobsite_conditions_or_safety", label: "Jobsite Conditions or Safety Issue", description: "Unforeseen site hazard or closure" },
+    { value: "supervisor_unavailable", label: "Site Supervisor Unavailable", description: "No designated overseer present" },
+    { value: "booked_in_error", label: "Booked in Error", description: "Accidental double-booking or wrong date" },
+    { value: "no_longer_needed", label: "No Longer Needed", description: "Surplus headcount requirement" },
+    { value: "other", label: "Other (Requires Explanation)", description: "Custom specific explanation" },
+];
+
+const REASON_CODES_LENDER = [
+    { value: "worker_unavailable_or_sick", label: "Worker Unavailable or Sick", description: "Staff illness or emergency" },
+    { value: "transportation_failure", label: "Transportation Failure", description: "Vehicle breakdown or transit delay" },
+    { value: "employment_ended", label: "Employment Ended", description: "Worker separated from lending company" },
+    { value: "booked_in_error", label: "Booked in Error", description: "Scheduling error by lender" },
+    { value: "overbooked", label: "Overbooked", description: "Worker already assigned to priority commitment" },
+    { value: "other", label: "Other (Requires Explanation)", description: "Custom specific explanation" },
+];
+
 // Cancel Confirmation Dialog
 function CancelDialog({
     booking,
@@ -31,14 +51,19 @@ function CancelDialog({
 }: {
     booking: any;
     onClose: () => void;
-    onConfirm: (fault: "borrower" | "lender", reason: string) => void;
+    onConfirm: (fault: "borrower" | "lender", reason: string, reasonCode: string, weatherCategory?: string) => void;
     loading: boolean;
 }) {
     const [fault, setFault] = useState<"borrower" | "lender">("borrower");
+    const [reasonCode, setReasonCode] = useState(
+        fault === "borrower" ? "project_schedule_change" : "worker_unavailable_or_sick"
+    );
+    const [weatherCategory, setWeatherCategory] = useState("rain_or_storm");
     const [reason, setReason] = useState("");
+
     const startDate = new Date(booking.start_date);
     const now = Date.now();
-    const hoursUntilStart = (startDate.getTime() - now) / (1000 * 60 * 60);
+    const hoursUntilStart = Math.max(0, (startDate.getTime() - now) / (1000 * 60 * 60));
     const shiftStarted = now >= startDate.getTime();
     const totalCents = Number(booking.total_amount) || 0;
     const serviceFeeCents = Number(booking.service_fee_amount) || 0;
@@ -50,29 +75,75 @@ function CancelDialog({
     };
     const trialDurationMinutes = trialMinutesMap[trialPolicy] ?? 0;
     const hasTrial = trialDurationMinutes > 0;
-
-    // Must be Active booking and shift must have already started
     const isTrialCandidate = hasTrial && shiftStarted && booking.status === "Active";
 
-    const expectedRefundCents = fault === "lender"
-        ? totalCents
-        : isTrialCandidate
-            ? totalCents
-            : hoursUntilStart >= 24 ? totalCents : Math.max(0, totalCents - serviceFeeCents);
+    // Cancellation Tier lookup (booking snapshot or Level 2 Standard Default: 50% <12h)
+    const tier = booking.cancellation_tier_snapshot || {
+        tier_level: 2,
+        name: "Standard",
+        fee_pct_lt_12h: 50,
+        fee_pct_12_24h: 0,
+        fee_pct_24_48h: 0,
+        fee_pct_48_72h: 0,
+        fee_pct_gt_72h: 0,
+    };
+
+    // Calculate penalty percentage based on remaining hours
+    let penaltyPct = 0;
+    let windowLabel = ">72 hours notice";
+    if (hoursUntilStart < 12) {
+        penaltyPct = tier.fee_pct_lt_12h ?? 50;
+        windowLabel = "< 12 hours before start";
+    } else if (hoursUntilStart < 24) {
+        penaltyPct = tier.fee_pct_12_24h ?? 0;
+        windowLabel = "12 – 24 hours before start";
+    } else if (hoursUntilStart < 48) {
+        penaltyPct = tier.fee_pct_24_48h ?? 0;
+        windowLabel = "24 – 48 hours before start";
+    } else if (hoursUntilStart < 72) {
+        penaltyPct = tier.fee_pct_48_72h ?? 0;
+        windowLabel = "48 – 72 hours before start";
+    } else {
+        penaltyPct = tier.fee_pct_gt_72h ?? 0;
+        windowLabel = "> 72 hours before start";
+    }
+
+    const isWeatherWaiver = fault === "borrower" && reasonCode === "weather_related";
+    const penaltyAmountCents = Math.round((penaltyPct / 100) * totalCents);
+
+    let expectedRefundCents = totalCents;
+    if (fault === "lender") {
+        expectedRefundCents = totalCents;
+    } else if (isTrialCandidate) {
+        expectedRefundCents = totalCents;
+    } else if (isWeatherWaiver) {
+        // Spec §9: 97% refund (3% Stripe payment processing absorbed)
+        expectedRefundCents = Math.max(0, Math.round(totalCents * 0.97));
+    } else if (penaltyPct > 0) {
+        expectedRefundCents = Math.max(0, totalCents - penaltyAmountCents);
+    } else if (hoursUntilStart < 24) {
+        expectedRefundCents = Math.max(0, totalCents - serviceFeeCents);
+    } else {
+        expectedRefundCents = totalCents;
+    }
+
+    const currentReasonList = fault === "borrower" ? REASON_CODES_BORROWER : REASON_CODES_LENDER;
 
     return (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md">
+            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
                 <div className="p-6 border-b border-card-border">
                     <div className="flex items-center gap-3 mb-1">
                         <div className="w-10 h-10 bg-red-100 rounded-full flex items-center justify-center">
                             <AlertTriangle size={18} className="text-red-600" />
                         </div>
-                        <h2 className="text-lg font-bold text-gray-900">Cancel Booking</h2>
+                        <div>
+                            <h2 className="text-lg font-bold text-gray-900">Cancel Booking</h2>
+                            <p className="text-xs text-text-secondary">
+                                Booking #{booking.id.slice(0, 8)} · {booking.worker?.full_name}
+                            </p>
+                        </div>
                     </div>
-                    <p className="text-sm text-text-secondary mt-1">
-                        Booking #{booking.id.slice(0, 8)} · {booking.worker?.full_name}
-                    </p>
                 </div>
 
                 <div className="p-6 space-y-5">
@@ -81,15 +152,23 @@ function CancelDialog({
                         <label className="text-sm font-semibold text-text-secondary">Who is at fault?</label>
                         <div className="grid grid-cols-2 gap-3">
                             <button
-                                onClick={() => setFault("borrower")}
-                                className={`border rounded-lg p-3 text-sm font-medium transition-all ${fault === "borrower" ? "border-primary bg-primary/5 text-primary" : "border-card-border hover:border-table-border text-text-tertiary"}`}
+                                type="button"
+                                onClick={() => {
+                                    setFault("borrower");
+                                    setReasonCode("project_schedule_change");
+                                }}
+                                className={`border rounded-lg p-3 text-sm font-medium transition-all text-left ${fault === "borrower" ? "border-primary bg-primary/5 text-primary" : "border-card-border hover:border-table-border text-text-tertiary"}`}
                             >
-                                <div className="font-semibold">Our Company</div>
-                                <div className="text-xs opacity-70 mt-0.5">We are cancelling</div>
+                                <div className="font-semibold">Our Company (Borrower)</div>
+                                <div className="text-xs opacity-70 mt-0.5">We are initiating cancel</div>
                             </button>
                             <button
-                                onClick={() => setFault("lender")}
-                                className={`border rounded-lg p-3 text-sm font-medium transition-all ${fault === "lender" ? "border-orange-500 bg-orange-50 text-orange-800" : "border-card-border hover:border-table-border text-text-tertiary"}`}
+                                type="button"
+                                onClick={() => {
+                                    setFault("lender");
+                                    setReasonCode("worker_unavailable_or_sick");
+                                }}
+                                className={`border rounded-lg p-3 text-sm font-medium transition-all text-left ${fault === "lender" ? "border-orange-500 bg-orange-50 text-orange-800" : "border-card-border hover:border-table-border text-text-tertiary"}`}
                             >
                                 <div className="font-semibold">Lender at Fault</div>
                                 <div className="text-xs opacity-70 mt-0.5">They failed to deliver</div>
@@ -97,48 +176,133 @@ function CancelDialog({
                         </div>
                     </div>
 
-                    {/* Refund Summary */}
-                    <div className="bg-gray-50 rounded-lg p-4 space-y-2 text-sm">
-                        <p className="font-semibold text-text-secondary">Refund Summary</p>
-                        <div className="flex justify-between text-text-tertiary">
-                            <span>Total Paid</span>
-                            <span className="font-medium">${(totalCents / 100).toFixed(2)}</span>
-                        </div>
-                        {fault === "borrower" && isTrialCandidate ? (
-                            <div className="flex justify-between text-blue-700 bg-blue-50 border border-blue-200 rounded px-2 py-1 text-xs mt-1">
-                                <span>Platform Fee Waived (Trial Period):</span>
-                                <span className="font-bold">-${(serviceFeeCents / 100).toFixed(2)} (Waived 100%)</span>
+                    {/* Reason Code Dropdown */}
+                    <div className="space-y-1.5">
+                        <label className="text-sm font-semibold text-text-secondary">
+                            Reason Code <span className="text-red-500">*</span>
+                        </label>
+                        <select
+                            value={reasonCode}
+                            onChange={(e) => setReasonCode(e.target.value)}
+                            className="w-full border border-card-border rounded-lg px-3 py-2.5 text-sm text-gray-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-400 font-medium"
+                        >
+                            {currentReasonList.map((rc) => (
+                                <option key={rc.value} value={rc.value}>
+                                    {rc.label}
+                                </option>
+                            ))}
+                        </select>
+                        <p className="text-xs text-text-tertiary">
+                            {currentReasonList.find((rc) => rc.value === reasonCode)?.description}
+                        </p>
+                    </div>
+
+                    {/* Weather Subcategory if Weather is selected */}
+                    {isWeatherWaiver && (
+                        <div className="bg-blue-50/70 border border-blue-200 rounded-lg p-3.5 space-y-2">
+                            <div className="flex items-center gap-2 text-xs font-semibold text-blue-900">
+                                <CloudRain size={16} className="text-blue-600" />
+                                <span>Weather Category (Spec §9 Waiver Criteria)</span>
                             </div>
-                        ) : fault === "borrower" && hoursUntilStart < 24 ? (
-                            <div className="flex justify-between text-text-tertiary">
-                                <span>Service Fee Retained (late cancel)</span>
-                                <span className="font-medium text-red-600">-${(serviceFeeCents / 100).toFixed(2)}</span>
-                            </div>
-                        ) : null}
-                        <div className="flex justify-between font-bold text-gray-900 border-t pt-2 mt-2">
-                            <span>You Will Receive</span>
-                            <span className="text-green-700">${(expectedRefundCents / 100).toFixed(2)}</span>
+                            <select
+                                value={weatherCategory}
+                                onChange={(e) => setWeatherCategory(e.target.value)}
+                                className="w-full border border-blue-300 rounded px-2.5 py-1.5 text-xs text-gray-800 bg-white focus:outline-none focus:ring-1 focus:ring-blue-500"
+                            >
+                                <option value="rain_or_storm">Heavy Rain / Thunderstorm</option>
+                                <option value="excessive_heat">Excessive Heat Warning (&gt;105°F)</option>
+                                <option value="freezing_snow">Severe Snow / Ice / Sub-Freezing</option>
+                                <option value="high_winds">High Wind Advisory / Hurricane Warning</option>
+                                <option value="air_quality">Hazardous Air Quality / Wildfire Smoke</option>
+                            </select>
+                            <p className="text-[11px] text-blue-700 leading-relaxed">
+                                🛡️ <strong>Weather Waiver Policy:</strong> Weather-related cancellations are metric-neutral. No reliability strike is incurred, platform penalty is waived, and borrower receives a 97% refund (3% payment processing fee retained).
+                            </p>
                         </div>
+                    )}
+
+                    {/* Cancellation Tier & Notice Window Penalty Matrix */}
+                    <div className="bg-gray-50 rounded-xl p-4 space-y-3 border border-gray-200/80">
+                        <div className="flex items-center justify-between text-xs pb-2 border-b border-gray-200">
+                            <span className="font-semibold text-gray-700 flex items-center gap-1.5">
+                                <Clock size={14} className="text-gray-500" />
+                                Notice Window: {windowLabel}
+                            </span>
+                            <span className="bg-blue-100 text-blue-800 font-medium px-2 py-0.5 rounded-full text-[11px]">
+                                {tier.name || `Level ${tier.tier_level || 2}`} Tier
+                            </span>
+                        </div>
+
+                        {/* Financial Details */}
+                        <div className="space-y-1.5 text-xs text-text-secondary">
+                            <div className="flex justify-between">
+                                <span>Total Booking Value:</span>
+                                <span className="font-medium text-gray-900">${(totalCents / 100).toFixed(2)}</span>
+                            </div>
+                            <div className="flex justify-between">
+                                <span>Remaining Notice Hours:</span>
+                                <span className="font-semibold text-gray-800">
+                                    {Math.floor(hoursUntilStart)}h {Math.round((hoursUntilStart % 1) * 60)}m
+                                </span>
+                            </div>
+
+                            {/* Penalty Estimate Row */}
+                            {fault === "borrower" && !isWeatherWaiver && !isTrialCandidate && (
+                                <div className="flex justify-between text-red-600 font-medium pt-1">
+                                    <span>Cancellation Tier Penalty ({penaltyPct}%):</span>
+                                    <span>-${(penaltyAmountCents / 100).toFixed(2)}</span>
+                                </div>
+                            )}
+
+                            {isWeatherWaiver && (
+                                <div className="flex justify-between text-blue-600 font-medium pt-1">
+                                    <span>Weather Waiver (0% Penalty, 3% Processing):</span>
+                                    <span>-${((totalCents - expectedRefundCents) / 100).toFixed(2)}</span>
+                                </div>
+                            )}
+
+                            {isTrialCandidate && (
+                                <div className="flex justify-between text-emerald-600 font-medium pt-1">
+                                    <span>Trial Period Guarantee (100% Waived):</span>
+                                    <span>-$0.00</span>
+                                </div>
+                            )}
+
+                            {/* Final Refund */}
+                            <div className="flex justify-between text-sm font-bold text-gray-900 border-t border-gray-200 pt-2 mt-2">
+                                <span>Estimated Refund:</span>
+                                <span className="text-emerald-700 text-base">
+                                    ${(expectedRefundCents / 100).toFixed(2)}
+                                </span>
+                            </div>
+                        </div>
+
+                        {/* Status Footnote */}
                         {fault === "lender" && (
-                            <p className="text-xs text-green-600 font-medium">✅ Full refund — lender at fault</p>
-                        )}
-                        {fault === "borrower" && isTrialCandidate && (
-                            <p className="text-xs text-blue-600 font-medium">
-                                🛡️ Trial Period Waiver Applied: SmartBench waives the 30% platform fee. You get all your money back, less the Stripe processing fee.
+                            <p className="text-xs text-emerald-600 font-medium">
+                                ✅ 100% Full Refund — Lender fault or statutory recall window.
                             </p>
                         )}
-                        {fault === "borrower" && !isTrialCandidate && hoursUntilStart < 24 && (
-                            <p className="text-xs text-orange-600 font-medium">⚠️ {Math.round(hoursUntilStart)}h until start — service fee retained</p>
+                        {fault === "borrower" && penaltyPct > 0 && !isWeatherWaiver && (
+                            <p className="text-[11px] text-amber-700">
+                                ⚠️ Late notice penalty applies under Level {tier.tier_level || 2} ({tier.name}). 50% of the penalty is distributed to the displaced lender/worker.
+                            </p>
                         )}
                     </div>
 
-                    {/* Reason */}
+                    {/* Reason Textarea */}
                     <div className="space-y-1.5">
-                        <label className="text-sm font-medium text-text-tertiary">Reason (optional)</label>
+                        <label className="text-sm font-medium text-text-tertiary">
+                            Additional Notes {reasonCode === "other" && <span className="text-red-500">*</span>}
+                        </label>
                         <textarea
                             value={reason}
-                            onChange={e => setReason(e.target.value)}
-                            placeholder="Brief explanation for cancellation..."
+                            onChange={(e) => setReason(e.target.value)}
+                            placeholder={
+                                reasonCode === "other"
+                                    ? "Please provide mandatory detailed reason (min 5 chars)..."
+                                    : "Brief optional explanation for company records..."
+                            }
                             className="w-full border border-card-border rounded-lg px-3 py-2.5 text-sm text-gray-800 resize-none focus:outline-none focus:ring-2 focus:ring-blue-400"
                             rows={2}
                         />
@@ -149,10 +313,18 @@ function CancelDialog({
                     <Button variant="outline" className="flex-1" onClick={onClose} disabled={loading}>
                         Keep Booking
                     </Button>
-                    <Button className="flex-1 bg-red-600 hover:bg-red-700 " onClick={() => onConfirm(fault, reason)}
-                        disabled={loading}
+                    <Button
+                        className="flex-1 bg-red-600 hover:bg-red-700"
+                        onClick={() => onConfirm(fault, reason, reasonCode, isWeatherWaiver ? weatherCategory : undefined)}
+                        disabled={loading || (reasonCode === "other" && reason.trim().length < 5)}
                     >
-                        {loading ? <><Loader2 size={15} className="mr-2 animate-spin" /> Processing...</> : "Confirm Cancel"}
+                        {loading ? (
+                            <>
+                                <Loader2 size={15} className="mr-2 animate-spin" /> Processing...
+                            </>
+                        ) : (
+                            "Confirm Cancellation"
+                        )}
                     </Button>
                 </div>
             </div>
@@ -185,14 +357,19 @@ export default function BookingsPage() {
     const [isProfileOpen, setIsProfileOpen] = useState(false);
     const [profileLoadingId, setProfileLoadingId] = useState<string | null>(null);
     const [actionLoading, setActionLoading] = useState(false);
+    const [contestTarget, setContestTarget] = useState<any | null>(null);
+    const [contestActionLoading, setContestActionLoading] = useState(false);
+    const [contestNotes, setContestNotes] = useState("");
+    const [noShowTarget, setNoShowTarget] = useState<any | null>(null);
+    const [noShowLoading, setNoShowLoading] = useState(false);
+    const [noShowEvidenceNotes, setNoShowEvidenceNotes] = useState("");
     const { toast } = useToast();
-
     const [currentPage, setCurrentPage] = useState(1);
     const itemsPerPage = 12;
 
     const { data, isLoading: loading, mutate } = useSWR('/api/bookings', fetcher, {
-        revalidateOnFocus: false,
-        dedupingInterval: 30000,
+        revalidateOnFocus: true,
+        dedupingInterval: 0,
     });
 
     const bookings: any[] = data || [];
@@ -317,14 +494,25 @@ export default function BookingsPage() {
         }
     };
 
-    const handleCancelConfirm = async (fault: "borrower" | "lender", reason: string) => {
+    const handleCancelConfirm = async (
+        fault: "borrower" | "lender",
+        reason: string,
+        reasonCode: string,
+        weatherCategory?: string
+    ) => {
         if (!cancelTarget) return;
         setCancelLoading(true);
         try {
             const res = await fetch("/api/bookings/cancel", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ booking_id: cancelTarget.id, fault, reason }),
+                body: JSON.stringify({
+                    booking_id: cancelTarget.id,
+                    fault,
+                    reason,
+                    reason_code: reasonCode,
+                    evidence: weatherCategory ? { weatherCategory } : undefined,
+                }),
             });
             const result = await res.json();
             if (!res.ok) throw new Error(result.error || "Cancel failed");
@@ -405,7 +593,72 @@ export default function BookingsPage() {
         }
     };
 
-    const statusBadgeClass = (status: string) => {
+    const handleContestResolution = async (action: 'accept' | 'contest') => {
+        if (!contestTarget) return;
+        setContestActionLoading(true);
+        try {
+            const res = await fetch(`/api/bookings/${contestTarget.id}/contest`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    action,
+                    evidence_notes: contestNotes.trim() || undefined,
+                }),
+            });
+            const result = await res.json();
+            if (!res.ok) throw new Error(result.error || "Failed to process contest resolution");
+            toast({
+                title: action === 'accept' ? "Settlement Accepted" : "Contest Registered",
+                description: action === 'accept'
+                    ? "Financial distributions processed immediately."
+                    : "Dispute submitted to admin evidence locker for investigation.",
+                variant: action === 'accept' ? "default" : "destructive",
+            });
+            setContestTarget(null);
+            setContestNotes("");
+            await mutate();
+        } catch (err: any) {
+            toast({ title: "Contest Error", description: err.message, variant: "destructive" });
+        } finally {
+            setContestActionLoading(false);
+        }
+    };
+
+    const handleReportNoShow = async () => {
+        if (!noShowTarget) return;
+        setNoShowLoading(true);
+        try {
+            const res = await fetch(`/api/bookings/${noShowTarget.id}/no-show`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    type: "worker_no_show",
+                    evidence_notes: noShowEvidenceNotes.trim() || undefined,
+                }),
+            });
+            const result = await res.json();
+            if (!res.ok) throw new Error(result.error || "Failed to submit No-Show report");
+            toast({
+                title: "Worker No-Show Reported",
+                description: "4-hour contest window activated for Lender. Full refund hold initiated.",
+            });
+            setNoShowTarget(null);
+            setNoShowEvidenceNotes("");
+            await mutate();
+        } catch (err: any) {
+            toast({ title: "No-Show Error", description: err.message, variant: "destructive" });
+        } finally {
+            setNoShowLoading(false);
+        }
+    };
+
+    const statusBadgeClass = (status: string, disruptionStatus?: string) => {
+        if (disruptionStatus === "Pending_Contest") {
+            return "bg-amber-100 text-amber-900 border border-amber-300 animate-pulse";
+        }
+        if (disruptionStatus === "Disputed") {
+            return "bg-purple-100 text-purple-900 border border-purple-300";
+        }
         switch (status?.toLowerCase()) {
             case "confirmed":
             case "active":
@@ -444,7 +697,7 @@ export default function BookingsPage() {
                 />
             )}
 
-            {/* End Booking Dialog */}
+            {/* End Booking / Disruption Dialog */}
             {endBookingTarget && (
                 <EndBookingModal
                     open={!!endBookingTarget}
@@ -452,6 +705,127 @@ export default function BookingsPage() {
                     booking={endBookingTarget}
                     onSuccess={() => { mutate(); setEndBookingTarget(null); }}
                 />
+            )}
+
+            {/* 4-Hour Contest Resolution Modal (§10.1 & §14) */}
+            {contestTarget && (
+                <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+                    <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 space-y-4">
+                        <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 bg-amber-100 rounded-full flex items-center justify-center text-amber-700">
+                                <Clock size={20} />
+                            </div>
+                            <div>
+                                <h3 className="font-bold text-gray-900 text-base">4-Hour Contest Window Resolution</h3>
+                                <p className="text-xs text-text-secondary">Booking #{contestTarget.id.slice(0, 8)}</p>
+                            </div>
+                        </div>
+
+                        <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-900 space-y-1.5">
+                            <p className="font-semibold">
+                                Reason Reported: <span className="font-bold text-amber-950">{contestTarget.contest_details?.reason_code || "Disruption / Early Departure"}</span>
+                            </p>
+                            <p className="text-[11px] leading-relaxed">
+                                A mid-shift disruption or early departure was logged. You have 4 hours to review the settlement terms. If uncontested, the system auto-settles when the timer expires.
+                            </p>
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <label className="text-xs font-semibold text-gray-700">Contest Notes / Evidence (Required if Contesting)</label>
+                            <textarea
+                                value={contestNotes}
+                                onChange={(e) => setContestNotes(e.target.value)}
+                                placeholder="State why this disruption should be contested..."
+                                className="w-full border border-card-border rounded-lg p-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-amber-400"
+                                rows={3}
+                            />
+                        </div>
+
+                        <div className="flex gap-2.5 pt-2">
+                            <Button
+                                variant="outline"
+                                className="flex-1 text-xs"
+                                onClick={() => { setContestTarget(null); setContestNotes(""); }}
+                                disabled={contestActionLoading}
+                            >
+                                Close
+                            </Button>
+                            <Button
+                                className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-xs text-white"
+                                onClick={() => handleContestResolution('accept')}
+                                disabled={contestActionLoading}
+                            >
+                                {contestActionLoading ? <Loader2 size={13} className="animate-spin mr-1" /> : null}
+                                Accept Settlement
+                            </Button>
+                            <Button
+                                className="flex-1 bg-red-600 hover:bg-red-700 text-xs text-white"
+                                onClick={() => handleContestResolution('contest')}
+                                disabled={contestActionLoading || !contestNotes.trim()}
+                            >
+                                {contestActionLoading ? <Loader2 size={13} className="animate-spin mr-1" /> : null}
+                                Contest Disruption
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Report No-Show Modal (§12.1.2) */}
+            {noShowTarget && (
+                <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+                    <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 space-y-4">
+                        <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 bg-red-100 rounded-full flex items-center justify-center text-red-700">
+                                <AlertTriangle size={20} />
+                            </div>
+                            <div>
+                                <h3 className="font-bold text-gray-900 text-base">Report Worker No-Show</h3>
+                                <p className="text-xs text-text-secondary">Booking #{noShowTarget.id.slice(0, 8)} · {noShowTarget.worker?.full_name}</p>
+                            </div>
+                        </div>
+
+                        <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-xs text-red-950 space-y-1.5">
+                            <p className="font-semibold flex items-center gap-1.5">
+                                <Clock size={13} className="text-red-600" />
+                                30-Minute Check-In Threshold Enforced (§12.1)
+                            </p>
+                            <p className="text-[11px] text-red-900 leading-relaxed">
+                                Worker has not clocked in 30+ minutes past the scheduled shift start time. Reporting a No-Show initiates a full refund to the borrower and activates a 4-hour contest window for the lender.
+                            </p>
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <label className="text-xs font-semibold text-gray-700">On-Site Evidence / Notes (Optional)</label>
+                            <textarea
+                                value={noShowEvidenceNotes}
+                                onChange={(e) => setNoShowEvidenceNotes(e.target.value)}
+                                placeholder="e.g. Worker did not arrive at muster point; multiple call attempts unanswered..."
+                                className="w-full border border-card-border rounded-lg p-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-red-400"
+                                rows={3}
+                            />
+                        </div>
+
+                        <div className="flex gap-2.5 pt-2">
+                            <Button
+                                variant="outline"
+                                className="flex-1 text-xs"
+                                onClick={() => { setNoShowTarget(null); setNoShowEvidenceNotes(""); }}
+                                disabled={noShowLoading}
+                            >
+                                Cancel
+                            </Button>
+                            <Button
+                                className="flex-1 bg-red-600 hover:bg-red-700 text-xs text-white"
+                                onClick={handleReportNoShow}
+                                disabled={noShowLoading}
+                            >
+                                {noShowLoading ? <Loader2 size={13} className="animate-spin mr-1" /> : <AlertTriangle size={13} className="mr-1" />}
+                                Submit No-Show
+                            </Button>
+                        </div>
+                    </div>
+                </div>
             )}
 
             {/* COI Verification Modal — v3.0 spec */}
@@ -684,6 +1058,52 @@ export default function BookingsPage() {
                 </div>
             )}
 
+            {/* 4-Hour Disruption & No-Show Contest Window Alert Banner (§10.1 & §14) */}
+            {bookings.some((b: any) => b.disruption_status === 'Pending_Contest') && (
+                <div className="bg-amber-500/10 border-2 border-amber-500/30 rounded-xl p-4 flex flex-col gap-3 text-amber-950">
+                    {bookings.filter((b: any) => b.disruption_status === 'Pending_Contest').map((b: any) => {
+                        const deadline = b.contest_deadline_at ? new Date(b.contest_deadline_at) : null;
+                        const isClaimedByMe = b.contest_details?.claimed_by === userId;
+                        const isWorkerNoShow = b.contest_details?.claim_type === 'worker_no_show';
+                        const deadlineTimeStr = deadline ? deadline.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : "4 hours";
+
+                        return (
+                            <div key={b.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-amber-300/40 last:border-b-0 pb-2 last:pb-0">
+                                <div className="flex items-start gap-3">
+                                    <div className="w-9 h-9 rounded-full bg-amber-500 text-white flex items-center justify-center shrink-0 mt-0.5">
+                                        <Clock size={18} />
+                                    </div>
+                                    <div>
+                                        <p className="font-bold text-sm text-gray-950 flex items-center gap-2">
+                                            {isWorkerNoShow ? "🚨 Worker No-Show Reported — 4-Hour Contest Window" : "⏳ 4-Hour Financial Contest Window Active"}
+                                            <span className="bg-amber-200 text-amber-900 text-[10px] font-extrabold px-2 py-0.5 rounded-full uppercase tracking-wider">
+                                                Spec §10.1
+                                            </span>
+                                        </p>
+                                        <p className="text-xs text-amber-900/90 mt-0.5">
+                                            Booking #{b.id.slice(0, 8)} ({b.worker?.full_name}):{" "}
+                                            <strong>
+                                                {b.is_lender ? "Lender" : "Borrower"} has until {deadlineTimeStr} to contest or accept settlement.
+                                            </strong>{" "}
+                                            Uncontested claims will auto-execute full refund and deductions at expiration.
+                                        </p>
+                                    </div>
+                                </div>
+                                <div className="flex items-center gap-2 shrink-0">
+                                    <Button
+                                        size="sm"
+                                        className="bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shadow-xs"
+                                        onClick={() => setContestTarget(b)}
+                                    >
+                                        Review #{b.id.slice(0, 8)}
+                                    </Button>
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
+            )}
+
             {/* Unified Filter Bar */}
             <div className="flex items-stretch bg-white rounded-lg border border-card-border shadow-sm overflow-hidden mb-dynamic overflow-x-auto">
                 {/* Search */}
@@ -791,8 +1211,8 @@ export default function BookingsPage() {
                                         </div>
                                     </div>
                                 </div>
-                                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold shrink-0 ${statusBadgeClass(booking.status)}`}>
-                                    {booking.status}
+                                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold shrink-0 ${statusBadgeClass(booking.status, booking.disruption_status)}`}>
+                                    {booking.disruption_status === 'Pending_Contest' ? '⏳ 4h Contest Hold' : booking.disruption_status === 'Disputed' ? '⚠️ Disputed' : booking.status}
                                 </span>
                             </div>
                             <div className="space-y-3 text-sm">
@@ -839,7 +1259,7 @@ export default function BookingsPage() {
                                     {!isWorkerOnly && booking.total_amount && (
                                         <span className="font-bold text-gray-900">${(booking.total_amount / 100).toFixed(2)}</span>
                                     )}
-                                    {!isWorkerOnly && booking.status === "Active" && (
+                                    {!isWorkerOnly && booking.status === "Active" && !['Pending_Contest', 'Disputed'].includes(booking.disruption_status) && (
                                         <div className="flex items-center gap-1.5">
                                             {!booking.is_lender && (
                                                 <button
@@ -850,11 +1270,21 @@ export default function BookingsPage() {
                                                     <CloudRain size={12} /> Weather Delay
                                                 </button>
                                             )}
+                                            {!booking.is_lender && (
+                                                <button
+                                                    onClick={() => setNoShowTarget(booking)}
+                                                    className="text-xs text-red-600 hover:text-red-800 font-medium flex items-center gap-1 bg-red-50 px-2 py-1 rounded"
+                                                    title="Report Worker No-Show (30+ minutes past shift start)"
+                                                >
+                                                    <UserX size={12} /> No-Show
+                                                </button>
+                                            )}
                                             <button
                                                 onClick={() => setEndBookingTarget(booking)}
                                                 className="text-xs text-orange-600 hover:text-orange-800 font-medium flex items-center gap-1 bg-orange-50 px-2 py-1 rounded"
+                                                title="Report Mid-Shift Disruption / End Shift Early"
                                             >
-                                                <AlertTriangle size={12} /> End Booking
+                                                <AlertTriangle size={12} /> End Shift / Disruption
                                             </button>
                                         </div>
                                     )}
@@ -990,8 +1420,8 @@ export default function BookingsPage() {
                                             </td>
                                         )}
                                         <td className="px-dynamic py-3">
-                                            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${statusBadgeClass(booking.status)}`}>
-                                                {booking.status}
+                                            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${statusBadgeClass(booking.status, booking.disruption_status)}`}>
+                                                {booking.disruption_status === 'Pending_Contest' ? '⏳ 4h Contest Hold' : booking.disruption_status === 'Disputed' ? '⚠️ Disputed' : booking.status}
                                             </span>
                                         </td>
                                         <td className="px-dynamic py-3 text-right">
@@ -1015,14 +1445,25 @@ export default function BookingsPage() {
 
                                             {!isWorkerOnly && (
                                                 <>
-                                                    {booking.status?.toLowerCase() === "active" && (
-                                                        <button
-                                                            onClick={() => setEndBookingTarget(booking)}
-                                                            className="text-orange-500 hover:text-orange-700 transition-colors p-1 rounded bg-orange-50 mr-2"
-                                                            title="End Active Booking"
-                                                        >
-                                                            <AlertTriangle size={16} />
-                                                        </button>
+                                                    {booking.status?.toLowerCase() === "active" && !['Pending_Contest', 'Disputed'].includes(booking.disruption_status) && (
+                                                        <>
+                                                            {!booking.is_lender && (
+                                                                <button
+                                                                    onClick={() => setNoShowTarget(booking)}
+                                                                    className="text-red-600 hover:text-red-800 transition-colors p-1 rounded bg-red-50 mr-1.5"
+                                                                    title="Report Worker No-Show (30+ min past start)"
+                                                                >
+                                                                    <UserX size={16} />
+                                                                </button>
+                                                            )}
+                                                            <button
+                                                                onClick={() => setEndBookingTarget(booking)}
+                                                                className="text-orange-600 hover:text-orange-800 transition-colors p-1 rounded bg-orange-50 mr-2"
+                                                                title="Report Mid-Shift Disruption / End Shift Early"
+                                                            >
+                                                                <AlertTriangle size={16} />
+                                                            </button>
+                                                        </>
                                                     )}
 
                                                     {booking.status?.toLowerCase() === "pending" && booking.is_lender && (

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -11,8 +11,9 @@ import {
     ShoppingCart, Loader2, CheckCircle2, ChevronRight, ChevronLeft,
     Building2, X, AlertTriangle, MessageSquare, Heart, Zap, Info,
     ExternalLink, MapPin, Clock, FileText, Check, User, Phone,
-    ChevronDown, Wrench, Eye, Download, Pencil
+    ChevronDown, Wrench, Eye, Download, Pencil, Plus
 } from "lucide-react";
+import { CreateProjectDialog } from "@/components/projects/create-project-dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useToast } from "@/components/ui/use-toast";
 import { ToastAction } from "@/components/ui/toast";
@@ -131,36 +132,80 @@ export function WorkerProfileModal({
     const [companyProjects, setCompanyProjects] = useState<any[]>([]);
     const [selectedProjectId, setSelectedProjectId] = useState<string>("");
 
+    const fetchProjects = (createdProject?: any) => {
+        const targetId = createdProject && typeof createdProject === "object" && createdProject.id ? createdProject.id : null;
+        if (targetId) {
+            setSelectedProjectId(targetId);
+            setCompanyProjects(prev => {
+                const exists = prev.some(p => p.id === targetId);
+                return exists ? prev : [createdProject, ...prev];
+            });
+        }
+        if (!companyId) return;
+        fetch(`/api/projects/list?companyId=${companyId}`)
+            .then(res => res.json())
+            .then(data => {
+                const projs = Array.isArray(data) ? data : (data.projects || []);
+                if (targetId) {
+                    const hasTarget = projs.some((p: any) => p.id === targetId);
+                    setCompanyProjects(hasTarget ? projs : (createdProject ? [createdProject, ...projs] : projs));
+                    setSelectedProjectId(targetId);
+                } else {
+                    setCompanyProjects(projs);
+                    if (createdProject === true && projs.length > 0) {
+                        setSelectedProjectId(projs[0].id);
+                    }
+                }
+            })
+            .catch(() => {});
+    };
+
     // Fetch projects for user company
     useEffect(() => {
         if (companyId) {
-            fetch(`/api/projects/list?companyId=${companyId}`)
-                .then(res => res.json())
-                .then(data => {
-                    const projs = Array.isArray(data) ? data : (data.projects || []);
-                    setCompanyProjects(projs);
-                })
-                .catch(() => {});
+            fetchProjects();
         }
     }, [companyId]);
 
-    // Reset booking selection whenever a new worker profile is opened
+    // Helper: Format 24-hour time string ("07:00:00" or "07:00") into 12-hour format ("07:00 AM")
+    const formatTime12h = (timeStr?: string | null): string => {
+        if (!timeStr) return "";
+        const parts = timeStr.trim().split(":");
+        if (parts.length < 2) return timeStr;
+        let hours = parseInt(parts[0], 10);
+        const minutes = parts[1].slice(0, 2);
+        if (isNaN(hours)) return timeStr;
+        const ampm = hours >= 12 ? "PM" : "AM";
+        hours = hours % 12 === 0 ? 12 : hours % 12;
+        return `${String(hours).padStart(2, "0")}:${minutes} ${ampm}`;
+    };
+
+    // Reset booking selection whenever a different worker profile is opened or modal newly opens
+    const prevModalOpenWorkerRef = useRef<string | null>(null);
     useEffect(() => {
-        if (isOpen && worker) {
-            setBookingStructure(null);
-            setSelectedDates([]);
-            setShiftOverrides({});
-            setEditingShiftDate(null);
-            setSelectedRoleType("");
-            setSelectedSpecialty("");
-            setSelectedSector("");
-            setSelectedProjectType("");
-            setSelectedProjectId("");
-            setShiftLengthHours(worker.minimum_shift_length_hours || 8);
-            const d = new Date();
-            d.setHours(0, 0, 0, 0);
-            d.setDate(d.getDate() - d.getDay());
-            setCalendarStartDay(d);
+        if (!isOpen) {
+            prevModalOpenWorkerRef.current = null;
+            return;
+        }
+        if (worker) {
+            const currentKey = `${worker.id || worker.user_id}`;
+            if (prevModalOpenWorkerRef.current !== currentKey) {
+                prevModalOpenWorkerRef.current = currentKey;
+                setBookingStructure(null);
+                setSelectedDates([]);
+                setShiftOverrides({});
+                setEditingShiftDate(null);
+                setSelectedRoleType("");
+                setSelectedSpecialty("");
+                setSelectedSector("");
+                setSelectedProjectType("");
+                setSelectedProjectId("");
+                setShiftLengthHours(worker.minimum_shift_length_hours || 8);
+                const d = new Date();
+                d.setHours(0, 0, 0, 0);
+                d.setDate(d.getDate() - d.getDay());
+                setCalendarStartDay(d);
+            }
         }
     }, [isOpen, worker?.id, worker?.user_id]);
 
@@ -328,13 +373,10 @@ export function WorkerProfileModal({
         if (worker.lender_break_policy !== 'None') {
             const breakReqHours = worker.lender_break_required_after_hours ?? 4;
             if (shiftLengthHours >= breakReqHours) {
-                if (worker.lender_break_duration_minutes != null) {
-                    paidBreak = worker.lender_break_duration_minutes;
-                } else if (shiftLengthHours >= 8) {
-                    paidBreak = 30; // 2 x 15-min rest breaks
-                } else {
-                    paidBreak = 15; // 1 x 15-min rest break
-                }
+                const singleBreakDuration = worker.lender_break_duration_minutes ?? 15;
+                // Standard Scheduled Break Rules: 1 rest break for shifts < 8h, 2 rest breaks for shifts >= 8h, 3 for shifts >= 12h
+                const restBreaksCount = shiftLengthHours >= 12 ? 3 : shiftLengthHours >= 8 ? 2 : 1;
+                paidBreak = restBreaksCount * singleBreakDuration;
             }
         }
 
@@ -1667,15 +1709,21 @@ export function WorkerProfileModal({
             isAdding ||
             isInCart ||
             allRoles.length === 0 ||
-            !hasScopeOfWorkSelected ||
+            !selectedProjectId ||
             !hasStructureSelected ||
             !hasDateSelected ||
+            !hasScopeOfWorkSelected ||
             (bookingStructure === "ongoing" && !isOngoingValid);
 
         // Format start and end times for summary display
         const getFormattedShiftTimes = () => {
             return `${startTime} – ${formattedEndTime}`;
         };
+
+        const earliestDisplay = formatTime12h(worker.earliest_start_time) || "06:00 AM";
+        const latestDisplay = formatTime12h(worker.latest_end_time) || "05:00 PM";
+        const minShiftDisplay = `${worker.minimum_shift_length_hours || 4} hrs`;
+        const overtimeDisplay = worker.overtime_available ? "Yes" : "No";
 
         return (
             <div className={`w-full ${isMobileTray ? "p-0" : "lg:w-[365px] bg-gray-50/70 border-t lg:border-t-0 lg:border-l border-gray-200 shrink-0"} flex flex-col h-full min-h-0`}>
@@ -1728,182 +1776,131 @@ export function WorkerProfileModal({
                         </div>
                     )}
 
-                    {/* 1. Select Scope of Work */}
-                    <div className="space-y-1.5">
-                        <div className="flex items-center gap-1.5">
-                            <label className="text-xs font-bold text-gray-800">
-                                1. Select Scope of Work
-                            </label>
-                            <InfoTooltip text="These four fields are used to define the scope of work for this booking." />
+                    {/* Worker's Shift Requirements Card */}
+                    <div className="p-3 bg-white border border-gray-200 rounded-xl shadow-xs space-y-2">
+                        <div className="flex items-center justify-between border-b border-gray-100 pb-1.5">
+                            <span className="text-[10px] font-extrabold uppercase tracking-wider text-gray-500">
+                                Worker's Shift Requirements
+                            </span>
+                            <span className="text-[10px] font-semibold text-gray-400">
+                                Preference
+                            </span>
                         </div>
-                        <div className="grid grid-cols-2 gap-2">
-                            <div>
-                                <span className="text-[10px] text-gray-500 font-medium block mb-1">Role</span>
-                                <Select
-                                    value={selectedRoleType || ""}
-                                    onValueChange={(val) => setSelectedRoleType(val)}
-                                    disabled={allRoles.length === 0}
-                                >
-                                    <SelectTrigger data-placeholder={!selectedRoleType ? "" : undefined} className="w-full text-xs font-semibold h-9 border-gray-300 rounded-lg px-2.5 bg-white text-gray-900">
-                                        <SelectValue placeholder="Select One" />
-                                    </SelectTrigger>
-                                    <SelectContent className="z-[1000] bg-white border border-gray-200 shadow-lg rounded-lg">
-                                        {allRoles.map((r, idx) => (
-                                            <SelectItem key={idx} value={r.type} className="text-xs font-medium cursor-pointer">
-                                                {r.label}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
+                        <div className="grid grid-cols-2 gap-2 text-xs">
+                            <div className="bg-gray-50/80 p-2 rounded-lg border border-gray-100">
+                                <span className="text-[10px] text-gray-500 font-medium block">Earliest Start Time</span>
+                                <span className="font-bold text-gray-900">{earliestDisplay}</span>
                             </div>
-
-                            <div>
-                                <span className="text-[10px] text-gray-500 font-medium block mb-1">Specialty</span>
-                                <Select
-                                    value={selectedSpecialty || ""}
-                                    onValueChange={setSelectedSpecialty}
-                                >
-                                    <SelectTrigger data-placeholder={!selectedSpecialty ? "" : undefined} className="w-full text-xs font-semibold h-9 border-gray-300 rounded-lg px-2.5 bg-white text-gray-900">
-                                        <SelectValue placeholder="Select One" />
-                                    </SelectTrigger>
-                                    <SelectContent className="z-[1000] bg-white border border-gray-200 shadow-lg rounded-lg">
-                                        {(activeRole?.specialties && activeRole.specialties.length > 0 ? activeRole.specialties : [{ id: "General", name: "General" }]).map((s, idx) => (
-                                            <SelectItem key={idx} value={s.id || s.name} className="text-xs font-medium cursor-pointer">
-                                                {s.name}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
+                            <div className="bg-gray-50/80 p-2 rounded-lg border border-gray-100">
+                                <span className="text-[10px] text-gray-500 font-medium block">Latest End Time</span>
+                                <span className="font-bold text-gray-900">{latestDisplay}</span>
                             </div>
-
-                            <div>
-                                <span className="text-[10px] text-gray-500 font-medium block mb-1">Sector</span>
-                                <Select
-                                    value={selectedSector || ""}
-                                    onValueChange={setSelectedSector}
-                                >
-                                    <SelectTrigger data-placeholder={!selectedSector ? "" : undefined} className="w-full text-xs font-semibold h-9 border-gray-300 rounded-lg px-2.5 bg-white text-gray-900">
-                                        <SelectValue placeholder="Select One" />
-                                    </SelectTrigger>
-                                    <SelectContent className="z-[1000] bg-white border border-gray-200 shadow-lg rounded-lg">
-                                        {Array.from(new Set((activeRole?.sectors && activeRole.sectors.length > 0 ? activeRole.sectors : ["Commercial", "Residential", "Industrial"]).map(sec => formatSectorName(sec)))).map((sec, idx) => (
-                                            <SelectItem key={idx} value={sec} className="text-xs font-medium cursor-pointer">
-                                                {sec}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
+                            <div className="bg-gray-50/80 p-2 rounded-lg border border-gray-100">
+                                <span className="text-[10px] text-gray-500 font-medium block">Minimum Shift</span>
+                                <span className="font-bold text-gray-900">{minShiftDisplay}</span>
                             </div>
-
-                            <div>
-                                <span className="text-[10px] text-gray-500 font-medium block mb-1">Project Type</span>
-                                <Select
-                                    value={selectedProjectType || ""}
-                                    onValueChange={setSelectedProjectType}
-                                >
-                                    <SelectTrigger data-placeholder={!selectedProjectType ? "" : undefined} className="w-full text-xs font-semibold h-9 border-gray-300 rounded-lg px-2.5 bg-white text-gray-900">
-                                        <SelectValue placeholder="Select One" />
-                                    </SelectTrigger>
-                                    <SelectContent className="z-[1000] bg-white border border-gray-200 shadow-lg rounded-lg">
-                                        {Array.from(new Set((activeRole?.project_types && activeRole.project_types.length > 0 ? activeRole.project_types : ["New Construction", "Renovation", "Service & Repair"]).map(pt => formatProjectTypeName(pt)))).map((pt, idx) => (
-                                            <SelectItem key={idx} value={pt} className="text-xs font-medium cursor-pointer">
-                                                {pt}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
+                            <div className="bg-gray-50/80 p-2 rounded-lg border border-gray-100">
+                                <span className="text-[10px] text-gray-500 font-medium block">Overtime Available</span>
+                                <span className="font-bold text-gray-900">{overtimeDisplay}</span>
                             </div>
-                        </div>
-
-                        {/* Project / Job Site Selection */}
-                        <div className="pt-1.5">
-                            <span className="text-[10px] text-gray-500 font-medium block mb-1">Assigned Project / Job Site</span>
-                            <Select
-                                value={selectedProjectId || ""}
-                                onValueChange={setSelectedProjectId}
-                            >
-                                <SelectTrigger data-placeholder={!selectedProjectId ? "" : undefined} className="w-full text-xs font-semibold h-9 border-gray-300 rounded-lg px-2.5 bg-white text-gray-900">
-                                    <SelectValue placeholder="Select Project (Optional)" />
-                                </SelectTrigger>
-                                <SelectContent className="z-[1000] bg-white border border-gray-200 shadow-lg rounded-lg">
-                                    {companyProjects.length === 0 ? (
-                                        <div className="p-2 text-xs text-gray-500 text-center">No projects found</div>
-                                    ) : (
-                                        companyProjects.map((p: any) => (
-                                            <SelectItem key={p.id} value={p.id} className="text-xs font-medium cursor-pointer">
-                                                {p.name} {p.address ? `(${p.address})` : ''}
-                                            </SelectItem>
-                                        ))
-                                    )}
-                                </SelectContent>
-                            </Select>
                         </div>
                     </div>
 
-                    {/* Informative prompt when Scope of Work is not completed */}
-                    {!hasScopeOfWorkSelected && (
-                        <div className="rounded-xl border border-dashed border-gray-300 bg-white p-6 text-center text-xs text-gray-500 space-y-1.5 animate-in fade-in duration-200">
-                            <p className="font-semibold text-gray-700">
-                                Complete Scope of Work above
-                            </p>
-                            <p className="text-[11px] text-gray-500 leading-relaxed">
-                                Please select a Role, Specialty, Sector, and Project Type to define what the worker will be doing.
-                            </p>
-                        </div>
-                    )}
-
-                    {/* 2. Select Booking Structure (Only visible when Scope of Work is valid) */}
-                    {hasScopeOfWorkSelected && (
-                        <div className="space-y-1.5 animate-in fade-in duration-200">
-                            <label className="text-xs font-bold text-gray-800 block">
-                                2. Select Booking Structure
+                    {/* 1. Select Project (Required) */}
+                    <div className="space-y-1.5 animate-in fade-in duration-200">
+                        <div className="flex items-center justify-between">
+                            <label className="text-xs font-bold text-gray-800">
+                                1. Select Project
                             </label>
-                            <div className="grid grid-cols-2 gap-2">
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setBookingStructure("fixed");
-                                        setSelectedDates([]);
-                                    }}
-                                    className={`p-3 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center min-h-[58px] ${
-                                        bookingStructure === "fixed"
-                                            ? "bg-primary/10 border-primary text-primary font-bold shadow-xs ring-1 ring-primary/30"
-                                            : "bg-white border-gray-200 text-gray-700 hover:border-gray-300"
-                                    }`}
-                                >
-                                    <span className="text-xs font-bold leading-tight flex items-center gap-1">
-                                        {bookingStructure === "fixed" && <span className="text-primary text-xs">●</span>}
-                                        Fixed Dates
-                                    </span>
-                                    <span className="text-[10px] text-gray-500 mt-0.5 leading-tight">Choose specific days</span>
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setBookingStructure("ongoing");
-                                        setSelectedDates([]);
-                                    }}
-                                    disabled={!worker.long_term_eligible}
-                                    className={`p-3 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center min-h-[58px] ${
-                                        bookingStructure === "ongoing"
-                                            ? "bg-primary/10 border-primary text-primary font-bold shadow-xs ring-1 ring-primary/30"
-                                            : worker.long_term_eligible
-                                            ? "bg-white border-gray-200 text-gray-700 hover:border-gray-300"
-                                            : "bg-gray-50 text-gray-400 border-gray-100 cursor-not-allowed opacity-60"
-                                    }`}
-                                >
-                                    <span className="text-xs font-bold leading-tight flex items-center gap-1">
-                                        {bookingStructure === "ongoing" && <span className="text-primary text-xs">●</span>}
-                                        Ongoing
-                                    </span>
-                                    <span className="text-[10px] text-gray-500 mt-0.5 leading-tight">3-Day Recall Policy</span>
-                                </button>
-                            </div>
+                            <CreateProjectDialog
+                                onProjectCreated={(createdProj) => fetchProjects(createdProj || true)}
+                                trigger={
+                                    <button
+                                        type="button"
+                                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:text-blue-800 hover:underline cursor-pointer"
+                                    >
+                                        <Plus size={12} strokeWidth={2.5} />
+                                        <span>Create New Project</span>
+                                    </button>
+                                }
+                            />
                         </div>
-                    )}
+                        <Select
+                            value={selectedProjectId || ""}
+                            onValueChange={setSelectedProjectId}
+                        >
+                            <SelectTrigger data-placeholder={!selectedProjectId ? "" : undefined} className="w-full text-xs font-semibold h-9 border-gray-300 rounded-lg px-2.5 bg-white text-gray-900">
+                                <SelectValue placeholder="Select Project (Required)">
+                                    {(() => {
+                                        const p = companyProjects.find((proj: any) => proj.id === selectedProjectId);
+                                        return p ? `${p.name}${p.address ? ` (${p.address})` : ""}` : undefined;
+                                    })()}
+                                </SelectValue>
+                            </SelectTrigger>
+                            <SelectContent className="z-[1000] bg-white border border-gray-200 shadow-lg rounded-lg">
+                                {companyProjects.length === 0 ? (
+                                    <div className="p-2 text-xs text-gray-500 text-center">No projects found. Please create one.</div>
+                                ) : (
+                                    companyProjects.map((p: any) => (
+                                        <SelectItem key={p.id} value={p.id} className="text-xs font-medium cursor-pointer">
+                                            {p.name} {p.address ? `(${p.address})` : ''}
+                                        </SelectItem>
+                                    ))
+                                )}
+                            </SelectContent>
+                        </Select>
+                    </div>
 
-                    {/* State 1: Initial State Prompt (when booking structure is not selected, but Scope of Work is valid) */}
-                    {hasScopeOfWorkSelected && !hasStructureSelected && (
+                    {/* 2. Select Booking Structure */}
+                    <div className="space-y-1.5 animate-in fade-in duration-200">
+                        <label className="text-xs font-bold text-gray-800 block">
+                            2. Select Booking Structure
+                        </label>
+                        <div className="grid grid-cols-2 gap-2">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setBookingStructure("fixed");
+                                    setSelectedDates([]);
+                                }}
+                                className={`p-3 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center min-h-[58px] ${
+                                    bookingStructure === "fixed"
+                                        ? "bg-primary/10 border-primary text-primary font-bold shadow-xs ring-1 ring-primary/30"
+                                        : "bg-white border-gray-200 text-gray-700 hover:border-gray-300"
+                                }`}
+                            >
+                                <span className="text-xs font-bold leading-tight flex items-center gap-1">
+                                    {bookingStructure === "fixed" && <span className="text-primary text-xs">●</span>}
+                                    Fixed Dates
+                                </span>
+                                <span className="text-[10px] text-gray-500 mt-0.5 leading-tight">Choose specific days</span>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setBookingStructure("ongoing");
+                                    setSelectedDates([]);
+                                }}
+                                disabled={!worker.long_term_eligible}
+                                className={`p-3 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center min-h-[58px] ${
+                                    bookingStructure === "ongoing"
+                                        ? "bg-primary/10 border-primary text-primary font-bold shadow-xs ring-1 ring-primary/30"
+                                        : worker.long_term_eligible
+                                        ? "bg-white border-gray-200 text-gray-700 hover:border-gray-300"
+                                        : "bg-gray-50 text-gray-400 border-gray-100 cursor-not-allowed opacity-60"
+                                }`}
+                            >
+                                <span className="text-xs font-bold leading-tight flex items-center gap-1">
+                                    {bookingStructure === "ongoing" && <span className="text-primary text-xs">●</span>}
+                                    Ongoing
+                                </span>
+                                <span className="text-[10px] text-gray-500 mt-0.5 leading-tight">3-Day Recall Policy</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* State 1: Prompt when Booking Structure is not yet selected */}
+                    {!hasStructureSelected && (
                         <div className="rounded-xl border border-dashed border-gray-300 bg-white p-6 text-center text-xs text-gray-500 space-y-1.5 animate-in fade-in duration-200">
                             <p className="font-semibold text-gray-700">
                                 Select a booking structure above
@@ -1914,8 +1911,8 @@ export function WorkerProfileModal({
                         </div>
                     )}
 
-                    {/* 3. Shift Details (Visible in State 2 & State 3) */}
-                    {hasScopeOfWorkSelected && hasStructureSelected && (
+                    {/* 3. Shift Details (Visible when Booking Structure is chosen) */}
+                    {hasStructureSelected && (
                         <div className="space-y-1.5 animate-in fade-in duration-200">
                             <label className="text-xs font-bold text-gray-800 block">
                                 3. Shift Details
@@ -2064,11 +2061,99 @@ export function WorkerProfileModal({
                         </div>
                     )}
 
-                    {/* 5. Summary (State 2: Upfront Fixed Dates vs State 3: Ongoing Weekly & Recall Terms) */}
+                    {/* 5. Select Scope of Work */}
+                    <div className="space-y-1.5 animate-in fade-in duration-200">
+                        <div className="flex items-center gap-1.5">
+                            <label className="text-xs font-bold text-gray-800">
+                                5. Select Scope of Work
+                            </label>
+                            <InfoTooltip text="These four fields are used to define the scope of work for this booking." />
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                            <div>
+                                <span className="text-[10px] text-gray-500 font-medium block mb-1">Role</span>
+                                <Select
+                                    value={selectedRoleType || ""}
+                                    onValueChange={(val) => setSelectedRoleType(val)}
+                                    disabled={allRoles.length === 0}
+                                >
+                                    <SelectTrigger data-placeholder={!selectedRoleType ? "" : undefined} className="w-full text-xs font-semibold h-9 border-gray-300 rounded-lg px-2.5 bg-white text-gray-900">
+                                        <SelectValue placeholder="Select One" />
+                                    </SelectTrigger>
+                                    <SelectContent className="z-[1000] bg-white border border-gray-200 shadow-lg rounded-lg">
+                                        {allRoles.map((r, idx) => (
+                                            <SelectItem key={idx} value={r.type} className="text-xs font-medium cursor-pointer">
+                                                {r.label}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+
+                            <div>
+                                <span className="text-[10px] text-gray-500 font-medium block mb-1">Specialty</span>
+                                <Select
+                                    value={selectedSpecialty || ""}
+                                    onValueChange={setSelectedSpecialty}
+                                >
+                                    <SelectTrigger data-placeholder={!selectedSpecialty ? "" : undefined} className="w-full text-xs font-semibold h-9 border-gray-300 rounded-lg px-2.5 bg-white text-gray-900">
+                                        <SelectValue placeholder="Select One" />
+                                    </SelectTrigger>
+                                    <SelectContent className="z-[1000] bg-white border border-gray-200 shadow-lg rounded-lg">
+                                        {(activeRole?.specialties && activeRole.specialties.length > 0 ? activeRole.specialties : [{ id: "General", name: "General" }]).map((s, idx) => (
+                                            <SelectItem key={idx} value={s.id || s.name} className="text-xs font-medium cursor-pointer">
+                                                {s.name}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+
+                            <div>
+                                <span className="text-[10px] text-gray-500 font-medium block mb-1">Sector</span>
+                                <Select
+                                    value={selectedSector || ""}
+                                    onValueChange={setSelectedSector}
+                                >
+                                    <SelectTrigger data-placeholder={!selectedSector ? "" : undefined} className="w-full text-xs font-semibold h-9 border-gray-300 rounded-lg px-2.5 bg-white text-gray-900">
+                                        <SelectValue placeholder="Select One" />
+                                    </SelectTrigger>
+                                    <SelectContent className="z-[1000] bg-white border border-gray-200 shadow-lg rounded-lg">
+                                        {Array.from(new Set((activeRole?.sectors && activeRole.sectors.length > 0 ? activeRole.sectors : ["Commercial", "Residential", "Industrial"]).map(sec => formatSectorName(sec)))).map((sec, idx) => (
+                                            <SelectItem key={idx} value={sec} className="text-xs font-medium cursor-pointer">
+                                                {sec}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+
+                            <div>
+                                <span className="text-[10px] text-gray-500 font-medium block mb-1">Project Type</span>
+                                <Select
+                                    value={selectedProjectType || ""}
+                                    onValueChange={setSelectedProjectType}
+                                >
+                                    <SelectTrigger data-placeholder={!selectedProjectType ? "" : undefined} className="w-full text-xs font-semibold h-9 border-gray-300 rounded-lg px-2.5 bg-white text-gray-900">
+                                        <SelectValue placeholder="Select One" />
+                                    </SelectTrigger>
+                                    <SelectContent className="z-[1000] bg-white border border-gray-200 shadow-lg rounded-lg">
+                                        {Array.from(new Set((activeRole?.project_types && activeRole.project_types.length > 0 ? activeRole.project_types : ["New Construction", "Renovation", "Service & Repair"]).map(pt => formatProjectTypeName(pt)))).map((pt, idx) => (
+                                            <SelectItem key={idx} value={pt} className="text-xs font-medium cursor-pointer">
+                                                {pt}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* 6. Summary (State 2: Upfront Fixed Dates vs State 3: Ongoing Weekly & Recall Terms) */}
                     {hasStructureSelected && hasDateSelected && (
                         <div className="space-y-2 animate-in fade-in duration-200">
                             <label className="text-xs font-bold text-gray-800 block">
-                                {bookingStructure === "fixed" ? "5. Summary" : "5. Summary & Terms"}
+                                {bookingStructure === "fixed" ? "6. Summary" : "6. Summary & Terms"}
                             </label>
 
                             {bookingStructure === "fixed" ? (
@@ -2224,6 +2309,26 @@ export function WorkerProfileModal({
                                 <CheckCircle2 size={16} />
                                 <span>Already in Cart</span>
                             </>
+                        ) : !selectedProjectId ? (
+                            <>
+                                <ShoppingCart size={16} />
+                                <span>Select Project to Proceed</span>
+                            </>
+                        ) : !hasStructureSelected ? (
+                            <>
+                                <ShoppingCart size={16} />
+                                <span>Select Booking Structure</span>
+                            </>
+                        ) : !hasDateSelected ? (
+                            <>
+                                <ShoppingCart size={16} />
+                                <span>Select Dates to Proceed</span>
+                            </>
+                        ) : !hasScopeOfWorkSelected ? (
+                            <>
+                                <ShoppingCart size={16} />
+                                <span>Complete Scope of Work</span>
+                            </>
                         ) : bookingStructure === "fixed" ? (
                             <>
                                 <ShoppingCart size={16} />
@@ -2236,15 +2341,10 @@ export function WorkerProfileModal({
                                 <ShoppingCart size={16} />
                                 <span>Proceed to Checkout (Ongoing)</span>
                             </>
-                        ) : !hasScopeOfWorkSelected ? (
-                            <>
-                                <ShoppingCart size={16} />
-                                <span>Complete Scope of Work</span>
-                            </>
                         ) : (
                             <>
                                 <ShoppingCart size={16} />
-                                <span>Select Dates to Proceed</span>
+                                <span>Proceed to Checkout</span>
                             </>
                         )}
                     </Button>
