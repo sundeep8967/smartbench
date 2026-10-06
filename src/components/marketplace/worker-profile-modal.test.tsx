@@ -283,5 +283,24 @@ describe('WorkerProfileModal Component', () => {
         const notAvailableButtons = screen.getAllByTitle(/^Not available:/);
         expect(notAvailableButtons.length).toBeGreaterThan(0);
     });
+
+    it("abbreviates full state name to 2-letter abbreviation in profile modal (e.g. Lakeville, Minnesota -> Lakeville, MN)", () => {
+        const workerWithFullState: WorkerData = {
+            ...mockWorker,
+            lender_city: "Lakeville",
+            lender_state: "Minnesota",
+        };
+
+        render(
+            <WorkerProfileModal
+                worker={workerWithFullState}
+                isOpen={true}
+                onClose={vi.fn()}
+            />
+        );
+
+        expect(screen.getByText("Lakeville, MN")).toBeDefined();
+    });
 });
+
 

@@ -2,18 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { getTenantContext } from "@/lib/auth/get-tenant-context";
 import { computeEarliestPossibleArrival } from "@/lib/services/sla";
+import { getStateAbbreviation } from "@/lib/utils/format-location";
+import { calculateDistance, getZipCoordinates } from "@/lib/services/zip-codes";
 
-function calculateDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
-    const R = 3958.8;
-    const dLat = (lat2 - lat1) * (Math.PI / 180);
-    const dLon = (lon2 - lon1) * (Math.PI / 180);
-    const a =
-        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-        Math.cos(lat1 * (Math.PI / 180)) * Math.cos(lat2 * (Math.PI / 180)) *
-        Math.sin(dLon / 2) * Math.sin(dLon / 2);
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    return R * c;
-}
+export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
     // Auth check uses session-scoped client
@@ -458,19 +450,7 @@ export async function GET(request: NextRequest) {
         }
     }
 
-    // Filter by Zip Code (direct search or selected project zip)
-    if (zipParam) {
-        const cleanZip = zipParam.replace(/[^\w]/g, "").toLowerCase();
-        filteredWorkers = filteredWorkers.filter((w: any) => {
-            const workerZip = (w.home_zip_code || "").replace(/[^\w]/g, "").toLowerCase();
-            if (!workerZip) return false;
-            // Exact match or prefix match (e.g. 5 digits matching or first 3 digits)
-            if (cleanZip.length >= 5 && workerZip.length >= 5) {
-                return workerZip.slice(0, 5) === cleanZip.slice(0, 5) || workerZip.slice(0, 3) === cleanZip.slice(0, 3);
-            }
-            return workerZip.startsWith(cleanZip) || cleanZip.startsWith(workerZip);
-        });
-    }
+
 
     // Filter by min shift length
     if (requestedShiftHours !== null) {
@@ -479,6 +459,36 @@ export async function GET(request: NextRequest) {
             if (workerMin === null || workerMin === undefined) return true;
             return workerMin <= requestedShiftHours;
         });
+    }
+
+    // ── Pre-booked conflict dates for all listed workers ─────
+    // Query active/confirmed/pending bookings so marketplace search & worker cards
+    // reflect booked dates. Cancelled bookings are strictly excluded so dates are released immediately.
+    const conflictDatesMap = new Map<string, string[]>(); // user_id → ['YYYY-MM-DD', ...]
+    if (listedWorkerIds.length > 0) {
+        try {
+            const { data: existingBookings } = await (db as any)
+                .from('bookings')
+                .select('worker_id, start_date, end_date, status')
+                .in('worker_id', listedWorkerIds)
+                .in('status', ['Pending', 'Confirmed', 'Active', 'pending', 'confirmed', 'active']);
+
+            for (const b of (existingBookings || [])) {
+                if (!b.start_date) continue;
+                const dates = conflictDatesMap.get(b.worker_id) || [];
+                const startStr = String(b.start_date).slice(0, 10);
+                const endStr = String(b.end_date || b.start_date).slice(0, 10);
+                const cur = new Date(startStr + "T00:00:00.000Z");
+                const end = new Date(endStr + "T00:00:00.000Z");
+                while (cur <= end) {
+                    dates.push(cur.toISOString().slice(0, 10));
+                    cur.setUTCDate(cur.getUTCDate() + 1);
+                }
+                conflictDatesMap.set(b.worker_id, Array.from(new Set(dates)));
+            }
+        } catch (conflictErr) {
+            console.error('[available] Failed to fetch conflict dates:', conflictErr);
+        }
     }
 
     // Filter by Date Range and Start Time
@@ -508,6 +518,33 @@ export async function GET(request: NextRequest) {
                         return d >= requestedStart && d <= requestedEnd;
                     });
                     if (hasBlocked) return false;
+                }
+
+                // Available Dates Check (if lender configured explicit available_dates array)
+                if (avail.available_dates && avail.available_dates.length > 0) {
+                    const startStr = startDateSearch || endDateSearch!;
+                    const endStr = endDateSearch || startDateSearch!;
+                    const cur = new Date(startStr + "T00:00:00.000Z");
+                    const end = new Date(endStr + "T00:00:00.000Z");
+                    while (cur <= end) {
+                        const dayStr = cur.toISOString().slice(0, 10);
+                        if (!avail.available_dates.includes(dayStr)) return false;
+                        cur.setUTCDate(cur.getUTCDate() + 1);
+                    }
+                }
+
+                // Active Bookings (conflict dates) Check: hide worker if any requested day has an active booking
+                const conflicts = conflictDatesMap.get(w.user_id);
+                if (conflicts && conflicts.length > 0) {
+                    const startStr = startDateSearch || endDateSearch!;
+                    const endStr = endDateSearch || startDateSearch!;
+                    const cur = new Date(startStr + "T00:00:00.000Z");
+                    const end = new Date(endStr + "T00:00:00.000Z");
+                    while (cur <= end) {
+                        const dayStr = cur.toISOString().slice(0, 10);
+                        if (conflicts.includes(dayStr)) return false;
+                        cur.setUTCDate(cur.getUTCDate() + 1);
+                    }
                 }
             }
 
@@ -558,15 +595,36 @@ export async function GET(request: NextRequest) {
 
     const distanceMap = new Map<string, number>();
 
-    // Apply Project constraints
+    // Apply Project or Zip Code travel radius constraints
     if (projectId && projectId !== "All") {
         const { data: project } = await db
             .from('projects')
-            .select('daily_start_time, lat, lng')
+            .select('daily_start_time, lat, lng, zip')
             .eq('id', projectId)
             .single();
 
         if (project) {
+            let pLat = project.lat && Number(project.lat) !== 0 ? Number(project.lat) : null;
+            let pLng = project.lng && Number(project.lng) !== 0 ? Number(project.lng) : null;
+            if ((!pLat || !pLng) && project.zip) {
+                const pCoords = await getZipCoordinates(project.zip, db);
+                if (pCoords) {
+                    pLat = pCoords.lat;
+                    pLng = pCoords.lng;
+                }
+            }
+
+            // Pre-resolve worker coordinates if missing from profile
+            const workerCoordsMap = new Map<string, { lat: number; lng: number }>();
+            for (const w of filteredWorkers) {
+                if (w.lat && w.lng) {
+                    workerCoordsMap.set(w.user_id, { lat: Number(w.lat), lng: Number(w.lng) });
+                } else if (w.home_zip_code) {
+                    const coords = await getZipCoordinates(w.home_zip_code, db);
+                    if (coords) workerCoordsMap.set(w.user_id, coords);
+                }
+            }
+
             filteredWorkers = filteredWorkers.filter((w: any) => {
                 if (project.daily_start_time) {
                     const projectTime = project.daily_start_time.slice(0, 5);
@@ -574,15 +632,60 @@ export async function GET(request: NextRequest) {
                     const latest = w.latest_end_time?.slice(0, 5) || "23:59";
                     if (projectTime < earliest || projectTime > latest) return false;
                 }
-                if (project.lat && project.lng && w.lat && w.lng) {
-                    const distance = calculateDistance(project.lat, project.lng, w.lat, w.lng);
-                    const workerRadius = w.travel_radius_miles || 50;
-                    if (distance > workerRadius) return false;
-                    distanceMap.set(w.user_id, Math.round(distance));
+                if (pLat && pLng) {
+                    const wCoords = workerCoordsMap.get(w.user_id);
+                    if (wCoords) {
+                        const distance = calculateDistance(pLat, pLng, wCoords.lat, wCoords.lng);
+                        const workerRadius = w.travel_radius_miles || w.max_travel_distance_miles || 50;
+                        if (distance > workerRadius) return false;
+                        distanceMap.set(w.user_id, Math.round(distance));
+                        return true;
+                    }
                 }
                 return true;
             });
         }
+    } else if (zipParam) {
+        // Direct Zip Code search when no project is selected
+        const cleanZip = zipParam.replace(/[^\w]/g, "");
+        const searchCoords = await getZipCoordinates(cleanZip, db);
+
+        // Pre-resolve worker coordinates if missing from profile
+        const workerCoordsMap = new Map<string, { lat: number; lng: number }>();
+        for (const w of filteredWorkers) {
+            if (w.lat && w.lng) {
+                workerCoordsMap.set(w.user_id, { lat: Number(w.lat), lng: Number(w.lng) });
+            } else if (w.home_zip_code) {
+                const coords = await getZipCoordinates(w.home_zip_code, db);
+                if (coords) workerCoordsMap.set(w.user_id, coords);
+            }
+        }
+
+        filteredWorkers = filteredWorkers.filter((w: any) => {
+            const workerZip = (w.home_zip_code || "").replace(/[^\w]/g, "");
+
+            // 1. Calculate Great-Circle distance if coordinates exist
+            if (searchCoords) {
+                const wCoords = workerCoordsMap.get(w.user_id);
+                if (wCoords) {
+                    const distance = calculateDistance(searchCoords.lat, searchCoords.lng, wCoords.lat, wCoords.lng);
+                    const workerRadius = w.travel_radius_miles || w.max_travel_distance_miles || 50;
+                    if (distance <= workerRadius) {
+                        distanceMap.set(w.user_id, Math.round(distance));
+                        return true;
+                    }
+                    return false; // Beyond travel radius
+                }
+            }
+
+            // 2. Fallback when coordinates unavailable for either: exact zip match
+            if (cleanZip && workerZip && cleanZip === workerZip) {
+                distanceMap.set(w.user_id, 0);
+                return true;
+            }
+
+            return false;
+        });
     }
 
     // On-time % via RPC
@@ -628,39 +731,7 @@ export async function GET(request: NextRequest) {
         }
     }
 
-    // ── Pre-booked conflict dates for long-term workers (v3.0 spec §6.1) ─────
-    // Query confirmed bookings for listed workers so marketplace can show
-    // "Schedule Commitment" warning when those dates overlap with the search window.
-    const conflictDatesMap = new Map<string, string[]>(); // user_id → ['YYYY-MM-DD', ...]
-    const longTermWorkerIds = filteredWorkers
-        .filter((w: any) => w.long_term_eligible)
-        .map((w: any) => w.user_id);
-
-    if (longTermWorkerIds.length > 0) {
-        try {
-            const { data: existingBookings } = await (db as any)
-                .from('bookings')
-                .select('worker_id, start_date, end_date')
-                .in('worker_id', longTermWorkerIds)
-                .in('status', ['Pending', 'Confirmed'])
-                .not('end_date', 'is', null);
-
-            for (const b of (existingBookings || [])) {
-                const dates = conflictDatesMap.get(b.worker_id) || [];
-                // Expand start_date → end_date into individual date strings
-                const s = new Date(b.start_date);
-                const e = new Date(b.end_date);
-                const cur = new Date(s);
-                while (cur <= e) {
-                    dates.push(cur.toISOString().split('T')[0]);
-                    cur.setDate(cur.getDate() + 1);
-                }
-                conflictDatesMap.set(b.worker_id, dates);
-            }
-        } catch (conflictErr) {
-            console.error('[available] Failed to fetch conflict dates:', conflictErr);
-        }
-    }
+    // Pre-booked conflict dates were populated above and are mapped below (v3.0 spec §6.1)
 
     // Build final result
     let workersWithData = filteredWorkers.map((w: any) => {
@@ -773,7 +844,7 @@ export async function GET(request: NextRequest) {
             // Lender company — MASKED: only show after checkout/approval
             lender_company_id: avail?.company_id ?? null,
             lender_city: avail?.city ?? w.home_city ?? null,
-            lender_state: avail?.state ?? w.home_state ?? null,
+            lender_state: getStateAbbreviation(avail?.state ?? w.home_state) || null,
             // NOTE: lender_company_name is intentionally WITHHELD until booking is confirmed
             lender_break_policy: avail?.break_policy ?? null,
             lender_break_duration_minutes: avail?.break_duration_minutes ?? null,
@@ -822,5 +893,8 @@ export async function GET(request: NextRequest) {
             break;
     }
 
-    return NextResponse.json({ workers: workersWithData });
+    return NextResponse.json(
+        { workers: workersWithData },
+        { headers: { 'Cache-Control': 'no-store, max-age=0' } }
+    );
 }

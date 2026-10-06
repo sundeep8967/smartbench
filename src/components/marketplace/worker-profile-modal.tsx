@@ -30,6 +30,7 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatSectorName, formatProjectTypeName } from "@/lib/utils/format-trade-scope";
+import { formatCityState, getStateAbbreviation } from "@/lib/utils/format-location";
 
 interface WorkerProfileModalProps {
     worker: WorkerData | null;
@@ -788,8 +789,9 @@ export function WorkerProfileModal({
                         )}
                     </div>
                     {/* City, State below avatar */}
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-700 max-w-[110px] truncate text-center">
-                        {worker.lender_city && worker.lender_state ? `${worker.lender_city}, ${worker.lender_state}` : worker.home_zip_code ? `Zip ${worker.home_zip_code}` : "Region"}
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-700 max-w-[200px] truncate text-center">
+                        {worker.lender_city && worker.lender_state ? formatCityState(worker.lender_city, worker.lender_state) : worker.home_zip_code ? `Zip ${worker.home_zip_code}` : "Region"}
+                        {worker.distance !== null && worker.distance !== undefined ? ` • ${worker.distance} mi away` : ""}
                     </span>
                 </div>
                 <div className="flex-1 min-w-0">
@@ -1243,7 +1245,7 @@ export function WorkerProfileModal({
                                     <p className="font-semibold text-gray-900">
                                         {booking?.project?.address || "Address on file"}
                                         {booking?.project?.city ? `, ${booking.project.city}` : ""}
-                                        {booking?.project?.state ? `, ${booking.project.state}` : ""}
+                                        {booking?.project?.state ? `, ${getStateAbbreviation(booking.project.state)}` : ""}
                                         {booking?.project?.zip ? ` ${booking.project.zip}` : ""}
                                     </p>
                                     {(booking?.project?.lat != null && booking?.project?.lng != null) && (
