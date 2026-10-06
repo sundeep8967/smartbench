@@ -1,17 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { getTenantContext } from "@/lib/auth/get-tenant-context";
+
+export const dynamic = 'force-dynamic';
 
 // GET /api/workers/availability?worker_id=xxx
 export async function GET(request: NextRequest) {
     const supabase = await createClient();
+    const adminSupabase = await createAdminClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const { searchParams } = new URL(request.url);
     const workerId = searchParams.get("worker_id") || user.id;
 
-    const { data: availability, error } = await supabase
+    // Use admin client to read availability and bookings to prevent cross-tenant RLS masking
+    const { data: availability, error } = await adminSupabase
         .from("worker_availability")
         .select("*")
         .eq("worker_id", workerId)
@@ -23,7 +27,7 @@ export async function GET(request: NextRequest) {
     const member = await getTenantContext(supabase, user.id);
     let defaultRecallNoticeDays = 3;
     if (member?.company_id) {
-        const { data: companyData } = await supabase
+        const { data: companyData } = await adminSupabase
             .from("companies")
             .select("recall_notice_days")
             .eq("id", member.company_id)
@@ -33,30 +37,36 @@ export async function GET(request: NextRequest) {
         }
     }
 
-    // Fetch confirmed/pending bookings for this worker so the calendar can show booked days in blue
-    const { data: bookings } = await supabase
+    // Fetch active/confirmed/pending bookings for this worker so the calendar can show booked days in blue
+    // Cancelled bookings are strictly excluded so dates are released immediately
+    const { data: bookings } = await (adminSupabase as any)
         .from("bookings")
         .select("start_date, end_date, status")
         .eq("worker_id", workerId)
-        .in("status", ["Confirmed", "Pending"]);
+        .in("status", ["Confirmed", "Pending", "Active", "confirmed", "pending", "active"]);
 
-    // Expand booking date ranges into individual ISO date strings
+    // Expand booking date ranges into individual ISO date strings using UTC arithmetic
     const bookedDates: string[] = [];
     for (const booking of bookings || []) {
         if (!booking.start_date) continue;
-        const cur = new Date(booking.start_date);
-        const end = booking.end_date ? new Date(booking.end_date) : cur;
+        const startStr = String(booking.start_date).slice(0, 10);
+        const endStr = String(booking.end_date || booking.start_date).slice(0, 10);
+        const cur = new Date(startStr + "T00:00:00.000Z");
+        const end = new Date(endStr + "T00:00:00.000Z");
         while (cur <= end) {
-            bookedDates.push(cur.toISOString().split("T")[0]);
-            cur.setDate(cur.getDate() + 1);
+            bookedDates.push(cur.toISOString().slice(0, 10));
+            cur.setUTCDate(cur.getUTCDate() + 1);
         }
     }
 
-    return NextResponse.json({
-        availability: availability || [],
-        default_recall_notice_days: defaultRecallNoticeDays,
-        booked_dates: Array.from(new Set(bookedDates)),
-    });
+    return NextResponse.json(
+        {
+            availability: availability || [],
+            default_recall_notice_days: defaultRecallNoticeDays,
+            booked_dates: Array.from(new Set(bookedDates)),
+        },
+        { headers: { 'Cache-Control': 'no-store, max-age=0' } }
+    );
 }
 
 // POST /api/workers/availability — Set available dates

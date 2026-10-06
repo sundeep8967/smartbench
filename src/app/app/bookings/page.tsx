@@ -7,7 +7,7 @@ import {
     Calendar, Search, MapPin, LayoutGrid,
     List, X, AlertTriangle, Loader2, Star, ChevronDown, CloudRain, Clock, UserCheck, UserX
 } from "lucide-react";
-import useSWR from "swr";
+import useSWR, { mutate as globalMutate } from "swr";
 import { fetcher } from "@/lib/swr-fetcher";
 import { useAuth } from "@/lib/contexts/AuthContext";
 import { useToast } from "@/components/ui/use-toast";
@@ -473,6 +473,9 @@ export default function BookingsPage() {
                     minimum_shift_length_hours: 4,
                     start_date: booking.start_date,
                     end_date: booking.end_date,
+                    available_dates: [booking.start_date].filter(Boolean),
+                    blocked_dates: [],
+                    conflict_dates: [],
                     distance: null,
                     lender_company_id: booking.lender_company_id || null,
                     lender_break_policy: null,
@@ -522,6 +525,7 @@ export default function BookingsPage() {
             });
             setCancelTarget(null);
             await mutate();
+            globalMutate((key: any) => typeof key === 'string' && (key.startsWith('/api/employees') || key.startsWith('/api/marketplace')));
         } catch (err: any) {
             toast({ title: "Error", description: err.message, variant: "destructive" });
         }

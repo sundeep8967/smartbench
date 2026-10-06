@@ -5,6 +5,8 @@ import { computeEarliestPossibleArrival } from "@/lib/services/sla";
 import { getStateAbbreviation } from "@/lib/utils/format-location";
 import { calculateDistance, getZipCoordinates } from "@/lib/services/zip-codes";
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(request: NextRequest) {
     // Auth check uses session-scoped client
     const supabase = await createClient();
@@ -459,6 +461,36 @@ export async function GET(request: NextRequest) {
         });
     }
 
+    // ── Pre-booked conflict dates for all listed workers ─────
+    // Query active/confirmed/pending bookings so marketplace search & worker cards
+    // reflect booked dates. Cancelled bookings are strictly excluded so dates are released immediately.
+    const conflictDatesMap = new Map<string, string[]>(); // user_id → ['YYYY-MM-DD', ...]
+    if (listedWorkerIds.length > 0) {
+        try {
+            const { data: existingBookings } = await (db as any)
+                .from('bookings')
+                .select('worker_id, start_date, end_date, status')
+                .in('worker_id', listedWorkerIds)
+                .in('status', ['Pending', 'Confirmed', 'Active', 'pending', 'confirmed', 'active']);
+
+            for (const b of (existingBookings || [])) {
+                if (!b.start_date) continue;
+                const dates = conflictDatesMap.get(b.worker_id) || [];
+                const startStr = String(b.start_date).slice(0, 10);
+                const endStr = String(b.end_date || b.start_date).slice(0, 10);
+                const cur = new Date(startStr + "T00:00:00.000Z");
+                const end = new Date(endStr + "T00:00:00.000Z");
+                while (cur <= end) {
+                    dates.push(cur.toISOString().slice(0, 10));
+                    cur.setUTCDate(cur.getUTCDate() + 1);
+                }
+                conflictDatesMap.set(b.worker_id, Array.from(new Set(dates)));
+            }
+        } catch (conflictErr) {
+            console.error('[available] Failed to fetch conflict dates:', conflictErr);
+        }
+    }
+
     // Filter by Date Range and Start Time
     if (startDateSearch || endDateSearch || requestedStartTimeStr) {
         const requestedStart = startDateSearch ? new Date(startDateSearch) : null;
@@ -486,6 +518,33 @@ export async function GET(request: NextRequest) {
                         return d >= requestedStart && d <= requestedEnd;
                     });
                     if (hasBlocked) return false;
+                }
+
+                // Available Dates Check (if lender configured explicit available_dates array)
+                if (avail.available_dates && avail.available_dates.length > 0) {
+                    const startStr = startDateSearch || endDateSearch!;
+                    const endStr = endDateSearch || startDateSearch!;
+                    const cur = new Date(startStr + "T00:00:00.000Z");
+                    const end = new Date(endStr + "T00:00:00.000Z");
+                    while (cur <= end) {
+                        const dayStr = cur.toISOString().slice(0, 10);
+                        if (!avail.available_dates.includes(dayStr)) return false;
+                        cur.setUTCDate(cur.getUTCDate() + 1);
+                    }
+                }
+
+                // Active Bookings (conflict dates) Check: hide worker if any requested day has an active booking
+                const conflicts = conflictDatesMap.get(w.user_id);
+                if (conflicts && conflicts.length > 0) {
+                    const startStr = startDateSearch || endDateSearch!;
+                    const endStr = endDateSearch || startDateSearch!;
+                    const cur = new Date(startStr + "T00:00:00.000Z");
+                    const end = new Date(endStr + "T00:00:00.000Z");
+                    while (cur <= end) {
+                        const dayStr = cur.toISOString().slice(0, 10);
+                        if (conflicts.includes(dayStr)) return false;
+                        cur.setUTCDate(cur.getUTCDate() + 1);
+                    }
                 }
             }
 
@@ -672,39 +731,7 @@ export async function GET(request: NextRequest) {
         }
     }
 
-    // ── Pre-booked conflict dates for long-term workers (v3.0 spec §6.1) ─────
-    // Query confirmed bookings for listed workers so marketplace can show
-    // "Schedule Commitment" warning when those dates overlap with the search window.
-    const conflictDatesMap = new Map<string, string[]>(); // user_id → ['YYYY-MM-DD', ...]
-    const longTermWorkerIds = filteredWorkers
-        .filter((w: any) => w.long_term_eligible)
-        .map((w: any) => w.user_id);
-
-    if (longTermWorkerIds.length > 0) {
-        try {
-            const { data: existingBookings } = await (db as any)
-                .from('bookings')
-                .select('worker_id, start_date, end_date')
-                .in('worker_id', longTermWorkerIds)
-                .in('status', ['Pending', 'Confirmed'])
-                .not('end_date', 'is', null);
-
-            for (const b of (existingBookings || [])) {
-                const dates = conflictDatesMap.get(b.worker_id) || [];
-                // Expand start_date → end_date into individual date strings
-                const s = new Date(b.start_date);
-                const e = new Date(b.end_date);
-                const cur = new Date(s);
-                while (cur <= e) {
-                    dates.push(cur.toISOString().split('T')[0]);
-                    cur.setDate(cur.getDate() + 1);
-                }
-                conflictDatesMap.set(b.worker_id, dates);
-            }
-        } catch (conflictErr) {
-            console.error('[available] Failed to fetch conflict dates:', conflictErr);
-        }
-    }
+    // Pre-booked conflict dates were populated above and are mapped below (v3.0 spec §6.1)
 
     // Build final result
     let workersWithData = filteredWorkers.map((w: any) => {
@@ -866,5 +893,8 @@ export async function GET(request: NextRequest) {
             break;
     }
 
-    return NextResponse.json({ workers: workersWithData });
+    return NextResponse.json(
+        { workers: workersWithData },
+        { headers: { 'Cache-Control': 'no-store, max-age=0' } }
+    );
 }
