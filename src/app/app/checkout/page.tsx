@@ -161,8 +161,8 @@ function CheckoutContent() {
         }));
     };
 
-    // Calculate total amount across all cart items
-    const totalAmount = cartItems.reduce((sum, item: any) => {
+    // Calculate labor subtotal and total pre-authorization across all cart items
+    const laborSubtotal = cartItems.reduce((sum, item: any) => {
         const isOngoing = item.booking_type === 'Long-Term' || item.booking_type === 'long';
         const rate = (item.hourly_rate || 0) * 1.30;
 
@@ -193,6 +193,9 @@ function CheckoutContent() {
         const diffDays = Math.max(1, Math.ceil(Math.abs(new Date(item.end_date).getTime() - new Date(item.start_date).getTime()) / (1000 * 60 * 60 * 24)) + 1);
         return sum + (diffDays * billableHours * rate);
     }, 0);
+
+    const paymentProcessingFee = Math.round(laborSubtotal * 0.03 * 100) / 100;
+    const totalAmount = laborSubtotal + paymentProcessingFee;
 
     // Final Booking Execution
     const handleConfirmBooking = async () => {
