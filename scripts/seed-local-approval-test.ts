@@ -68,22 +68,14 @@ async function seedLocalApprovalTestData() {
         status: 'Active'
     });
 
-    // Sundeep -> Piotr Construction LLC (Admin) & Peter Construction (Admin for easy local testing)
+    // Sundeep -> Peter Construction (Admin)
     await adminSupabase.from('company_members').delete().eq('user_id', sundeepUserId);
-    await adminSupabase.from('company_members').insert([
-        {
-            user_id: sundeepUserId,
-            company_id: piotrCoId,
-            roles: ['admin', 'superadmin'],
-            status: 'Active'
-        },
-        {
-            user_id: sundeepUserId,
-            company_id: peterCoId,
-            roles: ['admin', 'worker'],
-            status: 'Active'
-        }
-    ]);
+    await adminSupabase.from('company_members').insert({
+        user_id: sundeepUserId,
+        company_id: peterCoId,
+        roles: ['admin'],
+        status: 'Active'
+    });
 
     // 3. Ensure "Wegier Kitchen" Project under Piotr Construction LLC
     console.log('3. Setting up "Wegier Kitchen" project...');
@@ -105,8 +97,7 @@ async function seedLocalApprovalTestData() {
     const today = new Date();
     const todayStr = today.toISOString().split('T')[0];
     const tomorrowStr = new Date(today.getTime() + 24 * 60 * 60 * 1000).toISOString().split('T')[0];
-    const slaDeadline10Mins = new Date(Date.now() + 10 * 60 * 1000).toISOString();
-    const slaDeadline20Mins = new Date(Date.now() + 20 * 60 * 1000).toISOString();
+    const twoHoursFromNow = new Date(Date.now() + 4 * 60 * 60 * 1000).toISOString();
     const earliestStartAtIso = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
 
     // 5. Seed Target Booking 1: Pending Same-Day 4-Hour Shift Booking (#5a9c1eae)
@@ -120,7 +111,7 @@ async function seedLocalApprovalTestData() {
         project_id: wegierProjectId,
         borrower_company_id: piotrCoId,
         lender_company_id: peterCoId,
-        worker_id: heatherId,
+        worker_id: sundeepUserId,
         booking_type: 'Same-Day',
         start_date: todayStr,
         end_date: todayStr,
@@ -128,7 +119,7 @@ async function seedLocalApprovalTestData() {
         shift_end_time: '14:00:00',
         earliest_start_at: earliestStartAtIso,
         sla_type: 'SAME_DAY_EMERGENCY',
-        sla_deadline_at: slaDeadline10Mins,
+        sla_deadline_at: twoHoursFromNow,
         status: 'Pending',
         payment_type: 'Credit Card',
         currency_code: 'USD',
@@ -136,7 +127,7 @@ async function seedLocalApprovalTestData() {
         service_fee_amount: 2600,
         worker_payout_amount: 23400,
         marketplace_hourly_rate: 65,
-        hired_role: 'Journeyman Plumber',
+        hired_role: 'Finish Carpenter',
         insurance_status: 'verified',
         coi_verified_at: null,
         coi_verified_by_user_id: null
@@ -155,7 +146,7 @@ async function seedLocalApprovalTestData() {
         project_id: wegierProjectId,
         borrower_company_id: piotrCoId,
         lender_company_id: peterCoId,
-        worker_id: heatherId,
+        worker_id: sundeepUserId,
         booking_type: 'Same-Day',
         start_date: todayStr,
         end_date: todayStr,
@@ -163,7 +154,7 @@ async function seedLocalApprovalTestData() {
         shift_end_time: '12:00:00',
         earliest_start_at: earliestStartAtIso,
         sla_type: 'SAME_DAY_EMERGENCY',
-        sla_deadline_at: slaDeadline10Mins,
+        sla_deadline_at: twoHoursFromNow,
         status: 'Confirmed',
         payment_type: 'Credit Card',
         currency_code: 'USD',
@@ -171,20 +162,20 @@ async function seedLocalApprovalTestData() {
         service_fee_amount: 2600,
         worker_payout_amount: 23400,
         marketplace_hourly_rate: 65,
-        hired_role: 'Journeyman Plumber',
+        hired_role: 'Finish Carpenter',
         insurance_status: 'verified',
         coi_verified_at: new Date().toISOString(),
-        coi_verified_by_user_id: heatherId
+        coi_verified_by_user_id: sundeepUserId
     });
     if (b2Err) console.error('Booking 2 Insert Error:', b2Err);
     else console.log('✓ Booking 2 inserted successfully');
 
     // Insert Row 10 Worker Acceptance for Booking 2
     await adminSupabase.from('user_agreements').insert({
-        user_id: heatherId,
+        user_id: sundeepUserId,
         agreement_type: `Legal_Matrix_Row_10_Worker_Acceptance_Booking_${booking2Id}`,
         timestamp: new Date().toISOString(),
-        typed_name: 'Heather Wegier',
+        typed_name: 'sundeep 8967',
         signer_role: 'WORKER',
         company_id: peterCoId,
         booking_id: booking2Id,
@@ -210,7 +201,7 @@ async function seedLocalApprovalTestData() {
         shift_end_time: '15:30:00',
         termination_notice_days: 3,
         sla_type: 'STANDARD',
-        sla_deadline_at: slaDeadline20Mins,
+        sla_deadline_at: twoHoursFromNow,
         status: 'Pending',
         payment_type: 'Credit Card',
         currency_code: 'USD',
