@@ -90,6 +90,8 @@ CREATE TABLE IF NOT EXISTS public.cart_items (
     sector                         text,
     project_type                   text,
     selected_dates                 jsonb                DEFAULT '[]'::jsonb            NOT NULL,
+    weather_dependent              boolean              DEFAULT false                  NOT NULL,
+    weather_condition              text,
     CONSTRAINT cart_items_borrower_company_id_fkey FOREIGN KEY (borrower_company_id) REFERENCES companies(id),
     CONSTRAINT cart_items_project_id_fkey FOREIGN KEY (project_id) REFERENCES projects(id),
     CONSTRAINT cart_items_work_order_id_fkey FOREIGN KEY (work_order_id) REFERENCES work_orders(id),

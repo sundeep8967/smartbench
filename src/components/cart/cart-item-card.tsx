@@ -97,12 +97,9 @@ export function CartItemCard({ item, onRemove, removing, onEditSchedule }: CartI
     const isWeatherDependent = Boolean(
         item.weather_dependent ??
         item.is_weather_dependent ??
-        item.weather_condition ??
-        item.weather_conditions ??
-        // Enabled for testing demonstration if worker has outdoor trades or set in metadata
-        (item.employee_profile?.is_weather_dependent ?? true)
+        (item.weather_condition ? true : false)
     );
-    const weatherCondition = item.weather_condition || item.weather_conditions || item.employee_profile?.weather_condition || 'Rain / Below 32°F';
+    const weatherCondition = item.weather_condition || item.weather_conditions || 'Heavy Rain / Thunderstorm';
 
     // Shifts and schedules formatting
     // Helper to format shift time string

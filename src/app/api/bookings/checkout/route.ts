@@ -273,6 +273,11 @@ export async function POST(request: NextRequest) {
                 // Shift times — copied from cart item if borrower set them during cart review
                 ...((item as any).shift_start_time ? { shift_start_time: (item as any).shift_start_time } : {}),
                 ...((item as any).shift_end_time ? { shift_end_time: (item as any).shift_end_time } : {}),
+                // Weather dependency configuration
+                weather_dependent: Boolean((item as any).weather_dependent),
+                weather_categories: (item as any).weather_dependent && (item as any).weather_condition
+                    ? [(item as any).weather_condition]
+                    : [],
             };
 
             bookingsToInsert.push({ booking, lenderSettings, slaType });
