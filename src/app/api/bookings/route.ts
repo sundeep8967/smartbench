@@ -52,7 +52,7 @@ export async function GET(request: NextRequest) {
             .from('user_agreements') as any)
             .select('booking_id, agreement_type, signer_role')
             .in('booking_id', bookingIds)
-            .or('signer_role.eq.WORKER,agreement_type.ilike.%Worker_Acceptance%');
+            .or('signer_role.eq.WORKER,signer_role.eq.LENDER_ADMIN_DUAL_CAPACITY,agreement_type.ilike.%Worker_Acceptance%');
 
         (workerAgreements || []).forEach((a: any) => {
             if (a.booking_id) workerSignedBookingIds.add(a.booking_id);
@@ -61,7 +61,13 @@ export async function GET(request: NextRequest) {
 
     const decoratedBookings = bookings?.map(b => {
         const isWorkerDispatched = b.worker_id === user.id;
-        const workerSigned = workerSignedBookingIds.has(b.id);
+        const bAny = b as any;
+        const isDualCapacityCoiVerified = Boolean(
+            bAny.coi_verified_at &&
+            bAny.coi_verified_by_user_id &&
+            bAny.coi_verified_by_user_id === b.worker_id
+        );
+        const workerSigned = workerSignedBookingIds.has(b.id) || isDualCapacityCoiVerified;
 
         if (isWorker) {
             const { labor_burden_rate, markup_rate, service_fee_amount, total_amount, ...cleanBooking } = b as any;

@@ -838,11 +838,17 @@ export default function BookingsPage() {
                     booking={{
                         id: coiTarget.id,
                         start_date: coiTarget.start_date,
+                        end_date: coiTarget.end_date,
                         worker_name: coiTarget.worker?.full_name,
                         sla_type: coiTarget.sla_type || 'STANDARD_PLANNED',
                         sla_deadline_at: coiTarget.sla_deadline_at || new Date(Date.now() + 60 * 60 * 1000).toISOString(),
                         borrower_insurance_url: coiTarget.borrower_insurance_url || null,
                         borrower_company_name: coiTarget.borrower_company?.name || coiTarget.borrower_company_name,
+                        booking_type: coiTarget.booking_type,
+                        shift_start_time: coiTarget.shift_start_time,
+                        shift_end_time: coiTarget.shift_end_time,
+                        earliest_start_at: coiTarget.earliest_start_at,
+                        recall_notice_days: coiTarget.lender_company?.long_term_recall_notice_days || coiTarget.termination_notice_days || 3,
                     }}
                     onVerified={() => {
                         setCoiTarget(null);
@@ -937,16 +943,16 @@ export default function BookingsPage() {
                         )}
                         
                         <div className="flex flex-col gap-3 pt-2">
-                            {/* Row 9: Lender Admin signature — only shown to admins/managers */}
-                            {(isAdmin || isManager) && (
+                            {/* Row 9: Lender Admin signature — only shown to admins/managers when booking is Pending */}
+                            {(isAdmin || isManager) && approveTarget.status?.toLowerCase() === 'pending' && (
                                 <Button className="w-full bg-green-600 hover:bg-green-700 " onClick={() => handleApprove('LENDER_ADMIN')} disabled={actionLoading}>
                                     {actionLoading ? <Loader2 className="animate-spin w-4 h-4 mr-2" /> : <Check className="w-4 h-4 mr-2" />}
                                     Sign as Lender Admin
                                 </Button>
                             )}
                             
-                            {/* Row 10: Worker dispatch acceptance — only shown to the dispatched worker */}
-                            {userId === approveTarget.worker_id && (
+                            {/* Row 10: Worker dispatch acceptance — only shown to the dispatched worker when not yet signed */}
+                            {userId === approveTarget.worker_id && !approveTarget.worker_signed && (
                                 <Button className="w-full bg-blue-600 hover:bg-blue-700" onClick={() => handleApprove('WORKER')} disabled={actionLoading}>
                                     {actionLoading ? <Loader2 className="animate-spin w-4 h-4 mr-2" /> : <Check className="w-4 h-4 mr-2" />}
                                     Accept Dispatch as Worker
@@ -1253,8 +1259,9 @@ export default function BookingsPage() {
                                                 <button
                                                     onClick={() => setApproveTarget(booking)}
                                                     className="text-xs text-white bg-blue-600 hover:bg-blue-700 font-semibold px-2.5 py-1 rounded shadow-xs flex items-center gap-1 transition-colors"
+                                                    title="Accept Worker Dispatch Assignment"
                                                 >
-                                                    <Check size={12} /> Review & Accept
+                                                    <Check size={12} /> Accept Dispatch
                                                 </button>
                                             ) : null}
                                         </div>
@@ -1439,8 +1446,9 @@ export default function BookingsPage() {
                                                     <button
                                                         onClick={() => setApproveTarget(booking)}
                                                         className="text-xs text-white bg-blue-600 hover:bg-blue-700 font-semibold px-2.5 py-1 rounded shadow-xs inline-flex items-center gap-1 transition-colors"
+                                                        title="Accept Worker Dispatch Assignment"
                                                     >
-                                                        <Check size={12} /> Review & Accept
+                                                        <Check size={12} /> Accept Dispatch
                                                     </button>
                                                 ) : (
                                                     <span className="text-xs text-text-tertiary">—</span>
