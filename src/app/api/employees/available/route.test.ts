@@ -51,8 +51,8 @@ vi.mock('@supabase/ssr', () => ({
                 return {
                     select: vi.fn().mockReturnValue(createChainableMock({
                         data: [
-                            { user_id: 'worker-1', user: { full_name: 'John Doe' } },
-                            { user_id: 'worker-2', user: { full_name: 'Jane Smith' } }
+                            { user_id: 'worker-1', user: { full_name: 'John Doe' }, home_zip_code: '55044', travel_radius_miles: 55 },
+                            { user_id: 'worker-2', user: { full_name: 'Jane Smith' }, home_zip_code: '90210', travel_radius_miles: 25 }
                         ],
                         error: null
                     }))
@@ -147,5 +147,22 @@ describe('GET /api/workers/available', () => {
         expect(worker1.on_time_pct).toBeNull();
         expect(worker1.fulfillment_score).toBeNull();
         expect(worker1.reliable_partner).toBe(false);
+    });
+
+    it('should include employee with zip 55044 and travel radius 55 miles when searching zip 55106', async () => {
+        const req = new NextRequest(new URL('http://localhost:3000/api/workers/available?zip=55106'));
+        const response = await GET(req);
+
+        expect(response.status).toBe(200);
+        const json = await response.json();
+
+        // worker-1 (55044, Lakeville, 55 mile radius) is ~23 miles from 55106 (St. Paul) -> included!
+        expect(json.workers.some((w: any) => w.user_id === 'worker-1')).toBe(true);
+        const worker1 = json.workers.find((w: any) => w.user_id === 'worker-1');
+        expect(worker1.distance).toBeGreaterThanOrEqual(20);
+        expect(worker1.distance).toBeLessThanOrEqual(25);
+
+        // worker-2 (90210, Beverly Hills) is >1,500 miles away -> filtered out!
+        expect(json.workers.some((w: any) => w.user_id === 'worker-2')).toBe(false);
     });
 });

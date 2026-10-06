@@ -153,4 +153,50 @@ describe("MarketplaceWorkerCard Component", () => {
         expect(screen.getByText("PRIMARY ROLE")).toBeDefined();
         expect(screen.getByText(/Master Plumber/)).toBeDefined();
     });
+
+    it("abbreviates full state name to 2-letter abbreviation on card (e.g. Lakeville, Minnesota -> Lakeville, MN)", () => {
+        const workerWithFullState: WorkerData = {
+            ...mockWorker,
+            lender_city: "Lakeville",
+            lender_state: "Minnesota",
+        };
+
+        render(
+            <MarketplaceWorkerCard
+                worker={workerWithFullState}
+                isFav={false}
+                isInCart={false}
+                searchQuery=""
+                onFavorite={() => {}}
+                onDm={() => {}}
+                onViewProfile={() => {}}
+            />
+        );
+
+        expect(screen.getByText("Lakeville, MN")).toBeDefined();
+    });
+
+    it("displays distance in miles on card when distance is available", () => {
+        const workerWithDistance: WorkerData = {
+            ...mockWorker,
+            lender_city: "Lakeville",
+            lender_state: "MN",
+            distance: 23,
+        };
+
+        render(
+            <MarketplaceWorkerCard
+                worker={workerWithDistance}
+                isFav={false}
+                isInCart={false}
+                searchQuery=""
+                onFavorite={() => {}}
+                onDm={() => {}}
+                onViewProfile={() => {}}
+            />
+        );
+
+        expect(screen.getByText("Lakeville, MN • 23 mi away")).toBeDefined();
+    });
 });
+

@@ -2,18 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { getTenantContext } from "@/lib/auth/get-tenant-context";
 import { computeEarliestPossibleArrival } from "@/lib/services/sla";
-
-function calculateDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
-    const R = 3958.8;
-    const dLat = (lat2 - lat1) * (Math.PI / 180);
-    const dLon = (lon2 - lon1) * (Math.PI / 180);
-    const a =
-        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-        Math.cos(lat1 * (Math.PI / 180)) * Math.cos(lat2 * (Math.PI / 180)) *
-        Math.sin(dLon / 2) * Math.sin(dLon / 2);
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    return R * c;
-}
+import { getStateAbbreviation } from "@/lib/utils/format-location";
+import { calculateDistance, getZipCoordinates } from "@/lib/services/zip-codes";
 
 export async function GET(request: NextRequest) {
     // Auth check uses session-scoped client
@@ -458,19 +448,7 @@ export async function GET(request: NextRequest) {
         }
     }
 
-    // Filter by Zip Code (direct search or selected project zip)
-    if (zipParam) {
-        const cleanZip = zipParam.replace(/[^\w]/g, "").toLowerCase();
-        filteredWorkers = filteredWorkers.filter((w: any) => {
-            const workerZip = (w.home_zip_code || "").replace(/[^\w]/g, "").toLowerCase();
-            if (!workerZip) return false;
-            // Exact match or prefix match (e.g. 5 digits matching or first 3 digits)
-            if (cleanZip.length >= 5 && workerZip.length >= 5) {
-                return workerZip.slice(0, 5) === cleanZip.slice(0, 5) || workerZip.slice(0, 3) === cleanZip.slice(0, 3);
-            }
-            return workerZip.startsWith(cleanZip) || cleanZip.startsWith(workerZip);
-        });
-    }
+
 
     // Filter by min shift length
     if (requestedShiftHours !== null) {
@@ -558,15 +536,36 @@ export async function GET(request: NextRequest) {
 
     const distanceMap = new Map<string, number>();
 
-    // Apply Project constraints
+    // Apply Project or Zip Code travel radius constraints
     if (projectId && projectId !== "All") {
         const { data: project } = await db
             .from('projects')
-            .select('daily_start_time, lat, lng')
+            .select('daily_start_time, lat, lng, zip')
             .eq('id', projectId)
             .single();
 
         if (project) {
+            let pLat = project.lat && Number(project.lat) !== 0 ? Number(project.lat) : null;
+            let pLng = project.lng && Number(project.lng) !== 0 ? Number(project.lng) : null;
+            if ((!pLat || !pLng) && project.zip) {
+                const pCoords = await getZipCoordinates(project.zip, db);
+                if (pCoords) {
+                    pLat = pCoords.lat;
+                    pLng = pCoords.lng;
+                }
+            }
+
+            // Pre-resolve worker coordinates if missing from profile
+            const workerCoordsMap = new Map<string, { lat: number; lng: number }>();
+            for (const w of filteredWorkers) {
+                if (w.lat && w.lng) {
+                    workerCoordsMap.set(w.user_id, { lat: Number(w.lat), lng: Number(w.lng) });
+                } else if (w.home_zip_code) {
+                    const coords = await getZipCoordinates(w.home_zip_code, db);
+                    if (coords) workerCoordsMap.set(w.user_id, coords);
+                }
+            }
+
             filteredWorkers = filteredWorkers.filter((w: any) => {
                 if (project.daily_start_time) {
                     const projectTime = project.daily_start_time.slice(0, 5);
@@ -574,15 +573,60 @@ export async function GET(request: NextRequest) {
                     const latest = w.latest_end_time?.slice(0, 5) || "23:59";
                     if (projectTime < earliest || projectTime > latest) return false;
                 }
-                if (project.lat && project.lng && w.lat && w.lng) {
-                    const distance = calculateDistance(project.lat, project.lng, w.lat, w.lng);
-                    const workerRadius = w.travel_radius_miles || 50;
-                    if (distance > workerRadius) return false;
-                    distanceMap.set(w.user_id, Math.round(distance));
+                if (pLat && pLng) {
+                    const wCoords = workerCoordsMap.get(w.user_id);
+                    if (wCoords) {
+                        const distance = calculateDistance(pLat, pLng, wCoords.lat, wCoords.lng);
+                        const workerRadius = w.travel_radius_miles || w.max_travel_distance_miles || 50;
+                        if (distance > workerRadius) return false;
+                        distanceMap.set(w.user_id, Math.round(distance));
+                        return true;
+                    }
                 }
                 return true;
             });
         }
+    } else if (zipParam) {
+        // Direct Zip Code search when no project is selected
+        const cleanZip = zipParam.replace(/[^\w]/g, "");
+        const searchCoords = await getZipCoordinates(cleanZip, db);
+
+        // Pre-resolve worker coordinates if missing from profile
+        const workerCoordsMap = new Map<string, { lat: number; lng: number }>();
+        for (const w of filteredWorkers) {
+            if (w.lat && w.lng) {
+                workerCoordsMap.set(w.user_id, { lat: Number(w.lat), lng: Number(w.lng) });
+            } else if (w.home_zip_code) {
+                const coords = await getZipCoordinates(w.home_zip_code, db);
+                if (coords) workerCoordsMap.set(w.user_id, coords);
+            }
+        }
+
+        filteredWorkers = filteredWorkers.filter((w: any) => {
+            const workerZip = (w.home_zip_code || "").replace(/[^\w]/g, "");
+
+            // 1. Calculate Great-Circle distance if coordinates exist
+            if (searchCoords) {
+                const wCoords = workerCoordsMap.get(w.user_id);
+                if (wCoords) {
+                    const distance = calculateDistance(searchCoords.lat, searchCoords.lng, wCoords.lat, wCoords.lng);
+                    const workerRadius = w.travel_radius_miles || w.max_travel_distance_miles || 50;
+                    if (distance <= workerRadius) {
+                        distanceMap.set(w.user_id, Math.round(distance));
+                        return true;
+                    }
+                    return false; // Beyond travel radius
+                }
+            }
+
+            // 2. Fallback when coordinates unavailable for either: exact zip match
+            if (cleanZip && workerZip && cleanZip === workerZip) {
+                distanceMap.set(w.user_id, 0);
+                return true;
+            }
+
+            return false;
+        });
     }
 
     // On-time % via RPC
@@ -773,7 +817,7 @@ export async function GET(request: NextRequest) {
             // Lender company — MASKED: only show after checkout/approval
             lender_company_id: avail?.company_id ?? null,
             lender_city: avail?.city ?? w.home_city ?? null,
-            lender_state: avail?.state ?? w.home_state ?? null,
+            lender_state: getStateAbbreviation(avail?.state ?? w.home_state) || null,
             // NOTE: lender_company_name is intentionally WITHHELD until booking is confirmed
             lender_break_policy: avail?.break_policy ?? null,
             lender_break_duration_minutes: avail?.break_duration_minutes ?? null,

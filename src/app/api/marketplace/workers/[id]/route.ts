@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { getTenantContext } from "@/lib/auth/get-tenant-context";
+import { getStateAbbreviation } from "@/lib/utils/format-location";
 
 export async function GET(
     request: NextRequest,
@@ -257,6 +258,8 @@ export async function GET(
         full_name: workerUser?.full_name || displayName,
         photo_url: profile?.photo_url || null,
         home_zip_code: profile?.home_zip_code || null,
+        lender_city: profile?.home_city || null,
+        lender_state: getStateAbbreviation(profile?.home_state) || null,
         primary_role: primaryRole || null,
         secondary_roles: secondaryRoles,
         certifications: normalizedCerts,

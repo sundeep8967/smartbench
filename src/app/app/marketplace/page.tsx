@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import useSWR from "swr";
 import { useDebounce } from "@/lib/hooks/use-debounce";
 import { fetcher } from "@/lib/swr-fetcher";
-import { Card } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -326,8 +326,15 @@ export default function MarketplacePage() {
     const [alertPref, setAlertPref] = useState("daily");
     const [isSaving, setIsSaving] = useState(false);
     const [isFilterOpen, setIsFilterOpen] = useState(false);
-    const [isProjectDropdownOpen, setIsProjectDropdownOpen] = useState(false);
     const [zipInputValue, setZipInputValue] = useState("");
+    const [appliedZip, setAppliedZip] = useState("");
+
+    // Dropdown open states for auto-close on selection
+    const [isTradeDropdownOpen, setIsTradeDropdownOpen] = useState(false);
+    const [isDrawerTradeOpen, setIsDrawerTradeOpen] = useState(false);
+    const [isZipPillOpen, setIsZipPillOpen] = useState(false);
+    const [isZipCardOpen, setIsZipCardOpen] = useState(false);
+    const [isZipDrawerOpen, setIsZipDrawerOpen] = useState(false);
     const [tableCurrentPage, setTableCurrentPage] = useState(1);
     const TABLE_PAGE_SIZE = 15;
 
@@ -365,8 +372,8 @@ export default function MarketplacePage() {
         return isNaN(num) ? 0 : num;
     };
 
-    // Determine active zip from input or selected project
-    const activeZip = zipInputValue.trim() || (selectedProjectId !== "All" ? (companyProjects.find(p => p.id === selectedProjectId)?.zip || "") : "");
+    // Determine active zip from committed zip or selected project
+    const activeZip = appliedZip.trim() || (selectedProjectId !== "All" ? (companyProjects.find(p => p.id === selectedProjectId)?.zip || "") : "");
 
     // Build SWR key
     const draftParams = new URLSearchParams();
@@ -419,8 +426,11 @@ export default function MarketplacePage() {
         }
     }, [draftParams.toString(), isFilterOpen]);
 
+    const hasLocation = !!activeZip;
+    const shouldFetch = activeTab === "saved_workers" || hasLocation;
+
     const { data: searchData, isLoading } = useSWR(
-        `/api/employees/available?${appliedQueryParams}`, fetcher,
+        shouldFetch ? `/api/employees/available?${appliedQueryParams}` : null, fetcher,
         { revalidateOnFocus: true, dedupingInterval: 2000 }
     );
 
@@ -428,7 +438,7 @@ export default function MarketplacePage() {
 
     const baseDisplayedWorkers = activeTab === "saved_workers" 
         ? workers.filter(w => favorites.has(w.user_id)) 
-        : workers;
+        : (!hasLocation ? [] : workers);
 
     const displayedWorkers = baseDisplayedWorkers.filter(w => {
         // Hourly rate filter
@@ -437,15 +447,10 @@ export default function MarketplacePage() {
             if (rateWithFee < hourlyRateRange[0] || rateWithFee > hourlyRateRange[1]) return false;
         }
 
-        // Active zip filter (client-side enforcement & instant responsiveness)
-        if (activeZip) {
-            const cleanActiveZip = activeZip.replace(/[^\w]/g, "").toLowerCase();
-            const cleanWorkerZip = (w.home_zip_code || "").replace(/[^\w]/g, "").toLowerCase();
-            if (!cleanWorkerZip) return false;
-            const matchesZip = cleanActiveZip.length >= 5 && cleanWorkerZip.length >= 5
-                ? (cleanWorkerZip.slice(0, 5) === cleanActiveZip.slice(0, 5) || cleanWorkerZip.slice(0, 3) === cleanActiveZip.slice(0, 3))
-                : (cleanWorkerZip.startsWith(cleanActiveZip) || cleanActiveZip.startsWith(cleanWorkerZip));
-            if (!matchesZip) return false;
+        // Active zip filter: distance & travel radius enforcement
+        if (activeZip && w.distance != null) {
+            const workerRadius = w.travel_radius_miles || 50;
+            if (w.distance > workerRadius) return false;
         }
 
         // Helper to collect roles to evaluate
@@ -693,6 +698,128 @@ export default function MarketplacePage() {
 
     const isInCart = (workerId: string) => cartItems.some(item => item.employee_id === workerId);
 
+    const renderZipCodeDropdown = (mode: "card" | "pill" | "drawer" | boolean = "pill") => {
+        const isCard = mode === true || mode === "card";
+        const isDrawer = mode === "drawer";
+        const isOpen = isCard ? isZipCardOpen : isDrawer ? isZipDrawerOpen : isZipPillOpen;
+        const setIsOpen = isCard ? setIsZipCardOpen : isDrawer ? setIsZipDrawerOpen : setIsZipPillOpen;
+
+        return (
+            <DropdownMenu open={isOpen} onOpenChange={setIsOpen}>
+                <DropdownMenuTrigger asChild>
+                    <button
+                        type="button"
+                        className={isCard
+                            ? "h-10 px-4 rounded-lg border border-gray-300 bg-white text-xs font-normal text-gray-700 shadow-xs hover:border-gray-400 flex items-center justify-between gap-3 min-w-[180px]"
+                            : "h-9 w-full px-3 rounded-lg border border-gray-300 bg-white text-xs font-normal text-gray-700 shadow-xs hover:border-gray-400 flex items-center justify-between gap-1.5"
+                        }
+                    >
+                        <span className="truncate">
+                            {selectedProjectId !== "All"
+                                ? (() => {
+                                    const p = companyProjects.find((x: any) => x.id === selectedProjectId);
+                                    return p?.zip ? `${p.zip}` : (p?.name || "Project");
+                                })()
+                                : (appliedZip.trim()
+                                    ? `Zip: ${appliedZip.trim()}`
+                                    : (zipInputValue.trim() ? `Zip: ${zipInputValue.trim()}` : "Zip Code"))}
+                        </span>
+                        <ChevronDown size={14} className="text-gray-400 shrink-0" />
+                    </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align={isCard ? "center" : "start"} className="w-72 p-2 bg-white rounded-lg shadow-lg border border-gray-200">
+                    <div className="mb-2">
+                        <div className="relative flex items-center gap-1.5">
+                            <div className="relative flex-1">
+                                <MapPin size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                                <Input
+                                    placeholder="Enter Zip Code..."
+                                    value={zipInputValue}
+                                    onChange={(e) => {
+                                        const val = e.target.value.replace(/[^\d]/g, "").slice(0, 5);
+                                        setZipInputValue(val);
+                                        if (val.length === 5) {
+                                            setAppliedZip(val);
+                                            if (selectedProjectId !== "All") setSelectedProjectId("All");
+                                            setIsOpen(false);
+                                        } else if (val.length === 0) {
+                                            setAppliedZip("");
+                                        }
+                                    }}
+                                    onKeyDown={(e) => {
+                                        if (e.key === "Enter") {
+                                            e.preventDefault();
+                                            if (zipInputValue.trim()) {
+                                                setAppliedZip(zipInputValue.trim());
+                                                if (selectedProjectId !== "All") setSelectedProjectId("All");
+                                                setIsOpen(false);
+                                            }
+                                        }
+                                    }}
+                                    className="h-8 pl-8 pr-2 text-xs"
+                                    autoFocus={isCard}
+                                    maxLength={5}
+                                />
+                            </div>
+                            {zipInputValue.trim().length > 0 && zipInputValue.trim().length < 5 && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setAppliedZip(zipInputValue.trim());
+                                        if (selectedProjectId !== "All") setSelectedProjectId("All");
+                                        setIsOpen(false);
+                                    }}
+                                    className="h-8 px-2.5 text-xs font-medium bg-primary text-white rounded-md hover:bg-primary/90 shrink-0"
+                                >
+                                    Apply
+                                </button>
+                            )}
+                        </div>
+                    </div>
+                    {companyProjects.length > 0 && (
+                        <div className="space-y-1 max-h-48 overflow-y-auto pt-1 border-t border-gray-100">
+                            <div className="text-[10px] font-semibold text-gray-400 px-2 uppercase tracking-wider">
+                                Or Choose Project
+                            </div>
+                            {companyProjects.map((p: any) => (
+                                <button
+                                    key={p.id}
+                                    type="button"
+                                    onClick={() => {
+                                        setSelectedProjectId(p.id);
+                                        const pZip = p.zip || "";
+                                        setZipInputValue(pZip);
+                                        setAppliedZip(pZip);
+                                        setIsOpen(false);
+                                    }}
+                                    className={`w-full text-left px-2 py-1.5 rounded text-xs hover:bg-gray-100 truncate ${selectedProjectId === p.id ? "font-bold text-primary" : "text-gray-700"}`}
+                                >
+                                    {p.name} {p.zip ? `(${p.zip})` : ""}
+                                </button>
+                            ))}
+                        </div>
+                    )}
+                    {(selectedProjectId !== "All" || zipInputValue || appliedZip) && (
+                        <div className="pt-2 mt-1 border-t border-gray-100">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setSelectedProjectId("All");
+                                    setZipInputValue("");
+                                    setAppliedZip("");
+                                    setIsOpen(false);
+                                }}
+                                className="w-full text-center text-[11px] text-red-600 hover:text-red-700 font-medium py-1"
+                            >
+                                Clear Location
+                            </button>
+                        </div>
+                    )}
+                </DropdownMenuContent>
+            </DropdownMenu>
+        );
+    };
+
     // ─── Render ───────────────────────────────────────────────────────────────
     return (
         <div className="space-y-dynamic">
@@ -874,71 +1001,7 @@ export default function MarketplacePage() {
                         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4 bg-white">
                             {/* Zip Code Filter (Top) */}
                             <div>
-                                <DropdownMenu>
-                                    <DropdownMenuTrigger asChild>
-                                        <button
-                                            type="button"
-                                            className="h-10 w-full px-3.5 rounded-xl border border-gray-200 bg-white text-xs font-normal text-gray-700 shadow-xs hover:border-gray-300 flex items-center justify-between"
-                                        >
-                                            <span className="flex items-center gap-2 truncate">
-                                                <MapPin size={15} className="text-gray-400 shrink-0" />
-                                                <span className="truncate">
-                                                    {selectedProjectId !== "All"
-                                                        ? (() => {
-                                                            const p = companyProjects.find((x: any) => x.id === selectedProjectId);
-                                                            return p?.zip ? `${p.zip}` : (p?.name || "Project");
-                                                        })()
-                                                        : (zipInputValue.trim() ? `Zip: ${zipInputValue.trim()}` : "Zip Code")}
-                                                </span>
-                                            </span>
-                                            <ChevronDown size={14} className="text-gray-400 shrink-0" />
-                                        </button>
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent align="start" className="w-72 p-2 bg-white rounded-xl shadow-lg border border-gray-200">
-                                        <div className="mb-2">
-                                            <div className="relative">
-                                                <MapPin size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
-                                                <Input
-                                                    placeholder="Enter Zip Code..."
-                                                    value={zipInputValue}
-                                                    onChange={(e) => {
-                                                        setZipInputValue(e.target.value);
-                                                        if (selectedProjectId !== "All") setSelectedProjectId("All");
-                                                    }}
-                                                    className="h-8 pl-8 pr-2 text-xs"
-                                                />
-                                            </div>
-                                        </div>
-                                        {companyProjects.length > 0 && (
-                                            <div className="space-y-1 max-h-48 overflow-y-auto pt-1 border-t border-gray-100">
-                                                <div className="text-[10px] font-semibold text-gray-400 px-2 uppercase tracking-wider">
-                                                    Or Choose Project
-                                                </div>
-                                                {companyProjects.map((p: any) => (
-                                                    <button
-                                                        key={p.id}
-                                                        type="button"
-                                                        onClick={() => { setSelectedProjectId(p.id); setZipInputValue(p.zip || ""); }}
-                                                        className={`w-full text-left px-2 py-1.5 rounded text-xs hover:bg-gray-100 truncate ${selectedProjectId === p.id ? "font-bold text-primary" : "text-gray-700"}`}
-                                                    >
-                                                        {p.name} {p.zip ? `(${p.zip})` : ""}
-                                                    </button>
-                                                ))}
-                                            </div>
-                                        )}
-                                        {(selectedProjectId !== "All" || zipInputValue) && (
-                                            <div className="pt-2 mt-1 border-t border-gray-100">
-                                                <button
-                                                    type="button"
-                                                    onClick={() => { setSelectedProjectId("All"); setZipInputValue(""); }}
-                                                    className="w-full text-center text-[11px] text-red-600 hover:text-red-700 font-medium py-1"
-                                                >
-                                                    Clear Location
-                                                </button>
-                                            </div>
-                                        )}
-                                    </DropdownMenuContent>
-                                </DropdownMenu>
+                                {renderZipCodeDropdown("drawer")}
                             </div>
 
                             {/* Date Range Filter (Top) */}
@@ -974,7 +1037,13 @@ export default function MarketplacePage() {
                                     <AccordionContent className="pt-1 pb-3 space-y-2.5">
                                         <div className="space-y-1">
                                             <label className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Trade</label>
-                                            <DropdownMenu onOpenChange={(open) => { if (!open) setTradeSearchText(""); }}>
+                                            <DropdownMenu
+                                                open={isDrawerTradeOpen}
+                                                onOpenChange={(open) => {
+                                                    setIsDrawerTradeOpen(open);
+                                                    if (!open) setTradeSearchText("");
+                                                }}
+                                            >
                                                 <DropdownMenuTrigger asChild>
                                                     <button
                                                         type="button"
@@ -1013,6 +1082,7 @@ export default function MarketplacePage() {
                                                                                 setSelectedTradeId(t.id);
                                                                                 setSelectedRoleIds([]);
                                                                                 setSelectedSpecialtyId("All");
+                                                                                setIsDrawerTradeOpen(false);
                                                                             }}
                                                                             className={`w-full text-left px-2 py-1.5 rounded text-xs hover:bg-gray-100 truncate ${selectedTradeId === t.id ? "font-bold text-primary bg-blue-50" : "text-gray-700"}`}
                                                                         >
@@ -1029,6 +1099,7 @@ export default function MarketplacePage() {
                                                                     setSelectedTradeId("All");
                                                                     setSelectedRoleIds([]);
                                                                     setSelectedSpecialtyId("All");
+                                                                    setIsDrawerTradeOpen(false);
                                                                 }}
                                                                 className={`w-full text-left px-2 py-1.5 rounded text-[11px] font-bold border-t border-gray-100 hover:bg-blue-50 truncate transition-colors ${selectedTradeId === "All" ? "text-primary bg-blue-50 font-extrabold" : "text-[#1e3a8a]"}`}
                                                             >
@@ -1043,6 +1114,7 @@ export default function MarketplacePage() {
                                                                             setSelectedTradeId(t.id);
                                                                             setSelectedRoleIds([]);
                                                                             setSelectedSpecialtyId("All");
+                                                                            setIsDrawerTradeOpen(false);
                                                                         }}
                                                                         className={`w-full text-left px-2 py-1.5 rounded text-xs hover:bg-gray-100 truncate ${selectedTradeId === t.id ? "font-bold text-primary bg-blue-50" : "text-gray-700"}`}
                                                                     >
@@ -1448,7 +1520,11 @@ export default function MarketplacePage() {
                                         <div className="px-2">
                                             <Slider
                                                 value={[hourlyRateRange[0], hourlyRateRange[1]]}
-                                                onValueChange={(val) => setHourlyRateRange([val[0], val[1]])}
+                                                onValueChange={(val) => {
+                                                    if (val && val.length >= 2) {
+                                                        setHourlyRateRange([val[0], val[1]]);
+                                                    }
+                                                }}
                                                 min={20}
                                                 max={80}
                                                 step={1}
@@ -1716,9 +1792,11 @@ export default function MarketplacePage() {
                                     ) : (
                                         <h2 className="flex items-baseline text-[20px] font-bold text-[#1e293b] tracking-tight leading-none">
                                             <span>{activeTab === "saved_workers" ? "Saved Professionals" : "Available Talent"}</span>
-                                            <span className="text-[15px] font-normal text-gray-500 ml-1.5 tracking-normal">
-                                                ({displayedWorkers.length} {displayedWorkers.length === 1 ? "results" : "results"})
-                                            </span>
+                                            {(hasLocation || activeTab === "saved_workers") && (
+                                                <span className="text-[15px] font-normal text-gray-500 ml-1.5 tracking-normal">
+                                                    ({displayedWorkers.length} {displayedWorkers.length === 1 ? "results" : "results"})
+                                                </span>
+                                            )}
                                         </h2>
                                     )}
                                 </div>
@@ -1726,11 +1804,13 @@ export default function MarketplacePage() {
                                 <div className="flex items-center gap-2.5 flex-wrap sm:flex-nowrap">
                                     {/* Sort Dropdown */}
                                     <Select value={sortBy} onValueChange={setSortBy}>
-                                        <SelectTrigger className="h-9 px-3 rounded-lg border border-gray-300 bg-white text-xs font-medium text-gray-700 shadow-xs hover:border-gray-400 focus:ring-1 focus:ring-primary gap-1.5 w-auto">
-                                            <span className="text-gray-500">Sort:</span>
-                                            <SelectValue />
+                                        <SelectTrigger className="h-9 px-3 rounded-lg border border-gray-300 bg-white text-xs font-medium text-gray-700 shadow-xs hover:border-gray-400 focus:ring-1 focus:ring-primary w-[185px]">
+                                            <div className="flex items-center gap-1.5 truncate">
+                                                <span className="text-gray-500 shrink-0">Sort:</span>
+                                                <SelectValue />
+                                            </div>
                                         </SelectTrigger>
-                                        <SelectContent align="end">
+                                        <SelectContent align="end" className="min-w-[185px]">
                                             <SelectItem value="top_rated">Top Rated</SelectItem>
                                             <SelectItem value="best_match">Best Match</SelectItem>
                                             <SelectItem value="lowest_price">Lowest Price</SelectItem>
@@ -1805,8 +1885,13 @@ export default function MarketplacePage() {
                                 </div>
                             </div>
 
-                            {/* Row 2: Filter Pills (Custom proportional widths: compact Date & Zip, larger Trade, longest Role) */}
+                            {/* Row 2: Filter Pills (Custom proportional widths: compact Zip & Dates, larger Trade, longest Role) */}
                             <div className="flex items-center gap-2.5 w-full">
+                                {/* Zip Code Dropdown Pill - Limited width (First on the left) */}
+                                <div className="w-[125px] shrink-0">
+                                    {renderZipCodeDropdown("pill")}
+                                </div>
+
                                 {/* Start Date Pill - Compact */}
                                 <div className="w-[115px] shrink-0">
                                     <DatePicker
@@ -1829,75 +1914,15 @@ export default function MarketplacePage() {
                                     />
                                 </div>
 
-                                {/* Zip Code Dropdown Pill - Limited width */}
-                                <div className="w-[125px] shrink-0">
-                                    <DropdownMenu>
-                                        <DropdownMenuTrigger asChild>
-                                            <button
-                                                type="button"
-                                                className="h-9 w-full px-3 rounded-lg border border-gray-300 bg-white text-xs font-normal text-gray-700 shadow-xs hover:border-gray-400 flex items-center justify-between gap-1.5"
-                                            >
-                                                <span className="truncate">
-                                                    {selectedProjectId !== "All"
-                                                        ? (() => {
-                                                            const p = companyProjects.find((x: any) => x.id === selectedProjectId);
-                                                            return p?.zip ? `${p.zip}` : (p?.name || "Project");
-                                                        })()
-                                                        : (zipInputValue.trim() ? `Zip: ${zipInputValue.trim()}` : "Zip Code")}
-                                                </span>
-                                                <ChevronDown size={14} className="text-gray-400 shrink-0" />
-                                            </button>
-                                        </DropdownMenuTrigger>
-                                        <DropdownMenuContent align="start" className="w-64 p-2 bg-white rounded-lg shadow-lg border border-gray-200">
-                                            <div className="mb-2">
-                                                <div className="relative">
-                                                    <MapPin size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
-                                                    <Input
-                                                        placeholder="Enter Zip Code..."
-                                                        value={zipInputValue}
-                                                        onChange={(e) => {
-                                                            setZipInputValue(e.target.value);
-                                                            if (selectedProjectId !== "All") setSelectedProjectId("All");
-                                                        }}
-                                                        className="h-8 pl-8 pr-2 text-xs"
-                                                    />
-                                                </div>
-                                            </div>
-                                            {companyProjects.length > 0 && (
-                                                <div className="space-y-1 max-h-48 overflow-y-auto pt-1 border-t border-gray-100">
-                                                    <div className="text-[10px] font-semibold text-gray-400 px-2 uppercase tracking-wider">
-                                                        Or Choose Project
-                                                    </div>
-                                                    {companyProjects.map((p: any) => (
-                                                        <button
-                                                            key={p.id}
-                                                            type="button"
-                                                            onClick={() => { setSelectedProjectId(p.id); setZipInputValue(p.zip || ""); }}
-                                                            className={`w-full text-left px-2 py-1.5 rounded text-xs hover:bg-gray-100 truncate ${selectedProjectId === p.id ? "font-bold text-primary" : "text-gray-700"}`}
-                                                        >
-                                                            {p.name} {p.zip ? `(${p.zip})` : ""}
-                                                        </button>
-                                                    ))}
-                                                </div>
-                                            )}
-                                            {(selectedProjectId !== "All" || zipInputValue) && (
-                                                <div className="pt-2 mt-1 border-t border-gray-100">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => { setSelectedProjectId("All"); setZipInputValue(""); }}
-                                                        className="w-full text-center text-[11px] text-red-600 hover:text-red-700 font-medium py-1"
-                                                    >
-                                                        Clear Location
-                                                    </button>
-                                                </div>
-                                            )}
-                                        </DropdownMenuContent>
-                                    </DropdownMenu>
-                                </div>
-
                                 {/* Trade Dropdown Pill - Searchable, Scrollable, with Popular Trades */}
                                 <div className="flex-[1.2] min-w-[140px]">
-                                    <DropdownMenu onOpenChange={(open) => { if (!open) setTradeSearchText(""); }}>
+                                    <DropdownMenu
+                                        open={isTradeDropdownOpen}
+                                        onOpenChange={(open) => {
+                                            setIsTradeDropdownOpen(open);
+                                            if (!open) setTradeSearchText("");
+                                        }}
+                                    >
                                         <DropdownMenuTrigger asChild>
                                             <button
                                                 type="button"
@@ -1940,6 +1965,7 @@ export default function MarketplacePage() {
                                                                         setSelectedTradeId(t.id);
                                                                         setSelectedRoleIds([]);
                                                                         setSelectedSpecialtyId("All");
+                                                                        setIsTradeDropdownOpen(false);
                                                                     }}
                                                                     className={`w-full text-left px-2 py-1.5 rounded text-xs hover:bg-gray-100 truncate ${selectedTradeId === t.id ? "font-bold text-primary bg-blue-50" : "text-gray-700"}`}
                                                                 >
@@ -1958,6 +1984,7 @@ export default function MarketplacePage() {
                                                             setSelectedTradeId("All");
                                                             setSelectedRoleIds([]);
                                                             setSelectedSpecialtyId("All");
+                                                            setIsTradeDropdownOpen(false);
                                                         }}
                                                         className={`w-full text-left px-2 py-1.5 rounded text-[11px] font-bold border-t border-gray-100 hover:bg-blue-50 truncate transition-colors ${selectedTradeId === "All" ? "text-primary bg-blue-50 font-extrabold" : "text-[#1e3a8a]"}`}
                                                     >
@@ -1972,6 +1999,7 @@ export default function MarketplacePage() {
                                                                     setSelectedTradeId(t.id);
                                                                     setSelectedRoleIds([]);
                                                                     setSelectedSpecialtyId("All");
+                                                                    setIsTradeDropdownOpen(false);
                                                                 }}
                                                                 className={`w-full text-left px-2 py-1.5 rounded text-xs hover:bg-gray-100 truncate ${selectedTradeId === t.id ? "font-bold text-primary bg-blue-50" : "text-gray-700"}`}
                                                             >
@@ -2113,16 +2141,47 @@ export default function MarketplacePage() {
                             </div>
                         )}
 
-                        {/* ── Empty ── */}
-                        {!isLoading && displayedWorkers.length === 0 && (
+                        {/* ── Empty State: No Zip Code Provided ── */}
+                        {!isLoading && !activeZip && activeTab !== "saved_workers" && (
+                            <div className="w-full flex items-center justify-center py-16 px-4">
+                                <Card className="w-full max-w-lg shadow-sm border-card-border">
+                                    <CardContent className="pt-dynamic py-12">
+                                        <div className="flex flex-col items-center justify-center text-center">
+                                            <div className="h-16 w-16 rounded-full bg-gray-100 flex items-center justify-center mb-4">
+                                                <MapPin size={32} className="text-text-tertiary" />
+                                            </div>
+                                            <h2 className="text-xl font-bold text-gray-900 mb-6">Enter a Zip Code to get started.</h2>
+                                            {renderZipCodeDropdown("card")}
+                                        </div>
+                                    </CardContent>
+                                </Card>
+                            </div>
+                        )}
+
+                        {/* ── Empty State: Filtered to 0 or No Saved Workers ── */}
+                        {!isLoading && (activeZip || activeTab === "saved_workers") && displayedWorkers.length === 0 && (
                             <div className="text-center py-16 bg-gray-50 rounded-xl border border-dashed border-card-border">
-                                <Users className="mx-auto h-12 w-12 text-gray-300 mb-4" />
-                                <p className="text-text-tertiary font-medium mb-1">
-                                    {activeTab === "saved_workers" ? "No saved professionals found" : "No workers found"}
-                                </p>
-                                <p className="text-text-tertiary text-sm">
-                                    {activeTab === "saved_workers" ? "Try adjusting your filters or saving a professional first." : "Try adjusting your search filters."}
-                                </p>
+                                {activeTab === "saved_workers" ? (
+                                    <>
+                                        <Users className="mx-auto h-12 w-12 text-gray-300 mb-4" />
+                                        <p className="text-text-tertiary font-medium mb-1">
+                                            No saved professionals found
+                                        </p>
+                                        <p className="text-text-tertiary text-sm">
+                                            Try adjusting your filters or saving a professional first.
+                                        </p>
+                                    </>
+                                ) : (
+                                    <>
+                                        <MapPin className="mx-auto h-12 w-12 text-gray-300 mb-4" />
+                                        <p className="text-text-tertiary font-medium mb-1">
+                                            No workers found in this area
+                                        </p>
+                                        <p className="text-text-tertiary text-sm">
+                                            Try adjusting your filters or searching a different Zip Code.
+                                        </p>
+                                    </>
+                                )}
                             </div>
                         )}
 
@@ -2190,6 +2249,9 @@ export default function MarketplacePage() {
                                                             <Avatar photoUrl={worker.photo_url} name={formatPrivacyName(worker.display_name)} size="sm" />
                                                             <div>
                                                                 <p className="font-bold text-gray-900">{formatPrivacyName(worker.display_name)}</p>
+                                                                {worker.distance !== null && worker.distance !== undefined && (
+                                                                    <span className="text-xs text-slate-500 font-normal block">{worker.distance} mi away</span>
+                                                                )}
                                                                 {worker.long_term_eligible && (
                                                                     <span className="text-xs text-green-700 font-semibold">Long-Term Eligible</span>
                                                                 )}
