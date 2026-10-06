@@ -52,14 +52,15 @@ export function CheckoutStep1Projects({
     });
 
     return (
-        <Card className="border border-card-border bg-white rounded-2xl shadow-sm p-6 sm:p-8 space-y-6">
-            <div>
-                <h2 className="text-xl font-extrabold text-gray-900">
-                    Assign Supervisors to Workers
-                </h2>
-            </div>
+        <Card className="border border-card-border bg-white rounded-2xl shadow-sm p-6 sm:p-8">
+            <div className="flex flex-col gap-6">
+                <div>
+                    <h2 className="text-xl font-extrabold text-gray-900">
+                        Assign Supervisors to Workers
+                    </h2>
+                </div>
 
-            <div className="space-y-6">
+                <div className="flex flex-col gap-6">
                 {cartItems.map((item) => {
                     const rawName = item.employee_user?.full_name || item.employee_profile?.trade || 'Worker';
                     const parts = rawName.trim().split(/\s+/);
@@ -245,6 +246,7 @@ export function CheckoutStep1Projects({
                     <span>Next: Review Insurance</span>
                     <ArrowRight size={14} />
                 </Button>
+            </div>
             </div>
         </Card>
     );
