@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { getTenantContext } from "@/lib/auth/get-tenant-context";
+import { getStateAbbreviation } from "@/lib/utils/format-location";
+
+export const dynamic = 'force-dynamic';
 
 export async function GET(
     request: NextRequest,
@@ -19,7 +22,7 @@ export async function GET(
     if (!requesterMember) return NextResponse.json({ error: "No active company" }, { status: 403 });
 
     // Pull availability record directly (active preferred, fallback to any)
-    let { data: availability, error } = await adminSupabase
+    let { data: availability, error } = await (adminSupabase as any)
         .from('worker_availability')
         .select(`
             id,
@@ -28,6 +31,8 @@ export async function GET(
             end_date,
             minimum_shift_length_hours,
             is_active,
+            available_dates,
+            blocked_dates,
             companies (
                 id,
                 name,
@@ -47,7 +52,7 @@ export async function GET(
         .maybeSingle();
 
     if (!availability) {
-        const { data: anyAvailability } = await adminSupabase
+        const { data: anyAvailability } = await (adminSupabase as any)
             .from('worker_availability')
             .select(`
                 id,
@@ -56,6 +61,8 @@ export async function GET(
                 end_date,
                 minimum_shift_length_hours,
                 is_active,
+                available_dates,
+                blocked_dates,
                 companies (
                     id,
                     name,
@@ -249,6 +256,27 @@ export async function GET(
         reviewCount = reviewStats.length;
     }
 
+    // Fetch pre-booked conflict dates for this worker (only Pending, Confirmed, Active bookings)
+    // Cancelled bookings are strictly excluded so cancelled dates are released immediately
+    const { data: workerBookings } = await (adminSupabase as any)
+        .from('bookings')
+        .select('start_date, end_date, status')
+        .eq('worker_id', workerId)
+        .in('status', ['Pending', 'Confirmed', 'Active', 'pending', 'confirmed', 'active']);
+
+    const conflictDates: string[] = [];
+    for (const b of (workerBookings || [])) {
+        if (!b.start_date) continue;
+        const startStr = String(b.start_date).slice(0, 10);
+        const endStr = String(b.end_date || b.start_date).slice(0, 10);
+        const cur = new Date(startStr + "T00:00:00.000Z");
+        const end = new Date(endStr + "T00:00:00.000Z");
+        while (cur <= end) {
+            conflictDates.push(cur.toISOString().slice(0, 10));
+            cur.setUTCDate(cur.getUTCDate() + 1);
+        }
+    }
+
     // Compose final output matching WorkerData format required by the UI
     const workerData = {
         id: availability.id, // using availability record id as main list id
@@ -257,6 +285,8 @@ export async function GET(
         full_name: workerUser?.full_name || displayName,
         photo_url: profile?.photo_url || null,
         home_zip_code: profile?.home_zip_code || null,
+        lender_city: profile?.home_city || null,
+        lender_state: getStateAbbreviation(profile?.home_state) || null,
         primary_role: primaryRole || null,
         secondary_roles: secondaryRoles,
         certifications: normalizedCerts,
@@ -273,6 +303,9 @@ export async function GET(
         minimum_shift_length_hours: availability.minimum_shift_length_hours,
         start_date: availability.start_date,
         end_date: availability.end_date,
+        available_dates: availability?.available_dates || [],
+        blocked_dates: availability?.blocked_dates || [],
+        conflict_dates: Array.from(new Set(conflictDates)),
         distance: null,
         lender_company_id: lenderCompanyId,
         company_name: (availability.companies as any)?.name || null,
@@ -290,7 +323,13 @@ export async function GET(
         latest_end_time: profile?.latest_end_time || null,
         overtime_available: Boolean(rate?.overtime_rate),
         travel_radius_miles: profile?.travel_radius_miles || profile?.max_travel_distance_miles || 50,
+        same_day_opt_in: Boolean((profile as any)?.same_day_opt_in),
+        reliability_score: (profile as any)?.reliability_score != null ? Number((profile as any).reliability_score) : 100,
+        avg_response_time_minutes: (profile as any)?.avg_response_time_minutes != null ? Number((profile as any).avg_response_time_minutes) : null,
     };
 
-    return NextResponse.json({ worker: workerData });
+    return NextResponse.json(
+        { worker: workerData },
+        { headers: { 'Cache-Control': 'no-store, max-age=0' } }
+    );
 }

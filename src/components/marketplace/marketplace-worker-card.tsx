@@ -17,6 +17,7 @@ import {
     Zap, Clock, Briefcase, User
 } from "lucide-react";
 import { formatSectorName, formatProjectTypeName } from "@/lib/utils/format-trade-scope";
+import { formatCityState } from "@/lib/utils/format-location";
 
 export interface WorkerRole {
     id: string;
@@ -320,11 +321,16 @@ export const MarketplaceWorkerCard = forwardRef<HTMLDivElement, MarketplaceWorke
         const displayRole = isSecondaryMatch ? secondaries[matchedSecondaryIndex] : primary;
 
         // Location formatting
-        const locationStr = worker.lender_city && worker.lender_state
-            ? `${worker.lender_city}, ${worker.lender_state}`
+        const formattedLocation = formatCityState(worker.lender_city, worker.lender_state);
+        let locationStr = formattedLocation
+            ? formattedLocation
             : worker.home_zip_code
                 ? `Zip ${worker.home_zip_code}`
                 : "Minneapolis, MN";
+
+        if (worker.distance !== null && worker.distance !== undefined) {
+            locationStr += ` • ${worker.distance} mi away`;
+        }
 
         // Display years of experience
         const displayExp = displayRole?.years_of_experience || (isSecondaryMatch ? 1 : 10);
