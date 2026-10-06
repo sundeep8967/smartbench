@@ -1,6 +1,7 @@
-import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { render, screen, cleanup } from "@testing-library/react";
 import React from "react";
+
 import { CheckoutStep1Projects } from "./checkout-step-1-projects";
 import { CheckoutStep2Insurance } from "./checkout-step-2-insurance";
 import { CheckoutStep3Credentials } from "./checkout-step-3-credentials";
@@ -19,6 +20,10 @@ vi.mock("@/components/checkout/stripe-checkout-form", () => ({
 }));
 
 describe("Checkout Steps Layout Spacing", () => {
+    afterEach(() => {
+        cleanup();
+        document.body.innerHTML = '';
+    });
     const mockCartItems = [
         {
             id: "item-1",
@@ -72,11 +77,89 @@ describe("Checkout Steps Layout Spacing", () => {
             />
         );
 
-        const heading = screen.getByRole("heading", { name: /Review Lending Company Insurance Credentials/i });
+        const heading = screen.getByRole("heading", { name: /Review Lending Company Insurance/i });
         expect(heading).toBeInTheDocument();
 
         const flexContainer = heading.closest(".flex.flex-col.gap-6");
         expect(flexContainer).not.toBeNull();
+    });
+
+    it("Step 2 (Insurance): renders all 3 insurance cards with two-column variables and View PDF links", () => {
+        render(
+            <CheckoutStep2Insurance
+                cartItems={mockCartItems}
+                lenderInsurance={[
+                    {
+                        company_id: "comp-1",
+                        company_name: "Peter Construction",
+                        policies: [
+                            {
+                                insurance_type: "Automobile_Liability",
+                                carrier_name: "Allstate Ins Group",
+                                policy_number: "abc123",
+                                expiration_date: "2026-10-29",
+                                auto_csl_limit: 1111111,
+                                auto_covered_autos: ["any_auto"],
+                                auto_additional_insured: true,
+                                blanket_waiver_of_subrogation: true,
+                            },
+                            {
+                                insurance_type: "Workers_Compensation",
+                                carrier_name: "Travelers Ins Co",
+                                policy_number: "wc-987",
+                                expiration_date: "2026-10-29",
+                                aee_coverage_type: "Blanket",
+                                wc_part1_type: "Statutory Limits",
+                                wc_part2_employer_liability_limit: 1000000,
+                                wc_specific_states: ["MN", "WI"],
+                                blanket_waiver_of_subrogation: true,
+                            },
+                            {
+                                insurance_type: "General_Liability",
+                                carrier_name: "The Hartford",
+                                policy_number: "gl-654",
+                                expiration_date: "2026-10-29",
+                                additional_insured_type: "Blanket",
+                                per_occurrence_limit: 1000000,
+                                general_aggregate_limit: 2000000,
+                                blanket_waiver_of_subrogation: true,
+                            },
+                        ],
+                    },
+                ]}
+                insuranceApproved={false}
+                onToggleApproval={vi.fn()}
+                onNext={vi.fn()}
+                onBack={vi.fn()}
+            />
+        );
+
+        // Header: lender name & supplying worker
+        expect(screen.getByText(/LENDER 1: Peter Construction/i)).toBeInTheDocument();
+        expect(screen.getByText(/Supplying: Heather W\. \(Journeyman Plumber\)/i)).toBeInTheDocument();
+
+        // 3 Insurance Cards
+        expect(screen.getByRole("heading", { name: /AUTOMOBILE LIABILITY/i })).toBeInTheDocument();
+        expect(screen.getByRole("heading", { name: /WORKERS COMPENSATION/i })).toBeInTheDocument();
+        expect(screen.getByRole("heading", { name: /GENERAL LIABILITY/i })).toBeInTheDocument();
+
+        // Auto card variables
+        expect(screen.getByText("Allstate Ins Group")).toBeInTheDocument();
+        expect(screen.getByText("abc123")).toBeInTheDocument();
+        expect(screen.getByText("$1,111,111")).toBeInTheDocument();
+        expect(screen.getByText("any_auto")).toBeInTheDocument();
+
+        // WC card variables
+        expect(screen.getByText("Travelers Ins Co")).toBeInTheDocument();
+        expect(screen.getByText("wc-987")).toBeInTheDocument();
+
+        // GL card variables
+        expect(screen.getByText("The Hartford")).toBeInTheDocument();
+        expect(screen.getByText("gl-654")).toBeInTheDocument();
+
+        // View PDF links (3 total, one per card)
+        const pdfLinks = screen.getAllByRole("link", { name: /View PDF/i });
+        expect(pdfLinks).toHaveLength(3);
     });
 
     it("Step 3 (Credentials): renders heading with flex flex-col gap-6 standard spacing container", () => {
