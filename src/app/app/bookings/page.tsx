@@ -42,6 +42,39 @@ const REASON_CODES_LENDER = [
     { value: "other", label: "Other (Requires Explanation)", description: "Custom specific explanation" },
 ];
 
+function formatTime12(t?: string | null) {
+    if (!t) return null;
+    if (t.includes('T')) {
+        const d = new Date(t);
+        if (!isNaN(d.getTime())) {
+            const h = d.getHours();
+            const m = d.getMinutes();
+            const ampm = h >= 12 ? 'PM' : 'AM';
+            const h12 = h % 12 === 0 ? 12 : h % 12;
+            return `${String(h12).padStart(2, '0')}:${String(m).padStart(2, '0')} ${ampm}`;
+        }
+    }
+    const [hStr, mStr] = t.split(':');
+    const h = parseInt(hStr, 10);
+    const m = mStr || '00';
+    if (isNaN(h)) return null;
+    const ampm = h >= 12 ? 'PM' : 'AM';
+    const h12 = h % 12 === 0 ? 12 : h % 12;
+    return `${String(h12).padStart(2, '0')}:${m.slice(0, 2)} ${ampm}`;
+}
+
+function computeShiftHours(startStr?: string | null, endStr?: string | null): number | null {
+    if (!startStr || !endStr) return null;
+    const [sh, sm] = startStr.split(':').map(Number);
+    const [eh, em] = endStr.split(':').map(Number);
+    if (isNaN(sh) || isNaN(eh)) return null;
+    let elapsed = (eh * 60 + (em || 0)) - (sh * 60 + (sm || 0));
+    if (elapsed < 0) elapsed += 24 * 60;
+    const unpaid = elapsed > 5 * 60 ? (elapsed >= 9 * 60 ? 60 : 30) : 0;
+    const netMins = Math.max(0, elapsed - unpaid);
+    return Math.round((netMins / 60) * 10) / 10;
+}
+
 // Cancel Confirmation Dialog
 function CancelDialog({
     booking,
@@ -849,6 +882,7 @@ export default function BookingsPage() {
                         shift_end_time: coiTarget.shift_end_time,
                         earliest_start_at: coiTarget.earliest_start_at,
                         recall_notice_days: coiTarget.lender_company?.long_term_recall_notice_days || coiTarget.termination_notice_days || 3,
+                        sla_timed_out: coiTarget.sla_timed_out,
                     }}
                     onVerified={() => {
                         setCoiTarget(null);
@@ -1232,7 +1266,32 @@ export default function BookingsPage() {
                                 </div>
                                 <div className="flex items-start text-text-secondary">
                                     <Calendar className="h-4 w-4 mr-2 mt-0.5 flex-shrink-0" />
-                                    <span>{new Date(booking.start_date).toLocaleDateString()} - {new Date(booking.end_date).toLocaleDateString()}</span>
+                                    {(() => {
+                                        const isSingleDay = booking.start_date && booking.end_date && booking.start_date === booking.end_date;
+                                        const hours = computeShiftHours(booking.shift_start_time, booking.shift_end_time);
+                                        const hoursFormatted = hours ? `${hours} ${hours === 1 ? 'hr' : 'hrs'}` : '';
+
+                                        if (isSingleDay) {
+                                            let shiftDetails = '';
+                                            if (booking.sla_type === 'SAME_DAY_EMERGENCY' && booking.earliest_start_at) {
+                                                shiftDetails = ` • Earliest ${formatTime12(booking.earliest_start_at)}`;
+                                            } else if (booking.shift_start_time && booking.shift_end_time) {
+                                                shiftDetails = ` • ${formatTime12(booking.shift_start_time)} – ${formatTime12(booking.shift_end_time)}`;
+                                            }
+                                            return (
+                                                <span>
+                                                    {new Date(booking.start_date).toLocaleDateString()}{shiftDetails}{hoursFormatted ? ` (${hoursFormatted})` : ''}
+                                                </span>
+                                            );
+                                        }
+
+                                        return (
+                                            <span>
+                                                {new Date(booking.start_date).toLocaleDateString()} - {new Date(booking.end_date).toLocaleDateString()}
+                                                {booking.shift_start_time && booking.shift_end_time ? ` • ${formatTime12(booking.shift_start_time)} – ${formatTime12(booking.shift_end_time)}` : ''}
+                                            </span>
+                                        );
+                                    })()}
                                 </div>
                                 {(booking.primary_site_contact || booking.ot_terms_snapshot?.assigned_supervisor_name) && (
                                     <div className="flex items-start text-text-secondary text-xs">
@@ -1423,7 +1482,52 @@ export default function BookingsPage() {
                                             </td>
                                         )}
                                         <td className="px-6 py-3 hidden md:table-cell">
-                                            <p className="font-medium text-gray-900">{new Date(booking.start_date).toLocaleDateString()} - {new Date(booking.end_date).toLocaleDateString()}</p>
+                                            {(() => {
+                                                const isSingleDay = booking.start_date && booking.end_date && booking.start_date === booking.end_date;
+                                                const hours = computeShiftHours(booking.shift_start_time, booking.shift_end_time);
+                                                const hoursFormatted = hours ? `${hours} ${hours === 1 ? 'hr' : 'hrs'}` : '';
+
+                                                if (isSingleDay) {
+                                                    let shiftDetails = '';
+                                                    if (booking.sla_type === 'SAME_DAY_EMERGENCY' && booking.earliest_start_at) {
+                                                        shiftDetails = `Earliest ${formatTime12(booking.earliest_start_at)}${hoursFormatted ? ` • ${hoursFormatted}` : ''}`;
+                                                    } else if (booking.shift_start_time && booking.shift_end_time) {
+                                                        shiftDetails = `${formatTime12(booking.shift_start_time)} – ${formatTime12(booking.shift_end_time)}${hoursFormatted ? ` (${hoursFormatted})` : ''}`;
+                                                    } else if (hoursFormatted) {
+                                                        shiftDetails = `${hoursFormatted} shift`;
+                                                    }
+
+                                                    return (
+                                                        <div>
+                                                            <p className="font-medium text-gray-900">
+                                                                {new Date(booking.start_date).toLocaleDateString()}
+                                                            </p>
+                                                            {shiftDetails && (
+                                                                <p className="text-xs text-text-tertiary">
+                                                                    {shiftDetails}
+                                                                </p>
+                                                            )}
+                                                        </div>
+                                                    );
+                                                }
+
+                                                let subText = '';
+                                                if (booking.shift_start_time && booking.shift_end_time) {
+                                                    subText = `${formatTime12(booking.shift_start_time)} – ${formatTime12(booking.shift_end_time)}${hoursFormatted ? ` (${hoursFormatted}/day)` : ''}`;
+                                                }
+                                                return (
+                                                    <div>
+                                                        <p className="font-medium text-gray-900">
+                                                            {new Date(booking.start_date).toLocaleDateString()} – {new Date(booking.end_date).toLocaleDateString()}
+                                                        </p>
+                                                        {subText && (
+                                                            <p className="text-xs text-text-tertiary">
+                                                                {subText}
+                                                            </p>
+                                                        )}
+                                                    </div>
+                                                );
+                                            })()}
                                         </td>
                                         {!isWorkerOnly && (
                                             <td className="px-6 py-3 hidden lg:table-cell">
