@@ -70,6 +70,12 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     if ('project_id' in body) {
         updates.project_id = body.project_id || null;
     }
+    if ('weather_dependent' in body) {
+        updates.weather_dependent = Boolean(body.weather_dependent);
+    }
+    if ('weather_condition' in body) {
+        updates.weather_condition = body.weather_condition || null;
+    }
 
     if (Object.keys(updates).length === 0) {
         return NextResponse.json({ error: "No valid fields to update" }, { status: 400 });

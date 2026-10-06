@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatSectorName, formatProjectTypeName } from "@/lib/utils/format-trade-scope";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
     Calendar as CalendarIcon,
     Briefcase,
@@ -29,6 +30,7 @@ import {
     Info,
     X,
     Pencil,
+    CloudRain,
 } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 
@@ -114,6 +116,8 @@ export function EditScheduleModal({
     const [editingShiftDate, setEditingShiftDate] = useState<string | null>(null);
     const [companyProjects, setCompanyProjects] = useState<any[]>([]);
     const [selectedProjectId, setSelectedProjectId] = useState<string>("");
+    const [isWeatherDependent, setIsWeatherDependent] = useState<boolean>(false);
+    const [weatherCondition, setWeatherCondition] = useState<string>("Heavy Rain / Thunderstorm");
 
     // Calendar month display (Sunday-first, full monthly grid)
     const [displayDate, setDisplayDate] = useState<Date>(() => new Date());
@@ -178,6 +182,10 @@ export function EditScheduleModal({
             setSelectedSector(cartItem.sector ? formatSectorName(cartItem.sector) : "");
             setSelectedProjectType(cartItem.project_type ? formatProjectTypeName(cartItem.project_type) : "");
             setSelectedProjectId(cartItem.project_id || cartItem.project?.id || "");
+
+            // Weather dependency
+            setIsWeatherDependent(Boolean(cartItem.weather_dependent || cartItem.is_weather_dependent));
+            setWeatherCondition(cartItem.weather_condition || "Heavy Rain / Thunderstorm");
 
             // Fetch user company projects
             const borrowerCompId = cartItem.borrower_company_id;
@@ -596,6 +604,8 @@ export function EditScheduleModal({
                     sector: selectedSector,
                     project_type: selectedProjectType,
                     project_id: selectedProjectId || null,
+                    weather_dependent: isWeatherDependent,
+                    weather_condition: isWeatherDependent ? weatherCondition : null,
                 }),
             });
 
@@ -764,6 +774,57 @@ export function EditScheduleModal({
                                     )}
                                 </SelectContent>
                             </Select>
+                        </div>
+
+                        {/* Weather Dependency Configuration */}
+                        <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2.5 mt-2">
+                            <div className="flex items-center justify-between">
+                                <label className="flex items-center gap-2 cursor-pointer select-none">
+                                    <Checkbox
+                                        checked={isWeatherDependent}
+                                        onCheckedChange={(checked) => setIsWeatherDependent(Boolean(checked))}
+                                        className="data-[state=checked]:bg-blue-600 data-[state=checked]:border-blue-600"
+                                    />
+                                    <span className="text-xs font-bold text-gray-900 flex items-center gap-1.5">
+                                        <CloudRain size={14} className="text-blue-600" />
+                                        Weather Dependent Booking
+                                    </span>
+                                </label>
+                                <InfoTooltip text="If this booking is weather dependent, cancellations or delays caused by severe weather qualify for metric-neutral weather waivers and appear in the booking info." />
+                            </div>
+
+                            {isWeatherDependent && (
+                                <div className="pt-1.5 pl-6 space-y-1.5 animate-in fade-in duration-150">
+                                    <label className="text-[10px] font-semibold text-gray-600 block">
+                                        Dependent Weather Condition
+                                    </label>
+                                    <Select
+                                        value={weatherCondition}
+                                        onValueChange={setWeatherCondition}
+                                    >
+                                        <SelectTrigger className="w-full text-xs font-semibold h-9 border-gray-300 rounded-lg px-2.5 bg-white text-gray-900">
+                                            <SelectValue placeholder="Select Weather Condition" />
+                                        </SelectTrigger>
+                                        <SelectContent className="z-[1100] bg-white border border-gray-200 shadow-lg rounded-lg">
+                                            <SelectItem value="Heavy Rain / Thunderstorm" className="text-xs font-medium cursor-pointer">
+                                                Heavy Rain / Thunderstorm
+                                            </SelectItem>
+                                            <SelectItem value="Severe Snow / Ice / Sub-Freezing (< 32°F)" className="text-xs font-medium cursor-pointer">
+                                                Severe Snow / Ice / Sub-Freezing (&lt; 32°F)
+                                            </SelectItem>
+                                            <SelectItem value="Excessive Heat Warning (> 105°F)" className="text-xs font-medium cursor-pointer">
+                                                Excessive Heat Warning (&gt; 105°F)
+                                            </SelectItem>
+                                            <SelectItem value="High Wind Advisory / Hurricane Warning" className="text-xs font-medium cursor-pointer">
+                                                High Wind Advisory / Hurricane Warning
+                                            </SelectItem>
+                                            <SelectItem value="Hazardous Air Quality / Wildfire Smoke" className="text-xs font-medium cursor-pointer">
+                                                Hazardous Air Quality / Wildfire Smoke
+                                            </SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            )}
                         </div>
                     </div>
 

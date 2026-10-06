@@ -11,7 +11,7 @@ import {
     ShoppingCart, Loader2, CheckCircle2, ChevronRight, ChevronLeft,
     Building2, X, AlertTriangle, MessageSquare, Heart, Zap, Info,
     ExternalLink, MapPin, Clock, FileText, Check, User, Phone,
-    ChevronDown, Wrench, Eye, Download, Pencil, Plus
+    ChevronDown, Wrench, Eye, Download, Pencil, Plus, CloudRain
 } from "lucide-react";
 import { CreateProjectDialog } from "@/components/projects/create-project-dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -132,6 +132,8 @@ export function WorkerProfileModal({
     const [selectedProjectType, setSelectedProjectType] = useState<string>("");
     const [companyProjects, setCompanyProjects] = useState<any[]>([]);
     const [selectedProjectId, setSelectedProjectId] = useState<string>("");
+    const [isWeatherDependent, setIsWeatherDependent] = useState<boolean>(false);
+    const [weatherCondition, setWeatherCondition] = useState<string>("Heavy Rain / Thunderstorm");
 
     const fetchProjects = (createdProject?: any) => {
         const targetId = createdProject && typeof createdProject === "object" && createdProject.id ? createdProject.id : null;
@@ -585,6 +587,8 @@ export function WorkerProfileModal({
                     project_id: selectedProjectId || null,
                     selected_dates: sortedDates,
                     shift_schedules: shiftSchedulesMap,
+                    weather_dependent: isWeatherDependent,
+                    weather_condition: isWeatherDependent ? weatherCondition : null,
                 }),
             });
 
@@ -2153,6 +2157,57 @@ export function WorkerProfileModal({
                                 </Select>
                             </div>
                         </div>
+                    </div>
+
+                    {/* Weather Dependency Configuration */}
+                    <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2.5">
+                        <div className="flex items-center justify-between">
+                            <label className="flex items-center gap-2 cursor-pointer select-none">
+                                <Checkbox
+                                    checked={isWeatherDependent}
+                                    onCheckedChange={(checked) => setIsWeatherDependent(Boolean(checked))}
+                                    className="data-[state=checked]:bg-blue-600 data-[state=checked]:border-blue-600"
+                                />
+                                <span className="text-xs font-bold text-gray-900 flex items-center gap-1.5">
+                                    <CloudRain size={14} className="text-blue-600" />
+                                    Weather Dependent Booking
+                                </span>
+                            </label>
+                            <InfoTooltip text="If this booking is weather dependent, cancellations or delays caused by severe weather qualify for metric-neutral weather waivers and appear in the booking info." />
+                        </div>
+
+                        {isWeatherDependent && (
+                            <div className="pt-1.5 pl-6 space-y-1.5 animate-in fade-in duration-150">
+                                <label className="text-[10px] font-semibold text-gray-600 block">
+                                    Dependent Weather Condition
+                                </label>
+                                <Select
+                                    value={weatherCondition}
+                                    onValueChange={setWeatherCondition}
+                                >
+                                    <SelectTrigger className="w-full text-xs font-semibold h-9 border-gray-300 rounded-lg px-2.5 bg-white text-gray-900">
+                                        <SelectValue placeholder="Select Weather Condition" />
+                                    </SelectTrigger>
+                                    <SelectContent className="z-[1000] bg-white border border-gray-200 shadow-lg rounded-lg">
+                                        <SelectItem value="Heavy Rain / Thunderstorm" className="text-xs font-medium cursor-pointer">
+                                            Heavy Rain / Thunderstorm
+                                        </SelectItem>
+                                        <SelectItem value="Severe Snow / Ice / Sub-Freezing (< 32°F)" className="text-xs font-medium cursor-pointer">
+                                            Severe Snow / Ice / Sub-Freezing (&lt; 32°F)
+                                        </SelectItem>
+                                        <SelectItem value="Excessive Heat Warning (> 105°F)" className="text-xs font-medium cursor-pointer">
+                                            Excessive Heat Warning (&gt; 105°F)
+                                        </SelectItem>
+                                        <SelectItem value="High Wind Advisory / Hurricane Warning" className="text-xs font-medium cursor-pointer">
+                                            High Wind Advisory / Hurricane Warning
+                                        </SelectItem>
+                                        <SelectItem value="Hazardous Air Quality / Wildfire Smoke" className="text-xs font-medium cursor-pointer">
+                                            Hazardous Air Quality / Wildfire Smoke
+                                        </SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        )}
                     </div>
 
                     {/* 6. Summary (State 2: Upfront Fixed Dates vs State 3: Ongoing Weekly & Recall Terms) */}
