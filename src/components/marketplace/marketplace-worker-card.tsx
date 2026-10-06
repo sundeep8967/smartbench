@@ -115,6 +115,38 @@ const toTitleCase = (str: string) => {
     return str.replace(/\b\w/g, (char) => char.toUpperCase());
 };
 
+const ACRONYMS = new Set([
+    "OSHA", "EPA", "CPR", "CDL", "HVAC", "ASE", "NATE", "NCCER", "ID", "MN", "WI",
+    "ASSE", "CBPA", "MGPHO", "GPD", "CCC", "CCCS", "CPD", "CPDT"
+]);
+
+export function formatPillTitle(text: string): string {
+    if (!text) return "";
+    const trimmed = text.trim();
+
+    // Check if the string has any lowercase letters (already mixed/title case)
+    const hasLower = /[a-z]/.test(trimmed);
+
+    if (hasLower) {
+        // Already in Title Case or mixed case. Preserve it, but ensure known acronyms are uppercase
+        return trimmed.replace(/\b([a-zA-Z]+)\b/g, (match) => {
+            const upper = match.toUpperCase();
+            if (ACRONYMS.has(upper)) return upper;
+            return match;
+        });
+    }
+
+    // If the string is in ALL CAPS (e.g., "SEWER & WATER SERVICE", "PIPEFITTER", "DRAIN TECHNICIAN", "OSHA 10")
+    // Convert to Title Case while preserving known acronyms
+    return trimmed
+        .toLowerCase()
+        .replace(/\b([a-zA-Z]+)\b/g, (match) => {
+            const upper = match.toUpperCase();
+            if (ACRONYMS.has(upper)) return upper;
+            return match.charAt(0).toUpperCase() + match.slice(1);
+        });
+}
+
 const formatPrivacyName = (name: string) => {
     if (!name) return "Worker";
     const cleaned = name.trim();
@@ -191,7 +223,7 @@ function PillCategorySection({
                     visibleItems.map((item, idx) => (
                         <span
                             key={`${item.id}-${idx}`}
-                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10.5px] tracking-wide uppercase transition-colors ${item.isMatch
+                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10.5px] tracking-wide transition-colors ${item.isMatch
                                     ? "bg-blue-50/90 text-blue-700 border border-blue-300 font-semibold shadow-xs"
                                     : "bg-white text-slate-600 border border-slate-200/90 font-medium"
                                 }`}
@@ -201,7 +233,7 @@ function PillCategorySection({
                         </span>
                     ))
                 ) : (
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10.5px] font-medium text-slate-500 bg-white border border-slate-200/70 uppercase">
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10.5px] font-medium text-slate-500 bg-white border border-slate-200/70">
                         {emptyFallback}
                     </span>
                 )}
@@ -342,24 +374,26 @@ export const MarketplaceWorkerCard = forwardRef<HTMLDivElement, MarketplaceWorke
             ? displayRole.sectors
             : (worker.primary_role?.sectors && worker.primary_role.sectors.length > 0)
                 ? worker.primary_role.sectors
-                : ["COMMERCIAL", "RESIDENTIAL"];
+                : ["Commercial", "Residential"];
 
         rawSectors.forEach((sec, idx) => {
             const formattedSec = formatSectorName(sec);
+            const label = formatPillTitle(formattedSec);
             sectorItems.push({
                 id: `sec-${idx}`,
-                label: formattedSec.toUpperCase(),
-                isMatch: isTermMatch(formattedSec, undefined, [sec]),
+                label,
+                isMatch: isTermMatch(label, undefined, [sec]),
             });
         });
 
         const rawProjectTypes = displayRole?.project_types || worker.primary_role?.project_types || [];
         rawProjectTypes.forEach((pt, idx) => {
             const formattedPt = formatProjectTypeName(pt);
+            const label = formatPillTitle(formattedPt);
             sectorItems.push({
                 id: `pt-${idx}`,
-                label: formattedPt.toUpperCase(),
-                isMatch: isTermMatch(formattedPt, undefined, [pt]),
+                label,
+                isMatch: isTermMatch(label, undefined, [pt]),
             });
         });
 
@@ -373,16 +407,17 @@ export const MarketplaceWorkerCard = forwardRef<HTMLDivElement, MarketplaceWorke
 
         if (rawSpecialties.length > 0) {
             rawSpecialties.forEach((sp) => {
+                const label = formatPillTitle(sp.name);
                 specialtyItems.push({
                     id: sp.id || sp.name,
-                    label: sp.name.toUpperCase(),
-                    isMatch: isTermMatch(sp.name, sp.id),
+                    label,
+                    isMatch: isTermMatch(label, sp.id),
                 });
             });
         } else {
             specialtyItems.push({
                 id: "std-spec",
-                label: "STANDARD TRADE SCOPE",
+                label: "Standard Trade Scope",
                 isMatch: false,
             });
         }
@@ -392,16 +427,17 @@ export const MarketplaceWorkerCard = forwardRef<HTMLDivElement, MarketplaceWorke
         const rawCerts = worker.certifications || [];
         if (rawCerts.length > 0) {
             rawCerts.forEach((c) => {
+                const label = formatPillTitle(c.name);
                 certItems.push({
                     id: c.id || c.name,
-                    label: c.name.toUpperCase(),
-                    isMatch: isTermMatch(c.name, c.id),
+                    label,
+                    isMatch: isTermMatch(label, c.id),
                 });
             });
         } else {
             certItems.push({
                 id: "verified-cred",
-                label: "VERIFIED ID & INSURANCE",
+                label: "Verified ID & Insurance",
                 isMatch: false,
             });
         }
@@ -512,7 +548,7 @@ export const MarketplaceWorkerCard = forwardRef<HTMLDivElement, MarketplaceWorke
                     <PillCategorySection
                         title="SECTOR & PROJECT TYPE"
                         items={sectorItems}
-                        emptyFallback="COMMERCIAL"
+                        emptyFallback="Commercial"
                         maxVisible={3}
                     />
 
@@ -520,7 +556,7 @@ export const MarketplaceWorkerCard = forwardRef<HTMLDivElement, MarketplaceWorke
                     <PillCategorySection
                         title="SPECIALTIES"
                         items={specialtyItems}
-                        emptyFallback="STANDARD TRADE SCOPE"
+                        emptyFallback="Standard Trade Scope"
                         maxVisible={3}
                     />
 
@@ -528,7 +564,7 @@ export const MarketplaceWorkerCard = forwardRef<HTMLDivElement, MarketplaceWorke
                     <PillCategorySection
                         title="CREDENTIALS"
                         items={certItems}
-                        emptyFallback="VERIFIED ID & INSURANCE"
+                        emptyFallback="Verified ID & Insurance"
                         maxVisible={3}
                     />
 

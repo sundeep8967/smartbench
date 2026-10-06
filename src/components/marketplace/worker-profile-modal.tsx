@@ -771,9 +771,10 @@ export function WorkerProfileModal({
     const renderVettingPane = () => (
         <div className="flex-1 flex flex-col min-h-0">
             {/* Header */}
-            <div className="flex items-start gap-3.5 p-5 pb-4 border-b border-gray-100 shrink-0">
-                <div className="flex flex-col items-center gap-1.5 shrink-0">
-                    <div className="h-16 w-16 rounded-2xl bg-slate-900 text-white font-bold text-lg border-2 border-white shadow-md overflow-hidden relative flex items-center justify-center">
+            <div className="p-5 pb-4 border-b border-gray-100 shrink-0 space-y-3">
+                <div className="flex items-center gap-3.5">
+                    {/* Avatar */}
+                    <div className="h-16 w-16 rounded-2xl bg-slate-900 text-white font-bold text-lg border-2 border-white shadow-md overflow-hidden relative flex items-center justify-center shrink-0">
                         {(booking?.worker?.avatar_url || worker.photo_url) ? (
                             booking ? (
                                 <img
@@ -788,124 +789,132 @@ export function WorkerProfileModal({
                             <span className="text-xl tracking-wider text-slate-100">{getInitials(booking?.worker?.full_name || worker.full_name || worker.display_name)}</span>
                         )}
                     </div>
-                    {/* City, State below avatar */}
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-700 max-w-[200px] truncate text-center">
-                        {worker.lender_city && worker.lender_state ? formatCityState(worker.lender_city, worker.lender_state) : worker.home_zip_code ? `Zip ${worker.home_zip_code}` : "Region"}
-                        {worker.distance !== null && worker.distance !== undefined ? ` • ${worker.distance} mi away` : ""}
-                    </span>
-                </div>
-                <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between">
-                        <div>
-                            <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 leading-tight truncate">
-                                {booking ? (booking.worker?.full_name || worker.full_name || worker.display_name) : formatPrivacyName(worker.display_name)}
-                            </h2>
-                            {booking && (booking.worker?.full_name || worker.full_name) && (
-                                <p className="text-[11px] font-semibold text-emerald-700 mt-0.5">
-                                    ✓ Verified Employee (Secondment Active)
-                                </p>
-                            )}
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                            {booking ? (
-                                <Button
-                                    type="button"
-                                    size="sm"
-                                    onClick={() => router.push(`/app/messages?other_company_id=${booking.lender_company_id || worker.lender_company_id}&worker_id=${booking.worker_id || worker.user_id}&booking_id=${booking.id}`)}
-                                    className="h-8 px-3 rounded-lg bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs cursor-pointer"
-                                    title="Open 4-Party Booking Thread (Borrower Admin, Supervisor, Lender Admin, Employee)"
-                                >
-                                    <MessageSquare size={13} />
-                                    <span>Message Thread</span>
-                                </Button>
-                            ) : (
-                                <>
-                                    <button
+
+                    {/* Name, Role & Action Buttons */}
+                    <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between">
+                            <div>
+                                <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 leading-tight truncate">
+                                    {booking ? (booking.worker?.full_name || worker.full_name || worker.display_name) : formatPrivacyName(worker.display_name)}
+                                </h2>
+                                {booking && (booking.worker?.full_name || worker.full_name) && (
+                                    <p className="text-[11px] font-semibold text-emerald-700 mt-0.5">
+                                        ✓ Verified Employee (Secondment Active)
+                                    </p>
+                                )}
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                                {booking ? (
+                                    <Button
                                         type="button"
-                                        onClick={() => {
-                                            setDmMessage("");
-                                            setDmError("");
-                                            setIsDmOpen(true);
-                                            if (onDm) onDm(worker);
-                                        }}
-                                        className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
-                                        title="Message Lending Company Admin"
+                                        size="sm"
+                                        onClick={() => router.push(`/app/messages?other_company_id=${booking.lender_company_id || worker.lender_company_id}&worker_id=${booking.worker_id || worker.user_id}&booking_id=${booking.id}`)}
+                                        className="h-8 px-3 rounded-lg bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs cursor-pointer"
+                                        title="Open 4-Party Booking Thread (Borrower Admin, Supervisor, Lender Admin, Employee)"
                                     >
-                                        <MessageSquare size={16} />
-                                    </button>
-                                    {onFavorite && (
+                                        <MessageSquare size={13} />
+                                        <span>Message Thread</span>
+                                    </Button>
+                                ) : (
+                                    <>
                                         <button
                                             type="button"
-                                            onClick={() => onFavorite(worker)}
-                                            className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-slate-100 transition-colors cursor-pointer"
-                                            title="Save Worker"
+                                            onClick={() => {
+                                                setDmMessage("");
+                                                setDmError("");
+                                                setIsDmOpen(true);
+                                                if (onDm) onDm(worker);
+                                            }}
+                                            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                                            title="Message Lending Company Admin"
                                         >
-                                            <Heart size={16} className={isFavorite ? "fill-red-500 text-red-500" : ""} />
+                                            <MessageSquare size={16} />
                                         </button>
-                                    )}
-                                </>
-                            )}
+                                        {onFavorite && (
+                                            <button
+                                                type="button"
+                                                onClick={() => onFavorite(worker)}
+                                                className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-slate-100 transition-colors cursor-pointer"
+                                                title="Save Worker"
+                                            >
+                                                <Heart size={16} className={isFavorite ? "fill-red-500 text-red-500" : ""} />
+                                            </button>
+                                        )}
+                                    </>
+                                )}
+                            </div>
                         </div>
+                        <p className="text-xs sm:text-sm font-semibold text-slate-700 mt-0.5 truncate">
+                            {worker.primary_role?.role_name || worker.trade || "Tradesperson"}
+                            {worker.primary_role?.years_of_experience ? (
+                                <span className="text-slate-500 font-normal"> • {worker.primary_role.years_of_experience} yrs exp</span>
+                            ) : ""}
+                        </p>
                     </div>
-                    <p className="text-xs sm:text-sm font-semibold text-slate-700 mt-0.5 truncate">
-                        {worker.primary_role?.role_name || worker.trade || "Tradesperson"}
-                        {worker.primary_role?.years_of_experience ? (
-                            <span className="text-slate-500 font-normal"> • {worker.primary_role.years_of_experience} yrs exp</span>
-                        ) : ""}
-                    </p>
-                    <div className="flex flex-wrap items-center gap-2 mt-2">
-                        {/* Tools Pill */}
-                        <Popover>
-                            <PopoverTrigger asChild>
-                                <button
-                                    type="button"
-                                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-blue-700 bg-blue-50/80 border border-blue-200 hover:bg-blue-100/70 transition-colors cursor-pointer shadow-2xs"
-                                >
-                                    <span>Tools</span>
-                                    <ChevronDown size={12} className="text-blue-500" />
-                                </button>
-                            </PopoverTrigger>
-                            <PopoverContent
-                                className="w-80 p-3.5 bg-white shadow-xl border border-gray-200 rounded-xl z-50 text-xs"
-                                align="start"
-                                side="bottom"
-                            >
-                                <div className="flex items-center gap-1.5 pb-2 border-b border-gray-100 mb-2 font-bold text-slate-800 text-xs">
-                                    <Wrench size={13} className="text-blue-600" />
-                                    <span>Tools &amp; Equipment</span>
-                                </div>
-                                <p className="text-slate-600 text-xs leading-relaxed whitespace-pre-wrap">
-                                    {worker.tools_equipment?.trim() ? worker.tools_equipment : "No specific tools or equipment listed for this worker."}
-                                </p>
-                            </PopoverContent>
-                        </Popover>
+                </div>
 
-                        {/* About Me Pill */}
-                        <Popover>
-                            <PopoverTrigger asChild>
-                                <button
-                                    type="button"
-                                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-blue-700 bg-blue-50/80 border border-blue-200 hover:bg-blue-100/70 transition-colors cursor-pointer shadow-2xs"
-                                >
-                                    <span>About Me</span>
-                                    <ChevronDown size={12} className="text-blue-500" />
-                                </button>
-                            </PopoverTrigger>
-                            <PopoverContent
-                                className="w-84 max-w-[340px] p-3.5 bg-white shadow-xl border border-gray-200 rounded-xl z-50 text-xs"
-                                align="start"
-                                side="bottom"
+                {/* City/State, Tools, and About Me all in 1 alignment row below the avatar */}
+                <div className="flex items-center gap-2 pt-0.5 flex-nowrap overflow-x-auto">
+                    {/* City, State badge */}
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200/80 shrink-0 whitespace-nowrap">
+                        <MapPin size={11} className="text-slate-400 shrink-0" />
+                        <span>
+                            {worker.lender_city && worker.lender_state ? formatCityState(worker.lender_city, worker.lender_state) : worker.home_zip_code ? `Zip ${worker.home_zip_code}` : "Region"}
+                            {worker.distance !== null && worker.distance !== undefined ? ` • ${worker.distance} mi away` : ""}
+                        </span>
+                    </span>
+
+                    {/* Tools Pill */}
+                    <Popover>
+                        <PopoverTrigger asChild>
+                            <button
+                                type="button"
+                                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-blue-700 bg-blue-50/80 border border-blue-200 hover:bg-blue-100/70 transition-colors cursor-pointer shadow-2xs shrink-0 whitespace-nowrap"
                             >
-                                <div className="flex items-center gap-1.5 pb-2 border-b border-gray-100 mb-2 font-bold text-slate-800 text-xs">
-                                    <User size={13} className="text-blue-600" />
-                                    <span>About Me</span>
-                                </div>
-                                <p className="text-slate-600 text-xs leading-relaxed whitespace-pre-wrap max-h-60 overflow-y-auto">
-                                    {worker.about_me?.trim() ? worker.about_me : "No background or experience summary provided yet."}
-                                </p>
-                            </PopoverContent>
-                        </Popover>
-                    </div>
+                                <span>Tools</span>
+                                <ChevronDown size={12} className="text-blue-500" />
+                            </button>
+                        </PopoverTrigger>
+                        <PopoverContent
+                            className="w-80 p-3.5 bg-white shadow-xl border border-gray-200 rounded-xl z-50 text-xs"
+                            align="start"
+                            side="bottom"
+                        >
+                            <div className="flex items-center gap-1.5 pb-2 border-b border-gray-100 mb-2 font-bold text-slate-800 text-xs">
+                                <Wrench size={13} className="text-blue-600" />
+                                <span>Tools &amp; Equipment</span>
+                            </div>
+                            <p className="text-slate-600 text-xs leading-relaxed whitespace-pre-wrap">
+                                {worker.tools_equipment?.trim() ? worker.tools_equipment : "No specific tools or equipment listed for this worker."}
+                            </p>
+                        </PopoverContent>
+                    </Popover>
+
+                    {/* About Me Pill */}
+                    <Popover>
+                        <PopoverTrigger asChild>
+                            <button
+                                type="button"
+                                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-blue-700 bg-blue-50/80 border border-blue-200 hover:bg-blue-100/70 transition-colors cursor-pointer shadow-2xs shrink-0 whitespace-nowrap"
+                            >
+                                <span>About Me</span>
+                                <ChevronDown size={12} className="text-blue-500" />
+                            </button>
+                        </PopoverTrigger>
+                        <PopoverContent
+                            className="w-84 max-w-[340px] p-3.5 bg-white shadow-xl border border-gray-200 rounded-xl z-50 text-xs"
+                            align="start"
+                            side="bottom"
+                        >
+                            <div className="flex items-center gap-1.5 pb-2 border-b border-gray-100 mb-2 font-bold text-slate-800 text-xs">
+                                <User size={13} className="text-blue-600" />
+                                <span>About Me</span>
+                            </div>
+                            <p className="text-slate-600 text-xs leading-relaxed whitespace-pre-wrap max-h-60 overflow-y-auto">
+                                {worker.about_me?.trim() ? worker.about_me : "No background or experience summary provided yet."}
+                            </p>
+                        </PopoverContent>
+                    </Popover>
                 </div>
             </div>
 
@@ -2353,7 +2362,7 @@ export function WorkerProfileModal({
     return (
         <>
         <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className={`w-[calc(100%-2rem)] sm:w-full ${hideBookingRail ? "max-w-2xl" : "sm:max-w-2xl lg:max-w-[780px]"} !p-0 overflow-hidden rounded-2xl sm:rounded-3xl border border-gray-200 bg-white shadow-2xl flex flex-col ${hideBookingRail ? "" : "lg:flex-row"} h-[88vh] sm:h-[85vh] max-h-[760px]`}>
+            <DialogContent className={`w-[calc(100%-2rem)] sm:w-full ${hideBookingRail ? "max-w-2xl" : "sm:max-w-2xl lg:max-w-[850px]"} !p-0 overflow-hidden rounded-2xl sm:rounded-3xl border border-gray-200 bg-white shadow-2xl flex flex-col ${hideBookingRail ? "" : "lg:flex-row"} h-[88vh] sm:h-[85vh] max-h-[760px]`}>
                 <DialogTitle className="sr-only">Worker Profile — {worker.display_name}</DialogTitle>
                 <DialogDescription className="sr-only">Detailed profile and booking rail for {worker.display_name}</DialogDescription>
 
