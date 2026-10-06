@@ -130,6 +130,8 @@ export async function POST(request: NextRequest) {
     const statutory = getStatutoryRider(projState);
     const swoPrefix = statutory.stateCode === 'MN' ? 'SWO_MN_Danek' : statutory.stateCode === 'WI' ? 'SWO_WI_Seaman' : 'SWO';
 
+    const isWorkerDispatched = booking.worker_id === user.id;
+
     await adminSupabase.from('user_agreements').insert({
         user_id: user.id,
         agreement_type: `${swoPrefix}_Lender_Approval_Booking_${bookingId}`,
@@ -137,10 +139,49 @@ export async function POST(request: NextRequest) {
         user_agent: userAgent,
         booking_id: bookingId,
         company_id: (booking as any).lender_company_id,
-        signer_role: 'LENDER_ADMIN_COI',
+        signer_role: isWorkerDispatched ? 'LENDER_ADMIN_DUAL_CAPACITY' : 'LENDER_ADMIN_COI',
         signature_hash: Buffer.from(`${user.id}:${bookingId}:COI:${Date.now()}`).toString('base64'),
         document_version: swoPrefix,
     });
+
+    // Dual Capacity: If the lender approver is also the dispatched worker,
+    // record Row 10 (Worker Dispatch Acceptance) and Row 3 Reaffirmation if applicable
+    if (isWorkerDispatched) {
+        await adminSupabase.from('user_agreements').insert({
+            user_id: user.id,
+            agreement_type: `${swoPrefix}_Worker_Acceptance_Booking_${bookingId}`,
+            ip_address: ipAddress,
+            user_agent: userAgent,
+            booking_id: bookingId,
+            company_id: (booking as any).lender_company_id,
+            signer_role: 'WORKER',
+            signature_hash: Buffer.from(`${user.id}:${bookingId}:WORKER:${Date.now()}`).toString('base64'),
+            document_version: swoPrefix,
+        });
+
+        // Row 3: Special Employer Reaffirmation (if first dispatch to this borrower)
+        const { data: priorBookings } = await (adminSupabase
+            .from('bookings') as any)
+            .select('id')
+            .eq('worker_id', user.id)
+            .eq('borrower_company_id', booking.borrower_company_id)
+            .in('status', ['Confirmed', 'Active', 'Completed'])
+            .neq('id', bookingId)
+            .limit(1);
+
+        if (!priorBookings || priorBookings.length === 0) {
+            await adminSupabase.from('user_agreements').insert({
+                user_id: user.id,
+                agreement_type: `WToU_Special_Employer_Reaffirmation_Borrower_${booking.borrower_company_id}`,
+                ip_address: ipAddress,
+                user_agent: userAgent,
+                booking_id: bookingId,
+                company_id: (booking as any).lender_company_id,
+                signer_role: 'WORKER_REAFFIRMATION',
+                signature_hash: Buffer.from(`${user.id}:${bookingId}:REAFFIRMATION:${Date.now()}`).toString('base64'),
+            });
+        }
+    }
 
     // ── Update worker avg_response_time + total_requests (Spec §4.1 — quiet-hours-aware) ─────────────
     try {
@@ -204,14 +245,25 @@ export async function POST(request: NextRequest) {
         }
 
         // Also notify the worker
-        await adminSupabase.from('notifications').insert({
-            user_id: booking.worker_id,
-            title: '✅ Your Shift is Confirmed!',
-            message: `Your shift for ${booking.start_date} has been approved and confirmed. See you there!`,
-            type: 'success',
-            read: false,
-            action_url: '/app/profile',
-        });
+        if (isWorkerDispatched) {
+            await adminSupabase.from('notifications').insert({
+                user_id: booking.worker_id,
+                title: '✅ Your Shift is Confirmed!',
+                message: `Your shift for ${booking.start_date} has been approved and confirmed. See you there!`,
+                type: 'success',
+                read: false,
+                action_url: '/app/bookings',
+            });
+        } else {
+            await adminSupabase.from('notifications').insert({
+                user_id: booking.worker_id,
+                title: '📋 Shift Dispatch Assignment',
+                message: `Your company confirmed a shift for ${booking.start_date}. Please review and accept your dispatch assignment.`,
+                type: 'info',
+                read: false,
+                action_url: '/app/bookings',
+            });
+        }
     } catch (notifErr) {
         console.error('Failed to send confirmation notifications:', notifErr);
     }

@@ -9,15 +9,61 @@ interface CoiVerificationModalProps {
     booking: {
         id: string;
         start_date: string;
+        end_date?: string | null;
         worker_name?: string;
         sla_type: string;        // 'STANDARD_PLANNED' | 'SAME_DAY_EMERGENCY'
         sla_deadline_at: string; // ISO timestamp
         borrower_insurance_url?: string | null;
         borrower_company_name?: string;
         project_state?: string | null;
+        booking_type?: string | null;
+        shift_start_time?: string | null;
+        shift_end_time?: string | null;
+        earliest_start_at?: string | null;
+        recall_notice_days?: number | null;
     };
     onVerified?: () => void;
     onClose?: () => void;
+}
+
+function formatTime12(t?: string | null) {
+    if (!t) return null;
+    if (t.includes('T')) {
+        const d = new Date(t);
+        if (!isNaN(d.getTime())) {
+            const h = d.getHours();
+            const m = d.getMinutes();
+            const ampm = h >= 12 ? 'PM' : 'AM';
+            const h12 = h % 12 === 0 ? 12 : h % 12;
+            return `${String(h12).padStart(2, '0')}:${String(m).padStart(2, '0')} ${ampm}`;
+        }
+    }
+    const [hStr, mStr] = t.split(':');
+    const h = parseInt(hStr, 10);
+    const m = mStr || '00';
+    if (isNaN(h)) return null;
+    const ampm = h >= 12 ? 'PM' : 'AM';
+    const h12 = h % 12 === 0 ? 12 : h % 12;
+    return `${String(h12).padStart(2, '0')}:${m.slice(0, 2)} ${ampm}`;
+}
+
+function formatDate(dStr?: string | null) {
+    if (!dStr) return '';
+    const d = new Date(dStr.includes('T') ? dStr : `${dStr}T00:00:00`);
+    if (isNaN(d.getTime())) return dStr;
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function computeShiftHours(startStr?: string | null, endStr?: string | null): number | null {
+    if (!startStr || !endStr) return null;
+    const [sh, sm] = startStr.split(':').map(Number);
+    const [eh, em] = endStr.split(':').map(Number);
+    if (isNaN(sh) || isNaN(eh)) return null;
+    let elapsed = (eh * 60 + (em || 0)) - (sh * 60 + (sm || 0));
+    if (elapsed < 0) elapsed += 24 * 60;
+    const unpaid = elapsed > 5 * 60 ? (elapsed >= 9 * 60 ? 60 : 30) : 0;
+    const netMins = Math.max(0, elapsed - unpaid);
+    return Math.round((netMins / 60) * 10) / 10;
 }
 
 const COI_CHECKS = [
@@ -134,28 +180,83 @@ export function CoiVerificationModal({ booking, onVerified, onClose }: CoiVerifi
                 </div>
 
                 {/* Booking Context Banner */}
-                <div className="px-6 pt-5 pb-2">
-                    <div className="bg-gray-50/80 border border-card-border rounded-xl p-3.5 space-y-2 text-xs">
-                        <div className="flex items-center justify-between">
-                            <span className="text-text-tertiary">Host Borrower:</span>
-                            <span className="font-semibold text-gray-900">{booking.borrower_company_name || 'Borrowing Company'}</span>
-                        </div>
-                        {booking.worker_name && (
-                            <div className="flex items-center justify-between">
-                                <span className="text-text-tertiary">Assigned Employee:</span>
-                                <span className="font-medium text-gray-900">{booking.worker_name}</span>
+                {(() => {
+                    const isOngoing = Boolean(
+                        booking.booking_type === 'Long-Term' ||
+                        booking.booking_type === 'long' ||
+                        booking.booking_type?.toLowerCase().includes('ongoing') ||
+                        booking.booking_type?.toLowerCase().includes('long')
+                    );
+
+                    const isSameDay = Boolean(
+                        booking.sla_type === 'SAME_DAY_EMERGENCY' ||
+                        booking.booking_type === 'Same-Day' ||
+                        booking.booking_type?.toLowerCase().includes('same-day') ||
+                        (booking.start_date && booking.end_date && booking.start_date === booking.end_date)
+                    );
+
+                    const hours = computeShiftHours(booking.shift_start_time, booking.shift_end_time);
+                    const hoursFormatted = hours ? `${hours} ${hours === 1 ? 'hr' : 'hrs'}` : '';
+
+                    const scheduleLabel = isOngoing
+                        ? 'Day 1 Schedule:'
+                        : (isSameDay ? 'Shift Schedule:' : 'Schedule:');
+
+                    let scheduleValue = '';
+                    if (isOngoing) {
+                        if (booking.earliest_start_at && booking.sla_type === 'SAME_DAY_EMERGENCY') {
+                            scheduleValue = `Earliest ${formatTime12(booking.earliest_start_at)} (Commute Buffer Applied)`;
+                        } else if (booking.shift_start_time && booking.shift_end_time) {
+                            scheduleValue = `${formatTime12(booking.shift_start_time)} – ${formatTime12(booking.shift_end_time)}`;
+                        } else {
+                            scheduleValue = `Starts ${formatDate(booking.start_date)}`;
+                        }
+                    } else if (isSameDay) {
+                        if (booking.sla_type === 'SAME_DAY_EMERGENCY' && booking.earliest_start_at) {
+                            scheduleValue = `Earliest ${formatTime12(booking.earliest_start_at)} (Commute Buffer Applied)${hoursFormatted ? ` • ${hoursFormatted}` : ''}`;
+                        } else if (booking.shift_start_time && booking.shift_end_time) {
+                            scheduleValue = `${formatDate(booking.start_date)} • ${formatTime12(booking.shift_start_time)} – ${formatTime12(booking.shift_end_time)}${hoursFormatted ? ` (${hoursFormatted})` : ''}`;
+                        } else {
+                            scheduleValue = `${formatDate(booking.start_date)}${hoursFormatted ? ` (${hoursFormatted})` : ''}`;
+                        }
+                    } else {
+                        // Multi-day short-term
+                        if (booking.shift_start_time && booking.shift_end_time) {
+                            scheduleValue = `${formatDate(booking.start_date)} – ${formatDate(booking.end_date)} • ${formatTime12(booking.shift_start_time)} – ${formatTime12(booking.shift_end_time)}${hoursFormatted ? ` (${hoursFormatted}/shift)` : ''}`;
+                        } else {
+                            scheduleValue = `${formatDate(booking.start_date)} – ${formatDate(booking.end_date)}`;
+                        }
+                    }
+
+                    return (
+                        <div className="px-6 pt-5 pb-2">
+                            <div className="bg-gray-50/80 border border-card-border rounded-xl p-3.5 space-y-2 text-xs">
+                                <div className="flex items-center justify-between">
+                                    <span className="text-text-tertiary">Host Borrower:</span>
+                                    <span className="font-semibold text-gray-900">{booking.borrower_company_name || 'Borrowing Company'}</span>
+                                </div>
+                                {booking.worker_name && (
+                                    <div className="flex items-center justify-between">
+                                        <span className="text-text-tertiary">Assigned Employee:</span>
+                                        <span className="font-medium text-gray-900">{booking.worker_name}</span>
+                                    </div>
+                                )}
+                                <div className="flex items-center justify-between">
+                                    <span className="text-text-tertiary">{scheduleLabel}</span>
+                                    <span className="font-medium text-gray-900">{scheduleValue}</span>
+                                </div>
+                                {isOngoing && (
+                                    <div className="flex items-center justify-between">
+                                        <span className="text-text-tertiary">Recall Protection:</span>
+                                        <span className="font-medium text-gray-900">
+                                            {booking.recall_notice_days || 3}-Business-Day Owner Recall Active
+                                        </span>
+                                    </div>
+                                )}
                             </div>
-                        )}
-                        <div className="flex items-center justify-between">
-                            <span className="text-text-tertiary">Day 1 Schedule:</span>
-                            <span className="font-medium text-gray-900">Earliest 10:00 AM (Commute Buffer Applied)</span>
                         </div>
-                        <div className="flex items-center justify-between">
-                            <span className="text-text-tertiary">Recall Protection:</span>
-                            <span className="font-medium text-gray-900">3-Business-Day Owner Recall Active</span>
-                        </div>
-                    </div>
-                </div>
+                    );
+                })()}
 
                 {/* Body: Checklist Section */}
                 <div className="px-6 py-4 space-y-5">
