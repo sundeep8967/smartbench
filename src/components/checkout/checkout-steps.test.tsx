@@ -8,6 +8,7 @@ import { CheckoutStep3Credentials } from "./checkout-step-3-credentials";
 import { CheckoutStep4LegalPayment } from "./checkout-step-4-legal-payment";
 import { CheckoutStep5Success } from "./checkout-step-5-success";
 import { CheckoutOrderSummary } from "./checkout-order-summary";
+import { CheckoutProgressBar } from "./checkout-progress-bar";
 
 // Mock next/navigation
 vi.mock("next/navigation", () => ({
@@ -173,11 +174,108 @@ describe("Checkout Steps Layout Spacing", () => {
             />
         );
 
-        const heading = screen.getByRole("heading", { name: /Worker Credentials & Qualifications/i });
+        const heading = screen.getByRole("heading", { name: /^Worker Credentials$/i });
         expect(heading).toBeInTheDocument();
+        expect(heading.textContent?.trim()).toBe("Worker Credentials");
+        expect(screen.queryByText(/& Qualifications/i)).toBeNull();
 
         const flexContainer = heading.closest(".flex.flex-col.gap-6");
         expect(flexContainer).not.toBeNull();
+    });
+
+    it("Step 3 (Credentials): dynamically categorizes worker credentials without static plumber license", () => {
+        const carpWorkerCartItems = [
+            {
+                id: "item-carp",
+                employee_user: { full_name: "Paul Hello" },
+                lender_company: { name: "Hello Construction" },
+                role_title: "Finish Carpenter",
+                employee_profile: { years_of_experience: 11 },
+                certifications: [
+                    {
+                        id: "c-1",
+                        name: "Journeyman Carpenter License",
+                        credential_type: "license",
+                        expiration_date: "2027-08-31",
+                        cert_number: "MN-JRN-CARP-7721",
+                        document_url: "/docs/carp-license.pdf",
+                    },
+                    {
+                        id: "c-2",
+                        name: "OSHA 30-Hour Construction Safety",
+                        credential_type: "training_cert",
+                        expiration_date: "2028-05-15",
+                        cert_number: "OSHA30-MN-49921",
+                        document_url: "/docs/osha30.pdf",
+                    },
+                ],
+            },
+        ];
+
+        render(
+            <CheckoutStep3Credentials
+                cartItems={carpWorkerCartItems}
+                credsApproved={false}
+                onToggleApproval={vi.fn()}
+                onNext={vi.fn()}
+                onBack={vi.fn()}
+            />
+        );
+
+        // Header
+        expect(screen.getByText(/PAUL HELLO/i)).toBeInTheDocument();
+        expect(screen.getByText(/Hello Construction/i)).toBeInTheDocument();
+
+        // Should show "STATE & MUNICIPAL LICENSES" category
+        expect(screen.getByText("STATE & MUNICIPAL LICENSES")).toBeInTheDocument();
+        expect(screen.getByText("Journeyman Carpenter License")).toBeInTheDocument();
+
+        // Should show "TRAINING CERTIFICATES" category
+        expect(screen.getByText("TRAINING CERTIFICATES")).toBeInTheDocument();
+        expect(screen.getByText("OSHA 30-Hour Construction Safety")).toBeInTheDocument();
+
+        // Must NOT show the old hardcoded plumber license
+        expect(screen.queryByText("State Journeyman Plumber License (MN/WI)")).not.toBeInTheDocument();
+
+        // Since worker has NO employer designation, the notice MUST NOT appear
+        expect(screen.queryByText(/Competent Person designations are employer-specific/i)).not.toBeInTheDocument();
+    });
+
+    it("Step 3 (Credentials): renders employer designation notice only when designation exists", () => {
+        const workerWithDesignation = [
+            {
+                id: "item-desig",
+                employee_user: { full_name: "Alex Smith" },
+                lender_company: { name: "SafeWorks LLC" },
+                role_title: "Safety Coordinator",
+                certifications: [
+                    {
+                        id: "c-desig-1",
+                        name: "Excavation & Trenching Competent Person (29 CFR 1926)",
+                        credential_type: "designation",
+                        appointing_employer: "SafeWorks LLC",
+                        issue_date: "2026-01-15",
+                    },
+                ],
+            },
+        ];
+
+        render(
+            <CheckoutStep3Credentials
+                cartItems={workerWithDesignation}
+                credsApproved={false}
+                onToggleApproval={vi.fn()}
+                onNext={vi.fn()}
+                onBack={vi.fn()}
+            />
+        );
+
+        // Section header
+        expect(screen.getByText("EMPLOYER DESIGNATIONS")).toBeInTheDocument();
+        expect(screen.getByText("Excavation & Trenching Competent Person (29 CFR 1926)")).toBeInTheDocument();
+
+        // Notice banner MUST be present
+        expect(screen.getByText(/Competent Person designations are employer-specific \(OSHA 1926.32\)/i)).toBeInTheDocument();
     });
 
     it("Step 4 (Legal & Payment): renders heading with flex flex-col gap-6 standard spacing container", () => {
@@ -195,8 +293,19 @@ describe("Checkout Steps Layout Spacing", () => {
             />
         );
 
-        const heading = screen.getByRole("heading", { name: /Secondment Work Orders & Payment Authorization/i });
+        const heading = screen.getByRole("heading", { name: /^Secondment Work Orders & Payment Authorization$/i });
         expect(heading).toBeInTheDocument();
+        expect(heading.textContent?.trim()).toBe("Secondment Work Orders & Payment Authorization");
+
+        // Subtitle and Section A extra labels should be removed
+        expect(screen.queryByText(/Review individual worker secondment addendums/i)).toBeNull();
+        expect(screen.queryByText(/Orders? Required/i)).toBeNull();
+        expect(screen.queryByText(/Individual agreements govern each worker placement/i)).toBeNull();
+
+        // Download PDF link in card header
+        expect(screen.getAllByText("Download PDF")[0]).toBeInTheDocument();
+        expect(screen.queryByText(/Download Full PDF/i)).toBeNull();
+        expect(screen.queryByText(/Governing Law/i)).toBeNull();
 
         const flexContainer = heading.closest(".flex.flex-col.gap-6");
         expect(flexContainer).not.toBeNull();
@@ -229,5 +338,41 @@ describe("Checkout Steps Layout Spacing", () => {
 
         const flexContainer = heading.closest(".flex.flex-col.gap-5");
         expect(flexContainer).not.toBeNull();
+    });
+
+    it("CheckoutProgressBar: renders symmetric 4-column layout and terminates exactly at Step 4 without overshoot", () => {
+        const { container, rerender } = render(<CheckoutProgressBar currentStep={4} />);
+
+        // Verify all 4 step titles rendered
+        expect(screen.getByText("Projects")).toBeInTheDocument();
+        expect(screen.getByText("Insurance")).toBeInTheDocument();
+        expect(screen.getByText("Credentials")).toBeInTheDocument();
+        expect(screen.getByText("Legal & Payment")).toBeInTheDocument();
+
+        // Check grid layout has 4 columns
+        const grid = container.querySelector(".grid.grid-cols-4");
+        expect(grid).not.toBeNull();
+
+        // Background line must strictly span from 12.5% to 12.5% (75% span)
+        const bgLine = container.querySelector(".bg-gray-200.top-4");
+        expect(bgLine?.className).toContain("left-[12.5%]");
+        expect(bgLine?.className).toContain("right-[12.5%]");
+
+        // Active line at Step 4 must be exactly 75% wide (from 12.5% to 87.5%, ending precisely at step 4 circle center with 0 overshoot)
+        const activeLine = container.querySelector(".bg-\\[\\#1e3a8a\\].top-4");
+        expect(activeLine).not.toBeNull();
+        expect((activeLine as HTMLElement).style.width).toBe("75%");
+
+        // Rerender at Step 1: width is 0%
+        rerender(<CheckoutProgressBar currentStep={1} />);
+        expect((container.querySelector(".bg-\\[\\#1e3a8a\\].top-4") as HTMLElement).style.width).toBe("0%");
+
+        // Rerender at Step 2: width is 25% (1/3 of 75%)
+        rerender(<CheckoutProgressBar currentStep={2} />);
+        expect((container.querySelector(".bg-\\[\\#1e3a8a\\].top-4") as HTMLElement).style.width).toBe("25%");
+
+        // Rerender at Step 3: width is 50% (2/3 of 75%)
+        rerender(<CheckoutProgressBar currentStep={3} />);
+        expect((container.querySelector(".bg-\\[\\#1e3a8a\\].top-4") as HTMLElement).style.width).toBe("50%");
     });
 });
