@@ -76,12 +76,13 @@ export function CheckoutStep2Insurance({
     const [expandedLenderIdx, setExpandedLenderIdx] = useState<number | null>(0);
 
     return (
-        <Card className="border border-card-border bg-white rounded-2xl shadow-sm p-6 sm:p-8 space-y-6">
-            <div>
-                <h2 className="text-xl font-extrabold text-gray-900">
-                    2. Review Lending Company Insurance Credentials
-                </h2>
-                <p className="text-xs text-gray-500 mt-1">
+        <Card className="border border-card-border bg-white rounded-2xl shadow-sm p-6 sm:p-8">
+            <div className="flex flex-col gap-6">
+                <div>
+                    <h2 className="text-xl font-extrabold text-gray-900">
+                        2. Review Lending Company Insurance Credentials
+                    </h2>
+                    <p className="text-xs text-gray-500 mt-1">
                     Review and verify insurance coverage, statutory endorsements, and certificates of insurance (COI) per Lending Company.
                 </p>
             </div>
@@ -263,6 +264,7 @@ export function CheckoutStep2Insurance({
                         <ArrowRight size={14} />
                     </Button>
                 </div>
+            </div>
             </div>
         </Card>
     );

@@ -27,21 +27,22 @@ export function CheckoutOrderSummary({
 
     return (
         <div className="sticky top-6 space-y-4">
-            <Card className="border border-card-border bg-white rounded-2xl shadow-sm p-5 sm:p-6 space-y-5">
-                {/* Header */}
-                <div className="flex items-center justify-between pb-3 border-b border-gray-100">
-                    <div>
-                        <h3 className="font-extrabold text-sm uppercase tracking-wider text-gray-900">
-                            Order Summary &amp; Charge Breakdown
-                        </h3>
-                        <p className="text-[11px] text-gray-500 mt-0.5">
-                            Pre-authorization holds held pending lender acceptances.
-                        </p>
+            <Card className="border border-card-border bg-white rounded-2xl shadow-sm p-5 sm:p-6">
+                <div className="flex flex-col gap-5">
+                    {/* Header */}
+                    <div className="flex items-center justify-between pb-3 border-b border-gray-100">
+                        <div>
+                            <h3 className="font-extrabold text-sm uppercase tracking-wider text-gray-900">
+                                Order Summary &amp; Charge Breakdown
+                            </h3>
+                            <p className="text-[11px] text-gray-500 mt-0.5">
+                                Pre-authorization holds held pending lender acceptances.
+                            </p>
+                        </div>
+                        <span className="text-[11px] font-bold bg-blue-100 text-blue-900 px-2.5 py-1 rounded-full shrink-0">
+                            {cartItems.length} Worker{cartItems.length !== 1 ? 's' : ''}
+                        </span>
                     </div>
-                    <span className="text-[11px] font-bold bg-blue-100 text-blue-900 px-2.5 py-1 rounded-full shrink-0">
-                        {cartItems.length} Worker{cartItems.length !== 1 ? 's' : ''}
-                    </span>
-                </div>
 
                 {/* Worker Breakdown */}
                 <div className="space-y-4 divide-y divide-gray-100">
@@ -216,6 +217,7 @@ export function CheckoutOrderSummary({
                     <p className="text-[11px] text-blue-900 leading-relaxed">
                         A single temporary pre-authorization hold of <strong>${totalAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong> will be placed on your card today. No funds are captured yet. If a Lending Company or Worker declines, your card is only charged for approved workers, and the remaining hold is released instantly.
                     </p>
+                </div>
                 </div>
             </Card>
         </div>

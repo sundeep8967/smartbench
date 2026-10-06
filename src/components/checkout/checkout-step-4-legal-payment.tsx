@@ -44,12 +44,13 @@ export function CheckoutStep4LegalPayment({
     const canAuthorize = allSwoAgreed && masterTermsAgreed && Boolean(paymentMethodId) && !processing;
 
     return (
-        <Card className="border border-card-border bg-white rounded-2xl shadow-sm p-6 sm:p-8 space-y-8">
-            <div>
-                <h2 className="text-xl font-extrabold text-gray-900">
-                    4. Secondment Work Orders &amp; Payment Authorization
-                </h2>
-                <p className="text-xs text-gray-500 mt-1">
+        <Card className="border border-card-border bg-white rounded-2xl shadow-sm p-6 sm:p-8">
+            <div className="flex flex-col gap-6">
+                <div>
+                    <h2 className="text-xl font-extrabold text-gray-900">
+                        4. Secondment Work Orders &amp; Payment Authorization
+                    </h2>
+                    <p className="text-xs text-gray-500 mt-1">
                     Review individual worker secondment addendums and execute pre-authorization hold.
                 </p>
             </div>
@@ -292,6 +293,7 @@ export function CheckoutStep4LegalPayment({
                         </>
                     )}
                 </Button>
+            </div>
             </div>
         </Card>
     );

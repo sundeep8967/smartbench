@@ -24,12 +24,13 @@ export function CheckoutStep3Credentials({
     const [expandedWorkerIdx, setExpandedWorkerIdx] = useState<number | null>(0);
 
     return (
-        <Card className="border border-card-border bg-white rounded-2xl shadow-sm p-6 sm:p-8 space-y-6">
-            <div>
-                <h2 className="text-xl font-extrabold text-gray-900">
-                    3. Worker Credentials &amp; Qualifications
-                </h2>
-                <p className="text-xs text-gray-500 mt-1">
+        <Card className="border border-card-border bg-white rounded-2xl shadow-sm p-6 sm:p-8">
+            <div className="flex flex-col gap-6">
+                <div>
+                    <h2 className="text-xl font-extrabold text-gray-900">
+                        3. Worker Credentials &amp; Qualifications
+                    </h2>
+                    <p className="text-xs text-gray-500 mt-1">
                     Review and verify state licenses, OSHA training, certifications, and employer designations for each dispatched worker.
                 </p>
             </div>
@@ -151,6 +152,7 @@ export function CheckoutStep3Credentials({
                         <ArrowRight size={14} />
                     </Button>
                 </div>
+            </div>
             </div>
         </Card>
     );
