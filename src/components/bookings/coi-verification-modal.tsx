@@ -21,6 +21,7 @@ interface CoiVerificationModalProps {
         shift_end_time?: string | null;
         earliest_start_at?: string | null;
         recall_notice_days?: number | null;
+        sla_timed_out?: boolean | null;
     };
     onVerified?: () => void;
     onClose?: () => void;
@@ -158,9 +159,15 @@ export function CoiVerificationModal({ booking, onVerified, onClose }: CoiVerifi
                                 <h3 className="text-base font-bold text-gray-900">
                                     Insurance & COI Verification
                                 </h3>
-                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
+                                <span className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+                                    booking.sla_timed_out
+                                        ? 'text-red-700 bg-red-50 border border-red-200'
+                                        : isExpired
+                                            ? 'text-amber-800 bg-amber-100 border border-amber-300'
+                                            : 'text-amber-700 bg-amber-50 border border-amber-200'
+                                }`}>
                                     <Clock className="w-3 h-3" />
-                                    T-{String(mins).padStart(2, '0')}:{String(secs).padStart(2, '0')}
+                                    {booking.sla_timed_out ? 'Timed Out' : `T-${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`}
                                 </span>
                             </div>
                             <p className="text-xs text-text-tertiary mt-0.5">
@@ -351,7 +358,7 @@ export function CoiVerificationModal({ booking, onVerified, onClose }: CoiVerifi
                     </Button>
                     <Button
                         onClick={handleVerify}
-                        disabled={!allChecked || !confirmed || submitting || isExpired}
+                        disabled={!allChecked || !confirmed || submitting || Boolean(booking.sla_timed_out)}
                         className="w-2/3 bg-primary hover:bg-primary/90 text-white font-medium"
                     >
                         {submitting ? (
