@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import React from "react";
 
 import { CheckoutStep1Projects } from "./checkout-step-1-projects";
@@ -323,7 +323,7 @@ describe("Checkout Steps Layout Spacing", () => {
         expect(flexContainer).not.toBeNull();
     });
 
-    it("Order Summary: renders with flex flex-col gap-5 container", () => {
+    it("Order Summary: renders with flex flex-col container and ORDER SUMMARY heading", () => {
         const { container } = render(
             <CheckoutOrderSummary
                 cartItems={mockCartItems}
@@ -333,11 +333,175 @@ describe("Checkout Steps Layout Spacing", () => {
             />
         );
 
-        const heading = screen.getByRole("heading", { name: /Order Summary & Charge Breakdown/i });
+        const heading = screen.getByRole("heading", { name: /^ORDER SUMMARY$/i });
         expect(heading).toBeInTheDocument();
 
-        const flexContainer = heading.closest(".flex.flex-col.gap-5");
+        const flexContainer = heading.closest(".flex.flex-col");
         expect(flexContainer).not.toBeNull();
+    });
+
+    it("Order Summary (State 1): Standard Cart (1 Lender, 2 Workers) has zero chevrons, expanded list, and exact formatting", () => {
+        const standardCartItems = [
+            {
+                id: "item-1",
+                employee_user: { full_name: "Paul Hello" },
+                lender_company: { id: "lender-hello", name: "Hello Construction" },
+                hourly_rate: 40, // 40 * 1.30 = $52/hr
+                total_hours: 4,
+                line_total: 208,
+            },
+            {
+                id: "item-2",
+                employee_user: { full_name: "Dave Miller" },
+                lender_company: { id: "lender-hello", name: "Hello Construction" },
+                hourly_rate: 40,
+                total_hours: 4,
+                line_total: 208,
+            },
+        ];
+
+        const { container } = render(
+            <CheckoutOrderSummary cartItems={standardCartItems} />
+        );
+
+        // Header badge
+        expect(screen.getByText("2 Workers")).toBeInTheDocument();
+
+        // State 1: Zero chevrons / buttons
+        expect(container.querySelectorAll("button")).toHaveLength(0);
+
+        // Lender Header Row: HELLO CONSTRUCTION (2 Workers • 8 hrs) $416.00
+        expect(screen.getByText(/HELLO CONSTRUCTION \(2 Workers • 8 hrs\)/i)).toBeInTheDocument();
+        expect(screen.getAllByText("$416.00")).toHaveLength(2); // Lender subtotal + Combined Labor Subtotal
+
+        // Worker Line Items: • {Name} • {H} hrs @ ${Rate}/hr ${LineTotal}
+        expect(screen.getByText(/• Paul Hello • 4 hrs @ \$52\/hr/i)).toBeInTheDocument();
+        expect(screen.getByText(/• Dave Miller • 4 hrs @ \$52\/hr/i)).toBeInTheDocument();
+        expect(screen.getAllByText("$208.00")).toHaveLength(2);
+
+        // Financial rows:
+        expect(screen.getByText("Combined Labor Subtotal")).toBeInTheDocument();
+        expect(screen.getByText("Payment Processing")).toBeInTheDocument();
+        expect(screen.getByText("$12.48")).toBeInTheDocument(); // 416 * 0.03
+        expect(screen.getByText("TOTAL PRE-AUTHORIZATION")).toBeInTheDocument();
+        expect(screen.getAllByText("$428.48").length).toBeGreaterThanOrEqual(1); // 416 + 12.48
+    });
+
+    it("Order Summary (State 3): Multi-Lender Cart (5 Workers, 2 Lenders) has chevrons and progressive disclosure", async () => {
+        const multiLenderCartItems = [
+            // Hello Construction (3 workers)
+            { id: "w-1", employee_user: { full_name: "Paul Hello" }, lender_company: { id: "l-hello", name: "Hello Construction" }, total_hours: 4, hourly_rate: 40, line_total: 208 },
+            { id: "w-2", employee_user: { full_name: "Dave Miller" }, lender_company: { id: "l-hello", name: "Hello Construction" }, total_hours: 4, hourly_rate: 40, line_total: 208 },
+            { id: "w-3", employee_user: { full_name: "Mark Davis" }, lender_company: { id: "l-hello", name: "Hello Construction" }, total_hours: 4, hourly_rate: 40, line_total: 208 },
+            // Peter Construction (2 workers)
+            { id: "w-4", employee_user: { full_name: "John Ray" }, lender_company: { id: "l-peter", name: "Peter Construction" }, total_hours: 4, hourly_rate: 40, line_total: 208 },
+            { id: "w-5", employee_user: { full_name: "Sam Lee" }, lender_company: { id: "l-peter", name: "Peter Construction" }, total_hours: 4, hourly_rate: 40, line_total: 208 },
+        ];
+
+        const { container } = render(
+            <CheckoutOrderSummary cartItems={multiLenderCartItems} />
+        );
+
+        // Header badge
+        expect(screen.getByText("5 Workers")).toBeInTheDocument();
+
+        // Chevrons / buttons exist for lenders
+        const lenderButtons = screen.getAllByRole("button");
+        expect(lenderButtons).toHaveLength(2);
+
+        // Lender 1 (Hello Construction) should be expanded by default: shows Paul Hello, Dave Miller, Mark Davis
+        expect(screen.getByText(/HELLO CONSTRUCTION \(3 Workers • 12 hrs\)/i)).toBeInTheDocument();
+        expect(screen.getByText(/• Paul Hello • 4 hrs @ \$52\/hr/i)).toBeInTheDocument();
+        expect(screen.getByText(/• Dave Miller • 4 hrs @ \$52\/hr/i)).toBeInTheDocument();
+        expect(screen.getByText(/• Mark Davis • 4 hrs @ \$52\/hr/i)).toBeInTheDocument();
+
+        // Lender 2 (Peter Construction) should be collapsed by default: workers NOT in document yet
+        expect(screen.getByText(/PETER CONSTRUCTION \(2 Workers • 8 hrs\)/i)).toBeInTheDocument();
+        expect(screen.queryByText(/• John Ray/i)).toBeNull();
+
+        // Financial totals:
+        // Labor: 624 + 416 = 1040.00
+        // Processing fee: 1040 * 0.03 = 31.20
+        // Total Pre-Auth: 1071.20
+        expect(screen.getByText("$1,040.00")).toBeInTheDocument();
+        expect(screen.getByText("$31.20")).toBeInTheDocument();
+        expect(screen.getAllByText("$1,071.20").length).toBeGreaterThanOrEqual(1);
+
+        // Click Peter Construction button to expand it
+        fireEvent.click(lenderButtons[1]);
+
+        // John Ray should now be visible!
+        expect(screen.getByText(/• John Ray • 4 hrs @ \$52\/hr/i)).toBeInTheDocument();
+    });
+
+    it("Order Summary Pluralization: handles 1 Worker and 1 hr correctly", () => {
+        const singleWorkerCart = [
+            {
+                id: "w-single",
+                employee_user: { full_name: "Lone Ranger" },
+                lender_company: { id: "l-solo", name: "Solo LLC" },
+                total_hours: 1,
+                hourly_rate: 50, // 50 * 1.30 = $65/hr
+                line_total: 65,
+            },
+        ];
+
+        render(<CheckoutOrderSummary cartItems={singleWorkerCart} />);
+
+        // Badge: 1 Worker
+        expect(screen.getByText("1 Worker")).toBeInTheDocument();
+
+        // Lender header row: 1 Worker • 1 hr
+        expect(screen.getByText(/SOLO LLC \(1 Worker • 1 hr\)/i)).toBeInTheDocument();
+
+        // Worker line item: 1 hr
+        expect(screen.getByText(/• Lone Ranger • 1 hr @ \$65\/hr/i)).toBeInTheDocument();
+    });
+
+    it("Order Summary (State 2): Multi-Lender Low Density (2 Lenders, 2 Workers) has chevrons and ALL expanded initially", () => {
+        const state2Cart = [
+            { id: "w-1", employee_user: { full_name: "Worker One" }, lender_company: { id: "l-1", name: "Alpha Co" }, total_hours: 4, hourly_rate: 40, line_total: 208 },
+            { id: "w-2", employee_user: { full_name: "Worker Two" }, lender_company: { id: "l-2", name: "Beta Co" }, total_hours: 4, hourly_rate: 40, line_total: 208 },
+        ];
+
+        render(<CheckoutOrderSummary cartItems={state2Cart} />);
+
+        // Chevrons exist
+        const buttons = screen.getAllByRole("button");
+        expect(buttons).toHaveLength(2);
+
+        // Both lenders are expanded initially
+        expect(screen.getByText(/• Worker One/i)).toBeInTheDocument();
+        expect(screen.getByText(/• Worker Two/i)).toBeInTheDocument();
+
+        // User can collapse Lender 1
+        fireEvent.click(buttons[0]);
+        expect(screen.queryByText(/• Worker One/i)).toBeNull();
+        expect(screen.getByText(/• Worker Two/i)).toBeInTheDocument();
+    });
+
+    it("Order Summary (State 4): Single Lender Bulk Dispatch (1 Lender, 4 Workers) has chevron and is collapsible", () => {
+        const state4Cart = [
+            { id: "w-1", employee_user: { full_name: "Worker 1" }, lender_company: { id: "l-1", name: "Mega Co" }, total_hours: 8, hourly_rate: 50, line_total: 520 },
+            { id: "w-2", employee_user: { full_name: "Worker 2" }, lender_company: { id: "l-1", name: "Mega Co" }, total_hours: 8, hourly_rate: 50, line_total: 520 },
+            { id: "w-3", employee_user: { full_name: "Worker 3" }, lender_company: { id: "l-1", name: "Mega Co" }, total_hours: 8, hourly_rate: 50, line_total: 520 },
+            { id: "w-4", employee_user: { full_name: "Worker 4" }, lender_company: { id: "l-1", name: "Mega Co" }, total_hours: 8, hourly_rate: 50, line_total: 520 },
+        ];
+
+        render(<CheckoutOrderSummary cartItems={state4Cart} />);
+
+        // 1 chevron toggle button
+        const buttons = screen.getAllByRole("button");
+        expect(buttons).toHaveLength(1);
+
+        // All 4 workers visible initially
+        expect(screen.getByText(/• Worker 1/i)).toBeInTheDocument();
+        expect(screen.getByText(/• Worker 4/i)).toBeInTheDocument();
+
+        // User can collapse the single lender
+        fireEvent.click(buttons[0]);
+        expect(screen.queryByText(/• Worker 1/i)).toBeNull();
+        expect(screen.queryByText(/• Worker 4/i)).toBeNull();
     });
 
     it("CheckoutProgressBar: renders symmetric 4-column layout and terminates exactly at Step 4 without overshoot", () => {

@@ -246,6 +246,21 @@ export async function POST(request: NextRequest) {
                 signature_hash: Buffer.from(`${user.id}:${bookingId}:LENDER_ADMIN:${Date.now()}`).toString('base64'),
                 document_version: swoPrefix,
             });
+
+            if (lenderApproverIsDispatchedWorker) {
+                // Row 10: Worker Dispatch Acceptance automatically captured under dual capacity
+                agreementLogs.push({
+                    user_id: user.id,
+                    agreement_type: `${swoPrefix}_Worker_Acceptance_Booking_${bookingId}`,
+                    ip_address: ipAddress,
+                    user_agent: userAgent,
+                    booking_id: bookingId,
+                    company_id: booking.lender_company_id,
+                    signer_role: 'WORKER',
+                    signature_hash: Buffer.from(`${user.id}:${bookingId}:WORKER:${Date.now()}`).toString('base64'),
+                    document_version: swoPrefix,
+                });
+            }
         }
         
         if (signatureRole === 'WORKER' && isWorker) {

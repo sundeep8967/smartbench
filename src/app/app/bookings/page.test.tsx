@@ -73,4 +73,51 @@ describe('BookingsPage', () => {
         expect(screen.getByText('Confirmed')).toBeInTheDocument();
     });
 
+    it('should display "Accept Dispatch" when user is dispatched worker and not yet signed', () => {
+        const mockBookings = [
+            {
+                id: 'bkg-worker-1234',
+                worker_id: 'test-user',
+                worker: { full_name: 'Heather Wegier' },
+                project: { name: 'Wegier Kitchen', address: '123 Main St' },
+                start_date: '2026-10-05',
+                end_date: '2026-10-05',
+                total_amount: 20000,
+                status: 'Confirmed',
+                worker_signed: false,
+                is_worker: true,
+            }
+        ];
+
+        (useSWR as any).mockReturnValue({ data: mockBookings, isLoading: false });
+
+        render(<BookingsPage />);
+
+        expect(screen.getByRole('button', { name: /Accept Dispatch/i })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Review & Accept/i })).not.toBeInTheDocument();
+    });
+
+    it('should display "Accepted" badge when dispatched worker has already accepted', () => {
+        const mockBookings = [
+            {
+                id: 'bkg-worker-5678',
+                worker_id: 'test-user',
+                worker: { full_name: 'Heather Wegier' },
+                project: { name: 'Wegier Kitchen', address: '123 Main St' },
+                start_date: '2026-10-05',
+                end_date: '2026-10-05',
+                total_amount: 20000,
+                status: 'Confirmed',
+                worker_signed: true,
+                is_worker: true,
+            }
+        ];
+
+        (useSWR as any).mockReturnValue({ data: mockBookings, isLoading: false });
+
+        render(<BookingsPage />);
+
+        expect(screen.getByText('Accepted')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Accept Dispatch/i })).not.toBeInTheDocument();
+    });
 });
