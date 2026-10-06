@@ -303,6 +303,8 @@ export async function POST(request: NextRequest) {
         project_type,
         selected_dates,
         project_id,
+        weather_dependent,
+        weather_condition,
     } = body;
 
     // Insert
@@ -323,6 +325,8 @@ export async function POST(request: NextRequest) {
             ...(project_type ? { project_type } : {}),
             ...(project_id ? { project_id } : {}),
             selected_dates: Array.isArray(selected_dates) ? selected_dates : [],
+            weather_dependent: Boolean(weather_dependent),
+            ...(weather_condition ? { weather_condition } : {}),
         })
         .select()
         .maybeSingle();
