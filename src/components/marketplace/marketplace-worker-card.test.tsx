@@ -123,13 +123,42 @@ describe("MarketplaceWorkerCard Component", () => {
         expect(screen.getByText("Master Plumber")).toBeDefined();
         expect(screen.queryByText("(2nd)")).toBeNull();
 
-        // Highlighted pill: RESIDENTIAL with star
-        expect(screen.getByText("RESIDENTIAL")).toBeDefined();
-        // Highlighted credential: OSHA 30
+        // Highlighted pill: Residential with star
+        expect(screen.getByText("Residential")).toBeDefined();
+        // Highlighted credential: OSHA 30 (acronym preserved)
         expect(screen.getByText("OSHA 30")).toBeDefined();
 
         // Bottom section: still SECONDARY ROLES
         expect(screen.getByText("SECONDARY ROLES")).toBeDefined();
+    });
+
+    it("renders category titles in uppercase but pills in standard capitalization (preserving OSHA)", () => {
+        render(
+            <MarketplaceWorkerCard
+                worker={mockWorker}
+                isFav={false}
+                isInCart={false}
+                searchQuery=""
+                onFavorite={() => {}}
+                onDm={() => {}}
+                onViewProfile={() => {}}
+            />
+        );
+
+        // Category headers remain capitalized (uppercase)
+        expect(screen.getByText("SECTOR & PROJECT TYPE")).toBeDefined();
+        expect(screen.getByText("SPECIALTIES")).toBeDefined();
+        expect(screen.getByText("CREDENTIALS")).toBeDefined();
+        expect(screen.getByText("SECONDARY ROLES")).toBeDefined();
+
+        // Pills have standard capitalization (NOT all-caps)
+        expect(screen.getByText("Commercial")).toBeDefined();
+        expect(screen.getByText("Residential")).toBeDefined();
+        expect(screen.getByText("Sewer & Water")).toBeDefined();
+        expect(screen.getByText("Drain Tech")).toBeDefined();
+
+        // Acronyms like OSHA are preserved
+        expect(screen.getByText("OSHA 30")).toBeDefined();
     });
 
     it("renders SEARCH MATCHES SECONDARY ROLE with (2nd) tag and PRIMARY ROLE at bottom", () => {
@@ -151,7 +180,7 @@ describe("MarketplaceWorkerCard Component", () => {
 
         // Bottom section: shows PRIMARY ROLE
         expect(screen.getByText("PRIMARY ROLE")).toBeDefined();
-        expect(screen.getByText(/Master Plumber/)).toBeDefined();
+        expect(screen.getByText("Master Plumber")).toBeDefined();
     });
 
     it("abbreviates full state name to 2-letter abbreviation on card (e.g. Lakeville, Minnesota -> Lakeville, MN)", () => {
