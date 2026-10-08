@@ -38,6 +38,8 @@ export interface TodayTimeEntry {
 export interface ActiveBooking {
     id: string;
     start_date: string;
+    shift_start_time?: string | null;
+    shift_end_time?: string | null;
     lender_company_name: string | null;
     lender_company?: { name: string } | null;
     project: { id: string; name: string; address: string } | null;
@@ -141,6 +143,67 @@ function getBreakSections(hours: number, policy: BreakPolicy | null): BreakSecti
         });
     }
     return sections;
+}
+
+interface ParsedBreakItem {
+    start: string | null;
+    end: string | null;
+}
+
+function parseBreaksFromEntry(entry: TodayTimeEntry | null): {
+    break1: ParsedBreakItem;
+    lunch: ParsedBreakItem;
+    break2: ParsedBreakItem;
+} {
+    const result = {
+        break1: { start: null as string | null, end: null as string | null },
+        lunch: { start: null as string | null, end: null as string | null },
+        break2: { start: null as string | null, end: null as string | null },
+    };
+
+    if (!entry) return result;
+
+    let parsedList: Array<{ start: string; end: string; duration_minutes?: number }> = [];
+    if (entry.notes) {
+        const match = entry.notes.match(/\[BREAKS_JSON:(.*?)\]/);
+        if (match && match[1]) {
+            try {
+                parsedList = JSON.parse(match[1]);
+            } catch {
+                parsedList = [];
+            }
+        }
+    }
+
+    if (parsedList.length > 0) {
+        if (parsedList[0]) {
+            result.break1 = { start: parsedList[0].start, end: parsedList[0].end };
+        }
+        if (parsedList[1]) {
+            result.lunch = { start: parsedList[1].start, end: parsedList[1].end };
+        }
+        if (parsedList[2]) {
+            result.break2 = { start: parsedList[2].start, end: parsedList[2].end };
+        }
+    } else {
+        // Fallback for single break entries
+        if (entry.break_start || entry.break_end) {
+            result.break1 = { start: entry.break_start, end: entry.break_end };
+        }
+    }
+
+    // If an active break is currently ticking (break_start is non-null)
+    if (entry.break_start) {
+        if (!result.break1.start) {
+            result.break1 = { start: entry.break_start, end: null };
+        } else if (!result.lunch.start && result.break1.end) {
+            result.lunch = { start: entry.break_start, end: null };
+        } else if (!result.break2.start && result.lunch.end) {
+            result.break2 = { start: entry.break_start, end: null };
+        }
+    }
+
+    return result;
 }
 
 // ─── TimeFieldDisplay ─────────────────────────────────────────────────────────
@@ -461,6 +524,8 @@ export default function TimesheetPanel({
     };
 
     // ── RENDER: Active Shift Preview (read-only snapshot while clocked in) ──
+    const parsedBreaks = parseBreaksFromEntry(timeEntry);
+
     if (isActiveShift && timeEntry) {
         return (
             <Card className="border-card-border shadow-sm" noPadding>
@@ -477,25 +542,32 @@ export default function TimesheetPanel({
                 <CardContent className="space-y-4">
                     {/* Shift Start Row (Row 1: Left column only) */}
                     <div className="grid grid-cols-2 gap-4">
-                        <TimeFieldDisplay label="Shift  Start Time" isoValue={timeEntry.clock_in} isLocked={true} />
+                        <TimeFieldDisplay
+                            label={booking.shift_start_time ? "Shift Start (Clocked In)" : "Shift  Start Time"}
+                            isoValue={timeEntry.clock_in}
+                            isLocked={true}
+                        />
                         <div />
                     </div>
 
                     {/* Dynamic Break Rows */}
-                    {breakSections.map(s => (
-                        <div key={s.id} className="grid grid-cols-2 gap-4">
-                            <TimeFieldDisplay
-                                label={s.startLabel}
-                                isoValue={s.id === "break1" ? timeEntry.break_start : null}
-                                isLocked={true}
-                            />
-                            <TimeFieldDisplay
-                                label={s.endLabel}
-                                isoValue={s.id === "break1" ? timeEntry.break_end : null}
-                                isLocked={true}
-                            />
-                        </div>
-                    ))}
+                    {breakSections.map(s => {
+                        const slot = parsedBreaks[s.id] || { start: null, end: null };
+                        return (
+                            <div key={s.id} className="grid grid-cols-2 gap-4">
+                                <TimeFieldDisplay
+                                    label={s.startLabel}
+                                    isoValue={slot.start}
+                                    isLocked={true}
+                                />
+                                <TimeFieldDisplay
+                                    label={s.endLabel}
+                                    isoValue={slot.end}
+                                    isLocked={true}
+                                />
+                            </div>
+                        );
+                    })}
 
                     {/* Shift End Row (Final Row: Left column only) */}
                     <div className="grid grid-cols-2 gap-4">
@@ -555,7 +627,7 @@ export default function TimesheetPanel({
                         {/* Shift Start Row (Row 1: Left column only) */}
                         <div className="grid grid-cols-2 gap-4">
                             <TimeFieldDisplay
-                                label="Shift  Start Time"
+                                label={booking.shift_start_time ? "Shift Start (Clocked In)" : "Shift  Start Time"}
                                 isoValue={timeEntry.clock_in}
                                 isLocked={isLocked}
                                 onEdit={() => openEdit("clock_in", "Shift Start Time", timeEntry.clock_in)}
@@ -565,8 +637,9 @@ export default function TimesheetPanel({
 
                         {/* Break Sections */}
                         {breakSections.map(s => {
-                            const startISO = s.id === "break1" ? timeEntry.break_start : null;
-                            const endISO = s.id === "break1" ? timeEntry.break_end : null;
+                            const slot = parsedBreaks[s.id] || { start: null, end: null };
+                            const startISO = slot.start;
+                            const endISO = slot.end;
                             const startField = "break_start" as const;
                             const endField = "break_end" as const;
 
