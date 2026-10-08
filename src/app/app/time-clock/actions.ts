@@ -202,6 +202,51 @@ export async function timeClockAction(
             }
 
             result = null; // Active shift is gone
+
+            // ── Auto-complete the booking if its end_date has passed ──────────
+            // After a clock-out, if the booking's end_date is today or in the past
+            // and no more Active time_entries remain for this booking, mark it Completed.
+            try {
+                // Find the booking linked to this time_entry
+                const { data: teForBooking } = await supabase
+                    .from('time_entries')
+                    .select('booking_id')
+                    .eq('id', timeEntryId)
+                    .single();
+
+                if (teForBooking?.booking_id) {
+                    const bookingId = teForBooking.booking_id;
+                    const today = new Date().toISOString().split('T')[0];
+
+                    const { data: bk } = await supabase
+                        .from('bookings')
+                        .select('id, end_date, status')
+                        .eq('id', bookingId)
+                        .single();
+
+                    // Only auto-complete if the booking end_date has passed and it's still Active
+                    if (bk && (bk.status === 'Active' || bk.status === 'active') && bk.end_date <= today) {
+                        // Verify no other active time_entries for this booking
+                        const { data: stillActive } = await supabase
+                            .from('time_entries')
+                            .select('id')
+                            .eq('booking_id', bookingId)
+                            .eq('status', 'Active')
+                            .is('clock_out', null)
+                            .limit(1);
+
+                        if (!stillActive || stillActive.length === 0) {
+                            await supabase
+                                .from('bookings')
+                                .update({ status: 'Completed' })
+                                .eq('id', bookingId);
+                        }
+                    }
+                }
+            } catch (bookingErr) {
+                // Non-fatal: log but don't fail the clock-out
+                console.error('Failed to auto-complete booking after clock-out:', bookingErr);
+            }
             break;
         }
 

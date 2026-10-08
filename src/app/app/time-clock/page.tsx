@@ -46,10 +46,11 @@ export default async function TimeClockPage() {
             .order('clock_in', { ascending: false })
             .limit(10),
 
-        // Find today's active/confirmed booking for this worker
+        // Find today's active/confirmed booking for this worker.
+        // Primary: booking dates include today.
         supabase
             .from('bookings')
-            .select('id, start_date, end_date, status, lender_company_id, shift_start_time, shift_end_time, project:projects(id, name, address)')
+            .select('id, start_date, end_date, status, lender_company_id, insurance_status, shift_start_time, shift_end_time, project:projects(id, name, address)')
             .eq('worker_id', user.id)
             .in('status', ['Confirmed', 'Active', 'confirmed', 'active'])
             .lte('start_date', todayStr)
@@ -59,15 +60,30 @@ export default async function TimeClockPage() {
             .maybeSingle(),
     ]);
 
-    console.log("=== bookingRes.data ===", JSON.stringify(bookingRes.data, null, 2));
+    // Fallback: if no booking found for today BUT the worker has an active time_entry
+    // linked to a booking (e.g. shift started on a previous date), fetch that booking
+    // so the worker can still clock out.
+    let resolvedBookingRes = bookingRes;
+    if (!bookingRes.data && activeShiftRes.data?.booking_id) {
+        const { data: linkedBooking } = await supabase
+            .from('bookings')
+            .select('id, start_date, end_date, status, lender_company_id, insurance_status, shift_start_time, shift_end_time, project:projects(id, name, address)')
+            .eq('id', activeShiftRes.data.booking_id)
+            .maybeSingle();
+        if (linkedBooking) {
+            resolvedBookingRes = { data: linkedBooking, error: null } as any;
+        }
+    }
+
+    console.log("=== resolvedBookingRes.data ===", JSON.stringify(resolvedBookingRes.data, null, 2));
 
     let todayTimeEntry = null;
     let breakPolicy = null;
     let lenderCompanyName: string | null = null;
     let todayOvertimeRequests: any[] = [];
 
-    if (bookingRes.data) {
-        const booking = bookingRes.data as any;
+    if (resolvedBookingRes.data) {
+        const booking = resolvedBookingRes.data as any;
 
         // ── Access Window Logic ────────────────────────────────────────────────
         // If the booking has shift_start_time and shift_end_time, enforce a window:
@@ -133,8 +149,8 @@ export default async function TimeClockPage() {
 
     // Compute scheduled shift hours (default 8)
     let scheduledShiftHours = 8;
-    if (bookingRes.data) {
-        const b = bookingRes.data as any;
+    if (resolvedBookingRes.data) {
+        const b = resolvedBookingRes.data as any;
         if (b.shift_start_time && b.shift_end_time) {
             const [sh, sm] = b.shift_start_time.split(':').map(Number);
             const [eh, em] = b.shift_end_time.split(':').map(Number);
@@ -145,7 +161,7 @@ export default async function TimeClockPage() {
 
     // Compute total hours already worked today across all completed entries
     let totalMinutesWorkedToday = 0;
-    if (bookingRes.data) {
+    if (resolvedBookingRes.data) {
         const { data: allTodayEntries } = await supabase
             .from('time_entries')
             .select('clock_in, clock_out, total_break_minutes')
@@ -166,12 +182,15 @@ export default async function TimeClockPage() {
     const totalHoursWorkedToday = Math.round((totalMinutesWorkedToday / 60) * 10) / 10;
 
     // Compute access window at the top level for the component (null = no window = full-day access)
+    // If the worker has an active shift on a past booking, bypass the access window so they can clock out.
     let accessWindow: { open: string; close: string } | null = null;
     let safetyOrientationConfirmed = false;
-    
-    if (bookingRes.data) {
-        const b = bookingRes.data as any;
-        if (b.shift_start_time && b.shift_end_time) {
+
+    if (resolvedBookingRes.data) {
+        const b = resolvedBookingRes.data as any;
+        // Only enforce an access window if the booking is actually for today
+        const bookingIsForToday = b.start_date <= todayStr && b.end_date >= todayStr;
+        if (bookingIsForToday && b.shift_start_time && b.shift_end_time) {
             const [sh, sm] = b.shift_start_time.split(':').map(Number);
             const [eh, em] = b.shift_end_time.split(':').map(Number);
             const open = new Date(todayStr);
@@ -200,8 +219,8 @@ export default async function TimeClockPage() {
         <TimeClockClient
             initialActiveShift={(activeShiftRes.data as any) || null}
             recentShifts={(recentShiftsRes.data as any) || []}
-            activeBooking={bookingRes.data ? {
-                ...(bookingRes.data as any),
+            activeBooking={resolvedBookingRes.data ? {
+                ...(resolvedBookingRes.data as any),
                 lender_company_name: lenderCompanyName,
                 access_window: accessWindow,
                 safety_orientation_confirmed: safetyOrientationConfirmed
