@@ -202,15 +202,64 @@ export async function timeClockAction(
             }
 
             result = null; // Active shift is gone
+
+            // ── Auto-complete the booking if its end_date has passed ──────────
+            // After a clock-out, if the booking's end_date is today or in the past
+            // and no more Active time_entries remain for this booking, mark it Completed.
+            try {
+                // Find the booking linked to this time_entry
+                const { data: teForBooking } = await supabase
+                    .from('time_entries')
+                    .select('booking_id')
+                    .eq('id', timeEntryId)
+                    .single();
+
+                if (teForBooking?.booking_id) {
+                    const bookingId = teForBooking.booking_id;
+                    const today = new Date().toISOString().split('T')[0];
+
+                    const { data: bk } = await supabase
+                        .from('bookings')
+                        .select('id, end_date, status')
+                        .eq('id', bookingId)
+                        .single();
+
+                    // Only auto-complete if the booking end_date has passed and it's still Active
+                    if (bk && (bk.status === 'Active' || bk.status === 'active') && bk.end_date <= today) {
+                        // Verify no other active time_entries for this booking
+                        const { data: stillActive } = await supabase
+                            .from('time_entries')
+                            .select('id')
+                            .eq('booking_id', bookingId)
+                            .eq('status', 'Active')
+                            .is('clock_out', null)
+                            .limit(1);
+
+                        if (!stillActive || stillActive.length === 0) {
+                            await supabase
+                                .from('bookings')
+                                .update({ status: 'Completed' })
+                                .eq('id', bookingId);
+                        }
+                    }
+                }
+            } catch (bookingErr) {
+                // Non-fatal: log but don't fail the clock-out
+                console.error('Failed to auto-complete booking after clock-out:', bookingErr);
+            }
             break;
         }
 
         case 'start_break': {
             if (!timeEntryId) throw new Error("timeEntryId required");
 
+            const now = new Date().toISOString();
             const { data, error } = await supabase
                 .from('time_entries')
-                .update({ break_start: new Date().toISOString() })
+                .update({
+                    break_start: now,
+                    break_end: null
+                })
                 .eq('id', timeEntryId)
                 .eq('user_id', user.id)
                 .select('*, project:projects(name)')
@@ -226,20 +275,45 @@ export async function timeClockAction(
 
             const { data: entry } = await supabase
                 .from('time_entries')
-                .select('break_start, total_break_minutes')
+                .select('break_start, total_break_minutes, notes')
                 .eq('id', timeEntryId)
                 .single();
 
             if (!entry?.break_start) throw new Error("No active break");
 
-            const breakMinutes = Math.round((Date.now() - new Date(entry.break_start).getTime()) / 60000);
+            const breakStartISO = entry.break_start;
+            const breakEndISO = new Date().toISOString();
+            const breakMinutes = Math.max(1, Math.round((new Date(breakEndISO).getTime() - new Date(breakStartISO).getTime()) / 60000));
+
+            // Parse existing breaks from notes if present
+            let existingBreaks: Array<{ start: string; end: string; duration_minutes: number }> = [];
+            const notesStr = entry.notes || '';
+            const match = notesStr.match(/\[BREAKS_JSON:(.*?)\]/);
+            if (match && match[1]) {
+                try {
+                    existingBreaks = JSON.parse(match[1]);
+                } catch {
+                    existingBreaks = [];
+                }
+            }
+
+            existingBreaks.push({
+                start: breakStartISO,
+                end: breakEndISO,
+                duration_minutes: breakMinutes,
+            });
+
+            // Update notes with updated [BREAKS_JSON:...] tag
+            const cleanedNotes = notesStr.replace(/\[BREAKS_JSON:.*?\]/g, '').trim();
+            const updatedNotes = `${cleanedNotes ? cleanedNotes + ' ' : ''}[BREAKS_JSON:${JSON.stringify(existingBreaks)}]`;
 
             const { data, error } = await supabase
                 .from('time_entries')
                 .update({
                     break_start: null,
-                    break_end: new Date().toISOString(),
+                    break_end: breakEndISO,
                     total_break_minutes: (entry.total_break_minutes || 0) + breakMinutes,
+                    notes: updatedNotes,
                 })
                 .eq('id', timeEntryId)
                 .eq('user_id', user.id)

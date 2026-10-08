@@ -12,7 +12,7 @@ import {
     Building2, Calendar, ChevronRight, AlertCircle, Thermometer,
     CheckCircle2, Check, X
 } from "lucide-react";
-import { useToast } from "@/components/ui/use-toast";
+import { useToast, toast } from "@/components/ui/use-toast";
 import { useRouter } from "next/navigation";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -285,7 +285,7 @@ export default function TimeClockClient({
             window.removeEventListener("online", handleOnline);
             window.removeEventListener("offline", handleOffline);
         };
-    }, [initialActiveShift, toast]);
+    }, [initialActiveShift]);
 
     // Optimistic UI
     const [optimisticActiveShift, addOptimisticAction] = useOptimistic<
@@ -323,14 +323,25 @@ export default function TimeClockClient({
 
     // Live elapsed timer
     useEffect(() => {
-        if (!clockInTime) { setElapsed(0); return; }
+        if (!clockInTime) {
+            setElapsed(0);
+            return;
+        }
         const calc = () => Math.floor((Date.now() - new Date(clockInTime).getTime()) / 1000);
-        
+
         // If draft mode is open, freeze the timer so it doesn't keep ticking while they review.
         if (isDraftModeOpen) return;
 
-        setElapsed(calc());
-        const id = setInterval(() => setElapsed(calc()), 1000);
+        setElapsed(prev => {
+            const next = calc();
+            return prev === next ? prev : next;
+        });
+        const id = setInterval(() => {
+            setElapsed(prev => {
+                const next = calc();
+                return prev === next ? prev : next;
+            });
+        }, 1000);
         return () => clearInterval(id);
     }, [clockInTime, isDraftModeOpen]);
 
@@ -676,10 +687,17 @@ export default function TimeClockClient({
                                     <div className="text-7xl font-mono font-bold text-gray-900 tracking-wider">
                                         {formatTime(elapsed)}
                                     </div>
-                                    <p className="text-text-secondary mt-4 font-medium">
-                                        Shift Started:{" "}
-                                        {new Date(optimisticActiveShift.clock_in).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                                    </p>
+                                    <div className="mt-4 text-center space-y-1">
+                                        <p className="text-gray-900 font-semibold text-sm">
+                                            Clocked In:{" "}
+                                            {new Date(optimisticActiveShift.clock_in).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                                        </p>
+                                        {(activeBooking?.shift_start_time || activeBooking?.shift_end_time) && (
+                                            <p className="text-xs text-text-tertiary">
+                                                Scheduled Shift: {activeBooking.shift_start_time || "—"} – {activeBooking.shift_end_time || "—"}
+                                            </p>
+                                        )}
+                                    </div>
                                 </div>
 
                                 {/* Controls */}
@@ -733,6 +751,46 @@ export default function TimeClockClient({
                                         <LogOut size={18} className="mr-2" /> Clock Out
                                     </Button>
                                 </div>
+
+                                {/* Review Timesheet (Draft Mode) Dialog */}
+                                <Dialog open={isDraftModeOpen} onOpenChange={setIsDraftModeOpen}>
+                                    <DialogContent className="sm:max-w-[425px]">
+                                        <DialogHeader>
+                                            <DialogTitle>Review Timesheet (Clock Out)</DialogTitle>
+                                        </DialogHeader>
+                                        <form onSubmit={handleDraftModeSubmit} className="space-y-4 py-4">
+                                            <div className="grid grid-cols-2 gap-4">
+                                                <div className="space-y-2">
+                                                    <Label>Clock In</Label>
+                                                    <Input type="time" required value={draftClockIn} onChange={(e) => setDraftClockIn(e.target.value)} />
+                                                </div>
+                                                <div className="space-y-2">
+                                                    <Label>Clock Out</Label>
+                                                    <Input type="time" required value={draftClockOut} onChange={(e) => setDraftClockOut(e.target.value)} />
+                                                </div>
+                                            </div>
+                                            <div className="space-y-2">
+                                                <Label>Total Break Time (Minutes)</Label>
+                                                <Input
+                                                    type="number"
+                                                    min="0"
+                                                    value={draftBreakMins}
+                                                    onChange={(e) => setDraftBreakMins(parseInt(e.target.value) || 0)}
+                                                    required
+                                                />
+                                            </div>
+                                            <DialogFooter className="pt-4 flex gap-2 sm:justify-end">
+                                                <Button type="button" variant="outline" onClick={() => setIsDraftModeOpen(false)}>
+                                                    Cancel
+                                                </Button>
+                                                <Button type="submit" disabled={draftSubmitting} className="bg-red-600 text-white hover:bg-red-700">
+                                                    {draftSubmitting ? <Loader2 size={16} className="animate-spin mr-2" /> : <LogOut size={16} className="mr-2" />}
+                                                    Confirm & Clock Out
+                                                </Button>
+                                            </DialogFooter>
+                                        </form>
+                                    </DialogContent>
+                                </Dialog>
                             </>
                         ) : activeBooking ? (
                             /* ── BOOKING EXISTS, NOT CLOCKED IN ── */
