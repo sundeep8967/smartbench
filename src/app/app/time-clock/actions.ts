@@ -208,9 +208,13 @@ export async function timeClockAction(
         case 'start_break': {
             if (!timeEntryId) throw new Error("timeEntryId required");
 
+            const now = new Date().toISOString();
             const { data, error } = await supabase
                 .from('time_entries')
-                .update({ break_start: new Date().toISOString() })
+                .update({
+                    break_start: now,
+                    break_end: null
+                })
                 .eq('id', timeEntryId)
                 .eq('user_id', user.id)
                 .select('*, project:projects(name)')
@@ -226,20 +230,45 @@ export async function timeClockAction(
 
             const { data: entry } = await supabase
                 .from('time_entries')
-                .select('break_start, total_break_minutes')
+                .select('break_start, total_break_minutes, notes')
                 .eq('id', timeEntryId)
                 .single();
 
             if (!entry?.break_start) throw new Error("No active break");
 
-            const breakMinutes = Math.round((Date.now() - new Date(entry.break_start).getTime()) / 60000);
+            const breakStartISO = entry.break_start;
+            const breakEndISO = new Date().toISOString();
+            const breakMinutes = Math.max(1, Math.round((new Date(breakEndISO).getTime() - new Date(breakStartISO).getTime()) / 60000));
+
+            // Parse existing breaks from notes if present
+            let existingBreaks: Array<{ start: string; end: string; duration_minutes: number }> = [];
+            const notesStr = entry.notes || '';
+            const match = notesStr.match(/\[BREAKS_JSON:(.*?)\]/);
+            if (match && match[1]) {
+                try {
+                    existingBreaks = JSON.parse(match[1]);
+                } catch {
+                    existingBreaks = [];
+                }
+            }
+
+            existingBreaks.push({
+                start: breakStartISO,
+                end: breakEndISO,
+                duration_minutes: breakMinutes,
+            });
+
+            // Update notes with updated [BREAKS_JSON:...] tag
+            const cleanedNotes = notesStr.replace(/\[BREAKS_JSON:.*?\]/g, '').trim();
+            const updatedNotes = `${cleanedNotes ? cleanedNotes + ' ' : ''}[BREAKS_JSON:${JSON.stringify(existingBreaks)}]`;
 
             const { data, error } = await supabase
                 .from('time_entries')
                 .update({
                     break_start: null,
-                    break_end: new Date().toISOString(),
+                    break_end: breakEndISO,
                     total_break_minutes: (entry.total_break_minutes || 0) + breakMinutes,
+                    notes: updatedNotes,
                 })
                 .eq('id', timeEntryId)
                 .eq('user_id', user.id)
