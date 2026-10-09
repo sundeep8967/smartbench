@@ -68,14 +68,22 @@ async function seedLocalApprovalTestData() {
         status: 'Active'
     });
 
-    // Sundeep -> Peter Construction (Admin)
+    // Sundeep -> Peter Construction & Piotr Construction LLC (Admin & Superadmin)
     await adminSupabase.from('company_members').delete().eq('user_id', sundeepUserId);
-    await adminSupabase.from('company_members').insert({
-        user_id: sundeepUserId,
-        company_id: peterCoId,
-        roles: ['admin'],
-        status: 'Active'
-    });
+    await adminSupabase.from('company_members').insert([
+        {
+            user_id: sundeepUserId,
+            company_id: peterCoId,
+            roles: ['admin', 'superadmin'],
+            status: 'Active'
+        },
+        {
+            user_id: sundeepUserId,
+            company_id: piotrCoId,
+            roles: ['admin', 'superadmin'],
+            status: 'Active'
+        }
+    ]);
 
     // 3. Ensure "Wegier Kitchen" Project under Piotr Construction LLC
     console.log('3. Setting up "Wegier Kitchen" project...');

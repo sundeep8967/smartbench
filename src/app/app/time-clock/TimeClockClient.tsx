@@ -327,21 +327,19 @@ export default function TimeClockClient({
             setElapsed(0);
             return;
         }
-        const calc = () => Math.floor((Date.now() - new Date(clockInTime).getTime()) / 1000);
-
-        // If draft mode is open, freeze the timer so it doesn't keep ticking while they review.
         if (isDraftModeOpen) return;
 
-        setElapsed(prev => {
-            const next = calc();
-            return prev === next ? prev : next;
-        });
+        const calc = () => Math.floor((Date.now() - new Date(clockInTime).getTime()) / 1000);
+        
+        // Initial tick without triggering re-render cascades
+        const initial = calc();
+        setElapsed(initial);
+
         const id = setInterval(() => {
-            setElapsed(prev => {
-                const next = calc();
-                return prev === next ? prev : next;
-            });
+            const next = calc();
+            setElapsed(next);
         }, 1000);
+
         return () => clearInterval(id);
     }, [clockInTime, isDraftModeOpen]);
 
@@ -429,10 +427,18 @@ export default function TimeClockClient({
         if (!optimisticActiveShift) return;
         setDraftSubmitting(true);
         try {
-            const baseDate = new Date(optimisticActiveShift.clock_in).toISOString().split("T")[0];
-            const clockInISO = new Date(`${baseDate}T${draftClockIn}:00`).toISOString();
-            let coDate = new Date(`${baseDate}T${draftClockOut}:00`);
-            if (coDate < new Date(clockInISO)) coDate = new Date(coDate.getTime() + 86400000);
+            const clockInBaseDate = new Date(optimisticActiveShift.clock_in).toISOString().split("T")[0];
+            const clockInISO = new Date(`${clockInBaseDate}T${draftClockIn}:00`).toISOString();
+            
+            // For clock_out: use current day's date
+            const todayStr = new Date().toISOString().split("T")[0];
+            let coDate = new Date(`${todayStr}T${draftClockOut}:00`);
+            
+            // If coDate is still earlier than clockInISO (e.g. clock-in was today at 5pm and clock-out is 2am tomorrow), advance coDate by 1 day
+            if (coDate < new Date(clockInISO)) {
+                coDate = new Date(coDate.getTime() + 86400000);
+            }
+
             await handleAction("clock_out", undefined, {
                 clock_in: clockInISO,
                 clock_out: coDate.toISOString(),
@@ -592,14 +598,26 @@ export default function TimeClockClient({
                                     </p>
                                 </div>
                             </div>
-                            <div className="flex items-center gap-1.5 flex-shrink-0">
-                                <span className="text-xs font-semibold text-primary bg-white border border-primary/20 px-2.5 py-1 rounded-full shadow-sm">
-                                    Active Booking
-                                </span>
+                                <div className="flex items-center gap-1.5 flex-shrink-0">
+                                    <span className="text-xs font-semibold text-primary bg-white border border-primary/20 px-2.5 py-1 rounded-full shadow-sm">
+                                        Active Booking
+                                    </span>
+                                    {activeBooking.supervisor_on_site !== undefined && (
+                                        <span className={`text-xs font-semibold px-2.5 py-1 rounded-full shadow-sm flex items-center gap-1 ${
+                                            activeBooking.supervisor_on_site 
+                                                ? "bg-emerald-50 text-emerald-700 border border-emerald-200" 
+                                                : "bg-amber-50 text-amber-700 border border-amber-200"
+                                        }`}>
+                                            <span className={`h-1.5 w-1.5 rounded-full ${
+                                                activeBooking.supervisor_on_site ? "bg-emerald-500 animate-pulse" : "bg-amber-400"
+                                            }`} />
+                                            {activeBooking.supervisor_on_site ? "Supervisor On Site" : "Supervisor Off Site"}
+                                        </span>
+                                    )}
+                                </div>
                             </div>
                         </div>
-                    </div>
-                )}
+                    )}
 
                 {/* ── Pending Overtime Request Banner ── */}
                 {pendingOtRequest && (
