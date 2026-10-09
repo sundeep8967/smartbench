@@ -188,19 +188,21 @@ export function CoiVerificationModal({ booking, onVerified, onClose }: CoiVerifi
 
                 {/* Booking Context Banner */}
                 {(() => {
-                    const isOngoing = Boolean(
+                    const isSingleOrSameDay = Boolean(
+                        booking.sla_type === 'SAME_DAY_EMERGENCY' ||
+                        booking.booking_type === 'Same-Day' ||
+                        booking.booking_type?.toLowerCase().includes('same-day') ||
+                        (booking.start_date && booking.end_date && booking.start_date.slice(0, 10) === booking.end_date.slice(0, 10))
+                    );
+
+                    const isOngoing = !isSingleOrSameDay && Boolean(
                         booking.booking_type === 'Long-Term' ||
                         booking.booking_type === 'long' ||
                         booking.booking_type?.toLowerCase().includes('ongoing') ||
                         booking.booking_type?.toLowerCase().includes('long')
                     );
 
-                    const isSameDay = Boolean(
-                        booking.sla_type === 'SAME_DAY_EMERGENCY' ||
-                        booking.booking_type === 'Same-Day' ||
-                        booking.booking_type?.toLowerCase().includes('same-day') ||
-                        (booking.start_date && booking.end_date && booking.start_date === booking.end_date)
-                    );
+                    const isSameDay = isSingleOrSameDay;
 
                     const hours = computeShiftHours(booking.shift_start_time, booking.shift_end_time);
                     const hoursFormatted = hours ? `${hours} ${hours === 1 ? 'hr' : 'hrs'}` : '';

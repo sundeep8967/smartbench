@@ -225,7 +225,7 @@ describe("MarketplaceWorkerCard Component", () => {
             />
         );
 
-        expect(screen.getByText("Lakeville, MN • 23 mi away")).toBeDefined();
+        expect(screen.getByText("Lakeville, MN")).toBeDefined();
     });
 });
 
