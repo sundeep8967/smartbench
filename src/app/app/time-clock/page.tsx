@@ -1,6 +1,7 @@
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import TimeClockClient from "./TimeClockClient";
+import { SupervisorJobsiteDashboard, type SupervisorJobsiteWorker } from "./SupervisorJobsiteDashboard";
 
 export default async function TimeClockPage() {
     const supabase = await createClient();
@@ -8,20 +9,29 @@ export default async function TimeClockPage() {
 
     if (!user) redirect("/login");
 
-    const { data: member } = await supabase
+    const { data: members } = await supabase
         .from('company_members')
-        .select('company_id')
+        .select('company_id, roles, company:companies!company_members_company_id_fkey(name)')
         .eq('user_id', user.id)
-        .eq('status', 'Active')
-        .maybeSingle();
+        .eq('status', 'Active');
 
-    if (!member) {
+    if (!members || members.length === 0) {
         return (
             <div className="flex items-center justify-center py-16">
                 <p className="text-text-secondary">You must be affiliated with an active company to track time.</p>
             </div>
         );
     }
+
+    // If user belongs to multiple companies, prioritize the one with admin/superadmin/supervisor roles
+    const member = members.find((m: any) => {
+        const roles = Array.isArray(m.roles) ? m.roles.map((r: string) => String(r).toLowerCase()) : [];
+        return roles.some((r: string) => ['superadmin', 'admin', 'manager', 'supervisor'].includes(r));
+    }) || members[0];
+
+    const memberRoles: string[] = Array.isArray((member as any).roles) ? (member as any).roles : [];
+    const rolesLower = memberRoles.map(r => r.toLowerCase());
+    const isSupervisorOrAdmin = rolesLower.some(r => ['supervisor', 'admin', 'superadmin', 'manager'].includes(r));
 
     const todayStr = new Date().toISOString().split('T')[0];
 
@@ -213,6 +223,129 @@ export default async function TimeClockPage() {
         }
     }
 
+    // ── Supervisor Jobsite Oversight View ──────────────────────────────────
+    // If user is a supervisor/manager/admin AND has no personal active shift,
+    // show the Jobsite Oversight view for all borrowed workers scheduled on their job sites.
+    if (isSupervisorOrAdmin && !activeShiftRes.data) {
+        const adminSupabase = await createAdminClient();
+
+        // 1. Fetch bookings for today where this company is the borrower (or supervisor is site contact)
+        const { data: jobsiteBookings } = await adminSupabase
+            .from('bookings')
+            .select(`
+                *,
+                project:projects(id, name, address),
+                worker:users!bookings_worker_id_fkey(id, full_name, email),
+                lender_company:companies!bookings_lender_company_id_fkey(name)
+            `)
+            .or(`borrower_company_id.eq.${member.company_id},primary_site_contact_id.eq.${user.id}`)
+            .in('status', ['Confirmed', 'Active', 'confirmed', 'active'])
+            .lte('start_date', todayStr)
+            .gte('end_date', todayStr)
+            .order('start_date', { ascending: false });
+
+        if (jobsiteBookings && jobsiteBookings.length > 0) {
+            const bookingIds = jobsiteBookings.map(b => b.id);
+            const workerIds = jobsiteBookings.map(b => b.worker_id).filter(Boolean);
+
+            // Fetch time entries for today across these bookings
+            const { data: jobsiteEntries } = await adminSupabase
+                .from('time_entries')
+                .select('*')
+                .in('booking_id', bookingIds)
+                .gte('clock_in', `${todayStr}T00:00:00+00:00`)
+                .order('clock_in', { ascending: false });
+
+            // Fetch supervisor jobsite check-in today
+            const checkinAgreementType = `Supervisor_Jobsite_Checkin_${todayStr}`;
+            const { data: checkinDoc } = await adminSupabase
+                .from('user_agreements')
+                .select('id')
+                .eq('user_id', user.id)
+                .eq('agreement_type', checkinAgreementType)
+                .limit(1)
+                .maybeSingle();
+
+            // Fetch safety orientation completions
+            const { data: safetyAgreements } = await (adminSupabase
+                .from('user_agreements' as any) as any)
+                .select('booking_id')
+                .in('booking_id', bookingIds)
+                .eq('signer_role', 'WORKER_SAFETY');
+
+            const safetySet = new Set(((safetyAgreements as any[]) || []).map((s: any) => s.booking_id));
+
+            // Map each booking to a SupervisorJobsiteWorker row
+            const supervisorWorkers: SupervisorJobsiteWorker[] = (jobsiteBookings as any[]).map((b: any) => {
+                const workerEntries = (jobsiteEntries || []).filter(e => e.booking_id === b.id);
+                const activeEntry = workerEntries.find(e => e.status === 'Active' && !e.clock_out);
+                const latestCompleted = workerEntries.find(e => e.clock_out);
+
+                let status: SupervisorJobsiteWorker['status'] = 'Not_Clocked_In';
+                let currentEntry = activeEntry || latestCompleted || null;
+
+                if (activeEntry) {
+                    if (activeEntry.break_start) status = 'On_Break';
+                    else if (activeEntry.travel_start) status = 'Traveling';
+                    else status = 'Clocked_In';
+                } else if (latestCompleted) {
+                    status = 'Pending_Verification';
+                }
+
+                let parsedGps: { lat: number; lng: number } | null = null;
+                if (currentEntry?.gps_clock_in && typeof currentEntry.gps_clock_in === 'object') {
+                    const g = currentEntry.gps_clock_in as any;
+                    if (typeof g.lat === 'number' && typeof g.lng === 'number') {
+                        parsedGps = { lat: g.lat, lng: g.lng };
+                    }
+                }
+
+                return {
+                    bookingId: b.id,
+                    workerId: b.worker_id,
+                    workerName: b.worker?.full_name || 'Assigned Worker',
+                    workerEmail: b.worker?.email || undefined,
+                    projectName: b.project?.name || 'Jobsite Project',
+                    projectAddress: b.project?.address || undefined,
+                    lenderCompanyName: b.lender_company?.name || undefined,
+                    shiftStartTime: b.shift_start_time || null,
+                    shiftEndTime: b.shift_end_time || null,
+                    status,
+                    timeEntryId: currentEntry?.id || null,
+                    clockInTime: currentEntry?.clock_in || null,
+                    clockOutTime: currentEntry?.clock_out || null,
+                    totalBreakMinutes: currentEntry?.total_break_minutes || 0,
+                    gpsClockIn: parsedGps,
+                    photoUrl: currentEntry?.project_photo_url || null,
+                    safetyConfirmed: safetySet.has(b.id) || !!b.safety_orientation_confirmed,
+                    booking: b,
+                };
+            });
+
+            return (
+                <div className="w-full space-y-6">
+                    <SupervisorJobsiteDashboard
+                        workers={supervisorWorkers}
+                        supervisorOnSite={!!checkinDoc}
+                        companyName={(member as any).company?.name}
+                    />
+                </div>
+            );
+        }
+    }
+
+    // Check if a supervisor has checked into the jobsite for this booking today
+    let supervisorOnSiteToday = false;
+    if (resolvedBookingRes.data) {
+        const { data: supCheckin } = await supabase
+            .from('user_agreements')
+            .select('id')
+            .eq('agreement_type', `Supervisor_Jobsite_Checkin_${todayStr}`)
+            .limit(1)
+            .maybeSingle();
+        if (supCheckin) supervisorOnSiteToday = true;
+    }
+
     return (
         <TimeClockClient
             initialActiveShift={(activeShiftRes.data as any) || null}
@@ -221,7 +354,8 @@ export default async function TimeClockPage() {
                 ...(resolvedBookingRes.data as any),
                 lender_company_name: lenderCompanyName,
                 access_window: accessWindow,
-                safety_orientation_confirmed: safetyOrientationConfirmed
+                safety_orientation_confirmed: safetyOrientationConfirmed,
+                supervisor_on_site: supervisorOnSiteToday
             } : null}
             todayTimeEntry={(todayTimeEntry as any) || null}
             breakPolicy={(breakPolicy as any) || null}

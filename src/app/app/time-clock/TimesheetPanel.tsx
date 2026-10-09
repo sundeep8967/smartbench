@@ -46,6 +46,7 @@ export interface ActiveBooking {
     access_window: { open: string; close: string } | null;
     safety_orientation_confirmed?: boolean;
     insurance_status?: string | null;
+    supervisor_on_site?: boolean;
 }
 
 interface TimesheetPanelProps {

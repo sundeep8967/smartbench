@@ -36,8 +36,34 @@ export async function POST(req: NextRequest) {
     const clockOut = actual_clock_out ? new Date(actual_clock_out) : new Date();
     const autoApprovalAt = new Date(clockOut.getTime() + 4 * 60 * 60 * 1000);
 
-    // Force clock out — must belong to this company
-    const { data, error } = await supabase
+    const { createAdminClient: getAdminClient } = await import("@/lib/supabase/server");
+    const adminSupabase = await getAdminClient();
+
+    // Verify target entry exists and belongs to lender or borrower company
+    const { data: targetEntry, error: targetError } = await adminSupabase
+        .from("time_entries")
+        .select("id, company_id, booking_id, status, booking:bookings(borrower_company_id, lender_company_id)")
+        .eq("id", time_entry_id)
+        .maybeSingle();
+
+    if (targetError || !targetEntry) {
+        return NextResponse.json({ error: "Time entry not found" }, { status: 404 });
+    }
+
+    if (targetEntry.status !== "Active") {
+        return NextResponse.json({ error: "Shift is not active" }, { status: 400 });
+    }
+
+    const bookingData = (targetEntry as any).booking;
+    const isLender = targetEntry.company_id === member.company_id || bookingData?.lender_company_id === member.company_id;
+    const isBorrower = bookingData?.borrower_company_id === member.company_id;
+
+    if (!isLender && !isBorrower) {
+        return NextResponse.json({ error: "Forbidden: Not authorized to manage this shift" }, { status: 403 });
+    }
+
+    // Force clock out
+    const { data, error } = await adminSupabase
         .from("time_entries")
         .update({
             clock_out: clockOut.toISOString(),
@@ -46,8 +72,6 @@ export async function POST(req: NextRequest) {
             updated_at: new Date().toISOString(),
         })
         .eq("id", time_entry_id)
-        .eq("company_id", member.company_id)
-        .eq("status", "Active") // Only force-out active shifts
         .select()
         .single();
 

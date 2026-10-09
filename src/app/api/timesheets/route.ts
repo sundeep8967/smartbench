@@ -25,23 +25,41 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const status = searchParams.get("status") || "Pending";
 
-    // Fetch time entries for the company
-    const { data: entries, error } = await supabase
+    // Use admin client so borrowing company supervisors can view time_entries for workers borrowed on their projects
+    const adminSupabase = await createAdminClient();
+
+    // 1. Find all bookings affiliated with this company (either as lender or borrower)
+    const { data: affiliatedBookings } = await adminSupabase
+        .from('bookings')
+        .select('id')
+        .or(`lender_company_id.eq.${member.company_id},borrower_company_id.eq.${member.company_id}`);
+
+    const bookingIds = (affiliatedBookings || []).map(b => b.id);
+
+    // Build query filter: company_id = member.company_id OR booking_id IN (bookingIds)
+    let entriesQuery = adminSupabase
         .from('time_entries')
         .select(`
             *,
             project:projects(name, address)
         `)
-        .eq('company_id', member.company_id)
         .eq('status', status)
         .order('clock_in', { ascending: false });
+
+    if (bookingIds.length > 0) {
+        entriesQuery = entriesQuery.or(`company_id.eq.${member.company_id},booking_id.in.(${bookingIds.join(',')})`);
+    } else {
+        entriesQuery = entriesQuery.eq('company_id', member.company_id);
+    }
+
+    const { data: entries, error } = await entriesQuery;
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
     // Fetch worker info from public.users
     const userIds = [...new Set((entries || []).map(e => e.user_id))];
     const { data: users } = userIds.length > 0
-        ? await supabase.from('users').select('id, full_name, email').in('id', userIds)
+        ? await adminSupabase.from('users').select('id, full_name, email').in('id', userIds)
         : { data: [] };
     const usersMap = new Map((users || []).map(u => [u.id, u]));
 
@@ -53,10 +71,17 @@ export async function GET(request: NextRequest) {
 
     // Get counts per status for tabs
     const statusCounts: Record<string, number> = { Pending: 0, Pending_Verification: 0, Disputed: 0, Verified: 0 };
-    const { data: allEntries } = await supabase
+    let countsQuery = adminSupabase
         .from('time_entries')
-        .select('status')
-        .eq('company_id', member.company_id);
+        .select('status');
+
+    if (bookingIds.length > 0) {
+        countsQuery = countsQuery.or(`company_id.eq.${member.company_id},booking_id.in.(${bookingIds.join(',')})`);
+    } else {
+        countsQuery = countsQuery.eq('company_id', member.company_id);
+    }
+
+    const { data: allEntries } = await countsQuery;
 
     (allEntries || []).forEach(e => {
         // Merge "Pending" and "Pending_Verification" into the Pending tab count
@@ -96,11 +121,32 @@ export async function PATCH(request: NextRequest) {
 
     if (!time_entry_id || !action) return NextResponse.json({ error: "Missing fields" }, { status: 400 });
 
+    const adminSupabase = await createAdminClient();
+
+    // Verify time entry exists and belongs to either lender company or borrower company
+    const { data: targetEntry, error: targetError } = await adminSupabase
+        .from('time_entries')
+        .select('id, company_id, booking_id, booking:bookings(borrower_company_id, lender_company_id)')
+        .eq('id', time_entry_id)
+        .maybeSingle();
+
+    if (targetError || !targetEntry) {
+        return NextResponse.json({ error: "Time entry not found" }, { status: 404 });
+    }
+
+    const bookingData = (targetEntry as any).booking;
+    const isLenderCompany = targetEntry.company_id === member.company_id || bookingData?.lender_company_id === member.company_id;
+    const isBorrowerCompany = bookingData?.borrower_company_id === member.company_id;
+
+    if (!isLenderCompany && !isBorrowerCompany) {
+        return NextResponse.json({ error: "Forbidden: You do not have permission to verify this time entry" }, { status: 403 });
+    }
+
     const now = new Date().toISOString();
 
     if (action === "approve") {
         // Update status to Verified and set verified_at / verified_by
-        const { data, error } = await supabase
+        const { data, error } = await adminSupabase
             .from('time_entries')
             .update({
                 status: 'Verified',
@@ -109,7 +155,6 @@ export async function PATCH(request: NextRequest) {
                 updated_at: now,
             })
             .eq('id', time_entry_id)
-            .eq('company_id', member.company_id)
             .select()
             .single();
 
@@ -128,7 +173,6 @@ export async function PATCH(request: NextRequest) {
 
         // Notify the worker their timesheet was approved
         try {
-            const adminSupabase = await createAdminClient();
             const entryData = data as any;
             if (entryData?.user_id) {
                 const projectName = entryData.project_id
@@ -155,7 +199,7 @@ export async function PATCH(request: NextRequest) {
         });
 
     } else if (action === "no_show") {
-        const { data, error } = await supabase
+        const { data, error } = await adminSupabase
             .from('time_entries')
             .update({
                 status: 'No_Show',
@@ -163,7 +207,6 @@ export async function PATCH(request: NextRequest) {
                 updated_at: now,
             })
             .eq('id', time_entry_id)
-            .eq('company_id', member.company_id)
             .select()
             .single();
 
@@ -171,14 +214,13 @@ export async function PATCH(request: NextRequest) {
         return NextResponse.json({ success: true, ...data });
 
     } else if (action === "dispute") {
-        const { data, error } = await supabase
+        const { data, error } = await adminSupabase
             .from('time_entries')
             .update({
                 status: 'Disputed',
                 updated_at: now,
             })
             .eq('id', time_entry_id)
-            .eq('company_id', member.company_id)
             .select()
             .single();
 
