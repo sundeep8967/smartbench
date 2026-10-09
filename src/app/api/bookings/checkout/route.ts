@@ -239,6 +239,12 @@ export async function POST(request: NextRequest) {
                 assigned_supervisor_phone: assignment?.supervisorPhone || null,
             };
 
+            const resolvedBookingType = (item as any).booking_type === 'long' || (item as any).booking_type === 'Long-Term'
+                ? 'Long-Term'
+                : ((item as any).booking_type === 'short' || (item as any).booking_type === 'Short-Term'
+                    ? 'Short-Term'
+                    : bookingType);
+
             const booking: any = {
                 project_id: assignedProjId,
                 worker_id: item.worker_id,
@@ -252,7 +258,7 @@ export async function POST(request: NextRequest) {
                 total_amount: fees.totalAmount,
                 service_fee_amount: fees.serviceFee,
                 worker_payout_amount: fees.workerPayout,
-                booking_type: bookingType,
+                booking_type: resolvedBookingType,
                 ot_terms_snapshot: updatedTermsSnapshot,
                 primary_site_contact_id: supervisorId,
                 sla_type: slaType,

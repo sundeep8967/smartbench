@@ -48,18 +48,28 @@ export function QuickCalendarPopover({
         setViewDate(new Date(year, month + 1, 1));
     };
 
+    // Timezone-safe today string YYYY-MM-DD
+    const today = new Date();
+    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+
     // Formatted date string for lookup: YYYY-MM-DD
-    const isDateBlocked = (day: number) => {
+    const getDateStatus = (day: number): "past" | "blocked" | "available" => {
         const dStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+        
+        // All dates in the past are disabled/neutral, never green
+        if (dStr < todayStr) {
+            return "past";
+        }
+
         // If worker has no available dates marked, or date is not in available_dates, mark blocked
         if (!availableDates || availableDates.length === 0 || !availableDates.includes(dStr)) {
-            return true;
+            return "blocked";
         }
-        if (startDate && dStr < startDate.slice(0, 10)) return true;
-        if (endDate && dStr > endDate.slice(0, 10)) return true;
-        if (blockedDates && blockedDates.includes(dStr)) return true;
-        if (conflictDates && conflictDates.includes(dStr)) return true;
-        return false;
+        if (startDate && dStr < startDate.slice(0, 10)) return "blocked";
+        if (endDate && dStr > endDate.slice(0, 10)) return "blocked";
+        if (blockedDates && blockedDates.includes(dStr)) return "blocked";
+        if (conflictDates && conflictDates.includes(dStr)) return "blocked";
+        return "available";
     };
 
     const days = Array.from({ length: daysInMonth }, (_, i) => i + 1);
@@ -147,16 +157,23 @@ export function QuickCalendarPopover({
                         <div key={`blank-${b}`} className="h-6 w-6" />
                     ))}
                     {days.map((day) => {
-                        const blocked = isDateBlocked(day);
+                        const status = getDateStatus(day);
+                        let cellStyle = "bg-emerald-50 text-emerald-800 border border-emerald-200/60 font-semibold hover:bg-emerald-100";
+                        let titleText = `${monthName} ${day}: Available`;
+
+                        if (status === "past") {
+                            cellStyle = "bg-transparent text-gray-300 border-transparent cursor-not-allowed";
+                            titleText = `${monthName} ${day}: Past Date`;
+                        } else if (status === "blocked") {
+                            cellStyle = "bg-red-50 text-red-600 border border-red-200 line-through";
+                            titleText = `${monthName} ${day}: Booked / Unavailable`;
+                        }
+
                         return (
                             <div
                                 key={day}
-                                className={`h-6 w-6 mx-auto flex items-center justify-center rounded-md text-[11px] font-medium transition-colors ${
-                                    blocked
-                                        ? "bg-red-50 text-red-600 border border-red-200 line-through"
-                                        : "bg-emerald-50 text-emerald-800 border border-emerald-200/60 font-semibold hover:bg-emerald-100"
-                                }`}
-                                title={blocked ? `${monthName} ${day}: Booked / Unavailable` : `${monthName} ${day}: Available`}
+                                className={`h-6 w-6 mx-auto flex items-center justify-center rounded-md text-[11px] font-medium transition-colors ${cellStyle}`}
+                                title={titleText}
                             >
                                 {day}
                             </div>

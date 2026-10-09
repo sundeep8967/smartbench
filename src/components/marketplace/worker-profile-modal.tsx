@@ -133,7 +133,40 @@ export function WorkerProfileModal({
     const [companyProjects, setCompanyProjects] = useState<any[]>([]);
     const [selectedProjectId, setSelectedProjectId] = useState<string>("");
     const [isWeatherDependent, setIsWeatherDependent] = useState<boolean>(false);
-    const [weatherCondition, setWeatherCondition] = useState<string>("Heavy Rain / Thunderstorm");
+    const [weatherCondition, setWeatherCondition] = useState<string>("Active Rain or Snow");
+
+    // Granular weather conditions
+    const [weatherRainSnow, setWeatherRainSnow] = useState<boolean>(true);
+    const [weatherGroundSaturation, setWeatherGroundSaturation] = useState<boolean>(false);
+    const [weatherFeelsLikeTemp, setWeatherFeelsLikeTemp] = useState<boolean>(false);
+    const [tempAbove, setTempAbove] = useState<string>("105°F");
+    const [tempBelow, setTempBelow] = useState<string>("32°F");
+    const [weatherWind, setWeatherWind] = useState<boolean>(false);
+    const [windSpeed, setWindSpeed] = useState<string>("30 mph");
+
+    const computeWeatherConditionString = (
+        rainSnow: boolean,
+        groundSat: boolean,
+        feelsLike: boolean,
+        tAbove: string,
+        tBelow: string,
+        wind: boolean,
+        wSpeed: string
+    ) => {
+        const parts: string[] = [];
+        if (rainSnow) parts.push("Active Rain or Snow");
+        if (groundSat) parts.push("Ground Saturation (Rain in past 24 hrs)");
+        if (feelsLike) {
+            const tempParts: string[] = [];
+            if (tAbove) tempParts.push(`Above ${tAbove}`);
+            if (tBelow) tempParts.push(`Below ${tBelow}`);
+            parts.push(`Feels-Like Temp (${tempParts.join(", ")})`);
+        }
+        if (wind) {
+            parts.push(`Wind (${wSpeed})`);
+        }
+        return parts.length > 0 ? parts.join("; ") : "Active Rain or Snow";
+    };
 
     const fetchProjects = (createdProject?: any) => {
         const targetId = createdProject && typeof createdProject === "object" && createdProject.id ? createdProject.id : null;
@@ -203,6 +236,14 @@ export function WorkerProfileModal({
                 setSelectedSector("");
                 setSelectedProjectType("");
                 setSelectedProjectId("");
+                setIsWeatherDependent(false);
+                setWeatherRainSnow(true);
+                setWeatherGroundSaturation(false);
+                setWeatherFeelsLikeTemp(false);
+                setTempAbove("105°F");
+                setTempBelow("32°F");
+                setWeatherWind(false);
+                setWindSpeed("30 mph");
                 setShiftLengthHours(worker.minimum_shift_length_hours || 8);
                 const d = new Date();
                 d.setHours(0, 0, 0, 0);
@@ -588,7 +629,9 @@ export function WorkerProfileModal({
                     selected_dates: sortedDates,
                     shift_schedules: shiftSchedulesMap,
                     weather_dependent: isWeatherDependent,
-                    weather_condition: isWeatherDependent ? weatherCondition : null,
+                    weather_condition: isWeatherDependent
+                        ? computeWeatherConditionString(weatherRainSnow, weatherGroundSaturation, weatherFeelsLikeTemp, tempAbove, tempBelow, weatherWind, windSpeed)
+                        : null,
                 }),
             });
 
@@ -860,11 +903,9 @@ export function WorkerProfileModal({
                 {/* City/State, Tools, and About Me all in 1 alignment row below the avatar */}
                 <div className="flex items-center gap-2 pt-0.5 flex-nowrap overflow-x-auto">
                     {/* City, State badge */}
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200/80 shrink-0 whitespace-nowrap">
-                        <MapPin size={11} className="text-slate-400 shrink-0" />
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200/80 shrink-0 whitespace-nowrap">
                         <span>
                             {worker.lender_city && worker.lender_state ? formatCityState(worker.lender_city, worker.lender_state) : worker.home_zip_code ? `Zip ${worker.home_zip_code}` : "Region"}
-                            {worker.distance !== null && worker.distance !== undefined ? ` • ${worker.distance} mi away` : ""}
                         </span>
                     </span>
 
@@ -2177,35 +2218,115 @@ export function WorkerProfileModal({
                         </div>
 
                         {isWeatherDependent && (
-                            <div className="pt-1.5 pl-6 space-y-1.5 animate-in fade-in duration-150">
-                                <label className="text-[10px] font-semibold text-gray-600 block">
-                                    Dependent Weather Condition
+                            <div className="pt-2 pl-6 space-y-3 animate-in fade-in duration-150">
+                                <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider block">
+                                    Conditions For Cancellation
+                                </span>
+
+                                {/* Option 1: Active Rain or Snow */}
+                                <label className="flex items-center gap-2 cursor-pointer select-none">
+                                    <Checkbox
+                                        checked={weatherRainSnow}
+                                        onCheckedChange={(checked) => setWeatherRainSnow(Boolean(checked))}
+                                        className="data-[state=checked]:bg-blue-600 data-[state=checked]:border-blue-600"
+                                    />
+                                    <span className="text-xs font-medium text-gray-800">
+                                        Active Rain or Snow
+                                    </span>
                                 </label>
-                                <Select
-                                    value={weatherCondition}
-                                    onValueChange={setWeatherCondition}
-                                >
-                                    <SelectTrigger className="w-full text-xs font-semibold h-9 border-gray-300 rounded-lg px-2.5 bg-white text-gray-900">
-                                        <SelectValue placeholder="Select Weather Condition" />
-                                    </SelectTrigger>
-                                    <SelectContent className="z-[1000] bg-white border border-gray-200 shadow-lg rounded-lg">
-                                        <SelectItem value="Heavy Rain / Thunderstorm" className="text-xs font-medium cursor-pointer">
-                                            Heavy Rain / Thunderstorm
-                                        </SelectItem>
-                                        <SelectItem value="Severe Snow / Ice / Sub-Freezing (< 32°F)" className="text-xs font-medium cursor-pointer">
-                                            Severe Snow / Ice / Sub-Freezing (&lt; 32°F)
-                                        </SelectItem>
-                                        <SelectItem value="Excessive Heat Warning (> 105°F)" className="text-xs font-medium cursor-pointer">
-                                            Excessive Heat Warning (&gt; 105°F)
-                                        </SelectItem>
-                                        <SelectItem value="High Wind Advisory / Hurricane Warning" className="text-xs font-medium cursor-pointer">
-                                            High Wind Advisory / Hurricane Warning
-                                        </SelectItem>
-                                        <SelectItem value="Hazardous Air Quality / Wildfire Smoke" className="text-xs font-medium cursor-pointer">
-                                            Hazardous Air Quality / Wildfire Smoke
-                                        </SelectItem>
-                                    </SelectContent>
-                                </Select>
+
+                                {/* Option 2: Ground Saturation */}
+                                <label className="flex items-center gap-2 cursor-pointer select-none">
+                                    <Checkbox
+                                        checked={weatherGroundSaturation}
+                                        onCheckedChange={(checked) => setWeatherGroundSaturation(Boolean(checked))}
+                                        className="data-[state=checked]:bg-blue-600 data-[state=checked]:border-blue-600"
+                                    />
+                                    <span className="text-xs font-medium text-gray-800">
+                                        Ground Saturation (Rain in past 24 hrs)
+                                    </span>
+                                </label>
+
+                                {/* Option 3: Feels-Like Temperature */}
+                                <div className="space-y-1.5">
+                                    <label className="flex items-center gap-2 cursor-pointer select-none">
+                                        <Checkbox
+                                            checked={weatherFeelsLikeTemp}
+                                            onCheckedChange={(checked) => setWeatherFeelsLikeTemp(Boolean(checked))}
+                                            className="data-[state=checked]:bg-blue-600 data-[state=checked]:border-blue-600"
+                                        />
+                                        <span className="text-xs font-medium text-gray-800">
+                                            Feels-Like Temperature
+                                        </span>
+                                    </label>
+
+                                    {weatherFeelsLikeTemp && (
+                                        <div className="pl-6 grid grid-cols-2 gap-2 pt-1 animate-in fade-in duration-150">
+                                            <div>
+                                                <span className="text-[10px] text-gray-500 font-medium block mb-1">Above:</span>
+                                                <Select value={tempAbove} onValueChange={setTempAbove}>
+                                                    <SelectTrigger className="w-full text-xs font-semibold h-8 border-gray-300 rounded-lg px-2 bg-white text-gray-900">
+                                                        <SelectValue placeholder="Above" />
+                                                    </SelectTrigger>
+                                                    <SelectContent className="z-[1000] bg-white border border-gray-200 shadow-lg rounded-lg">
+                                                        {["90°F", "95°F", "100°F", "105°F", "110°F"].map((t) => (
+                                                            <SelectItem key={t} value={t} className="text-xs font-medium cursor-pointer">
+                                                                {t}
+                                                            </SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                            </div>
+
+                                            <div>
+                                                <span className="text-[10px] text-gray-500 font-medium block mb-1">Below:</span>
+                                                <Select value={tempBelow} onValueChange={setTempBelow}>
+                                                    <SelectTrigger className="w-full text-xs font-semibold h-8 border-gray-300 rounded-lg px-2 bg-white text-gray-900">
+                                                        <SelectValue placeholder="Below" />
+                                                    </SelectTrigger>
+                                                    <SelectContent className="z-[1000] bg-white border border-gray-200 shadow-lg rounded-lg">
+                                                        {["45°F", "40°F", "35°F", "32°F", "25°F", "20°F", "15°F", "10°F", "5°F", "0°F"].map((t) => (
+                                                            <SelectItem key={t} value={t} className="text-xs font-medium cursor-pointer">
+                                                                {t}
+                                                            </SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+
+                                {/* Option 4: Wind */}
+                                <div className="space-y-1.5">
+                                    <label className="flex items-center gap-2 cursor-pointer select-none">
+                                        <Checkbox
+                                            checked={weatherWind}
+                                            onCheckedChange={(checked) => setWeatherWind(Boolean(checked))}
+                                            className="data-[state=checked]:bg-blue-600 data-[state=checked]:border-blue-600"
+                                        />
+                                        <span className="text-xs font-medium text-gray-800">
+                                            Wind
+                                        </span>
+                                    </label>
+
+                                    {weatherWind && (
+                                        <div className="pl-6 w-36 pt-1 animate-in fade-in duration-150">
+                                            <Select value={windSpeed} onValueChange={setWindSpeed}>
+                                                <SelectTrigger className="w-full text-xs font-semibold h-8 border-gray-300 rounded-lg px-2 bg-white text-gray-900">
+                                                    <SelectValue placeholder="Wind Speed" />
+                                                </SelectTrigger>
+                                                <SelectContent className="z-[1000] bg-white border border-gray-200 shadow-lg rounded-lg">
+                                                    {["20 mph", "25 mph", "30 mph", "35 mph", "40 mph"].map((w) => (
+                                                        <SelectItem key={w} value={w} className="text-xs font-medium cursor-pointer">
+                                                            {w}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                    )}
+                                </div>
                             </div>
                         )}
                     </div>

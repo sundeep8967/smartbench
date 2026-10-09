@@ -257,16 +257,22 @@ export async function GET(
     }
 
     // Fetch pre-booked conflict dates for this worker (only Pending, Confirmed, Active bookings)
-    // Cancelled bookings are strictly excluded so cancelled dates are released immediately
+    // Cancelled bookings and expired Pending bookings are strictly excluded so dates are released immediately
     const { data: workerBookings } = await (adminSupabase as any)
         .from('bookings')
-        .select('start_date, end_date, status')
+        .select('start_date, end_date, status, sla_deadline_at')
         .eq('worker_id', workerId)
         .in('status', ['Pending', 'Confirmed', 'Active', 'pending', 'confirmed', 'active']);
 
+    const nowIso = new Date().toISOString();
     const conflictDates: string[] = [];
     for (const b of (workerBookings || [])) {
         if (!b.start_date) continue;
+        const isPending = b.status?.toLowerCase() === 'pending';
+        if (isPending && b.sla_deadline_at && b.sla_deadline_at < nowIso) {
+            continue;
+        }
+
         const startStr = String(b.start_date).slice(0, 10);
         const endStr = String(b.end_date || b.start_date).slice(0, 10);
         const cur = new Date(startStr + "T00:00:00.000Z");
