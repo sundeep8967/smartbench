@@ -354,15 +354,11 @@ export const MarketplaceWorkerCard = forwardRef<HTMLDivElement, MarketplaceWorke
 
         // Location formatting
         const formattedLocation = formatCityState(worker.lender_city, worker.lender_state);
-        let locationStr = formattedLocation
+        const locationStr = formattedLocation
             ? formattedLocation
             : worker.home_zip_code
                 ? `Zip ${worker.home_zip_code}`
                 : "Minneapolis, MN";
-
-        if (worker.distance !== null && worker.distance !== undefined) {
-            locationStr += ` • ${worker.distance} mi away`;
-        }
 
         // Display years of experience
         const displayExp = displayRole?.years_of_experience || (isSecondaryMatch ? 1 : 10);

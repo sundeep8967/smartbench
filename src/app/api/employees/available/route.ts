@@ -467,14 +467,21 @@ export async function GET(request: NextRequest) {
     const conflictDatesMap = new Map<string, string[]>(); // user_id → ['YYYY-MM-DD', ...]
     if (listedWorkerIds.length > 0) {
         try {
+            const nowIso = new Date().toISOString();
             const { data: existingBookings } = await (db as any)
                 .from('bookings')
-                .select('worker_id, start_date, end_date, status')
+                .select('worker_id, start_date, end_date, status, sla_deadline_at')
                 .in('worker_id', listedWorkerIds)
                 .in('status', ['Pending', 'Confirmed', 'Active', 'pending', 'confirmed', 'active']);
 
             for (const b of (existingBookings || [])) {
                 if (!b.start_date) continue;
+                // If a pending booking has an SLA deadline in the past, it is expired and no longer blocks the worker
+                const isPending = b.status?.toLowerCase() === 'pending';
+                if (isPending && b.sla_deadline_at && b.sla_deadline_at < nowIso) {
+                    continue;
+                }
+
                 const dates = conflictDatesMap.get(b.worker_id) || [];
                 const startStr = String(b.start_date).slice(0, 10);
                 const endStr = String(b.end_date || b.start_date).slice(0, 10);
@@ -520,7 +527,7 @@ export async function GET(request: NextRequest) {
                     if (hasBlocked) return false;
                 }
 
-                // Available Dates Check (if lender configured explicit available_dates array)
+                // Available Dates Check (if dates requested, worker MUST have configured available_dates containing each requested date)
                 if (avail.available_dates && avail.available_dates.length > 0) {
                     const startStr = startDateSearch || endDateSearch!;
                     const endStr = endDateSearch || startDateSearch!;
@@ -531,6 +538,9 @@ export async function GET(request: NextRequest) {
                         if (!avail.available_dates.includes(dayStr)) return false;
                         cur.setUTCDate(cur.getUTCDate() + 1);
                     }
+                } else if (requestedStart || requestedEnd) {
+                    // Worker has no available_dates configured or empty array — they are not available on the requested date
+                    return false;
                 }
 
                 // Active Bookings (conflict dates) Check: hide worker if any requested day has an active booking

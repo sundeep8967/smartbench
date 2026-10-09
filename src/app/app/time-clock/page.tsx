@@ -96,13 +96,12 @@ export default async function TimeClockPage() {
         if (booking.shift_start_time && booking.shift_end_time) {
             const [startH, startM] = booking.shift_start_time.split(':').map(Number);
             const [endH, endM] = booking.shift_end_time.split(':').map(Number);
+            const [y, m, d] = todayStr.split('-').map(Number);
 
-            const windowOpen = new Date(todayStr);
-            windowOpen.setHours(startH, startM, 0, 0);
+            const windowOpen = new Date(y, m - 1, d, startH, startM, 0, 0);
             windowOpen.setMinutes(windowOpen.getMinutes() - 60); // 1 hour before
 
-            const windowClose = new Date(todayStr);
-            windowClose.setHours(endH, endM, 0, 0);
+            const windowClose = new Date(y, m - 1, d, endH, endM, 0, 0);
             windowClose.setMinutes(windowClose.getMinutes() + 240); // 4 hours after
 
             withinAccessWindow = now >= windowOpen && now <= windowClose;
@@ -193,11 +192,10 @@ export default async function TimeClockPage() {
         if (bookingIsForToday && b.shift_start_time && b.shift_end_time) {
             const [sh, sm] = b.shift_start_time.split(':').map(Number);
             const [eh, em] = b.shift_end_time.split(':').map(Number);
-            const open = new Date(todayStr);
-            open.setHours(sh, sm, 0, 0);
+            const [y, m, d] = todayStr.split('-').map(Number);
+            const open = new Date(y, m - 1, d, sh, sm, 0, 0);
             open.setMinutes(open.getMinutes() - 60);
-            const close = new Date(todayStr);
-            close.setHours(eh, em, 0, 0);
+            const close = new Date(y, m - 1, d, eh, em, 0, 0);
             close.setMinutes(close.getMinutes() + 240);
             accessWindow = { open: open.toISOString(), close: close.toISOString() };
         }

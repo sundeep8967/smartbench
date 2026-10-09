@@ -44,6 +44,32 @@ describe('CoiVerificationModal', () => {
         expect(screen.queryByText(/3-Business-Day Owner Recall/i)).not.toBeInTheDocument();
     });
 
+    it('renders single-day booking without Recall Protection even if booking_type was Long-Term', () => {
+        const mockBooking = {
+            id: 'bkg-same-day-legacy',
+            start_date: '2026-10-05',
+            end_date: '2026-10-05',
+            worker_name: 'Heather Wegier',
+            sla_type: 'SAME_DAY_EMERGENCY',
+            sla_deadline_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
+            borrower_company_name: 'Piotr Construction LLC',
+            booking_type: 'Long-Term',
+            shift_start_time: '08:00:00',
+            shift_end_time: '12:00:00',
+            earliest_start_at: '2026-10-05T10:00:00.000Z',
+        };
+
+        render(<CoiVerificationModal booking={mockBooking} />);
+
+        // Assert Shift Schedule label is used instead of Day 1 Schedule
+        expect(screen.getByText('Shift Schedule:')).toBeInTheDocument();
+        expect(screen.queryByText('Day 1 Schedule:')).not.toBeInTheDocument();
+
+        // Assert Recall Protection is NOT displayed
+        expect(screen.queryByText(/Recall Protection/i)).not.toBeInTheDocument();
+        expect(screen.queryByText(/3-Business-Day Owner Recall/i)).not.toBeInTheDocument();
+    });
+
     it('renders ongoing long-term booking with Day 1 Schedule and Recall Protection', () => {
         const mockBooking = {
             id: 'bkg-long-term-1',

@@ -860,11 +860,9 @@ export function WorkerProfileModal({
                 {/* City/State, Tools, and About Me all in 1 alignment row below the avatar */}
                 <div className="flex items-center gap-2 pt-0.5 flex-nowrap overflow-x-auto">
                     {/* City, State badge */}
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200/80 shrink-0 whitespace-nowrap">
-                        <MapPin size={11} className="text-slate-400 shrink-0" />
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200/80 shrink-0 whitespace-nowrap">
                         <span>
                             {worker.lender_city && worker.lender_state ? formatCityState(worker.lender_city, worker.lender_state) : worker.home_zip_code ? `Zip ${worker.home_zip_code}` : "Region"}
-                            {worker.distance !== null && worker.distance !== undefined ? ` • ${worker.distance} mi away` : ""}
                         </span>
                     </span>
 
