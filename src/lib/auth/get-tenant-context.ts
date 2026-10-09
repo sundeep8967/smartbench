@@ -27,16 +27,21 @@ export async function getTenantContext(
     supabase: SupabaseClient,
     userId: string
 ): Promise<TenantContext | null> {
-    // Fast path: already Active
-    const { data: activeMembership } = await supabase
+    // Fast path: active memberships
+    const { data: activeMemberships } = await supabase
         .from("company_members")
         .select("company_id, roles")
         .eq("user_id", userId)
-        .eq("status", "Active")
-        .maybeSingle();
+        .eq("status", "Active");
 
-    if (activeMembership) {
-        return activeMembership as TenantContext;
+    if (activeMemberships && activeMemberships.length > 0) {
+        // Prioritize admin/manager/supervisor role if present, otherwise first active membership
+        const prioritized = activeMemberships.find((m: any) => {
+            const roles = Array.isArray(m.roles) ? m.roles.map((r: string) => String(r).toLowerCase()) : [];
+            return roles.some((r: string) => ['superadmin', 'admin', 'manager', 'supervisor'].includes(r));
+        }) || activeMemberships[0];
+
+        return prioritized as TenantContext;
     }
 
     // Slow path: check for a pending Invited membership and auto-activate it.
