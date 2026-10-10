@@ -9,25 +9,43 @@ async function resolveTargetWorker(supabase: any, user: any, targetWorkerId?: st
     if (!targetWorkerId || targetWorkerId === user.id) {
         return user.id;
     }
-    // Verify user is an admin/manager/supervisor/superadmin of the target worker's company
-    const tenantContext = await getTenantContext(supabase, user.id);
-    if (!tenantContext) throw new Error("No active company");
 
-    const userRoles: string[] = Array.isArray(tenantContext.roles)
-        ? tenantContext.roles.map((r: any) => String(r).toLowerCase())
-        : [];
-    const isAuthorized = userRoles.some(r => ['superadmin', 'admin', 'manager', 'supervisor'].includes(r));
-    if (!isAuthorized) throw new Error("Forbidden: insufficient permissions to edit employee");
+    // Fetch all active company memberships for the authenticated user
+    const { data: userMemberships } = await supabase
+        .from('company_members')
+        .select('company_id, roles')
+        .eq('user_id', user.id)
+        .eq('status', 'Active');
 
-    // Verify target worker belongs to the same company
+    if (!userMemberships || userMemberships.length === 0) {
+        throw new Error("No active company");
+    }
+
+    // Collect all company IDs where the caller has administrative permissions
+    const adminCompanyIds = userMemberships
+        .filter((m: any) => {
+            const roles: string[] = Array.isArray(m.roles)
+                ? m.roles.map((r: any) => String(r).toLowerCase())
+                : [];
+            return roles.some(r => ['superadmin', 'admin', 'manager', 'supervisor'].includes(r));
+        })
+        .map((m: any) => m.company_id);
+
+    if (adminCompanyIds.length === 0) {
+        throw new Error("Forbidden: insufficient permissions to edit employee");
+    }
+
+    // Verify target worker belongs to at least one of the companies the user administers
     const { data: targetMember } = await supabase
         .from('company_members')
-        .select('id')
+        .select('id, company_id')
         .eq('user_id', targetWorkerId)
-        .eq('company_id', tenantContext.company_id)
+        .in('company_id', adminCompanyIds)
         .maybeSingle();
 
-    if (!targetMember) throw new Error("Target employee does not belong to your company");
+    if (!targetMember) {
+        throw new Error("Target employee does not belong to your company");
+    }
 
     return targetWorkerId;
 }
@@ -576,6 +594,22 @@ export async function updateMarketplacePreferencesAction(data: {
 
     const effectiveUserId = await resolveTargetWorker(supabase, user, data.worker_id);
 
+    // Fetch existing skills JSONB so about_me can be safely preserved
+    const { data: existingProfile } = await adminSupabase
+        .from('worker_profiles')
+        .select('skills')
+        .eq('user_id', effectiveUserId)
+        .maybeSingle();
+
+    const currentSkills = (existingProfile?.skills && typeof existingProfile.skills === 'object' && !Array.isArray(existingProfile.skills))
+        ? existingProfile.skills
+        : {};
+
+    const updatedSkills = {
+        ...currentSkills,
+        about_me: data.about_me || '',
+    };
+
     const { error } = await adminSupabase
         .from('worker_profiles')
         .upsert({
@@ -585,7 +619,7 @@ export async function updateMarketplacePreferencesAction(data: {
             earliest_start_time: data.earliest_start_time,
             latest_end_time: data.latest_end_time,
             tools_equipment: data.tools_equipment || null,
-            about_me: data.about_me || null,
+            skills: updatedSkills,
             same_day_opt_in: data.same_day_opt_in ?? false,
             same_day_notice_hours: data.same_day_notice_hours ?? 1.5,
             long_term_eligible: data.long_term_eligible ?? false,
