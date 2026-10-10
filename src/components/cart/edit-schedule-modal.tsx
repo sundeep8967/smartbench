@@ -123,10 +123,10 @@ export function EditScheduleModal({
     const [weatherRainSnow, setWeatherRainSnow] = useState<boolean>(true);
     const [weatherGroundSaturation, setWeatherGroundSaturation] = useState<boolean>(false);
     const [weatherFeelsLikeTemp, setWeatherFeelsLikeTemp] = useState<boolean>(false);
-    const [tempAbove, setTempAbove] = useState<string>("105°F");
-    const [tempBelow, setTempBelow] = useState<string>("32°F");
+    const [tempAbove, setTempAbove] = useState<string>("");
+    const [tempBelow, setTempBelow] = useState<string>("");
     const [weatherWind, setWeatherWind] = useState<boolean>(false);
-    const [windSpeed, setWindSpeed] = useState<string>("30 mph");
+    const [windSpeed, setWindSpeed] = useState<string>("");
 
     const computeWeatherConditionString = (
         rainSnow: boolean,
@@ -144,10 +144,14 @@ export function EditScheduleModal({
             const tempParts: string[] = [];
             if (tAbove) tempParts.push(`Above ${tAbove}`);
             if (tBelow) tempParts.push(`Below ${tBelow}`);
-            parts.push(`Feels-Like Temp (${tempParts.join(", ")})`);
+            if (tempParts.length > 0) {
+                parts.push(`Feels-Like Temp (${tempParts.join(", ")})`);
+            } else {
+                parts.push("Feels-Like Temperature");
+            }
         }
         if (wind) {
-            parts.push(`Wind (${wSpeed})`);
+            parts.push(wSpeed ? `Wind (${wSpeed})` : "High Wind");
         }
         return parts.length > 0 ? parts.join("; ") : "Active Rain or Snow";
     };
@@ -227,13 +231,13 @@ export function EditScheduleModal({
             const hasFeelsLike = rawWCond.includes("Feels-Like") || rawWCond.includes("Heat") || rawWCond.includes("Freezing") || rawWCond.includes("°F");
             setWeatherFeelsLikeTemp(hasFeelsLike);
             const aboveMatch = rawWCond.match(/Above\s*(\d+°F)/i);
-            if (aboveMatch) setTempAbove(aboveMatch[1]);
+            setTempAbove(aboveMatch ? aboveMatch[1] : "");
             const belowMatch = rawWCond.match(/Below\s*(\d+°F)/i);
-            if (belowMatch) setTempBelow(belowMatch[1]);
+            setTempBelow(belowMatch ? belowMatch[1] : "");
             const hasWind = rawWCond.includes("Wind");
             setWeatherWind(hasWind);
             const windMatch = rawWCond.match(/(\d+\s*mph)/i);
-            if (windMatch) setWindSpeed(windMatch[1]);
+            setWindSpeed(windMatch ? windMatch[1] : "");
 
             // Fetch user company projects
             const borrowerCompId = cartItem.borrower_company_id;
@@ -889,10 +893,21 @@ export function EditScheduleModal({
                                         {weatherFeelsLikeTemp && (
                                             <div className="pl-6 grid grid-cols-2 gap-2 pt-1 animate-in fade-in duration-150">
                                                 <div>
-                                                    <span className="text-[10px] text-gray-500 font-medium block mb-1">Above:</span>
-                                                    <Select value={tempAbove} onValueChange={setTempAbove}>
-                                                        <SelectTrigger className="w-full text-xs font-semibold h-8 border-gray-300 rounded-lg px-2 bg-white text-gray-900">
-                                                            <SelectValue placeholder="Above" />
+                                                    <span className={`text-[10px] font-medium block mb-1 ${tempBelow ? "text-gray-400" : "text-gray-500"}`}>Above:</span>
+                                                    <Select
+                                                        value={tempAbove}
+                                                        onValueChange={(val) => {
+                                                            setTempAbove(val);
+                                                            if (val) setTempBelow("");
+                                                        }}
+                                                        disabled={Boolean(tempBelow)}
+                                                    >
+                                                        <SelectTrigger className={`w-full text-xs font-semibold h-8 rounded-lg px-2 ${
+                                                            tempBelow
+                                                                ? "bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed opacity-60"
+                                                                : "border-gray-300 bg-white text-gray-900"
+                                                        }`}>
+                                                            <SelectValue placeholder="Select Temp" />
                                                         </SelectTrigger>
                                                         <SelectContent className="z-[1100] bg-white border border-gray-200 shadow-lg rounded-lg">
                                                             {["90°F", "95°F", "100°F", "105°F", "110°F"].map((t) => (
@@ -905,10 +920,21 @@ export function EditScheduleModal({
                                                 </div>
 
                                                 <div>
-                                                    <span className="text-[10px] text-gray-500 font-medium block mb-1">Below:</span>
-                                                    <Select value={tempBelow} onValueChange={setTempBelow}>
-                                                        <SelectTrigger className="w-full text-xs font-semibold h-8 border-gray-300 rounded-lg px-2 bg-white text-gray-900">
-                                                            <SelectValue placeholder="Below" />
+                                                    <span className={`text-[10px] font-medium block mb-1 ${tempAbove ? "text-gray-400" : "text-gray-500"}`}>Below:</span>
+                                                    <Select
+                                                        value={tempBelow}
+                                                        onValueChange={(val) => {
+                                                            setTempBelow(val);
+                                                            if (val) setTempAbove("");
+                                                        }}
+                                                        disabled={Boolean(tempAbove)}
+                                                    >
+                                                        <SelectTrigger className={`w-full text-xs font-semibold h-8 rounded-lg px-2 ${
+                                                            tempAbove
+                                                                ? "bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed opacity-60"
+                                                                : "border-gray-300 bg-white text-gray-900"
+                                                        }`}>
+                                                            <SelectValue placeholder="Select Temp" />
                                                         </SelectTrigger>
                                                         <SelectContent className="z-[1100] bg-white border border-gray-200 shadow-lg rounded-lg">
                                                             {["45°F", "40°F", "35°F", "32°F", "25°F", "20°F", "15°F", "10°F", "5°F", "0°F"].map((t) => (
@@ -940,7 +966,7 @@ export function EditScheduleModal({
                                             <div className="pl-6 w-36 pt-1 animate-in fade-in duration-150">
                                                 <Select value={windSpeed} onValueChange={setWindSpeed}>
                                                     <SelectTrigger className="w-full text-xs font-semibold h-8 border-gray-300 rounded-lg px-2 bg-white text-gray-900">
-                                                        <SelectValue placeholder="Wind Speed" />
+                                                        <SelectValue placeholder="Select MPH" />
                                                     </SelectTrigger>
                                                     <SelectContent className="z-[1100] bg-white border border-gray-200 shadow-lg rounded-lg">
                                                         {["20 mph", "25 mph", "30 mph", "35 mph", "40 mph"].map((w) => (
