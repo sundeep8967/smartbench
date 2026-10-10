@@ -35,18 +35,25 @@ export function DisputeChatModal({ isOpen, onClose, timeEntryId, currentCompanyI
 
     const fetchMessages = async () => {
         try {
-            const { data, error } = await supabase
+            const { data: rawMessages, error } = await supabase
                 .from("dispute_messages")
-                .select("*, users:sender_id(full_name)")
+                .select("*")
                 .eq("time_entry_id", timeEntryId)
                 .order("created_at", { ascending: true });
 
             if (error) throw error;
 
+            const senderIds = [...new Set((rawMessages || []).map((m: any) => m.sender_id).filter(Boolean))];
+            const { data: senders } = senderIds.length > 0
+                ? await supabase.from("users").select("id, full_name").in("id", senderIds)
+                : { data: [] };
+
+            const sendersMap = new Map((senders || []).map((u: any) => [u.id, u.full_name]));
+
             setMessages(
-                (data || []).map((msg: any) => ({
+                (rawMessages || []).map((msg: any) => ({
                     ...msg,
-                    sender_name: msg.users?.full_name || "Unknown User",
+                    sender_name: sendersMap.get(msg.sender_id) || "Unknown User",
                 }))
             );
         } catch (error: any) {
@@ -109,7 +116,8 @@ export function DisputeChatModal({ isOpen, onClose, timeEntryId, currentCompanyI
 
             if (error) throw error;
             setNewMessage("");
-            // The real-time subscription will pick up the new message and update the UI
+            // Immediately refresh messages so the sender sees their message instantly
+            await fetchMessages();
         } catch (error: any) {
             console.error("Failed to send message:", error);
             toast({ title: "Failed to send message", description: error.message, variant: "destructive" });
