@@ -500,45 +500,66 @@ export async function GET(request: NextRequest) {
 
     // Filter by Date Range and Start Time
     if (startDateSearch || endDateSearch || requestedStartTimeStr) {
-        const requestedStart = startDateSearch ? new Date(startDateSearch) : null;
-        const requestedEnd = endDateSearch ? new Date(endDateSearch) : null;
+        // Normalize date search parameters to clean YYYY-MM-DD
+        const cleanStartStr = startDateSearch ? (startDateSearch.includes("T") ? startDateSearch.split("T")[0] : startDateSearch.trim()).slice(0, 10) : null;
+        const cleanEndStr = endDateSearch ? (endDateSearch.includes("T") ? endDateSearch.split("T")[0] : endDateSearch.trim()).slice(0, 10) : null;
+
+        const isWeekend = (dayStr: string): boolean => {
+            const [y, m, d] = dayStr.split("-").map(Number);
+            const dt = new Date(Date.UTC(y, m - 1, d));
+            const dayOfWeek = dt.getUTCDay();
+            return dayOfWeek === 0 || dayOfWeek === 6;
+        };
 
         filteredWorkers = filteredWorkers.filter((w: any) => {
             const avail = availabilityMap.get(w.user_id);
             if (!avail) return false;
 
             // Date Range Check
-            if (requestedStart || requestedEnd) {
-                if (avail.start_date) {
-                    const availStart = new Date(avail.start_date);
-                    if (requestedEnd && availStart > requestedEnd) return false;
-                }
-                if (avail.end_date) {
-                    const availEnd = new Date(avail.end_date);
-                    if (requestedStart && availEnd < requestedStart) return false;
-                }
+            if (cleanStartStr || cleanEndStr) {
+                const availStartClean = avail.start_date ? avail.start_date.slice(0, 10) : null;
+                const availEndClean = avail.end_date ? avail.end_date.slice(0, 10) : null;
 
-                // Blocked Dates Check (if full range is requested)
-                if (avail.blocked_dates && avail.blocked_dates.length > 0 && requestedStart && requestedEnd) {
+                // Worker's listing window boundaries
+                if (availStartClean && cleanEndStr && availStartClean > cleanEndStr) return false;
+                if (availEndClean && cleanStartStr && availEndClean < cleanStartStr) return false;
+                if (availEndClean && cleanEndStr && availEndClean < cleanEndStr) return false;
+                if (availStartClean && cleanStartStr && availStartClean > cleanStartStr) return false;
+
+                // Blocked Dates Check (if range is requested)
+                if (avail.blocked_dates && avail.blocked_dates.length > 0) {
+                    const rangeStart = cleanStartStr || cleanEndStr!;
+                    const rangeEnd = cleanEndStr || cleanStartStr!;
                     const hasBlocked = avail.blocked_dates.some((dateStr: string) => {
-                        const d = new Date(dateStr);
-                        return d >= requestedStart && d <= requestedEnd;
+                        const dClean = dateStr.slice(0, 10);
+                        return dClean >= rangeStart && dClean <= rangeEnd;
                     });
                     if (hasBlocked) return false;
                 }
 
-                // Available Dates Check (if dates requested, worker MUST have configured available_dates containing each requested date)
+                // Available Dates Check: worker MUST have configured available_dates containing the requested dates
                 if (avail.available_dates && avail.available_dates.length > 0) {
-                    const startStr = startDateSearch || endDateSearch!;
-                    const endStr = endDateSearch || startDateSearch!;
+                    const startStr = cleanStartStr || cleanEndStr!;
+                    const endStr = cleanEndStr || cleanStartStr!;
                     const cur = new Date(startStr + "T00:00:00.000Z");
                     const end = new Date(endStr + "T00:00:00.000Z");
+                    const isMultiDay = startStr !== endStr;
+
                     while (cur <= end) {
                         const dayStr = cur.toISOString().slice(0, 10);
+                        // In a multi-day span (e.g. Fri-Mon), weekend days are skipped if worker only works standard business shifts
+                        if (isMultiDay && isWeekend(dayStr)) {
+                            // Weekend day inside a range - only require if worker explicitly offers weekend shifts
+                            if (!avail.available_dates.includes(dayStr)) {
+                                cur.setUTCDate(cur.getUTCDate() + 1);
+                                continue;
+                            }
+                        }
+
                         if (!avail.available_dates.includes(dayStr)) return false;
                         cur.setUTCDate(cur.getUTCDate() + 1);
                     }
-                } else if (requestedStart || requestedEnd) {
+                } else if (cleanStartStr || cleanEndStr) {
                     // Worker has no available_dates configured or empty array — they are not available on the requested date
                     return false;
                 }
@@ -546,8 +567,8 @@ export async function GET(request: NextRequest) {
                 // Active Bookings (conflict dates) Check: hide worker if any requested day has an active booking
                 const conflicts = conflictDatesMap.get(w.user_id);
                 if (conflicts && conflicts.length > 0) {
-                    const startStr = startDateSearch || endDateSearch!;
-                    const endStr = endDateSearch || startDateSearch!;
+                    const startStr = cleanStartStr || cleanEndStr!;
+                    const endStr = cleanEndStr || cleanStartStr!;
                     const cur = new Date(startStr + "T00:00:00.000Z");
                     const end = new Date(endStr + "T00:00:00.000Z");
                     while (cur <= end) {

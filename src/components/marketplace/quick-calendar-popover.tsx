@@ -12,6 +12,7 @@ interface QuickCalendarPopoverProps {
     startDate?: string | null;
     endDate?: string | null;
     variant?: "button" | "icon";
+    sameDayOptIn?: boolean;
 }
 
 export function QuickCalendarPopover({
@@ -22,6 +23,7 @@ export function QuickCalendarPopover({
     startDate,
     endDate,
     variant = "button",
+    sameDayOptIn = false,
 }: QuickCalendarPopoverProps) {
     const [open, setOpen] = useState(false);
     const [viewDate, setViewDate] = useState(() => new Date());
@@ -56,8 +58,14 @@ export function QuickCalendarPopover({
     const getDateStatus = (day: number): "past" | "blocked" | "available" => {
         const dStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
         
-        // All dates in the past are disabled/neutral, never green
+        // All dates strictly in the past are disabled/neutral, never green
         if (dStr < todayStr) {
+            return "past";
+        }
+
+        // Today: if worker is not opted into same-day bookings, today is not eligible to be booked
+        // Treat it as past/neutral, never green
+        if (dStr === todayStr && !sameDayOptIn) {
             return "past";
         }
 

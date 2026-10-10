@@ -387,9 +387,12 @@ export default function MarketplacePage() {
     if (selectedProjectId !== "All") draftParams.set("projectId", selectedProjectId);
     if (activeZip) draftParams.set("zip", activeZip);
     if (shiftHours < 8) draftParams.set("shift_hours", shiftHours.toString());
-    if (startTimes.length > 0 && !startTimes.includes("Any")) draftParams.set("start_time", startTimes.join(","));
-    if (filterStartDate) draftParams.set("start_date", filterStartDate.toISOString());
-    if (filterEndDate) draftParams.set("end_date", filterEndDate.toISOString());
+    // Format local Date object as YYYY-MM-DD to avoid timezone shifting
+    const formatLocalDateStr = (d: Date) => {
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    };
+    if (filterStartDate) draftParams.set("start_date", formatLocalDateStr(filterStartDate));
+    if (filterEndDate) draftParams.set("end_date", formatLocalDateStr(filterEndDate));
     if (selectedSectors.length > 0) draftParams.set("sectors", selectedSectors.join(","));
     if (selectedProjectTypes.length > 0) draftParams.set("project_types", selectedProjectTypes.join(","));
     if (primaryRoleOnly) draftParams.set("primary_role_only", "true");
