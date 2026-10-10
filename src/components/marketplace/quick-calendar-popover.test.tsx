@@ -33,22 +33,20 @@ describe('QuickCalendarPopover Component', () => {
         expect(screen.getByText('Booked / Off')).toBeDefined();
     });
 
-    it('marks all days as booked/off when availableDates is empty or not provided', () => {
+    it('marks past dates and ineligible today with past date style instead of green available', () => {
         render(
             <QuickCalendarPopover
                 workerName="Jane Doe"
-                availableDates={[]}
+                availableDates={['2026-10-01', '2026-10-02', '2026-10-09', '2026-10-10', '2026-10-12']}
+                sameDayOptIn={false}
             />
         );
 
         const trigger = screen.getByText('View Calendar');
         fireEvent.click(trigger);
 
-        // When availableDates is empty, all day tiles should have the blocked title
-        const availableTiles = screen.queryAllByTitle(/: Available$/);
-        expect(availableTiles.length).toBe(0);
-
-        const bookedTiles = screen.getAllByTitle(/: Booked \/ Unavailable$/);
-        expect(bookedTiles.length).toBeGreaterThan(0);
+        // Past dates should be marked as "Past Date", not "Available"
+        const pastTiles = screen.getAllByTitle(/: Past Date$/);
+        expect(pastTiles.length).toBeGreaterThan(0);
     });
 });

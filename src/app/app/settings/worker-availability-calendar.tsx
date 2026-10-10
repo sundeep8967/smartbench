@@ -78,8 +78,15 @@ export default function WorkerAvailabilityCalendar({ workerId, borderless = fals
         currentAvailableArray.length !== savedAvailableArray.length ||
         currentAvailableArray.some((d, idx) => d !== savedAvailableArray[idx]);
 
+    const formatLocalDateKey = (d: Date): string => {
+        const year = d.getFullYear();
+        const month = String(d.getMonth() + 1).padStart(2, "0");
+        const day = String(d.getDate()).padStart(2, "0");
+        return `${year}-${month}-${day}`;
+    };
+
     const handleDayClick = (date: Date) => {
-        const key = date.toISOString().split("T")[0];
+        const key = formatLocalDateKey(date);
         // Can't modify past days or booked days
         if (date < new Date(today.toDateString())) return;
         if (bookedDates.has(key)) return;
@@ -92,7 +99,7 @@ export default function WorkerAvailabilityCalendar({ workerId, borderless = fals
 
     const getDayStatus = (date: Date | null): DayStatus => {
         if (!date) return "unset";
-        const key = date.toISOString().split("T")[0];
+        const key = formatLocalDateKey(date);
         if (bookedDates.has(key)) return "booked";
         if (availableDates.has(key)) return "available";
         return "unset";
@@ -230,7 +237,7 @@ export default function WorkerAvailabilityCalendar({ workerId, borderless = fals
 
                                     return (
                                         <button
-                                            key={date.toISOString()}
+                                            key={formatLocalDateKey(date)}
                                             onClick={() => !isPast && !isBooked && handleDayClick(date)}
                                             disabled={isPast || isBooked}
                                             type="button"
