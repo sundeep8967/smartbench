@@ -23,33 +23,70 @@ export async function GET(request: NextRequest) {
     }
 
     const { searchParams } = new URL(request.url);
-    const status = searchParams.get("status") || "Pending";
+    const statusParam = searchParams.get("status") || "Pending";
+    const perspective = searchParams.get("perspective") || "borrowed"; // 'borrowed' | 'lent'
 
     // Use admin client so borrowing company supervisors can view time_entries for workers borrowed on their projects
     const adminSupabase = await createAdminClient();
 
-    // 1. Find all bookings affiliated with this company (either as lender or borrower)
+    // 1. Find all bookings affiliated with this company
     const { data: affiliatedBookings } = await adminSupabase
         .from('bookings')
-        .select('id')
+        .select(`
+            id,
+            lender_company_id,
+            borrower_company_id,
+            work_order_id,
+            lender:companies!bookings_lender_company_id_fkey(name),
+            borrower:companies!bookings_borrower_company_id_fkey(name)
+        `)
         .or(`lender_company_id.eq.${member.company_id},borrower_company_id.eq.${member.company_id}`);
 
-    const bookingIds = (affiliatedBookings || []).map(b => b.id);
+    const bookingMap = new Map((affiliatedBookings || []).map(b => [b.id, b]));
 
-    // Build query filter: company_id = member.company_id OR booking_id IN (bookingIds)
+    // Determine booking IDs for the active perspective
+    const borrowedBookingIds = (affiliatedBookings || [])
+        .filter(b => b.borrower_company_id === member.company_id)
+        .map(b => b.id);
+
+    const lentBookingIds = (affiliatedBookings || [])
+        .filter(b => b.lender_company_id === member.company_id)
+        .map(b => b.id);
+
+    // Build query filter based on perspective
     let entriesQuery = adminSupabase
         .from('time_entries')
         .select(`
             *,
             project:projects(name, address)
         `)
-        .eq('status', status)
         .order('clock_in', { ascending: false });
 
-    if (bookingIds.length > 0) {
-        entriesQuery = entriesQuery.or(`company_id.eq.${member.company_id},booking_id.in.(${bookingIds.join(',')})`);
+    // Status filter
+    if (statusParam === "Pending" || statusParam === "Pending_Verification") {
+        entriesQuery = entriesQuery.in('status', ['Pending', 'Pending_Verification']);
     } else {
-        entriesQuery = entriesQuery.eq('company_id', member.company_id);
+        entriesQuery = entriesQuery.eq('status', statusParam);
+    }
+
+    if (perspective === "borrowed") {
+        // Borrowed workers: entries on bookings where current company is the borrower
+        if (borrowedBookingIds.length > 0) {
+            entriesQuery = entriesQuery.in('booking_id', borrowedBookingIds);
+        } else {
+            // No borrowed bookings exist
+            return NextResponse.json({
+                entries: [],
+                counts: { Pending: 0, Disputed: 0, Verified: 0 },
+            });
+        }
+    } else {
+        // Lent workers: entries from workers of our company or on bookings where current company is the lender
+        if (lentBookingIds.length > 0) {
+            entriesQuery = entriesQuery.or(`company_id.eq.${member.company_id},booking_id.in.(${lentBookingIds.join(',')})`);
+        } else {
+            entriesQuery = entriesQuery.eq('company_id', member.company_id);
+        }
     }
 
     const { data: entries, error } = await entriesQuery;
@@ -63,30 +100,53 @@ export async function GET(request: NextRequest) {
         : { data: [] };
     const usersMap = new Map((users || []).map(u => [u.id, u]));
 
-    // Attach worker info
-    const enrichedEntries = (entries || []).map(e => ({
-        ...e,
-        worker: usersMap.get(e.user_id) || null,
-    }));
+    // Attach worker & booking info
+    const enrichedEntries = (entries || []).map(e => {
+        const b = e.booking_id ? bookingMap.get(e.booking_id) : null;
+        return {
+            ...e,
+            worker: usersMap.get(e.user_id) || null,
+            booking: b ? {
+                id: b.id,
+                lender_company_id: b.lender_company_id,
+                borrower_company_id: b.borrower_company_id,
+                lender_name: (b.lender as any)?.name,
+                borrower_name: (b.borrower as any)?.name,
+            } : null,
+        };
+    });
 
-    // Get counts per status for tabs
-    const statusCounts: Record<string, number> = { Pending: 0, Pending_Verification: 0, Disputed: 0, Verified: 0 };
-    let countsQuery = adminSupabase
-        .from('time_entries')
-        .select('status');
+    // Compute status counts for the selected perspective
+    const statusCounts: Record<string, number> = { Pending: 0, Disputed: 0, Verified: 0 };
+    let countsQuery = adminSupabase.from('time_entries').select('status');
 
-    if (bookingIds.length > 0) {
-        countsQuery = countsQuery.or(`company_id.eq.${member.company_id},booking_id.in.(${bookingIds.join(',')})`);
+    if (perspective === "borrowed") {
+        if (borrowedBookingIds.length > 0) {
+            countsQuery = countsQuery.in('booking_id', borrowedBookingIds);
+        } else {
+            return NextResponse.json({
+                entries: enrichedEntries,
+                counts: { Pending: 0, Disputed: 0, Verified: 0 },
+            });
+        }
     } else {
-        countsQuery = countsQuery.eq('company_id', member.company_id);
+        if (lentBookingIds.length > 0) {
+            countsQuery = countsQuery.or(`company_id.eq.${member.company_id},booking_id.in.(${lentBookingIds.join(',')})`);
+        } else {
+            countsQuery = countsQuery.eq('company_id', member.company_id);
+        }
     }
 
     const { data: allEntries } = await countsQuery;
 
     (allEntries || []).forEach(e => {
-        // Merge "Pending" and "Pending_Verification" into the Pending tab count
-        if (e.status === 'Pending' || e.status === 'Pending_Verification') statusCounts['Pending']++;
-        else if (statusCounts[e.status] !== undefined) statusCounts[e.status]++;
+        if (e.status === 'Pending' || e.status === 'Pending_Verification') {
+            statusCounts['Pending']++;
+        } else if (e.status === 'Disputed') {
+            statusCounts['Disputed']++;
+        } else if (e.status === 'Verified' || e.status === 'Completed') {
+            statusCounts['Verified']++;
+        }
     });
 
     return NextResponse.json({
