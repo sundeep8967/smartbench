@@ -536,6 +536,7 @@ export const MarketplaceWorkerCard = forwardRef<HTMLDivElement, MarketplaceWorke
                                 availableDates={worker.available_dates}
                                 startDate={worker.start_date}
                                 endDate={worker.end_date}
+                                sameDayOptIn={worker.same_day_opt_in}
                             />
                         </div>
                     </div>
