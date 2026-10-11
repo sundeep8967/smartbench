@@ -282,6 +282,39 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "The lending company supplying this worker no longer exists or is inactive" }, { status: 400 });
     }
 
+    // Verify lending company has active, valid insurance (General Liability, Workers' Comp, Automobile Liability)
+    const lenderCompanyId = memberCheck.company_id;
+    const { data: lenderPolicies } = await adminDb
+        .from('insurance_policies')
+        .select('insurance_type, expiration_date, is_active, is_self_certified_by_lender')
+        .eq('company_id', lenderCompanyId)
+        .eq('is_active', true);
+
+    const now = new Date();
+    const isPolicyValid = (p: any) =>
+        Boolean(p.is_self_certified_by_lender) || (Boolean(p.expiration_date) && new Date(p.expiration_date) > now);
+
+    const policies = lenderPolicies || [];
+    const hasGL = policies.some((p: any) =>
+        (p.insurance_type === 'General_Liability' || p.insurance_type === 'General Liability') && isPolicyValid(p)
+    );
+    const hasWC = policies.some((p: any) =>
+        (p.insurance_type === 'Workers_Compensation' || p.insurance_type === 'Workers Compensation' || p.insurance_type === "Workers' Compensation" || p.insurance_type === 'Workers Comp') && isPolicyValid(p)
+    );
+    const hasAuto = policies.some((p: any) =>
+        (p.insurance_type === 'Automobile_Liability' || p.insurance_type === 'Automobile Liability' || p.insurance_type === 'Commercial_Auto' || p.insurance_type === 'Commercial Auto' || p.insurance_type === 'Auto_Liability') && isPolicyValid(p)
+    );
+
+    if (!hasGL || !hasWC || !hasAuto) {
+        const missing = [];
+        if (!hasGL) missing.push("General Liability");
+        if (!hasWC) missing.push("Workers' Compensation");
+        if (!hasAuto) missing.push("Automobile Liability");
+        return NextResponse.json({
+            error: `Cannot add worker to cart: The lending company lacks active ${missing.join(" and ")} insurance coverage required on SmartBench.`
+        }, { status: 400 });
+    }
+
     // Programmatic Shift Hours & Window Validation
     const { data: workerProfile } = await adminDb
         .from('worker_profiles')

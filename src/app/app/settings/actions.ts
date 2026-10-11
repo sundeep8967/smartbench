@@ -1121,31 +1121,40 @@ export async function designateCompanyRepresentativeAction(data: {
     return { success: true };
 }
 
-export async function fetchCompanySettingsDataAction() {
+export async function fetchCompanySettingsDataAction(targetCompanyId?: string) {
     const supabase = await createClient();
     const adminSupabase = await createAdminClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { company: null, members: [], currentUserId: null };
 
-    const { data: callerMember } = await adminSupabase
-        .from('company_members')
-        .select('company_id, status')
-        .eq('user_id', user.id)
-        .eq('status', 'Active')
-        .maybeSingle();
+    let companyIdToUse = targetCompanyId;
+    if (!companyIdToUse) {
+        const tenantContext = await getTenantContext(supabase, user.id);
+        companyIdToUse = tenantContext?.company_id;
+    }
 
-    if (!callerMember?.company_id) return { company: null, members: [], currentUserId: user.id };
+    if (!companyIdToUse) {
+        const { data: callerMembers } = await adminSupabase
+            .from('company_members')
+            .select('company_id, status')
+            .eq('user_id', user.id)
+            .eq('status', 'Active')
+            .limit(1);
+        companyIdToUse = callerMembers?.[0]?.company_id;
+    }
+
+    if (!companyIdToUse) return { company: null, members: [], currentUserId: user.id };
 
     const { data: companyData } = await adminSupabase
         .from('companies')
         .select('*')
-        .eq('id', callerMember.company_id)
+        .eq('id', companyIdToUse)
         .single();
 
     const { data: members, error } = await adminSupabase
         .from('company_members')
         .select('id, user_id, roles, status')
-        .eq('company_id', callerMember.company_id)
+        .eq('company_id', companyIdToUse)
         .neq('status', 'Inactive')
         .order('created_at', { ascending: true });
 

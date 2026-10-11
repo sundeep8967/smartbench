@@ -90,10 +90,55 @@ export async function GET(request: NextRequest) {
     }
 
     // Filter out shadow-banned companies in JS (PostgREST dot-notation filter on joined tables causes 400)
-    const filteredAvailability = (availabilityRecords || []).filter(
+    let candidateAvailability = (availabilityRecords || []).filter(
         (a: any) => a.companies?.is_shadow_banned !== true
     );
-    console.log('[DEBUG] filteredAvailability count (after shadow ban):', filteredAvailability.length);
+
+    // Mandatory Insurance Gate: Worker cannot appear in the marketplace unless the lending company
+    // holds active, non-expired coverage for General Liability, Workers' Compensation, and Automobile Liability
+    const candidateLenderCompanyIds: string[] = Array.from(new Set(candidateAvailability.map((a: any) => a.companies?.id || a.company_id).filter(Boolean))) as string[];
+    const compliantLenderIds = new Set<string>();
+
+    if (candidateLenderCompanyIds.length > 0) {
+        const { data: lenderInsuranceRows } = await (db as any)
+            .from('insurance_policies')
+            .select('company_id, insurance_type, expiration_date, is_active, is_self_certified_by_lender')
+            .in('company_id', candidateLenderCompanyIds)
+            .eq('is_active', true);
+
+        const now = new Date();
+        const policiesByCompany = new Map<string, any[]>();
+        (lenderInsuranceRows || []).forEach((p: any) => {
+            const list = policiesByCompany.get(p.company_id) || [];
+            list.push(p);
+            policiesByCompany.set(p.company_id, list);
+        });
+
+        const isPolicyValid = (p: any) =>
+            Boolean(p.is_self_certified_by_lender) || (Boolean(p.expiration_date) && new Date(p.expiration_date) > now);
+
+        candidateLenderCompanyIds.forEach((cid) => {
+            const policies = policiesByCompany.get(cid) || [];
+            const hasGL = policies.some((p: any) =>
+                (p.insurance_type === 'General_Liability' || p.insurance_type === 'General Liability') && isPolicyValid(p)
+            );
+            const hasWC = policies.some((p: any) =>
+                (p.insurance_type === 'Workers_Compensation' || p.insurance_type === 'Workers Compensation' || p.insurance_type === "Workers' Compensation" || p.insurance_type === 'Workers Comp') && isPolicyValid(p)
+            );
+            const hasAuto = policies.some((p: any) =>
+                (p.insurance_type === 'Automobile_Liability' || p.insurance_type === 'Automobile Liability' || p.insurance_type === 'Commercial_Auto' || p.insurance_type === 'Commercial Auto' || p.insurance_type === 'Auto_Liability') && isPolicyValid(p)
+            );
+
+            if (hasGL && hasWC && hasAuto) {
+                compliantLenderIds.add(cid);
+            }
+        });
+    }
+
+    const filteredAvailability = candidateAvailability.filter((a: any) => {
+        const cId = a.companies?.id || a.company_id;
+        return compliantLenderIds.has(cId);
+    });
 
     const availabilityMap = new Map<string, {
         min_shift: number | null;

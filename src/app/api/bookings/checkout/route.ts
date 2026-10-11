@@ -7,6 +7,8 @@ import { classifyAndComputeSla } from "@/lib/services/sla";
 import { getStatutoryRider } from "@/lib/services/agreements";
 import Stripe from "stripe";
 
+import { getTenantContext } from "@/lib/auth/get-tenant-context";
+
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
     apiVersion: '2023-10-16' as any,
 });
@@ -27,7 +29,21 @@ export async function POST(request: NextRequest) {
     }
 
     // 1. Get Borrower Company & OT Terms
-    const { data: member, error: memberErr } = await supabase
+    const tenantContext = await getTenantContext(supabase, user.id);
+    let targetCompanyId = tenantContext?.company_id;
+
+    // Check borrower company on cart item if available
+    if (!targetCompanyId) {
+        const { data: cartItemCheck } = await supabase
+            .from('cart_items')
+            .select('borrower_company_id')
+            .limit(1)
+            .maybeSingle();
+        targetCompanyId = cartItemCheck?.borrower_company_id;
+    }
+
+    const adminDb = await createAdminClient();
+    const memberQuery = adminDb
         .from('company_members')
         .select(`
             company_id,
@@ -41,8 +57,14 @@ export async function POST(request: NextRequest) {
             )
         `)
         .eq('user_id', user.id)
-        .eq('status', 'Active')
-        .maybeSingle();
+        .eq('status', 'Active');
+
+    if (targetCompanyId) {
+        memberQuery.eq('company_id', targetCompanyId);
+    }
+
+    const { data: memberList, error: memberErr } = await memberQuery.limit(1);
+    const member = memberList?.[0];
 
     if (memberErr || !member) {
         console.error("Checkout member lookup failed:", memberErr);

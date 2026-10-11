@@ -75,6 +75,18 @@ vi.mock('@supabase/ssr', () => ({
             if (table === 'work_orders') {
                 return { select: vi.fn().mockReturnValue(createChainableMock({ data: [{ id: 'wo-1', role: 'Plumber' }], error: null })) };
             }
+            if (table === 'insurance_policies') {
+                return {
+                    select: vi.fn().mockReturnValue(createChainableMock({
+                        data: [
+                            { company_id: 'lender-company-id', insurance_type: 'General_Liability', is_active: true, expiration_date: '2028-01-01' },
+                            { company_id: 'lender-company-id', insurance_type: 'Workers_Compensation', is_active: true, expiration_date: '2028-01-01' },
+                            { company_id: 'lender-company-id', insurance_type: 'Commercial_Auto', is_active: true, expiration_date: '2028-01-01' },
+                        ],
+                        error: null
+                    }))
+                };
+            }
             return { select: vi.fn().mockReturnValue(createChainableMock({ data: null, error: null })) };
         },
         rpc: mockRpc

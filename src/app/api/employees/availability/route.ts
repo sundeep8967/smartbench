@@ -72,6 +72,7 @@ export async function GET(request: NextRequest) {
 // POST /api/workers/availability — Set available dates
 export async function POST(request: NextRequest) {
     const supabase = await createClient();
+    const adminSupabase = await createAdminClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -122,6 +123,40 @@ export async function POST(request: NextRequest) {
 
         if (!targetMember || targetMember.company_id !== member.company_id) {
             return NextResponse.json({ error: "Not authorized to modify this worker" }, { status: 403 });
+        }
+    }
+
+    // Mandatory Insurance Gate: If setting active dates, the company MUST have active GL, WC, and Auto coverage
+    if (available_dates && available_dates.length > 0) {
+        const { data: insuranceRows } = await adminSupabase
+            .from("insurance_policies")
+            .select("insurance_type, expiration_date, is_active, is_self_certified_by_lender")
+            .eq("company_id", member.company_id)
+            .eq("is_active", true);
+
+        const now = new Date();
+        const isPolicyValid = (p: any) =>
+            Boolean(p.is_self_certified_by_lender) || (Boolean(p.expiration_date) && new Date(p.expiration_date) > now);
+
+        const policies = insuranceRows || [];
+        const hasGL = policies.some((p: any) =>
+            (p.insurance_type === 'General_Liability' || p.insurance_type === 'General Liability') && isPolicyValid(p)
+        );
+        const hasWC = policies.some((p: any) =>
+            (p.insurance_type === 'Workers_Compensation' || p.insurance_type === 'Workers Compensation' || p.insurance_type === "Workers' Compensation" || p.insurance_type === 'Workers Comp') && isPolicyValid(p)
+        );
+        const hasAuto = policies.some((p: any) =>
+            (p.insurance_type === 'Automobile_Liability' || p.insurance_type === 'Automobile Liability' || p.insurance_type === 'Commercial_Auto' || p.insurance_type === 'Commercial Auto' || p.insurance_type === 'Auto_Liability') && isPolicyValid(p)
+        );
+
+        if (!hasGL || !hasWC || !hasAuto) {
+            const missing = [];
+            if (!hasGL) missing.push("General Liability");
+            if (!hasWC) missing.push("Workers' Compensation");
+            if (!hasAuto) missing.push("Automobile Liability");
+            return NextResponse.json({
+                error: `Cannot list worker on the marketplace: Your company lacks active ${missing.join(" and ")} insurance coverage. Please upload proof of insurance in Settings > Insurance.`
+            }, { status: 400 });
         }
     }
 
