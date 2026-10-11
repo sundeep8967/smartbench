@@ -29,21 +29,7 @@ export async function POST(request: NextRequest) {
     }
 
     // 1. Get Borrower Company & OT Terms
-    const tenantContext = await getTenantContext(supabase, user.id);
-    let targetCompanyId = tenantContext?.company_id;
-
-    // Check borrower company on cart item if available
-    if (!targetCompanyId) {
-        const { data: cartItemCheck } = await supabase
-            .from('cart_items')
-            .select('borrower_company_id')
-            .limit(1)
-            .maybeSingle();
-        targetCompanyId = cartItemCheck?.borrower_company_id;
-    }
-
-    const adminDb = await createAdminClient();
-    const memberQuery = adminDb
+    const { data: memberData, error: memberErr } = await supabase
         .from('company_members')
         .select(`
             company_id,
@@ -57,16 +43,40 @@ export async function POST(request: NextRequest) {
             )
         `)
         .eq('user_id', user.id)
-        .eq('status', 'Active');
+        .eq('status', 'Active')
+        .maybeSingle();
 
-    if (targetCompanyId) {
-        memberQuery.eq('company_id', targetCompanyId);
+    let member = memberData;
+
+    // Fallback for multi-company memberships where maybeSingle returns PGRST116
+    if (!member) {
+        const tenantContext = await getTenantContext(supabase, user.id);
+        const adminDb = await createAdminClient();
+        let fallbackQuery = adminDb
+            .from('company_members')
+            .select(`
+                company_id,
+                roles,
+                company:companies!company_members_company_id_fkey(
+                    name,
+                    ot_rate_type,
+                    ot_rule_daily,
+                    ot_rule_weekend,
+                    ot_rule_weekly
+                )
+            `)
+            .eq('user_id', user.id)
+            .eq('status', 'Active');
+
+        if (tenantContext?.company_id) {
+            fallbackQuery = fallbackQuery.eq('company_id', tenantContext.company_id);
+        }
+
+        const { data: fallbackList } = await fallbackQuery.limit(1);
+        member = fallbackList?.[0] || null;
     }
 
-    const { data: memberList, error: memberErr } = await memberQuery.limit(1);
-    const member = memberList?.[0];
-
-    if (memberErr || !member) {
+    if (!member) {
         console.error("Checkout member lookup failed:", memberErr);
         return NextResponse.json({ error: "No active company found for your account. Please ensure your company is registered." }, { status: 403 });
     }
