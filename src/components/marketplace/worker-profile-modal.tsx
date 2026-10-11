@@ -220,6 +220,53 @@ export function WorkerProfileModal({
         return `${String(hours).padStart(2, "0")}:${minutes} ${ampm}`;
     };
 
+    // Helper: Parse 24h time ("07:00:00" or "07:00") into minutes from midnight
+    const parseTimeToMinutes = (tStr?: string | null): number | null => {
+        if (!tStr) return null;
+        const parts = tStr.trim().split(":");
+        if (parts.length < 2) return null;
+        const h = parseInt(parts[0], 10);
+        const m = parseInt(parts[1], 10) || 0;
+        return isNaN(h) ? null : h * 60 + m;
+    };
+
+    // Selected project reference for operating hours
+    const selectedProjectObj = companyProjects.find((p: any) => p.id === selectedProjectId);
+
+    // Overlap window between Worker preferences and Project hours
+    const shiftWindowBounds = (() => {
+        const workerStartMin = parseTimeToMinutes(worker?.earliest_start_time) ?? (6 * 60); // 06:00 AM
+        const workerEndMin = parseTimeToMinutes(worker?.latest_end_time) ?? (17 * 60);      // 05:00 PM
+        
+        let projectStartMin: number | null = null;
+        if (selectedProjectObj?.daily_start_time) {
+            projectStartMin = parseTimeToMinutes(selectedProjectObj.daily_start_time);
+        }
+
+        const effectiveWindowStart = projectStartMin !== null
+            ? Math.max(workerStartMin, projectStartMin)
+            : workerStartMin;
+        const effectiveWindowEnd = workerEndMin;
+        const availableWindowMinutes = Math.max(0, effectiveWindowEnd - effectiveWindowStart);
+        const maxWindowHours = Math.max(1, Math.floor(availableWindowMinutes / 60));
+
+        return {
+            workerStartMin,
+            workerEndMin,
+            projectStartMin,
+            effectiveWindowStart,
+            effectiveWindowEnd,
+            maxWindowHours,
+        };
+    })();
+
+    // Ensure shiftLengthHours is automatically clamped if max available window hours changes
+    useEffect(() => {
+        if (shiftLengthHours > shiftWindowBounds.maxWindowHours) {
+            setShiftLengthHours(shiftWindowBounds.maxWindowHours);
+        }
+    }, [shiftWindowBounds.maxWindowHours, shiftLengthHours]);
+
     // Reset booking selection whenever a different worker profile is opened or modal newly opens
     const prevModalOpenWorkerRef = useRef<string | null>(null);
     useEffect(() => {
@@ -248,7 +295,34 @@ export function WorkerProfileModal({
                 setTempBelow("");
                 setWeatherWind(false);
                 setWindSpeed("");
-                setShiftLengthHours(worker.minimum_shift_length_hours || 8);
+                
+                // Programmatic Shift Defaults based on worker availability window:
+                const parseTimeStr24 = (tStr?: string | null): number | null => {
+                    if (!tStr) return null;
+                    const parts = tStr.trim().split(":");
+                    if (parts.length < 2) return null;
+                    const h = parseInt(parts[0], 10);
+                    const m = parseInt(parts[1], 10) || 0;
+                    return isNaN(h) ? null : h * 60 + m;
+                };
+
+                const wEarliestMin = parseTimeStr24(worker.earliest_start_time) ?? (6 * 60); // default 6:00 AM
+                const wLatestMin = parseTimeStr24(worker.latest_end_time) ?? (17 * 60);      // default 5:00 PM
+                const maxWorkerWindowHours = Math.max(1, Math.floor((wLatestMin - wEarliestMin) / 60));
+                const minWorkerShift = worker.minimum_shift_length_hours || 4;
+
+                // Select default shift length constrained by worker window
+                const initialShiftHours = Math.max(minWorkerShift, Math.min(8, maxWorkerWindowHours));
+                setShiftLengthHours(initialShiftHours);
+
+                // Default start time to worker earliest start time if available
+                if (worker.earliest_start_time) {
+                    const formattedEarliest = formatTime12h(worker.earliest_start_time);
+                    if (formattedEarliest) setStartTime(formattedEarliest);
+                } else {
+                    setStartTime("07:00 AM");
+                }
+
                 const d = new Date();
                 d.setHours(0, 0, 0, 0);
                 d.setDate(d.getDate() - d.getDay());
@@ -416,7 +490,7 @@ export function WorkerProfileModal({
     const isShortNoticeApplied = isShortNotice && worker.same_day_opt_in;
 
     // Proposed shift calculations (Start Time, End Time, Paid & Unpaid Break Time)
-    const { paidBreakMinutes, unpaidBreakMinutes, formattedEndTime } = (() => {
+    const { paidBreakMinutes, unpaidBreakMinutes, formattedEndTime, startTotalMinutes, endTotalMinutes } = (() => {
         let paidBreak = 0;
         if (worker.lender_break_policy !== 'None') {
             const breakReqHours = worker.lender_break_required_after_hours ?? 4;
@@ -466,7 +540,49 @@ export function WorkerProfileModal({
             paidBreakMinutes: paidBreak,
             unpaidBreakMinutes: unpaidBreak,
             formattedEndTime: formattedEnd,
+            startTotalMinutes: start24H * 60 + start24M,
+            endTotalMinutes: totalElapsedMin,
         };
+    })();
+
+    // Permitted Shift Length options: constrained by minHours and max available window hours
+    const availableShiftLengthOptions = [4, 5, 6, 7, 8, 9, 10].filter((h) => {
+        return h >= minHours && h <= shiftWindowBounds.maxWindowHours;
+    });
+
+    // Check if current shift exceeds worker or project window
+    const shiftWindowViolation = (() => {
+        // If end time passes worker's latest end time
+        if (worker.latest_end_time) {
+            const wLatest = parseTimeToMinutes(worker.latest_end_time);
+            if (wLatest !== null && endTotalMinutes > wLatest) {
+                return {
+                    isViolated: true,
+                    reason: `Shift end time (${formattedEndTime}) exceeds worker's latest available time (${formatTime12h(worker.latest_end_time)}).`,
+                };
+            }
+        }
+        // If start time is earlier than worker earliest start
+        if (worker.earliest_start_time) {
+            const wEarliest = parseTimeToMinutes(worker.earliest_start_time);
+            if (wEarliest !== null && startTotalMinutes < wEarliest) {
+                return {
+                    isViolated: true,
+                    reason: `Shift start time (${startTime}) is earlier than worker's earliest available time (${formatTime12h(worker.earliest_start_time)}).`,
+                };
+            }
+        }
+        // If start time is earlier than project daily start
+        if (selectedProjectObj?.daily_start_time) {
+            const pStart = parseTimeToMinutes(selectedProjectObj.daily_start_time);
+            if (pStart !== null && startTotalMinutes < pStart) {
+                return {
+                    isViolated: true,
+                    reason: `Shift start time (${startTime}) is earlier than project operating hours (${formatTime12h(selectedProjectObj.daily_start_time)}).`,
+                };
+            }
+        }
+        return { isViolated: false, reason: "" };
     })();
 
     // Helper: Compute shift start, end, and billable hours for a specific date (incorporating shiftOverrides)
@@ -513,6 +629,7 @@ export function WorkerProfileModal({
         return {
             startTime: sTime,
             shiftHours: sHours,
+            unpaidBreakMinutes: unpaidBreak,
             formattedEndTime: formattedEndTimeStr,
             timeRangeStr: `${sTime} – ${formattedEndTimeStr}`,
             start24: `${String(start24H).padStart(2, "0")}:${String(start24M).padStart(2, "0")}`,
@@ -1773,6 +1890,7 @@ export function WorkerProfileModal({
             !hasStructureSelected ||
             !hasDateSelected ||
             !hasScopeOfWorkSelected ||
+            shiftWindowViolation.isViolated ||
             (bookingStructure === "ongoing" && !isOngoingValid);
 
         // Format start and end times for summary display
@@ -1784,6 +1902,8 @@ export function WorkerProfileModal({
         const latestDisplay = formatTime12h(worker.latest_end_time) || "05:00 PM";
         const minShiftDisplay = `${worker.minimum_shift_length_hours || 4} hrs`;
         const overtimeDisplay = worker.overtime_available ? "Yes" : "No";
+
+        const workerFirstName = worker.display_name?.trim().split(" ")[0] || "Worker";
 
         return (
             <div className={`w-full ${isMobileTray ? "p-0" : "lg:w-[365px] bg-gray-50/70 border-t lg:border-t-0 lg:border-l border-gray-200 shrink-0"} flex flex-col h-full min-h-0`}>
@@ -1839,8 +1959,8 @@ export function WorkerProfileModal({
                     {/* Worker's Shift Requirements Card */}
                     <div className="p-3 bg-white border border-gray-200 rounded-xl shadow-xs space-y-2">
                         <div className="flex items-center justify-between border-b border-gray-100 pb-1.5">
-                            <span className="text-[10px] font-extrabold uppercase tracking-wider text-gray-500">
-                                Worker's Shift Requirements
+                            <span className="text-[10px] font-extrabold tracking-wider text-gray-500">
+                                {workerFirstName}&apos;s Shift Requirements
                             </span>
                             <span className="text-[10px] font-semibold text-gray-400">
                                 Preference
@@ -1987,6 +2107,36 @@ export function WorkerProfileModal({
                                                 const ampm = h24 >= 12 ? "PM" : "AM";
                                                 const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
                                                 return `${String(h12).padStart(2, "0")}:${String(m).padStart(2, "0")} ${ampm}`;
+                                            }).filter((t) => {
+                                                // Constrain options within worker window and project operating window
+                                                const matchT = t.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+                                                if (!matchT) return true;
+                                                let h = parseInt(matchT[1], 10);
+                                                const mins = parseInt(matchT[2], 10);
+                                                const p = matchT[3].toUpperCase();
+                                                if (p === "PM" && h < 12) h += 12;
+                                                if (p === "AM" && h === 12) h = 0;
+                                                const totalM = h * 60 + mins;
+
+                                                // If worker has earliest start time, cannot start earlier
+                                                if (worker.earliest_start_time) {
+                                                    const wEarliest = parseTimeToMinutes(worker.earliest_start_time);
+                                                    if (wEarliest !== null && totalM < wEarliest) return false;
+                                                }
+                                                // If worker has latest end time, cannot start such that shift end exceeds latest end time
+                                                if (worker.latest_end_time) {
+                                                    const wLatest = parseTimeToMinutes(worker.latest_end_time);
+                                                    if (wLatest !== null) {
+                                                        const shiftDurationMinutes = shiftLengthHours * 60 + unpaidBreakMinutes;
+                                                        if (totalM + shiftDurationMinutes > wLatest) return false;
+                                                    }
+                                                }
+                                                // If project has operating start time
+                                                if (selectedProjectObj?.daily_start_time) {
+                                                    const pStart = parseTimeToMinutes(selectedProjectObj.daily_start_time);
+                                                    if (pStart !== null && totalM < pStart) return false;
+                                                }
+                                                return true;
                                             }).map((t) => (
                                                 <SelectItem key={t} value={t} className="text-xs font-medium cursor-pointer">
                                                     {t}
@@ -2005,7 +2155,7 @@ export function WorkerProfileModal({
                                             <SelectValue placeholder="Shift Length" />
                                         </SelectTrigger>
                                         <SelectContent className="z-[1000] bg-white border border-gray-200 shadow-lg rounded-lg">
-                                            {[4, 5, 6, 7, 8, 9, 10].filter((h) => h >= minHours).map((h) => (
+                                            {(availableShiftLengthOptions.length > 0 ? availableShiftLengthOptions : [minHours]).map((h) => (
                                                 <SelectItem key={h} value={String(h)} className="text-xs font-medium cursor-pointer">
                                                     {h} Hours
                                                 </SelectItem>
@@ -2014,6 +2164,21 @@ export function WorkerProfileModal({
                                     </Select>
                                 </div>
                             </div>
+
+                            {/* Shift Window Violation Warning Banner */}
+                            {shiftWindowViolation.isViolated && (
+                                <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1 animate-in fade-in duration-200">
+                                    <div className="flex items-start gap-1.5">
+                                        <AlertTriangle size={14} className="text-amber-600 shrink-0 mt-0.5" />
+                                        <div>
+                                            <p className="font-bold text-[11px] text-amber-950">Shift Window Mismatch</p>
+                                            <p className="text-[10.5px] text-amber-800 leading-normal">
+                                                {shiftWindowViolation.reason} Please adjust the start time or shift length.
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
 
                             {/* Proposed Shift Details (Non-editable text) */}
                             <div className="mt-2.5 p-3 bg-white border border-gray-200 rounded-xl shadow-xs space-y-2">
@@ -2116,14 +2281,14 @@ export function WorkerProfileModal({
                         </div>
                     )}
 
-                    {/* 5. Select Scope of Work */}
+                    {/* 5. Select Scope of Work (Placed right before Section 6 Summary) */}
                     <div className="space-y-1.5 animate-in fade-in duration-200">
                         <div className="flex items-center gap-1.5">
                             <label className="text-xs font-bold text-gray-800">
                                 5. Select Scope of Work
                             </label>
-                            <InfoTooltip text="These four fields are used to define the scope of work for this booking." />
-                        </div>
+                                    <InfoTooltip text="These four fields are used to define the scope of work for this booking." />
+                                </div>
                         <div className="grid grid-cols-2 gap-2">
                             <div>
                                 <span className="text-[10px] text-gray-500 font-medium block mb-1">Role</span>
@@ -2431,6 +2596,32 @@ export function WorkerProfileModal({
                                                                             const ampm = h24 >= 12 ? "PM" : "AM";
                                                                             const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
                                                                             return `${String(h12).padStart(2, "0")}:${String(m).padStart(2, "0")} ${ampm}`;
+                                                                        }).filter((t) => {
+                                                                            const matchT = t.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+                                                                            if (!matchT) return true;
+                                                                            let h = parseInt(matchT[1], 10);
+                                                                            const mins = parseInt(matchT[2], 10);
+                                                                            const p = matchT[3].toUpperCase();
+                                                                            if (p === "PM" && h < 12) h += 12;
+                                                                            if (p === "AM" && h === 12) h = 0;
+                                                                            const totalM = h * 60 + mins;
+
+                                                                            if (worker.earliest_start_time) {
+                                                                                const wEarliest = parseTimeToMinutes(worker.earliest_start_time);
+                                                                                if (wEarliest !== null && totalM < wEarliest) return false;
+                                                                            }
+                                                                            if (worker.latest_end_time) {
+                                                                                const wLatest = parseTimeToMinutes(worker.latest_end_time);
+                                                                                if (wLatest !== null) {
+                                                                                    const shiftDurationMinutes = shiftInfo.shiftHours * 60 + shiftInfo.unpaidBreakMinutes;
+                                                                                    if (totalM + shiftDurationMinutes > wLatest) return false;
+                                                                                }
+                                                                            }
+                                                                            if (selectedProjectObj?.daily_start_time) {
+                                                                                const pStart = parseTimeToMinutes(selectedProjectObj.daily_start_time);
+                                                                                if (pStart !== null && totalM < pStart) return false;
+                                                                            }
+                                                                            return true;
                                                                         }).map((t) => (
                                                                             <SelectItem key={t} value={t} className="text-xs font-medium cursor-pointer">
                                                                                 {t}
@@ -2456,7 +2647,7 @@ export function WorkerProfileModal({
                                                                         <SelectValue placeholder="Shift Length" />
                                                                     </SelectTrigger>
                                                                     <SelectContent className="z-[1100] bg-white border border-gray-200 shadow-lg rounded-lg">
-                                                                        {[4, 5, 6, 7, 8, 9, 10].filter((h) => h >= minHours).map((h) => (
+                                                                        {(availableShiftLengthOptions.length > 0 ? availableShiftLengthOptions : [minHours]).map((h) => (
                                                                             <SelectItem key={h} value={String(h)} className="text-xs font-medium cursor-pointer">
                                                                                 {h} Hours
                                                                             </SelectItem>
@@ -2526,6 +2717,11 @@ export function WorkerProfileModal({
                             <>
                                 <ShoppingCart size={16} />
                                 <span>Select Booking Structure</span>
+                            </>
+                        ) : shiftWindowViolation.isViolated ? (
+                            <>
+                                <AlertTriangle size={16} className="text-amber-300" />
+                                <span>Shift Window Mismatch</span>
                             </>
                         ) : !hasDateSelected ? (
                             <>

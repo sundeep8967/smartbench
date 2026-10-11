@@ -90,8 +90,8 @@ describe('WorkerProfileModal Component', () => {
         expect(screen.getByText('$78.00')).toBeDefined();
         expect(screen.getAllByText('/ hr').length).toBeGreaterThan(0);
 
-        // Worker's Shift Requirements Card
-        expect(screen.getByText("Worker's Shift Requirements")).toBeDefined();
+        // Worker's Shift Requirements Card (Title includes worker first name, e.g. "Jane's Shift Requirements")
+        expect(screen.getByText("Jane's Shift Requirements")).toBeDefined();
         expect(screen.getByText('Earliest Start Time')).toBeDefined();
         expect(screen.getByText('Latest End Time')).toBeDefined();
 

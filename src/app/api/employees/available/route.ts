@@ -90,10 +90,55 @@ export async function GET(request: NextRequest) {
     }
 
     // Filter out shadow-banned companies in JS (PostgREST dot-notation filter on joined tables causes 400)
-    const filteredAvailability = (availabilityRecords || []).filter(
+    let candidateAvailability = (availabilityRecords || []).filter(
         (a: any) => a.companies?.is_shadow_banned !== true
     );
-    console.log('[DEBUG] filteredAvailability count (after shadow ban):', filteredAvailability.length);
+
+    // Mandatory Insurance Gate: Worker cannot appear in the marketplace unless the lending company
+    // holds active, non-expired coverage for General Liability, Workers' Compensation, and Automobile Liability
+    const candidateLenderCompanyIds: string[] = Array.from(new Set(candidateAvailability.map((a: any) => a.companies?.id || a.company_id).filter(Boolean))) as string[];
+    const compliantLenderIds = new Set<string>();
+
+    if (candidateLenderCompanyIds.length > 0) {
+        const { data: lenderInsuranceRows } = await (db as any)
+            .from('insurance_policies')
+            .select('company_id, insurance_type, expiration_date, is_active, is_self_certified_by_lender')
+            .in('company_id', candidateLenderCompanyIds)
+            .eq('is_active', true);
+
+        const now = new Date();
+        const policiesByCompany = new Map<string, any[]>();
+        (lenderInsuranceRows || []).forEach((p: any) => {
+            const list = policiesByCompany.get(p.company_id) || [];
+            list.push(p);
+            policiesByCompany.set(p.company_id, list);
+        });
+
+        const isPolicyValid = (p: any) =>
+            Boolean(p.is_self_certified_by_lender) || (Boolean(p.expiration_date) && new Date(p.expiration_date) > now);
+
+        candidateLenderCompanyIds.forEach((cid) => {
+            const policies = policiesByCompany.get(cid) || [];
+            const hasGL = policies.some((p: any) =>
+                (p.insurance_type === 'General_Liability' || p.insurance_type === 'General Liability') && isPolicyValid(p)
+            );
+            const hasWC = policies.some((p: any) =>
+                (p.insurance_type === 'Workers_Compensation' || p.insurance_type === 'Workers Compensation' || p.insurance_type === "Workers' Compensation" || p.insurance_type === 'Workers Comp') && isPolicyValid(p)
+            );
+            const hasAuto = policies.some((p: any) =>
+                (p.insurance_type === 'Automobile_Liability' || p.insurance_type === 'Automobile Liability' || p.insurance_type === 'Commercial_Auto' || p.insurance_type === 'Commercial Auto' || p.insurance_type === 'Auto_Liability') && isPolicyValid(p)
+            );
+
+            if (hasGL && hasWC && hasAuto) {
+                compliantLenderIds.add(cid);
+            }
+        });
+    }
+
+    const filteredAvailability = candidateAvailability.filter((a: any) => {
+        const cId = a.companies?.id || a.company_id;
+        return compliantLenderIds.has(cId);
+    });
 
     const availabilityMap = new Map<string, {
         min_shift: number | null;
@@ -895,28 +940,75 @@ export async function GET(request: NextRequest) {
             latest_end_time: w.latest_end_time ?? null,
             overtime_available: Boolean(rate?.overtime_rate),
             travel_radius_miles: w.travel_radius_miles ?? w.max_travel_distance_miles ?? 50,
+
+            // Programmatic Matching Classification (Best Match vs Possible Match)
+            match_type: (() => {
+                let isPossible = false;
+                // Check if worker requires fewer hours than requested (e.g. willing to work 7h or min shift is slightly different)
+                const workerMin = avail?.min_shift;
+                if (requestedShiftHours !== null && workerMin !== null && workerMin !== undefined) {
+                    if (workerMin > requestedShiftHours) {
+                        isPossible = true;
+                    }
+                }
+
+                // Check worker window width vs requested shift
+                if (w.earliest_start_time && w.latest_end_time && requestedShiftHours !== null) {
+                    const [eh, em] = w.earliest_start_time.split(':').map(Number);
+                    const [lh, lm] = w.latest_end_time.split(':').map(Number);
+                    const windowHours = Math.floor(((lh * 60 + (lm || 0)) - (eh * 60 + (em || 0))) / 60);
+                    if (windowHours < requestedShiftHours) {
+                        isPossible = true;
+                    }
+                }
+
+                // Check start time offset
+                if (requestedStartTimeStr && w.earliest_start_time) {
+                    const earliest = w.earliest_start_time.slice(0, 5);
+                    if (requestedStartTimeStr < earliest) {
+                        isPossible = true;
+                    }
+                }
+
+                return isPossible ? 'possible' : 'best';
+            })(),
         };
     });
 
     // Sorting
     switch (sortBy) {
         case "top_rated":
-            workersWithData.sort((a, b) =>
-                (Number(b.overall_rating) || 0) - (Number(a.overall_rating) || 0)
-            );
+            workersWithData.sort((a, b) => {
+                // Best matches first, then rating
+                if (a.match_type !== b.match_type) {
+                    return a.match_type === 'best' ? -1 : 1;
+                }
+                return (Number(b.overall_rating) || 0) - (Number(a.overall_rating) || 0);
+            });
             break;
         case "lowest_price":
-            workersWithData.sort((a, b) => a.hourly_rate - b.hourly_rate);
+            workersWithData.sort((a, b) => {
+                if (a.match_type !== b.match_type) {
+                    return a.match_type === 'best' ? -1 : 1;
+                }
+                return a.hourly_rate - b.hourly_rate;
+            });
             break;
         case "experience":
-            workersWithData.sort((a, b) =>
-                (b.primary_role?.years_of_experience || 0) - (a.primary_role?.years_of_experience || 0)
-            );
+            workersWithData.sort((a, b) => {
+                if (a.match_type !== b.match_type) {
+                    return a.match_type === 'best' ? -1 : 1;
+                }
+                return (b.primary_role?.years_of_experience || 0) - (a.primary_role?.years_of_experience || 0);
+            });
             break;
         case "best_match":
         default:
-            // Best match: has primary role, higher rating, more shifts
+            // Best match: match_type 'best' first, then score
             workersWithData.sort((a, b) => {
+                if (a.match_type !== b.match_type) {
+                    return a.match_type === 'best' ? -1 : 1;
+                }
                 const aScore = (a.primary_role ? 10 : 0) + (Number(a.overall_rating) || 0) * 2 + Math.min(a.shifts_worked / 10, 5);
                 const bScore = (b.primary_role ? 10 : 0) + (Number(b.overall_rating) || 0) * 2 + Math.min(b.shifts_worked / 10, 5);
                 return bScore - aScore;

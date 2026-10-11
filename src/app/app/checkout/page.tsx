@@ -71,7 +71,7 @@ function CheckoutContent() {
             const borrowerCompId = items[0]?.borrower_company_id;
             let loadedSupervisors: SupervisorOption[] = [];
             try {
-                const settingsData = await fetchCompanySettingsDataAction();
+                const settingsData = await fetchCompanySettingsDataAction(borrowerCompId);
                 if (settingsData?.members && settingsData.members.length > 0) {
                     loadedSupervisors = settingsData.members.map((m: any) => {
                         const roles: string[] = Array.isArray(m.roles) ? m.roles : (typeof m.roles === "string" ? [m.roles] : []);

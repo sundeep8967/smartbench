@@ -2504,34 +2504,36 @@ export default function MarketplacePage() {
             )}
 
             {/* Split-Pane Worker Profile & Dynamic Booking Modal (§5.3 / §5.4) */}
-            <WorkerProfileModal
-                worker={selectedWorker as any}
-                isOpen={Boolean(selectedWorker)}
-                onClose={() => setSelectedWorker(null)}
-                searchQuery={debouncedSearch}
-                selectedSectors={selectedSectors}
-                selectedProjectTypes={selectedProjectTypes}
-                selectedSpecialties={
-                    selectedSpecialtyId !== "All"
-                        ? [selectedSpecialtyId, allSpecialties.find((s: any) => s.id === selectedSpecialtyId)?.name].filter(Boolean) as string[]
-                        : []
-                }
-                selectedCertifications={
-                    selectedCertIds.length > 0
-                        ? [...selectedCertIds, ...allCerts.filter((c: any) => selectedCertIds.includes(c.id)).map((c: any) => c.name)]
-                        : selectedCertId !== "All"
-                        ? [selectedCertId, allCerts.find((c: any) => c.id === selectedCertId)?.name].filter(Boolean) as string[]
-                        : []
-                }
-                selectedRoleIds={selectedRoleIds}
-                selectedRoles={allRoles.filter((r: any) => selectedRoleIds.includes(r.id)).map((r: any) => r.name)}
-                onDm={(w) => {
-                    setSelectedWorker(null);
-                    setDmTarget(w as any);
-                }}
-                onFavorite={(w) => toggleFavorite(w.user_id)}
-                isFavorite={selectedWorker ? favorites.has(selectedWorker.user_id) : false}
-            />
+            {selectedWorker && (
+                <WorkerProfileModal
+                    worker={selectedWorker as any}
+                    isOpen={Boolean(selectedWorker)}
+                    onClose={() => setSelectedWorker(null)}
+                    searchQuery={debouncedSearch}
+                    selectedSectors={selectedSectors}
+                    selectedProjectTypes={selectedProjectTypes}
+                    selectedSpecialties={
+                        selectedSpecialtyId !== "All"
+                            ? [selectedSpecialtyId, allSpecialties.find((s: any) => s.id === selectedSpecialtyId)?.name].filter(Boolean) as string[]
+                            : []
+                    }
+                    selectedCertifications={
+                        selectedCertIds.length > 0
+                            ? [...selectedCertIds, ...allCerts.filter((c: any) => selectedCertIds.includes(c.id)).map((c: any) => c.name)]
+                            : selectedCertId !== "All"
+                            ? [selectedCertId, allCerts.find((c: any) => c.id === selectedCertId)?.name].filter(Boolean) as string[]
+                            : []
+                    }
+                    selectedRoleIds={selectedRoleIds}
+                    selectedRoles={allRoles.filter((r: any) => selectedRoleIds.includes(r.id)).map((r: any) => r.name)}
+                    onDm={(w) => {
+                        setSelectedWorker(null);
+                        setDmTarget(w as any);
+                    }}
+                    onFavorite={(w) => toggleFavorite(w.user_id)}
+                    isFavorite={selectedWorker ? favorites.has(selectedWorker.user_id) : false}
+                />
+            )}
         </div>
     );
 }

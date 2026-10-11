@@ -7,6 +7,8 @@ import { classifyAndComputeSla } from "@/lib/services/sla";
 import { getStatutoryRider } from "@/lib/services/agreements";
 import Stripe from "stripe";
 
+import { getTenantContext } from "@/lib/auth/get-tenant-context";
+
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
     apiVersion: '2023-10-16' as any,
 });
@@ -27,7 +29,7 @@ export async function POST(request: NextRequest) {
     }
 
     // 1. Get Borrower Company & OT Terms
-    const { data: member, error: memberErr } = await supabase
+    const { data: memberData, error: memberErr } = await supabase
         .from('company_members')
         .select(`
             company_id,
@@ -44,7 +46,37 @@ export async function POST(request: NextRequest) {
         .eq('status', 'Active')
         .maybeSingle();
 
-    if (memberErr || !member) {
+    let member = memberData;
+
+    // Fallback for multi-company memberships where maybeSingle returns PGRST116
+    if (!member) {
+        const tenantContext = await getTenantContext(supabase, user.id);
+        const adminDb = await createAdminClient();
+        let fallbackQuery = adminDb
+            .from('company_members')
+            .select(`
+                company_id,
+                roles,
+                company:companies!company_members_company_id_fkey(
+                    name,
+                    ot_rate_type,
+                    ot_rule_daily,
+                    ot_rule_weekend,
+                    ot_rule_weekly
+                )
+            `)
+            .eq('user_id', user.id)
+            .eq('status', 'Active');
+
+        if (tenantContext?.company_id) {
+            fallbackQuery = fallbackQuery.eq('company_id', tenantContext.company_id);
+        }
+
+        const { data: fallbackList } = await fallbackQuery.limit(1);
+        member = fallbackList?.[0] || null;
+    }
+
+    if (!member) {
         console.error("Checkout member lookup failed:", memberErr);
         return NextResponse.json({ error: "No active company found for your account. Please ensure your company is registered." }, { status: 403 });
     }
