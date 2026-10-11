@@ -2,10 +2,15 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { GET, POST } from './route';
 import { NextRequest } from 'next/server';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
+import { getTenantContext } from '@/lib/auth/get-tenant-context';
 
 vi.mock('@/lib/supabase/server', () => ({
     createClient: vi.fn(),
     createAdminClient: vi.fn(),
+}));
+
+vi.mock('@/lib/auth/get-tenant-context', () => ({
+    getTenantContext: vi.fn(),
 }));
 
 describe('/api/cart', () => {
@@ -13,12 +18,9 @@ describe('/api/cart', () => {
 
     beforeEach(() => {
         vi.clearAllMocks();
+        (getTenantContext as any).mockResolvedValue({ company_id: 'comp_1', roles: ['Admin'] });
 
-        mockSupabase = {
-            auth: {
-                getUser: vi.fn().mockResolvedValue({ data: { user: { id: 'user_1' } } }),
-            },
-            from: vi.fn().mockReturnThis(),
+        const mockChain: any = {
             select: vi.fn().mockReturnThis(),
             insert: vi.fn().mockReturnThis(),
             update: vi.fn().mockReturnThis(),
@@ -27,6 +29,47 @@ describe('/api/cart', () => {
             order: vi.fn().mockReturnThis(),
             single: vi.fn().mockResolvedValue({ data: { company_id: 'comp_1', roles: ['Admin'] } }),
             maybeSingle: vi.fn().mockResolvedValue({ data: { company_id: 'comp_1', roles: ['Admin'], companies: { id: 'comp_2', is_banned: false }, is_banned: false } }),
+            then: (resolve: any) => resolve({ data: [{ company_id: 'comp_1', roles: ['Admin'] }], error: null }),
+        };
+
+        const insuranceChain: any = {
+            select: vi.fn().mockReturnThis(),
+            eq: vi.fn().mockImplementation(() => insuranceChain),
+            then: (resolve: any) => resolve({
+                data: [
+                    { insurance_type: 'General_Liability', expiration_date: '2029-12-31', is_active: true },
+                    { insurance_type: 'Workers_Compensation', expiration_date: '2029-12-31', is_active: true },
+                    { insurance_type: 'Automobile_Liability', expiration_date: '2029-12-31', is_active: true },
+                ],
+                error: null,
+            }),
+        };
+
+        const nullSingleChain: any = {
+            select: vi.fn().mockReturnThis(),
+            eq: vi.fn().mockReturnThis(),
+            in: vi.fn().mockReturnThis(),
+            maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+            then: (resolve: any) => resolve({ data: [], error: null }),
+        };
+
+        mockSupabase = {
+            auth: {
+                getUser: vi.fn().mockResolvedValue({ data: { user: { id: 'user_1' } } }),
+            },
+            from: vi.fn().mockImplementation((table: string) => {
+                if (table === 'insurance_policies') return insuranceChain;
+                if (table === 'worker_profiles' || table === 'worker_availability') return nullSingleChain;
+                return mockChain;
+            }),
+            select: mockChain.select,
+            insert: mockChain.insert,
+            update: mockChain.update,
+            eq: mockChain.eq,
+            in: mockChain.in,
+            order: mockChain.order,
+            single: mockChain.single,
+            maybeSingle: mockChain.maybeSingle,
         };
 
         (createClient as any).mockResolvedValue(mockSupabase);
@@ -43,9 +86,7 @@ describe('/api/cart', () => {
         });
 
         it('should return 403 if no active company', async () => {
-            mockSupabase.maybeSingle
-                .mockResolvedValueOnce({ data: null }) // For Active check in getTenantContext
-                .mockResolvedValueOnce({ data: null }); // For Invited check in getTenantContext
+            (getTenantContext as any).mockResolvedValueOnce(null);
 
             const req = new NextRequest('http://localhost/api/cart');
             const res = await GET(req);
@@ -54,8 +95,7 @@ describe('/api/cart', () => {
         });
 
         it('should return 403 if user is not admin or manager', async () => {
-            mockSupabase.maybeSingle
-                .mockResolvedValueOnce({ data: { company_id: 'comp_1', roles: ['worker'] } }); // Active membership
+            (getTenantContext as any).mockResolvedValueOnce({ company_id: 'comp_1', roles: ['worker'] });
 
             const req = new NextRequest('http://localhost/api/cart');
             const res = await GET(req);
@@ -103,7 +143,6 @@ describe('/api/cart', () => {
 
             const mockInsertedData = { id: 'new_item_1' };
             mockSupabase.maybeSingle
-                .mockResolvedValueOnce({ data: { company_id: 'comp_1', roles: ['Admin'] } }) // For getTenantContext
                 .mockResolvedValueOnce({ data: { id: 'w_1', is_banned: false } }) // For workerCheck
                 .mockResolvedValueOnce({ data: { company_id: 'comp_2', status: 'Active', companies: { id: 'comp_2', is_banned: false } } }) // For memberCheck
                 .mockResolvedValueOnce({ data: null }) // For existing check
@@ -128,7 +167,6 @@ describe('/api/cart', () => {
             });
 
             mockSupabase.maybeSingle
-                .mockResolvedValueOnce({ data: { company_id: 'comp_1', roles: ['Admin'] } }) // For getTenantContext
                 .mockResolvedValueOnce({ data: { id: 'w_1', is_banned: false } }) // For workerCheck
                 .mockResolvedValueOnce({ data: { company_id: 'comp_2', status: 'Active', companies: { id: 'comp_2', is_banned: false } } }) // For memberCheck
                 .mockResolvedValueOnce({ data: { id: 'existing_item_1' } }); // For existing check
@@ -138,6 +176,8 @@ describe('/api/cart', () => {
         });
 
         it('should return 403 on POST if user is not admin or manager', async () => {
+            (getTenantContext as any).mockResolvedValueOnce({ company_id: 'comp_1', roles: ['supervisor'] });
+
             const req = new NextRequest('http://localhost/api/cart', {
                 method: 'POST',
                 body: JSON.stringify({
@@ -146,9 +186,6 @@ describe('/api/cart', () => {
                     end_date: '2026-01-31'
                 }),
             });
-
-            mockSupabase.maybeSingle
-                .mockResolvedValueOnce({ data: { company_id: 'comp_1', roles: ['supervisor'] } });
 
             const res = await POST(req);
             expect(res.status).toBe(403);
@@ -168,7 +205,6 @@ describe('/api/cart', () => {
             });
 
             mockSupabase.maybeSingle
-                .mockResolvedValueOnce({ data: { company_id: 'comp_1', roles: ['Admin'] } }) // For getTenantContext
                 .mockResolvedValueOnce({ data: { id: 'w_deleted_comp', is_banned: false } }) // For workerCheck
                 .mockResolvedValueOnce({ data: null }); // memberCheck fails (company inactive or deleted)
 
@@ -190,7 +226,6 @@ describe('/api/cart', () => {
             });
 
             mockSupabase.maybeSingle
-                .mockResolvedValueOnce({ data: { company_id: 'comp_1', roles: ['Admin'] } }) // For getTenantContext
                 .mockResolvedValueOnce({ data: { id: 'w_banned', is_banned: true } }); // workerCheck shows banned
 
             const res = await POST(req);
