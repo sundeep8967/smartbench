@@ -59,14 +59,18 @@ export async function GET(
         .eq('company_id', requesterMember.company_id)
         .maybeSingle();
 
-    // Get deployment status using admin client
-    const { data: booking } = await adminSupabase
+    // Get deployment status using admin client (only current/future bookings count as actively deployed)
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const { data: bookings } = await adminSupabase
         .from('bookings')
-        .select('id')
+        .select('id, end_date')
         .or(`borrower_company_id.eq.${requesterMember.company_id},lender_company_id.eq.${requesterMember.company_id}`)
         .eq('worker_id', workerId)
-        .in('status', ['Active', 'Confirmed'])
-        .maybeSingle();
+        .in('status', ['Active', 'Confirmed']);
+
+    const isCurrentlyDeployed = (bookings || []).some(
+        (b: any) => !b.end_date || String(b.end_date).slice(0, 10) >= todayStr
+    );
 
     const { data: availability } = await adminSupabase
         .from('worker_availability')
@@ -76,7 +80,7 @@ export async function GET(
         .maybeSingle();
 
     let deploymentStatus = 'Available';
-    if (booking) deploymentStatus = 'Hired';
+    if (isCurrentlyDeployed) deploymentStatus = 'Hired';
     else if (availability?.is_active) deploymentStatus = 'Listed';
     // Preserve Pending Approval status for user_state-based check
     const resolvedUserState = userRow?.user_state || 'Pending_Profile';
