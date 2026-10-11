@@ -895,28 +895,75 @@ export async function GET(request: NextRequest) {
             latest_end_time: w.latest_end_time ?? null,
             overtime_available: Boolean(rate?.overtime_rate),
             travel_radius_miles: w.travel_radius_miles ?? w.max_travel_distance_miles ?? 50,
+
+            // Programmatic Matching Classification (Best Match vs Possible Match)
+            match_type: (() => {
+                let isPossible = false;
+                // Check if worker requires fewer hours than requested (e.g. willing to work 7h or min shift is slightly different)
+                const workerMin = avail?.min_shift;
+                if (requestedShiftHours !== null && workerMin !== null && workerMin !== undefined) {
+                    if (workerMin > requestedShiftHours) {
+                        isPossible = true;
+                    }
+                }
+
+                // Check worker window width vs requested shift
+                if (w.earliest_start_time && w.latest_end_time && requestedShiftHours !== null) {
+                    const [eh, em] = w.earliest_start_time.split(':').map(Number);
+                    const [lh, lm] = w.latest_end_time.split(':').map(Number);
+                    const windowHours = Math.floor(((lh * 60 + (lm || 0)) - (eh * 60 + (em || 0))) / 60);
+                    if (windowHours < requestedShiftHours) {
+                        isPossible = true;
+                    }
+                }
+
+                // Check start time offset
+                if (requestedStartTimeStr && w.earliest_start_time) {
+                    const earliest = w.earliest_start_time.slice(0, 5);
+                    if (requestedStartTimeStr < earliest) {
+                        isPossible = true;
+                    }
+                }
+
+                return isPossible ? 'possible' : 'best';
+            })(),
         };
     });
 
     // Sorting
     switch (sortBy) {
         case "top_rated":
-            workersWithData.sort((a, b) =>
-                (Number(b.overall_rating) || 0) - (Number(a.overall_rating) || 0)
-            );
+            workersWithData.sort((a, b) => {
+                // Best matches first, then rating
+                if (a.match_type !== b.match_type) {
+                    return a.match_type === 'best' ? -1 : 1;
+                }
+                return (Number(b.overall_rating) || 0) - (Number(a.overall_rating) || 0);
+            });
             break;
         case "lowest_price":
-            workersWithData.sort((a, b) => a.hourly_rate - b.hourly_rate);
+            workersWithData.sort((a, b) => {
+                if (a.match_type !== b.match_type) {
+                    return a.match_type === 'best' ? -1 : 1;
+                }
+                return a.hourly_rate - b.hourly_rate;
+            });
             break;
         case "experience":
-            workersWithData.sort((a, b) =>
-                (b.primary_role?.years_of_experience || 0) - (a.primary_role?.years_of_experience || 0)
-            );
+            workersWithData.sort((a, b) => {
+                if (a.match_type !== b.match_type) {
+                    return a.match_type === 'best' ? -1 : 1;
+                }
+                return (b.primary_role?.years_of_experience || 0) - (a.primary_role?.years_of_experience || 0);
+            });
             break;
         case "best_match":
         default:
-            // Best match: has primary role, higher rating, more shifts
+            // Best match: match_type 'best' first, then score
             workersWithData.sort((a, b) => {
+                if (a.match_type !== b.match_type) {
+                    return a.match_type === 'best' ? -1 : 1;
+                }
                 const aScore = (a.primary_role ? 10 : 0) + (Number(a.overall_rating) || 0) * 2 + Math.min(a.shifts_worked / 10, 5);
                 const bScore = (b.primary_role ? 10 : 0) + (Number(b.overall_rating) || 0) * 2 + Math.min(b.shifts_worked / 10, 5);
                 return bScore - aScore;

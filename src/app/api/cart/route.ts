@@ -282,6 +282,67 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "The lending company supplying this worker no longer exists or is inactive" }, { status: 400 });
     }
 
+    // Programmatic Shift Hours & Window Validation
+    const { data: workerProfile } = await adminDb
+        .from('worker_profiles')
+        .select('earliest_start_time, latest_end_time')
+        .eq('user_id', employee_id)
+        .maybeSingle();
+
+    const { data: workerAvail } = await (adminDb as any)
+        .from('worker_availability')
+        .select('minimum_shift_length_hours')
+        .eq('worker_id', employee_id)
+        .maybeSingle();
+
+    if (workerProfile || workerAvail) {
+        const parseTimeToMinutes = (tStr?: string | null): number | null => {
+            if (!tStr) return null;
+            const parts = tStr.trim().split(":");
+            if (parts.length < 2) return null;
+            const h = parseInt(parts[0], 10);
+            const m = parseInt(parts[1], 10) || 0;
+            return isNaN(h) ? null : h * 60 + m;
+        };
+
+        const wEarliest = parseTimeToMinutes(workerProfile?.earliest_start_time);
+        const wLatest = parseTimeToMinutes(workerProfile?.latest_end_time);
+        const minShift = workerAvail?.minimum_shift_length_hours || 4;
+
+        if (body.shift_hours && Number(body.shift_hours) < minShift) {
+            return NextResponse.json({
+                error: `Requested shift length (${body.shift_hours} hrs) is below the worker's minimum required shift length (${minShift} hrs).`
+            }, { status: 400 });
+        }
+
+        if (wEarliest !== null && wLatest !== null) {
+            const maxAvailableHours = Math.floor((wLatest - wEarliest) / 60);
+            if (body.shift_hours && Number(body.shift_hours) > maxAvailableHours) {
+                return NextResponse.json({
+                    error: `Requested shift length (${body.shift_hours} hrs) exceeds the worker's maximum daily availability window (${maxAvailableHours} hrs).`
+                }, { status: 400 });
+            }
+        }
+
+        if (shift_start_time && wEarliest !== null) {
+            const sMin = parseTimeToMinutes(shift_start_time);
+            if (sMin !== null && sMin < wEarliest) {
+                return NextResponse.json({
+                    error: `Shift start time (${shift_start_time}) is earlier than worker's earliest available time.`
+                }, { status: 400 });
+            }
+        }
+
+        if (shift_end_time && wLatest !== null) {
+            const eMin = parseTimeToMinutes(shift_end_time);
+            if (eMin !== null && eMin > wLatest) {
+                return NextResponse.json({
+                    error: `Shift end time (${shift_end_time}) exceeds worker's latest available time.`
+                }, { status: 400 });
+            }
+        }
+    }
+
     // Check for existing duplicate to prevent "Same person two times in cart"
     const { data: existing } = await supabase
         .from('cart_items')

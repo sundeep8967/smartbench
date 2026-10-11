@@ -92,6 +92,7 @@ export interface WorkerData {
     latest_end_time?: string | null;
     overtime_available?: boolean | null;
     travel_radius_miles?: number | null;
+    match_type?: 'best' | 'possible';
 }
 
 export interface MarketplaceWorkerCardProps {
@@ -486,9 +487,20 @@ export const MarketplaceWorkerCard = forwardRef<HTMLDivElement, MarketplaceWorke
                     <div className="flex items-start gap-3.5 pr-6">
                         <Avatar photoUrl={worker.photo_url} name={worker.display_name} />
                         <div className="min-w-0 flex-1">
-                            <h3 className="font-bold text-lg text-slate-900 group-hover:text-blue-600 transition-colors leading-tight truncate">
-                                {formatPrivacyName(worker.display_name)}
-                            </h3>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                                <h3 className="font-bold text-lg text-slate-900 group-hover:text-blue-600 transition-colors leading-tight truncate">
+                                    {formatPrivacyName(worker.display_name)}
+                                </h3>
+                                {worker.match_type === 'possible' ? (
+                                    <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                                        Possible Match
+                                    </span>
+                                ) : worker.match_type === 'best' ? (
+                                    <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                        Best Match
+                                    </span>
+                                ) : null}
+                            </div>
 
                             {/* Role Line: Master Plumber vs Framing Carpenter (2nd) */}
                             <p className="text-sm font-bold text-slate-900 mt-0.5 truncate flex items-center">
