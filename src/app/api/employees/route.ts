@@ -99,14 +99,19 @@ export async function GET(request: NextRequest) {
 
     const ratesMap = new Map((rates || []).map(r => [r.worker_id, r]));
 
-    // Get active bookings using admin client
+    // Get active bookings using admin client (only current/future bookings count as actively deployed)
+    const todayStr = new Date().toISOString().slice(0, 10);
     const { data: bookings } = await adminSupabase
         .from('bookings')
-        .select('worker_id')
+        .select('worker_id, end_date')
         .or(`borrower_company_id.eq.${member.company_id},lender_company_id.eq.${member.company_id}`)
         .in('status', ['Active', 'Confirmed']);
 
-    const deployedWorkerIds = new Set((bookings || []).map(b => b.worker_id));
+    const deployedWorkerIds = new Set(
+        (bookings || [])
+            .filter((b: any) => !b.end_date || String(b.end_date).slice(0, 10) >= todayStr)
+            .map((b: any) => b.worker_id)
+    );
 
     // Get employee availability using admin client
     const { data: availability } = await adminSupabase
