@@ -56,9 +56,11 @@ export async function POST(request: NextRequest) {
             long_term_opt_in,
             business_hours_start,
             business_hours_end,
-            // Quiet Hours are strictly all hours outside Business Hours
-            quiet_hours_start: business_hours_end ?? quiet_hours_start,
-            quiet_hours_end: business_hours_start ?? quiet_hours_end,
+            notification_hours_start: body.notification_hours_start ?? business_hours_start,
+            notification_hours_end: body.notification_hours_end ?? business_hours_end,
+            // Quiet Hours are strictly all hours outside Notification Hours
+            quiet_hours_start: body.notification_hours_end ?? business_hours_end ?? quiet_hours_start,
+            quiet_hours_end: body.notification_hours_start ?? business_hours_start ?? quiet_hours_end,
             company_rep_delegation_id: effectiveDelegationId,
             updated_at: new Date().toISOString(),
         };
