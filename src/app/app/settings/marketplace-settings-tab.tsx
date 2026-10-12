@@ -91,11 +91,13 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
     const { toast } = useToast();
     const [saving, setSaving] = useState(false);
     // Form state
-    const [sameDayOptIn, setSameDayOptIn]     = useState<boolean>(company?.same_day_opt_in ?? false);
-    const [longTermOptIn, setLongTermOptIn]   = useState<boolean>(company?.long_term_opt_in ?? false);
-    const [businessStart, setBusinessStart]   = useState<string>(company?.business_hours_start?.slice(0, 5) ?? "");
-    const [businessEnd, setBusinessEnd]       = useState<string>(company?.business_hours_end?.slice(0, 5) ?? "");
-    const timezone                            = company?.timezone ?? "America/Chicago";
+    const [sameDayOptIn, setSameDayOptIn]               = useState<boolean>(company?.same_day_opt_in ?? false);
+    const [longTermOptIn, setLongTermOptIn]             = useState<boolean>(company?.long_term_opt_in ?? false);
+    const [businessStart, setBusinessStart]             = useState<string>(company?.business_hours_start?.slice(0, 5) ?? "");
+    const [businessEnd, setBusinessEnd]                 = useState<string>(company?.business_hours_end?.slice(0, 5) ?? "");
+    const [notificationStart, setNotificationStart]     = useState<string>(company?.notification_hours_start?.slice(0, 5) ?? company?.business_hours_start?.slice(0, 5) ?? "");
+    const [notificationEnd, setNotificationEnd]         = useState<string>(company?.notification_hours_end?.slice(0, 5) ?? company?.business_hours_end?.slice(0, 5) ?? "");
+    const timezone                                      = company?.timezone ?? "America/Chicago";
 
     // Synchronize form state whenever company prop updates
     useEffect(() => {
@@ -104,17 +106,21 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
             setLongTermOptIn(company.long_term_opt_in ?? false);
             setBusinessStart(company.business_hours_start?.slice(0, 5) ?? "");
             setBusinessEnd(company.business_hours_end?.slice(0, 5) ?? "");
+            setNotificationStart(company.notification_hours_start?.slice(0, 5) ?? company.business_hours_start?.slice(0, 5) ?? "");
+            setNotificationEnd(company.notification_hours_end?.slice(0, 5) ?? company.business_hours_end?.slice(0, 5) ?? "");
             setRecallNoticeDays(Math.max(3, Number(company.long_term_recall_notice_days ?? company.recall_notice_days ?? 3)));
             setBaselineSnapshot(JSON.stringify({
                 sameDayOptIn: company.same_day_opt_in ?? false,
                 longTermOptIn: company.long_term_opt_in ?? false,
                 businessStart: company.business_hours_start?.slice(0, 5) ?? "",
                 businessEnd: company.business_hours_end?.slice(0, 5) ?? "",
+                notificationStart: company.notification_hours_start?.slice(0, 5) ?? company.business_hours_start?.slice(0, 5) ?? "",
+                notificationEnd: company.notification_hours_end?.slice(0, 5) ?? company.business_hours_end?.slice(0, 5) ?? "",
                 timezone: company.timezone ?? "America/Chicago",
                 recallNoticeDays: Math.max(3, Number(company.long_term_recall_notice_days ?? company.recall_notice_days ?? 3)),
             }));
         }
-    }, [company?.id, company?.business_hours_start, company?.business_hours_end]);
+    }, [company?.id, company?.business_hours_start, company?.business_hours_end, company?.notification_hours_start, company?.notification_hours_end]);
 
     // SLA Agreement Modal & Status State (Same-Day)
     const [slaStatus, setSlaStatus] = useState<{
@@ -156,6 +162,8 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
         longTermOptIn: company?.long_term_opt_in ?? false,
         businessStart: company?.business_hours_start?.slice(0, 5) ?? "",
         businessEnd: company?.business_hours_end?.slice(0, 5) ?? "",
+        notificationStart: company?.notification_hours_start?.slice(0, 5) ?? company?.business_hours_start?.slice(0, 5) ?? "",
+        notificationEnd: company?.notification_hours_end?.slice(0, 5) ?? company?.business_hours_end?.slice(0, 5) ?? "",
         timezone: company?.timezone ?? "America/Chicago",
         recallNoticeDays: Math.max(3, Number(company?.long_term_recall_notice_days ?? company?.recall_notice_days ?? 3)),
     }), [company]);
@@ -167,6 +175,8 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
         longTermOptIn,
         businessStart,
         businessEnd,
+        notificationStart,
+        notificationEnd,
         timezone,
         recallNoticeDays,
     }), [
@@ -174,6 +184,8 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
         longTermOptIn,
         businessStart,
         businessEnd,
+        notificationStart,
+        notificationEnd,
         timezone,
         recallNoticeDays,
     ]);
@@ -301,10 +313,12 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
                     long_term_opt_in: longTermOptIn,
                     recall_notice_days: finalNotice,
                     long_term_recall_notice_days: finalNotice,
-                    business_hours_start: (businessStart || "05:30") + ":00",
-                    business_hours_end: (businessEnd || "21:00") + ":00",
-                    quiet_hours_start: (businessEnd || "21:00") + ":00",
-                    quiet_hours_end: (businessStart || "05:30") + ":00",
+                    business_hours_start: (businessStart || "08:00") + ":00",
+                    business_hours_end: (businessEnd || "17:00") + ":00",
+                    notification_hours_start: (notificationStart || "05:30") + ":00",
+                    notification_hours_end: (notificationEnd || "21:00") + ":00",
+                    quiet_hours_start: (notificationEnd || "21:00") + ":00",
+                    quiet_hours_end: (notificationStart || "05:30") + ":00",
                     timezone,
                 }),
             });
@@ -551,6 +565,64 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
                 </CardContent>
             </Card>
 
+            {/* ─── Business Hours ─── */}
+            <Card className="border border-card-border shadow-sm">
+                <CardHeader className="pb-3">
+                    <div className="flex items-center gap-2">
+                        <div className="h-8 w-8 rounded-lg bg-blue-50 flex items-center justify-center">
+                            <Clock className="h-4 w-4 text-blue-600" />
+                        </div>
+                        <div className="flex items-center">
+                            <CardTitle className="text-sm font-bold text-gray-900">Business Hours</CardTitle>
+                            <InfoTooltip side="bottom" content="Your standard operating hours. A Standard Booking for the next Business Day can be made as long as the request occurs during these hours. Requests made after your Business Hours end for a shift starting the next day trigger a Short-Notice / Same-Day Booking." />
+                        </div>
+                    </div>
+                </CardHeader>
+                <CardContent className="pt-0">
+                    <p className="text-xs text-gray-600 mb-3">
+                        Operating hours that govern whether next-day booking requests trigger standard vs. short-notice approval SLAs.
+                    </p>
+                    <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-1.5">
+                            <Label className="text-xs font-semibold text-gray-700">Business Start</Label>
+                            <Select
+                                value={businessStart}
+                                onValueChange={val => setBusinessStart(val)}
+                            >
+                                <SelectTrigger className={`h-9 text-sm bg-white ${!businessStart ? "[&>span]:!text-gray-400 [&>span]:!font-normal text-gray-400 font-normal" : "[&>span]:!text-gray-900 text-gray-900 font-medium"}`}>
+                                    <SelectValue placeholder="8:00 AM" />
+                                </SelectTrigger>
+                                <SelectContent className="max-h-60 bg-white z-50">
+                                    {TIME_OPTIONS.map(opt => (
+                                        <SelectItem key={`biz-start-${opt.value}`} value={opt.value}>
+                                            {opt.label}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="space-y-1.5">
+                            <Label className="text-xs font-semibold text-gray-700">Business End</Label>
+                            <Select
+                                value={businessEnd}
+                                onValueChange={val => setBusinessEnd(val)}
+                            >
+                                <SelectTrigger className={`h-9 text-sm bg-white ${!businessEnd ? "[&>span]:!text-gray-400 [&>span]:!font-normal text-gray-400 font-normal" : "[&>span]:!text-gray-900 text-gray-900 font-medium"}`}>
+                                    <SelectValue placeholder="5:00 PM" />
+                                </SelectTrigger>
+                                <SelectContent className="max-h-60 bg-white z-50">
+                                    {TIME_OPTIONS.map(opt => (
+                                        <SelectItem key={`biz-end-${opt.value}`} value={opt.value}>
+                                            {opt.label}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    </div>
+                </CardContent>
+            </Card>
+
             {/* ─── Notification Hours ─── */}
             <Card className="border border-card-border shadow-sm">
                 <CardHeader className="pb-3">
@@ -560,26 +632,27 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
                         </div>
                         <div className="flex items-center">
                             <CardTitle className="text-sm font-bold text-gray-900">Notification Hours</CardTitle>
-                            <InfoTooltip side="bottom" content="After a company pays to book one of your employees, the last step of the process is for you to review and accept the details of the transaction and the Borrowing Company. If a Booking is made during your Notification Hours, you will immediately receive notification of this Booking Request and you will have 1 hour to approve it (or 30 minutes for a Same-Day Booking). If the Booking Request is made outside of your Notification Hours, the 1 hour (or 30 minute) timer will not start until your Notification Hours start.
-
-For the most booking opportunities, you should set the Start and End times to closely resemble the hours you are awake." />
+                            <InfoTooltip side="bottom" content="The extended daily window during which your company actively monitors SmartBench. SLA timers only advance during Notification Hours. Requests arriving outside Notification Hours pause until this window opens the next morning." />
                         </div>
                     </div>
                 </CardHeader>
                 <CardContent className="pt-0">
+                    <p className="text-xs text-gray-600 mb-3">
+                        Active response window during which booking request SLA timers countdown. SLA timers pause during Quiet Hours.
+                    </p>
                     <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-1.5">
                             <Label className="text-xs font-semibold text-gray-700">Notifications Start</Label>
                             <Select
-                                value={businessStart}
-                                onValueChange={val => setBusinessStart(val)}
+                                value={notificationStart}
+                                onValueChange={val => setNotificationStart(val)}
                             >
-                                <SelectTrigger className={`h-9 text-sm bg-white ${!businessStart ? "[&>span]:!text-gray-400 [&>span]:!font-normal text-gray-400 font-normal" : "[&>span]:!text-gray-900 text-gray-900 font-medium"}`}>
+                                <SelectTrigger className={`h-9 text-sm bg-white ${!notificationStart ? "[&>span]:!text-gray-400 [&>span]:!font-normal text-gray-400 font-normal" : "[&>span]:!text-gray-900 text-gray-900 font-medium"}`}>
                                     <SelectValue placeholder="5:30 AM" />
                                 </SelectTrigger>
                                 <SelectContent className="max-h-60 bg-white z-50">
                                     {TIME_OPTIONS.map(opt => (
-                                        <SelectItem key={`start-${opt.value}`} value={opt.value}>
+                                        <SelectItem key={`notif-start-${opt.value}`} value={opt.value}>
                                             {opt.label}
                                         </SelectItem>
                                     ))}
@@ -589,15 +662,15 @@ For the most booking opportunities, you should set the Start and End times to cl
                         <div className="space-y-1.5">
                             <Label className="text-xs font-semibold text-gray-700">Notifications End</Label>
                             <Select
-                                value={businessEnd}
-                                onValueChange={val => setBusinessEnd(val)}
+                                value={notificationEnd}
+                                onValueChange={val => setNotificationEnd(val)}
                             >
-                                <SelectTrigger className={`h-9 text-sm bg-white ${!businessEnd ? "[&>span]:!text-gray-400 [&>span]:!font-normal text-gray-400 font-normal" : "[&>span]:!text-gray-900 text-gray-900 font-medium"}`}>
+                                <SelectTrigger className={`h-9 text-sm bg-white ${!notificationEnd ? "[&>span]:!text-gray-400 [&>span]:!font-normal text-gray-400 font-normal" : "[&>span]:!text-gray-900 text-gray-900 font-medium"}`}>
                                     <SelectValue placeholder="9:00 PM" />
                                 </SelectTrigger>
                                 <SelectContent className="max-h-60 bg-white z-50">
                                     {TIME_OPTIONS.map(opt => (
-                                        <SelectItem key={`end-${opt.value}`} value={opt.value}>
+                                        <SelectItem key={`notif-end-${opt.value}`} value={opt.value}>
                                             {opt.label}
                                         </SelectItem>
                                     ))}
