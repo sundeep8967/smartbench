@@ -29,12 +29,29 @@ interface GpsCoords {
     accuracy: number;
 }
 
-async function captureGps(): Promise<GpsCoords | null> {
-    if (!navigator.geolocation) return null;
+interface GpsResult {
+    coords: GpsCoords | null;
+    error?: string;
+}
+
+async function captureGps(): Promise<GpsResult> {
+    if (!navigator.geolocation) {
+        return { coords: null, error: "Geolocation is not supported by your browser." };
+    }
     return new Promise((resolve) => {
         navigator.geolocation.getCurrentPosition(
-            (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy }),
-            () => resolve(null),
+            (pos) => resolve({
+                coords: { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy }
+            }),
+            (err) => {
+                let msg = "Could not retrieve your location. Please check browser permissions.";
+                if (err.code === err.PERMISSION_DENIED) {
+                    msg = "Location permission denied. Please enable location permissions in your browser settings to verify jobsite presence.";
+                } else if (err.code === err.TIMEOUT) {
+                    msg = "Location request timed out. Please ensure GPS/Location services are enabled on your device.";
+                }
+                resolve({ coords: null, error: msg });
+            },
             { timeout: 15000, enableHighAccuracy: true }
         );
     });
@@ -406,8 +423,17 @@ export default function TimeClockClient({
         let gps: GpsCoords | null = null;
         if (action === "clock_in" || action === "clock_out") {
             setGpsStatus("capturing");
-            gps = await captureGps();
+            const gpsResult = await captureGps();
+            gps = gpsResult.coords;
             setGpsStatus(gps ? "captured" : "denied");
+
+            if (!gps && gpsResult.error) {
+                toast({
+                    title: "Location Notice",
+                    description: gpsResult.error,
+                    variant: "destructive",
+                });
+            }
         }
 
         startTransition(async () => {

@@ -190,6 +190,7 @@ function parseBreaksFromEntry(entry: TodayTimeEntry | null): {
         }
     }
 
+    // Populate completed breaks from parsed JSON list
     if (parsedList.length > 0) {
         if (parsedList[0]) {
             result.break1 = { start: parsedList[0].start, end: parsedList[0].end };
@@ -201,13 +202,13 @@ function parseBreaksFromEntry(entry: TodayTimeEntry | null): {
             result.break2 = { start: parsedList[2].start, end: parsedList[2].end };
         }
     } else {
-        // Fallback for single break entries: only populate if break_start is valid
-        if (entry.break_start) {
-            result.break1 = { start: entry.break_start, end: entry.break_end };
+        // Fallback for single completed break stored directly in columns
+        if (entry.break_end) {
+            result.break1 = { start: entry.break_start || entry.break_end, end: entry.break_end };
         }
     }
 
-    // If an active break is currently ticking (break_start is non-null)
+    // If an active break is currently in progress (break_start is non-null), place it into the next available slot
     if (entry.break_start) {
         if (!result.break1.start) {
             result.break1 = { start: entry.break_start, end: null };
