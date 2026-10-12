@@ -58,7 +58,7 @@ export async function GET(request: NextRequest) {
         .from('time_entries')
         .select(`
             *,
-            project:projects(name, address)
+            project:projects(name, address, lat, lng, city, state, zip)
         `)
         .order('clock_in', { ascending: false });
 
@@ -186,7 +186,7 @@ export async function PATCH(request: NextRequest) {
     // Verify time entry exists and belongs to either lender company or borrower company
     const { data: targetEntry, error: targetError } = await adminSupabase
         .from('time_entries')
-        .select('id, company_id, booking_id, booking:bookings(borrower_company_id, lender_company_id)')
+        .select('id, user_id, company_id, booking_id, booking:bookings(borrower_company_id, lender_company_id)')
         .eq('id', time_entry_id)
         .maybeSingle();
 
@@ -194,12 +194,26 @@ export async function PATCH(request: NextRequest) {
         return NextResponse.json({ error: "Time entry not found" }, { status: 404 });
     }
 
+    // 🔒 Conflict of Interest: A worker can NEVER approve or verify their own timesheet
+    if (targetEntry.user_id === user.id) {
+        return NextResponse.json({
+            error: "Conflict of Interest: You cannot approve, dispute, or verify your own timesheet. Verification must be performed by the host company supervisor or admin."
+        }, { status: 403 });
+    }
+
     const bookingData = (targetEntry as any).booking;
     const isLenderCompany = targetEntry.company_id === member.company_id || bookingData?.lender_company_id === member.company_id;
     const isBorrowerCompany = bookingData?.borrower_company_id === member.company_id;
 
-    if (!isLenderCompany && !isBorrowerCompany) {
+    if (!isLenderCompany && !isBorrowerCompany && !rolesLower.includes("superadmin")) {
         return NextResponse.json({ error: "Forbidden: You do not have permission to verify this time entry" }, { status: 403 });
+    }
+
+    // Only borrowing company (host employer) supervisors/admins can approve timesheets to release escrow payouts
+    if (action === "approve" && !isBorrowerCompany && !rolesLower.includes("superadmin")) {
+        return NextResponse.json({
+            error: "Forbidden: Only the borrowing (host) company supervisor or admin can approve timesheets and authorize payouts."
+        }, { status: 403 });
     }
 
     const now = new Date().toISOString();
