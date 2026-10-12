@@ -41,6 +41,7 @@ import { TablePagination } from "@/components/ui/table-pagination";
 
 interface TimeEntry {
     id: string;
+    user_id: string;
     clock_in: string;
     clock_out: string | null;
     total_break_minutes: number;
@@ -57,8 +58,10 @@ interface TimeEntry {
     // Original device-recorded times
     system_clock_in: string | null;
     system_clock_out: string | null;
+    project_photo_url?: string | null;
+    created_at?: string;
     worker?: { id: string; full_name: string; email: string } | null;
-    project?: { name: string; address: string } | null;
+    project?: { name: string; address: string; lat?: number | null; lng?: number | null; city?: string | null; state?: string | null; zip?: string | null } | null;
     booking?: {
         id: string;
         lender_company_id: string;
@@ -108,9 +111,23 @@ function formatDurationMinutes(min: number) {
     return `${h}h ${m > 0 ? `${m}m` : ""}`;
 }
 
+function calculateHaversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+    const R = 6371; // Radius of Earth in km
+    const dLat = ((lat2 - lat1) * Math.PI) / 180;
+    const dLon = ((lon2 - lon1) * Math.PI) / 180;
+    const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos((lat1 * Math.PI) / 180) *
+        Math.cos((lat2 * Math.PI) / 180) *
+        Math.sin(dLon / 2) *
+        Math.sin(dLon / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return Math.round(R * c * 10) / 10;
+}
+
 export default function TimesheetsPage() {
     const { toast } = useToast();
-    const { companyId } = useAuth();
+    const { companyId, user, isWorker, isSupervisor, isAdmin, isSuperAdmin, isManager } = useAuth();
 
     // Tier 1: Macro Switcher (Segmented Control)
     const [perspective, setPerspective] = useState<"borrowed" | "lent">("borrowed");
@@ -156,16 +173,20 @@ export default function TimesheetsPage() {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ time_entry_id: entryId, action }),
             });
-            if (!res.ok) {
-                const err = await res.json();
-                throw new Error(err.error || "Action failed");
+            let result: any = null;
+            try {
+                result = await res.json();
+            } catch (_) {
+                // Non-JSON response
             }
-            const result = await res.json();
+            if (!res.ok) {
+                throw new Error(result?.error || `Request failed with status ${res.status}`);
+            }
             toast({
                 title: action === "approve" ? "✅ Approved" : action === "no_show" ? "🚫 Marked as No-Show" : "⚠️ Disputed",
                 description: action === "approve"
-                    ? result.payout_status === "released"
-                        ? `Timesheet verified & $${((result.payout_amount_cents || 0) / 100).toFixed(2)} payout released!`
+                    ? result?.payout_status === "released"
+                        ? `Timesheet verified & $${((result?.payout_amount_cents || 0) / 100).toFixed(2)} payout released!`
                         : "Timesheet verified! (Payout pending — lender may need Stripe setup)"
                     : action === "no_show"
                         ? "Worker marked as no-show. 40-hour guarantee will be reduced accordingly."
@@ -216,10 +237,11 @@ export default function TimesheetsPage() {
 
     const toggleSelectAll = (e: React.MouseEvent) => {
         e.stopPropagation();
-        if (selectedIds.size === currentEntries.length) {
+        const selectableEntries = currentEntries.filter(entry => entry.user_id !== user?.id && entry.worker?.id !== user?.id);
+        if (selectedIds.size === selectableEntries.length && selectableEntries.length > 0) {
             setSelectedIds(new Set());
         } else {
-            setSelectedIds(new Set(currentEntries.map(e => e.id)));
+            setSelectedIds(new Set(selectableEntries.map(e => e.id)));
         }
     };
 
@@ -357,11 +379,12 @@ export default function TimesheetsPage() {
                                 )}
                                 <th className="px-dynamic py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider">Worker</th>
                                 <th className="px-dynamic py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider">
-                                    {perspective === "borrowed" ? "Project / Site" : "Host Company & Project"}
+                                    {perspective === "borrowed" ? "Lending Company" : "Borrowing Company"}
                                 </th>
                                 <th className="px-dynamic py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider">Date</th>
                                 <th className="px-dynamic py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider">Hours</th>
                                 <th className="px-dynamic py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider">Status</th>
+                                <th className="px-dynamic py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider">SLA Timer</th>
                                 <th className="px-dynamic py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider text-right">Actions</th>
                             </tr>
                         </thead>
@@ -369,14 +392,14 @@ export default function TimesheetsPage() {
                             {loading ? (
                                 Array.from({ length: 4 }).map((_, i) => (
                                     <tr key={i}>
-                                        <td colSpan={perspective === "borrowed" && activeTab === "Pending" ? 7 : 6} className="px-dynamic py-4">
+                                        <td colSpan={perspective === "borrowed" && activeTab === "Pending" ? 8 : 7} className="px-dynamic py-4">
                                             <div className="h-4 bg-gray-100 rounded animate-pulse w-3/4" />
                                         </td>
                                     </tr>
                                 ))
                             ) : entries.length === 0 ? (
                                 <tr>
-                                    <td colSpan={7} className="px-dynamic py-16 text-center">
+                                    <td colSpan={8} className="px-dynamic py-16 text-center">
                                         <CheckCircle2 className="mx-auto h-10 w-10 text-gray-200 mb-3" />
                                         <p className="text-text-secondary font-medium mb-1">
                                             {perspective === "borrowed"
@@ -414,32 +437,38 @@ export default function TimesheetsPage() {
                                     const hours = formatHours(item.clock_in, item.clock_out, item.total_break_minutes);
                                     const isSelected = selectedIds.has(item.id);
 
-                                    // Device vs Submitted time detection
+                                    // Device vs Submitted time detection (real edits > 2 min delta)
                                     const sysIn = item.system_clock_in ? new Date(item.system_clock_in) : null;
                                     const sysOut = item.system_clock_out ? new Date(item.system_clock_out) : null;
                                     const subIn = new Date(item.clock_in);
                                     const subOut = item.clock_out ? new Date(item.clock_out) : null;
                                     const inDeltaMin = sysIn ? Math.round((subIn.getTime() - sysIn.getTime()) / 60000) : null;
                                     const outDeltaMin = (sysOut && subOut) ? Math.round((subOut.getTime() - sysOut.getTime()) / 60000) : null;
-                                    const hasDiff = (inDeltaMin !== null && inDeltaMin !== 0) || (outDeltaMin !== null && outDeltaMin !== 0);
+                                    const hasRealDiff = (inDeltaMin !== null && Math.abs(inDeltaMin) >= 2) || (outDeltaMin !== null && Math.abs(outDeltaMin) >= 2);
+
+                                    const isOwnTimesheet = (item.user_id && item.user_id === user?.id) || (item.worker?.id && item.worker.id === user?.id);
 
                                     return (
                                         <tr
                                             key={item.id}
                                             onClick={() => setDetailEntry(item)}
                                             className={`cursor-pointer hover:bg-gray-50/80 transition-colors ${
-                                                isSelected ? "bg-primary/5" : hasDiff ? "bg-amber-50/20" : ""
+                                                isSelected ? "bg-primary/5" : hasRealDiff ? "bg-amber-50/20" : ""
                                             }`}
                                         >
                                             {perspective === "borrowed" && activeTab === "Pending" && (
                                                 <td className="px-dynamic py-3.5" onClick={(e) => e.stopPropagation()}>
-                                                    <button onClick={(e) => toggleSelect(item.id, e)}>
-                                                        {isSelected ? (
-                                                            <CheckSquare size={16} className="text-primary" />
-                                                        ) : (
-                                                            <Square size={16} className="text-gray-300 hover:text-text-secondary" />
-                                                        )}
-                                                    </button>
+                                                    {!isOwnTimesheet ? (
+                                                        <button onClick={(e) => toggleSelect(item.id, e)}>
+                                                            {isSelected ? (
+                                                                <CheckSquare size={16} className="text-primary" />
+                                                            ) : (
+                                                                <Square size={16} className="text-gray-300 hover:text-text-secondary" />
+                                                            )}
+                                                        </button>
+                                                    ) : (
+                                                        <span className="text-xs text-gray-300 font-mono select-none" title="You cannot select your own timesheet">—</span>
+                                                    )}
                                                 </td>
                                             )}
                                             {/* Worker Column */}
@@ -455,19 +484,21 @@ export default function TimesheetsPage() {
                                                 </div>
                                             </td>
 
-                                            {/* Project / Host Column */}
+                                            {/* Lending or Borrowing Company Column */}
                                             <td className="px-dynamic py-3.5 text-sm text-text-secondary">
                                                 {perspective === "borrowed" ? (
                                                     <div>
-                                                        <p className="font-medium text-gray-900">{item.project?.name || "Standard Assignment"}</p>
-                                                        {item.booking?.lender_name && (
-                                                            <p className="text-xs text-text-tertiary">From: {item.booking.lender_name}</p>
+                                                        <p className="font-medium text-gray-900">{item.booking?.lender_name || "Lending Company"}</p>
+                                                        {item.project?.name && (
+                                                            <p className="text-xs text-text-tertiary">Site: {item.project.name}</p>
                                                         )}
                                                     </div>
                                                 ) : (
                                                     <div>
-                                                        <p className="font-medium text-gray-900">{item.booking?.borrower_name || "Host Company"}</p>
-                                                        <p className="text-xs text-text-tertiary">{item.project?.name || "Direct Shift"}</p>
+                                                        <p className="font-medium text-gray-900">{item.booking?.borrower_name || "Borrowing Company"}</p>
+                                                        {item.project?.name && (
+                                                            <p className="text-xs text-text-tertiary">Site: {item.project.name}</p>
+                                                        )}
                                                     </div>
                                                 )}
                                             </td>
@@ -480,11 +511,6 @@ export default function TimesheetsPage() {
                                             {/* Hours Column */}
                                             <td className="px-dynamic py-3.5">
                                                 <span className="text-sm font-semibold text-gray-900">{hours}</span>
-                                                {activeTab === "Pending" && item.auto_approval_at && !item.payout_released && (
-                                                    <div className="mt-0.5">
-                                                        <AutoApprovalCountdown autoApprovalAt={item.auto_approval_at} />
-                                                    </div>
-                                                )}
                                             </td>
 
                                             {/* Status Badge */}
@@ -504,7 +530,7 @@ export default function TimesheetsPage() {
                                                             <Clock size={11} className="mr-1" /> {perspective === "borrowed" ? "Needs Review" : "Awaiting Host"}
                                                         </span>
                                                     )}
-                                                    {hasDiff && (
+                                                    {hasRealDiff && (
                                                         <span className="inline-flex items-center text-[10px] text-amber-600 font-medium">
                                                             <GitCompare size={10} className="mr-1" /> Time edited
                                                         </span>
@@ -512,94 +538,44 @@ export default function TimesheetsPage() {
                                                 </div>
                                             </td>
 
-                                            {/* Actions Column */}
+                                            {/* SLA Timer Column */}
+                                            <td className="px-dynamic py-3.5 whitespace-nowrap">
+                                                {activeTab === "Pending" && item.auto_approval_at && !item.payout_released ? (
+                                                    <AutoApprovalCountdown autoApprovalAt={item.auto_approval_at} />
+                                                ) : (
+                                                    <span className="text-xs text-text-tertiary">—</span>
+                                                )}
+                                            </td>
+
+                                            {/* Actions Column: Single Clean "VIEW & APPROVE" or "VIEW DETAILS" button */}
                                             <td className="px-dynamic py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
-                                                <div className="flex items-center justify-end gap-2">
-                                                    {perspective === "borrowed" ? (
-                                                        <>
-                                                            {activeTab === "Pending" && (
-                                                                <>
-                                                                    <Button
-                                                                        variant="outline"
-                                                                        size="sm"
-                                                                        className="h-7 px-2.5 text-xs text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200"
-                                                                        onClick={(e) => handleAction(item.id, "no_show", e)}
-                                                                        disabled={actionLoading === item.id}
-                                                                    >
-                                                                        No-Show
-                                                                    </Button>
-                                                                    <Button
-                                                                        variant="outline"
-                                                                        size="sm"
-                                                                        className="h-7 px-2.5 text-xs"
-                                                                        onClick={(e) => handleAction(item.id, "dispute", e)}
-                                                                        disabled={actionLoading === item.id}
-                                                                    >
-                                                                        Dispute
-                                                                    </Button>
-                                                                    <Button
-                                                                        size="sm"
-                                                                        className="h-7 px-3.5 text-xs shadow-sm font-medium"
-                                                                        onClick={(e) => handleAction(item.id, "approve", e)}
-                                                                        disabled={actionLoading === item.id}
-                                                                    >
-                                                                        {actionLoading === item.id ? <Loader2 className="h-3 w-3 animate-spin" /> : "Approve"}
-                                                                    </Button>
-                                                                </>
-                                                            )}
-                                                            {activeTab === "Disputed" && (
-                                                                <>
-                                                                    <Button
-                                                                        variant="outline"
-                                                                        size="sm"
-                                                                        className="h-7 px-2.5 text-xs"
-                                                                        onClick={() => setChatModalEntryId(item.id)}
-                                                                    >
-                                                                        <MessageSquare size={12} className="mr-1.5" /> Chat
-                                                                    </Button>
-                                                                    <Button
-                                                                        size="sm"
-                                                                        className="h-7 px-3 text-xs shadow-sm font-medium"
-                                                                        onClick={(e) => handleAction(item.id, "approve", e)}
-                                                                        disabled={actionLoading === item.id}
-                                                                    >
-                                                                        Resolve &amp; Approve
-                                                                    </Button>
-                                                                </>
-                                                            )}
-                                                            {activeTab === "Verified" && (
-                                                                <Button
-                                                                    variant="ghost"
-                                                                    size="sm"
-                                                                    className="h-7 px-2.5 text-xs text-text-secondary hover:text-gray-900"
-                                                                    onClick={() => setDetailEntry(item)}
-                                                                >
-                                                                    View Details
-                                                                </Button>
-                                                            )}
-                                                        </>
+                                                <div className="flex items-center justify-end">
+                                                    {isOwnTimesheet ? (
+                                                        <Button
+                                                            variant="outline"
+                                                            size="sm"
+                                                            className="h-8 px-3 text-xs text-text-secondary"
+                                                            onClick={() => setDetailEntry(item)}
+                                                        >
+                                                            View Shift
+                                                        </Button>
+                                                    ) : perspective === "borrowed" && activeTab === "Pending" ? (
+                                                        <Button
+                                                            size="sm"
+                                                            className="h-8 px-3.5 text-xs font-semibold shadow-sm bg-primary hover:bg-primary/90 text-white"
+                                                            onClick={() => setDetailEntry(item)}
+                                                        >
+                                                            VIEW &amp; APPROVE
+                                                        </Button>
                                                     ) : (
-                                                        /* Lent Workers Perspective Actions */
-                                                        <>
-                                                            {activeTab === "Disputed" && (
-                                                                <Button
-                                                                    variant="outline"
-                                                                    size="sm"
-                                                                    className="h-7 px-2.5 text-xs"
-                                                                    onClick={() => setChatModalEntryId(item.id)}
-                                                                >
-                                                                    <MessageSquare size={12} className="mr-1.5" /> Dispute Chat
-                                                                </Button>
-                                                            )}
-                                                            <Button
-                                                                variant="outline"
-                                                                size="sm"
-                                                                className="h-7 px-2.5 text-xs"
-                                                                onClick={() => setDetailEntry(item)}
-                                                            >
-                                                                View Details
-                                                            </Button>
-                                                        </>
+                                                        <Button
+                                                            variant="outline"
+                                                            size="sm"
+                                                            className="h-8 px-3 text-xs"
+                                                            onClick={() => setDetailEntry(item)}
+                                                        >
+                                                            View Details
+                                                        </Button>
                                                     )}
                                                 </div>
                                             </td>
@@ -614,11 +590,11 @@ export default function TimesheetsPage() {
 
             {/* Timesheet Details Modal */}
             <Dialog open={!!detailEntry} onOpenChange={(open) => !open && setDetailEntry(null)}>
-                <DialogContent className="max-w-xl p-0 overflow-hidden">
+                <DialogContent className="max-w-2xl max-h-[90vh] p-0 flex flex-col overflow-hidden">
                     {detailEntry && (
-                        <div>
+                        <div className="flex flex-col h-full max-h-[90vh] overflow-hidden">
                             {/* Modal Header */}
-                            <div className="px-6 pt-6 pb-4 border-b border-gray-100 bg-gray-50/50">
+                            <div className="px-6 pt-5 pb-4 border-b border-gray-100 bg-gray-50/50 flex-shrink-0">
                                 <div className="flex items-center justify-between">
                                     <div className="flex items-center gap-2">
                                         <div className="h-8 w-8 rounded-full bg-gray-900 text-white flex items-center justify-center font-bold text-xs">
@@ -653,7 +629,7 @@ export default function TimesheetsPage() {
                             </div>
 
                             {/* Modal Body */}
-                            <div className="p-6 space-y-5 max-h-[70vh] overflow-y-auto">
+                            <div className="p-6 space-y-5 flex-1 overflow-y-auto min-h-0">
                                 {/* Assignment Meta */}
                                 <div className="grid grid-cols-2 gap-4 bg-gray-50 p-4 rounded-xl border border-gray-100">
                                     <div>
@@ -718,75 +694,210 @@ export default function TimesheetsPage() {
                                     </div>
                                 </div>
 
-                                {/* System vs Submitted Time Diff (Story 5.8) */}
-                                {(detailEntry.system_clock_in || detailEntry.system_clock_out) && (
-                                    <div className="border border-amber-200 bg-amber-50/40 rounded-xl p-4">
-                                        <div className="flex items-center gap-1.5 mb-2">
-                                            <GitCompare size={14} className="text-amber-700" />
-                                            <h4 className="text-xs font-bold text-amber-800 uppercase tracking-wider">Device Punch Comparison</h4>
+                                {/* System vs Submitted Time Diff (Story 5.8) - Only display if there was a real edit (>= 2 min delta) */}
+                                {(() => {
+                                    const sysIn = detailEntry.system_clock_in ? new Date(detailEntry.system_clock_in) : null;
+                                    const sysOut = detailEntry.system_clock_out ? new Date(detailEntry.system_clock_out) : null;
+                                    const subIn = new Date(detailEntry.clock_in);
+                                    const subOut = detailEntry.clock_out ? new Date(detailEntry.clock_out) : null;
+                                    const inDeltaMin = sysIn ? Math.round((subIn.getTime() - sysIn.getTime()) / 60000) : null;
+                                    const outDeltaMin = (sysOut && subOut) ? Math.round((subOut.getTime() - sysOut.getTime()) / 60000) : null;
+                                    const hasRealDiff = (inDeltaMin !== null && Math.abs(inDeltaMin) >= 2) || (outDeltaMin !== null && Math.abs(outDeltaMin) >= 2);
+
+                                    if (!hasRealDiff) return null;
+
+                                    return (
+                                        <div className="border border-amber-200 bg-amber-50/40 rounded-xl p-4">
+                                            <div className="flex items-center gap-1.5 mb-2">
+                                                <GitCompare size={14} className="text-amber-700" />
+                                                <h4 className="text-xs font-bold text-amber-800 uppercase tracking-wider">Time Edits Detected</h4>
+                                            </div>
+                                            <p className="text-xs text-amber-900/80 mb-3">
+                                                Worker adjusted the clock times prior to submission:
+                                            </p>
+                                            <div className="grid grid-cols-3 gap-2 text-xs">
+                                                <span className="font-semibold text-amber-900/70">Punch</span>
+                                                <span className="font-semibold text-amber-900/70">Raw Device Time</span>
+                                                <span className="font-semibold text-amber-900/70">Submitted Time</span>
+
+                                                <span className="text-text-secondary">Clock In</span>
+                                                <span className="font-mono text-gray-700">
+                                                    {sysIn ? sysIn.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }) : "—"}
+                                                </span>
+                                                <span className="font-mono text-gray-900 font-medium">
+                                                    {subIn.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}
+                                                    {inDeltaMin !== null && Math.abs(inDeltaMin) >= 2 && (
+                                                        <span className={`ml-1 text-[11px] ${inDeltaMin > 0 ? "text-amber-700" : "text-blue-700"}`}>
+                                                            ({inDeltaMin > 0 ? `+${inDeltaMin}m` : `${inDeltaMin}m`})
+                                                        </span>
+                                                    )}
+                                                </span>
+
+                                                {sysOut && subOut && (
+                                                    <>
+                                                        <span className="text-text-secondary">Clock Out</span>
+                                                        <span className="font-mono text-gray-700">
+                                                            {sysOut.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}
+                                                        </span>
+                                                        <span className="font-mono text-gray-900 font-medium">
+                                                            {subOut.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}
+                                                            {outDeltaMin !== null && Math.abs(outDeltaMin) >= 2 && (
+                                                                <span className={`ml-1 text-[11px] ${outDeltaMin > 0 ? "text-amber-700" : "text-blue-700"}`}>
+                                                                    ({outDeltaMin > 0 ? `+${outDeltaMin}m` : `${outDeltaMin}m`})
+                                                                </span>
+                                                            )}
+                                                        </span>
+                                                    </>
+                                                )}
+                                            </div>
                                         </div>
-                                        <div className="grid grid-cols-3 gap-2 text-xs">
-                                            <span className="font-semibold text-amber-900/70">Punch</span>
-                                            <span className="font-semibold text-amber-900/70">Raw Device Time</span>
-                                            <span className="font-semibold text-amber-900/70">Submitted Time</span>
+                                    );
+                                })()}
 
-                                            <span className="text-text-secondary">Clock In</span>
-                                            <span className="font-mono text-gray-700">
-                                                {detailEntry.system_clock_in ? new Date(detailEntry.system_clock_in).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }) : "—"}
-                                            </span>
-                                            <span className="font-mono text-gray-900 font-medium">
-                                                {new Date(detailEntry.clock_in).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}
-                                            </span>
-
-                                            {detailEntry.system_clock_out && detailEntry.clock_out && (
-                                                <>
-                                                    <span className="text-text-secondary">Clock Out</span>
-                                                    <span className="font-mono text-gray-700">
-                                                        {new Date(detailEntry.system_clock_out).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}
+                                {/* Clock-in Photo Verification & Metadata */}
+                                {detailEntry.project_photo_url && (
+                                    <div className="border border-gray-200 rounded-xl p-4">
+                                        <h4 className="text-xs font-bold text-gray-900 uppercase tracking-wider mb-3 flex items-center gap-1.5">
+                                            <FileText size={13} className="text-primary" /> Clock-In Verification Photo
+                                        </h4>
+                                        <div className="flex flex-col sm:flex-row gap-4 items-start">
+                                            <a
+                                                href={detailEntry.project_photo_url}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="group relative rounded-lg overflow-hidden border border-gray-200 bg-gray-100 flex-shrink-0"
+                                            >
+                                                <img
+                                                    src={detailEntry.project_photo_url}
+                                                    alt="Clock-in proof"
+                                                    className="w-36 h-36 object-cover transition-transform group-hover:scale-105"
+                                                />
+                                                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-medium">
+                                                    <ExternalLink size={14} className="mr-1" /> View Full
+                                                </div>
+                                            </a>
+                                            <div className="text-xs space-y-2 flex-1">
+                                                <div>
+                                                    <span className="font-semibold text-text-tertiary uppercase text-[10px] tracking-wider block">Captured Timestamp</span>
+                                                    <span className="text-gray-900 font-medium">
+                                                        {new Date(detailEntry.clock_in).toLocaleString("en-US", {
+                                                            month: "short",
+                                                            day: "numeric",
+                                                            year: "numeric",
+                                                            hour: "2-digit",
+                                                            minute: "2-digit",
+                                                            second: "2-digit",
+                                                        })}
                                                     </span>
-                                                    <span className="font-mono text-gray-900 font-medium">
-                                                        {new Date(detailEntry.clock_out).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}
+                                                </div>
+                                                {detailEntry.gps_clock_in && (
+                                                    <div>
+                                                        <span className="font-semibold text-text-tertiary uppercase text-[10px] tracking-wider block">Photo GPS Location</span>
+                                                        <span className="font-mono text-gray-800">
+                                                            {detailEntry.gps_clock_in.lat.toFixed(5)}, {detailEntry.gps_clock_in.lng.toFixed(5)}
+                                                        </span>
+                                                        <span className="text-text-tertiary ml-2">
+                                                            (Signal precision: ±{Math.round(detailEntry.gps_clock_in.accuracy)}m)
+                                                        </span>
+                                                    </div>
+                                                )}
+                                                <div>
+                                                    <span className="font-semibold text-text-tertiary uppercase text-[10px] tracking-wider block">Uploaded By</span>
+                                                    <span className="text-gray-900 font-medium">
+                                                        {detailEntry.worker?.full_name} ({detailEntry.worker?.email})
                                                     </span>
-                                                </>
-                                            )}
+                                                </div>
+                                            </div>
                                         </div>
                                     </div>
                                 )}
 
-                                {/* GPS Verification */}
+                                {/* GPS & Geofence Verification */}
                                 <div className="border border-gray-200 rounded-xl p-4">
-                                    <h4 className="text-xs font-bold text-gray-900 uppercase tracking-wider mb-3 flex items-center gap-1.5">
-                                        <MapPin size={13} className="text-primary" /> Geofence Verification
-                                    </h4>
-                                    <div className="grid grid-cols-2 gap-3 text-xs">
-                                        <div className="p-3 bg-gray-50 rounded-lg">
-                                            <p className="font-semibold text-gray-900 mb-1">Clock-In GPS</p>
-                                            {detailEntry.gps_clock_in ? (
-                                                <div>
-                                                    <p className="text-green-700 font-medium flex items-center">
-                                                        <ShieldCheck size={12} className="mr-1" /> Captured (±{Math.round(detailEntry.gps_clock_in.accuracy)}m)
-                                                    </p>
-                                                    <p className="font-mono text-[11px] text-text-tertiary mt-0.5">
-                                                        {detailEntry.gps_clock_in.lat.toFixed(5)}, {detailEntry.gps_clock_in.lng.toFixed(5)}
-                                                    </p>
-                                                </div>
-                                            ) : (
-                                                <p className="text-amber-600 font-medium">No GPS coordinates recorded</p>
+                                    <div className="flex items-center justify-between mb-3">
+                                        <h4 className="text-xs font-bold text-gray-900 uppercase tracking-wider flex items-center gap-1.5">
+                                            <MapPin size={13} className="text-primary" /> GPS &amp; Geofence Verification
+                                        </h4>
+                                        {/* Geofence Check vs Project coordinates */}
+                                        {(() => {
+                                            const pLat = detailEntry.project?.lat;
+                                            const pLng = detailEntry.project?.lng;
+                                            const cLat = detailEntry.gps_clock_in?.lat;
+                                            const cLng = detailEntry.gps_clock_in?.lng;
+
+                                            if (pLat && pLng && pLat !== 0 && pLng !== 0 && cLat && cLng) {
+                                                const distKm = calculateHaversineKm(cLat, cLng, pLat, pLng);
+                                                const isInside = distKm <= 0.5; // 500m geofence radius
+                                                return isInside ? (
+                                                    <span className="inline-flex items-center text-[11px] font-semibold text-green-700 bg-green-50 px-2 py-0.5 rounded-full border border-green-200">
+                                                        <ShieldCheck size={11} className="mr-1" /> Inside Geofence ({distKm} km)
+                                                    </span>
+                                                ) : (
+                                                    <span className="inline-flex items-center text-[11px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+                                                        <AlertTriangle size={11} className="mr-1" /> Outside Geofence ({distKm} km away)
+                                                    </span>
+                                                );
+                                            }
+                                            return null;
+                                        })()}
+                                    </div>
+
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                                        {/* Clock-In GPS */}
+                                        <div className="p-3 bg-gray-50 rounded-lg flex flex-col justify-between">
+                                            <div>
+                                                <p className="font-semibold text-gray-900 mb-1">Clock-In Location</p>
+                                                {detailEntry.gps_clock_in ? (
+                                                    <div>
+                                                        <p className="font-mono text-gray-800">
+                                                            {detailEntry.gps_clock_in.lat.toFixed(5)}, {detailEntry.gps_clock_in.lng.toFixed(5)}
+                                                        </p>
+                                                        <p className="text-[11px] text-text-tertiary mt-0.5">
+                                                            Device GPS accuracy: ±{Math.round(detailEntry.gps_clock_in.accuracy)}m
+                                                        </p>
+                                                    </div>
+                                                ) : (
+                                                    <p className="text-amber-600 font-medium">No GPS coordinates recorded</p>
+                                                )}
+                                            </div>
+                                            {detailEntry.gps_clock_in && (
+                                                <a
+                                                    href={`https://www.google.com/maps?q=${detailEntry.gps_clock_in.lat},${detailEntry.gps_clock_in.lng}`}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="mt-2.5 inline-flex items-center text-primary font-semibold hover:underline text-xs"
+                                                >
+                                                    <ExternalLink size={12} className="mr-1" /> View Clock-In on Google Maps
+                                                </a>
                                             )}
                                         </div>
-                                        <div className="p-3 bg-gray-50 rounded-lg">
-                                            <p className="font-semibold text-gray-900 mb-1">Clock-Out GPS</p>
-                                            {detailEntry.gps_clock_out ? (
-                                                <div>
-                                                    <p className="text-green-700 font-medium flex items-center">
-                                                        <ShieldCheck size={12} className="mr-1" /> Captured (±{Math.round(detailEntry.gps_clock_out.accuracy)}m)
-                                                    </p>
-                                                    <p className="font-mono text-[11px] text-text-tertiary mt-0.5">
-                                                        {detailEntry.gps_clock_out.lat.toFixed(5)}, {detailEntry.gps_clock_out.lng.toFixed(5)}
-                                                    </p>
-                                                </div>
-                                            ) : (
-                                                <p className="text-amber-600 font-medium">No GPS coordinates recorded</p>
+
+                                        {/* Clock-Out GPS */}
+                                        <div className="p-3 bg-gray-50 rounded-lg flex flex-col justify-between">
+                                            <div>
+                                                <p className="font-semibold text-gray-900 mb-1">Clock-Out Location</p>
+                                                {detailEntry.gps_clock_out ? (
+                                                    <div>
+                                                        <p className="font-mono text-gray-800">
+                                                            {detailEntry.gps_clock_out.lat.toFixed(5)}, {detailEntry.gps_clock_out.lng.toFixed(5)}
+                                                        </p>
+                                                        <p className="text-[11px] text-text-tertiary mt-0.5">
+                                                            Device GPS accuracy: ±{Math.round(detailEntry.gps_clock_out.accuracy)}m
+                                                        </p>
+                                                    </div>
+                                                ) : (
+                                                    <p className="text-amber-600 font-medium">No GPS coordinates recorded</p>
+                                                )}
+                                            </div>
+                                            {detailEntry.gps_clock_out && (
+                                                <a
+                                                    href={`https://www.google.com/maps?q=${detailEntry.gps_clock_out.lat},${detailEntry.gps_clock_out.lng}`}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="mt-2.5 inline-flex items-center text-primary font-semibold hover:underline text-xs"
+                                                >
+                                                    <ExternalLink size={12} className="mr-1" /> View Clock-Out on Google Maps
+                                                </a>
                                             )}
                                         </div>
                                     </div>
@@ -811,7 +922,7 @@ export default function TimesheetsPage() {
                             </div>
 
                             {/* Modal Footer / Actions */}
-                            <div className="px-6 py-4 border-t border-gray-100 bg-gray-50 flex items-center justify-between">
+                            <div className="px-6 py-4 border-t border-gray-100 bg-gray-50 flex-shrink-0 flex items-center justify-between">
                                 <Button
                                     variant="outline"
                                     size="sm"
@@ -833,45 +944,53 @@ export default function TimesheetsPage() {
                                         </Button>
                                     )}
 
-                                    {perspective === "borrowed" && detailEntry.status === "Pending" && (
-                                        <>
-                                            <Button
-                                                variant="outline"
-                                                size="sm"
-                                                className="text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200"
-                                                onClick={(e) => handleAction(detailEntry.id, "no_show", e)}
-                                                disabled={actionLoading === detailEntry.id}
-                                            >
-                                                Mark No-Show
-                                            </Button>
-                                            <Button
-                                                variant="outline"
-                                                size="sm"
-                                                onClick={(e) => handleAction(detailEntry.id, "dispute", e)}
-                                                disabled={actionLoading === detailEntry.id}
-                                            >
-                                                Dispute
-                                            </Button>
-                                            <Button
-                                                size="sm"
-                                                onClick={(e) => handleAction(detailEntry.id, "approve", e)}
-                                                disabled={actionLoading === detailEntry.id}
-                                            >
-                                                {actionLoading === detailEntry.id ? <Loader2 className="h-3 w-3 animate-spin mr-1.5" /> : null}
-                                                Approve Timesheet
-                                            </Button>
-                                        </>
-                                    )}
+                                    {(() => {
+                                        const isDetailOwn = (detailEntry.user_id && detailEntry.user_id === user?.id) || (detailEntry.worker?.id && detailEntry.worker.id === user?.id);
+                                        if (isDetailOwn) {
+                                            return (
+                                                <span className="text-xs text-text-secondary bg-gray-100 border border-gray-200 px-3 py-1.5 rounded-md font-medium">
+                                                    Your Shift — Pending Host Review
+                                                </span>
+                                            );
+                                        }
 
-                                    {perspective === "borrowed" && detailEntry.status === "Disputed" && (
-                                        <Button
-                                            size="sm"
-                                            onClick={(e) => handleAction(detailEntry.id, "approve", e)}
-                                            disabled={actionLoading === detailEntry.id}
-                                        >
-                                            Resolve &amp; Approve
-                                        </Button>
-                                    )}
+                                        return (
+                                            <>
+                                                {perspective === "borrowed" && (detailEntry.status === "Pending" || detailEntry.status === "Pending_Verification") && (
+                                                    <>
+                                                        <Button
+                                                            variant="outline"
+                                                            size="sm"
+                                                            className="text-gray-700 hover:bg-gray-100 border-gray-200"
+                                                            onClick={(e) => handleAction(detailEntry.id, "dispute", e)}
+                                                            disabled={actionLoading === detailEntry.id}
+                                                        >
+                                                            Dispute
+                                                        </Button>
+                                                        <Button
+                                                            size="sm"
+                                                            className="bg-primary hover:bg-primary/90 text-white font-medium"
+                                                            onClick={(e) => handleAction(detailEntry.id, "approve", e)}
+                                                            disabled={actionLoading === detailEntry.id}
+                                                        >
+                                                            {actionLoading === detailEntry.id ? <Loader2 className="h-3 w-3 animate-spin mr-1.5" /> : null}
+                                                            Approve Timesheet
+                                                        </Button>
+                                                    </>
+                                                )}
+
+                                                {perspective === "borrowed" && detailEntry.status === "Disputed" && (
+                                                    <Button
+                                                        size="sm"
+                                                        onClick={(e) => handleAction(detailEntry.id, "approve", e)}
+                                                        disabled={actionLoading === detailEntry.id}
+                                                    >
+                                                        Resolve &amp; Approve
+                                                    </Button>
+                                                )}
+                                            </>
+                                        );
+                                    })()}
                                 </div>
                             </div>
                         </div>

@@ -475,21 +475,39 @@ export default function TimeClockClient({
         if (!optimisticActiveShift) return;
         setDraftSubmitting(true);
         try {
-            const clockInBaseDate = new Date(optimisticActiveShift.clock_in).toISOString().split("T")[0];
-            const clockInISO = new Date(`${clockInBaseDate}T${draftClockIn}:00`).toISOString();
-            
-            // For clock_out: use current day's date
-            const todayStr = new Date().toISOString().split("T")[0];
-            let coDate = new Date(`${todayStr}T${draftClockOut}:00`);
-            
-            // If coDate is still earlier than clockInISO (e.g. clock-in was today at 5pm and clock-out is 2am tomorrow), advance coDate by 1 day
-            if (coDate < new Date(clockInISO)) {
-                coDate = new Date(coDate.getTime() + 86400000);
+            // Parse draft clock-in and clock-out using local calendar components from original clock_in
+            const baseClockIn = new Date(optimisticActiveShift.clock_in);
+            const [inH, inM] = draftClockIn.split(":").map(Number);
+            const [outH, outM] = draftClockOut.split(":").map(Number);
+
+            const inDate = new Date(
+                baseClockIn.getFullYear(),
+                baseClockIn.getMonth(),
+                baseClockIn.getDate(),
+                inH,
+                inM,
+                0,
+                0
+            );
+
+            let outDate = new Date(
+                baseClockIn.getFullYear(),
+                baseClockIn.getMonth(),
+                baseClockIn.getDate(),
+                outH,
+                outM,
+                0,
+                0
+            );
+
+            // If outDate is earlier than inDate (e.g. shift crossed midnight from 11pm to 3am), advance outDate by 1 day
+            if (outDate.getTime() < inDate.getTime()) {
+                outDate = new Date(outDate.getTime() + 24 * 60 * 60 * 1000);
             }
 
             await handleAction("clock_out", undefined, {
-                clock_in: clockInISO,
-                clock_out: coDate.toISOString(),
+                clock_in: inDate.toISOString(),
+                clock_out: outDate.toISOString(),
                 total_break_minutes: draftBreakMins,
                 travel_duration_minutes: draftTravelMins,
             });
