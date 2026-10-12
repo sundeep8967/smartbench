@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import Link from "next/link";
 import TimesheetPanel, { type TodayTimeEntry, type ActiveBooking } from "./TimesheetPanel";
+import { EndBookingModal } from "@/components/dashboard/bookings/end-booking-modal";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -204,6 +205,9 @@ export default function TimeClockClient({
     const [isSickModalOpen, setIsSickModalOpen] = useState(false);
     const [sickReason, setSickReason] = useState("");
     const [reportingSick, setReportingSick] = useState(false);
+
+    // End Shift Early / Disruption Modal for Worker
+    const [isEndShiftOpen, setIsEndShiftOpen] = useState(false);
 
     // Safety Orientation Modal (Legal.md §1 Matrix: Row 11)
     const [isOrientationModalOpen, setIsOrientationModalOpen] = useState(
@@ -806,6 +810,15 @@ export default function TimeClockClient({
 
                                     <Button
                                         size="lg"
+                                        variant="outline"
+                                        className="w-full sm:w-auto h-12 px-5 border-amber-300 text-amber-800 bg-amber-50 hover:bg-amber-100 font-medium shadow-sm transition-all active:scale-95 gap-2"
+                                        onClick={() => setIsEndShiftOpen(true)}
+                                    >
+                                        <AlertCircle size={18} className="text-amber-600" /> End Shift Early
+                                    </Button>
+
+                                    <Button
+                                        size="lg"
                                         variant="destructive"
                                         className="w-full sm:w-auto h-12 px-6 shadow-sm transition-all active:scale-95"
                                         onClick={openDraftMode}
@@ -813,6 +826,19 @@ export default function TimeClockClient({
                                         <LogOut size={18} className="mr-2" /> Clock Out
                                     </Button>
                                 </div>
+
+                                {/* End Shift Early Modal for Worker (§12.3 & §15) */}
+                                {activeBooking && isEndShiftOpen && (
+                                    <EndBookingModal
+                                        booking={activeBooking}
+                                        open={isEndShiftOpen}
+                                        onOpenChange={setIsEndShiftOpen}
+                                        userRole="worker"
+                                        onSuccess={() => {
+                                            router.refresh();
+                                        }}
+                                    />
+                                )}
 
                                 {/* Review Timesheet (Draft Mode) Dialog */}
                                 <Dialog open={isDraftModeOpen} onOpenChange={setIsDraftModeOpen}>

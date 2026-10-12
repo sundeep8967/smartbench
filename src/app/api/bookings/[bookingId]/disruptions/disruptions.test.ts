@@ -81,11 +81,15 @@ describe('Disruptions, No-Shows & 4-Hour Contest Windows E2E Integration', () =>
                     };
                 }
                 if (table === 'time_entries') {
-                    return {
+                    const mockBuilder: any = {
                         select: vi.fn().mockReturnThis(),
                         eq: vi.fn().mockReturnThis(),
+                        is: vi.fn().mockReturnThis(),
                         gte: vi.fn().mockResolvedValue({ data: [], error: null }),
+                        update: vi.fn().mockReturnThis(),
                     };
+                    mockBuilder.update = vi.fn(() => mockBuilder);
+                    return mockBuilder;
                 }
                 if (table === 'companies') {
                     return {
@@ -169,11 +173,20 @@ describe('Disruptions, No-Shows & 4-Hour Contest Windows E2E Integration', () =>
                 shift_start_time: new Date(now.getTime() + 10 * 60 * 1000).toTimeString().slice(0, 8),
             };
 
-            mockAdmin.from = vi.fn((table: string) => ({
-                select: vi.fn().mockReturnThis(),
-                eq: vi.fn().mockReturnThis(),
-                single: vi.fn().mockResolvedValue({ data: futureShiftBooking, error: null }),
-            }));
+            mockAdmin.from = vi.fn((table: string) => {
+                if (table === 'bookings') {
+                    return {
+                        select: vi.fn().mockReturnThis(),
+                        eq: vi.fn().mockReturnThis(),
+                        single: vi.fn().mockResolvedValue({ data: futureShiftBooking, error: null }),
+                    };
+                }
+                return {
+                    select: vi.fn().mockReturnThis(),
+                    eq: vi.fn().mockReturnThis(),
+                    gte: vi.fn().mockResolvedValue({ data: [], error: null }),
+                };
+            });
 
             const req = new NextRequest('http://localhost/api/bookings/booking_disrupt_1/no-show', {
                 method: 'POST',

@@ -429,6 +429,7 @@ export default function TimesheetPanel({
 
     // Compute shift hours for break section logic
     const shiftHours = useMemo(() => {
+        if (isActiveShift) return scheduledShiftHours;
         if (timeEntry) return calcShiftHours(timeEntry, isActiveShift, scheduledShiftHours);
         if (form.clockIn && form.clockOut) return calcManualHours(form.clockIn, form.clockOut) || scheduledShiftHours;
         return scheduledShiftHours;

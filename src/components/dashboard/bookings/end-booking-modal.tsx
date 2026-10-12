@@ -13,10 +13,11 @@ interface Props {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     onSuccess: () => void;
+    userRole?: "supervisor" | "worker";
 }
 
-// Canonical Mid-Shift Disruption Reason Codes
-const DISRUPTION_REASONS = [
+// Canonical Mid-Shift Disruption Reason Codes for Supervisor / Borrower (§12.3 & §15)
+const SUPERVISOR_DISRUPTION_REASONS = [
     {
         value: "convenience_job_finished",
         label: "Borrower Convenience / Job Finished Early",
@@ -55,14 +56,58 @@ const DISRUPTION_REASONS = [
     },
 ];
 
-export function EndBookingModal({ booking, open, onOpenChange, onSuccess }: Props) {
+// Canonical Mid-Shift Disruption Reason Codes for Dispatched Worker (§12.3, §15 & VALID_REASONS.worker_disruption)
+const WORKER_DISRUPTION_REASONS = [
+    {
+        value: "convenience_leaving_early",
+        label: "Voluntary Early Departure / Need to Leave Early",
+        description: "Personal need or appointment to depart early. Pay actual worked hours; triggers 4-hour contest hold.",
+        type: "walkoff",
+    },
+    {
+        value: "injury_safety_incident",
+        label: "Illness / Injury / Medical Emergency on Site",
+        description: "Worker sustained injury or medical distress on-site. Strict pay for hours worked.",
+        type: "hazard",
+    },
+    {
+        value: "unsafe_working_conditions",
+        label: "Unsafe Worksite Conditions / Immediate Hazard",
+        description: "Hazardous site condition, lack of required PPE, or structural danger. Strict pay for hours worked.",
+        type: "hazard",
+    },
+    {
+        value: "supervisor_dismissed_me_without_app",
+        label: "Supervisor Sent Me Home Early (Verbally)",
+        description: "Supervisor directed you to leave without clocking out through app. Borrower pays worked + unworked tier penalty.",
+        type: "convenience",
+    },
+    {
+        value: "weather_conditions",
+        label: "Severe Weather / Worksite Suspension",
+        description: "Inclement rain, extreme lightning, heat, or freeze shut down the site. Pay actual worked hours.",
+        type: "weather",
+    },
+    {
+        value: "other",
+        label: "Other Personal Emergency / Reason",
+        description: "Unforeseen urgent situation requiring immediate departure.",
+        type: "walkoff",
+    },
+];
+
+export function EndBookingModal({ booking, open, onOpenChange, onSuccess, userRole = "supervisor" }: Props) {
+    const isWorker = userRole === "worker";
+    const availableReasons = isWorker ? WORKER_DISRUPTION_REASONS : SUPERVISOR_DISRUPTION_REASONS;
     const { toast } = useToast();
     const [loading, setLoading] = useState(false);
 
     // Default 8-hour shift, 5 hours actual default for testing convenience
     const scheduledHours = 8;
     const [actualHours, setActualHours] = useState<number>(5);
-    const [reasonCode, setReasonCode] = useState<string>("convenience_job_finished");
+    const [reasonCode, setReasonCode] = useState<string>(
+        isWorker ? "convenience_leaving_early" : "convenience_job_finished"
+    );
     const [workerAgreed, setWorkerAgreed] = useState<boolean>(true);
     const [notes, setNotes] = useState<string>("");
     const [causeSubReason, setCauseSubReason] = useState<string>("poor_workmanship");
@@ -98,15 +143,19 @@ export function EndBookingModal({ booking, open, onOpenChange, onSuccess }: Prop
             borrowerOwed = 0;
             borrowerRefund = fullCost;
             requiresHold = false;
-        } else if (reasonCode === "convenience_job_finished") {
+        } else if (reasonCode === "convenience_job_finished" || reasonCode === "supervisor_dismissed_me_without_app") {
             // §12.3.1: Actual + (<12h% of unworked)
             const unworkedPenaltyHours = (lt12hPct / 100) * unworkedHours;
             billedHours = actualHours + unworkedPenaltyHours;
             borrowerOwed = billedHours * hourlyBorrowerRate;
             borrowerRefund = Math.max(0, fullCost - borrowerOwed);
-            requiresHold = !workerAgreed;
-            if (requiresHold) holdReason = "Worker did not sign mutual early release on-site.";
-        } else if (reasonCode === "dismissed_for_cause" || reasonCode === "worker_walked_off") {
+            requiresHold = reasonCode === "convenience_job_finished" ? !workerAgreed : true;
+            if (requiresHold) {
+                holdReason = reasonCode === "supervisor_dismissed_me_without_app"
+                    ? "Mandatory 4-hour contest window allows supervisor to confirm early verbal dismissal."
+                    : "Worker did not sign mutual early release on-site.";
+            }
+        } else if (reasonCode === "dismissed_for_cause" || reasonCode === "worker_walked_off" || reasonCode === "convenience_leaving_early" || reasonCode === "other") {
             // §12.3.2 / §12.3.3: Actual minus Lender penalty (<12h% of unworked)
             const actualCost = actualHours * hourlyBorrowerRate;
             const lenderPenalty = (lt12hPct / 100) * unworkedHours * hourlyBorrowerRate;
@@ -115,7 +164,7 @@ export function EndBookingModal({ booking, open, onOpenChange, onSuccess }: Prop
             requiresHold = true;
             holdReason = "Mandatory 4-hour contest window allows displaced party to verify incident report.";
         } else {
-            // Weather / Hazard: Pay strictly for actual worked, 97% refund on unworked (absorbing PPF)
+            // Weather / Hazard / Injury / Unsafe Conditions: Pay strictly for actual worked, 97% refund on unworked (absorbing PPF)
             const actualCost = actualHours * hourlyBorrowerRate;
             const unworkedValue = unworkedHours * hourlyBorrowerRate;
             const unworkedRefund = Math.max(0, unworkedValue * 0.97);
@@ -135,7 +184,7 @@ export function EndBookingModal({ booking, open, onOpenChange, onSuccess }: Prop
 
     const handleClose = () => {
         setActualHours(5);
-        setReasonCode("convenience_job_finished");
+        setReasonCode(isWorker ? "convenience_leaving_early" : "convenience_job_finished");
         setWorkerAgreed(true);
         setNotes("");
         onOpenChange(false);
@@ -178,7 +227,7 @@ export function EndBookingModal({ booking, open, onOpenChange, onSuccess }: Prop
         }
     };
 
-    const selectedReasonObj = DISRUPTION_REASONS.find(r => r.value === reasonCode);
+    const selectedReasonObj = availableReasons.find(r => r.value === reasonCode);
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -186,10 +235,10 @@ export function EndBookingModal({ booking, open, onOpenChange, onSuccess }: Prop
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2 text-lg font-bold text-gray-900">
                         <AlertTriangle className="text-orange-500" size={20} />
-                        Report Mid-Shift Disruption / End Shift Early
+                        {isWorker ? "Worker Early Departure / End Shift" : "Report Mid-Shift Disruption / End Shift Early"}
                     </DialogTitle>
                     <DialogDescription className="text-xs text-text-secondary">
-                        Booking #{booking?.id?.slice(0, 8)} · Worker: {booking?.worker?.full_name}
+                        Booking #{booking?.id?.slice(0, 8)} {booking?.worker?.full_name ? `· Worker: ${booking.worker.full_name}` : ""}
                     </DialogDescription>
                 </DialogHeader>
 
@@ -202,7 +251,7 @@ export function EndBookingModal({ booking, open, onOpenChange, onSuccess }: Prop
                             onChange={(e) => setReasonCode(e.target.value)}
                             className="w-full border border-card-border rounded-lg px-3 py-2 text-xs font-medium bg-white focus:outline-none focus:ring-2 focus:ring-blue-400"
                         >
-                            {DISRUPTION_REASONS.map((r) => (
+                            {availableReasons.map((r) => (
                                 <option key={r.value} value={r.value}>
                                     {r.label}
                                 </option>
@@ -318,7 +367,9 @@ export function EndBookingModal({ booking, open, onOpenChange, onSuccess }: Prop
 
                     {/* Notes Field */}
                     <div className="space-y-1">
-                        <Label className="text-xs font-semibold text-gray-700">Supervisor Notes / Explanation</Label>
+                        <Label className="text-xs font-semibold text-gray-700">
+                            {isWorker ? "Worker Explanation / Reason Notes" : "Supervisor Notes / Explanation"}
+                        </Label>
                         <Textarea
                             value={notes}
                             onChange={(e) => setNotes(e.target.value)}
@@ -337,7 +388,7 @@ export function EndBookingModal({ booking, open, onOpenChange, onSuccess }: Prop
                         disabled={loading}
                         className="bg-orange-600 hover:bg-orange-700 text-xs text-white"
                     >
-                        {loading ? <><Loader2 size={13} className="mr-1.5 animate-spin" /> Submitting...</> : "Submit Mid-Shift Disruption"}
+                        {loading ? <><Loader2 size={13} className="mr-1.5 animate-spin" /> Submitting...</> : (isWorker ? "End Shift Early" : "Submit Mid-Shift Disruption")}
                     </Button>
                 </DialogFooter>
             </DialogContent>
