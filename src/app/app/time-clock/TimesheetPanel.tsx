@@ -87,6 +87,20 @@ function isoTo12h(iso: string | null | undefined): string {
     } catch { return "--:-- --"; }
 }
 
+function formatScheduledTime(t?: string | null): string {
+    if (!t) return "";
+    try {
+        if (t.includes("AM") || t.includes("PM")) return t;
+        const [h, m] = t.split(":");
+        const hour = parseInt(h, 10);
+        const ampm = hour >= 12 ? "PM" : "AM";
+        const h12 = hour % 12 || 12;
+        return `${h12}:${m} ${ampm}`;
+    } catch {
+        return t;
+    }
+}
+
 function calcShiftHours(entry: TodayTimeEntry | null, isActive: boolean, fallbackHours: number = 8): number {
     if (!entry?.clock_in) return fallbackHours;
     const start = new Date(entry.clock_in).getTime();
@@ -166,7 +180,7 @@ function parseBreaksFromEntry(entry: TodayTimeEntry | null): {
 
     let parsedList: Array<{ start: string; end: string; duration_minutes?: number }> = [];
     if (entry.notes) {
-        const match = entry.notes.match(/\[BREAKS_JSON:(.*?)\]/);
+        const match = entry.notes.match(/\[BREAKS_JSON:(\[[\s\S]*?\])\]/);
         if (match && match[1]) {
             try {
                 parsedList = JSON.parse(match[1]);
@@ -187,8 +201,8 @@ function parseBreaksFromEntry(entry: TodayTimeEntry | null): {
             result.break2 = { start: parsedList[2].start, end: parsedList[2].end };
         }
     } else {
-        // Fallback for single break entries
-        if (entry.break_start || entry.break_end) {
+        // Fallback for single break entries: only populate if break_start is valid
+        if (entry.break_start) {
             result.break1 = { start: entry.break_start, end: entry.break_end };
         }
     }
@@ -197,9 +211,9 @@ function parseBreaksFromEntry(entry: TodayTimeEntry | null): {
     if (entry.break_start) {
         if (!result.break1.start) {
             result.break1 = { start: entry.break_start, end: null };
-        } else if (!result.lunch.start && result.break1.end) {
+        } else if (!result.lunch.start) {
             result.lunch = { start: entry.break_start, end: null };
-        } else if (!result.break2.start && result.lunch.end) {
+        } else if (!result.break2.start) {
             result.break2 = { start: entry.break_start, end: null };
         }
     }
@@ -420,10 +434,30 @@ export default function TimesheetPanel({
         return scheduledShiftHours;
     }, [timeEntry, isActiveShift, form.clockIn, form.clockOut, scheduledShiftHours]);
 
-    const breakSections = useMemo(
-        () => getBreakSections(shiftHours, breakPolicy),
-        [shiftHours, breakPolicy]
-    );
+    const parsedBreaks = useMemo(() => parseBreaksFromEntry(timeEntry), [timeEntry]);
+
+    const breakSections = useMemo(() => {
+        const sections = getBreakSections(shiftHours, breakPolicy);
+        if ((parsedBreaks.lunch.start || parsedBreaks.lunch.end) && !sections.some(s => s.id === "lunch")) {
+            sections.push({
+                id: "lunch",
+                startLabel: "Lunch  Start Time",
+                endLabel: "Lunch  End Time",
+                type: "lunch",
+                durationMins: (breakPolicy || DEFAULT_POLICY).lunch_duration_minutes || 30
+            });
+        }
+        if ((parsedBreaks.break2.start || parsedBreaks.break2.end) && !sections.some(s => s.id === "break2")) {
+            sections.push({
+                id: "break2",
+                startLabel: "Break  Start Time",
+                endLabel: "Break  End Time",
+                type: "break",
+                durationMins: (breakPolicy || DEFAULT_POLICY).break_duration_minutes || 15
+            });
+        }
+        return sections;
+    }, [shiftHours, breakPolicy, parsedBreaks]);
 
     const isLocked = timeEntry?.status === "Verified";
     const isPendingVerification = timeEntry?.status === "Pending_Verification";
@@ -525,8 +559,6 @@ export default function TimesheetPanel({
     };
 
     // ── RENDER: Active Shift Preview (read-only snapshot while clocked in) ──
-    const parsedBreaks = parseBreaksFromEntry(timeEntry);
-
     if (isActiveShift && timeEntry) {
         return (
             <Card className="border-card-border shadow-sm" noPadding>
@@ -544,7 +576,7 @@ export default function TimesheetPanel({
                     {/* Shift Start Row (Row 1: Left column only) */}
                     <div className="grid grid-cols-2 gap-4">
                         <TimeFieldDisplay
-                            label={booking.shift_start_time ? "Shift Start (Clocked In)" : "Shift  Start Time"}
+                            label={booking.shift_start_time ? `Actual Clock-In (Sched: ${formatScheduledTime(booking.shift_start_time)})` : "Shift Start Time"}
                             isoValue={timeEntry.clock_in}
                             isLocked={true}
                         />
@@ -572,7 +604,11 @@ export default function TimesheetPanel({
 
                     {/* Shift End Row (Final Row: Left column only) */}
                     <div className="grid grid-cols-2 gap-4">
-                        <TimeFieldDisplay label="Shift  End Time" isoValue={null} isLocked={true} />
+                        <TimeFieldDisplay
+                            label={booking.shift_end_time ? `Shift End Time (Sched: ${formatScheduledTime(booking.shift_end_time)})` : "Shift End Time"}
+                            isoValue={null}
+                            isLocked={true}
+                        />
                         <div />
                     </div>
 
@@ -628,7 +664,7 @@ export default function TimesheetPanel({
                         {/* Shift Start Row (Row 1: Left column only) */}
                         <div className="grid grid-cols-2 gap-4">
                             <TimeFieldDisplay
-                                label={booking.shift_start_time ? "Shift Start (Clocked In)" : "Shift  Start Time"}
+                                label={booking.shift_start_time ? `Actual Clock-In (Sched: ${formatScheduledTime(booking.shift_start_time)})` : "Shift Start Time"}
                                 isoValue={timeEntry.clock_in}
                                 isLocked={isLocked}
                                 onEdit={() => openEdit("clock_in", "Shift Start Time", timeEntry.clock_in)}
@@ -669,7 +705,7 @@ export default function TimesheetPanel({
                         {/* Shift End Row (Final Row: Left column only) */}
                         <div className="grid grid-cols-2 gap-4">
                             <TimeFieldDisplay
-                                label="Shift  End Time"
+                                label={booking.shift_end_time ? `Shift End Time (Sched: ${formatScheduledTime(booking.shift_end_time)})` : "Shift End Time"}
                                 isoValue={timeEntry.clock_out}
                                 isLocked={isLocked}
                                 canEnter={!timeEntry.clock_out}

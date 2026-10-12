@@ -288,7 +288,7 @@ export async function timeClockAction(
             // Parse existing breaks from notes if present
             let existingBreaks: Array<{ start: string; end: string; duration_minutes: number }> = [];
             const notesStr = entry.notes || '';
-            const match = notesStr.match(/\[BREAKS_JSON:(.*?)\]/);
+            const match = notesStr.match(/\[BREAKS_JSON:(\[[\s\S]*?\])\]/);
             if (match && match[1]) {
                 try {
                     existingBreaks = JSON.parse(match[1]);
@@ -304,7 +304,7 @@ export async function timeClockAction(
             });
 
             // Update notes with updated [BREAKS_JSON:...] tag
-            const cleanedNotes = notesStr.replace(/\[BREAKS_JSON:.*?\]/g, '').trim();
+            const cleanedNotes = notesStr.replace(/\[BREAKS_JSON:\[[\s\S]*?\]\]/g, '').trim();
             const updatedNotes = `${cleanedNotes ? cleanedNotes + ' ' : ''}[BREAKS_JSON:${JSON.stringify(existingBreaks)}]`;
 
             const { data, error } = await supabase
@@ -552,12 +552,27 @@ export async function submitManualTimesheetForBookingAction(params: {
         calcMins(params.lunchStart, params.lunchEnd) +
         calcMins(params.break2Start, params.break2End);
 
-    const noteParts = [
+    const breaksList: Array<{ start: string; end: string; duration_minutes: number }> = [];
+    if (params.break1Start && params.break1End) {
+        breaksList.push({ start: toISO(params.break1Start), end: toISO(params.break1End), duration_minutes: calcMins(params.break1Start, params.break1End) });
+    }
+    if (params.lunchStart && params.lunchEnd) {
+        breaksList.push({ start: toISO(params.lunchStart), end: toISO(params.lunchEnd), duration_minutes: calcMins(params.lunchStart, params.lunchEnd) });
+    }
+    if (params.break2Start && params.break2End) {
+        breaksList.push({ start: toISO(params.break2Start), end: toISO(params.break2End), duration_minutes: calcMins(params.break2Start, params.break2End) });
+    }
+
+    let noteParts = [
         `[Manual Entry] ${params.reason}`,
         params.break1Start ? `Break1: ${params.break1Start}–${params.break1End}` : null,
         params.lunchStart ? `Lunch: ${params.lunchStart}–${params.lunchEnd}` : null,
         params.break2Start ? `Break2: ${params.break2Start}–${params.break2End}` : null,
     ].filter(Boolean).join(' | ');
+
+    if (breaksList.length > 0) {
+        noteParts = `${noteParts} [BREAKS_JSON:${JSON.stringify(breaksList)}]`;
+    }
 
     const { error } = await supabase
         .from('time_entries')

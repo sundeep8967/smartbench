@@ -3,7 +3,13 @@ import { redirect } from "next/navigation";
 import TimeClockClient from "./TimeClockClient";
 import { SupervisorJobsiteDashboard, type SupervisorJobsiteWorker } from "./SupervisorJobsiteDashboard";
 
-export default async function TimeClockPage() {
+export default async function TimeClockPage({
+    searchParams,
+}: {
+    searchParams?: Promise<{ view?: string }>;
+}) {
+    const sp = await searchParams;
+    const requestedView = sp?.view; // 'worker' | 'supervisor'
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
 
@@ -226,7 +232,13 @@ export default async function TimeClockPage() {
     // ── Supervisor Jobsite Oversight View ──────────────────────────────────
     // If user is a supervisor/manager/admin AND has no personal active shift,
     // show the Jobsite Oversight view for all borrowed workers scheduled on their job sites.
-    if (isSupervisorOrAdmin && !activeShiftRes.data) {
+    // If the user explicitly requested ?view=worker or has an active personal booking to clock into (and did not explicitly ask for ?view=supervisor), prioritize Worker view.
+    const shouldShowSupervisorView = 
+        requestedView === 'supervisor' ||
+        (isSupervisorOrAdmin && !activeShiftRes.data && !resolvedBookingRes.data && requestedView !== 'worker') ||
+        (isSupervisorOrAdmin && !activeShiftRes.data && requestedView === 'supervisor');
+
+    if (shouldShowSupervisorView) {
         const adminSupabase = await createAdminClient();
 
         // 1. Fetch bookings for today where this company is the borrower (or supervisor is site contact)
@@ -328,6 +340,7 @@ export default async function TimeClockPage() {
                         workers={supervisorWorkers}
                         supervisorOnSite={!!checkinDoc}
                         companyName={(member as any).company?.name}
+                        hasPersonalBooking={!!resolvedBookingRes.data}
                     />
                 </div>
             );
