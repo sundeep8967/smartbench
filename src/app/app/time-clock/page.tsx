@@ -3,7 +3,13 @@ import { redirect } from "next/navigation";
 import TimeClockClient from "./TimeClockClient";
 import { SupervisorJobsiteDashboard, type SupervisorJobsiteWorker } from "./SupervisorJobsiteDashboard";
 
-export default async function TimeClockPage() {
+export default async function TimeClockPage({
+    searchParams,
+}: {
+    searchParams?: Promise<{ view?: string }>;
+}) {
+    const sp = await searchParams;
+    const requestedView = sp?.view; // 'worker' | 'supervisor'
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
 
@@ -60,7 +66,7 @@ export default async function TimeClockPage() {
         // Primary: booking dates include today.
         supabase
             .from('bookings')
-            .select('id, start_date, end_date, status, lender_company_id, insurance_status, shift_start_time, shift_end_time, project:projects(id, name, address)')
+            .select('id, borrower_company_id, start_date, end_date, status, lender_company_id, insurance_status, shift_start_time, shift_end_time, project:projects(id, name, address)')
             .eq('worker_id', user.id)
             .in('status', ['Confirmed', 'Active', 'confirmed', 'active'])
             .lte('start_date', todayStr)
@@ -77,7 +83,7 @@ export default async function TimeClockPage() {
     if (!bookingRes.data && activeShiftRes.data?.booking_id) {
         const { data: linkedBooking } = await supabase
             .from('bookings')
-            .select('id, start_date, end_date, status, lender_company_id, insurance_status, shift_start_time, shift_end_time, project:projects(id, name, address)')
+            .select('id, borrower_company_id, start_date, end_date, status, lender_company_id, insurance_status, shift_start_time, shift_end_time, project:projects(id, name, address)')
             .eq('id', activeShiftRes.data.booking_id)
             .maybeSingle();
         if (linkedBooking) {
@@ -226,7 +232,13 @@ export default async function TimeClockPage() {
     // ── Supervisor Jobsite Oversight View ──────────────────────────────────
     // If user is a supervisor/manager/admin AND has no personal active shift,
     // show the Jobsite Oversight view for all borrowed workers scheduled on their job sites.
-    if (isSupervisorOrAdmin && !activeShiftRes.data) {
+    // If the user explicitly requested ?view=worker or has an active personal booking to clock into (and did not explicitly ask for ?view=supervisor), prioritize Worker view.
+    const shouldShowSupervisorView = 
+        requestedView === 'supervisor' ||
+        (isSupervisorOrAdmin && !activeShiftRes.data && !resolvedBookingRes.data && requestedView !== 'worker') ||
+        (isSupervisorOrAdmin && !activeShiftRes.data && requestedView === 'supervisor');
+
+    if (shouldShowSupervisorView) {
         const adminSupabase = await createAdminClient();
 
         // 1. Fetch bookings for today where this company is the borrower (or supervisor is site contact)
@@ -328,6 +340,7 @@ export default async function TimeClockPage() {
                         workers={supervisorWorkers}
                         supervisorOnSite={!!checkinDoc}
                         companyName={(member as any).company?.name}
+                        hasPersonalBooking={!!resolvedBookingRes.data}
                     />
                 </div>
             );
@@ -335,14 +348,27 @@ export default async function TimeClockPage() {
     }
 
     // Check if a supervisor has checked into the jobsite for this booking today
+    // Note: user_agreements table has RLS restricting queries to the signer's own user_id.
+    // We use createAdminClient() here so workers can see supervisor presence for their booking/company.
     let supervisorOnSiteToday = false;
     if (resolvedBookingRes.data) {
-        const { data: supCheckin } = await supabase
+        const b = resolvedBookingRes.data as any;
+        const adminSupabase = await createAdminClient();
+        
+        let query = adminSupabase
             .from('user_agreements')
             .select('id')
-            .eq('agreement_type', `Supervisor_Jobsite_Checkin_${todayStr}`)
-            .limit(1)
-            .maybeSingle();
+            .eq('agreement_type', `Supervisor_Jobsite_Checkin_${todayStr}`);
+
+        if (b.borrower_company_id && b.id) {
+            query = query.or(`booking_id.eq.${b.id},company_id.eq.${b.borrower_company_id}`);
+        } else if (b.id) {
+            query = query.eq('booking_id', b.id);
+        } else if (b.borrower_company_id) {
+            query = query.eq('company_id', b.borrower_company_id);
+        }
+
+        const { data: supCheckin } = await query.limit(1).maybeSingle();
         if (supCheckin) supervisorOnSiteToday = true;
     }
 

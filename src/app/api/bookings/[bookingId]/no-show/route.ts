@@ -58,7 +58,8 @@ export async function POST(
         const now = new Date();
         const shiftStartStr = booking.shift_start_time || "07:00:00";
         const todayStr = now.toISOString().split('T')[0];
-        const scheduledStart = new Date(`${todayStr}T${shiftStartStr}`);
+        const [shH, shM] = shiftStartStr.split(':').map(Number);
+        const scheduledStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), shH, shM || 0, 0);
 
         const minutesPastStart = (now.getTime() - scheduledStart.getTime()) / (1000 * 60);
 

@@ -69,13 +69,16 @@ export async function POST(
         // Map disruption reason code
         const disruptionType: DisruptionType = 
             reason_code === 'convenience_job_finished' ? 'convenience_job_finished'
+            : reason_code === 'supervisor_dismissed_me_without_app' ? 'convenience_job_finished'
             : reason_code === 'dismissed_for_cause' ? 'dismissed_for_cause'
             : reason_code === 'trial_period_rejection' ? 'trial_period_rejection'
             : reason_code === 'weather_conditions' ? 'weather_conditions'
             : reason_code === 'worker_walked_off' ? 'worker_walked_off'
+            : reason_code === 'convenience_leaving_early' ? 'worker_walked_off'
             : reason_code === 'injury_safety_incident' ? 'injury_safety_incident'
+            : reason_code === 'unsafe_working_conditions' ? 'jobsite_hazard_equipment_failure'
             : reason_code === 'jobsite_hazard_or_equipment_failure' ? 'jobsite_hazard_equipment_failure'
-            : 'convenience_job_finished';
+            : 'worker_walked_off';
 
         // Load tier
         let tier = booking.cancellation_tier_snapshot;
@@ -116,6 +119,22 @@ export async function POST(
         const contestDeadline = settlement.requiresFourHourHold
             ? new Date(now.getTime() + 4 * 60 * 60 * 1000).toISOString()
             : null;
+
+        // Auto clock out any active/open time entries for this worker on this booking
+        if (booking.worker_id) {
+            const autoApprovalAt = new Date(now.getTime() + 4 * 60 * 60 * 1000);
+            await adminSupabase
+                .from('time_entries')
+                .update({
+                    clock_out: now.toISOString(),
+                    status: 'Pending_Verification',
+                    auto_approval_at: autoApprovalAt.toISOString(),
+                    updated_at: now.toISOString(),
+                })
+                .eq('booking_id', bookingId)
+                .eq('user_id', booking.worker_id)
+                .is('clock_out', null);
+        }
 
         // If not holding, execute Stripe refund if borrower refund is due
         let stripeRefundId: string | null = null;

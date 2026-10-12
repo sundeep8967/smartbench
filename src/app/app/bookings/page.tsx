@@ -42,6 +42,19 @@ const REASON_CODES_LENDER = [
     { value: "other", label: "Other (Requires Explanation)", description: "Custom specific explanation" },
 ];
 
+function formatDateSafe(dateStr?: string | null): string {
+    if (!dateStr) return "—";
+    // If it's a date-only string like "2026-10-09", parse year/month/day directly to avoid UTC rollback
+    const match = String(dateStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (match) {
+        const [, y, m, d] = match;
+        // Construct local date without timezone offset
+        return new Date(Number(y), Number(m) - 1, Number(d)).toLocaleDateString();
+    }
+    const parsed = new Date(dateStr);
+    return isNaN(parsed.getTime()) ? String(dateStr) : parsed.toLocaleDateString();
+}
+
 function formatTime12(t?: string | null) {
     if (!t) return null;
     if (t.includes('T')) {
@@ -435,8 +448,8 @@ export default function BookingsPage() {
             Worker: b.worker?.full_name || "Unknown",
             Project: b.project?.name || "N/A",
             Status: b.status,
-            Start_Date: new Date(b.start_date).toLocaleDateString(),
-            End_Date: new Date(b.end_date).toLocaleDateString(),
+            Start_Date: formatDateSafe(b.start_date),
+            End_Date: formatDateSafe(b.end_date),
             Total_Amount: `$${(Number(b.total_amount) / 100).toFixed(2)}`,
             Role: b.is_lender ? "Lender" : "Borrower"
         }));
@@ -935,7 +948,7 @@ export default function BookingsPage() {
                                     <div className="flex justify-between">
                                         <span className="text-text-tertiary">Dates:</span>
                                         <span className="font-medium text-gray-900">
-                                            {new Date(approveTarget.start_date).toLocaleDateString()} – {new Date(approveTarget.end_date).toLocaleDateString()}
+                                            {formatDateSafe(approveTarget.start_date)} – {formatDateSafe(approveTarget.end_date)}
                                         </span>
                                     </div>
                                     <div className="flex justify-between">
@@ -1280,14 +1293,14 @@ export default function BookingsPage() {
                                             }
                                             return (
                                                 <span>
-                                                    {new Date(booking.start_date).toLocaleDateString()}{shiftDetails}{hoursFormatted ? ` (${hoursFormatted})` : ''}
+                                                    {formatDateSafe(booking.start_date)}{shiftDetails}{hoursFormatted ? ` (${hoursFormatted})` : ''}
                                                 </span>
                                             );
                                         }
 
                                         return (
                                             <span>
-                                                {new Date(booking.start_date).toLocaleDateString()} - {new Date(booking.end_date).toLocaleDateString()}
+                                                {formatDateSafe(booking.start_date)} - {formatDateSafe(booking.end_date)}
                                                 {booking.shift_start_time && booking.shift_end_time ? ` • ${formatTime12(booking.shift_start_time)} – ${formatTime12(booking.shift_end_time)}` : ''}
                                             </span>
                                         );
@@ -1500,7 +1513,7 @@ export default function BookingsPage() {
                                                     return (
                                                         <div>
                                                             <p className="font-medium text-gray-900">
-                                                                {new Date(booking.start_date).toLocaleDateString()}
+                                                                {formatDateSafe(booking.start_date)}
                                                             </p>
                                                             {shiftDetails && (
                                                                 <p className="text-xs text-text-tertiary">
@@ -1518,7 +1531,7 @@ export default function BookingsPage() {
                                                 return (
                                                     <div>
                                                         <p className="font-medium text-gray-900">
-                                                            {new Date(booking.start_date).toLocaleDateString()} – {new Date(booking.end_date).toLocaleDateString()}
+                                                            {formatDateSafe(booking.start_date)} – {formatDateSafe(booking.end_date)}
                                                         </p>
                                                         {subText && (
                                                             <p className="text-xs text-text-tertiary">

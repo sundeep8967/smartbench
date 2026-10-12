@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import Link from "next/link";
 import TimesheetPanel, { type TodayTimeEntry, type ActiveBooking } from "./TimesheetPanel";
+import { EndBookingModal } from "@/components/dashboard/bookings/end-booking-modal";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -34,9 +35,23 @@ async function captureGps(): Promise<GpsCoords | null> {
         navigator.geolocation.getCurrentPosition(
             (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy }),
             () => resolve(null),
-            { timeout: 8000, enableHighAccuracy: true }
+            { timeout: 15000, enableHighAccuracy: true }
         );
     });
+}
+
+function formatScheduledTime(t?: string | null): string {
+    if (!t) return "";
+    try {
+        if (t.includes("AM") || t.includes("PM")) return t;
+        const [h, m] = t.split(":");
+        const hour = parseInt(h, 10);
+        const ampm = hour >= 12 ? "PM" : "AM";
+        const h12 = hour % 12 || 12;
+        return `${h12}:${m} ${ampm}`;
+    } catch {
+        return t;
+    }
 }
 
 interface TimeEntry {
@@ -59,6 +74,33 @@ interface BreakPolicy {
     lunch_required_after_hours: number;
     lunch_duration_minutes: number;
     lunch_is_paid: boolean;
+}
+
+// ─── Isolated Elapsed Timer Component ─────────────────────────────────────────
+// Encapsulates the 1-second interval inside its own component so timer ticks
+// never trigger re-renders of TimeClockClient or its parent tree.
+function ElapsedShiftTimer({ clockInTime }: { clockInTime?: string | null }) {
+    const calc = () => {
+        if (!clockInTime) return 0;
+        return Math.max(0, Math.floor((Date.now() - new Date(clockInTime).getTime()) / 1000));
+    };
+
+    const [seconds, setSeconds] = useState(calc);
+
+    useEffect(() => {
+        if (!clockInTime) return;
+
+        const id = setInterval(() => {
+            setSeconds(Math.max(0, Math.floor((Date.now() - new Date(clockInTime).getTime()) / 1000)));
+        }, 1000);
+
+        return () => clearInterval(id);
+    }, [clockInTime]);
+
+    const format = (s: number) =>
+        `${Math.floor(s / 3600).toString().padStart(2, "0")}:${Math.floor((s % 3600) / 60).toString().padStart(2, "0")}:${(s % 60).toString().padStart(2, "0")}`;
+
+    return <>{format(seconds)}</>;
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -147,7 +189,6 @@ export default function TimeClockClient({
     // Project ID comes from the booking (no more manual project selector)
     const effectiveProjectId = activeBooking?.project?.id ?? "";
 
-    const [elapsed, setElapsed] = useState(0);
     const [gpsStatus, setGpsStatus] = useState<"idle" | "capturing" | "captured" | "denied">("idle");
     const fileInputRef = useRef<HTMLInputElement>(null);
     const [uploadingPhoto, setUploadingPhoto] = useState(false);
@@ -164,6 +205,9 @@ export default function TimeClockClient({
     const [isSickModalOpen, setIsSickModalOpen] = useState(false);
     const [sickReason, setSickReason] = useState("");
     const [reportingSick, setReportingSick] = useState(false);
+
+    // End Shift Early / Disruption Modal for Worker
+    const [isEndShiftOpen, setIsEndShiftOpen] = useState(false);
 
     // Safety Orientation Modal (Legal.md §1 Matrix: Row 11)
     const [isOrientationModalOpen, setIsOrientationModalOpen] = useState(
@@ -319,29 +363,33 @@ export default function TimeClockClient({
 
     const isOptimistic = optimisticActiveShift?.id === "temp_optimistic_id";
 
-    const clockInTime = optimisticActiveShift?.clock_in;
-
-    // Live elapsed timer
-    useEffect(() => {
-        if (!clockInTime) {
-            setElapsed(0);
-            return;
+    const effectiveTodayEntry = useMemo(() => {
+        if (!todayTimeEntry && !optimisticActiveShift) return null;
+        if (!todayTimeEntry) {
+            return optimisticActiveShift ? {
+                id: optimisticActiveShift.id,
+                clock_in: optimisticActiveShift.clock_in,
+                clock_out: optimisticActiveShift.clock_out,
+                break_start: optimisticActiveShift.break_start,
+                break_end: optimisticActiveShift.break_end,
+                total_break_minutes: optimisticActiveShift.total_break_minutes || 0,
+                status: optimisticActiveShift.status || 'Active',
+                notes: null,
+            } : null;
         }
-        if (isDraftModeOpen) return;
+        if (optimisticActiveShift) {
+            return {
+                ...todayTimeEntry,
+                clock_in: optimisticActiveShift.clock_in ?? todayTimeEntry.clock_in,
+                clock_out: optimisticActiveShift.clock_out ?? todayTimeEntry.clock_out,
+                break_start: optimisticActiveShift.break_start !== undefined ? optimisticActiveShift.break_start : todayTimeEntry.break_start,
+                break_end: optimisticActiveShift.break_end !== undefined ? optimisticActiveShift.break_end : todayTimeEntry.break_end,
+            };
+        }
+        return todayTimeEntry;
+    }, [todayTimeEntry, optimisticActiveShift]);
 
-        const calc = () => Math.floor((Date.now() - new Date(clockInTime).getTime()) / 1000);
-        
-        // Initial tick without triggering re-render cascades
-        const initial = calc();
-        setElapsed(initial);
-
-        const id = setInterval(() => {
-            const next = calc();
-            setElapsed(next);
-        }, 1000);
-
-        return () => clearInterval(id);
-    }, [clockInTime, isDraftModeOpen]);
+    const clockInTime = optimisticActiveShift?.clock_in;
 
     // ─── Action Handler ───────────────────────────────────────────────────────
 
@@ -703,7 +751,7 @@ export default function TimeClockClient({
 
                                 <div className="flex flex-col items-center justify-center py-10">
                                     <div className="text-7xl font-mono font-bold text-gray-900 tracking-wider">
-                                        {formatTime(elapsed)}
+                                        <ElapsedShiftTimer clockInTime={optimisticActiveShift.clock_in} />
                                     </div>
                                     <div className="mt-4 text-center space-y-1">
                                         <p className="text-gray-900 font-semibold text-sm">
@@ -712,7 +760,7 @@ export default function TimeClockClient({
                                         </p>
                                         {(activeBooking?.shift_start_time || activeBooking?.shift_end_time) && (
                                             <p className="text-xs text-text-tertiary">
-                                                Scheduled Shift: {activeBooking.shift_start_time || "—"} – {activeBooking.shift_end_time || "—"}
+                                                Scheduled Shift: {formatScheduledTime(activeBooking.shift_start_time) || "—"} – {formatScheduledTime(activeBooking.shift_end_time) || "—"}
                                             </p>
                                         )}
                                     </div>
@@ -762,6 +810,15 @@ export default function TimeClockClient({
 
                                     <Button
                                         size="lg"
+                                        variant="outline"
+                                        className="w-full sm:w-auto h-12 px-5 border-amber-300 text-amber-800 bg-amber-50 hover:bg-amber-100 font-medium shadow-sm transition-all active:scale-95 gap-2"
+                                        onClick={() => setIsEndShiftOpen(true)}
+                                    >
+                                        <AlertCircle size={18} className="text-amber-600" /> End Shift Early
+                                    </Button>
+
+                                    <Button
+                                        size="lg"
                                         variant="destructive"
                                         className="w-full sm:w-auto h-12 px-6 shadow-sm transition-all active:scale-95"
                                         onClick={openDraftMode}
@@ -770,11 +827,27 @@ export default function TimeClockClient({
                                     </Button>
                                 </div>
 
+                                {/* End Shift Early Modal for Worker (§12.3 & §15) */}
+                                {activeBooking && isEndShiftOpen && (
+                                    <EndBookingModal
+                                        booking={activeBooking}
+                                        open={isEndShiftOpen}
+                                        onOpenChange={setIsEndShiftOpen}
+                                        userRole="worker"
+                                        onSuccess={() => {
+                                            router.refresh();
+                                        }}
+                                    />
+                                )}
+
                                 {/* Review Timesheet (Draft Mode) Dialog */}
                                 <Dialog open={isDraftModeOpen} onOpenChange={setIsDraftModeOpen}>
                                     <DialogContent className="sm:max-w-[425px]">
                                         <DialogHeader>
                                             <DialogTitle>Review Timesheet (Clock Out)</DialogTitle>
+                                            <p className="text-xs text-text-tertiary mt-1">
+                                                You can clock out at any time. Early clock-outs are permitted and recorded accurately.
+                                            </p>
                                         </DialogHeader>
                                         <form onSubmit={handleDraftModeSubmit} className="space-y-4 py-4">
                                             <div className="grid grid-cols-2 gap-4">
@@ -802,8 +875,17 @@ export default function TimeClockClient({
                                                     Cancel
                                                 </Button>
                                                 <Button type="submit" disabled={draftSubmitting} className="bg-red-600 text-white hover:bg-red-700">
-                                                    {draftSubmitting ? <Loader2 size={16} className="animate-spin mr-2" /> : <LogOut size={16} className="mr-2" />}
-                                                    Confirm & Clock Out
+                                                    {draftSubmitting ? (
+                                                        <>
+                                                            <Loader2 size={16} className="animate-spin mr-2" />
+                                                            {gpsStatus === "capturing" ? "Acquiring GPS..." : "Clocking Out..."}
+                                                        </>
+                                                    ) : (
+                                                        <>
+                                                            <LogOut size={16} className="mr-2" />
+                                                            Confirm & Clock Out
+                                                        </>
+                                                    )}
                                                 </Button>
                                             </DialogFooter>
                                         </form>
@@ -943,7 +1025,7 @@ export default function TimeClockClient({
                 {/* ── Timesheet Panel (shown when booking exists) ── */}
                 {activeBooking && (
                     <TimesheetPanel
-                        timeEntry={todayTimeEntry}
+                        timeEntry={effectiveTodayEntry}
                         booking={activeBooking}
                         breakPolicy={breakPolicy}
                         isActiveShift={!!optimisticActiveShift}

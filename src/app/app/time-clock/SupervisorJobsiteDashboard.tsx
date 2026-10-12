@@ -39,9 +39,10 @@ interface Props {
     workers: SupervisorJobsiteWorker[];
     supervisorOnSite: boolean;
     companyName?: string;
+    hasPersonalBooking?: boolean;
 }
 
-export function SupervisorJobsiteDashboard({ workers, supervisorOnSite: initialOnSite, companyName }: Props) {
+export function SupervisorJobsiteDashboard({ workers, supervisorOnSite: initialOnSite, companyName, hasPersonalBooking }: Props) {
     const { toast } = useToast();
     const router = useRouter();
     const [supervisorOnSite, setSupervisorOnSite] = useState(initialOnSite);
@@ -173,6 +174,15 @@ export function SupervisorJobsiteDashboard({ workers, supervisorOnSite: initialO
                                 Review Timesheets
                             </Button>
                         </Link>
+
+                        {hasPersonalBooking && (
+                            <Link href="/app/time-clock?view=worker">
+                                <Button className="bg-primary hover:bg-primary/90 text-white text-xs gap-1.5 shadow-sm font-semibold">
+                                    <Clock size={14} />
+                                    My Personal Time Clock
+                                </Button>
+                            </Link>
+                        )}
                     </div>
                 </div>
 
