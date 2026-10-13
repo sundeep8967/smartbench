@@ -281,7 +281,7 @@ export default function MarketplacePage() {
     const [startTimes, setStartTimes] = useState<string[]>(["Any"]);
     const [filterStartDate, setFilterStartDate] = useState<Date | undefined>(undefined);
     const [filterEndDate, setFilterEndDate] = useState<Date | undefined>(undefined);
-    const [sortBy, setSortBy] = useState("top_rated");
+    const [sortBy, setSortBy] = useState("best_match");
     const [selectedSectors, setSelectedSectors] = useState<string[]>([]);
     const [selectedProjectTypes, setSelectedProjectTypes] = useState<string[]>([]);
 
@@ -1814,8 +1814,8 @@ export default function MarketplacePage() {
                                             </div>
                                         </SelectTrigger>
                                         <SelectContent align="end" className="min-w-[185px]">
-                                            <SelectItem value="top_rated">Top Rated</SelectItem>
                                             <SelectItem value="best_match">Best Match</SelectItem>
+                                            <SelectItem value="top_rated">Top Rated</SelectItem>
                                             <SelectItem value="lowest_price">Lowest Price</SelectItem>
                                             <SelectItem value="experience">Most Experience</SelectItem>
                                         </SelectContent>
