@@ -31,7 +31,8 @@ import { SmsProviderManager } from "@/components/admin/sms-provider-manager";
 import { BetaAccessManager } from "@/components/admin/beta-access-manager";
 import { CredentialVerification } from "@/components/admin/credential-verification";
 import { AgreementsManagement } from "@/components/admin/agreements-management";
-import { Layers } from "lucide-react";
+import { CancellationTiersManager } from "@/components/admin/cancellation-tiers-manager";
+import { Layers, ShieldAlert } from "lucide-react";
 
 function StatCard({
     title, value, sub, icon: Icon, color,
@@ -113,6 +114,7 @@ export default function SuperAdminPage() {
                     <TabsTrigger value="timeline">Timeline</TabsTrigger>
                     <TabsTrigger value="disputes">Evidence View</TabsTrigger>
                     <TabsTrigger value="wednesday">Wednesday Rule</TabsTrigger>
+                    <TabsTrigger value="cancellation-tiers"><ShieldAlert size={13} className="mr-1" />Cancellation Tiers</TabsTrigger>
                     <TabsTrigger value="retention">Data Retention</TabsTrigger>
                     <TabsTrigger value="catalog"><Layers size={13} className="mr-1" />Catalog</TabsTrigger>
                     <TabsTrigger value="credentials">🛡️ Credentials</TabsTrigger>
@@ -391,6 +393,10 @@ export default function SuperAdminPage() {
 
                 <TabsContent value="wednesday" forceMount className="data-[state=inactive]:hidden">
                     <WednesdayControlCenter />
+                </TabsContent>
+
+                <TabsContent value="cancellation-tiers" forceMount className="data-[state=inactive]:hidden">
+                    <CancellationTiersManager />
                 </TabsContent>
 
                 <TabsContent value="retention" forceMount className="data-[state=inactive]:hidden">
