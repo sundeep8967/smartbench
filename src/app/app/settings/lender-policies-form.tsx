@@ -376,7 +376,7 @@ export function LenderPoliciesForm({ company, initialData, companyId, onSaved }:
                 <Card className="shadow-sm border-card-border">
                     <CardHeader className="border-b border-card-border bg-gray-50/50 pb-3">
                         <div className="flex items-center gap-1.5">
-                            <CardTitle className="text-base font-bold text-gray-900">Cancellation & Reliability Policy</CardTitle>
+                            <CardTitle className="text-base font-bold text-gray-900">Cancellation Policy</CardTitle>
                             <InfoTooltip
                                 side="top"
                                 content="Set the cancellation fee schedule for your listings. Levels range from Flexible (Level 1) to Strict (Level 6), with dynamically derived recall notice windows."
@@ -399,7 +399,7 @@ export function LenderPoliciesForm({ company, initialData, companyId, onSaved }:
                                     ) : (
                                         cancellationTiers.map(t => (
                                             <SelectItem key={t.id} value={t.id}>
-                                                Level {t.level}: {t.name} (Min Notice: {t.min_notice_hours}h)
+                                                {t.name}
                                             </SelectItem>
                                         ))
                                     )}
