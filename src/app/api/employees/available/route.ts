@@ -919,8 +919,8 @@ export async function GET(request: NextRequest) {
 
             // Lender company — MASKED: only show after checkout/approval
             lender_company_id: avail?.company_id ?? null,
-            lender_city: avail?.city ?? w.home_city ?? null,
-            lender_state: getStateAbbreviation(avail?.state ?? w.home_state) || null,
+            lender_city: w.home_city ?? avail?.city ?? null,
+            lender_state: getStateAbbreviation(w.home_state ?? avail?.state) || null,
             // NOTE: lender_company_name is intentionally WITHHELD until booking is confirmed
             lender_break_policy: avail?.break_policy ?? null,
             lender_break_duration_minutes: avail?.break_duration_minutes ?? null,
