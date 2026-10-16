@@ -563,18 +563,36 @@ export function WorkerProfileModal({
         };
     })();
 
-    // Helper: Short Notice Dispatch calculation
-    // Triggered if earliest selected date is today or tomorrow, and worker has opted into short notice
+    // Helper: Short Notice Dispatch calculation (aligned with SLA spec Table 2.1 & sla.ts)
+    // Short-Notice / Same-Day SLA applies if:
+    // 1) Earliest date is TODAY, OR
+    // 2) Earliest date is TOMORROW and the request is made AFTER the lender company's Business Hours end
     const isShortNotice = (() => {
         if (selectedDates.length === 0) return false;
-        const today = new Date();
-        const todayStr = formatLocalDate(today);
-        const tomorrow = new Date(today);
+        const now = new Date();
+
+        const todayStr = formatLocalDate(now);
+        const tomorrow = new Date(now);
         tomorrow.setDate(tomorrow.getDate() + 1);
         const tomorrowStr = formatLocalDate(tomorrow);
 
         const earliestDate = [...selectedDates].sort()[0];
-        return earliestDate === todayStr || earliestDate === tomorrowStr;
+
+        // 1) Today's shift is always Same-Day / Short-Notice
+        if (earliestDate === todayStr) return true;
+
+        // 2) Tomorrow's shift is Short-Notice ONLY IF current local time is after Business Hours end
+        if (earliestDate === tomorrowStr) {
+            const bhEndStr = (worker.lender_business_hours_end || "17:00").slice(0, 5);
+            const [endH, endM] = bhEndStr.split(":").map(Number);
+            const bhEndFraction = endH + (endM || 0) / 60;
+
+            const currentFraction = now.getHours() + now.getMinutes() / 60;
+
+            return currentFraction >= bhEndFraction;
+        }
+
+        return false;
     })();
 
     const isShortNoticeApplied = isShortNotice && worker.same_day_opt_in;

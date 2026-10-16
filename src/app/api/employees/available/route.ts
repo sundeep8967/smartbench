@@ -930,6 +930,9 @@ export async function GET(request: NextRequest) {
             lender_lunch_required_after_hours: avail?.lunch_required_after_hours ?? null,
             lender_break_policy_details: avail?.break_policy_details ?? null,
             lender_insurances: avail?.insurances ?? null,
+            lender_business_hours_start: avail?.sla_config?.businessHoursStart ?? '07:00',
+            lender_business_hours_end: avail?.sla_config?.businessHoursEnd ?? '17:00',
+            lender_timezone: avail?.sla_config?.timezone ?? 'America/Chicago',
 
             // Company metrics
             fulfillment_score: companyMetrics?.fulfillment_score ?? null,
