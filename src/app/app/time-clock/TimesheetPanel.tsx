@@ -15,7 +15,7 @@ import { useToast } from "@/components/ui/use-toast";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-interface BreakPolicy {
+export interface BreakPolicy {
     break_required_after_hours: number;
     break_duration_minutes: number;
     break_is_paid: boolean;
@@ -59,7 +59,7 @@ interface TimesheetPanelProps {
 
 // ─── Constants & Helpers ─────────────────────────────────────────────────────
 
-const DEFAULT_POLICY: BreakPolicy = {
+export const DEFAULT_POLICY: BreakPolicy = {
     break_required_after_hours: 4,
     break_duration_minutes: 15,
     break_is_paid: false,
@@ -119,7 +119,7 @@ function calcManualHours(ci: string, co: string): number {
     return Math.max(0, (e - s) / 3600000);
 }
 
-interface BreakSection {
+export interface BreakSection {
     id: "break1" | "lunch" | "break2";
     startLabel: string;
     endLabel: string;
@@ -127,7 +127,7 @@ interface BreakSection {
     durationMins: number;
 }
 
-function getBreakSections(hours: number, policy: BreakPolicy | null): BreakSection[] {
+export function getBreakSections(hours: number, policy: BreakPolicy | null): BreakSection[] {
     const p = policy || DEFAULT_POLICY;
     const sections: BreakSection[] = [];
     if (hours >= p.break_required_after_hours) {
@@ -160,12 +160,12 @@ function getBreakSections(hours: number, policy: BreakPolicy | null): BreakSecti
     return sections;
 }
 
-interface ParsedBreakItem {
+export interface ParsedBreakItem {
     start: string | null;
     end: string | null;
 }
 
-function parseBreaksFromEntry(entry: TodayTimeEntry | null): {
+export function parseBreaksFromEntry(entry: TodayTimeEntry | null): {
     break1: ParsedBreakItem;
     lunch: ParsedBreakItem;
     break2: ParsedBreakItem;
