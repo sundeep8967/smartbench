@@ -229,7 +229,9 @@ export function WorkerProfileModal({
         if (parts.length < 2) return null;
         const h = parseInt(parts[0], 10);
         const m = parseInt(parts[1], 10) || 0;
-        return isNaN(h) ? null : h * 60 + m;
+        if (isNaN(h)) return null;
+        if (h === 24) return 1440;
+        return h * 60 + m;
     };
 
     // Helper: Resolve coordinates for a project using its lat/lng or zip
@@ -304,9 +306,17 @@ export function WorkerProfileModal({
 
     // Overlap window between Worker preferences and Project hours
     const shiftWindowBounds = (() => {
-        const workerStartMin = parseTimeToMinutes(worker?.earliest_start_time) ?? (6 * 60); // 06:00 AM
-        const workerEndMin = parseTimeToMinutes(worker?.latest_end_time) ?? (17 * 60);      // 05:00 PM
+        let workerStartMin = parseTimeToMinutes(worker?.earliest_start_time) ?? (6 * 60); // 06:00 AM
+        let workerEndMin = parseTimeToMinutes(worker?.latest_end_time) ?? (17 * 60);      // 05:00 PM
         
+        // 24-hour availability check (e.g., 00:00 to 24:00 or 00:00 to 00:00)
+        const isWorker24Hours = (workerStartMin === 0 && (workerEndMin === 1440 || workerEndMin === 0)) ||
+            (worker?.earliest_start_time === "00:00:00" && (worker?.latest_end_time === "24:00:00" || worker?.latest_end_time === "00:00:00"));
+        if (isWorker24Hours) {
+            workerStartMin = 0;
+            workerEndMin = 1440;
+        }
+
         let projectStartMin: number | null = null;
         if (selectedProjectObj?.daily_start_time) {
             projectStartMin = parseTimeToMinutes(selectedProjectObj.daily_start_time);
@@ -322,6 +332,7 @@ export function WorkerProfileModal({
         return {
             workerStartMin,
             workerEndMin,
+            isWorker24Hours,
             projectStartMin,
             effectiveWindowStart,
             effectiveWindowEnd,
@@ -642,8 +653,8 @@ export function WorkerProfileModal({
 
     // Check if current shift exceeds worker or project window
     const shiftWindowViolation = (() => {
-        // If end time passes worker's latest end time
-        if (worker.latest_end_time) {
+        // If end time passes worker's latest end time (bypassed if worker is 24/7 available)
+        if (worker.latest_end_time && !shiftWindowBounds.isWorker24Hours) {
             const wLatest = parseTimeToMinutes(worker.latest_end_time);
             if (wLatest !== null && endTotalMinutes > wLatest) {
                 return {
@@ -653,7 +664,7 @@ export function WorkerProfileModal({
             }
         }
         // If start time is earlier than worker earliest start
-        if (worker.earliest_start_time) {
+        if (worker.earliest_start_time && !shiftWindowBounds.isWorker24Hours) {
             const wEarliest = parseTimeToMinutes(worker.earliest_start_time);
             if (wEarliest !== null && startTotalMinutes < wEarliest) {
                 return {
@@ -1988,8 +1999,8 @@ export function WorkerProfileModal({
             return `${startTime} – ${formattedEndTime}`;
         };
 
-        const earliestDisplay = formatTime12h(worker.earliest_start_time) || "06:00 AM";
-        const latestDisplay = formatTime12h(worker.latest_end_time) || "05:00 PM";
+        const earliestDisplay = shiftWindowBounds.isWorker24Hours ? "12:00 AM" : (formatTime12h(worker.earliest_start_time) || "06:00 AM");
+        const latestDisplay = shiftWindowBounds.isWorker24Hours ? "11:59 PM (24h)" : (formatTime12h(worker.latest_end_time) || "05:00 PM");
         const minShiftDisplay = `${worker.minimum_shift_length_hours || 4} hrs`;
         const overtimeDisplay = worker.overtime_available ? "Yes" : "No";
 
@@ -2218,13 +2229,13 @@ export function WorkerProfileModal({
                                                 if (p === "AM" && h === 12) h = 0;
                                                 const totalM = h * 60 + mins;
 
-                                                // If worker has earliest start time, cannot start earlier
-                                                if (worker.earliest_start_time) {
+                                                // If worker has earliest start time, cannot start earlier (bypassed if 24/7)
+                                                if (worker.earliest_start_time && !shiftWindowBounds.isWorker24Hours) {
                                                     const wEarliest = parseTimeToMinutes(worker.earliest_start_time);
                                                     if (wEarliest !== null && totalM < wEarliest) return false;
                                                 }
                                                 // If worker has latest end time, cannot start such that shift end exceeds latest end time
-                                                if (worker.latest_end_time) {
+                                                if (worker.latest_end_time && !shiftWindowBounds.isWorker24Hours) {
                                                     const wLatest = parseTimeToMinutes(worker.latest_end_time);
                                                     if (wLatest !== null) {
                                                         const shiftDurationMinutes = shiftLengthHours * 60 + unpaidBreakMinutes;
@@ -2706,11 +2717,11 @@ export function WorkerProfileModal({
                                                                             if (p === "AM" && h === 12) h = 0;
                                                                             const totalM = h * 60 + mins;
 
-                                                                            if (worker.earliest_start_time) {
+                                                                            if (worker.earliest_start_time && !shiftWindowBounds.isWorker24Hours) {
                                                                                 const wEarliest = parseTimeToMinutes(worker.earliest_start_time);
                                                                                 if (wEarliest !== null && totalM < wEarliest) return false;
                                                                             }
-                                                                            if (worker.latest_end_time) {
+                                                                            if (worker.latest_end_time && !shiftWindowBounds.isWorker24Hours) {
                                                                                 const wLatest = parseTimeToMinutes(worker.latest_end_time);
                                                                                 if (wLatest !== null) {
                                                                                     const shiftDurationMinutes = shiftInfo.shiftHours * 60 + shiftInfo.unpaidBreakMinutes;

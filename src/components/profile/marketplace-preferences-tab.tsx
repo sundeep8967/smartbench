@@ -16,6 +16,7 @@ import { LongTermSlaModal } from "@/components/agreements/long-term-sla-modal";
 import { getSameDaySlaStatusAction, getLongTermSlaStatusAction } from "@/app/app/settings/agreements-actions";
 
 import * as SliderPrimitive from "@radix-ui/react-slider";
+import { Checkbox } from "@/components/ui/checkbox";
 
 interface MarketplacePreferencesTabProps {
     targetUserId?: string;
@@ -250,8 +251,9 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
  
     const hasTimesSet = Boolean(earliestStartTime && latestEndTime);
     const startVal = earliestStartTime ? timeStringToNumber(earliestStartTime) : 6;
-    const endVal = latestEndTime ? timeStringToNumber(latestEndTime) : 17;
- 
+    const endVal = latestEndTime ? (latestEndTime.startsWith("24") || latestEndTime.startsWith("00:00") && earliestStartTime === "00:00" ? 24 : timeStringToNumber(latestEndTime)) : 17;
+    const is24Hours = (startVal === 0 && endVal === 24) || (earliestStartTime === "00:00:00" && (latestEndTime === "24:00:00" || latestEndTime === "00:00:00"));
+
     const handleSliderChange = (values: number[]) => {
         if (values.length === 2) {
             setEarliestStartTime(numberToTimeString(values[0]));
@@ -478,6 +480,36 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                             <span>6 PM</span>
                             <span>12 AM</span>
                         </div>
+                    </div>
+
+                    {/* 24-Hours Availability Checkbox (For Testing / Flexible Work) */}
+                    <div className="pt-2 border-t border-gray-100 flex items-center justify-between">
+                        <div className="flex items-center space-x-2.5">
+                            <Checkbox
+                                id="available-24h"
+                                checked={is24Hours}
+                                onCheckedChange={(checked) => {
+                                    if (checked) {
+                                        setEarliestStartTime("00:00");
+                                        setLatestEndTime("24:00");
+                                    } else {
+                                        setEarliestStartTime("06:00");
+                                        setLatestEndTime("17:00");
+                                    }
+                                }}
+                            />
+                            <Label
+                                htmlFor="available-24h"
+                                className="text-sm font-semibold text-gray-800 cursor-pointer select-none"
+                            >
+                                I am available 24 hours a day
+                            </Label>
+                        </div>
+                        {is24Hours && (
+                            <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+                                24/7 Enabled
+                            </span>
+                        )}
                     </div>
                 </CardContent>
             </Card>
