@@ -200,9 +200,9 @@ export default function TimeClockClient({
         [overtimeRequests]
     );
     const isShiftCompletedToday = useMemo(() => {
-        const threshold = Math.max(1, scheduledShiftHours - 0.25);
-        return !!(todayTimeEntry && todayTimeEntry.clock_out && totalHoursWorkedToday >= threshold);
-    }, [todayTimeEntry, totalHoursWorkedToday, scheduledShiftHours]);
+        // If the worker has clocked out of today's time entry, the shift is marked as completed for today.
+        return Boolean(todayTimeEntry && todayTimeEntry.clock_out);
+    }, [todayTimeEntry]);
 
     useEffect(() => {
         setPortalTarget(document.getElementById("header-actions-portal"));
@@ -704,16 +704,23 @@ export default function TimeClockClient({
                                     <div className="h-10 w-10 rounded-xl bg-white border border-primary/20 flex items-center justify-center flex-shrink-0 shadow-sm">
                                         <Building2 size={18} className="text-primary" />
                                     </div>
-                                <div className="min-w-0">
-                                    <p className="font-bold text-gray-900 truncate text-sm">
-                                        {activeBooking.project?.name ?? "Active Booking"}
-                                    </p>
-                                    <p className="text-xs text-text-secondary truncate mt-0.5">
-                                        {activeBooking.lender_company_name ?? "Lender Company"} &nbsp;·&nbsp;
-                                        {new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
-                                    </p>
+                                    <div className="min-w-0">
+                                        <p className="font-bold text-gray-900 truncate text-sm">
+                                            {activeBooking.project?.name ?? "Active Booking"}
+                                        </p>
+                                        <p className="text-xs text-text-secondary truncate mt-0.5">
+                                            {activeBooking.lender_company_name ?? "Lender Company"} &nbsp;·&nbsp;
+                                            {activeBooking.start_date && activeBooking.end_date && activeBooking.start_date !== activeBooking.end_date
+                                                ? `${new Date(activeBooking.start_date + 'T00:00:00').toLocaleDateString("en-US", { month: "short", day: "numeric" })} – ${new Date(activeBooking.end_date + 'T00:00:00').toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`
+                                                : new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                                            {activeBooking.shift_start_time && activeBooking.shift_end_time && (
+                                                <span className="ml-1 text-text-tertiary">
+                                                    ({formatScheduledTime(activeBooking.shift_start_time)} – {formatScheduledTime(activeBooking.shift_end_time)})
+                                                </span>
+                                            )}
+                                        </p>
+                                    </div>
                                 </div>
-                            </div>
                                 <div className="flex items-center gap-1.5 flex-shrink-0">
                                     <span className="text-xs font-semibold text-primary bg-white border border-primary/20 px-2.5 py-1 rounded-full shadow-sm">
                                         Active Booking
@@ -972,13 +979,13 @@ export default function TimeClockClient({
                                         <CheckCircle2 size={30} className="text-blue-600" />
                                     </div>
                                     <h2 className="text-xl font-bold text-gray-900 mb-2">
-                                        Regular Shift Completed ({totalHoursWorkedToday.toFixed(1)}h / {scheduledShiftHours}h)
+                                        Shift Completed for Today ({totalHoursWorkedToday.toFixed(1)}h worked)
                                     </h2>
                                     <p className="text-text-secondary mb-4 max-w-sm text-sm">
-                                        You have completed your scheduled {scheduledShiftHours}h shift for today. If your supervisor asks you to stay longer, they will request overtime through the app. Once you approve it, you can clock back in.
+                                        You have clocked out of your shift for today. If your supervisor asks you to return or work overtime, they will request it through the app. Once approved, you can clock back in.
                                     </p>
                                     <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs text-slate-600 max-w-xs text-center">
-                                        Clock-in will unlock automatically when overtime is requested and approved.
+                                        Clock-in will unlock automatically if additional hours or overtime are authorized.
                                     </div>
                                 </div>
                             ) : isShiftCompletedToday && hasApprovedOt ? (
