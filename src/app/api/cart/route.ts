@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { getTenantContext } from "@/lib/auth/get-tenant-context";
+import { calculateDistance, getZipCoordinates } from "@/lib/services/zip-codes";
 
 export async function GET(request: NextRequest) {
     const supabase = await createClient();
@@ -318,7 +319,7 @@ export async function POST(request: NextRequest) {
     // Programmatic Shift Hours & Window Validation
     const { data: workerProfile } = await adminDb
         .from('worker_profiles')
-        .select('earliest_start_time, latest_end_time')
+        .select('earliest_start_time, latest_end_time, lat, lng, home_zip_code, travel_radius_miles, max_travel_distance_miles')
         .eq('user_id', employee_id)
         .maybeSingle();
 
@@ -327,6 +328,47 @@ export async function POST(request: NextRequest) {
         .select('minimum_shift_length_hours')
         .eq('worker_id', employee_id)
         .maybeSingle();
+
+    // Validate project distance vs worker travel radius if project_id is provided
+    if (body.project_id && workerProfile) {
+        const { data: targetProject } = await adminDb
+            .from('projects')
+            .select('name, lat, lng, zip, address')
+            .eq('id', body.project_id)
+            .maybeSingle();
+
+        if (targetProject) {
+            let pLat = targetProject.lat && Number(targetProject.lat) !== 0 ? Number(targetProject.lat) : null;
+            let pLng = targetProject.lng && Number(targetProject.lng) !== 0 ? Number(targetProject.lng) : null;
+            if ((!pLat || !pLng) && targetProject.zip) {
+                const pCoords = await getZipCoordinates(targetProject.zip, adminDb);
+                if (pCoords) {
+                    pLat = pCoords.lat;
+                    pLng = pCoords.lng;
+                }
+            }
+
+            let wLat = workerProfile.lat && Number(workerProfile.lat) !== 0 ? Number(workerProfile.lat) : null;
+            let wLng = workerProfile.lng && Number(workerProfile.lng) !== 0 ? Number(workerProfile.lng) : null;
+            if ((!wLat || !wLng) && workerProfile.home_zip_code) {
+                const wCoords = await getZipCoordinates(workerProfile.home_zip_code, adminDb);
+                if (wCoords) {
+                    wLat = wCoords.lat;
+                    wLng = wCoords.lng;
+                }
+            }
+
+            if (pLat && pLng && wLat && wLng) {
+                const dist = calculateDistance(wLat, wLng, pLat, pLng);
+                const maxRadius = workerProfile.travel_radius_miles || workerProfile.max_travel_distance_miles || 50;
+                if (dist > maxRadius) {
+                    return NextResponse.json({
+                        error: `Project "${targetProject.name}" is ${Math.round(dist)} miles away, which exceeds the worker's maximum travel radius of ${maxRadius} miles.`
+                    }, { status: 400 });
+                }
+            }
+        }
+    }
 
     if (workerProfile || workerAvail) {
         const parseTimeToMinutes = (tStr?: string | null): number | null => {
