@@ -29,7 +29,6 @@ import { TradesManagement } from "@/components/admin/trades-management";
 import { EmailProviderManager } from "@/components/admin/email-provider-manager";
 import { SmsProviderManager } from "@/components/admin/sms-provider-manager";
 import { BetaAccessManager } from "@/components/admin/beta-access-manager";
-import { CredentialVerification } from "@/components/admin/credential-verification";
 import { AgreementsManagement } from "@/components/admin/agreements-management";
 import { CancellationTiersManager } from "@/components/admin/cancellation-tiers-manager";
 import { Layers, ShieldAlert } from "lucide-react";
@@ -117,7 +116,6 @@ export default function SuperAdminPage() {
                     <TabsTrigger value="cancellation-tiers"><ShieldAlert size={13} className="mr-1" />Cancellation Tiers</TabsTrigger>
                     <TabsTrigger value="retention">Data Retention</TabsTrigger>
                     <TabsTrigger value="catalog"><Layers size={13} className="mr-1" />Catalog</TabsTrigger>
-                    <TabsTrigger value="credentials">🛡️ Credentials</TabsTrigger>
                     <TabsTrigger value="beta">🔒 Beta Access</TabsTrigger>
                     <TabsTrigger value="email">📧 Email</TabsTrigger>
                     <TabsTrigger value="sms">📱 SMS</TabsTrigger>
@@ -405,10 +403,6 @@ export default function SuperAdminPage() {
 
                 <TabsContent value="catalog" forceMount className="data-[state=inactive]:hidden">
                     <TradesManagement />
-                </TabsContent>
-
-                <TabsContent value="credentials" forceMount className="data-[state=inactive]:hidden">
-                    <CredentialVerification />
                 </TabsContent>
 
                 <TabsContent value="beta" forceMount className="data-[state=inactive]:hidden">
