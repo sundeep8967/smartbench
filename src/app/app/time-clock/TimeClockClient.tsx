@@ -18,7 +18,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import Link from "next/link";
-import TimesheetPanel, { type TodayTimeEntry, type ActiveBooking } from "./TimesheetPanel";
+import TimesheetPanel, {
+    type TodayTimeEntry,
+    type ActiveBooking,
+    getBreakSections,
+    parseBreaksFromEntry
+} from "./TimesheetPanel";
 import { EndBookingModal } from "@/components/dashboard/bookings/end-booking-modal";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -407,6 +412,25 @@ export default function TimeClockClient({
     }, [todayTimeEntry, optimisticActiveShift]);
 
     const clockInTime = optimisticActiveShift?.clock_in;
+
+    // Determine if user can clock out (after taking a break, or after all required breaks, or if shift has no breaks required)
+    const allRequiredBreaksCompleted = useMemo(() => {
+        const requiredSections = getBreakSections(scheduledShiftHours, breakPolicy);
+        // If the shift has no breaks required by policy, Clock Out is available immediately
+        if (requiredSections.length === 0) return true;
+
+        const parsed = parseBreaksFromEntry(effectiveTodayEntry);
+
+        // Option A: Strictly require ALL breaks dictated by the break policy for this shift length
+        const hasCompletedAllRequired = requiredSections.every((section) => {
+            if (section.id === "break1") return Boolean(parsed.break1.end);
+            if (section.id === "lunch") return Boolean(parsed.lunch.end);
+            if (section.id === "break2") return Boolean(parsed.break2.end);
+            return false;
+        });
+
+        return hasCompletedAllRequired;
+    }, [scheduledShiftHours, breakPolicy, effectiveTodayEntry]);
 
     // ─── Action Handler ───────────────────────────────────────────────────────
 
@@ -811,63 +835,66 @@ export default function TimeClockClient({
                                 </div>
 
                                 {/* Controls */}
-                                <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4 mt-6">
+                                <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 mt-6 w-full max-w-full">
+                                    {/* 1. Take Break / End Break OR Clock Out (when breaks completed or no breaks required) */}
                                     {optimisticActiveShift.break_start ? (
                                         <Button
                                             size="lg"
-                                            className="w-full sm:w-auto h-12 px-6 bg-amber-500 hover:bg-amber-600 text-white font-medium shadow-sm transition-all active:scale-95"
+                                            className="flex-1 min-w-[130px] sm:min-w-[140px] h-11 px-4 bg-amber-500 hover:bg-amber-600 text-white font-medium text-xs sm:text-sm shadow-sm transition-all active:scale-95"
                                             onClick={() => handleAction("end_break")}
                                         >
-                                            <Coffee size={18} className="mr-2" /> End Break
+                                            <Coffee size={16} className="mr-1.5 shrink-0" /> End Break
+                                        </Button>
+                                    ) : allRequiredBreaksCompleted ? (
+                                        <Button
+                                            size="lg"
+                                            variant="destructive"
+                                            className="flex-1 min-w-[130px] sm:min-w-[140px] h-11 px-4 shadow-sm font-medium text-xs sm:text-sm transition-all active:scale-95"
+                                            onClick={openDraftMode}
+                                        >
+                                            <LogOut size={16} className="mr-1.5 shrink-0" /> Clock Out
                                         </Button>
                                     ) : (
                                         <Button
                                             size="lg"
                                             variant="outline"
-                                            className="w-full sm:w-auto h-12 px-6 border-amber-300 text-amber-700 bg-amber-50 hover:bg-amber-100 font-medium shadow-sm transition-all active:scale-95"
+                                            className="flex-1 min-w-[130px] sm:min-w-[140px] h-11 px-4 border-amber-300 text-amber-700 bg-amber-50 hover:bg-amber-100 font-medium text-xs sm:text-sm shadow-sm transition-all active:scale-95"
                                             onClick={() => handleAction("start_break")}
                                             disabled={!!optimisticActiveShift.travel_start}
                                         >
-                                            <Coffee size={18} className="mr-2" /> Take Break
+                                            <Coffee size={16} className="mr-1.5 shrink-0" /> Take Break
                                         </Button>
                                     )}
 
+                                    {/* 2. Start Travel / End Travel */}
                                     {optimisticActiveShift.travel_start ? (
                                         <Button
                                             size="lg"
-                                            className="w-full sm:w-auto h-12 px-6 bg-blue-600 hover:bg-blue-700 text-white font-medium shadow-sm transition-all active:scale-95"
+                                            className="flex-1 min-w-[130px] sm:min-w-[140px] h-11 px-4 bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs sm:text-sm shadow-sm transition-all active:scale-95"
                                             onClick={() => handleAction("end_travel")}
                                         >
-                                            <MapPin size={18} className="mr-2" /> End Travel
+                                            <MapPin size={16} className="mr-1.5 shrink-0" /> End Travel
                                         </Button>
                                     ) : (
                                         <Button
                                             size="lg"
                                             variant="outline"
-                                            className="w-full sm:w-auto h-12 px-6 border-blue-300 text-blue-700 bg-blue-50 hover:bg-blue-100 font-medium shadow-sm transition-all active:scale-95"
+                                            className="flex-1 min-w-[130px] sm:min-w-[140px] h-11 px-4 border-blue-300 text-blue-700 bg-blue-50 hover:bg-blue-100 font-medium text-xs sm:text-sm shadow-sm transition-all active:scale-95"
                                             onClick={() => handleAction("start_travel")}
                                             disabled={!!optimisticActiveShift.break_start}
                                         >
-                                            <MapPin size={18} className="mr-2" /> Start Travel
+                                            <MapPin size={16} className="mr-1.5 shrink-0" /> Start Travel
                                         </Button>
                                     )}
 
+                                    {/* 3. End Shift Early */}
                                     <Button
                                         size="lg"
                                         variant="outline"
-                                        className="w-full sm:w-auto h-12 px-5 border-amber-300 text-amber-800 bg-amber-50 hover:bg-amber-100 font-medium shadow-sm transition-all active:scale-95 gap-2"
+                                        className="flex-1 min-w-[130px] sm:min-w-[140px] h-11 px-4 border-amber-300 text-amber-800 bg-amber-50 hover:bg-amber-100 font-medium text-xs sm:text-sm shadow-sm transition-all active:scale-95 gap-1.5"
                                         onClick={() => setIsEndShiftOpen(true)}
                                     >
-                                        <AlertCircle size={18} className="text-amber-600" /> End Shift Early
-                                    </Button>
-
-                                    <Button
-                                        size="lg"
-                                        variant="destructive"
-                                        className="w-full sm:w-auto h-12 px-6 shadow-sm transition-all active:scale-95"
-                                        onClick={openDraftMode}
-                                    >
-                                        <LogOut size={18} className="mr-2" /> Clock Out
+                                        <AlertCircle size={16} className="text-amber-600 shrink-0" /> End Shift Early
                                     </Button>
                                 </div>
 
