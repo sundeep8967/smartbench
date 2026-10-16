@@ -101,6 +101,9 @@ interface WorkerData {
     latest_end_time?: string | null;
     overtime_available?: boolean | null;
     travel_radius_miles?: number | null;
+    lender_business_hours_start?: string | null;
+    lender_business_hours_end?: string | null;
+    lender_timezone?: string | null;
 }
 
 type SavedSearch = {
