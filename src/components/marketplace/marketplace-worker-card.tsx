@@ -92,6 +92,8 @@ export interface WorkerData {
     latest_end_time?: string | null;
     overtime_available?: boolean | null;
     travel_radius_miles?: number | null;
+    lat?: number | null;
+    lng?: number | null;
     match_type?: 'best' | 'possible';
 }
 
