@@ -940,6 +940,8 @@ export async function GET(request: NextRequest) {
             latest_end_time: w.latest_end_time ?? null,
             overtime_available: Boolean(rate?.overtime_rate),
             travel_radius_miles: w.travel_radius_miles ?? w.max_travel_distance_miles ?? 50,
+            lat: w.lat ? Number(w.lat) : null,
+            lng: w.lng ? Number(w.lng) : null,
 
             // Programmatic Matching Classification (Best Match vs Possible Match)
             match_type: (() => {

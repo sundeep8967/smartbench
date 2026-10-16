@@ -25,7 +25,8 @@ import {
     ExternalLink,
     UserCheck,
     DollarSign,
-    Layers
+    Layers,
+    Pencil
 } from "lucide-react";
 import {
     Dialog,
@@ -58,6 +59,9 @@ interface TimeEntry {
     // Original device-recorded times
     system_clock_in: string | null;
     system_clock_out: string | null;
+    break_start?: string | null;
+    break_end?: string | null;
+    edit_audit_log?: any[] | null;
     project_photo_url?: string | null;
     created_at?: string;
     worker?: { id: string; full_name: string; email: string } | null;
@@ -66,6 +70,8 @@ interface TimeEntry {
         id: string;
         lender_company_id: string;
         borrower_company_id: string;
+        shift_start_time?: string | null;
+        shift_end_time?: string | null;
         lender_name?: string;
         borrower_name?: string;
     } | null;
@@ -111,6 +117,87 @@ function formatDurationMinutes(min: number) {
     return `${h}h ${m > 0 ? `${m}m` : ""}`;
 }
 
+function formatTimeTo12h(timeStr?: string | null): string {
+    if (!timeStr) return "– : –";
+    try {
+        const d = new Date(timeStr);
+        if (isNaN(d.getTime())) {
+            // Check if it's already "HH:mm" or "HH:mm:ss"
+            const parts = timeStr.split(":");
+            if (parts.length >= 2) {
+                const hour = parseInt(parts[0], 10);
+                const min = parts[1];
+                const ampm = hour >= 12 ? "PM" : "AM";
+                const h12 = hour % 12 || 12;
+                return `${h12.toString().padStart(2, "0")}:${min} ${ampm}`;
+            }
+            return timeStr;
+        }
+        return d.toLocaleTimeString("en-US", {
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: true,
+        });
+    } catch {
+        return "– : –";
+    }
+}
+
+function formatScheduledTimeStr(t?: string | null): string {
+    if (!t) return "– : –";
+    try {
+        if (t.includes("AM") || t.includes("PM")) return t;
+        const [h, m] = t.split(":");
+        const hour = parseInt(h, 10);
+        const ampm = hour >= 12 ? "PM" : "AM";
+        const h12 = hour % 12 || 12;
+        return `${h12}:${m} ${ampm}`;
+    } catch {
+        return t;
+    }
+}
+
+function calcScheduledDuration(start?: string | null, end?: string | null): string {
+    if (!start || !end) return "–";
+    try {
+        const [sh, sm] = start.split(":").map(Number);
+        const [eh, em] = end.split(":").map(Number);
+        let startMin = sh * 60 + sm;
+        let endMin = eh * 60 + em;
+        if (endMin < startMin) {
+            endMin += 24 * 60; // Crosses midnight
+        }
+        const diffMin = endMin - startMin;
+        const h = Math.floor(diffMin / 60);
+        const m = diffMin % 60;
+        return `${h}h ${m > 0 ? `${m}m` : "00m"}`;
+    } catch {
+        return "–";
+    }
+}
+
+function parseBreaksFromNotes(notes?: string | null, fallbackStart?: string | null, fallbackEnd?: string | null) {
+    let breakStart = fallbackStart || null;
+    let breakEnd = fallbackEnd || null;
+
+    if (notes) {
+        const match = notes.match(/\[BREAKS_JSON:(\[[\s\S]*?\])\]/);
+        if (match && match[1]) {
+            try {
+                const list = JSON.parse(match[1]);
+                if (list && list[0]) {
+                    if (list[0].start) breakStart = list[0].start;
+                    if (list[0].end) breakEnd = list[0].end;
+                }
+            } catch {
+                // Ignore parse errors
+            }
+        }
+    }
+
+    return { breakStart, breakEnd };
+}
+
 function calculateHaversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
     const R = 6371; // Radius of Earth in km
     const dLat = ((lat2 - lat1) * Math.PI) / 180;
@@ -142,6 +229,17 @@ export default function TimesheetsPage() {
 
     // Detail Modal State
     const [detailEntry, setDetailEntry] = useState<TimeEntry | null>(null);
+
+    // Supervisor Edit Time Modal State
+    const [editModal, setEditModal] = useState<{
+        open: boolean;
+        field: "clock_in" | "clock_out" | "break_start" | "break_end";
+        label: string;
+        currentISO: string | null;
+    } | null>(null);
+    const [editTimeInput, setEditTimeInput] = useState("");
+    const [editReasonInput, setEditReasonInput] = useState("");
+    const [editSaving, setEditSaving] = useState(false);
 
     const [currentPage, setCurrentPage] = useState(1);
     const itemsPerPage = 12;
@@ -200,6 +298,71 @@ export default function TimesheetsPage() {
             toast({ title: "Error", description: error.message, variant: "destructive" });
         } finally {
             setActionLoading(null);
+        }
+    };
+
+    const openEditModal = (
+        field: "clock_in" | "clock_out" | "break_start" | "break_end",
+        label: string,
+        currentISO: string | null
+    ) => {
+        let defaultTime = "08:00";
+        if (currentISO) {
+            try {
+                const d = new Date(currentISO);
+                if (!isNaN(d.getTime())) {
+                    const h = d.getHours().toString().padStart(2, "0");
+                    const m = d.getMinutes().toString().padStart(2, "0");
+                    defaultTime = `${h}:${m}`;
+                }
+            } catch {
+                // Keep default
+            }
+        }
+        setEditTimeInput(defaultTime);
+        setEditReasonInput("");
+        setEditModal({ open: true, field, label, currentISO });
+    };
+
+    const handleSaveEdit = async () => {
+        if (!editModal || !detailEntry) return;
+        if (!editTimeInput) {
+            toast({ title: "Time Required", description: "Please enter a valid time (HH:MM).", variant: "destructive" });
+            return;
+        }
+
+        setEditSaving(true);
+        try {
+            const res = await fetch("/api/timesheets", {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    time_entry_id: detailEntry.id,
+                    action: "edit",
+                    field: editModal.field,
+                    new_time: editTimeInput,
+                    reason: editReasonInput || "Supervisor manual edit",
+                }),
+            });
+
+            const result = await res.json();
+            if (!res.ok) {
+                throw new Error(result?.error || `Failed to update time`);
+            }
+
+            toast({
+                title: "Time Updated",
+                description: `Successfully updated ${editModal.label}.`,
+            });
+
+            // Update local detail entry
+            setDetailEntry((prev) => prev ? { ...prev, ...result } : null);
+            setEditModal(null);
+            await mutate();
+        } catch (err: any) {
+            toast({ title: "Error Updating Time", description: err.message, variant: "destructive" });
+        } finally {
+            setEditSaving(false);
         }
     };
 
@@ -663,93 +826,271 @@ export default function TimesheetsPage() {
                                     </div>
                                 </div>
 
-                                {/* Hours Breakdown */}
-                                <div className="border border-gray-200 rounded-xl p-4">
-                                    <h4 className="text-xs font-bold text-gray-900 uppercase tracking-wider mb-3 flex items-center gap-1.5">
-                                        <Clock size={13} className="text-primary" /> Shift Time &amp; Hours
-                                    </h4>
-                                    <div className="grid grid-cols-3 gap-3 text-center">
-                                        <div className="p-2.5 bg-gray-50 rounded-lg">
-                                            <p className="text-[11px] text-text-tertiary">Clock In</p>
-                                            <p className="text-sm font-semibold text-gray-900 font-mono mt-0.5">
-                                                {new Date(detailEntry.clock_in).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}
-                                            </p>
-                                        </div>
-                                        <div className="p-2.5 bg-gray-50 rounded-lg">
-                                            <p className="text-[11px] text-text-tertiary">Clock Out</p>
-                                            <p className="text-sm font-semibold text-gray-900 font-mono mt-0.5">
-                                                {detailEntry.clock_out ? new Date(detailEntry.clock_out).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }) : "In Progress"}
-                                            </p>
-                                        </div>
-                                        <div className="p-2.5 bg-primary/5 rounded-lg border border-primary/20">
-                                            <p className="text-[11px] text-primary font-medium">Billable Hours</p>
-                                            <p className="text-sm font-bold text-primary font-mono mt-0.5">
-                                                {formatHours(detailEntry.clock_in, detailEntry.clock_out, detailEntry.total_break_minutes)}
-                                            </p>
-                                        </div>
-                                    </div>
-                                    <div className="flex items-center justify-between text-xs text-text-secondary mt-3 pt-3 border-t border-gray-100">
-                                        <span>Unpaid Breaks Deducted:</span>
-                                        <span className="font-semibold text-gray-900">{formatDurationMinutes(detailEntry.total_break_minutes || 0)}</span>
-                                    </div>
-                                </div>
-
-                                {/* System vs Submitted Time Diff (Story 5.8) - Only display if there was a real edit (>= 2 min delta) */}
+                                {/* SHIFT DETAILS Section */}
                                 {(() => {
-                                    const sysIn = detailEntry.system_clock_in ? new Date(detailEntry.system_clock_in) : null;
-                                    const sysOut = detailEntry.system_clock_out ? new Date(detailEntry.system_clock_out) : null;
-                                    const subIn = new Date(detailEntry.clock_in);
-                                    const subOut = detailEntry.clock_out ? new Date(detailEntry.clock_out) : null;
-                                    const inDeltaMin = sysIn ? Math.round((subIn.getTime() - sysIn.getTime()) / 60000) : null;
-                                    const outDeltaMin = (sysOut && subOut) ? Math.round((subOut.getTime() - sysOut.getTime()) / 60000) : null;
-                                    const hasRealDiff = (inDeltaMin !== null && Math.abs(inDeltaMin) >= 2) || (outDeltaMin !== null && Math.abs(outDeltaMin) >= 2);
+                                    const { breakStart, breakEnd } = parseBreaksFromNotes(
+                                        detailEntry.notes,
+                                        detailEntry.break_start,
+                                        detailEntry.break_end
+                                    );
 
-                                    if (!hasRealDiff) return null;
+                                    const auditLogs: any[] = Array.isArray(detailEntry.edit_audit_log)
+                                        ? detailEntry.edit_audit_log
+                                        : [];
+
+                                    // Helper to find who edited and the edited time
+                                    const getEditInfo = (
+                                        field: "clock_in" | "clock_out" | "break_start" | "break_end",
+                                        systemVal: string | null,
+                                        finalVal: string | null
+                                    ) => {
+                                        const record = [...auditLogs].reverse().find((l) => l.field === field);
+                                        if (record) {
+                                            const role = record.edited_by_role === "supervisor" ? "Supervisor" : "Worker";
+                                            return {
+                                                hasEdit: true,
+                                                time: formatTimeTo12h(record.new_value || finalVal),
+                                                tag: `(${role})`,
+                                                iso: record.new_value || finalVal,
+                                            };
+                                        }
+
+                                        // If a system punch exists and differs from final submitted time (worker adjusted on mobile before submission)
+                                        if (systemVal && finalVal) {
+                                            const sMs = new Date(systemVal).getTime();
+                                            const fMs = new Date(finalVal).getTime();
+                                            if (!isNaN(sMs) && !isNaN(fMs) && Math.abs(fMs - sMs) >= 60000) {
+                                                return {
+                                                    hasEdit: true,
+                                                    time: formatTimeTo12h(finalVal),
+                                                    tag: "(Worker)",
+                                                    iso: finalVal,
+                                                };
+                                            }
+                                        }
+
+                                        return { hasEdit: false, time: null, tag: null, iso: finalVal };
+                                    };
+
+                                    const inEdit = getEditInfo("clock_in", detailEntry.system_clock_in, detailEntry.clock_in);
+                                    const outEdit = getEditInfo("clock_out", detailEntry.system_clock_out, detailEntry.clock_out);
+                                    const bStartEdit = getEditInfo("break_start", null, breakStart);
+                                    const bEndEdit = getEditInfo("break_end", null, breakEnd);
+
+                                    const scheduledStart = formatScheduledTimeStr(detailEntry.booking?.shift_start_time);
+                                    const scheduledEnd = formatScheduledTimeStr(detailEntry.booking?.shift_end_time);
+                                    const scheduledDuration = calcScheduledDuration(
+                                        detailEntry.booking?.shift_start_time,
+                                        detailEntry.booking?.shift_end_time
+                                    );
+                                    const billableHours = formatHours(
+                                        detailEntry.clock_in,
+                                        detailEntry.clock_out,
+                                        detailEntry.total_break_minutes
+                                    );
+
+                                    const isOwnShift = detailEntry.user_id === user?.id || detailEntry.worker?.id === user?.id;
+                                    const canEdit = !isWorker && !isOwnShift && detailEntry.status !== "Verified";
 
                                     return (
-                                        <div className="border border-amber-200 bg-amber-50/40 rounded-xl p-4">
-                                            <div className="flex items-center gap-1.5 mb-2">
-                                                <GitCompare size={14} className="text-amber-700" />
-                                                <h4 className="text-xs font-bold text-amber-800 uppercase tracking-wider">Time Edits Detected</h4>
+                                        <div className="border border-slate-200/90 rounded-2xl p-5 bg-white shadow-sm">
+                                            {/* Section Header */}
+                                            <div className="flex items-center gap-2 mb-4">
+                                                <Clock size={16} className="text-[#1e3a8a]" />
+                                                <h4 className="text-sm font-bold tracking-wider text-slate-900 uppercase">
+                                                    SHIFT <span className="font-extrabold">DETAILS</span>
+                                                </h4>
                                             </div>
-                                            <p className="text-xs text-amber-900/80 mb-3">
-                                                Worker adjusted the clock times prior to submission:
-                                            </p>
-                                            <div className="grid grid-cols-3 gap-2 text-xs">
-                                                <span className="font-semibold text-amber-900/70">Punch</span>
-                                                <span className="font-semibold text-amber-900/70">Raw Device Time</span>
-                                                <span className="font-semibold text-amber-900/70">Submitted Time</span>
 
-                                                <span className="text-text-secondary">Clock In</span>
-                                                <span className="font-mono text-gray-700">
-                                                    {sysIn ? sysIn.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }) : "—"}
-                                                </span>
-                                                <span className="font-mono text-gray-900 font-medium">
-                                                    {subIn.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}
-                                                    {inDeltaMin !== null && Math.abs(inDeltaMin) >= 2 && (
-                                                        <span className={`ml-1 text-[11px] ${inDeltaMin > 0 ? "text-amber-700" : "text-blue-700"}`}>
-                                                            ({inDeltaMin > 0 ? `+${inDeltaMin}m` : `${inDeltaMin}m`})
-                                                        </span>
-                                                    )}
-                                                </span>
+                                            {/* Top 3 Metric Cards */}
+                                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
+                                                {/* Card 1: Start / End */}
+                                                <div className="bg-[#f8fafc] border border-[#e2e8f0] rounded-xl p-3 flex flex-col justify-center">
+                                                    <div className="flex justify-between items-center text-xs py-0.5">
+                                                        <span className="font-bold text-slate-800">Start</span>
+                                                        <span className="font-bold text-slate-900">{scheduledStart}</span>
+                                                    </div>
+                                                    <div className="flex justify-between items-center text-xs py-0.5">
+                                                        <span className="font-bold text-slate-800">End</span>
+                                                        <span className="font-bold text-slate-900">{scheduledEnd}</span>
+                                                    </div>
+                                                </div>
 
-                                                {sysOut && subOut && (
-                                                    <>
-                                                        <span className="text-text-secondary">Clock Out</span>
-                                                        <span className="font-mono text-gray-700">
-                                                            {sysOut.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}
-                                                        </span>
-                                                        <span className="font-mono text-gray-900 font-medium">
-                                                            {subOut.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}
-                                                            {outDeltaMin !== null && Math.abs(outDeltaMin) >= 2 && (
-                                                                <span className={`ml-1 text-[11px] ${outDeltaMin > 0 ? "text-amber-700" : "text-blue-700"}`}>
-                                                                    ({outDeltaMin > 0 ? `+${outDeltaMin}m` : `${outDeltaMin}m`})
-                                                                </span>
-                                                            )}
-                                                        </span>
-                                                    </>
-                                                )}
+                                                {/* Card 2: Scheduled Hours */}
+                                                <div className="bg-[#f8fafc] border border-[#e2e8f0] rounded-xl p-3 text-center flex flex-col justify-center">
+                                                    <p className="text-xs font-bold text-slate-800">Scheduled Hours</p>
+                                                    <p className="text-sm font-bold text-[#2563eb] mt-1">{scheduledDuration}</p>
+                                                </div>
+
+                                                {/* Card 3: Billable Hours */}
+                                                <div className="bg-[#f8fafc] border border-[#e2e8f0] rounded-xl p-3 text-center flex flex-col justify-center">
+                                                    <p className="text-xs font-medium text-[#3b82f6]">Billable Hours</p>
+                                                    <p className="text-sm font-bold text-[#1e3a8a] mt-1">{billableHours}</p>
+                                                </div>
                                             </div>
+
+                                            {/* Table / Grid of Shift Times */}
+                                            <div className="w-full text-xs">
+                                                {/* Table Header */}
+                                                <div className="grid grid-cols-12 pb-3 border-b border-slate-100 text-slate-700 font-bold">
+                                                    <div className="col-span-4"></div>
+                                                    <div className="col-span-4 text-left">System Time</div>
+                                                    <div className="col-span-4 text-left">Edited Time</div>
+                                                </div>
+
+                                                {/* Row 1: Shift Start */}
+                                                <div className="grid grid-cols-12 py-3 border-b border-slate-50 items-center">
+                                                    <div className="col-span-4 font-bold text-slate-800">Shift Start</div>
+                                                    <div className="col-span-4 flex items-center gap-1.5 font-medium text-slate-800">
+                                                        <span>{formatTimeTo12h(detailEntry.system_clock_in || (!inEdit.hasEdit ? detailEntry.clock_in : null))}</span>
+                                                        {canEdit && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => openEditModal("clock_in", "Shift Start", detailEntry.system_clock_in || detailEntry.clock_in)}
+                                                                className="text-blue-500 hover:text-blue-700 p-0.5 rounded transition"
+                                                                title="Edit Shift Start"
+                                                            >
+                                                                <Pencil size={13} />
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                    <div className="col-span-4 flex items-center gap-1.5 font-medium text-slate-800">
+                                                        {inEdit.hasEdit ? (
+                                                            <>
+                                                                <span>{inEdit.time}</span>
+                                                                <span className="text-slate-500 text-[11px]">{inEdit.tag}</span>
+                                                                {canEdit && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => openEditModal("clock_in", "Shift Start", inEdit.iso)}
+                                                                        className="text-blue-500 hover:text-blue-700 p-0.5 rounded transition"
+                                                                        title="Edit Shift Start"
+                                                                    >
+                                                                        <Pencil size={13} />
+                                                                    </button>
+                                                                )}
+                                                            </>
+                                                        ) : null}
+                                                    </div>
+                                                </div>
+
+                                                {/* Row 2: Break Start */}
+                                                <div className="grid grid-cols-12 py-3 border-b border-slate-50 items-center">
+                                                    <div className="col-span-4 font-bold text-slate-800">Break Start</div>
+                                                    <div className="col-span-4 flex items-center gap-1.5 font-medium text-slate-800">
+                                                        <span>{formatTimeTo12h(breakStart)}</span>
+                                                        {canEdit && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => openEditModal("break_start", "Break Start", breakStart)}
+                                                                className="text-blue-500 hover:text-blue-700 p-0.5 rounded transition"
+                                                                title="Edit Break Start"
+                                                            >
+                                                                <Pencil size={13} />
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                    <div className="col-span-4 flex items-center gap-1.5 font-medium text-slate-800">
+                                                        {bStartEdit.hasEdit ? (
+                                                            <>
+                                                                <span>{bStartEdit.time}</span>
+                                                                <span className="text-slate-500 text-[11px]">{bStartEdit.tag}</span>
+                                                                {canEdit && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => openEditModal("break_start", "Break Start", bStartEdit.iso)}
+                                                                        className="text-blue-500 hover:text-blue-700 p-0.5 rounded transition"
+                                                                        title="Edit Break Start"
+                                                                    >
+                                                                        <Pencil size={13} />
+                                                                    </button>
+                                                                )}
+                                                            </>
+                                                        ) : null}
+                                                    </div>
+                                                </div>
+
+                                                {/* Row 3: Break End */}
+                                                <div className="grid grid-cols-12 py-3 border-b border-slate-50 items-center">
+                                                    <div className="col-span-4 font-bold text-slate-800">Break End</div>
+                                                    <div className="col-span-4 flex items-center gap-1.5 font-medium text-slate-800">
+                                                        <span>{formatTimeTo12h(breakEnd)}</span>
+                                                        {canEdit && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => openEditModal("break_end", "Break End", breakEnd)}
+                                                                className="text-blue-500 hover:text-blue-700 p-0.5 rounded transition"
+                                                                title="Edit Break End"
+                                                            >
+                                                                <Pencil size={13} />
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                    <div className="col-span-4 flex items-center gap-1.5 font-medium text-slate-800">
+                                                        {bEndEdit.hasEdit ? (
+                                                            <>
+                                                                <span>{bEndEdit.time}</span>
+                                                                <span className="text-slate-500 text-[11px]">{bEndEdit.tag}</span>
+                                                                {canEdit && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => openEditModal("break_end", "Break End", bEndEdit.iso)}
+                                                                        className="text-blue-500 hover:text-blue-700 p-0.5 rounded transition"
+                                                                        title="Edit Break End"
+                                                                    >
+                                                                        <Pencil size={13} />
+                                                                    </button>
+                                                                )}
+                                                            </>
+                                                        ) : null}
+                                                    </div>
+                                                </div>
+
+                                                {/* Row 4: Shift End */}
+                                                <div className="grid grid-cols-12 py-3 items-center">
+                                                    <div className="col-span-4 font-bold text-slate-800">Shift End</div>
+                                                    <div className="col-span-4 flex items-center gap-1.5 font-medium text-slate-800">
+                                                        <span>{formatTimeTo12h(detailEntry.system_clock_out || (!outEdit.hasEdit ? detailEntry.clock_out : null))}</span>
+                                                        {canEdit && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => openEditModal("clock_out", "Shift End", detailEntry.system_clock_out || detailEntry.clock_out)}
+                                                                className="text-blue-500 hover:text-blue-700 p-0.5 rounded transition"
+                                                                title="Edit Shift End"
+                                                            >
+                                                                <Pencil size={13} />
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                    <div className="col-span-4 flex items-center gap-1.5 font-medium text-slate-800">
+                                                        {outEdit.hasEdit ? (
+                                                            <>
+                                                                <span>{outEdit.time}</span>
+                                                                <span className="text-slate-500 text-[11px]">{outEdit.tag}</span>
+                                                                {canEdit && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => openEditModal("clock_out", "Shift End", outEdit.iso)}
+                                                                        className="text-blue-500 hover:text-blue-700 p-0.5 rounded transition"
+                                                                        title="Edit Shift End"
+                                                                    >
+                                                                        <Pencil size={13} />
+                                                                    </button>
+                                                                )}
+                                                            </>
+                                                        ) : null}
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            {detailEntry.total_break_minutes > 0 && (
+                                                <div className="flex items-center justify-between text-xs text-slate-500 mt-3 pt-3 border-t border-slate-100">
+                                                    <span>Unpaid Breaks Deducted:</span>
+                                                    <span className="font-semibold text-slate-800">
+                                                        {formatDurationMinutes(detailEntry.total_break_minutes)}
+                                                    </span>
+                                                </div>
+                                            )}
                                         </div>
                                     );
                                 })()}
@@ -758,7 +1099,7 @@ export default function TimesheetsPage() {
                                 {detailEntry.project_photo_url && (
                                     <div className="border border-gray-200 rounded-xl p-4">
                                         <h4 className="text-xs font-bold text-gray-900 uppercase tracking-wider mb-3 flex items-center gap-1.5">
-                                            <FileText size={13} className="text-primary" /> Clock-In Verification Photo
+                                            <FileText size={13} className="text-primary" /> Start of Shift Photo
                                         </h4>
                                         <div className="flex flex-col sm:flex-row gap-4 items-start">
                                             <a
@@ -790,72 +1131,28 @@ export default function TimesheetsPage() {
                                                         })}
                                                     </span>
                                                 </div>
-                                                {detailEntry.gps_clock_in && (
-                                                    <div>
-                                                        <span className="font-semibold text-text-tertiary uppercase text-[10px] tracking-wider block">Photo GPS Location</span>
-                                                        <span className="font-mono text-gray-800">
-                                                            {detailEntry.gps_clock_in.lat.toFixed(5)}, {detailEntry.gps_clock_in.lng.toFixed(5)}
-                                                        </span>
-                                                        <span className="text-text-tertiary ml-2">
-                                                            (Signal precision: ±{Math.round(detailEntry.gps_clock_in.accuracy)}m)
-                                                        </span>
-                                                    </div>
-                                                )}
-                                                <div>
-                                                    <span className="font-semibold text-text-tertiary uppercase text-[10px] tracking-wider block">Uploaded By</span>
-                                                    <span className="text-gray-900 font-medium">
-                                                        {detailEntry.worker?.full_name} ({detailEntry.worker?.email})
-                                                    </span>
-                                                </div>
                                             </div>
                                         </div>
                                     </div>
                                 )}
 
-                                {/* GPS & Geofence Verification */}
+                                {/* GPS Location Data */}
                                 <div className="border border-gray-200 rounded-xl p-4">
                                     <div className="flex items-center justify-between mb-3">
                                         <h4 className="text-xs font-bold text-gray-900 uppercase tracking-wider flex items-center gap-1.5">
-                                            <MapPin size={13} className="text-primary" /> GPS &amp; Geofence Verification
+                                            <MapPin size={13} className="text-primary" /> LOCATION DATA
                                         </h4>
-                                        {/* Geofence Check vs Project coordinates */}
-                                        {(() => {
-                                            const pLat = detailEntry.project?.lat;
-                                            const pLng = detailEntry.project?.lng;
-                                            const cLat = detailEntry.gps_clock_in?.lat;
-                                            const cLng = detailEntry.gps_clock_in?.lng;
-
-                                            if (pLat && pLng && pLat !== 0 && pLng !== 0 && cLat && cLng) {
-                                                const distKm = calculateHaversineKm(cLat, cLng, pLat, pLng);
-                                                const isInside = distKm <= 0.5; // 500m geofence radius
-                                                return isInside ? (
-                                                    <span className="inline-flex items-center text-[11px] font-semibold text-green-700 bg-green-50 px-2 py-0.5 rounded-full border border-green-200">
-                                                        <ShieldCheck size={11} className="mr-1" /> Inside Geofence ({distKm} km)
-                                                    </span>
-                                                ) : (
-                                                    <span className="inline-flex items-center text-[11px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
-                                                        <AlertTriangle size={11} className="mr-1" /> Outside Geofence ({distKm} km away)
-                                                    </span>
-                                                );
-                                            }
-                                            return null;
-                                        })()}
                                     </div>
 
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                                        {/* Clock-In GPS */}
+                                        {/* Shift Start GPS */}
                                         <div className="p-3 bg-gray-50 rounded-lg flex flex-col justify-between">
                                             <div>
-                                                <p className="font-semibold text-gray-900 mb-1">Clock-In Location</p>
+                                                <p className="font-semibold text-gray-900 mb-1">Shift Start</p>
                                                 {detailEntry.gps_clock_in ? (
-                                                    <div>
-                                                        <p className="font-mono text-gray-800">
-                                                            {detailEntry.gps_clock_in.lat.toFixed(5)}, {detailEntry.gps_clock_in.lng.toFixed(5)}
-                                                        </p>
-                                                        <p className="text-[11px] text-text-tertiary mt-0.5">
-                                                            Device GPS accuracy: ±{Math.round(detailEntry.gps_clock_in.accuracy)}m
-                                                        </p>
-                                                    </div>
+                                                    <p className="font-mono text-gray-800">
+                                                        {detailEntry.gps_clock_in.lat.toFixed(5)}, {detailEntry.gps_clock_in.lng.toFixed(5)}
+                                                    </p>
                                                 ) : (
                                                     <p className="text-amber-600 font-medium">No GPS coordinates recorded</p>
                                                 )}
@@ -867,24 +1164,19 @@ export default function TimesheetsPage() {
                                                     rel="noopener noreferrer"
                                                     className="mt-2.5 inline-flex items-center text-primary font-semibold hover:underline text-xs"
                                                 >
-                                                    <ExternalLink size={12} className="mr-1" /> View Clock-In on Google Maps
+                                                    <ExternalLink size={12} className="mr-1" /> View on Google Maps
                                                 </a>
                                             )}
                                         </div>
 
-                                        {/* Clock-Out GPS */}
+                                        {/* Shift End GPS */}
                                         <div className="p-3 bg-gray-50 rounded-lg flex flex-col justify-between">
                                             <div>
-                                                <p className="font-semibold text-gray-900 mb-1">Clock-Out Location</p>
+                                                <p className="font-semibold text-gray-900 mb-1">Shift End</p>
                                                 {detailEntry.gps_clock_out ? (
-                                                    <div>
-                                                        <p className="font-mono text-gray-800">
-                                                            {detailEntry.gps_clock_out.lat.toFixed(5)}, {detailEntry.gps_clock_out.lng.toFixed(5)}
-                                                        </p>
-                                                        <p className="text-[11px] text-text-tertiary mt-0.5">
-                                                            Device GPS accuracy: ±{Math.round(detailEntry.gps_clock_out.accuracy)}m
-                                                        </p>
-                                                    </div>
+                                                    <p className="font-mono text-gray-800">
+                                                        {detailEntry.gps_clock_out.lat.toFixed(5)}, {detailEntry.gps_clock_out.lng.toFixed(5)}
+                                                    </p>
                                                 ) : (
                                                     <p className="text-amber-600 font-medium">No GPS coordinates recorded</p>
                                                 )}
@@ -896,7 +1188,7 @@ export default function TimesheetsPage() {
                                                     rel="noopener noreferrer"
                                                     className="mt-2.5 inline-flex items-center text-primary font-semibold hover:underline text-xs"
                                                 >
-                                                    <ExternalLink size={12} className="mr-1" /> View Clock-Out on Google Maps
+                                                    <ExternalLink size={12} className="mr-1" /> View on Google Maps
                                                 </a>
                                             )}
                                         </div>
@@ -1005,6 +1297,68 @@ export default function TimesheetsPage() {
                 timeEntryId={chatModalEntryId!}
                 currentCompanyId={companyId!}
             />
+
+            {/* Supervisor Edit Time Modal */}
+            <Dialog open={!!editModal?.open} onOpenChange={(open) => !open && setEditModal(null)}>
+                <DialogContent className="max-w-md p-6">
+                    <DialogHeader>
+                        <DialogTitle className="text-base font-bold text-gray-900 flex items-center gap-2">
+                            <Pencil size={16} className="text-primary" />
+                            Edit {editModal?.label}
+                        </DialogTitle>
+                        <DialogDescription className="text-xs text-text-secondary">
+                            Adjust the {editModal?.label?.toLowerCase()} for this shift. This will be marked in the timesheet and audit log.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <div className="space-y-4 py-2">
+                        <div>
+                            <label className="text-xs font-semibold text-gray-700 block mb-1">
+                                Time (24h or HH:MM)
+                            </label>
+                            <input
+                                type="time"
+                                value={editTimeInput}
+                                onChange={(e) => setEditTimeInput(e.target.value)}
+                                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-medium focus:ring-2 focus:ring-primary focus:outline-none"
+                            />
+                        </div>
+
+                        <div>
+                            <label className="text-xs font-semibold text-gray-700 block mb-1">
+                                Reason for Edit <span className="text-text-tertiary font-normal">(optional)</span>
+                            </label>
+                            <input
+                                type="text"
+                                placeholder="e.g. Worker phone battery died, manual supervisor punch"
+                                value={editReasonInput}
+                                onChange={(e) => setEditReasonInput(e.target.value)}
+                                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary focus:outline-none"
+                            />
+                        </div>
+                    </div>
+
+                    <div className="flex justify-end gap-2 pt-2 border-t border-gray-100">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={editSaving}
+                            onClick={() => setEditModal(null)}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            size="sm"
+                            disabled={editSaving}
+                            className="bg-primary hover:bg-primary/90 text-white"
+                            onClick={handleSaveEdit}
+                        >
+                            {editSaving ? <Loader2 className="h-3 w-3 animate-spin mr-1.5" /> : null}
+                            Save Edit
+                        </Button>
+                    </div>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }

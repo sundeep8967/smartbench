@@ -329,6 +329,8 @@ export async function GET(
         latest_end_time: profile?.latest_end_time || null,
         overtime_available: Boolean(rate?.overtime_rate),
         travel_radius_miles: profile?.travel_radius_miles || profile?.max_travel_distance_miles || 50,
+        lat: profile?.lat ? Number(profile.lat) : null,
+        lng: profile?.lng ? Number(profile.lng) : null,
         same_day_opt_in: Boolean((profile as any)?.same_day_opt_in),
         reliability_score: (profile as any)?.reliability_score != null ? Number((profile as any).reliability_score) : 100,
         avg_response_time_minutes: (profile as any)?.avg_response_time_minutes != null ? Number((profile as any).avg_response_time_minutes) : null,

@@ -31,6 +31,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatSectorName, formatProjectTypeName } from "@/lib/utils/format-trade-scope";
 import { formatCityState, getStateAbbreviation } from "@/lib/utils/format-location";
+import { calculateDistance, KNOWN_ZIP_COORDINATES } from "@/lib/services/zip-codes";
 
 interface WorkerProfileModalProps {
     worker: WorkerData | null;
@@ -230,8 +231,75 @@ export function WorkerProfileModal({
         return isNaN(h) ? null : h * 60 + m;
     };
 
+    // Helper: Resolve coordinates for a project using its lat/lng or zip
+    const getProjectCoords = (p: any): { lat: number; lng: number } | null => {
+        if (p.lat && p.lng && Number(p.lat) !== 0 && Number(p.lng) !== 0) {
+            return { lat: Number(p.lat), lng: Number(p.lng) };
+        }
+        if (p.zip) {
+            const clean = String(p.zip).replace(/[^\d]/g, "").slice(0, 5);
+            if (KNOWN_ZIP_COORDINATES[clean]) {
+                return KNOWN_ZIP_COORDINATES[clean];
+            }
+        }
+        // Extract zip from address string if available
+        if (p.address) {
+            const match = String(p.address).match(/\b(\d{5})(?:-\d{4})?\b/);
+            if (match && KNOWN_ZIP_COORDINATES[match[1]]) {
+                return KNOWN_ZIP_COORDINATES[match[1]];
+            }
+        }
+        return null;
+    };
+
+    // Helper: Resolve worker coordinates using worker.lat/lng or home_zip_code
+    const workerCoords = (() => {
+        if (!worker) return null;
+        if (worker.lat && worker.lng && Number(worker.lat) !== 0 && Number(worker.lng) !== 0) {
+            return { lat: Number(worker.lat), lng: Number(worker.lng) };
+        }
+        if (worker.home_zip_code) {
+            const clean = String(worker.home_zip_code).replace(/[^\d]/g, "").slice(0, 5);
+            if (KNOWN_ZIP_COORDINATES[clean]) {
+                return KNOWN_ZIP_COORDINATES[clean];
+            }
+        }
+        return null;
+    })();
+
+    // Filter projects within the worker's travel radius
+    const eligibleProjects = companyProjects.filter((p: any) => {
+        if (!worker) return true;
+        const maxRadius = worker.travel_radius_miles ?? 50;
+
+        // If worker home zip and project zip match exactly, always eligible
+        const workerZip = (worker.home_zip_code || "").replace(/[^\d]/g, "").slice(0, 5);
+        const pZip = (p.zip || "").replace(/[^\d]/g, "").slice(0, 5);
+        if (workerZip && pZip && workerZip === pZip) return true;
+
+        if (workerCoords) {
+            const pCoords = getProjectCoords(p);
+            if (pCoords) {
+                const dist = calculateDistance(workerCoords.lat, workerCoords.lng, pCoords.lat, pCoords.lng);
+                return dist <= maxRadius;
+            }
+        }
+        // If coordinates cannot be resolved, allow project
+        return true;
+    });
+
+    // Auto-clear or adjust selectedProjectId if it is not in eligibleProjects
+    useEffect(() => {
+        if (selectedProjectId && eligibleProjects.length > 0) {
+            const isStillEligible = eligibleProjects.some((p: any) => p.id === selectedProjectId);
+            if (!isStillEligible) {
+                setSelectedProjectId(eligibleProjects[0].id);
+            }
+        }
+    }, [eligibleProjects, selectedProjectId]);
+
     // Selected project reference for operating hours
-    const selectedProjectObj = companyProjects.find((p: any) => p.id === selectedProjectId);
+    const selectedProjectObj = eligibleProjects.find((p: any) => p.id === selectedProjectId) || companyProjects.find((p: any) => p.id === selectedProjectId);
 
     // Overlap window between Worker preferences and Project hours
     const shiftWindowBounds = (() => {
@@ -2013,10 +2081,14 @@ export function WorkerProfileModal({
                                 <SelectValue placeholder="Select Project (Required)" />
                             </SelectTrigger>
                             <SelectContent className="z-[1000] bg-white border border-gray-200 shadow-lg rounded-lg">
-                                {companyProjects.length === 0 ? (
-                                    <div className="p-2 text-xs text-gray-500 text-center">No projects found. Please create one.</div>
+                                {eligibleProjects.length === 0 ? (
+                                    <div className="p-2 text-xs text-gray-500 text-center">
+                                        {companyProjects.length === 0
+                                            ? "No projects found. Please create one."
+                                            : "No projects within worker's travel radius."}
+                                    </div>
                                 ) : (
-                                    companyProjects.map((p: any) => (
+                                    eligibleProjects.map((p: any) => (
                                         <SelectItem key={p.id} value={p.id} className="text-xs font-medium cursor-pointer">
                                             {p.name} {p.address ? `(${p.address})` : ''}
                                         </SelectItem>
