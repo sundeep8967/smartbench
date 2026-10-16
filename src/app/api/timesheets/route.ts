@@ -30,26 +30,29 @@ export async function GET(request: NextRequest) {
     const adminSupabase = await createAdminClient();
 
     // 1. Find all bookings affiliated with this company
-    const { data: affiliatedBookings } = await adminSupabase
-        .from('bookings')
+    const { data: affiliatedBookingsRaw } = await (adminSupabase
+        .from('bookings') as any)
         .select(`
             id,
             lender_company_id,
             borrower_company_id,
             work_order_id,
+            shift_start_time,
+            shift_end_time,
             lender:companies!bookings_lender_company_id_fkey(name),
             borrower:companies!bookings_borrower_company_id_fkey(name)
         `)
         .or(`lender_company_id.eq.${member.company_id},borrower_company_id.eq.${member.company_id}`);
 
-    const bookingMap = new Map((affiliatedBookings || []).map(b => [b.id, b]));
+    const affiliatedBookings: any[] = affiliatedBookingsRaw || [];
+    const bookingMap = new Map(affiliatedBookings.map(b => [b.id, b]));
 
     // Determine booking IDs for the active perspective
-    const borrowedBookingIds = (affiliatedBookings || [])
+    const borrowedBookingIds = affiliatedBookings
         .filter(b => b.borrower_company_id === member.company_id)
         .map(b => b.id);
 
-    const lentBookingIds = (affiliatedBookings || [])
+    const lentBookingIds = affiliatedBookings
         .filter(b => b.lender_company_id === member.company_id)
         .map(b => b.id);
 
@@ -110,6 +113,8 @@ export async function GET(request: NextRequest) {
                 id: b.id,
                 lender_company_id: b.lender_company_id,
                 borrower_company_id: b.borrower_company_id,
+                shift_start_time: (b as any)?.shift_start_time,
+                shift_end_time: (b as any)?.shift_end_time,
                 lender_name: (b.lender as any)?.name,
                 borrower_name: (b.borrower as any)?.name,
             } : null,
@@ -332,7 +337,83 @@ export async function PATCH(request: NextRequest) {
 
         return NextResponse.json(data);
 
+    } else if (action === "edit") {
+        const { field, new_time, reason } = body;
+        if (!field || !new_time) {
+            return NextResponse.json({ error: "field and new_time required for edit" }, { status: 400 });
+        }
+
+        const validFields = ['clock_in', 'clock_out', 'break_start', 'break_end'];
+        if (!validFields.includes(field)) {
+            return NextResponse.json({ error: "Invalid field for time edit" }, { status: 400 });
+        }
+
+        // Fetch current entry to get original value and current edit_audit_log
+        const { data: currentEntryRaw, error: fetchErr } = await (adminSupabase
+            .from('time_entries') as any)
+            .select('clock_in, clock_out, break_start, break_end, edit_audit_log, notes, status')
+            .eq('id', time_entry_id)
+            .single();
+
+        const currentEntry = currentEntryRaw as any;
+        if (fetchErr || !currentEntry) {
+            return NextResponse.json({ error: "Time entry not found" }, { status: 404 });
+        }
+
+        if (currentEntry.status === 'Verified') {
+            return NextResponse.json({ error: "Verified timesheets cannot be edited" }, { status: 400 });
+        }
+
+        // Construct ISO timestamp for the new time on the same date as clock_in
+        const baseDateStr = currentEntry.clock_in ? currentEntry.clock_in.slice(0, 10) : new Date().toISOString().slice(0, 10);
+        let newISO: string;
+        if (new_time.includes("T")) {
+            newISO = new Date(new_time).toISOString();
+        } else {
+            newISO = new Date(`${baseDateStr}T${new_time}:00`).toISOString();
+        }
+
+        const originalValue = (currentEntry as any)[field] ?? null;
+        const auditRecord = {
+            field,
+            original_value: originalValue,
+            new_value: newISO,
+            reason: reason || "Supervisor edit from Timesheets",
+            edited_by: user.id,
+            edited_by_role: "supervisor",
+            edited_at: now,
+        };
+
+        const currentLog: any[] = Array.isArray((currentEntry as any).edit_audit_log)
+            ? (currentEntry as any).edit_audit_log
+            : [];
+
+        const updatePayload: any = {
+            [field]: newISO,
+            edit_audit_log: [...currentLog, auditRecord],
+            updated_at: now,
+        };
+
+        // Recalculate total_break_minutes if editing break times
+        if (field === 'break_start' || field === 'break_end') {
+            const bStart = field === 'break_start' ? new Date(newISO) : (currentEntry.break_start ? new Date(currentEntry.break_start) : null);
+            const bEnd = field === 'break_end' ? new Date(newISO) : (currentEntry.break_end ? new Date(currentEntry.break_end) : null);
+            if (bStart && bEnd && bEnd > bStart) {
+                updatePayload.total_break_minutes = Math.round((bEnd.getTime() - bStart.getTime()) / 60000);
+            }
+        }
+
+        const { data: updatedData, error: updateErr } = await adminSupabase
+            .from('time_entries')
+            .update(updatePayload)
+            .eq('id', time_entry_id)
+            .select()
+            .single();
+
+        if (updateErr) return NextResponse.json({ error: updateErr.message }, { status: 500 });
+        return NextResponse.json({ success: true, ...updatedData });
+
     } else {
-        return NextResponse.json({ error: "Invalid action. Use 'approve' or 'dispute'" }, { status: 400 });
+        return NextResponse.json({ error: "Invalid action. Use 'approve', 'dispute', 'no_show', or 'edit'" }, { status: 400 });
     }
 }
