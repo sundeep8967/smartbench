@@ -38,6 +38,7 @@ export interface TodayTimeEntry {
 export interface ActiveBooking {
     id: string;
     start_date: string;
+    end_date?: string | null;
     shift_start_time?: string | null;
     shift_end_time?: string | null;
     lender_company_name: string | null;
@@ -471,7 +472,10 @@ export default function TimesheetPanel({
 
     // ── Access Window Guard ──────────────────────────────────────────────────────
     const now = new Date();
-    const outsideWindow = !isActiveShift && booking.access_window &&
+    // If a timeEntry already exists (e.g. clocked out / completed shift today),
+    // always show the timesheet card so the worker can review their shift record.
+    // Only lock out with "Not Yet Available" if they haven't clocked in yet and it's before access window opens.
+    const outsideWindow = !isActiveShift && !timeEntry && booking.access_window &&
         (now < new Date(booking.access_window.open) || now > new Date(booking.access_window.close));
 
     if (outsideWindow && booking.access_window) {
