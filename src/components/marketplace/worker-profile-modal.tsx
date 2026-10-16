@@ -108,6 +108,7 @@ export function WorkerProfileModal({
     const [selectedRoleType, setSelectedRoleType] = useState<string>("");
     const [shiftLengthHours, setShiftLengthHours] = useState<number>(8);
     const [startTime, setStartTime] = useState<string>("07:00 AM");
+    const [hasUserSelectedStartTime, setHasUserSelectedStartTime] = useState<boolean>(false);
     const [bookingStructure, setBookingStructure] = useState<"fixed" | "ongoing" | null>(null);
     const [selectedDates, setSelectedDates] = useState<string[]>([]);
     const [shiftOverrides, setShiftOverrides] = useState<Record<string, { startTime?: string; shiftLengthHours?: number }>>({});
@@ -335,6 +336,26 @@ export function WorkerProfileModal({
         }
     }, [shiftWindowBounds.maxWindowHours, shiftLengthHours]);
 
+    // Align startTime to effectiveWindowStart when project is selected or bounds change,
+    // unless the user has explicitly selected a valid time within the project's window.
+    useEffect(() => {
+        if (!selectedProjectId || !shiftWindowBounds) return;
+        const currentStartM = parseTimeToMinutes(startTime);
+        const effStartM = shiftWindowBounds.effectiveWindowStart;
+        // If start time is earlier than project operating hours, or user hasn't customized start time yet,
+        // automatically align start time to the project's valid start window
+        if (currentStartM !== null && (currentStartM < effStartM || !hasUserSelectedStartTime)) {
+            const h = Math.floor(effStartM / 60);
+            const m = effStartM % 60;
+            const ampm = h >= 12 ? "PM" : "AM";
+            const h12 = h % 12 === 0 ? 12 : h % 12;
+            const alignedTime = `${String(h12).padStart(2, "0")}:${String(m).padStart(2, "0")} ${ampm}`;
+            if (alignedTime !== startTime) {
+                setStartTime(alignedTime);
+            }
+        }
+    }, [selectedProjectId, shiftWindowBounds.effectiveWindowStart, hasUserSelectedStartTime, startTime]);
+
     // Reset booking selection whenever a different worker profile is opened or modal newly opens
     const prevModalOpenWorkerRef = useRef<string | null>(null);
     useEffect(() => {
@@ -390,6 +411,7 @@ export function WorkerProfileModal({
                 } else {
                     setStartTime("07:00 AM");
                 }
+                setHasUserSelectedStartTime(false);
 
                 const d = new Date();
                 d.setHours(0, 0, 0, 0);
@@ -640,10 +662,10 @@ export function WorkerProfileModal({
                 };
             }
         }
-        // If start time is earlier than project daily start
+        // If start time is earlier than project daily start (only treat as violation if user chose a start time or there's an actual conflict)
         if (selectedProjectObj?.daily_start_time) {
             const pStart = parseTimeToMinutes(selectedProjectObj.daily_start_time);
-            if (pStart !== null && startTotalMinutes < pStart) {
+            if (pStart !== null && startTotalMinutes < pStart && hasUserSelectedStartTime) {
                 return {
                     isViolated: true,
                     reason: `Shift start time (${startTime}) is earlier than project operating hours (${formatTime12h(selectedProjectObj.daily_start_time)}).`,
@@ -2167,7 +2189,13 @@ export function WorkerProfileModal({
                             <div className="grid grid-cols-2 gap-2">
                                 <div>
                                     <span className="text-[10px] text-gray-500 font-medium block mb-1">Start Time</span>
-                                    <Select value={startTime} onValueChange={(val) => setStartTime(val)}>
+                                    <Select
+                                        value={startTime}
+                                        onValueChange={(val) => {
+                                            setStartTime(val);
+                                            setHasUserSelectedStartTime(true);
+                                        }}
+                                    >
                                         <SelectTrigger className="w-full text-xs font-semibold h-9 border-gray-300 rounded-lg px-2.5 bg-white text-gray-900">
                                             <SelectValue placeholder="Start Time" />
                                         </SelectTrigger>
