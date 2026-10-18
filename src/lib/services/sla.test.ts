@@ -51,6 +51,34 @@ describe('Micro-Suite 1: SLA Classification Engine', () => {
         const res = classifyAndComputeSla(defaultSlaConfig, '2026-10-16', now);
         expect(res.slaType).toBe('SAME_DAY_EMERGENCY');
     });
+
+    it('1.6: Overnight Business Hours (9:00 PM to 9:00 AM): booking at 11:00 PM for tomorrow is during business hours -> STANDARD_PLANNED', () => {
+        const overnightConfig: SlaConfig = {
+            businessHoursStart: '21:00',
+            businessHoursEnd: '09:00',
+            quietHoursStart: '09:00',
+            quietHoursEnd: '21:00',
+            timezone: 'America/Chicago',
+        };
+        // 11:00 PM Chicago on 2026-10-15 (04:00 UTC next day)
+        const now = new Date('2026-10-16T04:00:00Z');
+        const res = classifyAndComputeSla(overnightConfig, '2026-10-16', now);
+        expect(res.slaType).toBe('STANDARD_PLANNED');
+    });
+
+    it('1.7: Overnight Business Hours (9:00 PM to 9:00 AM): booking at 2:00 PM for tomorrow is outside business hours -> SAME_DAY_EMERGENCY', () => {
+        const overnightConfig: SlaConfig = {
+            businessHoursStart: '21:00',
+            businessHoursEnd: '09:00',
+            quietHoursStart: '09:00',
+            quietHoursEnd: '21:00',
+            timezone: 'America/Chicago',
+        };
+        // 2:00 PM Chicago on 2026-10-15 (19:00 UTC)
+        const now = new Date('2026-10-15T19:00:00Z');
+        const res = classifyAndComputeSla(overnightConfig, '2026-10-16', now);
+        expect(res.slaType).toBe('SAME_DAY_EMERGENCY');
+    });
 });
 
 // ============================================================================

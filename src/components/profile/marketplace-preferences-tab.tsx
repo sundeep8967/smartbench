@@ -251,13 +251,24 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
  
     const hasTimesSet = Boolean(earliestStartTime && latestEndTime);
     const startVal = earliestStartTime ? timeStringToNumber(earliestStartTime) : 6;
-    const endVal = latestEndTime ? (latestEndTime.startsWith("24") || latestEndTime.startsWith("00:00") && earliestStartTime === "00:00" ? 24 : timeStringToNumber(latestEndTime)) : 17;
+    const endVal = (() => {
+        if (!latestEndTime) return 17;
+        if (latestEndTime.startsWith("24") || (latestEndTime.startsWith("00:00") && earliestStartTime === "00:00")) return 24;
+        const num = timeStringToNumber(latestEndTime);
+        // If end time is earlier than start time (or equal with non-zero start), it wrapped into next day on 36h track
+        if (earliestStartTime && num <= startVal) {
+            return num + 24;
+        }
+        return num;
+    })();
     const is24Hours = (startVal === 0 && endVal === 24) || (earliestStartTime === "00:00:00" && (latestEndTime === "24:00:00" || latestEndTime === "00:00:00"));
 
     const handleSliderChange = (values: number[]) => {
         if (values.length === 2) {
-            setEarliestStartTime(numberToTimeString(values[0]));
-            setLatestEndTime(numberToTimeString(values[1]));
+            const startH = values[0] % 24;
+            const endH = values[1] === 24 && values[0] === 0 ? 24 : (values[1] % 24);
+            setEarliestStartTime(numberToTimeString(startH));
+            setLatestEndTime(numberToTimeString(endH));
         }
     };
 
@@ -434,9 +445,16 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                     {/* Time display in 12h format */}
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gray-50/50 p-4 rounded-xl border border-gray-100">
                         <div>
-                            <div className="text-xl font-extrabold text-gray-900 tracking-tight">
+                            <div className="text-xl font-extrabold text-gray-900 tracking-tight flex items-center gap-2">
                                 {hasTimesSet ? (
-                                    `${formatTimeDisplay12h(startVal)} – ${formatTimeDisplay12h(endVal)}`
+                                    <>
+                                        <span>{formatTimeDisplay12h(startVal)} – {formatTimeDisplay12h(endVal)}</span>
+                                        {endVal > 24 && (
+                                            <span className="text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-full">
+                                                Overnight (+1 Day)
+                                            </span>
+                                        )}
+                                    </>
                                 ) : (
                                     <span className="text-gray-400 text-base font-medium">Not configured</span>
                                 )}
@@ -451,11 +469,11 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                         )}
                     </div>
 
-                    {/* Interactive Slider */}
+                    {/* Interactive 36-Hour Slider */}
                     <div className="relative px-2 py-4">
                         <SliderPrimitive.Root
                             min={0}
-                            max={24}
+                            max={36}
                             step={0.5}
                             value={[startVal, endVal]}
                             onValueChange={handleSliderChange}
@@ -472,13 +490,15 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                             }`} />
                         </SliderPrimitive.Root>
 
-                        {/* Timeline labels in 12h format */}
-                        <div className="flex justify-between text-[11px] font-bold text-gray-400 mt-3 px-1">
+                        {/* 36-Hour Timeline labels */}
+                        <div className="flex justify-between text-[10px] sm:text-[11px] font-bold text-gray-400 mt-3 px-1">
                             <span>12 AM</span>
                             <span>6 AM</span>
                             <span>12 PM</span>
                             <span>6 PM</span>
-                            <span>12 AM</span>
+                            <span className="text-gray-600 font-extrabold">12 AM</span>
+                            <span>6 AM</span>
+                            <span>12 PM</span>
                         </div>
                     </div>
 

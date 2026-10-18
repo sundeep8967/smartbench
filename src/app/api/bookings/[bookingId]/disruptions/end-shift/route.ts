@@ -70,6 +70,7 @@ export async function POST(
         const disruptionType: DisruptionType = 
             reason_code === 'convenience_job_finished' ? 'convenience_job_finished'
             : reason_code === 'supervisor_dismissed_me_without_app' ? 'convenience_job_finished'
+            : reason_code === 'supervisor_no_show' ? 'convenience_job_finished'
             : reason_code === 'dismissed_for_cause' ? 'dismissed_for_cause'
             : reason_code === 'trial_period_rejection' ? 'trial_period_rejection'
             : reason_code === 'weather_conditions' ? 'weather_conditions'

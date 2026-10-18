@@ -14,6 +14,8 @@ interface Props {
     onOpenChange: (open: boolean) => void;
     onSuccess: () => void;
     userRole?: "supervisor" | "worker";
+    scheduledHours?: number;
+    actualHoursWorked?: number;
 }
 
 // Canonical Mid-Shift Disruption Reason Codes for Supervisor / Borrower (§12.3 & §15)
@@ -65,6 +67,12 @@ const WORKER_DISRUPTION_REASONS = [
         type: "walkoff",
     },
     {
+        value: "supervisor_no_show",
+        label: "Supervisor No-Show / Site Unattended",
+        description: "Supervisor failed to arrive or check into jobsite. Worker paid for time on site (§12.1.1).",
+        type: "convenience",
+    },
+    {
         value: "injury_safety_incident",
         label: "Illness / Injury / Medical Emergency on Site",
         description: "Worker sustained injury or medical distress on-site. Strict pay for hours worked.",
@@ -96,15 +104,37 @@ const WORKER_DISRUPTION_REASONS = [
     },
 ];
 
-export function EndBookingModal({ booking, open, onOpenChange, onSuccess, userRole = "supervisor" }: Props) {
+export function EndBookingModal({
+    booking,
+    open,
+    onOpenChange,
+    onSuccess,
+    userRole = "supervisor",
+    scheduledHours: propScheduledHours,
+    actualHoursWorked: propActualHoursWorked,
+}: Props) {
     const isWorker = userRole === "worker";
     const availableReasons = isWorker ? WORKER_DISRUPTION_REASONS : SUPERVISOR_DISRUPTION_REASONS;
     const { toast } = useToast();
     const [loading, setLoading] = useState(false);
 
-    // Default 8-hour shift, 5 hours actual default for testing convenience
-    const scheduledHours = 8;
-    const [actualHours, setActualHours] = useState<number>(5);
+    // Dynamic scheduled hours from shift times or prop (default 8)
+    const scheduledHours = useMemo(() => {
+        if (propScheduledHours && propScheduledHours > 0) return propScheduledHours;
+        if (booking?.shift_start_time && booking?.shift_end_time) {
+            const [sh, sm] = booking.shift_start_time.split(':').map(Number);
+            const [eh, em] = booking.shift_end_time.split(':').map(Number);
+            const dur = (eh * 60 + em - (sh * 60 + sm)) / 60;
+            if (dur > 0) return dur;
+        }
+        return 8;
+    }, [propScheduledHours, booking?.shift_start_time, booking?.shift_end_time]);
+
+    const initialActual = propActualHoursWorked !== undefined
+        ? Math.min(scheduledHours, Math.max(0, Math.round(propActualHoursWorked * 10) / 10))
+        : Math.min(scheduledHours, 5);
+
+    const [actualHours, setActualHours] = useState<number>(initialActual);
     const [reasonCode, setReasonCode] = useState<string>(
         isWorker ? "convenience_leaving_early" : "convenience_job_finished"
     );
@@ -291,15 +321,21 @@ export function EndBookingModal({ booking, open, onOpenChange, onSuccess, userRo
                             <Label className="text-xs font-semibold text-gray-700 flex items-center gap-1">
                                 <Clock size={12} className="text-blue-600" /> Actual Worked Hours
                             </Label>
-                            <input
-                                type="number"
-                                step="0.5"
-                                min="0"
-                                max={scheduledHours}
-                                value={actualHours}
-                                onChange={(e) => setActualHours(Math.max(0, Math.min(scheduledHours, parseFloat(e.target.value) || 0)))}
-                                className="mt-1 w-full h-9 px-3 border border-card-border rounded text-xs font-bold text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-400"
-                            />
+                            {isWorker ? (
+                                <div className="mt-1 h-9 flex items-center px-3 bg-white border border-card-border rounded text-xs font-bold text-gray-900">
+                                    {actualHours.toFixed(1)} hrs (Logged on Shift)
+                                </div>
+                            ) : (
+                                <input
+                                    type="number"
+                                    step="0.5"
+                                    min="0"
+                                    max={scheduledHours}
+                                    value={actualHours}
+                                    onChange={(e) => setActualHours(Math.max(0, Math.min(scheduledHours, parseFloat(e.target.value) || 0)))}
+                                    className="mt-1 w-full h-9 px-3 border border-card-border rounded text-xs font-bold text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-400"
+                                />
+                            )}
                         </div>
                     </div>
 

@@ -602,7 +602,14 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
                             </Select>
                         </div>
                         <div className="space-y-1.5">
-                            <Label className="text-xs font-semibold text-gray-700">Business End</Label>
+                            <div className="flex items-center justify-between">
+                                <Label className="text-xs font-semibold text-gray-700">Business End</Label>
+                                {businessStart && businessEnd && businessEnd <= businessStart && (
+                                    <span className="text-[10px] font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.2 rounded">
+                                        Overnight (Next Day)
+                                    </span>
+                                )}
+                            </div>
                             <Select
                                 value={businessEnd}
                                 onValueChange={val => setBusinessEnd(val)}
@@ -660,7 +667,14 @@ export function MarketplaceSettingsTab({ company, onSaved }: MarketplaceSettings
                             </Select>
                         </div>
                         <div className="space-y-1.5">
-                            <Label className="text-xs font-semibold text-gray-700">Notifications End</Label>
+                            <div className="flex items-center justify-between">
+                                <Label className="text-xs font-semibold text-gray-700">Notifications End</Label>
+                                {notificationStart && notificationEnd && notificationEnd <= notificationStart && (
+                                    <span className="text-[10px] font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.2 rounded">
+                                        Overnight (Next Day)
+                                    </span>
+                                )}
+                            </div>
                             <Select
                                 value={notificationEnd}
                                 onValueChange={val => setNotificationEnd(val)}
