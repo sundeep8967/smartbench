@@ -52,24 +52,33 @@ function localDateStr(tz: string, now: Date): string {
 }
 
 /**
+ * Checks whether an hour is within a start-end window, supporting overnight wrap-arounds (e.g. 21:00 to 09:00).
+ */
+export function isHourInWindow(hour: number, startH: number, endH: number): boolean {
+    if (startH === endH) return true; // 24-hour window
+    if (startH > endH) {
+        // Overnight window: e.g. 21:00 to 09:00 -> hour >= 21 or hour < 9
+        return hour >= startH || hour < endH;
+    }
+    // Normal single-day window: e.g. 08:00 to 17:00 -> hour >= 8 and hour < 17
+    return hour >= startH && hour < endH;
+}
+
+/**
  * Returns true if the current local time is inside quiet hours.
- * Handles overnight quiet hours (e.g. 20:00 → 05:00).
+ * Handles overnight quiet hours (e.g. 20:00 → 05:00) as well as daytime quiet hours (e.g. 09:00 → 21:00).
  */
 function isDuringQuietHours(cfg: SlaConfig, now: Date): boolean {
     const currentH = localHour(cfg.timezone, now);
     const qStart = parseHHMM(cfg.quietHoursStart);
     const qEnd   = parseHHMM(cfg.quietHoursEnd);
 
-    if (qStart > qEnd) {
-        // overnight: e.g. 20:00 → 05:00
-        return currentH >= qStart || currentH < qEnd;
-    }
-    return currentH >= qStart && currentH < qEnd;
+    return isHourInWindow(currentH, qStart, qEnd);
 }
 
 /**
  * Compute the effective SLA clock start.
- * If we're in quiet hours, the clock starts at the next business_hours_start.
+ * If we're in quiet hours, the clock starts at the next notification_hours_start / business_hours_start.
  */
 function computeClockStart(cfg: SlaConfig, now: Date): Date {
     if (!isDuringQuietHours(cfg, now)) return now;
@@ -78,18 +87,10 @@ function computeClockStart(cfg: SlaConfig, now: Date): Date {
     const bhStart = parseHHMM(cfg.businessHoursStart);
     const todayStr = localDateStr(cfg.timezone, now);
 
-    // Try today's business_hours_start first; if already past, use tomorrow's
-    const [y, mo, d] = todayStr.split('-').map(Number);
-
-    const candidate = new Date(Date.UTC(y, mo - 1, d));
-    // Offset candidate to lender timezone midnight, then add bhStart hours
-    // Simple approach: use Intl to find UTC equivalent of today's BH start in lender tz
     const hhStr = String(Math.floor(bhStart)).padStart(2, '0');
     const mmStr = String(Math.round((bhStart % 1) * 60)).padStart(2, '0');
-    const candidateLocal = new Date(`${todayStr}T${hhStr}:${mmStr}:00`);
-    const tzOffsetMs = candidateLocal.getTime() - new Date(new Intl.DateTimeFormat('en-CA', { timeZone: cfg.timezone, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(candidateLocal) + 'Z').getTime();
 
-    // Use a timezone-aware construction via explicit UTC calculation
+    // Check if today's business_hours_start is still in the future
     const bhStartUTC = getUTCForLocalTime(cfg.timezone, todayStr, hhStr, mmStr);
     if (bhStartUTC > now) return bhStartUTC;
 
@@ -135,6 +136,7 @@ export function classifyAndComputeSla(
     now: Date = new Date()
 ): { slaType: SlaType; slaDeadlineAt: Date; clockStart: Date } {
     const currentH   = localHour(cfg.timezone, now);
+    const bhStart    = parseHHMM(cfg.businessHoursStart);
     const bhEnd      = parseHHMM(cfg.businessHoursEnd);
     const todayLocal = localDateStr(cfg.timezone, now);
 
@@ -149,12 +151,17 @@ export function classifyAndComputeSla(
         return localDateStr(cfg.timezone, d);
     })();
 
+    // Determine whether now is "during business hours" vs "after business hours"
+    // Supporting overnight windows (e.g. 21:00 to 09:00):
+    const isDuringBiz = isHourInWindow(currentH, bhStart, bhEnd);
+    const isAfterBiz = !isDuringBiz;
+
     // Determine SLA type per spec Table 2.1:
-    // - SAME_DAY_EMERGENCY: Booked for today's date, OR booked after business_hours_end for tomorrow
-    // - STANDARD_PLANNED: Any booking for 2+ days in advance, or booked before business_hours_end for tomorrow+
+    // - SAME_DAY_EMERGENCY: Booked for today's date, OR booked after business hours for tomorrow
+    // - STANDARD_PLANNED: Any booking for 2+ days in advance, or booked during business hours for tomorrow+
     const isSameDay  = cleanBookingStart === todayLocal;
     const isTomorrow = cleanBookingStart === tomorrowLocal;
-    const isAfterBizForTomorrow = isTomorrow && currentH >= bhEnd;
+    const isAfterBizForTomorrow = isTomorrow && isAfterBiz;
 
     const slaType: SlaType = (isSameDay || isAfterBizForTomorrow)
         ? 'SAME_DAY_EMERGENCY'
@@ -234,14 +241,23 @@ export function computeEarliestPossibleArrival(
 
     let effectiveClockStart: Date;
 
-    if (currentH < bhStart) {
-        // Search is before business hours start: clock is paused until business_hours_start
+    const isDuringBiz = isHourInWindow(currentH, bhStart, parseHHMM(cfg.businessHoursEnd));
+    if (!isDuringBiz) {
+        // Outside business hours: SLA clock starts at the next business hours start
         const hhStr = String(Math.floor(bhStart)).padStart(2, '0');
         const mmStr = String(Math.round((bhStart % 1) * 60)).padStart(2, '0');
-        effectiveClockStart = getUTCForLocalTime(cfg.timezone, todayStr, hhStr, mmStr);
+        const bhStartTodayUTC = getUTCForLocalTime(cfg.timezone, todayStr, hhStr, mmStr);
+
+        if (bhStartTodayUTC > searchTime) {
+            effectiveClockStart = bhStartTodayUTC;
+        } else {
+            const tomorrow = new Date(searchTime);
+            tomorrow.setDate(tomorrow.getDate() + 1);
+            const tomorrowStr = localDateStr(cfg.timezone, tomorrow);
+            effectiveClockStart = getUTCForLocalTime(cfg.timezone, tomorrowStr, hhStr, mmStr);
+        }
     } else {
-        // Search is during or after business hours start: if during quiet hours overnight, shift via computeClockStart
-        effectiveClockStart = computeClockStart(cfg, searchTime);
+        effectiveClockStart = searchTime;
     }
 
     // 2. SLA Timer: 30 minutes for Same-Day

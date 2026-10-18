@@ -384,14 +384,22 @@ export async function POST(request: NextRequest) {
         const wLatest = parseTimeToMinutes(workerProfile?.latest_end_time);
         const minShift = workerAvail?.minimum_shift_length_hours || 4;
 
+        const is24h = (workerProfile?.earliest_start_time?.slice(0, 5) === "00:00" && 
+            (workerProfile?.latest_end_time?.slice(0, 5) === "24:00" || 
+             workerProfile?.latest_end_time?.slice(0, 5) === "00:00" || 
+             workerProfile?.latest_end_time?.startsWith("24")));
+
+        const isOvernight = !is24h && wEarliest !== null && wLatest !== null && wEarliest > wLatest;
+
         if (body.shift_hours && Number(body.shift_hours) < minShift) {
             return NextResponse.json({
                 error: `Requested shift length (${body.shift_hours} hrs) is below the worker's minimum required shift length (${minShift} hrs).`
             }, { status: 400 });
         }
 
-        if (wEarliest !== null && wLatest !== null) {
-            const maxAvailableHours = Math.floor((wLatest - wEarliest) / 60);
+        if (!is24h && wEarliest !== null && wLatest !== null) {
+            const effectiveWindowMinutes = isOvernight ? (wLatest + 24 * 60) - wEarliest : (wLatest - wEarliest);
+            const maxAvailableHours = Math.floor(effectiveWindowMinutes / 60);
             if (body.shift_hours && Number(body.shift_hours) > maxAvailableHours) {
                 return NextResponse.json({
                     error: `Requested shift length (${body.shift_hours} hrs) exceeds the worker's maximum daily availability window (${maxAvailableHours} hrs).`
@@ -399,21 +407,42 @@ export async function POST(request: NextRequest) {
             }
         }
 
-        if (shift_start_time && wEarliest !== null) {
+        if (!is24h && shift_start_time && wEarliest !== null) {
             const sMin = parseTimeToMinutes(shift_start_time);
-            if (sMin !== null && sMin < wEarliest) {
-                return NextResponse.json({
-                    error: `Shift start time (${shift_start_time}) is earlier than worker's earliest available time.`
-                }, { status: 400 });
+            if (sMin !== null) {
+                if (isOvernight && wLatest !== null) {
+                    // Overnight window: must start between wEarliest and 24h or 0 and wLatest
+                    const inWindow = sMin >= wEarliest || sMin <= wLatest;
+                    if (!inWindow) {
+                        return NextResponse.json({
+                            error: `Shift start time (${shift_start_time}) is outside worker's available overnight window.`
+                        }, { status: 400 });
+                    }
+                } else if (sMin < wEarliest) {
+                    return NextResponse.json({
+                        error: `Shift start time (${shift_start_time}) is earlier than worker's earliest available time.`
+                    }, { status: 400 });
+                }
             }
         }
 
-        if (shift_end_time && wLatest !== null) {
+        if (!is24h && shift_end_time && wLatest !== null) {
             const eMin = parseTimeToMinutes(shift_end_time);
-            if (eMin !== null && eMin > wLatest) {
-                return NextResponse.json({
-                    error: `Shift end time (${shift_end_time}) exceeds worker's latest available time.`
-                }, { status: 400 });
+            if (eMin !== null) {
+                if (isOvernight && wEarliest !== null) {
+                    // For overnight shifts, end time can be next day up to wLatest
+                    const sMin = shift_start_time ? parseTimeToMinutes(shift_start_time) : null;
+                    const elapsedEndMin = (sMin !== null && eMin < sMin) ? eMin + 24 * 60 : eMin;
+                    if (elapsedEndMin > (wLatest + 24 * 60)) {
+                        return NextResponse.json({
+                            error: `Shift end time (${shift_end_time}) exceeds worker's latest available time.`
+                        }, { status: 400 });
+                    }
+                } else if (eMin > wLatest) {
+                    return NextResponse.json({
+                        error: `Shift end time (${shift_end_time}) exceeds worker's latest available time.`
+                    }, { status: 400 });
+                }
             }
         }
     }

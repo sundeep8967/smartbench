@@ -240,6 +240,30 @@ export function WorkerProfileModal({
         return (e === "00:00" && (l === "24:00" || l === "00:00" || worker.latest_end_time?.startsWith("24")));
     })();
 
+    // Helper: check if worker has an overnight availability window (e.g. 21:00 to 09:00)
+    const isWorkerOvernight = (() => {
+        if (!worker || isWorker24h) return false;
+        const e = parseTimeToMinutes(worker.earliest_start_time);
+        const l = parseTimeToMinutes(worker.latest_end_time);
+        return e !== null && l !== null && e > l;
+    })();
+
+    // Helper: check if an elapsed time in minutes is within worker's overnight/standard window
+    const isMinuteInWorkerWindow = (min: number): boolean => {
+        if (!worker || isWorker24h) return true;
+        const e = parseTimeToMinutes(worker.earliest_start_time);
+        const l = parseTimeToMinutes(worker.latest_end_time);
+        if (e === null && l === null) return true;
+        const startM = e ?? (6 * 60);
+        const endM = l ?? (17 * 60);
+        if (startM > endM) {
+            // Overnight window: e.g. 21:00 (1260) to 09:00 (540)
+            const norm = min % (24 * 60);
+            return norm >= startM || norm <= endM;
+        }
+        return min >= startM && min <= endM;
+    };
+
     // Helper: Resolve coordinates for a project using its lat/lng or zip
     const getProjectCoords = (p: any): { lat: number; lng: number } | null => {
         if (p.lat && p.lng && Number(p.lat) !== 0 && Number(p.lng) !== 0) {
@@ -313,7 +337,10 @@ export function WorkerProfileModal({
     // Overlap window between Worker preferences and Project hours
     const shiftWindowBounds = (() => {
         const workerStartMin = parseTimeToMinutes(worker?.earliest_start_time) ?? (6 * 60); // 06:00 AM
-        const workerEndMin = isWorker24h ? (24 * 60) : (parseTimeToMinutes(worker?.latest_end_time) ?? (17 * 60));      // 05:00 PM
+        const rawWorkerEndMin = parseTimeToMinutes(worker?.latest_end_time) ?? (17 * 60);    // 05:00 PM
+        const workerEndMin = isWorker24h
+            ? (24 * 60)
+            : (isWorkerOvernight ? rawWorkerEndMin + (24 * 60) : rawWorkerEndMin);
         
         let projectStartMin: number | null = null;
         const isProject24h = selectedProjectObj?.daily_start_time === "00:00" || selectedProjectObj?.daily_start_time === "00:00:00";
@@ -338,6 +365,7 @@ export function WorkerProfileModal({
             effectiveWindowEnd,
             maxWindowHours,
             isProject24h,
+            isWorkerOvernight,
         };
     })();
 
@@ -675,21 +703,43 @@ export function WorkerProfileModal({
         // If worker has 24h availability, shifts can be booked anytime without exceeding latest end time
         if (worker.latest_end_time && !isWorker24h) {
             const wLatest = parseTimeToMinutes(worker.latest_end_time);
-            if (wLatest !== null && endTotalMinutes > wLatest) {
-                return {
-                    isViolated: true,
-                    reason: `Shift end time (${formattedEndTime}) exceeds worker's latest available time (${formatTime12h(worker.latest_end_time)}).`,
-                };
+            const wEarliest = parseTimeToMinutes(worker.earliest_start_time);
+            if (wLatest !== null) {
+                if (isWorkerOvernight) {
+                    // Overnight window: e.g. 21:00 to 09:00 -> effective limit is wLatest + 24*60
+                    const effectiveLatest = wLatest + 24 * 60;
+                    if (endTotalMinutes > effectiveLatest) {
+                        return {
+                            isViolated: true,
+                            reason: `Shift end time (${formattedEndTime}) exceeds worker's latest available time (${formatTime12h(worker.latest_end_time)}).`,
+                        };
+                    }
+                } else if (endTotalMinutes > wLatest) {
+                    return {
+                        isViolated: true,
+                        reason: `Shift end time (${formattedEndTime}) exceeds worker's latest available time (${formatTime12h(worker.latest_end_time)}).`,
+                    };
+                }
             }
         }
         // If start time is earlier than worker earliest start
         if (worker.earliest_start_time && !isWorker24h) {
             const wEarliest = parseTimeToMinutes(worker.earliest_start_time);
-            if (wEarliest !== null && startTotalMinutes < wEarliest) {
-                return {
-                    isViolated: true,
-                    reason: `Shift start time (${startTime}) is earlier than worker's earliest available time (${formatTime12h(worker.earliest_start_time)}).`,
-                };
+            if (wEarliest !== null) {
+                if (isWorkerOvernight) {
+                    // For overnight workers, shift must start in the window [wEarliest, 24*60] or [0, wLatest]
+                    if (!isMinuteInWorkerWindow(startTotalMinutes)) {
+                        return {
+                            isViolated: true,
+                            reason: `Shift start time (${startTime}) is outside worker's available overnight window (${formatTime12h(worker.earliest_start_time)} – ${formatTime12h(worker.latest_end_time)}).`,
+                        };
+                    }
+                } else if (startTotalMinutes < wEarliest) {
+                    return {
+                        isViolated: true,
+                        reason: `Shift start time (${startTime}) is earlier than worker's earliest available time (${formatTime12h(worker.earliest_start_time)}).`,
+                    };
+                }
             }
         }
         // If start time is earlier than project daily start (only if not a 24h site access project)
@@ -2248,17 +2298,29 @@ export function WorkerProfileModal({
                                                 if (p === "AM" && h === 12) h = 0;
                                                 const totalM = h * 60 + mins;
 
-                                                // If worker has earliest start time (and not 24h), cannot start earlier
-                                                if (worker.earliest_start_time && !isWorker24h) {
-                                                    const wEarliest = parseTimeToMinutes(worker.earliest_start_time);
-                                                    if (wEarliest !== null && totalM < wEarliest) return false;
-                                                }
-                                                // If worker has latest end time (and not 24h), cannot start such that shift end exceeds latest end time
-                                                if (worker.latest_end_time && !isWorker24h) {
-                                                    const wLatest = parseTimeToMinutes(worker.latest_end_time);
-                                                    if (wLatest !== null) {
-                                                        const shiftDurationMinutes = shiftLengthHours * 60 + unpaidBreakMinutes;
-                                                        if (totalM + shiftDurationMinutes > wLatest) return false;
+                                                // If worker has availability window and not 24h
+                                                if (!isWorker24h) {
+                                                    if (isWorkerOvernight) {
+                                                        // Overnight window: check if totalM falls into worker's overnight window
+                                                        if (!isMinuteInWorkerWindow(totalM)) return false;
+                                                        // End time check: totalM + shiftDurationMinutes cannot exceed wLatest + 24*60
+                                                        const wLatest = parseTimeToMinutes(worker.latest_end_time);
+                                                        if (wLatest !== null) {
+                                                            const shiftDurationMinutes = shiftLengthHours * 60 + unpaidBreakMinutes;
+                                                            if (totalM + shiftDurationMinutes > wLatest + 24 * 60) return false;
+                                                        }
+                                                    } else {
+                                                        if (worker.earliest_start_time) {
+                                                            const wEarliest = parseTimeToMinutes(worker.earliest_start_time);
+                                                            if (wEarliest !== null && totalM < wEarliest) return false;
+                                                        }
+                                                        if (worker.latest_end_time) {
+                                                            const wLatest = parseTimeToMinutes(worker.latest_end_time);
+                                                            if (wLatest !== null) {
+                                                                const shiftDurationMinutes = shiftLengthHours * 60 + unpaidBreakMinutes;
+                                                                if (totalM + shiftDurationMinutes > wLatest) return false;
+                                                            }
+                                                        }
                                                     }
                                                 }
                                                 // If project has operating start time (and not 24h site access)
@@ -2736,15 +2798,26 @@ export function WorkerProfileModal({
                                                                             if (p === "AM" && h === 12) h = 0;
                                                                             const totalM = h * 60 + mins;
 
-                                                                            if (worker.earliest_start_time && !isWorker24h) {
-                                                                                const wEarliest = parseTimeToMinutes(worker.earliest_start_time);
-                                                                                if (wEarliest !== null && totalM < wEarliest) return false;
-                                                                            }
-                                                                            if (worker.latest_end_time && !isWorker24h) {
-                                                                                const wLatest = parseTimeToMinutes(worker.latest_end_time);
-                                                                                if (wLatest !== null) {
-                                                                                    const shiftDurationMinutes = shiftInfo.shiftHours * 60 + shiftInfo.unpaidBreakMinutes;
-                                                                                    if (totalM + shiftDurationMinutes > wLatest) return false;
+                                                                            if (!isWorker24h) {
+                                                                                if (isWorkerOvernight) {
+                                                                                    if (!isMinuteInWorkerWindow(totalM)) return false;
+                                                                                    const wLatest = parseTimeToMinutes(worker.latest_end_time);
+                                                                                    if (wLatest !== null) {
+                                                                                        const shiftDurationMinutes = shiftInfo.shiftHours * 60 + shiftInfo.unpaidBreakMinutes;
+                                                                                        if (totalM + shiftDurationMinutes > wLatest + 24 * 60) return false;
+                                                                                    }
+                                                                                } else {
+                                                                                    if (worker.earliest_start_time) {
+                                                                                        const wEarliest = parseTimeToMinutes(worker.earliest_start_time);
+                                                                                        if (wEarliest !== null && totalM < wEarliest) return false;
+                                                                                    }
+                                                                                    if (worker.latest_end_time) {
+                                                                                        const wLatest = parseTimeToMinutes(worker.latest_end_time);
+                                                                                        if (wLatest !== null) {
+                                                                                            const shiftDurationMinutes = shiftInfo.shiftHours * 60 + shiftInfo.unpaidBreakMinutes;
+                                                                                            if (totalM + shiftDurationMinutes > wLatest) return false;
+                                                                                        }
+                                                                                    }
                                                                                 }
                                                                             }
                                                                             if (selectedProjectObj?.daily_start_time && !shiftWindowBounds.isProject24h) {

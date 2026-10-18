@@ -272,19 +272,24 @@ export function CreateProjectDialog({ onProjectCreated, trigger }: { onProjectCr
                     <div className="space-y-3 pt-2">
                         <Label className="text-sm font-bold text-gray-800">Project Working Hours</Label>
                         <div className="flex items-center justify-between">
-                            <span className="text-sm font-extrabold text-gray-900 tracking-tight">
-                                {formatTimeDisplay12h(startHour)} - {formatTimeDisplay12h(endHour)}
+                            <span className="text-sm font-extrabold text-gray-900 tracking-tight flex items-center gap-1.5">
+                                <span>{formatTimeDisplay12h(startHour)} - {formatTimeDisplay12h(endHour)}</span>
+                                {endHour > 24 && (
+                                    <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 rounded-full">
+                                        Overnight (+1 Day)
+                                    </span>
+                                )}
                             </span>
                             <span className="text-xs font-bold text-primary bg-primary/10 border border-primary/20 px-2.5 py-1 rounded-full">
                                 {totalHours} hours total
                             </span>
                         </div>
 
-                        {/* Interactive Slider */}
+                        {/* Interactive 36-Hour Slider */}
                         <div className="relative px-1 py-2">
                             <SliderPrimitive.Root
                                 min={0}
-                                max={24}
+                                max={36}
                                 step={0.5}
                                 value={[startHour, endHour]}
                                 onValueChange={handleSliderChange}
@@ -297,13 +302,15 @@ export function CreateProjectDialog({ onProjectCreated, trigger }: { onProjectCr
                                 <SliderPrimitive.Thumb className="block h-5 w-5 rounded-full border-2 border-primary bg-white shadow-md ring-offset-white transition-all hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2" />
                             </SliderPrimitive.Root>
 
-                            {/* Timeline labels */}
-                            <div className="flex justify-between text-[11px] font-bold text-gray-400 mt-2 px-0.5">
+                            {/* 36-Hour Timeline labels */}
+                            <div className="flex justify-between text-[10px] sm:text-[11px] font-bold text-gray-400 mt-2 px-0.5">
                                 <span>12 AM</span>
                                 <span>6 AM</span>
                                 <span>12 PM</span>
                                 <span>6 PM</span>
-                                <span>12 AM</span>
+                                <span className="text-gray-600 font-extrabold">12 AM</span>
+                                <span>6 AM</span>
+                                <span>12 PM</span>
                             </div>
                         </div>
 
