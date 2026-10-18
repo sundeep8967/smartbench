@@ -4,6 +4,7 @@ import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { getTenantContext } from "@/lib/auth/get-tenant-context";
 import tzlookup from "tz-lookup";
+import { getZipCoordinates } from "@/lib/services/zip-codes";
 
 async function resolveTargetWorker(supabase: any, user: any, targetWorkerId?: string) {
     if (!targetWorkerId || targetWorkerId === user.id) {
@@ -120,14 +121,42 @@ export async function updateGeneralProfileAction(data: {
     if (data.languages !== undefined) workerUpdates.languages = data.languages;
     if (data.home_city !== undefined) workerUpdates.home_city = data.home_city || null;
     if (data.home_state !== undefined) workerUpdates.home_state = data.home_state || null;
-    if (data.home_zip_code !== undefined) workerUpdates.home_zip_code = data.home_zip_code || null;
-    if (data.home_street_address !== undefined) workerUpdates.home_street_address = data.home_street_address || null;
-    if (data.home_formatted_address !== undefined) workerUpdates.home_formatted_address = data.home_formatted_address || null;
-    if (data.lat !== undefined) workerUpdates.lat = data.lat || null;
-    if (data.lng !== undefined) workerUpdates.lng = data.lng || null;
-    if (data.lat && data.lng) {
+
+    // Extract clean 5-digit zip code from home_zip_code or formatted address
+    let extractedZip = data.home_zip_code
+        ? (String(data.home_zip_code).match(/\b\d{5}\b/)?.[0] || String(data.home_zip_code).replace(/[^\d]/g, "").slice(0, 5))
+        : null;
+    if (!extractedZip && data.home_formatted_address) {
+        extractedZip = String(data.home_formatted_address).match(/\b\d{5}\b/)?.[0] || null;
+    }
+    if (extractedZip) {
+        workerUpdates.home_zip_code = extractedZip;
+    } else if (data.home_zip_code !== undefined) {
+        workerUpdates.home_zip_code = null;
+    }
+
+    let lat = data.lat && Number(data.lat) !== 0 ? Number(data.lat) : null;
+    let lng = data.lng && Number(data.lng) !== 0 ? Number(data.lng) : null;
+
+    // Auto-resolve coordinates if not provided from Google Places autocomplete
+    if ((!lat || !lng) && workerUpdates.home_zip_code) {
         try {
-            workerUpdates.home_timezone = tzlookup(data.lat, data.lng);
+            const resolvedCoords = await getZipCoordinates(workerUpdates.home_zip_code, adminSupabase);
+            if (resolvedCoords) {
+                lat = resolvedCoords.lat;
+                lng = resolvedCoords.lng;
+            }
+        } catch (geoErr) {
+            console.warn("Could not geocode zip code:", geoErr);
+        }
+    }
+
+    if (lat !== null) workerUpdates.lat = lat;
+    if (lng !== null) workerUpdates.lng = lng;
+
+    if (workerUpdates.lat && workerUpdates.lng) {
+        try {
+            workerUpdates.home_timezone = tzlookup(workerUpdates.lat, workerUpdates.lng);
         } catch (e) {
             console.warn("Could not derive worker home_timezone:", e);
         }

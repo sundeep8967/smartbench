@@ -340,8 +340,9 @@ export async function POST(request: NextRequest) {
         if (targetProject) {
             let pLat = targetProject.lat && Number(targetProject.lat) !== 0 ? Number(targetProject.lat) : null;
             let pLng = targetProject.lng && Number(targetProject.lng) !== 0 ? Number(targetProject.lng) : null;
-            if ((!pLat || !pLng) && targetProject.zip) {
-                const pCoords = await getZipCoordinates(targetProject.zip, adminDb);
+            const pZip = targetProject.zip || String(targetProject.address || "").match(/\b\d{5}\b/)?.[0] || null;
+            if ((!pLat || !pLng) && pZip) {
+                const pCoords = await getZipCoordinates(pZip, adminDb);
                 if (pCoords) {
                     pLat = pCoords.lat;
                     pLng = pCoords.lng;
