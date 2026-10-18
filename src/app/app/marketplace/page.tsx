@@ -376,7 +376,13 @@ export default function MarketplacePage() {
     };
 
     // Determine active zip from committed zip or selected project
-    const activeZip = appliedZip.trim() || (selectedProjectId !== "All" ? (companyProjects.find(p => p.id === selectedProjectId)?.zip || "") : "");
+    const activeZip = appliedZip.trim() || (selectedProjectId !== "All" ? (() => {
+        const p = companyProjects.find(x => x.id === selectedProjectId);
+        if (!p) return "";
+        if (p.zip) return String(p.zip).match(/\b\d{5}\b/)?.[0] || String(p.zip).replace(/\D/g, "").slice(0, 5);
+        if (p.address) return String(p.address).match(/\b\d{5}\b/)?.[0] || "";
+        return "";
+    })() : "");
 
     // Build SWR key
     const draftParams = new URLSearchParams();

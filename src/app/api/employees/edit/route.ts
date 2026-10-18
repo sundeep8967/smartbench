@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { getTenantContext } from "@/lib/auth/get-tenant-context";
+import { getZipCoordinates } from "@/lib/services/zip-codes";
 
 export async function POST(request: NextRequest) {
     try {
@@ -107,8 +108,25 @@ export async function POST(request: NextRequest) {
         if (same_day_opt_in !== undefined) profileUpdates.same_day_opt_in = same_day_opt_in;
         if (same_day_notice_hours !== undefined) profileUpdates.same_day_notice_hours = same_day_notice_hours;
         if (long_term_eligible !== undefined) profileUpdates.long_term_eligible = long_term_eligible;
-        if (home_zip_code !== undefined) profileUpdates.home_zip_code = home_zip_code;
-        if (max_travel_distance_miles !== undefined) profileUpdates.max_travel_distance_miles = max_travel_distance_miles;
+        if (home_zip_code !== undefined) {
+            const cleanZip = String(home_zip_code).match(/\b\d{5}\b/)?.[0] || String(home_zip_code).replace(/[^\d]/g, "").slice(0, 5);
+            profileUpdates.home_zip_code = cleanZip || null;
+            if (cleanZip) {
+                try {
+                    const coords = await getZipCoordinates(cleanZip, adminSupabase);
+                    if (coords) {
+                        profileUpdates.lat = coords.lat;
+                        profileUpdates.lng = coords.lng;
+                    }
+                } catch (geoErr) {
+                    console.warn("Could not geocode employee zip:", geoErr);
+                }
+            }
+        }
+        if (max_travel_distance_miles !== undefined) {
+            profileUpdates.max_travel_distance_miles = max_travel_distance_miles;
+            profileUpdates.travel_radius_miles = max_travel_distance_miles;
+        }
         if (earliest_start_time !== undefined) profileUpdates.earliest_start_time = earliest_start_time;
         if (latest_end_time !== undefined) profileUpdates.latest_end_time = latest_end_time;
         if (tools_equipment !== undefined) profileUpdates.tools_equipment = tools_equipment;

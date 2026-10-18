@@ -142,8 +142,8 @@ export async function getZipCoordinates(
     db?: SupabaseClient | any
 ): Promise<Coordinates | null> {
     if (!zip) return null;
-    const cleanZip = zip.replace(/[^\d]/g, "").slice(0, 5);
-    if (cleanZip.length < 5) return null;
+    const cleanZip = String(zip).match(/\b\d{5}\b/)?.[0] || String(zip).replace(/[^\d]/g, "").slice(0, 5);
+    if (!cleanZip || cleanZip.length < 5) return null;
 
     // 1. Memory / Built-in cache
     if (memoryCache.has(cleanZip)) {

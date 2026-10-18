@@ -675,15 +675,16 @@ export async function GET(request: NextRequest) {
     if (projectId && projectId !== "All") {
         const { data: project } = await db
             .from('projects')
-            .select('daily_start_time, lat, lng, zip')
+            .select('daily_start_time, lat, lng, zip, address')
             .eq('id', projectId)
             .single();
 
         if (project) {
             let pLat = project.lat && Number(project.lat) !== 0 ? Number(project.lat) : null;
             let pLng = project.lng && Number(project.lng) !== 0 ? Number(project.lng) : null;
-            if ((!pLat || !pLng) && project.zip) {
-                const pCoords = await getZipCoordinates(project.zip, db);
+            const projectZip = project.zip || String(project.address || "").match(/\b\d{5}\b/)?.[0] || null;
+            if ((!pLat || !pLng) && projectZip) {
+                const pCoords = await getZipCoordinates(projectZip, db);
                 if (pCoords) {
                     pLat = pCoords.lat;
                     pLng = pCoords.lng;
@@ -693,11 +694,21 @@ export async function GET(request: NextRequest) {
             // Pre-resolve worker coordinates if missing from profile
             const workerCoordsMap = new Map<string, { lat: number; lng: number }>();
             for (const w of filteredWorkers) {
-                if (w.lat && w.lng) {
+                if (w.lat && w.lng && Number(w.lat) !== 0 && Number(w.lng) !== 0) {
                     workerCoordsMap.set(w.user_id, { lat: Number(w.lat), lng: Number(w.lng) });
                 } else if (w.home_zip_code) {
-                    const coords = await getZipCoordinates(w.home_zip_code, db);
-                    if (coords) workerCoordsMap.set(w.user_id, coords);
+                    const clean = String(w.home_zip_code).match(/\b\d{5}\b/)?.[0] || String(w.home_zip_code).replace(/[^\d]/g, "").slice(0, 5);
+                    const coords = await getZipCoordinates(clean, db);
+                    if (coords) {
+                        workerCoordsMap.set(w.user_id, coords);
+                        // Write back resolved coordinates to worker_profiles in background if supported by db client
+                        try {
+                            const table = db.from('worker_profiles');
+                            if (typeof table?.update === 'function') {
+                                Promise.resolve(table.update({ lat: coords.lat, lng: coords.lng }).eq('user_id', w.user_id)).catch(() => {});
+                            }
+                        } catch { /* Ignore */ }
+                    }
                 }
             }
 
@@ -723,22 +734,32 @@ export async function GET(request: NextRequest) {
         }
     } else if (zipParam) {
         // Direct Zip Code search when no project is selected
-        const cleanZip = zipParam.replace(/[^\w]/g, "");
+        const cleanZip = String(zipParam).match(/\b\d{5}\b/)?.[0] || String(zipParam).replace(/[^\d]/g, "").slice(0, 5);
         const searchCoords = await getZipCoordinates(cleanZip, db);
 
         // Pre-resolve worker coordinates if missing from profile
         const workerCoordsMap = new Map<string, { lat: number; lng: number }>();
         for (const w of filteredWorkers) {
-            if (w.lat && w.lng) {
+            if (w.lat && w.lng && Number(w.lat) !== 0 && Number(w.lng) !== 0) {
                 workerCoordsMap.set(w.user_id, { lat: Number(w.lat), lng: Number(w.lng) });
             } else if (w.home_zip_code) {
-                const coords = await getZipCoordinates(w.home_zip_code, db);
-                if (coords) workerCoordsMap.set(w.user_id, coords);
+                const clean = String(w.home_zip_code).match(/\b\d{5}\b/)?.[0] || String(w.home_zip_code).replace(/[^\d]/g, "").slice(0, 5);
+                const coords = await getZipCoordinates(clean, db);
+                if (coords) {
+                    workerCoordsMap.set(w.user_id, coords);
+                    // Write back resolved coordinates to worker_profiles in background if supported by db client
+                    try {
+                        const table = db.from('worker_profiles');
+                        if (typeof table?.update === 'function') {
+                            Promise.resolve(table.update({ lat: coords.lat, lng: coords.lng }).eq('user_id', w.user_id)).catch(() => {});
+                        }
+                    } catch { /* Ignore */ }
+                }
             }
         }
 
         filteredWorkers = filteredWorkers.filter((w: any) => {
-            const workerZip = (w.home_zip_code || "").replace(/[^\w]/g, "");
+            const workerZip = String(w.home_zip_code || "").match(/\b\d{5}\b/)?.[0] || String(w.home_zip_code || "").replace(/[^\d]/g, "").slice(0, 5);
 
             // 1. Calculate Great-Circle distance if coordinates exist
             if (searchCoords) {
