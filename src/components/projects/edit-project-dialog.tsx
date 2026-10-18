@@ -15,6 +15,7 @@ import { LocationPickerMap } from "@/components/ui/location-picker-map";
 import { updateProjectAction } from "@/app/app/projects/actions";
 import type { Project } from "@/types";
 import tzlookup from "tz-lookup";
+import { Checkbox } from "@/components/ui/checkbox";
 
 export function EditProjectDialog({ project, trigger }: { project: Project, trigger?: React.ReactNode }) {
     const router = useRouter();
@@ -224,6 +225,25 @@ export function EditProjectDialog({ project, trigger }: { project: Project, trig
                                 }}
                                 required
                             />
+                            <div className="pt-1 flex items-center space-x-2">
+                                <Checkbox
+                                    id="edit-24h-access"
+                                    checked={formData.daily_start_time === "00:00" || formData.daily_start_time === "00:00:00"}
+                                    onCheckedChange={(checked) => {
+                                        if (checked) {
+                                            handleChange('daily_start_time', "00:00");
+                                        } else {
+                                            handleChange('daily_start_time', "06:00");
+                                        }
+                                    }}
+                                />
+                                <Label
+                                    htmlFor="edit-24h-access"
+                                    className="text-xs font-semibold text-gray-700 cursor-pointer select-none"
+                                >
+                                    24-Hour Site Access (12:00 AM)
+                                </Label>
+                            </div>
                         </div>
 
                         <div className="space-y-2">

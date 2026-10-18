@@ -14,6 +14,7 @@ import { LocationPickerMap } from "@/components/ui/location-picker-map";
 import { createProjectAction } from "@/app/app/projects/actions";
 import tzlookup from "tz-lookup";
 import * as SliderPrimitive from "@radix-ui/react-slider";
+import { Checkbox } from "@/components/ui/checkbox";
 
 // Time helpers for working hours slider (matching Marketplace preferences)
 function timeStringToNumber(timeStr: string | null | undefined): number {
@@ -304,6 +305,34 @@ export function CreateProjectDialog({ onProjectCreated, trigger }: { onProjectCr
                                 <span>6 PM</span>
                                 <span>12 AM</span>
                             </div>
+                        </div>
+
+                        {/* 24-Hours Site Access Option */}
+                        <div className="pt-1.5 flex items-center justify-between border-t border-gray-100">
+                            <div className="flex items-center space-x-2">
+                                <Checkbox
+                                    id="create-24h-access"
+                                    checked={startHour === 0 && endHour === 24}
+                                    onCheckedChange={(checked) => {
+                                        if (checked) {
+                                            handleSliderChange([0, 24]);
+                                        } else {
+                                            handleSliderChange([6, 17]);
+                                        }
+                                    }}
+                                />
+                                <Label
+                                    htmlFor="create-24h-access"
+                                    className="text-xs font-semibold text-gray-700 cursor-pointer select-none"
+                                >
+                                    24-Hour Site Access (Round-the-Clock &amp; Overnight)
+                                </Label>
+                            </div>
+                            {startHour === 0 && endHour === 24 && (
+                                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                                    24/7 Enabled
+                                </span>
+                            )}
                         </div>
                     </div>
 
