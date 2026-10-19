@@ -98,6 +98,7 @@ export interface WorkerData {
     lender_business_hours_start?: string | null;
     lender_business_hours_end?: string | null;
     lender_timezone?: string | null;
+    same_day_notice_hours?: number | null;
 }
 
 export interface MarketplaceWorkerCardProps {
