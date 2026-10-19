@@ -16,6 +16,7 @@ import { EndBookingModal } from "@/components/dashboard/bookings/end-booking-mod
 import { CoiVerificationModal } from "@/components/bookings/coi-verification-modal";
 import { RequestOvertimeModal } from "@/components/bookings/request-overtime-modal";
 import { WorkerProfileModal } from "@/components/marketplace/worker-profile-modal";
+import { BookingApprovalModal } from "@/components/bookings/booking-approval-modal";
 import { WorkerData } from "@/components/marketplace/marketplace-worker-card";
 import { Check } from "lucide-react";
 import Papa from "papaparse";
@@ -930,86 +931,19 @@ export default function BookingsPage() {
                 />
             )}
 
-            {/* Approve Confirm Dialog (Rows 9 & 10, plus Row 3 Reaffirmation) */}
+            {/* Unified Booking Approval Modal (Lender Admin, Worker, Dual-Capacity) */}
             {approveTarget && (
-                <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-                    <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-6 space-y-4">
-                        <h3 className="text-lg font-bold text-gray-900">
-                            {userId === approveTarget.worker_id ? "Accept Dispatch Order" : "Sign & Approve Booking"}
-                        </h3>
-                        
-                        {userId === approveTarget.worker_id ? (
-                            <div className="space-y-3">
-                                <div className="bg-gray-50 border border-card-border rounded-lg p-3 space-y-1.5 text-xs text-gray-800">
-                                    <div className="flex justify-between">
-                                        <span className="text-text-tertiary">Host Borrower:</span>
-                                        <span className="font-semibold text-gray-900">{approveTarget.borrower_company?.name || "Client Company"}</span>
-                                    </div>
-                                    <div className="flex justify-between">
-                                        <span className="text-text-tertiary">Dates:</span>
-                                        <span className="font-medium text-gray-900">
-                                            {formatDateSafe(approveTarget.start_date)} – {formatDateSafe(approveTarget.end_date)}
-                                        </span>
-                                    </div>
-                                    <div className="flex justify-between">
-                                        <span className="text-text-tertiary">Worksite:</span>
-                                        <span className="font-medium text-gray-900">{approveTarget.project?.address || "Designated Project Site"}</span>
-                                    </div>
-                                    {(approveTarget.primary_site_contact || approveTarget.ot_terms_snapshot?.assigned_supervisor_name) && (
-                                        <div className="flex justify-between pt-1 border-t border-gray-200/60">
-                                            <span className="text-text-tertiary">Field Supervisor:</span>
-                                            <span className="font-semibold text-blue-900">
-                                                {approveTarget.primary_site_contact?.full_name || approveTarget.ot_terms_snapshot?.assigned_supervisor_name}
-                                                {(approveTarget.primary_site_contact?.mobile_number || approveTarget.ot_terms_snapshot?.assigned_supervisor_phone) && (
-                                                    <span className="text-gray-500 font-normal ml-1">
-                                                        ({approveTarget.primary_site_contact?.mobile_number || approveTarget.ot_terms_snapshot?.assigned_supervisor_phone})
-                                                    </span>
-                                                )}
-                                            </span>
-                                        </div>
-                                    )}
-                                </div>
-
-                                {/* Row 3: Worker First Dispatch to New Borrower Reaffirmation */}
-                                <div className="bg-blue-50/80 border border-blue-200 rounded-lg p-3 space-y-1 text-xs text-blue-900">
-                                    <p className="font-bold flex items-center gap-1.5">
-                                        <span>📜</span> Special Employer Consent (WToU §2A)
-                                    </p>
-                                    <p className="text-blue-800 text-[11px] leading-relaxed">
-                                        By accepting this dispatch to <strong>{approveTarget.borrower_company?.name || "the Borrowing Company"}</strong>, you reaffirm under <em>Worker Terms of Use §2A</em> that you consent to temporary secondment under the on-site supervision and direction of the host borrower.
-                                    </p>
-                                </div>
-                                <p className="text-[11px] text-text-tertiary italic">
-                                    Note: Your wages are paid directly by your primary W-2 employer pursuant to standard payroll.
-                                </p>
-                            </div>
-                        ) : (
-                            <p className="text-sm text-text-secondary">
-                                By approving this request for <strong>{approveTarget.worker?.full_name}</strong>, you accept the Secondment Work Order on behalf of the company.
-                            </p>
-                        )}
-                        
-                        <div className="flex flex-col gap-3 pt-2">
-                            {/* Row 9: Lender Admin signature — only shown to admins/managers when booking is Pending */}
-                            {(isAdmin || isManager) && approveTarget.status?.toLowerCase() === 'pending' && (
-                                <Button className="w-full bg-green-600 hover:bg-green-700 " onClick={() => handleApprove('LENDER_ADMIN')} disabled={actionLoading}>
-                                    {actionLoading ? <Loader2 className="animate-spin w-4 h-4 mr-2" /> : <Check className="w-4 h-4 mr-2" />}
-                                    Sign as Lender Admin
-                                </Button>
-                            )}
-                            
-                            {/* Row 10: Worker dispatch acceptance — only shown to the dispatched worker when not yet signed */}
-                            {userId === approveTarget.worker_id && !approveTarget.worker_signed && (
-                                <Button className="w-full bg-blue-600 hover:bg-blue-700" onClick={() => handleApprove('WORKER')} disabled={actionLoading}>
-                                    {actionLoading ? <Loader2 className="animate-spin w-4 h-4 mr-2" /> : <Check className="w-4 h-4 mr-2" />}
-                                    Accept Dispatch as Worker
-                                </Button>
-                            )}
-                            
-                            <Button variant="outline" className="w-full" onClick={() => setApproveTarget(null)} disabled={actionLoading}>Cancel</Button>
-                        </div>
-                    </div>
-                </div>
+                <BookingApprovalModal
+                    booking={approveTarget}
+                    isOpen={!!approveTarget}
+                    onClose={() => setApproveTarget(null)}
+                    onSuccess={() => {
+                        mutate();
+                        setApproveTarget(null);
+                    }}
+                    userId={userId || ""}
+                    isAdminOrManager={Boolean(isAdmin || isManager)}
+                />
             )}
 
             
@@ -1320,7 +1254,7 @@ export default function BookingsPage() {
                                     </div>
                                 )}
                                 <div className="flex justify-between items-center pt-3 border-t mt-3">
-                                    {/* Worker Approval & Status Actions */}
+                                    {/* Worker Approval & Status Actions (Only when user is NOT in dual capacity pending review) */}
                                     {booking.worker_id === userId && (
                                         <div className="flex items-center gap-1.5">
                                             {booking.worker_signed ? (
@@ -1328,13 +1262,16 @@ export default function BookingsPage() {
                                                     <Check size={12} /> Accepted
                                                 </span>
                                             ) : (['pending', 'confirmed'].includes(booking.status?.toLowerCase())) ? (
-                                                <button
-                                                    onClick={() => setApproveTarget(booking)}
-                                                    className="text-xs text-white bg-blue-600 hover:bg-blue-700 font-semibold px-2.5 py-1 rounded shadow-xs flex items-center gap-1 transition-colors"
-                                                    title="Accept Worker Dispatch Assignment"
-                                                >
-                                                    <Check size={12} /> Accept Dispatch
-                                                </button>
+                                                // When user is both Lender Admin/Manager and Worker and booking is Pending, suppress duplicate blue button so only the single review button appears
+                                                !(booking.is_lender && booking.status?.toLowerCase() === "pending" && (isAdmin || isManager)) ? (
+                                                    <button
+                                                        onClick={() => setApproveTarget(booking)}
+                                                        className="text-xs text-white bg-blue-600 hover:bg-blue-700 font-semibold px-2.5 py-1 rounded shadow-xs flex items-center gap-1 transition-colors"
+                                                        title="Accept Worker Dispatch Assignment"
+                                                    >
+                                                        <Check size={12} /> Accept Dispatch
+                                                    </button>
+                                                ) : null
                                             ) : null}
                                         </div>
                                     )}
@@ -1381,10 +1318,12 @@ export default function BookingsPage() {
                                                 Reject
                                             </button>
                                             <button
-                                                onClick={() => booking.sla_deadline_at ? setCoiTarget(booking) : setApproveTarget(booking)}
+                                                onClick={() => setApproveTarget(booking)}
                                                 className="text-xs text-green-600 hover:text-green-800 font-medium px-2 py-1 rounded bg-green-50 flex items-center gap-1"
+                                                title={booking.worker_id === userId ? "Review & Approve Booking (Dual Capacity: Admin & Worker)" : "Review & Approve Booking"}
                                             >
-                                                {booking.sla_deadline_at ? '🛡️ Verify & Approve' : 'Approve'}
+                                                <span className="text-xs">🛡️</span>
+                                                <span>{booking.worker_id === userId ? "Review & Approve" : (booking.sla_deadline_at ? "Verify & Approve" : "Approve")}</span>
                                             </button>
                                         </div>
                                     )}
@@ -1560,13 +1499,16 @@ export default function BookingsPage() {
                                                         <Check size={12} /> Accepted
                                                     </span>
                                                 ) : (['pending', 'confirmed'].includes(booking.status?.toLowerCase())) ? (
-                                                    <button
-                                                        onClick={() => setApproveTarget(booking)}
-                                                        className="text-xs text-white bg-blue-600 hover:bg-blue-700 font-semibold px-2.5 py-1 rounded shadow-xs inline-flex items-center gap-1 transition-colors"
-                                                        title="Accept Worker Dispatch Assignment"
-                                                    >
-                                                        <Check size={12} /> Accept Dispatch
-                                                    </button>
+                                                    // When user is both Lender Admin/Manager and Worker and booking is Pending, suppress duplicate blue button so only the single review button appears
+                                                    !(booking.is_lender && booking.status?.toLowerCase() === "pending" && (isAdmin || isManager)) ? (
+                                                        <button
+                                                            onClick={() => setApproveTarget(booking)}
+                                                            className="text-xs text-white bg-blue-600 hover:bg-blue-700 font-semibold px-2.5 py-1 rounded shadow-xs inline-flex items-center gap-1 transition-colors"
+                                                            title="Accept Worker Dispatch Assignment"
+                                                        >
+                                                            <Check size={12} /> Accept Dispatch
+                                                        </button>
+                                                    ) : null
                                                 ) : (
                                                     <span className="text-xs text-text-tertiary">—</span>
                                                 )
@@ -1576,7 +1518,7 @@ export default function BookingsPage() {
                                                 <>
                                                     {booking.status?.toLowerCase() === "active" && !['Pending_Contest', 'Disputed'].includes(booking.disruption_status) && (
                                                         <>
-                                                            {!booking.is_lender && (
+                                                             {!booking.is_lender && (
                                                                 <button
                                                                     onClick={() => setNoShowTarget(booking)}
                                                                     className="text-red-600 hover:text-red-800 transition-colors p-1 rounded bg-red-50 mr-1.5"
@@ -1598,11 +1540,11 @@ export default function BookingsPage() {
                                                     {booking.status?.toLowerCase() === "pending" && booking.is_lender && (
                                                         <div className="inline-flex items-center gap-1">
                                                             <button
-                                                                onClick={() => booking.sla_deadline_at ? setCoiTarget(booking) : setApproveTarget(booking)}
+                                                                onClick={() => setApproveTarget(booking)}
                                                                 className="text-green-600 hover:text-green-800 transition-colors p-1 rounded bg-green-50"
-                                                                title={booking.sla_deadline_at ? 'Verify COI & Approve' : 'Approve Booking'}
+                                                                title={booking.worker_id === userId ? "Review & Approve Booking (Dual Capacity: Admin & Worker)" : (booking.sla_deadline_at ? 'Verify COI & Approve' : 'Approve Booking')}
                                                             >
-                                                                {booking.sla_deadline_at ? <span className="text-xs px-1">🛡️</span> : <Check size={16} />}
+                                                                <span className="text-xs px-1">🛡️</span>
                                                             </button>
                                                             <button
                                                                 onClick={() => setRejectTarget(booking)}
