@@ -1142,6 +1142,11 @@ export default function TimesheetsPage() {
                                         <h4 className="text-xs font-bold text-gray-900 uppercase tracking-wider flex items-center gap-1.5">
                                             <MapPin size={13} className="text-primary" /> LOCATION DATA
                                         </h4>
+                                        {(detailEntry.gps_clock_in?.accuracy != null || detailEntry.gps_clock_out?.accuracy != null) && (
+                                            <span className="text-xs font-medium px-2.5 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full inline-flex items-center gap-1">
+                                                <span className="text-emerald-600">🛡️</span> Device GPS Accuracy: ±{Math.round(detailEntry.gps_clock_in?.accuracy ?? detailEntry.gps_clock_out?.accuracy ?? 0)}m
+                                            </span>
+                                        )}
                                     </div>
 
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
