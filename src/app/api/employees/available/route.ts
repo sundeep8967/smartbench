@@ -962,6 +962,7 @@ export async function GET(request: NextRequest) {
             // Shift requirements & preferences
             earliest_start_time: w.earliest_start_time ?? null,
             latest_end_time: w.latest_end_time ?? null,
+            same_day_notice_hours: w.same_day_notice_hours != null ? Number(w.same_day_notice_hours) : 1.5,
             overtime_available: Boolean(rate?.overtime_rate),
             travel_radius_miles: w.travel_radius_miles ?? w.max_travel_distance_miles ?? 50,
             lat: w.lat ? Number(w.lat) : null,

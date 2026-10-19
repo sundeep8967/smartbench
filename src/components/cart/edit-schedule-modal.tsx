@@ -18,6 +18,7 @@ import {
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatSectorName, formatProjectTypeName } from "@/lib/utils/format-trade-scope";
 import { Checkbox } from "@/components/ui/checkbox";
+import { computeEarliestPossibleArrival, SlaConfig } from "@/lib/services/sla";
 import {
     Calendar as CalendarIcon,
     Briefcase,
@@ -457,6 +458,66 @@ export function EditScheduleModal({
     const sameDayOptIn = Boolean(cartItem.employee_profile?.same_day_opt_in);
     const isShortNoticeApplied = isShortNotice && sameDayOptIn;
 
+    // Spec: Booking & SLA Timers.md — Part 1: Allowable Start Times for Same-Day Shifts
+    // Earliest Possible Arrival = MAX(Search Time, Business Hours Start) + SLA Timer (30m) + Same-Day Notice Requirement
+    const earliestSameDayArrival = (() => {
+        if (!cartItem) return null;
+        const now = new Date();
+        const tz = cartItem.lender_company?.timezone || "America/Chicago";
+        const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(now);
+        const slaConfig: SlaConfig = {
+            businessHoursStart: (cartItem.lender_company?.business_hours_start || "07:00").slice(0, 5),
+            businessHoursEnd: (cartItem.lender_company?.business_hours_end || "17:00").slice(0, 5),
+            quietHoursStart: (cartItem.lender_company?.quiet_hours_start || "20:00").slice(0, 5),
+            quietHoursEnd: (cartItem.lender_company?.quiet_hours_end || "05:00").slice(0, 5),
+            timezone: tz,
+        };
+        const noticeHours = Number(cartItem.employee_profile?.same_day_notice_hours ?? 1.5);
+        const arrivalDate = computeEarliestPossibleArrival(slaConfig, noticeHours, now);
+
+        const arrivalParts = new Intl.DateTimeFormat('en-US', {
+            timeZone: tz,
+            hour: 'numeric',
+            minute: '2-digit',
+            hour12: true,
+        }).formatToParts(arrivalDate);
+        const h12 = arrivalParts.find(p => p.type === 'hour')?.value ?? '12';
+        const mStr = arrivalParts.find(p => p.type === 'minute')?.value ?? '00';
+        const dayPeriod = arrivalParts.find(p => p.type === 'dayPeriod')?.value?.toUpperCase() ?? 'AM';
+
+        const h24Parts = new Intl.DateTimeFormat('en-US', {
+            timeZone: tz,
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false,
+        }).formatToParts(arrivalDate);
+        const arrH24 = Number(h24Parts.find(p => p.type === 'hour')?.value ?? 0);
+        const arrM = Number(h24Parts.find(p => p.type === 'minute')?.value ?? 0);
+        const arrivalMinutes = arrH24 * 60 + arrM;
+
+        return {
+            todayStr,
+            arrivalDate,
+            arrivalMinutes,
+            formattedArrival: `${h12.padStart(2, "0")}:${mStr} ${dayPeriod}`,
+            noticeHours,
+        };
+    })();
+
+    // Check if start time violates same-day allowable arrival
+    const isStartTimeViolated = (() => {
+        if (!earliestSameDayArrival || !selectedDates.includes(earliestSameDayArrival.todayStr)) return false;
+        const match = startTime.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+        if (!match) return false;
+        let h = parseInt(match[1], 10);
+        const mins = parseInt(match[2], 10);
+        const p = match[3].toUpperCase();
+        if (p === "PM" && h < 12) h += 12;
+        if (p === "AM" && h === 12) h = 0;
+        const totalM = h * 60 + mins;
+        return totalM < earliestSameDayArrival.arrivalMinutes;
+    })();
+
     // Shift Calculations (Paid/Unpaid breaks and formatted end time)
     const { paidBreakMinutes, unpaidBreakMinutes, formattedEndTime } = (() => {
         let paidBreak = 0;
@@ -702,7 +763,7 @@ export function EditScheduleModal({
     };
 
     const hasDates = selectedDates.length > 0;
-    const isSaveDisabled = saving || !hasDates || (bookingStructure === "ongoing" && !ongoingEligibility.isValid);
+    const isSaveDisabled = saving || !hasDates || (bookingStructure === "ongoing" && !ongoingEligibility.isValid) || isStartTimeViolated;
 
     const displayName = cartItem.employee_user?.full_name || cartItem.employee_profile?.trade || "Worker";
 
@@ -1070,6 +1131,21 @@ export function EditScheduleModal({
                                             const ampm = h24 >= 12 ? "PM" : "AM";
                                             const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
                                             return `${String(h12).padStart(2, "0")}:${String(m).padStart(2, "0")} ${ampm}`;
+                                        }).filter((t) => {
+                                            const matchT = t.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+                                            if (!matchT) return true;
+                                            let h = parseInt(matchT[1], 10);
+                                            const mins = parseInt(matchT[2], 10);
+                                            const p = matchT[3].toUpperCase();
+                                            if (p === "PM" && h < 12) h += 12;
+                                            if (p === "AM" && h === 12) h = 0;
+                                            const totalM = h * 60 + mins;
+
+                                            // Spec: Booking & SLA Timers.md — Same-Day SLA (30m) & Notice buffer
+                                            if (earliestSameDayArrival && selectedDates.includes(earliestSameDayArrival.todayStr)) {
+                                                if (totalM < earliestSameDayArrival.arrivalMinutes) return false;
+                                            }
+                                            return true;
                                         }).map((t) => (
                                             <SelectItem key={t} value={t} className="text-xs font-medium cursor-pointer">
                                                 {t}
@@ -1097,6 +1173,21 @@ export function EditScheduleModal({
                                 </Select>
                             </div>
                         </div>
+
+                        {/* Earliest Start Time Violation Banner */}
+                        {isStartTimeViolated && earliestSameDayArrival && (
+                            <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1">
+                                <div className="flex items-start gap-1.5">
+                                    <AlertTriangle size={14} className="text-amber-600 shrink-0 mt-0.5" />
+                                    <div>
+                                        <p className="font-bold text-[11px] text-amber-950">Allowable Start Time Notice</p>
+                                        <p className="text-[10.5px] text-amber-800 leading-normal">
+                                            Shift start time ({startTime}) is earlier than earliest allowable start time ({earliestSameDayArrival.formattedArrival}) considering 30-min SLA and {earliestSameDayArrival.noticeHours}h same-day notice.
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
 
                         {/* Proposed Shift Details Cards */}
                         <div className="mt-2 p-2.5 bg-gray-50 border border-gray-200 rounded-xl space-y-1.5">
@@ -1349,6 +1440,21 @@ export function EditScheduleModal({
                                                                             const ampm = h24 >= 12 ? "PM" : "AM";
                                                                             const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
                                                                             return `${String(h12).padStart(2, "0")}:${String(m).padStart(2, "0")} ${ampm}`;
+                                                                        }).filter((t) => {
+                                                                            const matchT = t.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+                                                                            if (!matchT) return true;
+                                                                            let h = parseInt(matchT[1], 10);
+                                                                            const mins = parseInt(matchT[2], 10);
+                                                                            const p = matchT[3].toUpperCase();
+                                                                            if (p === "PM" && h < 12) h += 12;
+                                                                            if (p === "AM" && h === 12) h = 0;
+                                                                            const totalM = h * 60 + mins;
+
+                                                                            // Spec: Booking & SLA Timers.md — Same-Day SLA (30m) & Notice buffer
+                                                                            if (earliestSameDayArrival && dateStr === earliestSameDayArrival.todayStr) {
+                                                                                if (totalM < earliestSameDayArrival.arrivalMinutes) return false;
+                                                                            }
+                                                                            return true;
                                                                         }).map((t) => (
                                                                             <SelectItem key={t} value={t} className="text-xs font-medium cursor-pointer">
                                                                                 {t}
