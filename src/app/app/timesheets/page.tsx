@@ -1137,35 +1137,22 @@ export default function TimesheetsPage() {
                                 )}
 
                                 {/* GPS Location Data */}
-                                {/* GPS Location Data */}
                                 <div className="border border-gray-200 rounded-xl p-4">
                                     <div className="flex items-center justify-between mb-3">
                                         <h4 className="text-xs font-bold text-gray-900 uppercase tracking-wider flex items-center gap-1.5">
-                                            <MapPin size={13} className="text-primary" /> GPS & GEOFENCE VERIFICATION
+                                            <MapPin size={13} className="text-primary" /> LOCATION DATA
                                         </h4>
-                                        {(detailEntry.gps_clock_in?.accuracy != null || detailEntry.gps_clock_out?.accuracy != null) && (
-                                            <span className="text-xs font-medium px-2.5 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full inline-flex items-center gap-1">
-                                                <span className="text-emerald-600">🛡️</span> Device GPS Accuracy: ±{Math.round(detailEntry.gps_clock_in?.accuracy ?? detailEntry.gps_clock_out?.accuracy ?? 0)}m
-                                            </span>
-                                        )}
                                     </div>
 
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                                        {/* Clock-In Location */}
+                                        {/* Shift Start GPS */}
                                         <div className="p-3 bg-gray-50 rounded-lg flex flex-col justify-between">
                                             <div>
-                                                <p className="font-semibold text-gray-900 mb-1">Clock-In Location</p>
+                                                <p className="font-semibold text-gray-900 mb-1">Shift Start</p>
                                                 {detailEntry.gps_clock_in ? (
-                                                    <>
-                                                        <p className="font-mono text-gray-800">
-                                                            {detailEntry.gps_clock_in.lat.toFixed(5)}, {detailEntry.gps_clock_in.lng.toFixed(5)}
-                                                        </p>
-                                                        {detailEntry.gps_clock_in.accuracy != null && (
-                                                            <p className="text-gray-500 mt-1">
-                                                                Device GPS accuracy: ±{Math.round(detailEntry.gps_clock_in.accuracy)}m
-                                                            </p>
-                                                        )}
-                                                    </>
+                                                    <p className="font-mono text-gray-800">
+                                                        {detailEntry.gps_clock_in.lat.toFixed(5)}, {detailEntry.gps_clock_in.lng.toFixed(5)}
+                                                    </p>
                                                 ) : (
                                                     <p className="text-amber-600 font-medium">No GPS coordinates recorded</p>
                                                 )}
@@ -1177,26 +1164,19 @@ export default function TimesheetsPage() {
                                                     rel="noopener noreferrer"
                                                     className="mt-2.5 inline-flex items-center text-primary font-semibold hover:underline text-xs"
                                                 >
-                                                    <ExternalLink size={12} className="mr-1" /> View Clock-In on Google Maps
+                                                    <ExternalLink size={12} className="mr-1" /> View on Google Maps
                                                 </a>
                                             )}
                                         </div>
 
-                                        {/* Clock-Out Location */}
+                                        {/* Shift End GPS */}
                                         <div className="p-3 bg-gray-50 rounded-lg flex flex-col justify-between">
                                             <div>
-                                                <p className="font-semibold text-gray-900 mb-1">Clock-Out Location</p>
+                                                <p className="font-semibold text-gray-900 mb-1">Shift End</p>
                                                 {detailEntry.gps_clock_out ? (
-                                                    <>
-                                                        <p className="font-mono text-gray-800">
-                                                            {detailEntry.gps_clock_out.lat.toFixed(5)}, {detailEntry.gps_clock_out.lng.toFixed(5)}
-                                                        </p>
-                                                        {detailEntry.gps_clock_out.accuracy != null && (
-                                                            <p className="text-gray-500 mt-1">
-                                                                Device GPS accuracy: ±{Math.round(detailEntry.gps_clock_out.accuracy)}m
-                                                            </p>
-                                                        )}
-                                                    </>
+                                                    <p className="font-mono text-gray-800">
+                                                        {detailEntry.gps_clock_out.lat.toFixed(5)}, {detailEntry.gps_clock_out.lng.toFixed(5)}
+                                                    </p>
                                                 ) : (
                                                     <p className="text-amber-600 font-medium">No GPS coordinates recorded</p>
                                                 )}
@@ -1208,7 +1188,7 @@ export default function TimesheetsPage() {
                                                     rel="noopener noreferrer"
                                                     className="mt-2.5 inline-flex items-center text-primary font-semibold hover:underline text-xs"
                                                 >
-                                                    <ExternalLink size={12} className="mr-1" /> View Clock-Out on Google Maps
+                                                    <ExternalLink size={12} className="mr-1" /> View on Google Maps
                                                 </a>
                                             )}
                                         </div>
