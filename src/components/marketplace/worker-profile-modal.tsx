@@ -32,6 +32,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { formatSectorName, formatProjectTypeName } from "@/lib/utils/format-trade-scope";
 import { formatCityState, getStateAbbreviation } from "@/lib/utils/format-location";
 import { calculateDistance, KNOWN_ZIP_COORDINATES } from "@/lib/services/zip-codes";
+import { computeEarliestPossibleArrival, SlaConfig } from "@/lib/services/sla";
 
 interface WorkerProfileModalProps {
     worker: WorkerData | null;
@@ -376,15 +377,65 @@ export function WorkerProfileModal({
         }
     }, [shiftWindowBounds.maxWindowHours, shiftLengthHours]);
 
-    // Align startTime to effectiveWindowStart when project is selected or bounds change,
-    // unless the user has explicitly selected a valid time within the project's window.
+    // Spec: Booking & SLA Timers.md — Part 1: Allowable Start Times for Same-Day Shifts
+    // Earliest Possible Arrival = MAX(Search Time, Business Hours Start) + SLA Timer (30m) + Same-Day Notice Requirement
+    const earliestSameDayArrival = (() => {
+        if (!worker) return null;
+        const now = new Date();
+        const tz = worker.lender_timezone || "America/Chicago";
+        const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(now);
+        const slaConfig: SlaConfig = {
+            businessHoursStart: (worker.lender_business_hours_start || "07:00").slice(0, 5),
+            businessHoursEnd: (worker.lender_business_hours_end || "17:00").slice(0, 5),
+            quietHoursStart: "20:00",
+            quietHoursEnd: "05:00",
+            timezone: tz,
+        };
+        const noticeHours = Number(worker.same_day_notice_hours ?? 1.5);
+        const arrivalDate = computeEarliestPossibleArrival(slaConfig, noticeHours, now);
+
+        const arrivalParts = new Intl.DateTimeFormat('en-US', {
+            timeZone: tz,
+            hour: 'numeric',
+            minute: '2-digit',
+            hour12: true,
+        }).formatToParts(arrivalDate);
+        const h12 = arrivalParts.find(p => p.type === 'hour')?.value ?? '12';
+        const mStr = arrivalParts.find(p => p.type === 'minute')?.value ?? '00';
+        const dayPeriod = arrivalParts.find(p => p.type === 'dayPeriod')?.value?.toUpperCase() ?? 'AM';
+
+        const h24Parts = new Intl.DateTimeFormat('en-US', {
+            timeZone: tz,
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false,
+        }).formatToParts(arrivalDate);
+        const arrH24 = Number(h24Parts.find(p => p.type === 'hour')?.value ?? 0);
+        const arrM = Number(h24Parts.find(p => p.type === 'minute')?.value ?? 0);
+        const arrivalMinutes = arrH24 * 60 + arrM;
+
+        return {
+            todayStr,
+            arrivalDate,
+            arrivalMinutes,
+            formattedArrival: `${h12.padStart(2, "0")}:${mStr} ${dayPeriod}`,
+            noticeHours,
+        };
+    })();
+
+    // Align startTime to effectiveWindowStart or earliest allowable same-day arrival
     useEffect(() => {
-        if (!selectedProjectId || !shiftWindowBounds) return;
+        if (!shiftWindowBounds) return;
         const currentStartM = parseTimeToMinutes(startTime);
-        const effStartM = shiftWindowBounds.effectiveWindowStart;
-        // If start time is earlier than project operating hours, or user hasn't customized start time yet,
-        // automatically align start time to the project's valid start window
-        if (currentStartM !== null && (currentStartM < effStartM || !hasUserSelectedStartTime)) {
+        let effStartM = shiftWindowBounds.effectiveWindowStart;
+
+        // If today is among selected dates, start time must also be >= earliestSameDayArrival
+        const includesToday = earliestSameDayArrival && selectedDates.includes(earliestSameDayArrival.todayStr);
+        if (includesToday && earliestSameDayArrival) {
+            effStartM = Math.max(effStartM, earliestSameDayArrival.arrivalMinutes);
+        }
+
+        if (currentStartM !== null && (currentStartM < effStartM || (!hasUserSelectedStartTime && selectedProjectId))) {
             const h = Math.floor(effStartM / 60);
             const m = effStartM % 60;
             const ampm = h >= 12 ? "PM" : "AM";
@@ -394,7 +445,7 @@ export function WorkerProfileModal({
                 setStartTime(alignedTime);
             }
         }
-    }, [selectedProjectId, shiftWindowBounds.effectiveWindowStart, hasUserSelectedStartTime, startTime]);
+    }, [selectedProjectId, shiftWindowBounds?.effectiveWindowStart, hasUserSelectedStartTime, startTime, selectedDates, earliestSameDayArrival]);
 
     // Reset booking selection whenever a different worker profile is opened or modal newly opens
     const prevModalOpenWorkerRef = useRef<string | null>(null);
@@ -749,6 +800,15 @@ export function WorkerProfileModal({
                 return {
                     isViolated: true,
                     reason: `Shift start time (${startTime}) is earlier than project operating hours (${formatTime12h(selectedProjectObj.daily_start_time)}).`,
+                };
+            }
+        }
+        // Spec: Booking & SLA Timers.md — If shift includes today, check against earliest allowable start time
+        if (earliestSameDayArrival && selectedDates.includes(earliestSameDayArrival.todayStr)) {
+            if (startTotalMinutes < earliestSameDayArrival.arrivalMinutes) {
+                return {
+                    isViolated: true,
+                    reason: `Shift start time (${startTime}) is earlier than earliest allowable start time (${earliestSameDayArrival.formattedArrival}) considering 30-min SLA and ${earliestSameDayArrival.noticeHours}h same-day notice.`,
                 };
             }
         }
@@ -2328,6 +2388,10 @@ export function WorkerProfileModal({
                                                     const pStart = parseTimeToMinutes(selectedProjectObj.daily_start_time);
                                                     if (pStart !== null && totalM < pStart) return false;
                                                 }
+                                                // Spec: Booking & SLA Timers.md — Same-Day SLA (30m) & Notice buffer
+                                                if (earliestSameDayArrival && selectedDates.includes(earliestSameDayArrival.todayStr)) {
+                                                    if (totalM < earliestSameDayArrival.arrivalMinutes) return false;
+                                                }
                                                 return true;
                                             }).map((t) => (
                                                 <SelectItem key={t} value={t} className="text-xs font-medium cursor-pointer">
@@ -2823,6 +2887,10 @@ export function WorkerProfileModal({
                                                                             if (selectedProjectObj?.daily_start_time && !shiftWindowBounds.isProject24h) {
                                                                                 const pStart = parseTimeToMinutes(selectedProjectObj.daily_start_time);
                                                                                 if (pStart !== null && totalM < pStart) return false;
+                                                                            }
+                                                                            // Spec: Booking & SLA Timers.md — Same-Day SLA (30m) & Notice buffer
+                                                                            if (earliestSameDayArrival && dateStr === earliestSameDayArrival.todayStr) {
+                                                                                if (totalM < earliestSameDayArrival.arrivalMinutes) return false;
                                                                             }
                                                                             return true;
                                                                         }).map((t) => (

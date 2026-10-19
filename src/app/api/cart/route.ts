@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { getTenantContext } from "@/lib/auth/get-tenant-context";
 import { calculateDistance, getZipCoordinates } from "@/lib/services/zip-codes";
+import { computeEarliestPossibleArrival, SlaConfig } from "@/lib/services/sla";
 
 export async function GET(request: NextRequest) {
     const supabase = await createClient();
@@ -317,9 +318,9 @@ export async function POST(request: NextRequest) {
     }
 
     // Programmatic Shift Hours & Window Validation
-    const { data: workerProfile } = await adminDb
+    const { data: workerProfile } = await (adminDb as any)
         .from('worker_profiles')
-        .select('earliest_start_time, latest_end_time, lat, lng, home_zip_code, travel_radius_miles, max_travel_distance_miles')
+        .select('earliest_start_time, latest_end_time, lat, lng, home_zip_code, travel_radius_miles, max_travel_distance_miles, same_day_notice_hours')
         .eq('user_id', employee_id)
         .maybeSingle();
 
@@ -442,6 +443,80 @@ export async function POST(request: NextRequest) {
                 } else if (eMin > wLatest) {
                     return NextResponse.json({
                         error: `Shift end time (${shift_end_time}) exceeds worker's latest available time.`
+                    }, { status: 400 });
+                }
+            }
+        }
+    }
+
+    // Spec: Booking & SLA Timers.md — Same-Day Allowable Start Time Validation
+    // Earliest Possible Arrival = MAX(Search Time, Business Hours Start) + SLA Timer (30m) + Same-Day Notice Requirement
+    const { data: lenderComp } = await (adminDb as any)
+        .from('companies')
+        .select('business_hours_start, business_hours_end, quiet_hours_start, quiet_hours_end, timezone')
+        .eq('id', lenderCompanyId)
+        .maybeSingle();
+
+    const lenderTz = lenderComp?.timezone || "America/Chicago";
+    const nowUtc = new Date();
+    const todayStrInLenderTz = new Intl.DateTimeFormat('en-CA', { timeZone: lenderTz }).format(nowUtc);
+
+    const checkDates = Array.isArray(body.selected_dates) && body.selected_dates.length > 0
+        ? body.selected_dates
+        : [start_date ? String(start_date).slice(0, 10) : todayStrInLenderTz];
+
+    if (checkDates.includes(todayStrInLenderTz)) {
+        const slaConfig: SlaConfig = {
+            businessHoursStart: (lenderComp?.business_hours_start || "07:00").slice(0, 5),
+            businessHoursEnd: (lenderComp?.business_hours_end || "17:00").slice(0, 5),
+            quietHoursStart: (lenderComp?.quiet_hours_start || "20:00").slice(0, 5),
+            quietHoursEnd: (lenderComp?.quiet_hours_end || "05:00").slice(0, 5),
+            timezone: lenderTz,
+        };
+        const noticeHours = Number(workerProfile?.same_day_notice_hours ?? 1.5);
+        const earliestArrival = computeEarliestPossibleArrival(slaConfig, noticeHours, nowUtc);
+
+        const h24Parts = new Intl.DateTimeFormat('en-US', {
+            timeZone: lenderTz,
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false,
+        }).formatToParts(earliestArrival);
+        const arrH24 = Number(h24Parts.find(p => p.type === 'hour')?.value ?? 0);
+        const arrM = Number(h24Parts.find(p => p.type === 'minute')?.value ?? 0);
+        const earliestArrivalMinutes = arrH24 * 60 + arrM;
+
+        const arrivalParts = new Intl.DateTimeFormat('en-US', {
+            timeZone: lenderTz,
+            hour: 'numeric',
+            minute: '2-digit',
+            hour12: true,
+        }).formatToParts(earliestArrival);
+        const h12 = arrivalParts.find(p => p.type === 'hour')?.value ?? '12';
+        const mStr = arrivalParts.find(p => p.type === 'minute')?.value ?? '00';
+        const dayPeriod = arrivalParts.find(p => p.type === 'dayPeriod')?.value?.toUpperCase() ?? 'AM';
+        const formattedArrival = `${h12.padStart(2, "0")}:${mStr} ${dayPeriod}`;
+
+        // Validate shift_start_time
+        if (shift_start_time) {
+            const [sh, sm] = shift_start_time.split(":").map(Number);
+            const shiftStartMinutes = (sh || 0) * 60 + (sm || 0);
+            if (shiftStartMinutes < earliestArrivalMinutes) {
+                return NextResponse.json({
+                    error: `Cannot book shift starting at ${body.shift_start_time || shift_start_time}: Minimum 30-minute SLA and ${noticeHours}-hour same-day notice requirement requires shift to start at or after ${formattedArrival}.`
+                }, { status: 400 });
+            }
+        }
+
+        // Validate per-date override if today has an override
+        if (body.shift_schedules && typeof body.shift_schedules === "object" && body.shift_schedules[todayStrInLenderTz]) {
+            const sched = body.shift_schedules[todayStrInLenderTz];
+            if (sched.start_time) {
+                const [sh, sm] = sched.start_time.split(":").map(Number);
+                const schedStartMinutes = (sh || 0) * 60 + (sm || 0);
+                if (schedStartMinutes < earliestArrivalMinutes) {
+                    return NextResponse.json({
+                        error: `Cannot book shift for ${todayStrInLenderTz} starting at ${sched.start_time}: Minimum 30-minute SLA and ${noticeHours}-hour same-day notice requirement requires shift to start at or after ${formattedArrival}.`
                     }, { status: 400 });
                 }
             }
