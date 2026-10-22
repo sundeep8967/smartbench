@@ -247,7 +247,7 @@ export default async function TimeClockPage({
             .select(`
                 *,
                 project:projects(id, name, address),
-                worker:users!bookings_worker_id_fkey(id, full_name, email),
+                worker:users!bookings_worker_id_fkey(id, full_name, email, avatar_url),
                 lender_company:companies!bookings_lender_company_id_fkey(name)
             `)
             .or(`borrower_company_id.eq.${member.company_id},primary_site_contact_id.eq.${user.id}`)
@@ -259,6 +259,7 @@ export default async function TimeClockPage({
         if (jobsiteBookings && jobsiteBookings.length > 0) {
             const bookingIds = jobsiteBookings.map(b => b.id);
             const workerIds = jobsiteBookings.map(b => b.worker_id).filter(Boolean);
+            const lenderCompanyIds = [...new Set(jobsiteBookings.map(b => b.lender_company_id).filter(Boolean))];
 
             // Fetch time entries for today across these bookings
             const { data: jobsiteEntries } = await adminSupabase
@@ -267,6 +268,37 @@ export default async function TimeClockPage({
                 .in('booking_id', bookingIds)
                 .gte('clock_in', `${todayStr}T00:00:00+00:00`)
                 .order('clock_in', { ascending: false });
+
+            // Fetch break & lunch policies for lender companies
+            let policiesByCompany: Record<string, any> = {};
+            if (lenderCompanyIds.length > 0) {
+                const { data: policies } = await adminSupabase
+                    .from('company_break_lunch_policies')
+                    .select('*')
+                    .in('company_id', lenderCompanyIds);
+                if (policies) {
+                    policies.forEach((p: any) => {
+                        policiesByCompany[p.company_id] = p;
+                    });
+                }
+            }
+
+            // Fetch all projects for this borrower company for the Project Picker
+            const { data: companyProjects } = await adminSupabase
+                .from('projects')
+                .select('id, name')
+                .eq('company_id', member.company_id)
+                .order('name', { ascending: true });
+
+            // Combine projects from current bookings with company projects to ensure all active projects appear
+            const projectMap = new Map<string, { id: string; name: string }>();
+            (companyProjects || []).forEach((p: any) => projectMap.set(p.id, { id: p.id, name: p.name }));
+            jobsiteBookings.forEach((b: any) => {
+                if (b.project?.id && b.project?.name) {
+                    projectMap.set(b.project.id, { id: b.project.id, name: b.project.name });
+                }
+            });
+            const allProjects = Array.from(projectMap.values());
 
             // Fetch supervisor jobsite check-in today
             const checkinAgreementType = `Supervisor_Jobsite_Checkin_${todayStr}`;
@@ -312,12 +344,16 @@ export default async function TimeClockPage({
                     }
                 }
 
+                const lenderPolicy = b.lender_company_id ? policiesByCompany[b.lender_company_id] : null;
+
                 return {
                     bookingId: b.id,
                     workerId: b.worker_id,
                     workerName: b.worker?.full_name || 'Assigned Worker',
                     workerEmail: b.worker?.email || undefined,
+                    workerAvatarUrl: b.worker?.avatar_url || null,
                     projectName: b.project?.name || 'Jobsite Project',
+                    projectId: b.project?.id || b.project_id || null,
                     projectAddress: b.project?.address || undefined,
                     lenderCompanyName: b.lender_company?.name || undefined,
                     shiftStartTime: b.shift_start_time || null,
@@ -326,10 +362,18 @@ export default async function TimeClockPage({
                     timeEntryId: currentEntry?.id || null,
                     clockInTime: currentEntry?.clock_in || null,
                     clockOutTime: currentEntry?.clock_out || null,
+                    breakStart: currentEntry?.break_start || null,
+                    breakEnd: currentEntry?.break_end || null,
+                    notes: currentEntry?.notes || null,
+                    editAuditLog: (currentEntry as any)?.edit_audit_log || null,
+                    systemClockIn: (currentEntry as any)?.system_clock_in || null,
+                    systemClockOut: (currentEntry as any)?.system_clock_out || null,
                     totalBreakMinutes: currentEntry?.total_break_minutes || 0,
                     gpsClockIn: parsedGps,
                     photoUrl: currentEntry?.project_photo_url || null,
                     safetyConfirmed: safetySet.has(b.id) || !!b.safety_orientation_confirmed,
+                    breakPolicy: lenderPolicy || null,
+                    currentEntry: currentEntry,
                     booking: b,
                 };
             });
@@ -338,6 +382,7 @@ export default async function TimeClockPage({
                 <div className="w-full space-y-6">
                     <SupervisorJobsiteDashboard
                         workers={supervisorWorkers}
+                        projects={allProjects}
                         supervisorOnSite={!!checkinDoc}
                         companyName={(member as any).company?.name}
                         hasPersonalBooking={!!resolvedBookingRes.data}
