@@ -275,6 +275,20 @@ export async function GET(
 
         const startStr = String(b.start_date).slice(0, 10);
         const endStr = String(b.end_date || b.start_date).slice(0, 10);
+
+        const s = String(b.start_date).trim();
+        const e = String(b.end_date || b.start_date).trim();
+        const sNorm = /[+-]\d{2}$/.test(s) ? s + ":00" : s;
+        const eNorm = /[+-]\d{2}$/.test(e) ? e + ":00" : e;
+        const sDt = new Date(sNorm);
+        const eDt = new Date(eNorm);
+        const isSingleDayHeuristic = !isNaN(sDt.getTime()) && !isNaN(eDt.getTime()) && Math.abs(eDt.getTime() - sDt.getTime()) <= 30 * 60 * 60 * 1000;
+
+        if (startStr === endStr || isSingleDayHeuristic) {
+            conflictDates.push(startStr);
+            continue;
+        }
+
         const cur = new Date(startStr + "T00:00:00.000Z");
         const end = new Date(endStr + "T00:00:00.000Z");
         while (cur <= end) {

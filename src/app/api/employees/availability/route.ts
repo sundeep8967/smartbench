@@ -51,6 +51,21 @@ export async function GET(request: NextRequest) {
         if (!booking.start_date) continue;
         const startStr = String(booking.start_date).slice(0, 10);
         const endStr = String(booking.end_date || booking.start_date).slice(0, 10);
+
+        // Check if start_date and end_date represent a single day shift (including UTC rollover within ~30 hours)
+        const s = String(booking.start_date).trim();
+        const e = String(booking.end_date || booking.start_date).trim();
+        const sNorm = /[+-]\d{2}$/.test(s) ? s + ":00" : s;
+        const eNorm = /[+-]\d{2}$/.test(e) ? e + ":00" : e;
+        const sDt = new Date(sNorm);
+        const eDt = new Date(eNorm);
+        const isSingleDayHeuristic = !isNaN(sDt.getTime()) && !isNaN(eDt.getTime()) && Math.abs(eDt.getTime() - sDt.getTime()) <= 30 * 60 * 60 * 1000;
+
+        if (startStr === endStr || isSingleDayHeuristic) {
+            bookedDates.push(startStr);
+            continue;
+        }
+
         const cur = new Date(startStr + "T00:00:00.000Z");
         const end = new Date(endStr + "T00:00:00.000Z");
         while (cur <= end) {

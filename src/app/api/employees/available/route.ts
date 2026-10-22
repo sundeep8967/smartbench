@@ -530,11 +530,24 @@ export async function GET(request: NextRequest) {
                 const dates = conflictDatesMap.get(b.worker_id) || [];
                 const startStr = String(b.start_date).slice(0, 10);
                 const endStr = String(b.end_date || b.start_date).slice(0, 10);
-                const cur = new Date(startStr + "T00:00:00.000Z");
-                const end = new Date(endStr + "T00:00:00.000Z");
-                while (cur <= end) {
-                    dates.push(cur.toISOString().slice(0, 10));
-                    cur.setUTCDate(cur.getUTCDate() + 1);
+
+                const s = String(b.start_date).trim();
+                const e = String(b.end_date || b.start_date).trim();
+                const sNorm = /[+-]\d{2}$/.test(s) ? s + ":00" : s;
+                const eNorm = /[+-]\d{2}$/.test(e) ? e + ":00" : e;
+                const sDt = new Date(sNorm);
+                const eDt = new Date(eNorm);
+                const isSingleDayHeuristic = !isNaN(sDt.getTime()) && !isNaN(eDt.getTime()) && Math.abs(eDt.getTime() - sDt.getTime()) <= 30 * 60 * 60 * 1000;
+
+                if (startStr === endStr || isSingleDayHeuristic) {
+                    dates.push(startStr);
+                } else {
+                    const cur = new Date(startStr + "T00:00:00.000Z");
+                    const end = new Date(endStr + "T00:00:00.000Z");
+                    while (cur <= end) {
+                        dates.push(cur.toISOString().slice(0, 10));
+                        cur.setUTCDate(cur.getUTCDate() + 1);
+                    }
                 }
                 conflictDatesMap.set(b.worker_id, Array.from(new Set(dates)));
             }
