@@ -211,10 +211,36 @@ export async function POST(request: NextRequest) {
                 continue;
             }
 
-            const start = new Date(item.start_date);
-            const end   = new Date(item.end_date);
-            const diffTime = Math.abs(end.getTime() - start.getTime());
-            const diffDays  = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+            // Compute actual days accurately using selected_dates if available, or calendar day span
+            const selectedDatesList = Array.isArray((item as any).selected_dates) && (item as any).selected_dates.length > 0
+                ? (item as any).selected_dates
+                : null;
+
+            let diffDays = 1;
+            if (selectedDatesList) {
+                diffDays = Math.max(1, selectedDatesList.length);
+            } else if (item.start_date && item.end_date) {
+                const startStr = String(item.start_date).slice(0, 10);
+                const endStr = String(item.end_date).slice(0, 10);
+                if (startStr === endStr) {
+                    diffDays = 1;
+                } else {
+                    const s = String(item.start_date).trim();
+                    const e = String(item.end_date).trim();
+                    const sNorm = /[+-]\d{2}$/.test(s) ? s + ":00" : s;
+                    const eNorm = /[+-]\d{2}$/.test(e) ? e + ":00" : e;
+                    const sDt = new Date(sNorm);
+                    const eDt = new Date(eNorm);
+                    if (!isNaN(sDt.getTime()) && !isNaN(eDt.getTime())) {
+                        const diffMs = Math.abs(eDt.getTime() - sDt.getTime());
+                        if (diffMs <= 30 * 60 * 60 * 1000) {
+                            diffDays = 1;
+                        } else {
+                            diffDays = Math.max(1, Math.round(diffMs / (1000 * 60 * 60 * 24)));
+                        }
+                    }
+                }
+            }
 
             // Spec §2.A — enforce lender's minimum_shift_length_hours billing floor
             const lenderSettings = lenderCompanySettingsMap.get(lenderCompanyId);

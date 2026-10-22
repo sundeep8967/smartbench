@@ -939,9 +939,9 @@ export function WorkerProfileModal({
             const end24 = `${String(endH).padStart(2, "0")}:${String(endM).padStart(2, "0")}`;
 
             const sortedDates = [...selectedDates].sort();
-            const startIso = sortedDates[0] ? new Date(sortedDates[0] + "T00:00:00").toISOString() : new Date().toISOString();
+            const startIso = sortedDates[0] ? `${sortedDates[0]}T00:00:00.000Z` : new Date().toISOString();
             const endIso = sortedDates[sortedDates.length - 1]
-                ? new Date(sortedDates[sortedDates.length - 1] + "T23:59:59").toISOString()
+                ? `${sortedDates[sortedDates.length - 1]}T23:59:59.999Z`
                 : startIso;
 
             // Build shift schedules map for per-shift custom hours

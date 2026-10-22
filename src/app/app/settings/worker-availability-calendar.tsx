@@ -169,7 +169,6 @@ export default function WorkerAvailabilityCalendar({ workerId, borderless = fals
 
     const days = getMonthDays(year, month);
     const availableCount = availableDates.size;
-    const bookedCount = bookedDates.size;
 
     return (
         <Card className={`w-full ${borderless ? "shadow-none border-0 rounded-none bg-transparent" : "shadow-sm border-card-border"}`}>
@@ -266,7 +265,7 @@ export default function WorkerAvailabilityCalendar({ workerId, borderless = fals
                             </div>
                         </div>
 
-                        {/* Legend + Stats */}
+                        {/* Legend */}
                         <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-100">
                             <div className="flex items-center gap-4 text-xs font-medium text-gray-700">
                                 <span className="flex items-center gap-1.5">
@@ -281,18 +280,6 @@ export default function WorkerAvailabilityCalendar({ workerId, borderless = fals
                                     <span className="w-3.5 h-3.5 rounded bg-blue-100 border border-blue-300" />
                                     Booked
                                 </span>
-                            </div>
-                            <div className="flex items-center gap-2">
-                                {availableCount > 0 && (
-                                    <span className="text-xs font-bold text-green-700 bg-green-50 px-2 py-0.5 rounded-full border border-green-200">
-                                        {availableCount} day{availableCount > 1 ? "s" : ""} available
-                                    </span>
-                                )}
-                                {bookedCount > 0 && (
-                                    <span className="text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200">
-                                        {bookedCount} day{bookedCount > 1 ? "s" : ""} booked
-                                    </span>
-                                )}
                             </div>
                         </div>
                     </>

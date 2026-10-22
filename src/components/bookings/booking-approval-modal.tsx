@@ -41,7 +41,16 @@ function formatCurrency(val: any, fallback: string = "$1,000,000"): string {
 function formatDate(val: any, fallback: string = "—"): string {
     if (!val) return fallback;
     try {
-        const d = new Date(val.includes("T") ? val : `${val}T00:00:00`);
+        const match = String(val).match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (match) {
+            const [, y, m, d] = match;
+            return new Date(Number(y), Number(m) - 1, Number(d)).toLocaleDateString("en-US", {
+                month: "short",
+                day: "numeric",
+                year: "numeric"
+            });
+        }
+        const d = new Date(val);
         if (isNaN(d.getTime())) return fallback;
         return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
     } catch {
@@ -163,8 +172,25 @@ export function BookingApprovalModal({
     const supervisorPhone = booking.primary_site_contact?.mobile_number || booking.ot_terms_snapshot?.assigned_supervisor_phone;
 
     // Schedule Information
+    const isSingleDayBooking = (() => {
+        if (Array.isArray(booking.selected_dates) && booking.selected_dates.length === 1) return true;
+        if (!booking.start_date) return false;
+        if (!booking.end_date || booking.start_date === booking.end_date) return true;
+        const s = String(booking.start_date).trim();
+        const e = String(booking.end_date).trim();
+        const sNorm = /[+-]\d{2}$/.test(s) ? s + ":00" : s;
+        const eNorm = /[+-]\d{2}$/.test(e) ? e + ":00" : e;
+        const sDt = new Date(sNorm);
+        const eDt = new Date(eNorm);
+        if (!isNaN(sDt.getTime()) && !isNaN(eDt.getTime())) {
+            const diffMs = Math.abs(eDt.getTime() - sDt.getTime());
+            if (diffMs <= 30 * 60 * 60 * 1000) return true;
+        }
+        return false;
+    })();
+
     const startDateFormatted = formatDate(booking.start_date);
-    const endDateFormatted = formatDate(booking.end_date);
+    const endDateFormatted = isSingleDayBooking ? startDateFormatted : formatDate(booking.end_date);
     const shiftStart = booking.shift_start_time || project.daily_start_time || "07:00 AM";
     const shiftEnd = booking.shift_end_time || "03:30 PM";
     const shiftWindowStr = `${formatTime12(shiftStart)} – ${formatTime12(shiftEnd)}`;
