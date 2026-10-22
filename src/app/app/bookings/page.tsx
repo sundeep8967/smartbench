@@ -89,6 +89,28 @@ function computeShiftHours(startStr?: string | null, endStr?: string | null): nu
     return Math.round((netMins / 60) * 10) / 10;
 }
 
+function checkIsSingleDayBooking(booking: any): boolean {
+    if (Array.isArray(booking?.selected_dates) && booking.selected_dates.length === 1) return true;
+    if (!booking?.start_date) return false;
+    if (!booking?.end_date || booking.start_date === booking.end_date) return true;
+    
+    // Check if the formatted dates match
+    if (formatDateSafe(booking.start_date) === formatDateSafe(booking.end_date)) return true;
+
+    // Check if difference is within ~30 hours (covers up to 24h + 5h timezone offset or 23:59:59)
+    const s = String(booking.start_date).trim();
+    const e = String(booking.end_date).trim();
+    const sNorm = /[+-]\d{2}$/.test(s) ? s + ":00" : s;
+    const eNorm = /[+-]\d{2}$/.test(e) ? e + ":00" : e;
+    const sDt = new Date(sNorm);
+    const eDt = new Date(eNorm);
+    if (!isNaN(sDt.getTime()) && !isNaN(eDt.getTime())) {
+        const diffMs = Math.abs(eDt.getTime() - sDt.getTime());
+        if (diffMs <= 30 * 60 * 60 * 1000) return true;
+    }
+    return false;
+}
+
 // Cancel Confirmation Dialog
 function CancelDialog({
     booking,
@@ -1214,7 +1236,7 @@ export default function BookingsPage() {
                                 <div className="flex items-start text-text-secondary">
                                     <Calendar className="h-4 w-4 mr-2 mt-0.5 flex-shrink-0" />
                                     {(() => {
-                                        const isSingleDay = booking.start_date && booking.end_date && booking.start_date === booking.end_date;
+                                        const isSingleDay = checkIsSingleDayBooking(booking);
                                         const hours = computeShiftHours(booking.shift_start_time, booking.shift_end_time);
                                         const hoursFormatted = hours ? `${hours} ${hours === 1 ? 'hr' : 'hrs'}` : '';
 
@@ -1435,7 +1457,7 @@ export default function BookingsPage() {
                                         )}
                                         <td className="px-6 py-3 hidden md:table-cell">
                                             {(() => {
-                                                const isSingleDay = booking.start_date && booking.end_date && booking.start_date === booking.end_date;
+                                                const isSingleDay = checkIsSingleDayBooking(booking);
                                                 const hours = computeShiftHours(booking.shift_start_time, booking.shift_end_time);
                                                 const hoursFormatted = hours ? `${hours} ${hours === 1 ? 'hr' : 'hrs'}` : '';
 
