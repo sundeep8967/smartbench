@@ -7,8 +7,17 @@ import { Badge } from "@/components/ui/badge";
 import { 
     Users, Clock, MapPin, AlertTriangle, ShieldCheck, 
     FileText, CheckCircle2, ChevronRight, UserCheck, 
-    LogOut, ExternalLink, RefreshCw, Loader2, HardHat
+    LogOut, ExternalLink, RefreshCw, Loader2, HardHat,
+    Pencil, MessageSquare, ChevronDown
 } from "lucide-react";
+import {
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+    DialogDescription,
+} from "@/components/ui/dialog";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useToast } from "@/components/ui/use-toast";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -19,7 +28,9 @@ export interface SupervisorJobsiteWorker {
     workerId: string;
     workerName: string;
     workerEmail?: string;
+    workerAvatarUrl?: string | null;
     projectName: string;
+    projectId?: string | null;
     projectAddress?: string;
     lenderCompanyName?: string;
     shiftStartTime?: string | null;
@@ -28,27 +39,173 @@ export interface SupervisorJobsiteWorker {
     timeEntryId?: string | null;
     clockInTime?: string | null;
     clockOutTime?: string | null;
+    breakStart?: string | null;
+    breakEnd?: string | null;
+    notes?: string | null;
+    editAuditLog?: any[] | null;
+    systemClockIn?: string | null;
+    systemClockOut?: string | null;
     totalBreakMinutes?: number;
     gpsClockIn?: { lat: number; lng: number } | null;
     photoUrl?: string | null;
     safetyConfirmed?: boolean;
+    breakPolicy?: any | null;
+    currentEntry?: any | null;
     booking: any;
+}
+
+interface ProjectOption {
+    id: string;
+    name: string;
 }
 
 interface Props {
     workers: SupervisorJobsiteWorker[];
+    projects?: ProjectOption[];
     supervisorOnSite: boolean;
     companyName?: string;
     hasPersonalBooking?: boolean;
 }
 
-export function SupervisorJobsiteDashboard({ workers, supervisorOnSite: initialOnSite, companyName, hasPersonalBooking }: Props) {
+// ─── Formatting Helpers ───────────────────────────────────────────────────────
+
+function format12h(timeStr?: string | null): string {
+    if (!timeStr) return "--:-- --";
+    try {
+        if (timeStr.includes("AM") || timeStr.includes("PM")) return timeStr;
+        // Check if ISO timestamp
+        if (timeStr.includes("T")) {
+            return new Date(timeStr).toLocaleTimeString("en-US", {
+                hour: "2-digit",
+                minute: "2-digit",
+                hour12: true,
+            });
+        }
+        // HH:MM or HH:MM:SS
+        const parts = timeStr.split(":");
+        const hour = parseInt(parts[0], 10);
+        const minute = parts[1] || "00";
+        if (isNaN(hour)) return timeStr;
+        const ampm = hour >= 12 ? "PM" : "AM";
+        const h12 = hour % 12 || 12;
+        return `${h12}:${minute} ${ampm}`;
+    } catch {
+        return timeStr;
+    }
+}
+
+function formatScheduledHoursRange(start?: string | null, end?: string | null): string {
+    if (!start || !end) return "Full Day (8h)";
+    return `${format12h(start)} – ${format12h(end)}`;
+}
+
+function calcShiftHours(startStr?: string | null, endStr?: string | null): number {
+    if (!startStr || !endStr) return 8;
+    try {
+        const [sh, sm] = startStr.split(":").map(Number);
+        const [eh, em] = endStr.split(":").map(Number);
+        if (isNaN(sh) || isNaN(eh)) return 8;
+        let diff = (eh * 60 + (em || 0)) - (sh * 60 + (sm || 0));
+        if (diff <= 0) diff += 24 * 60;
+        return diff / 60;
+    } catch {
+        return 8;
+    }
+}
+
+function getScheduledBreaksText(hours: number): string {
+    if (hours < 6) {
+        return "One 15 min break";
+    } else if (hours < 8) {
+        return "One 15 min break, One 30 min lunch";
+    } else {
+        return "Two 15 min breaks, One 30 min lunch";
+    }
+}
+
+interface ParsedBreakItem {
+    start: string | null;
+    end: string | null;
+}
+
+function parseBreaks(notes?: string | null, activeBreakStart?: string | null, breakEndCol?: string | null): {
+    break1: ParsedBreakItem;
+    lunch: ParsedBreakItem;
+    break2: ParsedBreakItem;
+} {
+    const result = {
+        break1: { start: null as string | null, end: null as string | null },
+        lunch: { start: null as string | null, end: null as string | null },
+        break2: { start: null as string | null, end: null as string | null },
+    };
+
+    let parsedList: Array<{ start: string; end: string }> = [];
+    if (notes) {
+        const match = notes.match(/\[BREAKS_JSON:(\[[\s\S]*?\])\]/);
+        if (match && match[1]) {
+            try {
+                parsedList = JSON.parse(match[1]);
+            } catch {
+                parsedList = [];
+            }
+        }
+    }
+
+    if (parsedList.length > 0) {
+        if (parsedList[0]) result.break1 = { start: parsedList[0].start, end: parsedList[0].end };
+        if (parsedList[1]) result.lunch = { start: parsedList[1].start, end: parsedList[1].end };
+        if (parsedList[2]) result.break2 = { start: parsedList[2].start, end: parsedList[2].end };
+    } else if (breakEndCol) {
+        result.break1 = { start: activeBreakStart || breakEndCol, end: breakEndCol };
+    }
+
+    // If an active break is currently ongoing (activeBreakStart is set)
+    if (activeBreakStart) {
+        if (!result.break1.start) {
+            result.break1 = { start: activeBreakStart, end: null };
+        } else if (!result.lunch.start) {
+            result.lunch = { start: activeBreakStart, end: null };
+        } else if (!result.break2.start) {
+            result.break2 = { start: activeBreakStart, end: null };
+        }
+    }
+
+    return result;
+}
+
+export function SupervisorJobsiteDashboard({ 
+    workers, 
+    projects = [],
+    supervisorOnSite: initialOnSite, 
+    companyName, 
+    hasPersonalBooking 
+}: Props) {
     const { toast } = useToast();
     const router = useRouter();
     const [supervisorOnSite, setSupervisorOnSite] = useState(initialOnSite);
     const [checkingIn, setCheckingIn] = useState(false);
     const [forceClockoutLoading, setForceClockoutLoading] = useState<string | null>(null);
     const [endShiftBooking, setEndShiftBooking] = useState<any | null>(null);
+
+    // Project Picker filter state: 'all' or specific project_id / project_name
+    const [selectedProjectId, setSelectedProjectId] = useState<string>("all");
+
+    // In-page Timesheet Modal state
+    const [timesheetModalEntry, setTimesheetModalEntry] = useState<SupervisorJobsiteWorker | null>(null);
+    const [timesheetActionLoading, setTimesheetActionLoading] = useState(false);
+
+    // Supervisor Edit Time Modal state
+    const [editModal, setEditModal] = useState<{
+        open: boolean;
+        timeEntryId: string;
+        field: 'clock_in' | 'clock_out' | 'break_start' | 'break_end';
+        label: string;
+        currentVal?: string | null;
+        worker: SupervisorJobsiteWorker;
+    } | null>(null);
+    const [editTimeInput, setEditTimeInput] = useState("");
+    const [editReasonInput, setEditReasonInput] = useState("");
+    const [editSaving, setEditSaving] = useState(false);
 
     const handleSupervisorCheckin = async () => {
         setCheckingIn(true);
@@ -122,32 +279,175 @@ export function SupervisorJobsiteDashboard({ workers, supervisorOnSite: initialO
         }
     };
 
-    const clockedInCount = workers.filter(w => w.status === 'Clocked_In' || w.status === 'On_Break' || w.status === 'Traveling').length;
+    // Open Edit Modal for a specific timeclock field
+    const openEditTimeModal = (
+        worker: SupervisorJobsiteWorker,
+        field: 'clock_in' | 'clock_out' | 'break_start' | 'break_end',
+        label: string,
+        currentVal?: string | null
+    ) => {
+        if (!worker.timeEntryId) {
+            toast({
+                title: "No Active Time Entry",
+                description: "This worker has not clocked in yet.",
+                variant: "destructive",
+            });
+            return;
+        }
+
+        let defaultHHMM = "";
+        if (currentVal) {
+            try {
+                const d = new Date(currentVal);
+                if (!isNaN(d.getTime())) {
+                    defaultHHMM = `${d.getHours().toString().padStart(2, "0")}:${d.getMinutes().toString().padStart(2, "0")}`;
+                }
+            } catch {
+                defaultHHMM = "";
+            }
+        }
+
+        setEditTimeInput(defaultHHMM);
+        setEditReasonInput("");
+        setEditModal({
+            open: true,
+            timeEntryId: worker.timeEntryId,
+            field,
+            label,
+            currentVal,
+            worker,
+        });
+    };
+
+    // Save Edit via /api/timesheets action: 'edit'
+    const handleSaveEdit = async () => {
+        if (!editModal || !editTimeInput) return;
+        setEditSaving(true);
+        try {
+            const res = await fetch("/api/timesheets", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    time_entry_id: editModal.timeEntryId,
+                    action: "edit",
+                    field: editModal.field,
+                    new_time: editTimeInput,
+                    reason: editReasonInput || "Supervisor edit from Jobsite Time Clock",
+                }),
+            });
+
+            if (!res.ok) {
+                const err = await res.json();
+                throw new Error(err.error || "Failed to save edit");
+            }
+
+            toast({
+                title: "Time Updated ✅",
+                description: `${editModal.label} has been updated. Changes are reflected immediately and recorded in the audit log.`,
+            });
+            setEditModal(null);
+            router.refresh();
+        } catch (err: any) {
+            toast({
+                title: "Edit Failed",
+                description: err.message,
+                variant: "destructive",
+            });
+        } finally {
+            setEditSaving(false);
+        }
+    };
+
+    // Handle Approve / Dispute Timesheet from in-page modal
+    const handleTimesheetAction = async (worker: SupervisorJobsiteWorker, action: "approve" | "dispute") => {
+        if (!worker.timeEntryId) return;
+        setTimesheetActionLoading(true);
+        try {
+            const res = await fetch("/api/timesheets", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    time_entry_id: worker.timeEntryId,
+                    action,
+                }),
+            });
+
+            if (!res.ok) {
+                const err = await res.json();
+                throw new Error(err.error || `Failed to ${action} timesheet`);
+            }
+
+            toast({
+                title: action === "approve" ? "Timesheet Approved ✅" : "Timesheet Disputed ⚠️",
+                description: action === "approve" 
+                    ? `Timesheet for ${worker.workerName} has been approved.` 
+                    : `Timesheet for ${worker.workerName} has been flagged for dispute review.`,
+            });
+            setTimesheetModalEntry(null);
+            router.refresh();
+        } catch (err: any) {
+            toast({
+                title: "Action Failed",
+                description: err.message,
+                variant: "destructive",
+            });
+        } finally {
+            setTimesheetActionLoading(false);
+        }
+    };
+
+    // Filter workers based on selected project
+    const filteredWorkers = workers.filter((w) => {
+        if (selectedProjectId === "all") return true;
+        const workerProjId = w.projectId || w.booking?.project_id || w.booking?.project?.id;
+        const workerProjName = w.projectName || w.booking?.project?.name;
+        return workerProjId === selectedProjectId || workerProjName === selectedProjectId;
+    });
+
+    const clockedInCount = filteredWorkers.filter(w => w.status === 'Clocked_In' || w.status === 'On_Break' || w.status === 'Traveling').length;
+
+    // Build project picker list from available projects and worker projects
+    const projectOptionsMap = new Map<string, string>();
+    projects.forEach(p => projectOptionsMap.set(p.id, p.name));
+    workers.forEach(w => {
+        const id = w.projectId || w.booking?.project_id || w.projectName;
+        if (id && w.projectName) projectOptionsMap.set(id, w.projectName);
+    });
+    const projectOptions = Array.from(projectOptionsMap.entries()).map(([id, name]) => ({ id, name }));
 
     return (
         <div className="space-y-6">
             {/* ── Supervisor Jobsite Header Banner ── */}
             <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white rounded-2xl p-6 shadow-md border border-slate-800">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div className="space-y-1.5">
-                        <div className="flex items-center gap-2">
-                            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
-                                Host Supervisor Portal
-                            </span>
-                            {companyName && (
-                                <span className="text-xs text-slate-300 font-medium">· {companyName}</span>
-                            )}
-                        </div>
-                        <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2">
-                            <HardHat className="text-amber-400" size={26} />
-                            Jobsite Time Clock Oversight
+                    <div className="flex items-center gap-2.5">
+                        <HardHat className="text-amber-400 shrink-0" size={26} />
+                        <h1 className="text-2xl font-bold tracking-tight text-white">
+                            Supervisor Portal
                         </h1>
-                        <p className="text-sm text-slate-300 max-w-2xl">
-                            Monitor borrowed workers on-site today, manage early shift disruptions, force clock-outs if workers forget, and review submitted timesheets.
-                        </p>
                     </div>
 
                     <div className="flex items-center gap-3 flex-wrap">
+                        {/* Project Picker Dropdown */}
+                        <div className="flex items-center gap-2 bg-slate-800/90 border border-slate-700/80 rounded-xl px-3 py-1.5 shadow-xs">
+                            <span className="text-xs font-semibold text-slate-400">Project:</span>
+                            <div className="relative">
+                                <select
+                                    value={selectedProjectId}
+                                    onChange={(e) => setSelectedProjectId(e.target.value)}
+                                    className="appearance-none bg-transparent text-white text-xs font-bold pr-7 pl-1 py-1 focus:outline-none cursor-pointer"
+                                >
+                                    <option value="all" className="bg-slate-900 text-white">All Projects</option>
+                                    {projectOptions.map(p => (
+                                        <option key={p.id} value={p.id} className="bg-slate-900 text-white">
+                                            {p.name}
+                                        </option>
+                                    ))}
+                                </select>
+                                <ChevronDown size={14} className="absolute right-0 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                            </div>
+                        </div>
+
                         {/* On-Site Presence Verification Badge/Button */}
                         {supervisorOnSite ? (
                             <div className="flex items-center gap-2 bg-emerald-500/10 border border-emerald-500/30 px-3.5 py-2 rounded-xl text-emerald-300 text-xs font-semibold">
@@ -155,7 +455,7 @@ export function SupervisorJobsiteDashboard({ workers, supervisorOnSite: initialO
                                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                                     <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
                                 </span>
-                                Verified On-Site Today
+                                On-Site
                             </div>
                         ) : (
                             <Button
@@ -189,8 +489,8 @@ export function SupervisorJobsiteDashboard({ workers, supervisorOnSite: initialO
                 {/* Quick stats bar */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6 pt-5 border-t border-slate-800/80">
                     <div className="bg-slate-800/40 rounded-lg p-3 border border-slate-800">
-                        <p className="text-[11px] font-medium text-slate-400">Total Dispatched Workers</p>
-                        <p className="text-xl font-bold text-white mt-0.5">{workers.length}</p>
+                        <p className="text-[11px] font-medium text-slate-400">Total Workers</p>
+                        <p className="text-xl font-bold text-white mt-0.5">{filteredWorkers.length}</p>
                     </div>
                     <div className="bg-slate-800/40 rounded-lg p-3 border border-slate-800">
                         <p className="text-[11px] font-medium text-slate-400">Currently On-Site</p>
@@ -198,12 +498,12 @@ export function SupervisorJobsiteDashboard({ workers, supervisorOnSite: initialO
                     </div>
                     <div className="bg-slate-800/40 rounded-lg p-3 border border-slate-800">
                         <p className="text-[11px] font-medium text-slate-400">Awaiting Arrival</p>
-                        <p className="text-xl font-bold text-amber-400 mt-0.5">{workers.filter(w => w.status === 'Not_Clocked_In').length}</p>
+                        <p className="text-xl font-bold text-amber-400 mt-0.5">{filteredWorkers.filter(w => w.status === 'Not_Clocked_In').length}</p>
                     </div>
                     <div className="bg-slate-800/40 rounded-lg p-3 border border-slate-800">
                         <p className="text-[11px] font-medium text-slate-400">Supervisor Presence</p>
                         <p className={`text-sm font-bold mt-1 ${supervisorOnSite ? 'text-emerald-400' : 'text-amber-400'}`}>
-                            {supervisorOnSite ? 'Verified On-Site' : 'Not Checked In'}
+                            {supervisorOnSite ? 'On-Site' : 'Not Checked In'}
                         </p>
                     </div>
                 </div>
@@ -226,7 +526,7 @@ export function SupervisorJobsiteDashboard({ workers, supervisorOnSite: initialO
                     </Button>
                 </div>
 
-                {workers.length === 0 ? (
+                {filteredWorkers.length === 0 ? (
                     <Card className="border-card-border p-8 text-center bg-gray-50/50">
                         <div className="max-w-md mx-auto space-y-3">
                             <div className="h-12 w-12 rounded-full bg-gray-100 flex items-center justify-center mx-auto text-gray-400">
@@ -234,7 +534,9 @@ export function SupervisorJobsiteDashboard({ workers, supervisorOnSite: initialO
                             </div>
                             <h3 className="font-bold text-gray-900">No Dispatched Workers Scheduled Today</h3>
                             <p className="text-xs text-text-secondary">
-                                You do not have active borrowed worker bookings scheduled on your job sites for today.
+                                {selectedProjectId === "all" 
+                                    ? "You do not have active borrowed worker bookings scheduled on your job sites for today."
+                                    : "No borrowed workers scheduled for the selected project today."}
                             </p>
                             <Link href="/app/bookings">
                                 <Button variant="outline" size="sm" className="gap-1 mt-2">
@@ -245,32 +547,54 @@ export function SupervisorJobsiteDashboard({ workers, supervisorOnSite: initialO
                     </Card>
                 ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {workers.map((w) => {
+                        {filteredWorkers.map((w) => {
                             const isClockedIn = w.status === 'Clocked_In' || w.status === 'On_Break' || w.status === 'Traveling';
-                            const clockInDate = w.clockInTime ? new Date(w.clockInTime) : null;
+                            const shiftHours = calcShiftHours(w.shiftStartTime, w.shiftEndTime);
+                            const scheduledBreaksText = getScheduledBreaksText(shiftHours);
+
+                            // Parse breaks from notes, active break_start, and break_end
+                            const parsedBreaks = parseBreaks(w.notes, w.breakStart, w.breakEnd);
+
+                            const initials = (w.workerName || "W")
+                                .split(" ")
+                                .map((n: string) => n[0])
+                                .filter(Boolean)
+                                .slice(0, 2)
+                                .join("")
+                                .toUpperCase();
 
                             return (
                                 <Card key={w.bookingId} className="border-card-border overflow-hidden shadow-xs hover:shadow-sm transition-shadow">
                                     <CardContent className="p-5 space-y-4">
+                                        {/* Worker Header with Avatar */}
                                         <div className="flex items-start justify-between gap-3">
-                                            <div className="min-w-0">
-                                                <div className="flex items-center gap-2">
-                                                    <span className="font-bold text-gray-900 text-base truncate">
-                                                        {w.workerName}
-                                                    </span>
-                                                    {w.safetyConfirmed && (
-                                                        <span title="Safety Orientation Completed" className="inline-flex text-emerald-600">
-                                                            <ShieldCheck size={16} />
+                                            <div className="flex items-center gap-3 min-w-0">
+                                                <Avatar className="h-12 w-12 rounded-xl border border-gray-200 shrink-0">
+                                                    {w.workerAvatarUrl && <AvatarImage src={w.workerAvatarUrl} alt={w.workerName} className="object-cover" />}
+                                                    <AvatarFallback className="rounded-xl bg-pink-600 text-white font-bold text-base">
+                                                        {initials}
+                                                    </AvatarFallback>
+                                                </Avatar>
+
+                                                <div className="min-w-0">
+                                                    <div className="flex items-center gap-2">
+                                                        <span className="font-bold text-gray-900 text-base truncate">
+                                                            {w.workerName}
                                                         </span>
-                                                    )}
+                                                        {w.safetyConfirmed && (
+                                                            <span title="Safety Orientation Completed" className="inline-flex text-emerald-600">
+                                                                <ShieldCheck size={16} />
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    <p className="text-xs text-text-secondary truncate mt-0.5">
+                                                        {w.projectName} {w.lenderCompanyName ? `· ${w.lenderCompanyName}` : ''}
+                                                    </p>
                                                 </div>
-                                                <p className="text-xs text-text-secondary truncate mt-0.5">
-                                                    {w.projectName} {w.lenderCompanyName ? `· ${w.lenderCompanyName}` : ''}
-                                                </p>
                                             </div>
 
                                             {/* Status Badge */}
-                                            <div>
+                                            <div className="shrink-0">
                                                 {w.status === 'Clocked_In' && (
                                                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                                                         <span className="h-2 w-2 bg-emerald-500 rounded-full animate-pulse" />
@@ -302,31 +626,302 @@ export function SupervisorJobsiteDashboard({ workers, supervisorOnSite: initialO
                                             </div>
                                         </div>
 
-                                        {/* Shift Schedule & Live Details */}
-                                        <div className="bg-gray-50/80 rounded-xl p-3 border border-gray-100 text-xs space-y-1.5">
+                                        {/* Shift Schedule & Live Details Table */}
+                                        <div className="bg-gray-50/80 rounded-xl p-3.5 border border-gray-100 text-xs space-y-2">
                                             <div className="flex items-center justify-between text-gray-700">
                                                 <span className="text-text-tertiary">Scheduled Hours:</span>
-                                                <span className="font-medium">
-                                                    {w.shiftStartTime && w.shiftEndTime 
-                                                        ? `${w.shiftStartTime} – ${w.shiftEndTime}`
-                                                        : 'Full Day (8h)'}
+                                                <span className="font-semibold text-gray-900">
+                                                    {formatScheduledHoursRange(w.shiftStartTime, w.shiftEndTime)}
                                                 </span>
                                             </div>
 
-                                            {clockInDate && (
-                                                <div className="flex items-center justify-between text-gray-700">
-                                                    <span className="text-text-tertiary">Clocked In At:</span>
-                                                    <span className="font-semibold text-emerald-700">
-                                                        {clockInDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                                                    </span>
-                                                </div>
-                                            )}
+                                            <div className="flex items-center justify-between text-gray-700">
+                                                <span className="text-text-tertiary">Scheduled Breaks:</span>
+                                                <span className="font-medium text-gray-900">
+                                                    {scheduledBreaksText}
+                                                </span>
+                                            </div>
 
-                                            {w.gpsClockIn && (
-                                                <div className="flex items-center gap-1 text-[11px] text-emerald-600 font-medium pt-0.5">
-                                                    <MapPin size={12} /> GPS location captured on clock-in
+                                            {/* Timeclock Events Breakdown */}
+                                            <div className="pt-2 border-t border-gray-200/60 space-y-1.5">
+                                                {/* Shift Start */}
+                                                <div className="flex items-center justify-between">
+                                                    <div className="flex items-center gap-1.5">
+                                                        <span className="text-text-tertiary font-medium">Shift Start:</span>
+                                                        {w.gpsClockIn && (
+                                                            <span className="text-[11px] text-emerald-600 font-medium inline-flex items-center gap-0.5" title="GPS location captured">
+                                                                <MapPin size={11} /> GPS location
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    <div className="flex items-center gap-1.5">
+                                                        <span className={`font-bold ${w.clockInTime ? 'text-emerald-700' : 'text-gray-400'}`}>
+                                                            {format12h(w.clockInTime)}
+                                                        </span>
+                                                        {w.timeEntryId && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => openEditTimeModal(w, "clock_in", "Shift Start", w.clockInTime)}
+                                                                className="text-blue-500 hover:text-blue-700 p-0.5 rounded transition"
+                                                                title="Edit Shift Start"
+                                                            >
+                                                                <Pencil size={12} />
+                                                            </button>
+                                                        )}
+                                                    </div>
                                                 </div>
-                                            )}
+
+                                                {/* Dynamic Break Events Based on Shift Duration */}
+                                                {shiftHours < 6 ? (
+                                                    /* 1 Break */
+                                                    <>
+                                                        <div className="flex items-center justify-between">
+                                                            <span className="text-text-tertiary font-medium">Break Start:</span>
+                                                            <div className="flex items-center gap-1.5">
+                                                                <span className={`font-semibold ${parsedBreaks.break1.start ? 'text-gray-900' : 'text-gray-400'}`}>
+                                                                    {format12h(parsedBreaks.break1.start)}
+                                                                </span>
+                                                                {w.timeEntryId && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => openEditTimeModal(w, "break_start", "Break Start", parsedBreaks.break1.start)}
+                                                                        className="text-blue-500 hover:text-blue-700 p-0.5 rounded transition"
+                                                                        title="Edit Break Start"
+                                                                    >
+                                                                        <Pencil size={12} />
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                        <div className="flex items-center justify-between">
+                                                            <span className="text-text-tertiary font-medium">Break End:</span>
+                                                            <div className="flex items-center gap-1.5">
+                                                                <span className={`font-semibold ${parsedBreaks.break1.end ? 'text-gray-900' : 'text-gray-400'}`}>
+                                                                    {format12h(parsedBreaks.break1.end)}
+                                                                </span>
+                                                                {w.timeEntryId && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => openEditTimeModal(w, "break_end", "Break End", parsedBreaks.break1.end)}
+                                                                        className="text-blue-500 hover:text-blue-700 p-0.5 rounded transition"
+                                                                        title="Edit Break End"
+                                                                    >
+                                                                        <Pencil size={12} />
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                    </>
+                                                ) : shiftHours < 8 ? (
+                                                    /* 1 Break + 1 Lunch */
+                                                    <>
+                                                        <div className="flex items-center justify-between">
+                                                            <span className="text-text-tertiary font-medium">Break Start:</span>
+                                                            <div className="flex items-center gap-1.5">
+                                                                <span className={`font-semibold ${parsedBreaks.break1.start ? 'text-gray-900' : 'text-gray-400'}`}>
+                                                                    {format12h(parsedBreaks.break1.start)}
+                                                                </span>
+                                                                {w.timeEntryId && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => openEditTimeModal(w, "break_start", "Break Start", parsedBreaks.break1.start)}
+                                                                        className="text-blue-500 hover:text-blue-700 p-0.5 rounded transition"
+                                                                        title="Edit Break Start"
+                                                                    >
+                                                                        <Pencil size={12} />
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                        <div className="flex items-center justify-between">
+                                                            <span className="text-text-tertiary font-medium">Break End:</span>
+                                                            <div className="flex items-center gap-1.5">
+                                                                <span className={`font-semibold ${parsedBreaks.break1.end ? 'text-gray-900' : 'text-gray-400'}`}>
+                                                                    {format12h(parsedBreaks.break1.end)}
+                                                                </span>
+                                                                {w.timeEntryId && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => openEditTimeModal(w, "break_end", "Break End", parsedBreaks.break1.end)}
+                                                                        className="text-blue-500 hover:text-blue-700 p-0.5 rounded transition"
+                                                                        title="Edit Break End"
+                                                                    >
+                                                                        <Pencil size={12} />
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                        <div className="flex items-center justify-between">
+                                                            <span className="text-text-tertiary font-medium">Lunch Start:</span>
+                                                            <div className="flex items-center gap-1.5">
+                                                                <span className={`font-semibold ${parsedBreaks.lunch.start ? 'text-gray-900' : 'text-gray-400'}`}>
+                                                                    {format12h(parsedBreaks.lunch.start)}
+                                                                </span>
+                                                                {w.timeEntryId && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => openEditTimeModal(w, "break_start", "Lunch Start", parsedBreaks.lunch.start)}
+                                                                        className="text-blue-500 hover:text-blue-700 p-0.5 rounded transition"
+                                                                        title="Edit Lunch Start"
+                                                                    >
+                                                                        <Pencil size={12} />
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                        <div className="flex items-center justify-between">
+                                                            <span className="text-text-tertiary font-medium">Lunch End:</span>
+                                                            <div className="flex items-center gap-1.5">
+                                                                <span className={`font-semibold ${parsedBreaks.lunch.end ? 'text-gray-900' : 'text-gray-400'}`}>
+                                                                    {format12h(parsedBreaks.lunch.end)}
+                                                                </span>
+                                                                {w.timeEntryId && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => openEditTimeModal(w, "break_end", "Lunch End", parsedBreaks.lunch.end)}
+                                                                        className="text-blue-500 hover:text-blue-700 p-0.5 rounded transition"
+                                                                        title="Edit Lunch End"
+                                                                    >
+                                                                        <Pencil size={12} />
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                    </>
+                                                ) : (
+                                                    /* 2 Breaks + 1 Lunch */
+                                                    <>
+                                                        <div className="flex items-center justify-between">
+                                                            <span className="text-text-tertiary font-medium">Break 1 Start:</span>
+                                                            <div className="flex items-center gap-1.5">
+                                                                <span className={`font-semibold ${parsedBreaks.break1.start ? 'text-gray-900' : 'text-gray-400'}`}>
+                                                                    {format12h(parsedBreaks.break1.start)}
+                                                                </span>
+                                                                {w.timeEntryId && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => openEditTimeModal(w, "break_start", "Break 1 Start", parsedBreaks.break1.start)}
+                                                                        className="text-blue-500 hover:text-blue-700 p-0.5 rounded transition"
+                                                                        title="Edit Break 1 Start"
+                                                                    >
+                                                                        <Pencil size={12} />
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                        <div className="flex items-center justify-between">
+                                                            <span className="text-text-tertiary font-medium">Break 1 End:</span>
+                                                            <div className="flex items-center gap-1.5">
+                                                                <span className={`font-semibold ${parsedBreaks.break1.end ? 'text-gray-900' : 'text-gray-400'}`}>
+                                                                    {format12h(parsedBreaks.break1.end)}
+                                                                </span>
+                                                                {w.timeEntryId && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => openEditTimeModal(w, "break_end", "Break 1 End", parsedBreaks.break1.end)}
+                                                                        className="text-blue-500 hover:text-blue-700 p-0.5 rounded transition"
+                                                                        title="Edit Break 1 End"
+                                                                    >
+                                                                        <Pencil size={12} />
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                        <div className="flex items-center justify-between">
+                                                            <span className="text-text-tertiary font-medium">Lunch Start:</span>
+                                                            <div className="flex items-center gap-1.5">
+                                                                <span className={`font-semibold ${parsedBreaks.lunch.start ? 'text-gray-900' : 'text-gray-400'}`}>
+                                                                    {format12h(parsedBreaks.lunch.start)}
+                                                                </span>
+                                                                {w.timeEntryId && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => openEditTimeModal(w, "break_start", "Lunch Start", parsedBreaks.lunch.start)}
+                                                                        className="text-blue-500 hover:text-blue-700 p-0.5 rounded transition"
+                                                                        title="Edit Lunch Start"
+                                                                    >
+                                                                        <Pencil size={12} />
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                        <div className="flex items-center justify-between">
+                                                            <span className="text-text-tertiary font-medium">Lunch End:</span>
+                                                            <div className="flex items-center gap-1.5">
+                                                                <span className={`font-semibold ${parsedBreaks.lunch.end ? 'text-gray-900' : 'text-gray-400'}`}>
+                                                                    {format12h(parsedBreaks.lunch.end)}
+                                                                </span>
+                                                                {w.timeEntryId && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => openEditTimeModal(w, "break_end", "Lunch End", parsedBreaks.lunch.end)}
+                                                                        className="text-blue-500 hover:text-blue-700 p-0.5 rounded transition"
+                                                                        title="Edit Lunch End"
+                                                                    >
+                                                                        <Pencil size={12} />
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                        <div className="flex items-center justify-between">
+                                                            <span className="text-text-tertiary font-medium">Break 2 Start:</span>
+                                                            <div className="flex items-center gap-1.5">
+                                                                <span className={`font-semibold ${parsedBreaks.break2.start ? 'text-gray-900' : 'text-gray-400'}`}>
+                                                                    {format12h(parsedBreaks.break2.start)}
+                                                                </span>
+                                                                {w.timeEntryId && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => openEditTimeModal(w, "break_start", "Break 2 Start", parsedBreaks.break2.start)}
+                                                                        className="text-blue-500 hover:text-blue-700 p-0.5 rounded transition"
+                                                                        title="Edit Break 2 Start"
+                                                                    >
+                                                                        <Pencil size={12} />
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                        <div className="flex items-center justify-between">
+                                                            <span className="text-text-tertiary font-medium">Break 2 End:</span>
+                                                            <div className="flex items-center gap-1.5">
+                                                                <span className={`font-semibold ${parsedBreaks.break2.end ? 'text-gray-900' : 'text-gray-400'}`}>
+                                                                    {format12h(parsedBreaks.break2.end)}
+                                                                </span>
+                                                                {w.timeEntryId && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => openEditTimeModal(w, "break_end", "Break 2 End", parsedBreaks.break2.end)}
+                                                                        className="text-blue-500 hover:text-blue-700 p-0.5 rounded transition"
+                                                                        title="Edit Break 2 End"
+                                                                    >
+                                                                        <Pencil size={12} />
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                    </>
+                                                )}
+
+                                                {/* Shift End */}
+                                                <div className="flex items-center justify-between">
+                                                    <span className="text-text-tertiary font-medium">Shift End:</span>
+                                                    <div className="flex items-center gap-1.5">
+                                                        <span className={`font-bold ${w.clockOutTime ? 'text-gray-900' : 'text-gray-400'}`}>
+                                                            {format12h(w.clockOutTime)}
+                                                        </span>
+                                                        {w.timeEntryId && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => openEditTimeModal(w, "clock_out", "Shift End", w.clockOutTime)}
+                                                                className="text-blue-500 hover:text-blue-700 p-0.5 rounded transition"
+                                                                title="Edit Shift End"
+                                                            >
+                                                                <Pencil size={12} />
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            </div>
                                         </div>
 
                                         {/* Actions Toolbar for Supervisor */}
@@ -359,11 +954,15 @@ export function SupervisorJobsiteDashboard({ workers, supervisorOnSite: initialO
                                                 End Shift Early
                                             </Button>
 
-                                            <Link href="/app/timesheets">
-                                                <Button size="sm" variant="ghost" className="text-xs text-primary h-8 gap-1">
-                                                    <FileText size={12} /> Timesheets
-                                                </Button>
-                                            </Link>
+                                            {/* In-page Timesheets Modal trigger */}
+                                            <Button 
+                                                size="sm" 
+                                                variant="ghost" 
+                                                className="text-xs text-primary h-8 gap-1"
+                                                onClick={() => setTimesheetModalEntry(w)}
+                                            >
+                                                <FileText size={12} /> Timesheets
+                                            </Button>
                                         </div>
                                     </CardContent>
                                 </Card>
@@ -387,6 +986,467 @@ export function SupervisorJobsiteDashboard({ workers, supervisorOnSite: initialO
                     }}
                 />
             )}
+
+            {/* ── Supervisor In-Page Timesheet Detail Modal ── */}
+            <Dialog open={!!timesheetModalEntry} onOpenChange={(open) => !open && setTimesheetModalEntry(null)}>
+                <DialogContent className="max-w-2xl max-h-[90vh] p-0 flex flex-col overflow-hidden">
+                    {timesheetModalEntry && (
+                        <div className="flex flex-col h-full max-h-[90vh] overflow-hidden">
+                            {/* Modal Header */}
+                            <div className="px-6 pt-5 pb-4 border-b border-gray-100 bg-gray-50/50 flex-shrink-0">
+                                <div className="flex items-center justify-between">
+                                    <div className="flex items-center gap-3">
+                                        <Avatar className="h-9 w-9 rounded-full border border-gray-200 shrink-0">
+                                            {timesheetModalEntry.workerAvatarUrl && (
+                                                <AvatarImage src={timesheetModalEntry.workerAvatarUrl} alt={timesheetModalEntry.workerName} />
+                                            )}
+                                            <AvatarFallback className="bg-gray-900 text-white font-bold text-xs">
+                                                {(timesheetModalEntry.workerName || "W").slice(0, 2).toUpperCase()}
+                                            </AvatarFallback>
+                                        </Avatar>
+                                        <div>
+                                            <DialogTitle className="text-base font-bold text-gray-900">
+                                                {timesheetModalEntry.workerName}
+                                            </DialogTitle>
+                                            <DialogDescription className="text-xs text-text-tertiary">
+                                                {timesheetModalEntry.workerEmail || "Dispatched Worker"}
+                                            </DialogDescription>
+                                        </div>
+                                    </div>
+
+                                    {/* Status Badge */}
+                                    <div>
+                                        {timesheetModalEntry.status === "Pending_Verification" ? (
+                                            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                                                <Clock size={12} className="mr-1.5" /> Pending Verification
+                                            </span>
+                                        ) : timesheetModalEntry.status === "Clocked_In" || timesheetModalEntry.status === "On_Break" ? (
+                                            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                                <span className="h-2 w-2 bg-emerald-500 rounded-full animate-pulse mr-1.5" /> Shift In Progress
+                                            </span>
+                                        ) : (
+                                            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-700 border border-gray-200">
+                                                {timesheetModalEntry.status.replace(/_/g, " ")}
+                                            </span>
+                                        )}
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Modal Body */}
+                            <div className="p-6 space-y-5 flex-1 overflow-y-auto min-h-0">
+                                {/* Assignment Meta */}
+                                <div className="grid grid-cols-2 gap-4 bg-gray-50 p-4 rounded-xl border border-gray-100">
+                                    <div>
+                                        <p className="text-[11px] font-semibold text-text-tertiary uppercase tracking-wider">Perspective</p>
+                                        <p className="text-sm font-semibold text-gray-900 mt-0.5">Borrowed Worker</p>
+                                    </div>
+                                    <div>
+                                        <p className="text-[11px] font-semibold text-text-tertiary uppercase tracking-wider">Date</p>
+                                        <p className="text-sm font-semibold text-gray-900 mt-0.5">
+                                            {timesheetModalEntry.clockInTime 
+                                                ? new Date(timesheetModalEntry.clockInTime).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" })
+                                                : "Today"}
+                                        </p>
+                                    </div>
+                                    <div>
+                                        <p className="text-[11px] font-semibold text-text-tertiary uppercase tracking-wider">Project / Jobsite</p>
+                                        <p className="text-sm font-medium text-gray-900 mt-0.5">{timesheetModalEntry.projectName}</p>
+                                        {timesheetModalEntry.projectAddress && (
+                                            <p className="text-xs text-text-tertiary mt-0.5 truncate">{timesheetModalEntry.projectAddress}</p>
+                                        )}
+                                    </div>
+                                    <div>
+                                        <p className="text-[11px] font-semibold text-text-tertiary uppercase tracking-wider">Lending Contractor</p>
+                                        <p className="text-sm font-medium text-gray-900 mt-0.5">{timesheetModalEntry.lenderCompanyName || "Lending Company"}</p>
+                                    </div>
+                                </div>
+
+                                {/* Shift Overview Cards */}
+                                <div className="border border-slate-200 rounded-2xl p-5 bg-white shadow-sm space-y-4">
+                                    <div className="flex items-center gap-2">
+                                        <Clock size={16} className="text-[#1e3a8a]" />
+                                        <h4 className="text-sm font-bold tracking-wider text-slate-900 uppercase">
+                                            SHIFT <span className="font-extrabold">DETAILS</span>
+                                        </h4>
+                                    </div>
+
+                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                        <div className="bg-[#f8fafc] border border-[#e2e8f0] rounded-xl p-3 flex flex-col justify-center">
+                                            <div className="flex justify-between items-center text-xs py-0.5">
+                                                <span className="font-bold text-slate-800">Start</span>
+                                                <span className="font-bold text-slate-900">{format12h(timesheetModalEntry.shiftStartTime)}</span>
+                                            </div>
+                                            <div className="flex justify-between items-center text-xs py-0.5">
+                                                <span className="font-bold text-slate-800">End</span>
+                                                <span className="font-bold text-slate-900">{format12h(timesheetModalEntry.shiftEndTime)}</span>
+                                            </div>
+                                        </div>
+                                        <div className="bg-[#f8fafc] border border-[#e2e8f0] rounded-xl p-3 text-center flex flex-col justify-center">
+                                            <p className="text-xs font-bold text-slate-800">Scheduled Hours</p>
+                                            <p className="text-sm font-bold text-[#2563eb] mt-1">
+                                                {calcShiftHours(timesheetModalEntry.shiftStartTime, timesheetModalEntry.shiftEndTime).toFixed(1)} hrs
+                                            </p>
+                                        </div>
+                                        <div className="bg-[#f8fafc] border border-[#e2e8f0] rounded-xl p-3 text-center flex flex-col justify-center">
+                                            <p className="text-xs font-medium text-[#3b82f6]">Break Deductions</p>
+                                            <p className="text-sm font-bold text-[#1e3a8a] mt-1">
+                                                {timesheetModalEntry.totalBreakMinutes || 0} mins
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    {/* Shift Event Times Table */}
+                                    <div className="w-full text-xs border-t border-slate-100 pt-3">
+                                        <div className="grid grid-cols-12 pb-2 text-slate-700 font-bold border-b border-slate-100">
+                                            <div className="col-span-5">Time Event</div>
+                                            <div className="col-span-5">Recorded Time</div>
+                                            <div className="col-span-2 text-right">Edit</div>
+                                        </div>
+
+                                        <div className="grid grid-cols-12 py-2.5 items-center border-b border-slate-50">
+                                            <div className="col-span-5 font-bold text-slate-800">Shift Start</div>
+                                            <div className="col-span-5 font-medium text-slate-800">
+                                                {format12h(timesheetModalEntry.clockInTime)}
+                                            </div>
+                                            <div className="col-span-2 text-right">
+                                                {timesheetModalEntry.timeEntryId && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => openEditTimeModal(timesheetModalEntry, "clock_in", "Shift Start", timesheetModalEntry.clockInTime)}
+                                                        className="text-blue-500 hover:text-blue-700 p-1 rounded"
+                                                    >
+                                                        <Pencil size={13} />
+                                                    </button>
+                                                )}
+                                            </div>
+                                        </div>
+
+                                        {(() => {
+                                            const shiftHours = calcShiftHours(timesheetModalEntry.shiftStartTime, timesheetModalEntry.shiftEndTime);
+                                            const pBreaks = parseBreaks(timesheetModalEntry.notes, timesheetModalEntry.breakStart, timesheetModalEntry.breakEnd);
+
+                                            if (shiftHours < 6) {
+                                                return (
+                                                    <>
+                                                        <div className="grid grid-cols-12 py-2.5 items-center border-b border-slate-50">
+                                                            <div className="col-span-5 font-bold text-slate-800">Break Start</div>
+                                                            <div className="col-span-5 font-medium text-slate-800">{format12h(pBreaks.break1.start)}</div>
+                                                            <div className="col-span-2 text-right">
+                                                                {timesheetModalEntry.timeEntryId && (
+                                                                    <button type="button" onClick={() => openEditTimeModal(timesheetModalEntry, "break_start", "Break Start", pBreaks.break1.start)} className="text-blue-500 hover:text-blue-700 p-1 rounded">
+                                                                        <Pencil size={13} />
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                        <div className="grid grid-cols-12 py-2.5 items-center border-b border-slate-50">
+                                                            <div className="col-span-5 font-bold text-slate-800">Break End</div>
+                                                            <div className="col-span-5 font-medium text-slate-800">{format12h(pBreaks.break1.end)}</div>
+                                                            <div className="col-span-2 text-right">
+                                                                {timesheetModalEntry.timeEntryId && (
+                                                                    <button type="button" onClick={() => openEditTimeModal(timesheetModalEntry, "break_end", "Break End", pBreaks.break1.end)} className="text-blue-500 hover:text-blue-700 p-1 rounded">
+                                                                        <Pencil size={13} />
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                    </>
+                                                );
+                                            } else if (shiftHours < 8) {
+                                                return (
+                                                    <>
+                                                        <div className="grid grid-cols-12 py-2.5 items-center border-b border-slate-50">
+                                                            <div className="col-span-5 font-bold text-slate-800">Break Start</div>
+                                                            <div className="col-span-5 font-medium text-slate-800">{format12h(pBreaks.break1.start)}</div>
+                                                            <div className="col-span-2 text-right">
+                                                                {timesheetModalEntry.timeEntryId && (
+                                                                    <button type="button" onClick={() => openEditTimeModal(timesheetModalEntry, "break_start", "Break Start", pBreaks.break1.start)} className="text-blue-500 hover:text-blue-700 p-1 rounded">
+                                                                        <Pencil size={13} />
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                        <div className="grid grid-cols-12 py-2.5 items-center border-b border-slate-50">
+                                                            <div className="col-span-5 font-bold text-slate-800">Break End</div>
+                                                            <div className="col-span-5 font-medium text-slate-800">{format12h(pBreaks.break1.end)}</div>
+                                                            <div className="col-span-2 text-right">
+                                                                {timesheetModalEntry.timeEntryId && (
+                                                                    <button type="button" onClick={() => openEditTimeModal(timesheetModalEntry, "break_end", "Break End", pBreaks.break1.end)} className="text-blue-500 hover:text-blue-700 p-1 rounded">
+                                                                        <Pencil size={13} />
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                        <div className="grid grid-cols-12 py-2.5 items-center border-b border-slate-50">
+                                                            <div className="col-span-5 font-bold text-slate-800">Lunch Start</div>
+                                                            <div className="col-span-5 font-medium text-slate-800">{format12h(pBreaks.lunch.start)}</div>
+                                                            <div className="col-span-2 text-right">
+                                                                {timesheetModalEntry.timeEntryId && (
+                                                                    <button type="button" onClick={() => openEditTimeModal(timesheetModalEntry, "break_start", "Lunch Start", pBreaks.lunch.start)} className="text-blue-500 hover:text-blue-700 p-1 rounded">
+                                                                        <Pencil size={13} />
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                        <div className="grid grid-cols-12 py-2.5 items-center border-b border-slate-50">
+                                                            <div className="col-span-5 font-bold text-slate-800">Lunch End</div>
+                                                            <div className="col-span-5 font-medium text-slate-800">{format12h(pBreaks.lunch.end)}</div>
+                                                            <div className="col-span-2 text-right">
+                                                                {timesheetModalEntry.timeEntryId && (
+                                                                    <button type="button" onClick={() => openEditTimeModal(timesheetModalEntry, "break_end", "Lunch End", pBreaks.lunch.end)} className="text-blue-500 hover:text-blue-700 p-1 rounded">
+                                                                        <Pencil size={13} />
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                    </>
+                                                );
+                                            } else {
+                                                return (
+                                                    <>
+                                                        <div className="grid grid-cols-12 py-2.5 items-center border-b border-slate-50">
+                                                            <div className="col-span-5 font-bold text-slate-800">Break 1 Start</div>
+                                                            <div className="col-span-5 font-medium text-slate-800">{format12h(pBreaks.break1.start)}</div>
+                                                            <div className="col-span-2 text-right">
+                                                                {timesheetModalEntry.timeEntryId && (
+                                                                    <button type="button" onClick={() => openEditTimeModal(timesheetModalEntry, "break_start", "Break 1 Start", pBreaks.break1.start)} className="text-blue-500 hover:text-blue-700 p-1 rounded">
+                                                                        <Pencil size={13} />
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                        <div className="grid grid-cols-12 py-2.5 items-center border-b border-slate-50">
+                                                            <div className="col-span-5 font-bold text-slate-800">Break 1 End</div>
+                                                            <div className="col-span-5 font-medium text-slate-800">{format12h(pBreaks.break1.end)}</div>
+                                                            <div className="col-span-2 text-right">
+                                                                {timesheetModalEntry.timeEntryId && (
+                                                                    <button type="button" onClick={() => openEditTimeModal(timesheetModalEntry, "break_end", "Break 1 End", pBreaks.break1.end)} className="text-blue-500 hover:text-blue-700 p-1 rounded">
+                                                                        <Pencil size={13} />
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                        <div className="grid grid-cols-12 py-2.5 items-center border-b border-slate-50">
+                                                            <div className="col-span-5 font-bold text-slate-800">Lunch Start</div>
+                                                            <div className="col-span-5 font-medium text-slate-800">{format12h(pBreaks.lunch.start)}</div>
+                                                            <div className="col-span-2 text-right">
+                                                                {timesheetModalEntry.timeEntryId && (
+                                                                    <button type="button" onClick={() => openEditTimeModal(timesheetModalEntry, "break_start", "Lunch Start", pBreaks.lunch.start)} className="text-blue-500 hover:text-blue-700 p-1 rounded">
+                                                                        <Pencil size={13} />
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                        <div className="grid grid-cols-12 py-2.5 items-center border-b border-slate-50">
+                                                            <div className="col-span-5 font-bold text-slate-800">Lunch End</div>
+                                                            <div className="col-span-5 font-medium text-slate-800">{format12h(pBreaks.lunch.end)}</div>
+                                                            <div className="col-span-2 text-right">
+                                                                {timesheetModalEntry.timeEntryId && (
+                                                                    <button type="button" onClick={() => openEditTimeModal(timesheetModalEntry, "break_end", "Lunch End", pBreaks.lunch.end)} className="text-blue-500 hover:text-blue-700 p-1 rounded">
+                                                                        <Pencil size={13} />
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                        <div className="grid grid-cols-12 py-2.5 items-center border-b border-slate-50">
+                                                            <div className="col-span-5 font-bold text-slate-800">Break 2 Start</div>
+                                                            <div className="col-span-5 font-medium text-slate-800">{format12h(pBreaks.break2.start)}</div>
+                                                            <div className="col-span-2 text-right">
+                                                                {timesheetModalEntry.timeEntryId && (
+                                                                    <button type="button" onClick={() => openEditTimeModal(timesheetModalEntry, "break_start", "Break 2 Start", pBreaks.break2.start)} className="text-blue-500 hover:text-blue-700 p-1 rounded">
+                                                                        <Pencil size={13} />
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                        <div className="grid grid-cols-12 py-2.5 items-center border-b border-slate-50">
+                                                            <div className="col-span-5 font-bold text-slate-800">Break 2 End</div>
+                                                            <div className="col-span-5 font-medium text-slate-800">{format12h(pBreaks.break2.end)}</div>
+                                                            <div className="col-span-2 text-right">
+                                                                {timesheetModalEntry.timeEntryId && (
+                                                                    <button type="button" onClick={() => openEditTimeModal(timesheetModalEntry, "break_end", "Break 2 End", pBreaks.break2.end)} className="text-blue-500 hover:text-blue-700 p-1 rounded">
+                                                                        <Pencil size={13} />
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                    </>
+                                                );
+                                            }
+                                        })()}
+
+                                        <div className="grid grid-cols-12 py-2.5 items-center">
+                                            <div className="col-span-5 font-bold text-slate-800">Shift End</div>
+                                            <div className="col-span-5 font-medium text-slate-800">
+                                                {format12h(timesheetModalEntry.clockOutTime)}
+                                            </div>
+                                            <div className="col-span-2 text-right">
+                                                {timesheetModalEntry.timeEntryId && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => openEditTimeModal(timesheetModalEntry, "clock_out", "Shift End", timesheetModalEntry.clockOutTime)}
+                                                        className="text-blue-500 hover:text-blue-700 p-1 rounded"
+                                                    >
+                                                        <Pencil size={13} />
+                                                    </button>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Clock-in Photo Verification & GPS Metadata */}
+                                {timesheetModalEntry.photoUrl && (
+                                    <div className="border border-gray-200 rounded-xl p-4">
+                                        <h4 className="text-xs font-bold text-gray-900 uppercase tracking-wider mb-3 flex items-center gap-1.5">
+                                            <FileText size={13} className="text-primary" /> Start of Shift Photo
+                                        </h4>
+                                        <div className="flex flex-col sm:flex-row gap-4 items-start">
+                                            <a
+                                                href={timesheetModalEntry.photoUrl}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="group relative rounded-lg overflow-hidden border border-gray-200 bg-gray-100 flex-shrink-0"
+                                            >
+                                                <img
+                                                    src={timesheetModalEntry.photoUrl}
+                                                    alt="Clock-in proof"
+                                                    className="w-32 h-32 object-cover transition-transform group-hover:scale-105"
+                                                />
+                                                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-medium">
+                                                    <ExternalLink size={14} className="mr-1" /> View Full
+                                                </div>
+                                            </a>
+                                            <div className="text-xs space-y-2 flex-1">
+                                                <div>
+                                                    <span className="font-semibold text-text-tertiary uppercase text-[10px] tracking-wider block">Captured Timestamp</span>
+                                                    <span className="text-gray-900 font-medium">
+                                                        {format12h(timesheetModalEntry.clockInTime)}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* GPS Location Data */}
+                                {timesheetModalEntry.gpsClockIn && (
+                                    <div className="border border-gray-200 rounded-xl p-4 flex items-center justify-between">
+                                        <div className="flex items-center gap-2">
+                                            <MapPin size={16} className="text-emerald-600" />
+                                            <div>
+                                                <p className="text-xs font-bold text-gray-900">GPS Location Captured</p>
+                                                <p className="text-[11px] text-text-tertiary">
+                                                    Latitude: {timesheetModalEntry.gpsClockIn.lat.toFixed(5)}, Longitude: {timesheetModalEntry.gpsClockIn.lng.toFixed(5)}
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <span className="text-xs font-medium px-2.5 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full inline-flex items-center gap-1">
+                                            Verified On-Site
+                                        </span>
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Modal Footer Actions */}
+                            <div className="px-6 py-4 bg-gray-50 border-t border-gray-100 flex items-center justify-between flex-shrink-0">
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => setTimesheetModalEntry(null)}
+                                >
+                                    Close
+                                </Button>
+
+                                <div className="flex items-center gap-2">
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        className="text-gray-700 hover:bg-gray-100 border-gray-200"
+                                        disabled={timesheetActionLoading || !timesheetModalEntry.timeEntryId}
+                                        onClick={() => handleTimesheetAction(timesheetModalEntry, "dispute")}
+                                    >
+                                        Dispute
+                                    </Button>
+
+                                    <Button
+                                        size="sm"
+                                        className="bg-primary hover:bg-primary/90 text-white font-medium"
+                                        disabled={timesheetActionLoading || !timesheetModalEntry.timeEntryId}
+                                        onClick={() => handleTimesheetAction(timesheetModalEntry, "approve")}
+                                    >
+                                        {timesheetActionLoading ? <Loader2 className="h-3 w-3 animate-spin mr-1.5" /> : null}
+                                        Approve Timesheet
+                                    </Button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </DialogContent>
+            </Dialog>
+
+            {/* ── Supervisor Edit Time Modal ── */}
+            <Dialog open={!!editModal?.open} onOpenChange={(open) => !open && setEditModal(null)}>
+                <DialogContent className="max-w-md p-6">
+                    <DialogHeader>
+                        <DialogTitle className="text-base font-bold text-gray-900 flex items-center gap-2">
+                            <Pencil size={16} className="text-primary" />
+                            Edit {editModal?.label}
+                        </DialogTitle>
+                        <DialogDescription className="text-xs text-text-secondary">
+                            Adjust the {editModal?.label?.toLowerCase()} for {editModal?.worker.workerName}. This change takes effect immediately and will be logged in the timesheet audit log.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <div className="space-y-4 py-2">
+                        <div>
+                            <label className="text-xs font-semibold text-gray-700 block mb-1">
+                                Time (HH:MM AM/PM)
+                            </label>
+                            <input
+                                type="time"
+                                value={editTimeInput}
+                                onChange={(e) => setEditTimeInput(e.target.value)}
+                                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-medium focus:ring-2 focus:ring-primary focus:outline-none"
+                            />
+                        </div>
+
+                        <div>
+                            <label className="text-xs font-semibold text-gray-700 block mb-1">
+                                Reason for Edit <span className="text-text-tertiary font-normal">(optional)</span>
+                            </label>
+                            <input
+                                type="text"
+                                placeholder="e.g. Worker clocked out late, phone battery issue"
+                                value={editReasonInput}
+                                onChange={(e) => setEditReasonInput(e.target.value)}
+                                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary focus:outline-none"
+                            />
+                        </div>
+                    </div>
+
+                    <div className="flex justify-end gap-2 pt-2 border-t border-gray-100">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={editSaving}
+                            onClick={() => setEditModal(null)}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            size="sm"
+                            disabled={editSaving || !editTimeInput}
+                            className="bg-primary hover:bg-primary/90 text-white"
+                            onClick={handleSaveEdit}
+                        >
+                            {editSaving ? <Loader2 className="h-3 w-3 animate-spin mr-1.5" /> : null}
+                            Save Edit
+                        </Button>
+                    </div>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }
