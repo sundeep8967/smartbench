@@ -156,7 +156,7 @@ function parseBreaks(notes?: string | null, activeBreakStart?: string | null, br
         if (parsedList[1]) result.lunch = { start: parsedList[1].start, end: parsedList[1].end };
         if (parsedList[2]) result.break2 = { start: parsedList[2].start, end: parsedList[2].end };
     } else if (breakEndCol) {
-        result.break1 = { start: activeBreakStart || breakEndCol, end: breakEndCol };
+        result.break1 = { start: activeBreakStart || null, end: breakEndCol };
     }
 
     // If an active break is currently ongoing (activeBreakStart is set)

@@ -205,7 +205,15 @@ export function parseBreaksFromEntry(entry: TodayTimeEntry | null): {
     } else {
         // Fallback for single completed break stored directly in columns
         if (entry.break_end) {
-            result.break1 = { start: entry.break_start || entry.break_end, end: entry.break_end };
+            let derivedStart = entry.break_start || null;
+            if (!derivedStart && entry.total_break_minutes && entry.total_break_minutes > 0) {
+                // If break_start was cleared but total_break_minutes and break_end exist, derive start
+                const endMs = new Date(entry.break_end).getTime();
+                if (!isNaN(endMs)) {
+                    derivedStart = new Date(endMs - entry.total_break_minutes * 60000).toISOString();
+                }
+            }
+            result.break1 = { start: derivedStart, end: entry.break_end };
         }
     }
 
