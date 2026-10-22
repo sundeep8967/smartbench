@@ -86,6 +86,7 @@ interface TimeEntry {
     travel_start: string | null;
     travel_duration_minutes: number;
     status: string;
+    notes?: string | null;
     project?: { name: string } | null;
 }
 
@@ -376,7 +377,38 @@ export default function TimeClockClient({
             }
             if (action === "clock_out") return null;
             if (action === "start_break" && state) return { ...state, break_start: new Date().toISOString() };
-            if (action === "end_break" && state) return { ...state, break_start: null };
+            if (action === "end_break" && state) {
+                const breakStartISO = state.break_start || todayTimeEntry?.break_start || new Date().toISOString();
+                const breakEndISO = new Date().toISOString();
+                const breakMinutes = Math.max(1, Math.round((new Date(breakEndISO).getTime() - new Date(breakStartISO).getTime()) / 60000));
+                
+                // Parse existing breaks from notes
+                let existingBreaks: Array<{ start: string; end: string; duration_minutes: number }> = [];
+                const notesStr = state.notes || todayTimeEntry?.notes || "";
+                const match = notesStr.match(/\[BREAKS_JSON:(\[[\s\S]*?\])\]/);
+                if (match && match[1]) {
+                    try {
+                        existingBreaks = JSON.parse(match[1]);
+                    } catch {
+                        existingBreaks = [];
+                    }
+                }
+                existingBreaks.push({
+                    start: breakStartISO,
+                    end: breakEndISO,
+                    duration_minutes: breakMinutes,
+                });
+                const cleanedNotes = notesStr.replace(/\[BREAKS_JSON:\[[\s\S]*?\]\]/g, "").trim();
+                const updatedNotes = `${cleanedNotes ? cleanedNotes + " " : ""}[BREAKS_JSON:${JSON.stringify(existingBreaks)}]`;
+
+                return {
+                    ...state,
+                    break_start: null,
+                    break_end: breakEndISO,
+                    total_break_minutes: (state.total_break_minutes || todayTimeEntry?.total_break_minutes || 0) + breakMinutes,
+                    notes: updatedNotes,
+                };
+            }
             if (action === "start_travel" && state) return { ...state, travel_start: new Date().toISOString() };
             if (action === "end_travel" && state) return { ...state, travel_start: null };
             return state;
@@ -396,7 +428,7 @@ export default function TimeClockClient({
                 break_end: optimisticActiveShift.break_end,
                 total_break_minutes: optimisticActiveShift.total_break_minutes || 0,
                 status: optimisticActiveShift.status || 'Active',
-                notes: null,
+                notes: optimisticActiveShift.notes ?? null,
             } : null;
         }
         if (optimisticActiveShift) {
@@ -406,6 +438,8 @@ export default function TimeClockClient({
                 clock_out: optimisticActiveShift.clock_out ?? todayTimeEntry.clock_out,
                 break_start: optimisticActiveShift.break_start !== undefined ? optimisticActiveShift.break_start : todayTimeEntry.break_start,
                 break_end: optimisticActiveShift.break_end !== undefined ? optimisticActiveShift.break_end : todayTimeEntry.break_end,
+                total_break_minutes: optimisticActiveShift.total_break_minutes ?? todayTimeEntry.total_break_minutes,
+                notes: optimisticActiveShift.notes !== undefined ? optimisticActiveShift.notes : todayTimeEntry.notes,
             };
         }
         return todayTimeEntry;
