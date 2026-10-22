@@ -86,17 +86,34 @@ export async function GET(request: NextRequest) {
         const agreementType = `Supervisor_Jobsite_Checkin_${todayStr}`;
 
         const adminSupabase = await createAdminClient();
-        const { data } = await adminSupabase
-            .from('user_agreements')
-            .select('id, timestamp')
-            .eq('user_id', user.id)
-            .eq('agreement_type', agreementType)
-            .limit(1)
-            .maybeSingle();
+        const checkoutAgreementType = `Supervisor_Jobsite_Checkout_${todayStr}`;
+
+        const [checkinRes, checkoutRes] = await Promise.all([
+            adminSupabase
+                .from('user_agreements')
+                .select('id, timestamp')
+                .eq('user_id', user.id)
+                .eq('agreement_type', agreementType)
+                .order('timestamp', { ascending: false })
+                .limit(1)
+                .maybeSingle(),
+            adminSupabase
+                .from('user_agreements')
+                .select('id, timestamp')
+                .eq('user_id', user.id)
+                .eq('agreement_type', checkoutAgreementType)
+                .order('timestamp', { ascending: false })
+                .limit(1)
+                .maybeSingle(),
+        ]);
+
+        const hasCheckin = !!checkinRes.data;
+        const isCheckedOut = hasCheckin && !!checkoutRes.data && !!checkinRes.data && new Date(checkoutRes.data.timestamp).getTime() >= new Date(checkinRes.data.timestamp).getTime();
 
         return NextResponse.json({
-            checked_in: !!data,
-            checked_in_at: data?.timestamp || null,
+            checked_in: hasCheckin && !isCheckedOut,
+            checked_in_at: checkinRes.data?.timestamp || null,
+            checked_out_at: checkoutRes.data?.timestamp || null,
         });
     } catch (err: any) {
         return NextResponse.json({ error: err.message || "Internal error" }, { status: 500 });
