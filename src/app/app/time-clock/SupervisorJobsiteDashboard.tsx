@@ -207,6 +207,8 @@ export function SupervisorJobsiteDashboard({
     const [editReasonInput, setEditReasonInput] = useState("");
     const [editSaving, setEditSaving] = useState(false);
 
+    const [checkingOut, setCheckingOut] = useState(false);
+
     const handleSupervisorCheckin = async () => {
         setCheckingIn(true);
         try {
@@ -239,6 +241,55 @@ export function SupervisorJobsiteDashboard({
             });
         } finally {
             setCheckingIn(false);
+        }
+    };
+
+    const handleSupervisorCheckout = async () => {
+        if (!confirm("Are you sure you want to clock out of the jobsite?")) {
+            return;
+        }
+
+        setCheckingOut(true);
+        try {
+            const firstBooking = workers[0]?.booking;
+            const res = await fetch("/api/supervisor/checkout", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    booking_id: firstBooking?.id,
+                    project_id: firstBooking?.project_id,
+                }),
+            });
+
+            const data = await res.json();
+
+            if (!res.ok) {
+                throw new Error(data.error || "Failed to clock out of jobsite");
+            }
+
+            setSupervisorOnSite(false);
+
+            if (data.handover_occurred) {
+                toast({
+                    title: "Clocked Out of Jobsite (Handover Complete) ✅",
+                    description: `You have successfully clocked out. Oversight transferred to ${data.relief_supervisor || 'relief supervisor'}. Workers have been notified.`,
+                });
+            } else {
+                toast({
+                    title: "Clocked Out of Jobsite ✅",
+                    description: "You have safely clocked out of the jobsite for today.",
+                });
+            }
+
+            router.refresh();
+        } catch (err: any) {
+            toast({
+                title: "Clock-Out Restricted ⚠️",
+                description: err.message,
+                variant: "destructive",
+            });
+        } finally {
+            setCheckingOut(false);
         }
     };
 
@@ -448,14 +499,26 @@ export function SupervisorJobsiteDashboard({
                             </div>
                         </div>
 
-                        {/* On-Site Presence Verification Badge/Button */}
+                        {/* On-Site Presence Verification Badge/Button & Clock Out */}
                         {supervisorOnSite ? (
-                            <div className="flex items-center gap-2 bg-emerald-500/10 border border-emerald-500/30 px-3.5 py-2 rounded-xl text-emerald-300 text-xs font-semibold">
-                                <span className="relative flex h-2 w-2">
-                                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                                </span>
-                                On-Site
+                            <div className="flex items-center gap-2">
+                                <div className="flex items-center gap-2 bg-emerald-500/10 border border-emerald-500/30 px-3.5 py-2 rounded-xl text-emerald-300 text-xs font-semibold">
+                                    <span className="relative flex h-2 w-2">
+                                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                                        <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                                    </span>
+                                    On-Site
+                                </div>
+                                <Button
+                                    onClick={handleSupervisorCheckout}
+                                    disabled={checkingOut}
+                                    variant="outline"
+                                    className="border-red-500/40 bg-red-500/10 hover:bg-red-500/20 text-red-200 hover:text-white font-semibold text-xs gap-1.5 shadow-sm"
+                                    title="Clock out of jobsite. Allowed if all workers clocked out, or another supervisor is present."
+                                >
+                                    {checkingOut ? <Loader2 size={14} className="animate-spin" /> : <LogOut size={14} />}
+                                    Clock Out of Jobsite
+                                </Button>
                             </div>
                         ) : (
                             <Button
