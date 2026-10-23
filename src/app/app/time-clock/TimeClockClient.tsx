@@ -76,6 +76,31 @@ function formatScheduledTime(t?: string | null): string {
     }
 }
 
+function parseMinutesFromTimeStr(t?: string | null): number | null {
+    if (!t) return null;
+    const s = String(t).trim();
+    const match = s.match(/(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?/i);
+    if (!match) return null;
+    let [_, h, m, meridiem] = match;
+    let hour = parseInt(h, 10);
+    const minute = parseInt(m, 10);
+    if (meridiem) {
+        const mer = meridiem.toUpperCase();
+        if (mer === "PM" && hour < 12) hour += 12;
+        if (mer === "AM" && hour === 12) hour = 0;
+    }
+    return hour * 60 + minute;
+}
+
+function parseDurationFromTimes(start?: string | null, end?: string | null): number | null {
+    const sMin = parseMinutesFromTimeStr(start);
+    const eMin = parseMinutesFromTimeStr(end);
+    if (sMin === null || eMin === null) return null;
+    let diff = eMin - sMin;
+    if (diff < 0) diff += 24 * 60;
+    return diff > 0 ? diff / 60 : null;
+}
+
 interface TimeEntry {
     id: string;
     clock_in: string;
@@ -201,6 +226,15 @@ export default function TimeClockClient({
         [overtimeRequests]
     );
     const [justClockedOut, setJustClockedOut] = useState(false);
+
+    // Dynamic scheduled hours for active shift
+    const effectiveScheduledShiftHours = useMemo(() => {
+        if (activeBooking?.shift_start_time && activeBooking?.shift_end_time) {
+            const dur = parseDurationFromTimes(activeBooking.shift_start_time, activeBooking.shift_end_time);
+            if (dur !== null && dur > 0) return dur;
+        }
+        return scheduledShiftHours || 8;
+    }, [activeBooking?.shift_start_time, activeBooking?.shift_end_time, scheduledShiftHours]);
 
 
 
@@ -1047,7 +1081,7 @@ export default function TimeClockClient({
                                         open={isEndShiftOpen}
                                         onOpenChange={setIsEndShiftOpen}
                                         userRole="worker"
-                                        scheduledHours={scheduledShiftHours}
+                                        scheduledHours={effectiveScheduledShiftHours}
                                         actualHoursWorked={currentActualHoursWorked}
                                         initialReasonCode={endShiftReasonCode}
                                         onSuccess={() => {
