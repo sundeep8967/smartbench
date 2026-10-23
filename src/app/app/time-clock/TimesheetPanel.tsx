@@ -134,8 +134,8 @@ export function getBreakSections(hours: number, policy: BreakPolicy | null): Bre
     if (hours >= p.break_required_after_hours) {
         sections.push({
             id: "break1",
-            startLabel: "Break  Start Time",
-            endLabel: "Break  End Time",
+            startLabel: "Break Start",
+            endLabel: "Break End",
             type: "break",
             durationMins: p.break_duration_minutes
         });
@@ -143,8 +143,8 @@ export function getBreakSections(hours: number, policy: BreakPolicy | null): Bre
     if (hours >= p.lunch_required_after_hours) {
         sections.push({
             id: "lunch",
-            startLabel: "Lunch  Start Time",
-            endLabel: "Lunch  End Time",
+            startLabel: "Lunch Start",
+            endLabel: "Lunch End",
             type: "lunch",
             durationMins: p.lunch_duration_minutes
         });
@@ -152,8 +152,8 @@ export function getBreakSections(hours: number, policy: BreakPolicy | null): Bre
     if (hours >= 8) {
         sections.push({
             id: "break2",
-            startLabel: "Break  Start Time",
-            endLabel: "Break  End Time",
+            startLabel: "Break Start",
+            endLabel: "Break End",
             type: "break",
             durationMins: p.break_duration_minutes
         });
@@ -247,8 +247,8 @@ function TimeFieldDisplay({ label, isoValue, isLocked, canEnter, onEdit, onEnter
     const isActionable = (!isLocked && hasValue && onEdit) || (!isLocked && !hasValue && canEnter && onEnter);
 
     return (
-        <div className="space-y-1.5 flex flex-col">
-            <span className="text-[14px] font-medium text-gray-800 select-none">
+        <div className="space-y-2 flex flex-col">
+            <span className="text-[15px] font-bold text-gray-900 select-none tracking-tight">
                 {label}
             </span>
             <div
@@ -257,12 +257,12 @@ function TimeFieldDisplay({ label, isoValue, isLocked, canEnter, onEdit, onEnter
                     if (hasValue && onEdit) onEdit();
                     else if (!hasValue && canEnter && onEnter) onEnter();
                 }}
-                className={`flex items-center justify-between px-4 py-2.5 rounded-xl border border-gray-200/90 bg-white transition-all min-h-[44px] ${
+                className={`flex items-center justify-between px-4 py-3 rounded-2xl border border-gray-200 bg-white transition-all min-h-[48px] shadow-[0_1px_2px_rgba(0,0,0,0.02)] ${
                     isActionable ? "cursor-pointer hover:border-gray-400 group" : ""
                 }`}
             >
-                <span className={`font-mono text-sm tracking-widest tabular-nums select-none ${
-                    hasValue ? "text-gray-900 font-medium" : "text-gray-500 font-normal"
+                <span className={`font-mono text-[14px] tracking-widest tabular-nums select-none ${
+                    hasValue ? "text-gray-900 font-medium" : "text-gray-400 font-normal"
                 }`}>
                     {isoTo12h(isoValue)}
                 </span>
@@ -278,7 +278,7 @@ function TimeFieldDisplay({ label, isoValue, isLocked, canEnter, onEdit, onEnter
                         </button>
                     )}
                     {isLocked && hasValue && (
-                        <Lock size={12} className="text-gray-300 flex-shrink-0" />
+                        <Lock size={13} className="text-gray-300 stroke-[2] flex-shrink-0" />
                     )}
                 </div>
             </div>
@@ -590,7 +590,7 @@ export default function TimesheetPanel({
                     {/* Shift Start Row (Row 1: Left column only) */}
                     <div className="grid grid-cols-2 gap-4">
                         <TimeFieldDisplay
-                            label={booking.shift_start_time ? `Actual Clock-In (Sched: ${formatScheduledTime(booking.shift_start_time)})` : "Shift Start Time"}
+                            label="Shift Start"
                             isoValue={timeEntry.clock_in}
                             isLocked={true}
                         />
@@ -619,7 +619,7 @@ export default function TimesheetPanel({
                     {/* Shift End Row (Final Row: Left column only) */}
                     <div className="grid grid-cols-2 gap-4">
                         <TimeFieldDisplay
-                            label={booking.shift_end_time ? `Shift End Time (Sched: ${formatScheduledTime(booking.shift_end_time)})` : "Shift End Time"}
+                            label="Shift End"
                             isoValue={null}
                             isLocked={true}
                         />
@@ -678,10 +678,10 @@ export default function TimesheetPanel({
                         {/* Shift Start Row (Row 1: Left column only) */}
                         <div className="grid grid-cols-2 gap-4">
                             <TimeFieldDisplay
-                                label={booking.shift_start_time ? `Actual Clock-In (Sched: ${formatScheduledTime(booking.shift_start_time)})` : "Shift Start Time"}
+                                label="Shift Start"
                                 isoValue={timeEntry.clock_in}
                                 isLocked={isLocked}
-                                onEdit={() => openEdit("clock_in", "Shift Start Time", timeEntry.clock_in)}
+                                onEdit={() => openEdit("clock_in", "Shift Start", timeEntry.clock_in)}
                             />
                             <div />
                         </div>
@@ -719,12 +719,12 @@ export default function TimesheetPanel({
                         {/* Shift End Row (Final Row: Left column only) */}
                         <div className="grid grid-cols-2 gap-4">
                             <TimeFieldDisplay
-                                label={booking.shift_end_time ? `Shift End Time (Sched: ${formatScheduledTime(booking.shift_end_time)})` : "Shift End Time"}
+                                label="Shift End"
                                 isoValue={timeEntry.clock_out}
                                 isLocked={isLocked}
                                 canEnter={!timeEntry.clock_out}
-                                onEdit={() => openEdit("clock_out", "Shift End Time", timeEntry.clock_out)}
-                                onEnter={() => openEdit("clock_out", "Shift End Time", null)}
+                                onEdit={() => openEdit("clock_out", "Shift End", timeEntry.clock_out)}
+                                onEnter={() => openEdit("clock_out", "Shift End", null)}
                             />
                             <div />
                         </div>
@@ -763,7 +763,7 @@ export default function TimesheetPanel({
                         {/* Row 1: Shift Start Time | Empty */}
                         <div className="grid grid-cols-2 gap-4">
                             <TimeFieldDisplay
-                                label="Shift  Start Time"
+                                label="Shift Start"
                                 isoValue={null}
                                 isLocked={false}
                                 canEnter={true}
@@ -795,7 +795,7 @@ export default function TimesheetPanel({
                         {/* Final Row: Shift End Time | Empty */}
                         <div className="grid grid-cols-2 gap-4">
                             <TimeFieldDisplay
-                                label="Shift  End Time"
+                                label="Shift End"
                                 isoValue={null}
                                 isLocked={false}
                                 canEnter={true}
@@ -827,16 +827,16 @@ export default function TimesheetPanel({
 
                         {/* Row 1: Shift Start Time | Empty */}
                         <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-1.5 flex flex-col">
-                                <span className="text-[13px] font-semibold text-gray-900 select-none">
-                                    Shift  Start Time
+                            <div className="space-y-2 flex flex-col">
+                                <span className="text-[15px] font-bold text-gray-900 select-none tracking-tight">
+                                    Shift Start
                                 </span>
                                 <Input
                                     type="time"
                                     value={form.clockIn}
                                     onChange={setField("clockIn")}
                                     required
-                                    className="font-mono text-sm px-3.5 py-2.5 h-[46px] rounded-xl border-gray-200"
+                                    className="font-mono text-sm px-4 py-3 h-[48px] rounded-2xl border-gray-200"
                                 />
                             </div>
                             <div />
@@ -847,26 +847,26 @@ export default function TimesheetPanel({
                             const map = BREAK_LABEL_MAP[s.id];
                             return (
                                 <div key={s.id} className="grid grid-cols-2 gap-4">
-                                    <div className="space-y-1.5 flex flex-col">
-                                        <span className="text-[13px] font-semibold text-gray-900 select-none">
+                                    <div className="space-y-2 flex flex-col">
+                                        <span className="text-[15px] font-bold text-gray-900 select-none tracking-tight">
                                             {s.startLabel}
                                         </span>
                                         <Input
                                             type="time"
                                             value={(form as any)[map.startKey]}
                                             onChange={setField(map.startKey)}
-                                            className="font-mono text-sm px-3.5 py-2.5 h-[46px] rounded-xl border-gray-200"
+                                            className="font-mono text-sm px-4 py-3 h-[48px] rounded-2xl border-gray-200"
                                         />
                                     </div>
-                                    <div className="space-y-1.5 flex flex-col">
-                                        <span className="text-[13px] font-semibold text-gray-900 select-none">
+                                    <div className="space-y-2 flex flex-col">
+                                        <span className="text-[15px] font-bold text-gray-900 select-none tracking-tight">
                                             {s.endLabel}
                                         </span>
                                         <Input
                                             type="time"
                                             value={(form as any)[map.endKey]}
                                             onChange={setField(map.endKey)}
-                                            className="font-mono text-sm px-3.5 py-2.5 h-[46px] rounded-xl border-gray-200"
+                                            className="font-mono text-sm px-4 py-3 h-[48px] rounded-2xl border-gray-200"
                                         />
                                     </div>
                                 </div>
@@ -875,16 +875,16 @@ export default function TimesheetPanel({
 
                         {/* Final Row: Shift End Time | Empty */}
                         <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-1.5 flex flex-col">
-                                <span className="text-[13px] font-semibold text-gray-900 select-none">
-                                    Shift  End Time
+                            <div className="space-y-2 flex flex-col">
+                                <span className="text-[15px] font-bold text-gray-900 select-none tracking-tight">
+                                    Shift End
                                 </span>
                                 <Input
                                     type="time"
                                     value={form.clockOut}
                                     onChange={setField("clockOut")}
                                     required
-                                    className="font-mono text-sm px-3.5 py-2.5 h-[46px] rounded-xl border-gray-200"
+                                    className="font-mono text-sm px-4 py-3 h-[48px] rounded-2xl border-gray-200"
                                 />
                             </div>
                             <div />
