@@ -188,7 +188,7 @@ export async function POST(
                 account_health_score: newScore,
             }).eq('id', booking.lender_company_id);
 
-            await (adminSupabase as any).from('account_health_ledger').insert({
+            await (await import('@/lib/services/health-ledger')).insertHealthLedgerEntry(adminSupabase, {
                 company_id: booking.lender_company_id,
                 booking_id: bookingId,
                 user_id: booking.worker_id,
