@@ -419,7 +419,7 @@ export default function TimeClockClient({
 
     // Supervisor No Show criteria (§12.1.1):
     // 1. Worker is currently clocked in
-    // 2. Supervisor is off site (supervisor_on_site === false)
+    // 2. Supervisor is off site (supervisor_on_site === false or activeBooking.supervisor_on_site !== true)
     // 3. Shift elapsed time >= 30 minutes (or scheduled shift start time was >= 30 minutes ago)
     const [shiftElapsedSeconds, setShiftElapsedSeconds] = useState<number>(0);
     useEffect(() => {
@@ -431,17 +431,17 @@ export default function TimeClockClient({
         setShiftElapsedSeconds(calcElapsed());
         const intervalId = setInterval(() => {
             setShiftElapsedSeconds(calcElapsed());
-        }, 10000);
+        }, 1000);
         return () => clearInterval(intervalId);
     }, [optimisticActiveShift?.clock_in]);
 
     const isSupervisorNoShowEligible = useMemo(() => {
         if (!optimisticActiveShift || !activeBooking) return false;
-        if (activeBooking.supervisor_on_site !== false) return false;
+        // Off site if explicitly false, or if supervisor_on_site is not true
+        if (activeBooking.supervisor_on_site === true) return false;
 
-        // Check if >= 30 minutes have elapsed since worker clocked in
-        const shiftMinutesElapsed = shiftElapsedSeconds / 60;
-        if (shiftMinutesElapsed >= 30) return true;
+        // Check if >= 30 minutes have elapsed since worker clocked in (1800 seconds)
+        if (shiftElapsedSeconds >= 1800) return true;
 
         // Or check if >= 30 minutes past scheduled start time
         if (activeBooking.shift_start_time) {
@@ -915,6 +915,31 @@ export default function TimeClockClient({
                                         {optimisticActiveShift.break_start ? "On Break" : optimisticActiveShift.travel_start ? "Traveling" : "Clocked In"}
                                     </div>
                                 </div>
+
+                                {/* Supervisor No Show Warning & One-Click Report Banner */}
+                                {isSupervisorNoShowEligible && (
+                                    <div className="mb-6 rounded-xl border border-red-200 bg-red-50/90 p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
+                                        <div className="flex items-center gap-2.5">
+                                            <div className="h-8 w-8 rounded-lg bg-red-100 flex items-center justify-center flex-shrink-0 text-red-700">
+                                                <UserX size={18} />
+                                            </div>
+                                            <div>
+                                                <p className="text-xs font-bold text-red-900">Supervisor Off-Site (30+ Minutes)</p>
+                                                <p className="text-[11px] text-red-700">No supervisor has checked into this project. You may report this shift as a Supervisor No Show.</p>
+                                            </div>
+                                        </div>
+                                        <Button
+                                            size="sm"
+                                            className="w-full sm:w-auto bg-red-600 hover:bg-red-700 text-white font-semibold text-xs shadow-xs px-3.5 py-1.5 h-8 flex-shrink-0 gap-1.5 active:scale-95 transition-all"
+                                            onClick={() => {
+                                                setEndShiftReasonCode("supervisor_no_show");
+                                                setIsEndShiftOpen(true);
+                                            }}
+                                        >
+                                            <UserX size={14} /> Report Supervisor No Show
+                                        </Button>
+                                    </div>
+                                )}
 
                                 <div className="flex flex-col items-center justify-center py-10">
                                     <div className="text-7xl font-mono font-bold text-gray-900 tracking-wider">
