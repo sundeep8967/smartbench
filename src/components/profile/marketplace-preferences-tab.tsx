@@ -17,6 +17,13 @@ import { getSameDaySlaStatusAction, getLongTermSlaStatusAction } from "@/app/app
 
 import * as SliderPrimitive from "@radix-ui/react-slider";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
 
 interface MarketplacePreferencesTabProps {
     targetUserId?: string;
@@ -78,7 +85,7 @@ function formatTimeDisplay12h(num: number): string {
 
 const clampNoticeHours = (hours: number | null | undefined): number => {
     const val = typeof hours === 'number' && !isNaN(hours) ? hours : 1.5;
-    return Math.min(Math.max(val, 0.5), 2.0);
+    return Math.min(Math.max(val, 0.5), 6.0);
 };
 
 export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyChange, onSaveSuccess, children }: MarketplacePreferencesTabProps) {
@@ -104,6 +111,21 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
     const [sameDayOptIn, setSameDayOptIn] = useState<boolean>(savedData.sameDayOptIn);
     const [sameDayNoticeHours, setSameDayNoticeHours] = useState<number>(savedData.sameDayNoticeHours);
     const [longTermEligible, setLongTermEligible] = useState<boolean>(savedData.longTermEligible);
+
+    // Advanced Same-Day Settings State
+    const [showAdvancedNotice, setShowAdvancedNotice] = useState<boolean>(false);
+    const [prepMinutes, setPrepMinutes] = useState<number>(20);
+    const [travelMinutesPer5, setTravelMinutesPer5] = useState<number>(7);
+
+    // When advanced settings is enabled or prep/travel options change, update sameDayNoticeHours based on travelRadius
+    useEffect(() => {
+        if (showAdvancedNotice) {
+            const miles = travelRadius && travelRadius > 0 ? travelRadius : 50;
+            const calculatedMins = prepMinutes + (miles / 5) * travelMinutesPer5;
+            const calculatedHours = Math.round((calculatedMins / 60) * 100) / 100;
+            setSameDayNoticeHours(calculatedHours);
+        }
+    }, [showAdvancedNotice, prepMinutes, travelMinutesPer5, travelRadius]);
 
     useEffect(() => {
         const nextSaved = {
@@ -703,50 +725,125 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                     )}
 
                     {sameDayOptIn && (
-                        <div className="space-y-2 pt-2 border-t border-gray-100">
-                            <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-1.5">
-                                    <Label htmlFor="same_day_notice" className="text-xs font-bold text-gray-800">
-                                        Notice Requirement
-                                    </Label>
-                                    <InfoTooltip text="Notice Window: You will only appear in searches where Marketplace Search Time + 30m SLA + notice buffer ≤ Requested Shift Start Time." />
+                        <div className="space-y-4 pt-2 border-t border-gray-100">
+                            {/* Notice Requirement Slider */}
+                            <div className="space-y-2">
+                                <div className="flex items-center justify-between">
+                                    <div className="flex items-center gap-1.5">
+                                        <Label htmlFor="same_day_notice" className={`text-xs font-bold ${showAdvancedNotice ? "text-gray-400" : "text-gray-800"}`}>
+                                            Notice Requirement
+                                        </Label>
+                                        <InfoTooltip text="Notice Window: You will only appear in searches where Marketplace Search Time + 30m SLA + notice buffer ≤ Requested Shift Start Time." />
+                                    </div>
+                                    <span className={`text-xs font-bold border rounded px-2 py-0.5 ${
+                                        showAdvancedNotice 
+                                            ? "text-gray-400 bg-gray-100 border-gray-200" 
+                                            : "text-primary bg-primary/10 border-primary/20"
+                                    }`}>
+                                        {(() => {
+                                            const totalMins = Math.round(sameDayNoticeHours * 60);
+                                            const hrs = Math.floor(totalMins / 60);
+                                            const mins = totalMins % 60;
+                                            const hrLabel = hrs > 1 ? "hrs" : "hr";
+                                            const timeStr = hrs > 0 ? (mins > 0 ? `${hrs} ${hrLabel} ${mins} min` : `${hrs} ${hrLabel}`) : `${mins} min`;
+                                            const decStr = (Math.round((totalMins / 60) * 100) / 100).toString();
+                                            return `${timeStr} (${decStr}h)`;
+                                        })()}
+                                    </span>
                                 </div>
-                                <span className="text-xs font-bold text-primary bg-primary/10 border border-primary/20 rounded px-2 py-0.5">
-                                    {(() => {
-                                        const totalMins = Math.round(sameDayNoticeHours * 60);
-                                        const hrs = Math.floor(totalMins / 60);
-                                        const mins = totalMins % 60;
-                                        const hrLabel = hrs > 1 ? "hrs" : "hr";
-                                        const timeStr = hrs > 0 ? (mins > 0 ? `${hrs} ${hrLabel} ${mins} min` : `${hrs} ${hrLabel}`) : `${mins} min`;
-                                        const decStr = (Math.round((totalMins / 60) * 100) / 100).toString();
-                                        return `${timeStr} (${decStr}h)`;
-                                    })()}
-                                </span>
-                            </div>
-                            <div className="space-y-1.5">
-                                <input
-                                    id="same_day_notice"
-                                    type="range"
-                                    min="30"
-                                    max="120"
-                                    step="15"
-                                    value={Math.min(Math.max(Math.round(sameDayNoticeHours * 60), 30), 120)}
-                                    onChange={e => {
-                                        const mins = Number(e.target.value);
-                                        setSameDayNoticeHours(Math.round((mins / 60) * 1000) / 1000);
-                                    }}
-                                    className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-primary"
-                                />
-                                <div className="flex justify-between text-[10px] font-semibold text-gray-400 px-0.5">
-                                    <span>30m</span>
-                                    <span>45m</span>
-                                    <span>1h</span>
-                                    <span>1h 15m</span>
-                                    <span>1h 30m</span>
-                                    <span>1h 45m</span>
-                                    <span>2h</span>
+                                <div className={`space-y-1.5 ${showAdvancedNotice ? "opacity-40 pointer-events-none" : ""}`}>
+                                    <input
+                                        id="same_day_notice"
+                                        type="range"
+                                        min="30"
+                                        max="120"
+                                        step="15"
+                                        disabled={showAdvancedNotice}
+                                        value={Math.min(Math.max(Math.round(sameDayNoticeHours * 60), 30), 120)}
+                                        onChange={e => {
+                                            const mins = Number(e.target.value);
+                                            setSameDayNoticeHours(Math.round((mins / 60) * 1000) / 1000);
+                                        }}
+                                        className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-primary disabled:cursor-not-allowed"
+                                    />
+                                    <div className="flex justify-between text-[10px] font-semibold text-gray-400 px-0.5">
+                                        <span>30m</span>
+                                        <span>45m</span>
+                                        <span>1h</span>
+                                        <span>1h 15m</span>
+                                        <span>1h 30m</span>
+                                        <span>1h 45m</span>
+                                        <span>2h</span>
+                                    </div>
                                 </div>
                             </div>
+
+                            {/* Show Advanced Settings Toggle */}
+                            <div className="flex items-center justify-end gap-3 pt-1">
+                                <span className="text-xs font-semibold text-gray-700">Show Advanced Settings</span>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowAdvancedNotice(!showAdvancedNotice)}
+                                    className={`relative inline-flex h-5 w-10 items-center rounded-full transition-colors focus:outline-none cursor-pointer shrink-0 ${
+                                        showAdvancedNotice ? "bg-primary" : "bg-gray-300"
+                                    }`}
+                                >
+                                    <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform ${
+                                        showAdvancedNotice ? "translate-x-5" : "translate-x-1"
+                                    }`} />
+                                </button>
+                            </div>
+
+                            {/* Advanced Settings Content */}
+                            {showAdvancedNotice && (
+                                <div className="space-y-3 pt-2 text-sm text-gray-800">
+                                    {/* Sentence 1 */}
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                        <span>After a Booking is confirmed, I will need</span>
+                                        <div className="w-24">
+                                            <Select
+                                                value={String(prepMinutes)}
+                                                onValueChange={(val) => setPrepMinutes(Number(val))}
+                                            >
+                                                <SelectTrigger className="h-9 bg-white border border-gray-200 rounded-lg px-3 py-1 font-medium text-gray-800">
+                                                    <SelectValue placeholder="Select" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {[10, 15, 20, 25, 30, 35, 40, 45].map((mins) => (
+                                                        <SelectItem key={mins} value={String(mins)}>
+                                                            {mins}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                        <span>minutes to get ready.</span>
+                                    </div>
+
+                                    {/* Sentence 2 */}
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                        <span>And, and an additional</span>
+                                        <div className="w-24">
+                                            <Select
+                                                value={String(travelMinutesPer5)}
+                                                onValueChange={(val) => setTravelMinutesPer5(Number(val))}
+                                            >
+                                                <SelectTrigger className="h-9 bg-white border border-gray-200 rounded-lg px-3 py-1 font-medium text-gray-800">
+                                                    <SelectValue placeholder="Select" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {[5, 6, 7, 8, 9, 10].map((mins) => (
+                                                        <SelectItem key={mins} value={String(mins)}>
+                                                            {mins}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                        <span>minutes for each 5 miles of travel.</span>
+                                    </div>
+                                </div>
+                            )}
                         </div>
                     )}
                 </CardContent>
