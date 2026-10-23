@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import {
     Coffee, LogOut, Clock, Play, Loader2, MapPin, MapPinOff,
     Building2, Calendar, ChevronRight, AlertCircle, Thermometer,
-    CheckCircle2, Check, X
+    CheckCircle2, Check, X, UserX
 } from "lucide-react";
 import { useToast, toast } from "@/components/ui/use-toast";
 import { useRouter } from "next/navigation";
@@ -200,10 +200,9 @@ export default function TimeClockClient({
         () => overtimeRequests.filter(r => r.status === 'Approved').reduce((acc, r) => acc + Number(r.requested_hours || 0), 0),
         [overtimeRequests]
     );
-    const isShiftCompletedToday = useMemo(() => {
-        // If the worker has clocked out of today's time entry, the shift is marked as completed for today.
-        return Boolean(todayTimeEntry && todayTimeEntry.clock_out);
-    }, [todayTimeEntry]);
+    const [justClockedOut, setJustClockedOut] = useState(false);
+
+
 
     useEffect(() => {
         setPortalTarget(document.getElementById("header-actions-portal"));
@@ -231,6 +230,7 @@ export default function TimeClockClient({
 
     // End Shift Early / Disruption Modal for Worker
     const [isEndShiftOpen, setIsEndShiftOpen] = useState(false);
+    const [endShiftReasonCode, setEndShiftReasonCode] = useState<string>("convenience_leaving_early");
 
     // Safety Orientation Modal (Legal.md §1 Matrix: Row 11)
     const [isOrientationModalOpen, setIsOrientationModalOpen] = useState(
@@ -417,6 +417,61 @@ export default function TimeClockClient({
 
     const isOptimistic = optimisticActiveShift?.id === "temp_optimistic_id";
 
+    // Supervisor No Show criteria (§12.1.1):
+    // 1. Worker is currently clocked in
+    // 2. Supervisor is off site (supervisor_on_site === false)
+    // 3. Shift elapsed time >= 30 minutes (or scheduled shift start time was >= 30 minutes ago)
+    const [shiftElapsedSeconds, setShiftElapsedSeconds] = useState<number>(0);
+    useEffect(() => {
+        if (!optimisticActiveShift?.clock_in) {
+            setShiftElapsedSeconds(0);
+            return;
+        }
+        const calcElapsed = () => Math.max(0, Math.floor((Date.now() - new Date(optimisticActiveShift.clock_in).getTime()) / 1000));
+        setShiftElapsedSeconds(calcElapsed());
+        const intervalId = setInterval(() => {
+            setShiftElapsedSeconds(calcElapsed());
+        }, 10000);
+        return () => clearInterval(intervalId);
+    }, [optimisticActiveShift?.clock_in]);
+
+    const isSupervisorNoShowEligible = useMemo(() => {
+        if (!optimisticActiveShift || !activeBooking) return false;
+        if (activeBooking.supervisor_on_site !== false) return false;
+
+        // Check if >= 30 minutes have elapsed since worker clocked in
+        const shiftMinutesElapsed = shiftElapsedSeconds / 60;
+        if (shiftMinutesElapsed >= 30) return true;
+
+        // Or check if >= 30 minutes past scheduled start time
+        if (activeBooking.shift_start_time) {
+            const [shH, shM] = activeBooking.shift_start_time.split(":").map(Number);
+            const now = new Date();
+            const schedStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), shH, shM || 0, 0);
+            const minsPastStart = (now.getTime() - schedStart.getTime()) / (1000 * 60);
+            if (minsPastStart >= 30) return true;
+        }
+
+        return false;
+    }, [optimisticActiveShift, activeBooking, shiftElapsedSeconds]);
+
+    // Worker actual worked hours calculated live (read-only for worker modal)
+    const currentActualHoursWorked = useMemo(() => {
+        if (!optimisticActiveShift?.clock_in) return 0;
+        const totalMins = Math.max(0, Math.round((shiftElapsedSeconds / 60) - (optimisticActiveShift.total_break_minutes || 0)));
+        return Math.max(0, Math.round((totalMins / 60) * 10) / 10);
+    }, [optimisticActiveShift, shiftElapsedSeconds]);
+
+    const isShiftCompletedToday = useMemo(() => {
+        // If the worker has clocked out of today's time entry, or has worked hours today and has no active shift,
+        // or just completed clock-out in this session, the shift is marked as completed for today.
+        if (optimisticActiveShift) return false;
+        if (justClockedOut) return true;
+        if (todayTimeEntry && todayTimeEntry.clock_out) return true;
+        if (totalHoursWorkedToday > 0) return true;
+        return false;
+    }, [todayTimeEntry, totalHoursWorkedToday, optimisticActiveShift, justClockedOut]);
+
     const effectiveTodayEntry = useMemo(() => {
         if (!todayTimeEntry && !optimisticActiveShift) return null;
         if (!todayTimeEntry) {
@@ -506,6 +561,9 @@ export default function TimeClockClient({
 
             try {
                 await timeClockAction(action, effectiveProjectId, optimisticActiveShift?.id, gps, photoUrl, draftData);
+                if (action === "clock_out") {
+                    setJustClockedOut(true);
+                }
                 const messages: Record<string, string> = {
                     clock_in: `Clocked in!${gps ? " 📍 Location captured." : " (no GPS)"}`,
                     clock_out: `Clocked out!${gps ? " 📍 Location captured." : " (no GPS)"}`,
@@ -933,10 +991,28 @@ export default function TimeClockClient({
                                         size="lg"
                                         variant="outline"
                                         className="flex-1 min-w-[130px] sm:min-w-[140px] h-11 px-4 border-amber-300 text-amber-800 bg-amber-50 hover:bg-amber-100 font-medium text-xs sm:text-sm shadow-sm transition-all active:scale-95 gap-1.5"
-                                        onClick={() => setIsEndShiftOpen(true)}
+                                        onClick={() => {
+                                            setEndShiftReasonCode("convenience_leaving_early");
+                                            setIsEndShiftOpen(true);
+                                        }}
                                     >
                                         <AlertCircle size={16} className="text-amber-600 shrink-0" /> End Shift Early
                                     </Button>
+
+                                    {/* 4. Supervisor No Show Button (Directly in Time Clock after 30 mins) */}
+                                    {isSupervisorNoShowEligible && (
+                                        <Button
+                                            size="lg"
+                                            variant="outline"
+                                            className="w-full sm:w-auto h-11 px-4 border-red-300 text-red-700 bg-red-50 hover:bg-red-100 font-semibold text-xs sm:text-sm shadow-sm transition-all active:scale-95 gap-1.5"
+                                            onClick={() => {
+                                                setEndShiftReasonCode("supervisor_no_show");
+                                                setIsEndShiftOpen(true);
+                                            }}
+                                        >
+                                            <UserX size={16} className="text-red-600 shrink-0" /> Supervisor No Show
+                                        </Button>
+                                    )}
                                 </div>
 
                                 {/* End Shift Early Modal for Worker (§12.3 & §15) */}
@@ -946,7 +1022,11 @@ export default function TimeClockClient({
                                         open={isEndShiftOpen}
                                         onOpenChange={setIsEndShiftOpen}
                                         userRole="worker"
+                                        scheduledHours={scheduledShiftHours}
+                                        actualHoursWorked={currentActualHoursWorked}
+                                        initialReasonCode={endShiftReasonCode}
                                         onSuccess={() => {
+                                            setJustClockedOut(true);
                                             router.refresh();
                                         }}
                                     />
