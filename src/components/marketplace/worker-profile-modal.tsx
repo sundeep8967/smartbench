@@ -384,6 +384,12 @@ export function WorkerProfileModal({
         const now = new Date();
         const tz = worker.lender_timezone || "America/Chicago";
         const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(now);
+        const localTodayStr = (() => {
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, "0");
+            const d = String(now.getDate()).padStart(2, "0");
+            return `${y}-${m}-${d}`;
+        })();
         const slaConfig: SlaConfig = {
             businessHoursStart: (worker.lender_business_hours_start || "07:00").slice(0, 5),
             businessHoursEnd: (worker.lender_business_hours_end || "17:00").slice(0, 5),
@@ -416,6 +422,7 @@ export function WorkerProfileModal({
 
         return {
             todayStr,
+            localTodayStr,
             arrivalDate,
             arrivalMinutes,
             formattedArrival: `${h12.padStart(2, "0")}:${mStr} ${dayPeriod}`,
@@ -423,15 +430,29 @@ export function WorkerProfileModal({
         };
     })();
 
+    // Helper: Check if a date string represents today (accounting for lender timezone and local date)
+    const isDateToday = (dStr: string) => {
+        if (!dStr) return false;
+        if (earliestSameDayArrival) {
+            return dStr === earliestSameDayArrival.todayStr || dStr === earliestSameDayArrival.localTodayStr;
+        }
+        const tz = worker?.lender_timezone || "America/Chicago";
+        const tzToday = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date());
+        return dStr === tzToday;
+    };
+
+    // Check if user has selected today among selected dates
+    const hasTodaySelected = selectedDates.some(d => isDateToday(d));
+
     // Align startTime to effectiveWindowStart or earliest allowable same-day arrival
     useEffect(() => {
         if (!shiftWindowBounds) return;
         const currentStartM = parseTimeToMinutes(startTime);
         let effStartM = shiftWindowBounds.effectiveWindowStart;
 
-        // If today is among selected dates, start time must also be >= earliestSameDayArrival
-        const includesToday = earliestSameDayArrival && selectedDates.includes(earliestSameDayArrival.todayStr);
-        if (includesToday && earliestSameDayArrival) {
+        // If today is among selected dates (or if dates not yet chosen), start time must respect earliest arrival
+        const shouldEnforceSameDay = earliestSameDayArrival && (hasTodaySelected || selectedDates.length === 0);
+        if (shouldEnforceSameDay && earliestSameDayArrival) {
             effStartM = Math.max(effStartM, earliestSameDayArrival.arrivalMinutes);
         }
 
@@ -445,7 +466,7 @@ export function WorkerProfileModal({
                 setStartTime(alignedTime);
             }
         }
-    }, [selectedProjectId, shiftWindowBounds?.effectiveWindowStart, hasUserSelectedStartTime, startTime, selectedDates, earliestSameDayArrival]);
+    }, [selectedProjectId, shiftWindowBounds?.effectiveWindowStart, hasUserSelectedStartTime, startTime, hasTodaySelected, selectedDates.length, earliestSameDayArrival]);
 
     // Reset booking selection whenever a different worker profile is opened or modal newly opens
     const prevModalOpenWorkerRef = useRef<string | null>(null);
@@ -621,9 +642,21 @@ export function WorkerProfileModal({
         // Date is not past and not blocked (in lender timezone)
         const tz = worker.lender_timezone || "America/Chicago";
         const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date());
-        if (dateStr < todayStr) return false;
+        if (dateStr < todayStr && !isDateToday(dateStr)) return false;
         // Same-Day Opt-In Gate: today's date requires same_day_opt_in to be true
-        if (dateStr === todayStr && !worker.same_day_opt_in) return false;
+        if (isDateToday(dateStr)) {
+            if (!worker.same_day_opt_in) return false;
+            // If earliest allowable arrival + minimum shift length exceeds latest end time, today cannot be booked
+            if (earliestSameDayArrival) {
+                const wLatest = parseTimeToMinutes(worker.latest_end_time);
+                if (wLatest !== null && !isWorker24h) {
+                    const minShiftM = minHours * 60;
+                    if (earliestSameDayArrival.arrivalMinutes + minShiftM > wLatest) {
+                        return false;
+                    }
+                }
+            }
+        }
         return !isDateBlockedOrUnavailable(dateStr);
     };
 
@@ -807,12 +840,26 @@ export function WorkerProfileModal({
             }
         }
         // Spec: Booking & SLA Timers.md — If shift includes today, check against earliest allowable start time
-        if (earliestSameDayArrival && selectedDates.includes(earliestSameDayArrival.todayStr)) {
+        if (earliestSameDayArrival && (hasTodaySelected || selectedDates.length === 0)) {
             if (startTotalMinutes < earliestSameDayArrival.arrivalMinutes) {
                 return {
                     isViolated: true,
                     reason: `Shift start time (${startTime}) is earlier than earliest allowable start time (${earliestSameDayArrival.formattedArrival}) considering 30-min SLA and ${earliestSameDayArrival.noticeHours}h same-day notice.`,
                 };
+            }
+        }
+        // Also verify any per-shift override for today
+        if (earliestSameDayArrival) {
+            for (const d of selectedDates) {
+                if (isDateToday(d) && shiftOverrides[d]?.startTime) {
+                    const customStartM = parseTimeToMinutes(shiftOverrides[d].startTime);
+                    if (customStartM !== null && customStartM < earliestSameDayArrival.arrivalMinutes) {
+                        return {
+                            isViolated: true,
+                            reason: `Custom shift start time (${shiftOverrides[d].startTime}) on ${d} is earlier than earliest allowable start time (${earliestSameDayArrival.formattedArrival}).`,
+                        };
+                    }
+                }
             }
         }
         return { isViolated: false, reason: "" };
@@ -2394,7 +2441,7 @@ export function WorkerProfileModal({
                                                     if (pStart !== null && totalM < pStart) return false;
                                                 }
                                                 // Spec: Booking & SLA Timers.md — Same-Day SLA (30m) & Notice buffer
-                                                if (earliestSameDayArrival && selectedDates.includes(earliestSameDayArrival.todayStr)) {
+                                                if (earliestSameDayArrival && (hasTodaySelected || selectedDates.length === 0)) {
                                                     if (totalM < earliestSameDayArrival.arrivalMinutes) return false;
                                                 }
                                                 return true;
@@ -2894,7 +2941,7 @@ export function WorkerProfileModal({
                                                                                 if (pStart !== null && totalM < pStart) return false;
                                                                             }
                                                                             // Spec: Booking & SLA Timers.md — Same-Day SLA (30m) & Notice buffer
-                                                                            if (earliestSameDayArrival && dateStr === earliestSameDayArrival.todayStr) {
+                                                                            if (earliestSameDayArrival && isDateToday(dateStr)) {
                                                                                 if (totalM < earliestSameDayArrival.arrivalMinutes) return false;
                                                                             }
                                                                             return true;
