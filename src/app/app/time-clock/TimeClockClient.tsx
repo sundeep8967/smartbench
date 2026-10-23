@@ -497,14 +497,23 @@ export default function TimeClockClient({
     }, [optimisticActiveShift, shiftElapsedSeconds]);
 
     const isShiftCompletedToday = useMemo(() => {
-        // If the worker has clocked out of today's time entry, or has worked hours today and has no active shift,
-        // or just completed clock-out in this session, the shift is marked as completed for today.
+        // If currently in an active shift, shift is in progress (not completed)
         if (optimisticActiveShift) return false;
         if (justClockedOut) return true;
         if (todayTimeEntry && todayTimeEntry.clock_out) return true;
         if (totalHoursWorkedToday > 0) return true;
+
+        // Check recent shifts: if any completed shift occurred today (local calendar date matching today)
+        const localTodayDateString = new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+        const hasRecentShiftCompletedToday = (recentShifts || []).some(s => {
+            if (!s.clock_out) return false;
+            const shiftDateStr = new Date(s.clock_in).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+            return shiftDateStr === localTodayDateString;
+        });
+        if (hasRecentShiftCompletedToday) return true;
+
         return false;
-    }, [todayTimeEntry, totalHoursWorkedToday, optimisticActiveShift, justClockedOut]);
+    }, [todayTimeEntry, totalHoursWorkedToday, optimisticActiveShift, justClockedOut, recentShifts]);
 
     const effectiveTodayEntry = useMemo(() => {
         if (!todayTimeEntry && !optimisticActiveShift) return null;
@@ -1196,20 +1205,10 @@ export default function TimeClockClient({
                                         <Clock size={36} className="text-primary" />
                                     </div>
                                     <h2 className="text-xl font-bold text-gray-900 mb-2">
-                                        {totalHoursWorkedToday > 0 ? "Resume Your Shift" : "Ready to Start?"}
+                                        Ready to Start?
                                     </h2>
-                                    {totalHoursWorkedToday > 0 && (
-                                        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-medium mb-3 border border-blue-200">
-                                            <span>{totalHoursWorkedToday.toFixed(1)}h worked today</span>
-                                            <span>·</span>
-                                            <span>{Math.max(0, scheduledShiftHours - totalHoursWorkedToday).toFixed(1)}h remaining in regular shift</span>
-                                        </div>
-                                    )}
                                     <p className="text-text-secondary mb-6 max-w-xs text-sm">
-                                        {totalHoursWorkedToday > 0
-                                            ? "You clocked out earlier today. You can clock back in to complete your regular scheduled shift."
-                                            : <><span className="font-semibold">{activeBooking.project?.name}</span> shift is active today.</>
-                                        }
+                                        <span className="font-semibold">{activeBooking.project?.name}</span> shift is active today.
                                     </p>
 
                                     {activeBooking.insurance_status === 'Pending_Verification' && (

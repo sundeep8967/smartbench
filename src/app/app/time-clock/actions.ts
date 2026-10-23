@@ -73,16 +73,24 @@ export async function timeClockAction(
             }
 
             // ── Edge Case & Shift Limit Enforcement ──
-            // Calculate total hours already clocked today for this user
+            // Calculate total hours already clocked today for this user (looking back 24h to cover local timezone date boundaries)
+            const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
             const { data: todayEntries } = await supabase
                 .from('time_entries')
                 .select('id, clock_in, clock_out, total_break_minutes')
                 .eq('user_id', user.id)
-                .gte('clock_in', `${todayStr}T00:00:00+00:00`)
+                .gte('clock_in', twentyFourHoursAgo)
                 .not('clock_out', 'is', null);
 
             let totalMinutesWorkedToday = 0;
-            (todayEntries || []).forEach(e => {
+            const now = new Date();
+            const localTodayDateString = now.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+            const matchingTodayEntries = (todayEntries || []).filter(e => {
+                if (!e.clock_in) return false;
+                return new Date(e.clock_in).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) === localTodayDateString;
+            });
+
+            matchingTodayEntries.forEach(e => {
                 if (e.clock_in && e.clock_out) {
                     const dur = Math.max(0, Math.round((new Date(e.clock_out).getTime() - new Date(e.clock_in).getTime()) / 60000) - (e.total_break_minutes || 0));
                     totalMinutesWorkedToday += dur;
@@ -107,7 +115,7 @@ export async function timeClockAction(
                 .limit(1)
                 .maybeSingle() as any);
 
-            // Fetch scheduled shift hours from booking if available
+            // Fetch scheduled shift hours from booking if available (robust 12h AM/PM & 24h parsing)
             let scheduledHours = 8;
             if (bookingId) {
                 const { data: bData } = await (supabase
@@ -116,15 +124,30 @@ export async function timeClockAction(
                     .eq('id', bookingId)
                     .maybeSingle() as any);
                 if (bData?.shift_start_time && bData?.shift_end_time) {
-                    const [sh, sm] = bData.shift_start_time.split(':').map(Number);
-                    const [eh, em] = bData.shift_end_time.split(':').map(Number);
-                    const dur = (eh * 60 + em - (sh * 60 + sm)) / 60;
-                    if (dur > 0) scheduledHours = dur;
+                    const parseMinutes = (t: string) => {
+                        const m = String(t).trim().match(/(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?/i);
+                        if (!m) return null;
+                        let h = parseInt(m[1], 10);
+                        const min = parseInt(m[2], 10);
+                        if (m[3]) {
+                            const mer = m[3].toUpperCase();
+                            if (mer === "PM" && h < 12) h += 12;
+                            if (mer === "AM" && h === 12) h = 0;
+                        }
+                        return h * 60 + min;
+                    };
+                    const sm = parseMinutes(bData.shift_start_time);
+                    const em = parseMinutes(bData.shift_end_time);
+                    if (sm !== null && em !== null) {
+                        let diff = em - sm;
+                        if (diff < 0) diff += 24 * 60;
+                        if (diff > 0) scheduledHours = diff / 60;
+                    }
                 }
             }
 
             // If the worker has already clocked out of a shift today, prevent starting another shift without approved overtime
-            const hasCompletedShiftToday = (todayEntries || []).some(e => e.clock_out !== null);
+            const hasCompletedShiftToday = matchingTodayEntries.some(e => e.clock_out !== null);
             if (hasCompletedShiftToday && !approvedOt) {
                 throw new Error("You have already completed your shift for today. An approved Overtime Request is required from your supervisor to clock back into this shift.");
             }
