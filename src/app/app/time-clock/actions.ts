@@ -107,9 +107,31 @@ export async function timeClockAction(
                 .limit(1)
                 .maybeSingle() as any);
 
-            // If worker already completed standard 8-hour shift, overtime approval is required to clock back in
-            if (totalHoursWorkedToday >= 7.75 && !approvedOt) {
-                throw new Error("You have already completed your 8-hour shift for today. An approved Overtime Request is required from your supervisor to clock back into this shift.");
+            // Fetch scheduled shift hours from booking if available
+            let scheduledHours = 8;
+            if (bookingId) {
+                const { data: bData } = await (supabase
+                    .from('bookings')
+                    .select('shift_start_time, shift_end_time')
+                    .eq('id', bookingId)
+                    .maybeSingle() as any);
+                if (bData?.shift_start_time && bData?.shift_end_time) {
+                    const [sh, sm] = bData.shift_start_time.split(':').map(Number);
+                    const [eh, em] = bData.shift_end_time.split(':').map(Number);
+                    const dur = (eh * 60 + em - (sh * 60 + sm)) / 60;
+                    if (dur > 0) scheduledHours = dur;
+                }
+            }
+
+            // If the worker has already clocked out of a shift today, prevent starting another shift without approved overtime
+            const hasCompletedShiftToday = (todayEntries || []).some(e => e.clock_out !== null);
+            if (hasCompletedShiftToday && !approvedOt) {
+                throw new Error("You have already completed your shift for today. An approved Overtime Request is required from your supervisor to clock back into this shift.");
+            }
+
+            // Also check total hours limit against scheduledHours (or standard shift)
+            if (totalHoursWorkedToday >= Math.max(1, scheduledHours - 0.25) && !approvedOt) {
+                throw new Error("You have already completed your scheduled shift hours for today. An approved Overtime Request is required from your supervisor to clock back into this shift.");
             }
 
             const clockInTime = new Date().toISOString();

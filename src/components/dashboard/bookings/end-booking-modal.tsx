@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -16,6 +16,7 @@ interface Props {
     userRole?: "supervisor" | "worker";
     scheduledHours?: number;
     actualHoursWorked?: number;
+    initialReasonCode?: string;
 }
 
 // Canonical Mid-Shift Disruption Reason Codes for Supervisor / Borrower (§12.3 & §15)
@@ -112,6 +113,7 @@ export function EndBookingModal({
     userRole = "supervisor",
     scheduledHours: propScheduledHours,
     actualHoursWorked: propActualHoursWorked,
+    initialReasonCode,
 }: Props) {
     const isWorker = userRole === "worker";
     const availableReasons = isWorker ? WORKER_DISRUPTION_REASONS : SUPERVISOR_DISRUPTION_REASONS;
@@ -136,11 +138,25 @@ export function EndBookingModal({
 
     const [actualHours, setActualHours] = useState<number>(initialActual);
     const [reasonCode, setReasonCode] = useState<string>(
-        isWorker ? "convenience_leaving_early" : "convenience_job_finished"
+        initialReasonCode || (isWorker ? "convenience_leaving_early" : "convenience_job_finished")
     );
     const [workerAgreed, setWorkerAgreed] = useState<boolean>(true);
     const [notes, setNotes] = useState<string>("");
     const [causeSubReason, setCauseSubReason] = useState<string>("poor_workmanship");
+
+    // Sync state whenever modal opens or initialReasonCode / propActualHoursWorked changes
+    useEffect(() => {
+        if (open) {
+            if (initialReasonCode) {
+                setReasonCode(initialReasonCode);
+            } else {
+                setReasonCode(isWorker ? "convenience_leaving_early" : "convenience_job_finished");
+            }
+            if (propActualHoursWorked !== undefined) {
+                setActualHours(Math.min(scheduledHours, Math.max(0, Math.round(propActualHoursWorked * 10) / 10)));
+            }
+        }
+    }, [open, initialReasonCode, propActualHoursWorked, scheduledHours, isWorker]);
 
     // Tier lookup (snapshot or Level 2 default: 50% <12h)
     const tier = booking.cancellation_tier_snapshot || {
@@ -173,7 +189,7 @@ export function EndBookingModal({
             borrowerOwed = 0;
             borrowerRefund = fullCost;
             requiresHold = false;
-        } else if (reasonCode === "convenience_job_finished" || reasonCode === "supervisor_dismissed_me_without_app") {
+        } else if (reasonCode === "convenience_job_finished" || reasonCode === "supervisor_dismissed_me_without_app" || reasonCode === "supervisor_no_show") {
             // §12.3.1: Actual + (<12h% of unworked)
             const unworkedPenaltyHours = (lt12hPct / 100) * unworkedHours;
             billedHours = actualHours + unworkedPenaltyHours;
@@ -183,6 +199,8 @@ export function EndBookingModal({
             if (requiresHold) {
                 holdReason = reasonCode === "supervisor_dismissed_me_without_app"
                     ? "Mandatory 4-hour contest window allows supervisor to confirm early verbal dismissal."
+                    : reasonCode === "supervisor_no_show"
+                    ? "Mandatory 4-hour contest window allows supervisor/borrower to confirm jobsite attendance."
                     : "Worker did not sign mutual early release on-site.";
             }
         } else if (reasonCode === "dismissed_for_cause" || reasonCode === "worker_walked_off" || reasonCode === "convenience_leaving_early" || reasonCode === "other") {
@@ -213,8 +231,8 @@ export function EndBookingModal({
     }, [actualHours, reasonCode, workerAgreed, scheduledHours, hourlyBorrowerRate, lt12hPct, unworkedHours]);
 
     const handleClose = () => {
-        setActualHours(5);
-        setReasonCode(isWorker ? "convenience_leaving_early" : "convenience_job_finished");
+        setActualHours(initialActual);
+        setReasonCode(initialReasonCode || (isWorker ? "convenience_leaving_early" : "convenience_job_finished"));
         setWorkerAgreed(true);
         setNotes("");
         onOpenChange(false);

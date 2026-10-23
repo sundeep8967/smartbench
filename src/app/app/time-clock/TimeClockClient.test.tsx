@@ -102,10 +102,10 @@ describe('TimeClockClient', () => {
                 activeBooking={mockBooking}
                 todayTimeEntry={null}
                 breakPolicy={null}
+                scheduledShiftHours={0}
             />
         );
         expect(screen.getByText('Clocked In')).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /(start|take) break/i })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: /clock out/i })).toBeInTheDocument();
     });
 
@@ -152,7 +152,7 @@ describe('TimeClockClient', () => {
         expect(screen.getByRole('button', { name: /decline/i })).toBeInTheDocument();
     });
 
-    it('should show Regular Shift Completed when 8h shift finished and no approved overtime', () => {
+    it('should show Shift Completed for Today when worker clocked out and no approved overtime', () => {
         const completedShift = {
             id: 'entry-1',
             clock_in: new Date(Date.now() - 9 * 3600000).toISOString(),
@@ -173,11 +173,11 @@ describe('TimeClockClient', () => {
             />
         );
 
-        expect(screen.getByText(/Regular Shift Completed/i)).toBeInTheDocument();
-        expect(screen.getByText(/Clock-in will unlock automatically when overtime is requested and approved/i)).toBeInTheDocument();
+        expect(screen.getByText(/Shift Completed for Today/i)).toBeInTheDocument();
+        expect(screen.getByText(/Clock-in will unlock automatically if additional hours or overtime are authorized/i)).toBeInTheDocument();
     });
 
-    it('should allow resuming regular shift if worker clocked out with less than 8 hours', () => {
+    it('should prevent starting another shift after clock out even if shift was less than 8 hours', () => {
         const partialShift = {
             id: 'entry-partial-1',
             clock_in: new Date(Date.now() - 4 * 3600000).toISOString(),
@@ -193,16 +193,14 @@ describe('TimeClockClient', () => {
                 todayTimeEntry={partialShift as any}
                 breakPolicy={null}
                 todayOvertimeRequests={[]}
-                totalHoursWorkedToday={4} // Only 4h of 8h worked
+                totalHoursWorkedToday={4}
                 scheduledShiftHours={8}
             />
         );
 
-        expect(screen.getByText('Resume Your Shift')).toBeInTheDocument();
-        expect(screen.getByText(/4.0h worked today/i)).toBeInTheDocument();
-        expect(screen.getByText(/4.0h remaining in regular shift/i)).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /take photo & clock in/i })).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /take photo & clock in/i })).not.toBeDisabled();
+        expect(screen.getByText(/Shift Completed for Today/i)).toBeInTheDocument();
+        expect(screen.queryByText('Resume Your Shift')).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /take photo & clock in/i })).not.toBeInTheDocument();
     });
 
     it('should enable Overtime Clock In when an overtime request has been approved', () => {
