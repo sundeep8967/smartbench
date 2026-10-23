@@ -105,6 +105,31 @@ const WORKER_DISRUPTION_REASONS = [
     },
 ];
 
+function parseMinutesFromTimeStr(t?: string | null): number | null {
+    if (!t) return null;
+    const s = String(t).trim();
+    const match = s.match(/(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?/i);
+    if (!match) return null;
+    let [_, h, m, meridiem] = match;
+    let hour = parseInt(h, 10);
+    const minute = parseInt(m, 10);
+    if (meridiem) {
+        const mer = meridiem.toUpperCase();
+        if (mer === "PM" && hour < 12) hour += 12;
+        if (mer === "AM" && hour === 12) hour = 0;
+    }
+    return hour * 60 + minute;
+}
+
+function parseDurationFromTimes(start?: string | null, end?: string | null): number | null {
+    const sMin = parseMinutesFromTimeStr(start);
+    const eMin = parseMinutesFromTimeStr(end);
+    if (sMin === null || eMin === null) return null;
+    let diff = eMin - sMin;
+    if (diff < 0) diff += 24 * 60; // Crosses midnight
+    return diff > 0 ? diff / 60 : null;
+}
+
 export function EndBookingModal({
     booking,
     open,
@@ -123,12 +148,8 @@ export function EndBookingModal({
     // Dynamic scheduled hours from shift times or prop (default 8)
     const scheduledHours = useMemo(() => {
         if (propScheduledHours && propScheduledHours > 0) return propScheduledHours;
-        if (booking?.shift_start_time && booking?.shift_end_time) {
-            const [sh, sm] = booking.shift_start_time.split(':').map(Number);
-            const [eh, em] = booking.shift_end_time.split(':').map(Number);
-            const dur = (eh * 60 + em - (sh * 60 + sm)) / 60;
-            if (dur > 0) return dur;
-        }
+        const dur = parseDurationFromTimes(booking?.shift_start_time, booking?.shift_end_time);
+        if (dur !== null && dur > 0) return dur;
         return 8;
     }, [propScheduledHours, booking?.shift_start_time, booking?.shift_end_time]);
 
@@ -387,7 +408,7 @@ export function EndBookingModal({
                         <div className="space-y-1.5 text-slate-600">
                             <div className="flex justify-between">
                                 <span>Actual Worked Hours:</span>
-                                <span className="font-semibold text-slate-900">{actualHours} hrs</span>
+                                <span className="font-semibold text-slate-900">{actualHours.toFixed(1)} hrs</span>
                             </div>
                             <div className="flex justify-between">
                                 <span>Unworked Hours:</span>
