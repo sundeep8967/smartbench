@@ -383,9 +383,12 @@ export function EditScheduleModal({
     const isDateAvailable = (dateStr: string) => {
         const tz = cartItem.lender_company?.timezone || "America/Chicago";
         const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date());
-        if (dateStr < todayStr) return false;
+        const localTodayStr = formatLocalDate(new Date());
+        const isToday = dateStr === todayStr || dateStr === localTodayStr;
+
+        if (dateStr < todayStr && !isToday) return false;
         // Same-Day Opt-In Gate: today's date requires same_day_opt_in to be true
-        if (dateStr === todayStr && !sameDayOptIn) return false;
+        if (isToday && !sameDayOptIn) return false;
         if (!availableDatesList || availableDatesList.length === 0 || !availableDatesList.includes(dateStr)) {
             return false;
         }
@@ -468,6 +471,12 @@ export function EditScheduleModal({
         const now = new Date();
         const tz = cartItem.lender_company?.timezone || "America/Chicago";
         const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(now);
+        const localTodayStr = (() => {
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, "0");
+            const d = String(now.getDate()).padStart(2, "0");
+            return `${y}-${m}-${d}`;
+        })();
         const slaConfig: SlaConfig = {
             businessHoursStart: (cartItem.lender_company?.business_hours_start || "07:00").slice(0, 5),
             businessHoursEnd: (cartItem.lender_company?.business_hours_end || "17:00").slice(0, 5),
@@ -500,6 +509,7 @@ export function EditScheduleModal({
 
         return {
             todayStr,
+            localTodayStr,
             arrivalDate,
             arrivalMinutes,
             formattedArrival: `${h12.padStart(2, "0")}:${mStr} ${dayPeriod}`,
@@ -507,9 +517,22 @@ export function EditScheduleModal({
         };
     })();
 
+    // Helper: Check if a date string represents today
+    const isDateToday = (dStr: string) => {
+        if (!dStr) return false;
+        if (earliestSameDayArrival) {
+            return dStr === earliestSameDayArrival.todayStr || dStr === earliestSameDayArrival.localTodayStr;
+        }
+        const tz = cartItem?.lender_company?.timezone || "America/Chicago";
+        const tzToday = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date());
+        return dStr === tzToday;
+    };
+
+    const hasTodaySelected = selectedDates.some(d => isDateToday(d));
+
     // Check if start time violates same-day allowable arrival
     const isStartTimeViolated = (() => {
-        if (!earliestSameDayArrival || !selectedDates.includes(earliestSameDayArrival.todayStr)) return false;
+        if (!earliestSameDayArrival || (!hasTodaySelected && selectedDates.length > 0)) return false;
         const match = startTime.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
         if (!match) return false;
         let h = parseInt(match[1], 10);
@@ -518,7 +541,26 @@ export function EditScheduleModal({
         if (p === "PM" && h < 12) h += 12;
         if (p === "AM" && h === 12) h = 0;
         const totalM = h * 60 + mins;
-        return totalM < earliestSameDayArrival.arrivalMinutes;
+        let isViolated = totalM < earliestSameDayArrival.arrivalMinutes;
+        if (!isViolated && shiftOverrides) {
+            for (const d of selectedDates) {
+                if (isDateToday(d) && shiftOverrides[d]?.startTime) {
+                    const customMatch = shiftOverrides[d].startTime.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+                    if (customMatch) {
+                        let ch = parseInt(customMatch[1], 10);
+                        const cmins = parseInt(customMatch[2], 10);
+                        const cp = customMatch[3].toUpperCase();
+                        if (cp === "PM" && ch < 12) ch += 12;
+                        if (cp === "AM" && ch === 12) ch = 0;
+                        if (ch * 60 + cmins < earliestSameDayArrival.arrivalMinutes) {
+                            isViolated = true;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        return isViolated;
     })();
 
     // Shift Calculations (Paid/Unpaid breaks and formatted end time)
@@ -1145,7 +1187,7 @@ export function EditScheduleModal({
                                             const totalM = h * 60 + mins;
 
                                             // Spec: Booking & SLA Timers.md — Same-Day SLA (30m) & Notice buffer
-                                            if (earliestSameDayArrival && selectedDates.includes(earliestSameDayArrival.todayStr)) {
+                                            if (earliestSameDayArrival && (hasTodaySelected || selectedDates.length === 0)) {
                                                 if (totalM < earliestSameDayArrival.arrivalMinutes) return false;
                                             }
                                             return true;
@@ -1454,7 +1496,7 @@ export function EditScheduleModal({
                                                                             const totalM = h * 60 + mins;
 
                                                                             // Spec: Booking & SLA Timers.md — Same-Day SLA (30m) & Notice buffer
-                                                                            if (earliestSameDayArrival && dateStr === earliestSameDayArrival.todayStr) {
+                                                                            if (earliestSameDayArrival && isDateToday(dateStr)) {
                                                                                 if (totalM < earliestSameDayArrival.arrivalMinutes) return false;
                                                                             }
                                                                             return true;
