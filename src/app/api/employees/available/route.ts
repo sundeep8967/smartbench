@@ -635,6 +635,20 @@ export async function GET(request: NextRequest) {
                         cur.setUTCDate(cur.getUTCDate() + 1);
                     }
                 }
+
+                // Same-Day Opt-In Gate: if search range includes today, both worker AND company must be opted in
+                const tz = avail.sla_config.timezone || "America/Chicago";
+                const todayStrInLenderTz = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date());
+                const startStr = cleanStartStr || cleanEndStr!;
+                const endStr = cleanEndStr || cleanStartStr!;
+                const includesToday = todayStrInLenderTz >= startStr && todayStrInLenderTz <= endStr;
+                if (includesToday) {
+                    const isWorkerSameDay = Boolean(w.same_day_opt_in);
+                    const isCompanySameDay = Boolean(avail.company_same_day_opt_in);
+                    if (!isWorkerSameDay || !isCompanySameDay) {
+                        return false;
+                    }
+                }
             }
 
             // Start Time Check
@@ -652,6 +666,12 @@ export async function GET(request: NextRequest) {
                 const searchDateStr = startDateSearch || todayStr;
 
                 if (searchDateStr === todayStr) {
+                    const isWorkerSameDay = Boolean(w.same_day_opt_in);
+                    const isCompanySameDay = Boolean(avail.company_same_day_opt_in);
+                    if (!isWorkerSameDay || !isCompanySameDay) {
+                        return false;
+                    }
+
                     const noticeHours = Number(w.same_day_notice_hours ?? 1.5);
                     const earliestArrival = computeEarliestPossibleArrival(avail.sla_config, noticeHours, now);
 

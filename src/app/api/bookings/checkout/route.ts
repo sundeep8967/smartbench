@@ -187,7 +187,7 @@ export async function POST(request: NextRequest) {
         if (lenderCompanyIds.length > 0) {
             const { data: lenderCompanies } = await adminSupabase
                 .from('companies')
-                .select('id, timezone, business_hours_start, business_hours_end, quiet_hours_start, quiet_hours_end, company_rep_delegation_id, minimum_shift_length_hours, trial_policy, acord_fallback_penalty_hours')
+                .select('id, timezone, business_hours_start, business_hours_end, quiet_hours_start, quiet_hours_end, company_rep_delegation_id, minimum_shift_length_hours, trial_policy, acord_fallback_penalty_hours, same_day_opt_in')
                 .in('id', lenderCompanyIds);
             lenderCompanies?.forEach((c: any) => lenderCompanySettingsMap.set(c.id, c));
         }
@@ -195,7 +195,7 @@ export async function POST(request: NextRequest) {
         // Fetch worker profiles for same_day_notice_hours (commute buffer) — Spec §2.B / §3.2
         const { data: workerProfilesRaw } = await adminSupabase
             .from('worker_profiles')
-            .select('user_id, same_day_notice_hours')
+            .select('user_id, same_day_notice_hours, same_day_opt_in')
             .in('user_id', employeeIds);
         const workerProfileMap = new Map<string, any>();
         (workerProfilesRaw || []).forEach((wp: any) => workerProfileMap.set(wp.user_id, wp));
@@ -278,6 +278,22 @@ export async function POST(request: NextRequest) {
 
             // Spec §3.2 — Earliest Start Time = clockStart + SLA window + same_day_notice_hours
             const workerProfile = workerProfileMap.get(item.worker_id);
+
+            // Corner-case gate: If checkout includes today in lender timezone, verify both worker & lender company are opted into same-day bookings
+            const todayStrInLenderTz = new Intl.DateTimeFormat('en-CA', { timeZone: slaConfig.timezone }).format(now);
+            const checkDates = Array.isArray((item as any).selected_dates) && (item as any).selected_dates.length > 0
+                ? (item as any).selected_dates
+                : [String(item.start_date).slice(0, 10)];
+            if (checkDates.includes(todayStrInLenderTz)) {
+                const isWorkerOptedIn = Boolean(workerProfile?.same_day_opt_in);
+                const isLenderOptedIn = Boolean(lenderSettings?.same_day_opt_in);
+                if (!isWorkerOptedIn || !isLenderOptedIn) {
+                    return NextResponse.json({
+                        error: `Worker ${workerProfile?.full_name || 'selected'} or lending company is not opted into same-day bookings.`
+                    }, { status: 400 });
+                }
+            }
+
             const noticeHours   = Number(workerProfile?.same_day_notice_hours ?? 1.5);
             const slaMinutes    = slaType === 'SAME_DAY_EMERGENCY' ? 30 : 60;
             const earliestStartAt = new Date(
