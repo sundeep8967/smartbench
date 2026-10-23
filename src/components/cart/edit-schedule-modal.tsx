@@ -381,8 +381,11 @@ export function EditScheduleModal({
 
     // Date Availability check
     const isDateAvailable = (dateStr: string) => {
-        const todayStr = formatLocalDate(new Date());
+        const tz = cartItem.lender_company?.timezone || "America/Chicago";
+        const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date());
         if (dateStr < todayStr) return false;
+        // Same-Day Opt-In Gate: today's date requires same_day_opt_in to be true
+        if (dateStr === todayStr && !sameDayOptIn) return false;
         if (!availableDatesList || availableDatesList.length === 0 || !availableDatesList.includes(dateStr)) {
             return false;
         }

@@ -618,9 +618,12 @@ export function WorkerProfileModal({
     };
 
     const isDateAvailable = (dateStr: string) => {
-        // Date is not past and not blocked
-        const todayStr = formatLocalDate(new Date());
+        // Date is not past and not blocked (in lender timezone)
+        const tz = worker.lender_timezone || "America/Chicago";
+        const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date());
         if (dateStr < todayStr) return false;
+        // Same-Day Opt-In Gate: today's date requires same_day_opt_in to be true
+        if (dateStr === todayStr && !worker.same_day_opt_in) return false;
         return !isDateBlockedOrUnavailable(dateStr);
     };
 
@@ -2075,6 +2078,8 @@ export function WorkerProfileModal({
                                                         ? `Selected date: ${dateStr}`
                                                         : isAvail
                                                         ? `Available: ${dateStr}`
+                                                        : dateStr === formatLocalDate(new Date()) && !worker.same_day_opt_in
+                                                        ? `Not available for same-day booking (worker has not opted in)`
                                                         : `Not available: ${dateStr}`
                                                 }
                                             >
