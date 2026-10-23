@@ -261,10 +261,16 @@ export function SupervisorJobsiteDashboard({
                 }),
             });
 
-            const data = await res.json();
+            let data: any = {};
+            try {
+                data = await res.json();
+            } catch {
+                const text = await res.text().catch(() => "");
+                throw new Error(text || `Server returned error (${res.status} ${res.statusText})`);
+            }
 
             if (!res.ok) {
-                throw new Error(data.error || "Failed to clock out of jobsite");
+                throw new Error(data?.error || `Failed to clock out of jobsite (${res.status})`);
             }
 
             setSupervisorOnSite(false);

@@ -320,7 +320,7 @@ export async function POST(request: NextRequest) {
     // Programmatic Shift Hours & Window Validation
     const { data: workerProfile } = await (adminDb as any)
         .from('worker_profiles')
-        .select('earliest_start_time, latest_end_time, lat, lng, home_zip_code, travel_radius_miles, max_travel_distance_miles, same_day_notice_hours')
+        .select('earliest_start_time, latest_end_time, lat, lng, home_zip_code, travel_radius_miles, max_travel_distance_miles, same_day_notice_hours, same_day_opt_in')
         .eq('user_id', employee_id)
         .maybeSingle();
 
@@ -453,7 +453,7 @@ export async function POST(request: NextRequest) {
     // Earliest Possible Arrival = MAX(Search Time, Business Hours Start) + SLA Timer (30m) + Same-Day Notice Requirement
     const { data: lenderComp } = await (adminDb as any)
         .from('companies')
-        .select('business_hours_start, business_hours_end, quiet_hours_start, quiet_hours_end, timezone')
+        .select('business_hours_start, business_hours_end, quiet_hours_start, quiet_hours_end, timezone, same_day_opt_in')
         .eq('id', lenderCompanyId)
         .maybeSingle();
 
@@ -466,6 +466,14 @@ export async function POST(request: NextRequest) {
         : [start_date ? String(start_date).slice(0, 10) : todayStrInLenderTz];
 
     if (checkDates.includes(todayStrInLenderTz)) {
+        // Enforce Same-Day Opt-In Gate: both worker and lending company must be opted in
+        const isWorkerSameDay = Boolean(workerProfile?.same_day_opt_in);
+        const isCompanySameDay = Boolean(lenderComp?.same_day_opt_in);
+        if (!isWorkerSameDay || !isCompanySameDay) {
+            return NextResponse.json({
+                error: "This worker and lending company are not opted into same-day bookings."
+            }, { status: 400 });
+        }
         const slaConfig: SlaConfig = {
             businessHoursStart: (lenderComp?.business_hours_start || "07:00").slice(0, 5),
             businessHoursEnd: (lenderComp?.business_hours_end || "17:00").slice(0, 5),
