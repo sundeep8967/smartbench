@@ -34,7 +34,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
     const cartCount = cartItems.length;
 
-    const refreshCart = useCallback(async () => {
+    const refreshCart = useCallback(async (signal?: AbortSignal) => {
         if (!user || !hasCompletedOnboarding) {
             setCartItems([]);
             return;
@@ -42,12 +42,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
         try {
             setLoading(true);
-            const res = await fetch("/api/cart");
+            const res = await fetch("/api/cart", { signal });
             if (res.ok) {
                 const data = await res.json();
                 setCartItems(Array.isArray(data) ? data : []);
             }
-        } catch (error) {
+        } catch (error: any) {
+            if (error?.name === 'AbortError') return;
             console.error("Failed to fetch cart items:", error);
         } finally {
             setLoading(false);
@@ -55,7 +56,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }, [user, hasCompletedOnboarding]);
 
     useEffect(() => {
-        refreshCart();
+        const controller = new AbortController();
+        refreshCart(controller.signal);
+        return () => controller.abort();
     }, [refreshCart]);
 
     return (
