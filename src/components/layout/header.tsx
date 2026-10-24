@@ -36,6 +36,14 @@ const routeConfig: Record<string, { section: string; page: string }> = {
   "/app/godmode": { section: "God Mode", page: "System" },
 };
 
+const safeFetcher = (url: string) =>
+  fetch(url)
+    .then((res) => (res.ok ? res.json() : null))
+    .catch((err) => {
+      if (err?.name === "AbortError") return null;
+      return null;
+    });
+
 export function Header() {
   const router = useRouter();
   const pathname = usePathname() || "";
@@ -58,7 +66,7 @@ export function Header() {
   const workerId = workerMatch ? workerMatch[1] : null;
   const { data: workerData } = useSWR(
       workerId ? `/api/marketplace/workers/${workerId}` : null,
-      (url) => fetch(url).then(res => res.json())
+      safeFetcher
   );
   const workerName = workerData?.worker?.display_name || "Profile";
   
@@ -80,7 +88,7 @@ export function Header() {
   const isEmployeeProfile = Boolean(targetEmployeeId);
   const { data: employeeData } = useSWR(
     targetEmployeeId ? `/api/employees/${targetEmployeeId}` : null,
-    (url) => fetch(url).then(res => res.json())
+    safeFetcher
   );
   const targetEmployee = employeeData?.employee || employeeData;
 
