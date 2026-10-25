@@ -12,9 +12,12 @@ export async function GET(request: Request) {
         if (code) {
             const cookieStore = await cookies();
 
+            const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://fgiiiaaladescndihyqn.supabase.co";
+            const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZnaWlpYWFsYWRlc2NuZGloeXFuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzAwMzQzMjAsImV4cCI6MjA4NTYxMDMyMH0.mmqINwKirQgMBMt7U_jUDqYOrltS3lKYe_GI70LlBnE";
+
             const supabase = createServerClient(
-                process.env.NEXT_PUBLIC_SUPABASE_URL!,
-                process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+                supabaseUrl,
+                supabaseAnonKey,
                 {
                     cookies: {
                         getAll() {
@@ -42,11 +45,8 @@ export async function GET(request: Request) {
             // --- Check Beta Access Whitelist ---
             const { data: { user } } = await supabase.auth.getUser();
             if (user?.email) {
-                const { createClient: createAdminClient } = await import("@supabase/supabase-js");
-                const adminDb = createAdminClient(
-                    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-                    process.env.SUPABASE_SERVICE_ROLE_KEY!
-                );
+                const { createAdminClient } = await import("@/lib/supabase/server");
+                const adminDb = await createAdminClient();
 
                 const { data: betaSettings } = await adminDb
                     .from("system_settings")
@@ -96,11 +96,8 @@ export async function GET(request: Request) {
 
             // --- MVP: Check if account is soft-deleted / deactivated ---
             if (user) {
-                const { createClient: createAdminClient } = await import("@supabase/supabase-js");
-                const adminDb = createAdminClient(
-                    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-                    process.env.SUPABASE_SERVICE_ROLE_KEY!
-                );
+                const { createAdminClient } = await import("@/lib/supabase/server");
+                const adminDb = await createAdminClient();
                 const { data: userData } = await adminDb.from('users').select('is_deleted').eq('id', user.id).maybeSingle();
                 if (userData?.is_deleted) {
                     // Ensure auth metadata strictly matches DB
