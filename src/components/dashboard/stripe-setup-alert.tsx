@@ -11,9 +11,9 @@ export function StripeSetupAlert() {
     const [companyName, setCompanyName] = useState("");
     const [dismissed, setDismissed] = useState(false);
 
-    const fetchStripeStatus = async () => {
+    const fetchStripeStatus = async (signal?: AbortSignal) => {
         try {
-            const res = await fetch("/api/stripe/status");
+            const res = await fetch("/api/stripe/status", { signal });
             if (res.ok) {
                 const data = await res.json();
                 setIsAdmin(data.is_admin);
@@ -31,18 +31,25 @@ export function StripeSetupAlert() {
             } else {
                 setStatus("needs_setup");
             }
-        } catch (err) {
+        } catch (err: any) {
+            if (err?.name === 'AbortError') return;
             console.error("Failed to check Stripe status:", err);
             setStatus("needs_setup");
         }
     };
 
     useEffect(() => {
-        fetchStripeStatus();
+        const controller = new AbortController();
+        fetchStripeStatus(controller.signal);
+
+        const handleRefresh = () => fetchStripeStatus();
 
         // Listen for custom refresh event
-        window.addEventListener("smartbench:stripe_status_refresh", fetchStripeStatus);
-        return () => window.removeEventListener("smartbench:stripe_status_refresh", fetchStripeStatus);
+        window.addEventListener("smartbench:stripe_status_refresh", handleRefresh);
+        return () => {
+            controller.abort();
+            window.removeEventListener("smartbench:stripe_status_refresh", handleRefresh);
+        };
     }, []);
 
     const handleConnectStripe = async () => {
