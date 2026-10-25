@@ -7,7 +7,6 @@ export async function GET(request: Request) {
     const code = requestUrl.searchParams.get("code");
     // The proxy handles routing (onboarding vs dashboard) based on is_onboarded
     const next = requestUrl.searchParams.get("next") ?? "/app";
-    let response = NextResponse.redirect(new URL(next, requestUrl.origin));
 
     if (code) {
         const cookieStore = await cookies();
@@ -22,10 +21,9 @@ export async function GET(request: Request) {
                     },
                     setAll(cookiesToSet) {
                         try {
-                            cookiesToSet.forEach(({ name, value, options }) => {
-                                cookieStore.set(name, value, options);
-                                response.cookies.set(name, value, options);
-                            });
+                            cookiesToSet.forEach(({ name, value, options }) =>
+                                cookieStore.set(name, value, options)
+                            );
                         } catch {
                             // Ignored — proxy will handle cookie refresh
                         }
@@ -133,7 +131,9 @@ export async function GET(request: Request) {
         return NextResponse.redirect(new URL("/login?error=no_code", requestUrl.origin));
     }
 
-    // Redirect with all session cookies attached
-    return response;
+    // Redirect to /dashboard — the proxy will handle routing:
+    // - If is_onboarded is false → proxy redirects to /onboarding/step-1
+    // - If is_onboarded is true → proxy lets dashboard through
+    return NextResponse.redirect(new URL(next, requestUrl.origin));
 }
 
