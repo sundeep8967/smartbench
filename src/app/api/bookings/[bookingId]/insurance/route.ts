@@ -3,7 +3,7 @@ import { createClient, createAdminClient } from "@/lib/supabase/server";
 
 export async function GET(
     request: NextRequest,
-    context: { params: Promise<{ id: string }> }
+    context: { params: Promise<{ bookingId: string }> }
 ) {
     const supabase = await createClient();
     const supabaseAdmin = await createAdminClient();
@@ -14,7 +14,7 @@ export async function GET(
     }
 
     try {
-        const { id: bookingId } = await context.params;
+        const { bookingId } = await context.params;
         if (!bookingId) {
             return NextResponse.json({ error: "Booking ID is required" }, { status: 400 });
         }
