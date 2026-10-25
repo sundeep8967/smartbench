@@ -18,19 +18,27 @@ export async function fetchWithRetry(
         } catch (err: any) {
             lastError = err;
             
-            // Check for various connection/timeout errors in Node.js (undici)
+            // If explicitly aborted by client navigation/unmount, don't retry and rethrow cleanly
+            if (err?.name === 'AbortError') {
+                throw err;
+            }
+
+            // Check for various connection/timeout errors in Node.js (undici) or browser
             const isTimeout =
                 err?.cause?.code === 'UND_ERR_CONNECT_TIMEOUT' ||
                 err?.cause?.code === 'UND_ERR_SOCKET' ||
                 err?.code === 'ETIMEDOUT' ||
                 err?.code === 'ECONNRESET' ||
                 err?.message?.includes('timeout') ||
-                err?.message === 'fetch failed';
+                err?.message === 'fetch failed' ||
+                err?.message === 'Failed to fetch';
 
             if (isTimeout && attempt < maxRetries) {
-                console.warn(
-                    `[Supabase] fetch attempt ${attempt + 1} failed (${err?.cause?.code ?? err?.code ?? err?.message}), retrying in ${delayMs}ms...`
-                );
+                if (typeof window === 'undefined') {
+                    console.warn(
+                        `[Supabase] fetch attempt ${attempt + 1} failed (${err?.cause?.code ?? err?.code ?? err?.message}), retrying in ${delayMs}ms...`
+                    );
+                }
                 await new Promise(r => setTimeout(r, delayMs));
                 delayMs *= 2; // exponential backoff
             } else {
