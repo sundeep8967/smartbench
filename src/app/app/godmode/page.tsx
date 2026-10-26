@@ -12,6 +12,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { setImpersonationSession } from "@/components/dashboard/impersonation-banner";
+import { TimeTravelControl } from "@/components/admin/time-travel-control";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 interface GodModeUser {
     id: string;
@@ -176,12 +178,27 @@ export default function GodModePage() {
                 </Button>
             </div>
 
-            {/* Stats bar */}
-            <div className="flex items-center gap-6 text-sm text-text-secondary border-b border-card-border pb-6">
-                <span><strong className="text-gray-900 font-bold">{users.length}</strong> total users</span>
-                <span><strong className="text-gray-900 font-bold">{users.filter(u => u.is_onboarded).length}</strong> onboarded</span>
-                <span><strong className="text-gray-900 font-bold">{users.filter(u => !u.is_anonymous).length}</strong> real accounts</span>
-            </div>
+            <Tabs defaultValue="impersonation" className="w-full space-y-6">
+                <TabsList className="p-1 bg-gray-100">
+                    <TabsTrigger value="impersonation" className="text-xs">
+                        <UserIcon size={13} className="mr-1.5" />User Impersonation
+                    </TabsTrigger>
+                    <TabsTrigger value="time-travel" className="text-xs">
+                        <Clock size={13} className="mr-1.5" />Time Simulator &amp; Triggers
+                    </TabsTrigger>
+                </TabsList>
+
+                <TabsContent value="time-travel" className="pt-2">
+                    <TimeTravelControl />
+                </TabsContent>
+
+                <TabsContent value="impersonation" className="space-y-6">
+                    {/* Stats bar */}
+                    <div className="flex items-center gap-6 text-sm text-text-secondary border-b border-card-border pb-6">
+                        <span><strong className="text-gray-900 font-bold">{users.length}</strong> total users</span>
+                        <span><strong className="text-gray-900 font-bold">{users.filter(u => u.is_onboarded).length}</strong> onboarded</span>
+                        <span><strong className="text-gray-900 font-bold">{users.filter(u => !u.is_anonymous).length}</strong> real accounts</span>
+                    </div>
 
             {/* Inline Confirm Banner */}
             {confirmTarget && (
@@ -334,6 +351,8 @@ export default function GodModePage() {
                     })}
                 </div>
             )}
+                </TabsContent>
+            </Tabs>
         </div>
     );
 }
