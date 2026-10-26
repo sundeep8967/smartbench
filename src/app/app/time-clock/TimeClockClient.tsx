@@ -455,17 +455,13 @@ export default function TimeClockClient({
     // 1. Worker is currently clocked in
     // 2. Supervisor is off site (supervisor_on_site === false or activeBooking.supervisor_on_site !== true)
     // 3. Shift elapsed time >= 30 minutes (or scheduled shift start time was >= 30 minutes ago)
-    const [shiftElapsedSeconds, setShiftElapsedSeconds] = useState<number>(0);
+    const [currentTimeMs, setCurrentTimeMs] = useState<number>(() => Date.now());
+
     useEffect(() => {
-        if (!optimisticActiveShift?.clock_in) {
-            setShiftElapsedSeconds(0);
-            return;
-        }
-        const calcElapsed = () => Math.max(0, Math.floor((Date.now() - new Date(optimisticActiveShift.clock_in).getTime()) / 1000));
-        setShiftElapsedSeconds(calcElapsed());
+        if (!optimisticActiveShift?.clock_in) return;
         const intervalId = setInterval(() => {
-            setShiftElapsedSeconds(calcElapsed());
-        }, 1000);
+            setCurrentTimeMs(Date.now());
+        }, 15000); // Check periodic eligibility every 15s without 1s render thrashing
         return () => clearInterval(intervalId);
     }, [optimisticActiveShift?.clock_in]);
 
@@ -474,27 +470,31 @@ export default function TimeClockClient({
         // Off site if explicitly false, or if supervisor_on_site is not true
         if (activeBooking.supervisor_on_site === true) return false;
 
-        // Check if >= 30 minutes have elapsed since worker clocked in (1800 seconds)
-        if (shiftElapsedSeconds >= 1800) return true;
+        // Check if >= 30 minutes (1800000ms) have elapsed since worker clocked in
+        if (optimisticActiveShift.clock_in) {
+            const shiftElapsedMs = currentTimeMs - new Date(optimisticActiveShift.clock_in).getTime();
+            if (shiftElapsedMs >= 30 * 60 * 1000) return true;
+        }
 
         // Or check if >= 30 minutes past scheduled start time
         if (activeBooking.shift_start_time) {
             const [shH, shM] = activeBooking.shift_start_time.split(":").map(Number);
-            const now = new Date();
+            const now = new Date(currentTimeMs);
             const schedStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), shH, shM || 0, 0);
-            const minsPastStart = (now.getTime() - schedStart.getTime()) / (1000 * 60);
+            const minsPastStart = (currentTimeMs - schedStart.getTime()) / (1000 * 60);
             if (minsPastStart >= 30) return true;
         }
 
         return false;
-    }, [optimisticActiveShift, activeBooking, shiftElapsedSeconds]);
+    }, [optimisticActiveShift, activeBooking, currentTimeMs]);
 
     // Worker actual worked hours calculated live (read-only for worker modal)
     const currentActualHoursWorked = useMemo(() => {
         if (!optimisticActiveShift?.clock_in) return 0;
+        const shiftElapsedSeconds = Math.max(0, Math.floor((currentTimeMs - new Date(optimisticActiveShift.clock_in).getTime()) / 1000));
         const totalMins = Math.max(0, Math.round((shiftElapsedSeconds / 60) - (optimisticActiveShift.total_break_minutes || 0)));
         return Math.max(0, Math.round((totalMins / 60) * 10) / 10);
-    }, [optimisticActiveShift, shiftElapsedSeconds]);
+    }, [optimisticActiveShift, currentTimeMs]);
 
     const isShiftCompletedToday = useMemo(() => {
         // If currently in an active shift, shift is in progress (not completed)
