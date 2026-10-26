@@ -44,7 +44,7 @@ describe('LoginPage', () => {
         render(<LoginPage />);
 
         expect(screen.getByText('Welcome back')).toBeInTheDocument();
-        expect(screen.getByText('Sign in with Google')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /google/i })).toBeInTheDocument();
         expect(mockPush).not.toHaveBeenCalled();
     });
 
@@ -58,7 +58,7 @@ describe('LoginPage', () => {
 
         render(<LoginPage />);
 
-        const signInButton = screen.getByRole('button');
+        const signInButton = screen.getByRole('button', { name: /google/i });
         fireEvent.click(signInButton);
 
         expect(mockSignInWithGoogle).toHaveBeenCalledTimes(1);
