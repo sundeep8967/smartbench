@@ -31,7 +31,8 @@ import { SmsProviderManager } from "@/components/admin/sms-provider-manager";
 import { BetaAccessManager } from "@/components/admin/beta-access-manager";
 import { AgreementsManagement } from "@/components/admin/agreements-management";
 import { CancellationTiersManager } from "@/components/admin/cancellation-tiers-manager";
-import { Layers, ShieldAlert } from "lucide-react";
+import { TimeTravelControl } from "@/components/admin/time-travel-control";
+import { Layers, ShieldAlert, FastForward } from "lucide-react";
 
 function StatCard({
     title, value, sub, icon: Icon, color,
@@ -120,6 +121,9 @@ export default function SuperAdminPage() {
                     <TabsTrigger value="email">📧 Email</TabsTrigger>
                     <TabsTrigger value="sms">📱 SMS</TabsTrigger>
                     <TabsTrigger value="agreements">📄 Agreements</TabsTrigger>
+                    <TabsTrigger value="time-travel">
+                        <FastForward size={13} className="mr-1" />Time Simulator
+                    </TabsTrigger>
                 </TabsList>
 
                 <TabsContent value="overview" forceMount className="space-y-8 data-[state=inactive]:hidden">
@@ -420,6 +424,11 @@ export default function SuperAdminPage() {
                 {/* Legal.md §1D — Super Admin Agreements Editor */}
                 <TabsContent value="agreements" forceMount className="data-[state=inactive]:hidden">
                     <AgreementsManagement />
+                </TabsContent>
+
+                {/* PO & Dev Testing Simulator: Time-Travel & State Triggers */}
+                <TabsContent value="time-travel" forceMount className="data-[state=inactive]:hidden">
+                    <TimeTravelControl />
                 </TabsContent>
             </Tabs>
         </div>
