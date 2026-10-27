@@ -39,6 +39,7 @@ function CheckoutContent() {
 
     // Step 2: Insurance review
     const [lenderInsurance, setLenderInsurance] = useState<any[]>([]);
+    const [borrowerInsurance, setBorrowerInsurance] = useState<any | null>(null);
     const [insuranceApproved, setInsuranceApproved] = useState(false);
 
     // Step 3: Credentials review
@@ -135,6 +136,7 @@ function CheckoutContent() {
             if (insRes.ok) {
                 const insData = await insRes.json();
                 setLenderInsurance(insData.lenderInsurance || []);
+                setBorrowerInsurance(insData.borrowerInsurance || null);
             }
 
             // 4. Fetch Payment Methods
@@ -276,6 +278,7 @@ function CheckoutContent() {
                             <CheckoutStep2Insurance
                                 cartItems={cartItems}
                                 lenderInsurance={lenderInsurance}
+                                borrowerInsurance={borrowerInsurance}
                                 insuranceApproved={insuranceApproved}
                                 onToggleApproval={setInsuranceApproved}
                                 onNext={() => setStep(3)}

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef, forwardRef } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import useSWR from "swr";
 import { useDebounce } from "@/lib/hooks/use-debounce";
 import { fetcher } from "@/lib/swr-fetcher";
@@ -15,8 +16,8 @@ import {
 import {
     Search, BadgeCheck, Loader2, Users, Bookmark, Clock, Star, Filter,
     LayoutGrid, List, X, Heart, MessageSquare,
-    Shield, MapPin, Briefcase, Save, ArrowUpDown, CheckCircle2,
-    AlertCircle, FileText, Zap, Building2, Calendar, ChevronDown, ShoppingCart, MoreVertical, Trash2, User
+    Shield, ShieldCheck, MapPin, Briefcase, Save, ArrowUpDown, CheckCircle2,
+    AlertCircle, FileText, Zap, Building2, Calendar, ChevronDown, ShoppingCart, MoreVertical, Trash2, User, ArrowRight
 } from "lucide-react";
 import { TablePagination } from "@/components/ui/table-pagination";
 import {
@@ -350,6 +351,7 @@ export default function MarketplacePage() {
 
 
     const { data: catalogData } = useSWR("/api/catalog", fetcher);
+    const { data: buyerComplianceData } = useSWR("/api/company/buyer-compliance", fetcher);
     const { data: savedSearchesData, mutate: mutateSaved } = useSWR(
         companyId ? `/api/marketplace/saved-searches?companyId=${companyId}` : null, fetcher
     );
@@ -1773,6 +1775,65 @@ export default function MarketplacePage() {
                 </div>
             )}
 
+            {/* ── Prominent, Friendly Readiness Checklist Banner ── */}
+            {buyerComplianceData && !buyerComplianceData.isCompliant && (
+                <div className="bg-gradient-to-r from-blue-50 via-indigo-50/50 to-blue-50/80 border border-blue-200/90 rounded-2xl p-5 shadow-xs">
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <div className="space-y-2">
+                            <div className="flex items-center gap-2">
+                                <div className="p-1.5 bg-[#1e3a8a] text-white rounded-lg">
+                                    <ShieldCheck className="h-4 w-4" />
+                                </div>
+                                <h3 className="text-base font-extrabold text-[#1e293b] tracking-tight">
+                                    Company Booking Readiness Checklist
+                                </h3>
+                                <span className="bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-bold px-2 py-0.5 rounded-full">
+                                    Action Needed
+                                </span>
+                            </div>
+                            <p className="text-xs text-slate-600 max-w-2xl leading-relaxed">
+                                Complete your company profile settings to unlock instant hiring and payment authorization.
+                            </p>
+                            
+                            {/* Readiness Pills */}
+                            <div className="flex flex-wrap items-center gap-2 pt-1">
+                                <span className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg border ${
+                                    buyerComplianceData.missingTypes.includes("General Liability")
+                                        ? "bg-red-50 text-red-800 border-red-200"
+                                        : "bg-emerald-50 text-emerald-800 border-emerald-200"
+                                }`}>
+                                    {buyerComplianceData.missingTypes.includes("General Liability") ? "⚠️ Missing General Liability" : "✓ General Liability Active"}
+                                </span>
+                                <span className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg border ${
+                                    buyerComplianceData.missingTypes.includes("Workers' Compensation")
+                                        ? "bg-red-50 text-red-800 border-red-200"
+                                        : "bg-emerald-50 text-emerald-800 border-emerald-200"
+                                }`}>
+                                    {buyerComplianceData.missingTypes.includes("Workers' Compensation") ? "⚠️ Missing Workers' Comp" : "✓ Workers' Comp Active"}
+                                </span>
+                                <span className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg border ${
+                                    buyerComplianceData.missingTypes.includes("Automobile Liability")
+                                        ? "bg-red-50 text-red-800 border-red-200"
+                                        : "bg-emerald-50 text-emerald-800 border-emerald-200"
+                                }`}>
+                                    {buyerComplianceData.missingTypes.includes("Automobile Liability") ? "⚠️ Missing Auto Liability" : "✓ Auto Liability Active"}
+                                </span>
+                            </div>
+                        </div>
+
+                        <div className="shrink-0 flex items-center gap-2">
+                            <Link
+                                href="/app/settings?tab=insurance"
+                                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#1e3a8a] hover:bg-[#172554] text-white text-xs font-bold transition-all shadow-sm"
+                            >
+                                <span>Complete Insurance Setup</span>
+                                <ArrowRight className="h-4 w-4" />
+                            </Link>
+                        </div>
+                    </div>
+                </div>
+            )}
+
             {/* ── Tabs ── */}
             <div className="flex border-b border-card-border gap-dynamic">
                 {[
@@ -2154,18 +2215,45 @@ export default function MarketplacePage() {
                             </div>
                         )}
 
-                        {/* ── Empty State: No Zip Code Provided ── */}
+                        {/* ── Empty State: Company Compliance Blocker or No Zip Code Provided ── */}
                         {!isLoading && !activeZip && activeTab !== "saved_workers" && (
                             <div className="w-full flex items-center justify-center py-16 px-4">
                                 <Card className="w-full max-w-lg shadow-sm border-card-border">
-                                    <CardContent className="pt-dynamic py-12">
-                                        <div className="flex flex-col items-center justify-center text-center">
-                                            <div className="h-16 w-16 rounded-full bg-gray-100 flex items-center justify-center mb-4">
-                                                <MapPin size={32} className="text-text-tertiary" />
+                                    <CardContent className="pt-dynamic py-10 px-6 sm:px-8">
+                                        {buyerComplianceData && !buyerComplianceData.isCompliant ? (
+                                            <div className="flex flex-col items-center justify-center text-center">
+                                                <div className="h-16 w-16 rounded-full bg-amber-100 flex items-center justify-center mb-4 text-amber-800">
+                                                    <Shield size={32} />
+                                                </div>
+                                                <h2 className="text-xl font-bold text-gray-900 mb-2">
+                                                    Company Insurance Required to Book
+                                                </h2>
+                                                <p className="text-sm text-gray-600 mb-6 max-w-sm">
+                                                    Your company must have active <strong>{buyerComplianceData.missingTypes.join(" & ")}</strong> insurance coverage before booking workers on the marketplace.
+                                                </p>
+                                                <div className="flex flex-col sm:flex-row items-center gap-3 w-full justify-center">
+                                                    <Link
+                                                        href="/app/settings?tab=insurance"
+                                                        className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#1e3a8a] hover:bg-[#172554] text-white text-sm font-bold transition-colors shadow-sm"
+                                                    >
+                                                        <span>Update Insurance Settings</span>
+                                                        <ArrowRight size={15} />
+                                                    </Link>
+                                                </div>
+                                                <div className="mt-6 pt-6 border-t border-gray-100 w-full flex flex-col items-center">
+                                                    <span className="text-xs text-gray-400 mb-2 font-medium">Or enter a Zip Code to browse talent while updating:</span>
+                                                    {renderZipCodeDropdown("card")}
+                                                </div>
                                             </div>
-                                            <h2 className="text-xl font-bold text-gray-900 mb-6">Enter a Zip Code to get started.</h2>
-                                            {renderZipCodeDropdown("card")}
-                                        </div>
+                                        ) : (
+                                            <div className="flex flex-col items-center justify-center text-center">
+                                                <div className="h-16 w-16 rounded-full bg-gray-100 flex items-center justify-center mb-4">
+                                                    <MapPin size={32} className="text-text-tertiary" />
+                                                </div>
+                                                <h2 className="text-xl font-bold text-gray-900 mb-6">Enter a Zip Code to get started.</h2>
+                                                {renderZipCodeDropdown("card")}
+                                            </div>
+                                        )}
                                     </CardContent>
                                 </Card>
                             </div>
