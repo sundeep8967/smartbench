@@ -99,7 +99,17 @@ export default function SuperAdminPage() {
         );
     }
 
-    const { summary, recentBookings, recentUsers } = data || {};
+    const { summary: rawSummary, recentBookings, recentUsers } = data || {};
+    const summary = {
+        totalUsers: rawSummary?.totalUsers ?? 0,
+        totalCompanies: rawSummary?.totalCompanies ?? 0,
+        totalBookings: rawSummary?.totalBookings ?? 0,
+        activeBookings: rawSummary?.activeBookings ?? 0,
+        totalTimeEntries: rawSummary?.totalTimeEntries ?? 0,
+        totalRevenueCents: rawSummary?.totalRevenueCents ?? 0,
+        totalPlatformFeeCents: rawSummary?.totalPlatformFeeCents ?? 0,
+        openDisputes: rawSummary?.openDisputes ?? 0,
+    };
 
     return (
         <div className="space-y-8">
