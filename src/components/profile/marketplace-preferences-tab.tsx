@@ -600,7 +600,8 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                 </CardContent>
             </Card>
 
-            {/* Same-Day Opt-In Card */}
+            {/* Same-Day Opt-In Card (Only visible once company has opted in on Company Settings > Marketplace) */}
+            {slaStatus.companyAccepted && (
             <Card className="border border-card-border shadow-sm">
                 <CardHeader className="pb-3">
                     <CardTitle className="text-lg font-bold text-gray-900 flex items-center gap-2">
@@ -848,8 +849,10 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                     )}
                 </CardContent>
             </Card>
+            )}
 
-            {/* Ongoing Bookings Card */}
+            {/* Ongoing Bookings Card (Only visible once company has opted in on Company Settings > Marketplace) */}
+            {ltSlaStatus.companyAccepted && (
             <Card className="border border-card-border shadow-sm">
                 <CardHeader className="pb-3">
                     <CardTitle className="text-lg font-bold text-gray-900 flex items-center gap-2">
@@ -969,6 +972,7 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                     )}
                 </CardContent>
             </Card>
+            )}
 
             {/* Same-Day SLA Agreement Modal */}
             <SameDaySlaModal
