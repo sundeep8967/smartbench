@@ -116,8 +116,8 @@ export async function getSameDaySlaStatusAction(targetUserId?: string, companyId
         const { data: compLog } = await (adminSupabase
             .from("user_agreements" as any) as any)
             .select("id, timestamp, document_version, typed_name")
-            .eq("company_id", effectiveCompanyId)
             .eq("agreement_type", "SLA_SameDay_Company")
+            .or(`company_id.eq.${effectiveCompanyId},user_id.eq.${effectiveUserId}`)
             .order("timestamp", { ascending: false })
             .limit(1)
             .maybeSingle();
@@ -125,7 +125,7 @@ export async function getSameDaySlaStatusAction(targetUserId?: string, companyId
 
         const { data: companyRec } = await (adminSupabase
             .from("companies" as any) as any)
-            .select("same_day_opt_in")
+            .select("same_day_opt_in, updated_at")
             .eq("id", effectiveCompanyId)
             .maybeSingle();
 
@@ -137,7 +137,7 @@ export async function getSameDaySlaStatusAction(targetUserId?: string, companyId
         workerAcceptedAt: workerLog?.timestamp || null,
         workerVersion: workerLog?.document_version || null,
         workerTypedName: workerLog?.typed_name || null,
-        companyAccepted: !!companyLog && companySameDayOptIn,
+        companyAccepted: companySameDayOptIn,
         companyAcceptedAt: companyLog?.timestamp || null,
         companyVersion: companyLog?.document_version || null,
         companyTypedName: companyLog?.typed_name || null,
@@ -350,8 +350,8 @@ export async function getLongTermSlaStatusAction(targetUserId?: string, companyI
         const { data: compLog } = await (adminSupabase
             .from("user_agreements" as any) as any)
             .select("id, timestamp, document_version, typed_name")
-            .eq("company_id", effectiveCompanyId)
             .eq("agreement_type", "SLA_LongTerm_Company")
+            .or(`company_id.eq.${effectiveCompanyId},user_id.eq.${effectiveUserId}`)
             .order("timestamp", { ascending: false })
             .limit(1)
             .maybeSingle();
@@ -359,7 +359,7 @@ export async function getLongTermSlaStatusAction(targetUserId?: string, companyI
 
         const { data: companyRec } = await (adminSupabase
             .from("companies" as any) as any)
-            .select("recall_notice_days, long_term_opt_in")
+            .select("recall_notice_days, long_term_opt_in, updated_at")
             .eq("id", effectiveCompanyId)
             .maybeSingle();
 
@@ -374,7 +374,7 @@ export async function getLongTermSlaStatusAction(targetUserId?: string, companyI
         workerAcceptedAt: workerLog?.timestamp || null,
         workerVersion: workerLog?.document_version || null,
         workerTypedName: workerLog?.typed_name || null,
-        companyAccepted: !!companyLog && companyLongTermOptIn,
+        companyAccepted: companyLongTermOptIn,
         companyAcceptedAt: companyLog?.timestamp || null,
         companyVersion: companyLog?.document_version || null,
         companyTypedName: companyLog?.typed_name || null,

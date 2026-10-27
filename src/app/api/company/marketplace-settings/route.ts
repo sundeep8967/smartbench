@@ -95,10 +95,10 @@ export async function POST(request: NextRequest) {
         
         const logs = [];
         if (same_day_opt_in) {
-            logs.push({ user_id: user.id, agreement_type: 'SLA_SameDay_Company', ip_address: ipAddress, user_agent: userAgent });
+            logs.push({ company_id: companyId, user_id: user.id, agreement_type: 'SLA_SameDay_Company', ip_address: ipAddress, user_agent: userAgent });
         }
         if (long_term_opt_in) {
-            logs.push({ user_id: user.id, agreement_type: 'SLA_LongTerm_Company', ip_address: ipAddress, user_agent: userAgent });
+            logs.push({ company_id: companyId, user_id: user.id, agreement_type: 'SLA_LongTerm_Company', ip_address: ipAddress, user_agent: userAgent });
         }
         
         if (logs.length > 0) {
