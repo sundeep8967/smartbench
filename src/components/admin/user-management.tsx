@@ -478,6 +478,8 @@ function SharedModals({
 
             <Dialog open={userDetail !== null} onOpenChange={open => !open && setUserDetail(null)}>
                 <DialogContent className="max-w-lg">
+                    {userDetail && (
+                        <>
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-3">
                             <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-sm shrink-0">
@@ -665,6 +667,8 @@ function SharedModals({
                         )}
                     </div>
                     <DialogFooter><Button variant="outline" onClick={() => setUserDetail(null)}>Close</Button></DialogFooter>
+                        </>
+                    )}
                 </DialogContent>
             </Dialog>
 
