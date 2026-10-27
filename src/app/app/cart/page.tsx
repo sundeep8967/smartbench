@@ -217,7 +217,7 @@ export default function CartPage() {
                             <Button
                                 size="lg"
                                 onClick={handleProceedToCheckout}
-                                disabled={validating || (stripeStatus && !stripeStatus.is_fully_onboarded)}
+                                disabled={validating}
                                 className="w-full sm:w-auto h-12 px-8 text-base font-bold bg-[#1e3a8a] hover:bg-[#172554] text-white shadow-md rounded-xl cursor-pointer"
                             >
                                 {validating ? (
