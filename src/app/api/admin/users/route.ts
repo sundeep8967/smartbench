@@ -253,6 +253,33 @@ export async function PATCH(request: NextRequest) {
             .eq("id", userId);
 
         if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    } else if (action === "update_roles") {
+        const { roles, companyId } = value || {};
+        if (!Array.isArray(roles) || roles.length === 0) {
+            return NextResponse.json({ error: "Roles array is required" }, { status: 400 });
+        }
+
+        // Validate canonical lowercase roles
+        const validRoles = ["superadmin", "admin", "manager", "supervisor", "worker"];
+        const sanitizedRoles = roles.map((r: string) => r.toLowerCase().trim()).filter((r: string) => validRoles.includes(r));
+        if (sanitizedRoles.length === 0) {
+            return NextResponse.json({ error: "At least one valid canonical role is required" }, { status: 400 });
+        }
+
+        let q = supabaseServer
+            .from("company_members")
+            .update({
+                roles: sanitizedRoles,
+                updated_at: new Date().toISOString()
+            })
+            .eq("user_id", userId);
+
+        if (companyId) {
+            q = q.eq("company_id", companyId);
+        }
+
+        const { error } = await q;
+        if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     } else {
         return NextResponse.json({ error: "Invalid action" }, { status: 400 });
     }

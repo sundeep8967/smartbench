@@ -254,7 +254,34 @@ function useUserActions(mutate: any, toast: any) {
         }
     };
 
-    return { updating, executeBanToggle, handleShadowBanToggle, handleStrikeUpdate, executeImpersonation, executePurgeAccount };
+    const handleUpdateRoles = async (userId: string, newRoles: string[], companyId?: string) => {
+        setUpdating(userId);
+        try {
+            const res = await fetch("/api/admin/users", {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    action: "update_roles",
+                    userId,
+                    value: { roles: newRoles, companyId }
+                })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || "Failed to update roles");
+            mutate("/api/admin/users");
+            mutate("/api/admin/users?view=users_stats");
+            toast({
+                title: "Roles Updated ✓",
+                description: `Updated roles to: ${newRoles.join(", ")}`
+            });
+        } catch (e: any) {
+            toast({ title: "Role Update Failed", description: e.message, variant: "destructive" });
+        } finally {
+            setUpdating(null);
+        }
+    };
+
+    return { updating, executeBanToggle, handleShadowBanToggle, handleStrikeUpdate, executeImpersonation, executePurgeAccount, handleUpdateRoles };
 }
 
 // ─── Shared Action Icons ──────────────────────────────────────────────────────
@@ -362,6 +389,7 @@ function SharedModals({
     purgeTarget, setPurgeTarget, executePurgeAccount,
     userDetail, setUserDetail,
     companyDetail, setCompanyDetail,
+    handleUpdateRoles,
 }: any) {
     return (
         <>
@@ -586,6 +614,53 @@ function SharedModals({
                         {userDetail?.is_banned && userDetail?.banned_reason && (
                             <div className="col-span-2 flex items-start gap-2 p-2 rounded bg-red-50 text-red-700 text-xs">
                                 <AlertCircle size={12} className="mt-0.5 shrink-0" /> {userDetail.banned_reason}
+                            </div>
+                        )}
+
+                        {/* Quick Role Toggle (SuperAdmin) */}
+                        {!userDetail?.is_pending_invite && (
+                            <div className="col-span-2 border-t pt-3 mt-1 space-y-2">
+                                <span className="text-[10px] text-text-tertiary uppercase font-semibold tracking-wide block">
+                                    Manage Assigned Roles
+                                </span>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                    {(["superadmin", "admin", "manager", "supervisor", "worker"] as const).map(roleKey => {
+                                        const currentRoles = getUserRoles(userDetail);
+                                        const hasRole = currentRoles.includes(roleKey);
+                                        return (
+                                            <Button
+                                                key={roleKey}
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                className={`h-7 px-2.5 text-xs font-semibold rounded-full border transition-all ${
+                                                    hasRole
+                                                        ? ROLE_CONFIG[roleKey]?.className || "bg-primary text-white border-primary"
+                                                        : "opacity-45 hover:opacity-100 bg-gray-50 text-gray-500 border-gray-200"
+                                                }`}
+                                                onClick={async () => {
+                                                    const nextRoles = hasRole
+                                                        ? currentRoles.filter(r => r !== roleKey)
+                                                        : [...currentRoles, roleKey];
+                                                    if (nextRoles.length === 0) return;
+                                                    if (handleUpdateRoles) {
+                                                        await handleUpdateRoles(userDetail.id, nextRoles);
+                                                        setUserDetail((prev: any) => {
+                                                            if (!prev) return null;
+                                                            const updatedMembers = (prev.company_members || []).map((cm: any) => ({
+                                                                ...cm,
+                                                                roles: nextRoles
+                                                            }));
+                                                            return { ...prev, company_members: updatedMembers };
+                                                        });
+                                                    }
+                                                }}
+                                            >
+                                                {hasRole ? "✓ " : "+ "}{ROLE_CONFIG[roleKey]?.label || roleKey}
+                                            </Button>
+                                        );
+                                    })}
+                                </div>
                             </div>
                         )}
                     </div>
@@ -1052,6 +1127,7 @@ function UsersView({ allUsers, allForCompany, actions }: {
                 executePurgeAccount={actions.executePurgeAccount}
                 userDetail={userDetail} setUserDetail={setUserDetail}
                 companyDetail={companyDetail} setCompanyDetail={setCompanyDetail}
+                handleUpdateRoles={actions.handleUpdateRoles}
             />
         </>
     );
@@ -1314,6 +1390,7 @@ export function UserManagement() {
                 executePurgeAccount={actions.executePurgeAccount}
                 userDetail={allUserDetail || empUserDetail} setUserDetail={(u: any) => { setAllUserDetail(u); setEmpUserDetail(u); }}
                 companyDetail={allCompanyDetail || empCompanyDetail} setCompanyDetail={(c: any) => { setAllCompanyDetail(c); setEmpCompanyDetail(c); }}
+                handleUpdateRoles={actions.handleUpdateRoles}
             />
         </TooltipProvider>
     );

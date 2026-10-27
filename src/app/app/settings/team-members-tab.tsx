@@ -229,30 +229,24 @@ export function TeamMembersTab({
 
                                         {/* Role Assignment */}
                                         <td className="px-6 py-3.5">
-                                            {isCurrentUser ? (
-                                                <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold border ${roleConfig.color}`}>
-                                                    <span>{roleConfig.label}</span>
-                                                </div>
-                                            ) : (
-                                                <Select
-                                                    value={primaryRole}
-                                                    disabled={updatingMemberId === member.id}
-                                                    onValueChange={(val) => onRoleChange(member.id, val)}
-                                                >
-                                                    <SelectTrigger className="h-8 text-xs font-semibold w-36 bg-white border-card-border cursor-pointer">
-                                                        <SelectValue placeholder={roleConfig.label}>
-                                                            {roleConfig.label}
-                                                        </SelectValue>
-                                                    </SelectTrigger>
-                                                    <SelectContent>
-                                                        <SelectItem value="admin">Admin</SelectItem>
-                                                        <SelectItem value="manager">Office Manager</SelectItem>
-                                                        <SelectItem value="supervisor">Field Supervisor</SelectItem>
-                                                        <SelectItem value="worker">Field Worker</SelectItem>
-                                                        <SelectItem value="member" disabled className="opacity-50 cursor-not-allowed">Member (Disabled)</SelectItem>
-                                                    </SelectContent>
-                                                </Select>
-                                            )}
+                                            <Select
+                                                value={primaryRole}
+                                                disabled={updatingMemberId === member.id}
+                                                onValueChange={(val) => onRoleChange(member.id, val)}
+                                            >
+                                                <SelectTrigger className="h-8 text-xs font-semibold w-36 bg-white border-card-border cursor-pointer">
+                                                    <SelectValue placeholder={roleConfig.label}>
+                                                        {roleConfig.label}
+                                                    </SelectValue>
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="admin">Admin</SelectItem>
+                                                    <SelectItem value="manager">Office Manager</SelectItem>
+                                                    <SelectItem value="supervisor">Field Supervisor</SelectItem>
+                                                    <SelectItem value="worker">Field Worker</SelectItem>
+                                                    <SelectItem value="member" disabled className="opacity-50 cursor-not-allowed">Member (Disabled)</SelectItem>
+                                                </SelectContent>
+                                            </Select>
                                         </td>
 
                                         {/* Status Badge */}
