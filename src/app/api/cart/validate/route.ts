@@ -77,6 +77,60 @@ export async function GET(request: NextRequest) {
 
     const errors: string[] = [];
 
+    // 0. Verify Borrower Company Insurance Compliance (GL, WC, Auto)
+    let maxEndDate = new Date();
+    for (const item of cartItems) {
+        if (item.end_date) {
+            const itemEnd = new Date(item.end_date);
+            if (itemEnd > maxEndDate) {
+                maxEndDate = itemEnd;
+            }
+        }
+    }
+    const requiredValidUntil = new Date(maxEndDate);
+    requiredValidUntil.setDate(requiredValidUntil.getDate() + 3);
+
+    const { data: borrowerPolicies } = await adminDb
+        .from('insurance_policies')
+        .select('*')
+        .eq('company_id', member.company_id)
+        .eq('is_active', true);
+
+    const bPolicies = borrowerPolicies || [];
+    const hasGL = bPolicies.some((p: any) => 
+        (p.insurance_type === 'General_Liability' || p.insurance_type === 'General Liability') && 
+        new Date(p.expiration_date) > requiredValidUntil
+    );
+    const hasWC = bPolicies.some((p: any) => 
+        (p.insurance_type === 'Workers_Compensation' || p.insurance_type === 'Workers Compensation') && 
+        (p.is_self_certified_by_lender || new Date(p.expiration_date) > requiredValidUntil)
+    );
+    const hasAuto = bPolicies.some((p: any) => 
+        (p.insurance_type === 'Automobile_Liability' || 
+         p.insurance_type === 'Automobile Liability' || 
+         p.insurance_type === 'Commercial_Auto' || 
+         p.insurance_type === 'Commercial Auto' || 
+         p.insurance_type === 'Auto_Liability') && 
+        new Date(p.expiration_date) > requiredValidUntil
+    );
+
+    const missingBorrowerInsurances: string[] = [];
+    if (!hasGL) missingBorrowerInsurances.push('General Liability');
+    if (!hasWC) missingBorrowerInsurances.push('Workers\' Compensation');
+    if (!hasAuto) missingBorrowerInsurances.push('Automobile Liability');
+
+    if (missingBorrowerInsurances.length > 0) {
+        const dateStr = requiredValidUntil.toLocaleDateString();
+        return NextResponse.json({
+            valid: false,
+            complianceBlocked: true,
+            missingTypes: missingBorrowerInsurances,
+            error: `Your company is missing active ${missingBorrowerInsurances.join(' and ')} insurance coverage (valid through ${dateStr}). Please update your Insurance Settings before proceeding to checkout.`,
+            errors: [`Your company is missing active ${missingBorrowerInsurances.join(' and ')} insurance coverage (valid through ${dateStr}).`],
+            invalidItems: [],
+        }, { status: 400 });
+    }
+
     for (const item of cartItems) {
         const u = userMap.get(item.worker_id);
         const workerName = u?.full_name || 'Worker';

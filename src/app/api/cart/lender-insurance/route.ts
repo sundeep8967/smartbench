@@ -119,7 +119,7 @@ export async function GET(request: NextRequest) {
             auto_csl_limit,
             auto_additional_insured
         `)
-        .in('company_id', Array.from(lenderCompanyIds))
+        .in('company_id', Array.from(new Set([...Array.from(lenderCompanyIds), member.company_id])))
         .eq('is_active', true);
 
     if (policiesError) return NextResponse.json({ error: policiesError.message }, { status: 500 });
@@ -154,7 +154,16 @@ export async function GET(request: NextRequest) {
         };
     }
 
-        return NextResponse.json({ lenderInsurance: Object.values(lenderInsurance) });
+    // Also get borrower company policies
+    const borrowerPolicies = (policies || []).filter(p => p.company_id === member.company_id);
+
+    return NextResponse.json({ 
+        lenderInsurance: Object.values(lenderInsurance),
+        borrowerInsurance: {
+            company_id: member.company_id,
+            policies: borrowerPolicies,
+        }
+    });
     } catch (err: any) {
         console.error("[/api/cart/lender-insurance] Unhandled error:", err);
         return NextResponse.json({ error: err.message || "Failed to load lender insurance" }, { status: 500 });
