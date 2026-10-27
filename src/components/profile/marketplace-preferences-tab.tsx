@@ -234,12 +234,13 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
     };
 
     const handleSlaAccepted = (data: { version: string; acceptedAt: string; typedName: string }) => {
-        setSlaStatus({
+        setSlaStatus(prev => ({
+            ...prev,
             accepted: true,
             acceptedAt: data.acceptedAt,
             version: data.version,
             typedName: data.typedName,
-        });
+        }));
         setSameDayOptIn(true);
         setSavedData(prev => ({ ...prev, sameDayOptIn: true }));
         onSaveSuccess?.();
@@ -260,12 +261,13 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
     };
 
     const handleLtSlaAccepted = (data: { version: string; acceptedAt: string; typedName: string }) => {
-        setLtSlaStatus({
+        setLtSlaStatus(prev => ({
+            ...prev,
             accepted: true,
             acceptedAt: data.acceptedAt,
             version: data.version,
             typedName: data.typedName,
-        });
+        }));
         setLongTermEligible(true);
         setSavedData(prev => ({ ...prev, longTermEligible: true }));
         onSaveSuccess?.();
