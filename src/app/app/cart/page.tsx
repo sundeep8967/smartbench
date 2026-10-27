@@ -27,10 +27,26 @@ export default function CartPage() {
     const [stripeStatus, setStripeStatus] = useState<any>(null);
     const [statusLoading, setStatusLoading] = useState(true);
 
+    // Borrower Insurance Compliance
+    const [buyerCompliance, setBuyerCompliance] = useState<{ isCompliant: boolean; missingTypes: string[] } | null>(null);
+
     useEffect(() => {
         refreshCart();
         fetchStripeStatus();
+        fetchBuyerCompliance();
     }, [refreshCart]);
+
+    const fetchBuyerCompliance = async () => {
+        try {
+            const res = await fetch("/api/company/buyer-compliance");
+            if (res.ok) {
+                const data = await res.json();
+                setBuyerCompliance(data);
+            }
+        } catch (error) {
+            console.error("Failed to check buyer compliance:", error);
+        }
+    };
 
     const fetchStripeStatus = async () => {
         try {
@@ -207,6 +223,23 @@ export default function CartPage() {
                         </div>
 
                         <div className="w-full sm:w-auto flex flex-col items-end gap-2">
+                            {buyerCompliance && !buyerCompliance.isCompliant && (
+                                <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-900 flex items-center justify-between gap-3 max-w-md w-full">
+                                    <div className="flex items-center gap-2">
+                                        <AlertCircle className="h-4 w-4 shrink-0 text-red-600" />
+                                        <span>
+                                            Action required: Missing active <strong>{buyerCompliance.missingTypes.join(" and ")}</strong> insurance.
+                                        </span>
+                                    </div>
+                                    <Link 
+                                        href="/app/settings?tab=insurance"
+                                        className="shrink-0 font-semibold text-red-700 underline hover:text-red-900 text-xs"
+                                    >
+                                        Update Settings &rarr;
+                                    </Link>
+                                </div>
+                            )}
+
                             {stripeStatus && !stripeStatus.is_fully_onboarded && (
                                 <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 flex items-center gap-2 max-w-sm">
                                     <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
@@ -217,8 +250,12 @@ export default function CartPage() {
                             <Button
                                 size="lg"
                                 onClick={handleProceedToCheckout}
-                                disabled={validating}
-                                className="w-full sm:w-auto h-12 px-8 text-base font-bold bg-[#1e3a8a] hover:bg-[#172554] text-white shadow-md rounded-xl cursor-pointer"
+                                disabled={validating || (buyerCompliance !== null && !buyerCompliance.isCompliant)}
+                                className={`w-full sm:w-auto h-12 px-8 text-base font-bold text-white shadow-md rounded-xl cursor-pointer ${
+                                    buyerCompliance && !buyerCompliance.isCompliant
+                                        ? "bg-gray-400 hover:bg-gray-400 cursor-not-allowed"
+                                        : "bg-[#1e3a8a] hover:bg-[#172554]"
+                                }`}
                             >
                                 {validating ? (
                                     <>

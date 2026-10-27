@@ -6,9 +6,13 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ChevronDown, ChevronUp, FileText, ArrowRight, ShieldCheck, ArrowLeft } from "lucide-react";
 
+import Link from "next/link";
+import { AlertCircle, Shield } from "lucide-react";
+
 interface Step2InsuranceProps {
     cartItems: any[];
     lenderInsurance: any[];
+    borrowerInsurance?: any;
     insuranceApproved: boolean;
     onToggleApproval: (approved: boolean) => void;
     onNext: () => void;
@@ -39,6 +43,7 @@ function formatDate(val: any, fallback: string = "10/29/2026"): string {
 export function CheckoutStep2Insurance({
     cartItems,
     lenderInsurance,
+    borrowerInsurance,
     insuranceApproved,
     onToggleApproval,
     onNext,
@@ -96,6 +101,42 @@ export function CheckoutStep2Insurance({
     const lenderGroups = Array.from(lenderGroupsMap.values());
     const [expandedLenderIdx, setExpandedLenderIdx] = useState<number | null>(0);
 
+    // Compute Borrower compliance against cart booking dates
+    let maxEndDate = new Date();
+    for (const item of cartItems) {
+        if (item.end_date) {
+            const itemEnd = new Date(item.end_date);
+            if (itemEnd > maxEndDate) maxEndDate = itemEnd;
+        }
+    }
+    const requiredValidUntil = new Date(maxEndDate);
+    requiredValidUntil.setDate(requiredValidUntil.getDate() + 3);
+
+    const borrowerPolicies: any[] = borrowerInsurance?.policies || [];
+    const borrowerHasGL = borrowerPolicies.some((p: any) =>
+        (p.insurance_type === 'General_Liability' || p.insurance_type === 'General Liability') &&
+        new Date(p.expiration_date) > requiredValidUntil
+    );
+    const borrowerHasWC = borrowerPolicies.some((p: any) =>
+        (p.insurance_type === 'Workers_Compensation' || p.insurance_type === 'Workers Compensation') &&
+        (p.is_self_certified_by_lender || new Date(p.expiration_date) > requiredValidUntil)
+    );
+    const borrowerHasAuto = borrowerPolicies.some((p: any) =>
+        (p.insurance_type === 'Automobile_Liability' ||
+         p.insurance_type === 'Automobile Liability' ||
+         p.insurance_type === 'Commercial_Auto' ||
+         p.insurance_type === 'Commercial Auto' ||
+         p.insurance_type === 'Auto_Liability') &&
+        new Date(p.expiration_date) > requiredValidUntil
+    );
+
+    const missingBorrowerTypes: string[] = [];
+    if (!borrowerHasGL) missingBorrowerTypes.push("General Liability");
+    if (!borrowerHasWC) missingBorrowerTypes.push("Workers' Compensation");
+    if (!borrowerHasAuto) missingBorrowerTypes.push("Automobile Liability");
+
+    const isBorrowerCompliant = borrowerInsurance ? missingBorrowerTypes.length === 0 : true;
+
     return (
         <Card className="border border-card-border bg-white rounded-2xl shadow-sm p-6 sm:p-8">
             <div className="flex flex-col gap-6">
@@ -104,6 +145,32 @@ export function CheckoutStep2Insurance({
                         Review Lending Company Insurance
                     </h2>
                 </div>
+
+                {/* Borrower Insurance Compliance Alert */}
+                {!isBorrowerCompliant && (
+                    <div className="bg-red-50 border border-red-200 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                        <div className="flex items-start gap-3">
+                            <div className="p-2 bg-red-100 rounded-xl text-red-700 shrink-0 mt-0.5">
+                                <AlertCircle className="h-5 w-5" />
+                            </div>
+                            <div>
+                                <h4 className="text-sm font-bold text-red-950">
+                                    Your Company Insurance Required: Missing {missingBorrowerTypes.join(" and ")}
+                                </h4>
+                                <p className="text-xs text-red-800 mt-1 leading-relaxed">
+                                    To protect both parties, bookings require your company to maintain active General Liability, Workers&apos; Comp, and Automobile Liability valid through {formatDate(requiredValidUntil)}. Please upload your certificate in Company Settings before final payment.
+                                </p>
+                            </div>
+                        </div>
+                        <Link
+                            href="/app/settings?tab=insurance"
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-800 text-white text-xs font-bold hover:bg-red-900 transition-colors shrink-0 shadow-xs"
+                        >
+                            <span>Insurance Settings</span>
+                            <ArrowRight className="h-3.5 w-3.5" />
+                        </Link>
+                    </div>
+                )}
 
                 {/* Lender Accordions */}
                 <div className="space-y-4">

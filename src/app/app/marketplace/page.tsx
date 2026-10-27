@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef, forwardRef } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import useSWR from "swr";
 import { useDebounce } from "@/lib/hooks/use-debounce";
 import { fetcher } from "@/lib/swr-fetcher";
@@ -16,7 +17,7 @@ import {
     Search, BadgeCheck, Loader2, Users, Bookmark, Clock, Star, Filter,
     LayoutGrid, List, X, Heart, MessageSquare,
     Shield, MapPin, Briefcase, Save, ArrowUpDown, CheckCircle2,
-    AlertCircle, FileText, Zap, Building2, Calendar, ChevronDown, ShoppingCart, MoreVertical, Trash2, User
+    AlertCircle, FileText, Zap, Building2, Calendar, ChevronDown, ShoppingCart, MoreVertical, Trash2, User, ArrowRight
 } from "lucide-react";
 import { TablePagination } from "@/components/ui/table-pagination";
 import {
@@ -350,6 +351,7 @@ export default function MarketplacePage() {
 
 
     const { data: catalogData } = useSWR("/api/catalog", fetcher);
+    const { data: buyerComplianceData } = useSWR("/api/company/buyer-compliance", fetcher);
     const { data: savedSearchesData, mutate: mutateSaved } = useSWR(
         companyId ? `/api/marketplace/saved-searches?companyId=${companyId}` : null, fetcher
     );
@@ -1770,6 +1772,32 @@ export default function MarketplacePage() {
                             </Button>
                         </div>
                     </div>
+                </div>
+            )}
+
+            {/* ── Buyer Insurance Compliance Warning Banner ── */}
+            {buyerComplianceData && !buyerComplianceData.isCompliant && (
+                <div className="bg-amber-50/90 border border-amber-200/90 rounded-2xl p-4 sm:p-4.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
+                    <div className="flex items-start sm:items-center gap-3">
+                        <div className="p-2 bg-amber-100 rounded-xl text-amber-800 shrink-0">
+                            <Shield className="h-5 w-5" />
+                        </div>
+                        <div>
+                            <h4 className="text-sm font-bold text-amber-950">
+                                Company Insurance Notice: Missing {buyerComplianceData.missingTypes.join(" & ")} Coverage
+                            </h4>
+                            <p className="text-xs text-amber-800/90 mt-0.5">
+                                You can browse and shortlist professionals, but your company must upload active insurance policies before completing a booking.
+                            </p>
+                        </div>
+                    </div>
+                    <Link
+                        href="/app/settings?tab=insurance"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-900 text-white text-xs font-bold hover:bg-amber-950 transition-colors shrink-0 shadow-xs"
+                    >
+                        <span>Update Insurance Settings</span>
+                        <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
                 </div>
             )}
 
