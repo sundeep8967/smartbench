@@ -569,10 +569,19 @@ export function EditScheduleModal({
         if (p === "PM" && h < 12) h += 12;
         if (p === "AM" && h === 12) h = 0;
         const totalM = h * 60 + mins;
-        let isViolated = totalM < earliestSameDayArrival.arrivalMinutes;
+        let isViolated = false;
+        if (earliestSameDayArrival.arrivalDateStr > earliestSameDayArrival.todayStr) {
+            isViolated = true;
+        } else {
+            isViolated = totalM < earliestSameDayArrival.arrivalMinutes;
+        }
         if (!isViolated && shiftOverrides) {
             for (const d of selectedDates) {
                 if (isDateToday(d) && shiftOverrides[d]?.startTime) {
+                    if (earliestSameDayArrival.arrivalDateStr > earliestSameDayArrival.todayStr) {
+                        isViolated = true;
+                        break;
+                    }
                     const customMatch = shiftOverrides[d].startTime.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
                     if (customMatch) {
                         let ch = parseInt(customMatch[1], 10);
@@ -1216,7 +1225,11 @@ export function EditScheduleModal({
 
                                             // Spec: Booking & SLA Timers.md — Same-Day SLA (30m) & Notice buffer
                                             if (earliestSameDayArrival && (hasTodaySelected || selectedDates.length === 0)) {
-                                                if (totalM < earliestSameDayArrival.arrivalMinutes) return false;
+                                                if (earliestSameDayArrival.arrivalDateStr > earliestSameDayArrival.todayStr) {
+                                                    if (hasTodaySelected) return false;
+                                                } else if (totalM < earliestSameDayArrival.arrivalMinutes) {
+                                                    return false;
+                                                }
                                             }
                                             return true;
                                         }).map((t) => (
@@ -1525,7 +1538,11 @@ export function EditScheduleModal({
 
                                                                             // Spec: Booking & SLA Timers.md — Same-Day SLA (30m) & Notice buffer
                                                                             if (earliestSameDayArrival && isDateToday(dateStr)) {
-                                                                                if (totalM < earliestSameDayArrival.arrivalMinutes) return false;
+                                                                                if (earliestSameDayArrival.arrivalDateStr > earliestSameDayArrival.todayStr) {
+                                                                                    return false;
+                                                                                } else if (totalM < earliestSameDayArrival.arrivalMinutes) {
+                                                                                    return false;
+                                                                                }
                                                                             }
                                                                             return true;
                                                                         }).map((t) => (
