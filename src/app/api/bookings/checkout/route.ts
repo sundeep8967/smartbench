@@ -4,6 +4,7 @@ import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { calculateServiceFee } from "@/lib/services/billing";
 import { sendBookingApprovalRequestEmail } from "@/lib/services/mail";
 import { classifyAndComputeSla, computeEarliestPossibleArrival } from "@/lib/services/sla";
+import { calculateDistance, getZipCoordinates } from "@/lib/services/zip-codes";
 import { getStatutoryRider } from "@/lib/services/agreements";
 import Stripe from "stripe";
 
@@ -86,11 +87,37 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "Forbidden: Only admins and managers can complete bookings and checkout" }, { status: 403 });
     }
 
+    // Borrower Account Setup & Onboarding Verification:
+    // Accounts that have not completed onboarding/profile setup are not permitted to hire workers.
+    const preAdminClient = await createAdminClient();
+    const { data: borrowerUser } = await preAdminClient
+        .from('users')
+        .select('id, full_name, mobile_number, is_onboarded')
+        .eq('id', user.id)
+        .maybeSingle();
+
+    if (borrowerUser && (!borrowerUser.full_name?.trim() || !borrowerUser.mobile_number?.trim())) {
+        return NextResponse.json({
+            error: "Incomplete Profile: Please complete your profile with your full name and contact phone number in Settings before hiring workers."
+        }, { status: 400 });
+    }
+
+    const { data: borrowerCompany } = await preAdminClient
+        .from('companies')
+        .select('id, name, address, city, state, zip_code, contact_phone')
+        .eq('id', member.company_id)
+        .maybeSingle();
+
+    if (borrowerCompany && (!borrowerCompany.contact_phone?.trim() || (!borrowerCompany.address?.trim() && !borrowerCompany.zip_code?.trim()))) {
+        return NextResponse.json({
+            error: "Incomplete Company Profile: Please complete your company business address and contact phone in Settings before hiring workers."
+        }, { status: 400 });
+    }
+
     // Fetch Project State for State-Specific Secondment Addendum (MN vs WI)
     let projectState: string | null = null;
     if (projectId) {
-        const adminSupabase = await createAdminClient();
-        const { data: projData } = await adminSupabase.from('projects').select('state').eq('id', projectId).maybeSingle();
+        const { data: projData } = await preAdminClient.from('projects').select('state').eq('id', projectId).maybeSingle();
         projectState = projData?.state || null;
     }
 
@@ -192,10 +219,10 @@ export async function POST(request: NextRequest) {
             lenderCompanies?.forEach((c: any) => lenderCompanySettingsMap.set(c.id, c));
         }
 
-        // Fetch worker profiles for same_day_notice_hours (commute buffer) — Spec §2.B / §3.2
+        // Fetch worker profiles for same_day_notice_hours (commute buffer) & travel radius validation — Spec §2.B / §3.2
         const { data: workerProfilesRaw } = await adminSupabase
             .from('worker_profiles')
-            .select('user_id, same_day_notice_hours, same_day_opt_in')
+            .select('user_id, same_day_notice_hours, same_day_opt_in, lat, lng, home_zip_code, travel_radius_miles, max_travel_distance_miles')
             .in('user_id', employeeIds);
         const workerProfileMap = new Map<string, any>();
         (workerProfilesRaw || []).forEach((wp: any) => workerProfileMap.set(wp.user_id, wp));
@@ -377,6 +404,51 @@ export async function POST(request: NextRequest) {
             // ────────────────────────────────────────────────────────────────────
 
             const assignedProjId = projectAssignments?.[item.id]?.projectId || item.project_id || projectId;
+            const workerName = (item as any).employee?.full_name || 'Selected worker';
+
+            // Travel Radius Validation: Verify assigned project is within worker travel radius
+            if (assignedProjId && workerProfile) {
+                const { data: targetProj } = await adminSupabase
+                    .from('projects')
+                    .select('id, name, lat, lng, zip, address')
+                    .eq('id', assignedProjId)
+                    .maybeSingle();
+
+                if (targetProj) {
+                    let pLat = targetProj.lat && Number(targetProj.lat) !== 0 ? Number(targetProj.lat) : null;
+                    let pLng = targetProj.lng && Number(targetProj.lng) !== 0 ? Number(targetProj.lng) : null;
+                    const pZip = targetProj.zip || String(targetProj.address || "").match(/\b\d{5}\b/)?.[0] || null;
+                    if ((!pLat || !pLng) && pZip) {
+                        const pCoords = await getZipCoordinates(pZip, adminSupabase);
+                        if (pCoords) {
+                            pLat = pCoords.lat;
+                            pLng = pCoords.lng;
+                        }
+                    }
+
+                    let wLat = workerProfile.lat && Number(workerProfile.lat) !== 0 ? Number(workerProfile.lat) : null;
+                    let wLng = workerProfile.lng && Number(workerProfile.lng) !== 0 ? Number(workerProfile.lng) : null;
+                    if ((!wLat || !wLng) && workerProfile.home_zip_code) {
+                        const wCoords = await getZipCoordinates(workerProfile.home_zip_code, adminSupabase);
+                        if (wCoords) {
+                            wLat = wCoords.lat;
+                            wLng = wCoords.lng;
+                        }
+                    }
+
+                    const maxRadius = Number(workerProfile.travel_radius_miles || workerProfile.max_travel_distance_miles || 50);
+
+                    if (pLat && pLng && wLat && wLng) {
+                        const dist = calculateDistance(wLat, wLng, pLat, pLng);
+                        if (dist > maxRadius) {
+                            return NextResponse.json({
+                                error: `Cannot book ${workerName}: Project "${targetProj.name}" is ${Math.round(dist)} miles away, which exceeds the worker's maximum travel radius of ${maxRadius} miles.`
+                            }, { status: 400 });
+                        }
+                    }
+                }
+            }
+
             const assignment = projectAssignments?.[item.id];
             const supervisorId = assignment?.supervisorId || null;
 
