@@ -237,4 +237,65 @@ describe('TimeClockClient', () => {
         expect(screen.getByRole('button', { name: /take photo & clock in \(overtime\)/i })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: /take photo & clock in \(overtime\)/i })).not.toBeDisabled();
     });
+
+    it('should show hours worked and populated timesheet with Pending Verification for completed shift', () => {
+        const completedShift = {
+            id: 'entry-early-1',
+            clock_in: new Date(Date.now() - 3600000).toISOString(),
+            clock_out: new Date().toISOString(),
+            break_start: null,
+            break_end: null,
+            total_break_minutes: 0,
+            status: 'Pending_Verification',
+            notes: null,
+        };
+
+        render(
+            <TimeClockClient
+                initialActiveShift={null}
+                recentShifts={[completedShift as any]}
+                activeBooking={mockBooking}
+                todayTimeEntry={completedShift as any}
+                breakPolicy={null}
+                todayOvertimeRequests={[]}
+                totalHoursWorkedToday={1}
+                scheduledShiftHours={4}
+            />
+        );
+
+        expect(screen.getByText(/Shift Completed for Today \(1\.0h worked\)/i)).toBeInTheDocument();
+        // Today's timesheet should show "Pending Review", NOT "Not Started"
+        expect(screen.queryByText(/Not Started/i)).not.toBeInTheDocument();
+        expect(screen.getByText(/Pending Review/i)).toBeInTheDocument();
+    });
+
+    it('should floor/ceil short shifts (>0 ms) to at least 0.1h rather than 0.0h', () => {
+        const shortShift = {
+            id: 'entry-short-1',
+            clock_in: new Date(Date.now() - 45000).toISOString(), // 45 seconds ago
+            clock_out: new Date().toISOString(),
+            break_start: null,
+            break_end: null,
+            total_break_minutes: 0,
+            status: 'Pending_Verification',
+            notes: null,
+        };
+
+        render(
+            <TimeClockClient
+                initialActiveShift={null}
+                recentShifts={[shortShift as any]}
+                activeBooking={mockBooking}
+                todayTimeEntry={shortShift as any}
+                breakPolicy={null}
+                todayOvertimeRequests={[]}
+                totalHoursWorkedToday={0}
+                scheduledShiftHours={4}
+            />
+        );
+
+        expect(screen.getByText(/Shift Completed for Today \(0\.1h worked\)/i)).toBeInTheDocument();
+        expect(screen.queryByText(/Not Started/i)).not.toBeInTheDocument();
+        expect(screen.getByText(/Pending Review/i)).toBeInTheDocument();
+    });
 });

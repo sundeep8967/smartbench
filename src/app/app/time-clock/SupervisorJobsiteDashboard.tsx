@@ -213,12 +213,13 @@ export function SupervisorJobsiteDashboard({
         setCheckingIn(true);
         try {
             const firstBooking = workers[0]?.booking;
+            const targetProjectId = (selectedProjectId !== "all" ? selectedProjectId : null) || firstBooking?.project_id || projects[0]?.id || null;
             const res = await fetch("/api/supervisor/checkin", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    booking_id: firstBooking?.id,
-                    project_id: firstBooking?.project_id,
+                    booking_id: firstBooking?.id || undefined,
+                    project_id: targetProjectId || undefined,
                 }),
             });
 
@@ -252,12 +253,13 @@ export function SupervisorJobsiteDashboard({
         setCheckingOut(true);
         try {
             const firstBooking = workers[0]?.booking;
+            const targetProjectId = (selectedProjectId !== "all" ? selectedProjectId : null) || firstBooking?.project_id || projects[0]?.id || null;
             const res = await fetch("/api/supervisor/checkout", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    booking_id: firstBooking?.id,
-                    project_id: firstBooking?.project_id,
+                    booking_id: firstBooking?.id || undefined,
+                    project_id: targetProjectId || undefined,
                 }),
             });
 
