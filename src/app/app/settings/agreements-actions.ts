@@ -96,18 +96,8 @@ export async function getSameDaySlaStatusAction(targetUserId?: string, companyId
     // Check company acceptance if companyId provided or from user's tenant context
     let effectiveCompanyId = companyId;
     if (!effectiveCompanyId) {
-        const { data: memberRecord } = await adminSupabase
-            .from("company_members")
-            .select("company_id")
-            .eq("user_id", effectiveUserId)
-            .maybeSingle();
-
-        if (memberRecord?.company_id) {
-            effectiveCompanyId = memberRecord.company_id;
-        } else {
-            const tenant = await getTenantContext(supabase, user.id);
-            effectiveCompanyId = tenant?.company_id;
-        }
+        const tenant = await getTenantContext(adminSupabase, effectiveUserId);
+        effectiveCompanyId = tenant?.company_id;
     }
 
     let companyLog = null;
@@ -329,18 +319,8 @@ export async function getLongTermSlaStatusAction(targetUserId?: string, companyI
     // Check company acceptance if companyId provided or from user's tenant context
     let effectiveCompanyId = companyId;
     if (!effectiveCompanyId) {
-        const { data: memberRecord } = await adminSupabase
-            .from("company_members")
-            .select("company_id")
-            .eq("user_id", effectiveUserId)
-            .maybeSingle();
-
-        if (memberRecord?.company_id) {
-            effectiveCompanyId = memberRecord.company_id;
-        } else {
-            const tenant = await getTenantContext(supabase, user.id);
-            effectiveCompanyId = tenant?.company_id;
-        }
+        const tenant = await getTenantContext(adminSupabase, effectiveUserId);
+        effectiveCompanyId = tenant?.company_id;
     }
 
     let companyLog = null;
