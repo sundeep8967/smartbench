@@ -379,16 +379,108 @@ export function EditScheduleModal({
         return `${year}-${month}-${day}`;
     };
 
+    // Helper: Parse 24h time ("07:00:00" or "07:00") into minutes from midnight
+    const parseTimeToMinutes = (tStr?: string | null): number | null => {
+        if (!tStr) return null;
+        const parts = tStr.trim().split(":");
+        if (parts.length < 2) return null;
+        const h = parseInt(parts[0], 10);
+        const m = parseInt(parts[1], 10) || 0;
+        return isNaN(h) ? null : h * 60 + m;
+    };
+
+    // Spec: Booking & SLA Timers.md — Part 1: Allowable Start Times for Same-Day Shifts
+    // Earliest Possible Arrival = MAX(Search Time, Business Hours Start) + SLA Timer (30m) + Same-Day Notice Requirement
+    const earliestSameDayArrival = (() => {
+        if (!cartItem) return null;
+        const now = new Date();
+        const tz = cartItem.lender_company?.timezone || "America/Chicago";
+        const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(now);
+        const localTodayStr = (() => {
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, "0");
+            const d = String(now.getDate()).padStart(2, "0");
+            return `${y}-${m}-${d}`;
+        })();
+        const slaConfig: SlaConfig = {
+            businessHoursStart: (cartItem.lender_company?.business_hours_start || "07:00").slice(0, 5),
+            businessHoursEnd: (cartItem.lender_company?.business_hours_end || "17:00").slice(0, 5),
+            quietHoursStart: (cartItem.lender_company?.quiet_hours_start || "20:00").slice(0, 5),
+            quietHoursEnd: (cartItem.lender_company?.quiet_hours_end || "05:00").slice(0, 5),
+            timezone: tz,
+        };
+        const noticeHours = Number(cartItem.employee_profile?.same_day_notice_hours ?? 1.5);
+        const arrivalDate = computeEarliestPossibleArrival(slaConfig, noticeHours, now);
+
+        const arrivalParts = new Intl.DateTimeFormat('en-US', {
+            timeZone: tz,
+            hour: 'numeric',
+            minute: '2-digit',
+            hour12: true,
+        }).formatToParts(arrivalDate);
+        const h12 = arrivalParts.find(p => p.type === 'hour')?.value ?? '12';
+        const mStr = arrivalParts.find(p => p.type === 'minute')?.value ?? '00';
+        const dayPeriod = arrivalParts.find(p => p.type === 'dayPeriod')?.value?.toUpperCase() ?? 'AM';
+
+        const h24Parts = new Intl.DateTimeFormat('en-US', {
+            timeZone: tz,
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false,
+        }).formatToParts(arrivalDate);
+        const arrH24 = Number(h24Parts.find(p => p.type === 'hour')?.value ?? 0);
+        const arrM = Number(h24Parts.find(p => p.type === 'minute')?.value ?? 0);
+        const arrivalMinutes = arrH24 * 60 + arrM;
+        const arrDateStr = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(arrivalDate);
+
+        return {
+            todayStr,
+            localTodayStr,
+            arrivalDate,
+            arrivalDateStr: arrDateStr,
+            arrivalMinutes,
+            formattedArrival: `${h12.padStart(2, "0")}:${mStr} ${dayPeriod}`,
+            noticeHours,
+        };
+    })();
+
+    // Helper: Check if a date string represents today
+    const isDateToday = (dStr: string) => {
+        if (!dStr) return false;
+        if (earliestSameDayArrival) {
+            return dStr === earliestSameDayArrival.todayStr || dStr === earliestSameDayArrival.localTodayStr;
+        }
+        const tz = cartItem?.lender_company?.timezone || "America/Chicago";
+        const tzToday = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date());
+        return dStr === tzToday;
+    };
+
     // Date Availability check
     const isDateAvailable = (dateStr: string) => {
         const tz = cartItem.lender_company?.timezone || "America/Chicago";
         const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date());
-        const localTodayStr = formatLocalDate(new Date());
-        const isToday = dateStr === todayStr || dateStr === localTodayStr;
-
-        if (dateStr < todayStr && !isToday) return false;
+        if (dateStr < todayStr && !isDateToday(dateStr)) return false;
         // Same-Day Opt-In Gate: today's date requires same_day_opt_in to be true
-        if (isToday && !sameDayOptIn) return false;
+        if (isDateToday(dateStr)) {
+            if (!sameDayOptIn) return false;
+            if (earliestSameDayArrival) {
+                // If earliest arrival falls on a subsequent day (e.g. after business hours / quiet hours rollover), today cannot be booked
+                if (earliestSameDayArrival.arrivalDateStr > earliestSameDayArrival.todayStr) {
+                    return false;
+                }
+                const wLatest = parseTimeToMinutes(cartItem.employee_profile?.latest_end_time);
+                const is24h = (cartItem.employee_profile?.earliest_start_time?.slice(0, 5) === "00:00" &&
+                    (cartItem.employee_profile?.latest_end_time?.slice(0, 5) === "24:00" ||
+                     cartItem.employee_profile?.latest_end_time?.slice(0, 5) === "00:00" ||
+                     cartItem.employee_profile?.latest_end_time?.startsWith("24")));
+                if (wLatest !== null && !is24h) {
+                    const minShiftM = shiftLengthHours * 60;
+                    if (earliestSameDayArrival.arrivalMinutes + minShiftM > wLatest) {
+                        return false;
+                    }
+                }
+            }
+        }
         if (!availableDatesList || availableDatesList.length === 0 || !availableDatesList.includes(dateStr)) {
             return false;
         }
@@ -463,70 +555,6 @@ export function EditScheduleModal({
 
     const sameDayOptIn = Boolean(cartItem.employee_profile?.same_day_opt_in);
     const isShortNoticeApplied = isShortNotice && sameDayOptIn;
-
-    // Spec: Booking & SLA Timers.md — Part 1: Allowable Start Times for Same-Day Shifts
-    // Earliest Possible Arrival = MAX(Search Time, Business Hours Start) + SLA Timer (30m) + Same-Day Notice Requirement
-    const earliestSameDayArrival = (() => {
-        if (!cartItem) return null;
-        const now = new Date();
-        const tz = cartItem.lender_company?.timezone || "America/Chicago";
-        const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(now);
-        const localTodayStr = (() => {
-            const y = now.getFullYear();
-            const m = String(now.getMonth() + 1).padStart(2, "0");
-            const d = String(now.getDate()).padStart(2, "0");
-            return `${y}-${m}-${d}`;
-        })();
-        const slaConfig: SlaConfig = {
-            businessHoursStart: (cartItem.lender_company?.business_hours_start || "07:00").slice(0, 5),
-            businessHoursEnd: (cartItem.lender_company?.business_hours_end || "17:00").slice(0, 5),
-            quietHoursStart: (cartItem.lender_company?.quiet_hours_start || "20:00").slice(0, 5),
-            quietHoursEnd: (cartItem.lender_company?.quiet_hours_end || "05:00").slice(0, 5),
-            timezone: tz,
-        };
-        const noticeHours = Number(cartItem.employee_profile?.same_day_notice_hours ?? 1.5);
-        const arrivalDate = computeEarliestPossibleArrival(slaConfig, noticeHours, now);
-
-        const arrivalParts = new Intl.DateTimeFormat('en-US', {
-            timeZone: tz,
-            hour: 'numeric',
-            minute: '2-digit',
-            hour12: true,
-        }).formatToParts(arrivalDate);
-        const h12 = arrivalParts.find(p => p.type === 'hour')?.value ?? '12';
-        const mStr = arrivalParts.find(p => p.type === 'minute')?.value ?? '00';
-        const dayPeriod = arrivalParts.find(p => p.type === 'dayPeriod')?.value?.toUpperCase() ?? 'AM';
-
-        const h24Parts = new Intl.DateTimeFormat('en-US', {
-            timeZone: tz,
-            hour: '2-digit',
-            minute: '2-digit',
-            hour12: false,
-        }).formatToParts(arrivalDate);
-        const arrH24 = Number(h24Parts.find(p => p.type === 'hour')?.value ?? 0);
-        const arrM = Number(h24Parts.find(p => p.type === 'minute')?.value ?? 0);
-        const arrivalMinutes = arrH24 * 60 + arrM;
-
-        return {
-            todayStr,
-            localTodayStr,
-            arrivalDate,
-            arrivalMinutes,
-            formattedArrival: `${h12.padStart(2, "0")}:${mStr} ${dayPeriod}`,
-            noticeHours,
-        };
-    })();
-
-    // Helper: Check if a date string represents today
-    const isDateToday = (dStr: string) => {
-        if (!dStr) return false;
-        if (earliestSameDayArrival) {
-            return dStr === earliestSameDayArrival.todayStr || dStr === earliestSameDayArrival.localTodayStr;
-        }
-        const tz = cartItem?.lender_company?.timezone || "America/Chicago";
-        const tzToday = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date());
-        return dStr === tzToday;
-    };
 
     const hasTodaySelected = selectedDates.some(d => isDateToday(d));
 
@@ -1394,7 +1422,7 @@ export function EditScheduleModal({
                         {isShortNoticeApplied && (
                             <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-200 rounded-lg p-2">
                                 <Zap size={13} className="text-amber-600 shrink-0 fill-amber-500" />
-                                <span>⚡ Short-Notice Dispatch applied for upcoming shift</span>
+                                <span>⚡ Short-Notice Dispatch applied</span>
                             </div>
                         )}
 
