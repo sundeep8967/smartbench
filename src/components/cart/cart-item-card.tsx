@@ -106,8 +106,9 @@ export function CartItemCard({ item, onRemove, removing, onEditSchedule }: CartI
 
     // Shifts and schedules formatting
     // Helper to format shift time string
+    const formatHoursVal = (h: number) => Number.isInteger(h) ? `${h} hrs` : `${h.toFixed(1)} hrs`;
     const shiftTimeRangeStr = `${startTimeFormatted} – ${endTimeFormatted}`;
-    const shiftHoursStr = `(${Math.round(billableHoursPerShift)} hrs)`;
+    const shiftHoursStr = `(${formatHoursVal(billableHoursPerShift)})`;
 
     // Compute schedule this period / schedule dates
     interface ScheduleRow {
@@ -171,7 +172,7 @@ export function CartItemCard({ item, onRemove, removing, onEditSchedule }: CartI
                     const cEndFormatted = formatTime12(customShift.end_time) || endTimeFormatted;
                     rowTimeRange = `${cStartFormatted} – ${cEndFormatted}`;
                     const customHours = customShift.hours != null ? Number(customShift.hours) : billableHoursPerShift;
-                    rowHoursLabel = `(${Math.round(customHours)} hrs)`;
+                    rowHoursLabel = `(${formatHoursVal(customHours)})`;
                 }
 
                 scheduleRows.push({
