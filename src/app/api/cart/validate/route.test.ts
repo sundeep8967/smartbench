@@ -55,6 +55,23 @@ describe('/api/cart/validate', () => {
                     return {
                         select: vi.fn().mockReturnThis(),
                         in: vi.fn().mockResolvedValue({ data: workerUsersData }),
+                        eq: vi.fn().mockReturnValue({
+                            maybeSingle: vi.fn().mockResolvedValue({
+                                data: { id: 'borrower_user_1', full_name: 'Borrower Test', mobile_number: '6125551234', is_onboarded: true },
+                                error: null,
+                            }),
+                        }),
+                    };
+                }
+                if (table === 'companies') {
+                    return {
+                        select: vi.fn().mockReturnThis(),
+                        eq: vi.fn().mockReturnValue({
+                            maybeSingle: vi.fn().mockResolvedValue({
+                                data: { id: 'borrower_comp_1', name: 'Borrower Co', address: '123 Main St', contact_phone: '6125559876' },
+                                error: null,
+                            }),
+                        }),
                     };
                 }
                 if (table === 'worker_profiles') {
@@ -68,12 +85,31 @@ describe('/api/cart/validate', () => {
                         select: vi.fn().mockReturnThis(),
                         in: vi.fn().mockReturnThis(),
                         eq: vi.fn().mockResolvedValue({ data: membershipsData }),
+                        update: vi.fn().mockReturnValue({
+                            eq: vi.fn().mockResolvedValue({ data: null, error: null }),
+                        }),
+                    };
+                }
+                if (table === 'insurance_policies') {
+                    const policies = [
+                        { insurance_type: 'General_Liability', expiration_date: '2029-12-31' },
+                        { insurance_type: 'Workers_Compensation', expiration_date: '2029-12-31', is_self_certified_by_lender: true },
+                        { insurance_type: 'Automobile_Liability', expiration_date: '2029-12-31' },
+                    ];
+                    return {
+                        select: vi.fn().mockReturnThis(),
+                        eq: vi.fn().mockReturnValue({
+                            eq: vi.fn().mockResolvedValue({ data: policies, error: null }),
+                        }),
                     };
                 }
                 return {
                     select: vi.fn().mockReturnThis(),
                     in: vi.fn().mockReturnThis(),
                     eq: vi.fn().mockReturnThis(),
+                    update: vi.fn().mockReturnValue({
+                        eq: vi.fn().mockResolvedValue({ data: null, error: null }),
+                    }),
                 };
             }),
         };
@@ -123,5 +159,62 @@ describe('/api/cart/validate', () => {
         expect(json.valid).toBe(false);
         expect(json.invalidItems).toHaveLength(1);
         expect(json.invalidItems[0].reason).toContain('no longer listed');
+    });
+
+    it('should return 400 when borrower user profile is incomplete (missing phone)', async () => {
+        // Mock borrower user with missing mobile number
+        const originalFrom = mockAdminSupabase.from;
+        mockAdminSupabase.from = vi.fn((table: string) => {
+            if (table === 'users') {
+                return {
+                    select: vi.fn().mockReturnThis(),
+                    in: vi.fn().mockResolvedValue({ data: workerUsersData }),
+                    eq: vi.fn().mockReturnValue({
+                        maybeSingle: vi.fn().mockResolvedValue({
+                            data: { id: 'borrower_user_1', full_name: 'Heather Admin', mobile_number: null, is_onboarded: false },
+                            error: null,
+                        }),
+                    }),
+                };
+            }
+            return originalFrom(table);
+        });
+
+        const req = new NextRequest('http://localhost/api/cart/validate');
+        const res = await GET(req);
+        const json = await res.json();
+
+        expect(res.status).toBe(400);
+        expect(json.valid).toBe(false);
+        expect(json.complianceBlocked).toBe(true);
+        expect(json.error).toContain('personal profile is incomplete');
+    });
+
+    it('should return 400 when borrower company profile is incomplete (missing address and phone)', async () => {
+        // Mock borrower company with missing address & phone
+        const originalFrom = mockAdminSupabase.from;
+        mockAdminSupabase.from = vi.fn((table: string) => {
+            if (table === 'companies') {
+                return {
+                    select: vi.fn().mockReturnThis(),
+                    eq: vi.fn().mockReturnValue({
+                        maybeSingle: vi.fn().mockResolvedValue({
+                            data: { id: 'borrower_comp_1', name: 'Unsetup LLC', address: '', contact_phone: '' },
+                            error: null,
+                        }),
+                    }),
+                };
+            }
+            return originalFrom(table);
+        });
+
+        const req = new NextRequest('http://localhost/api/cart/validate');
+        const res = await GET(req);
+        const json = await res.json();
+
+        expect(res.status).toBe(400);
+        expect(json.valid).toBe(false);
+        expect(json.complianceBlocked).toBe(true);
+        expect(json.error).toContain('company profile is incomplete');
     });
 });

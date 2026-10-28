@@ -77,6 +77,39 @@ export async function GET(request: NextRequest) {
 
     const errors: string[] = [];
 
+    // 0. Verify Borrower Account & Company Completeness
+    const { data: borrowerUser } = await adminDb
+        .from('users')
+        .select('id, full_name, mobile_number, is_onboarded')
+        .eq('id', user.id)
+        .maybeSingle();
+
+    if (borrowerUser && (!borrowerUser.full_name?.trim() || !borrowerUser.mobile_number?.trim())) {
+        return NextResponse.json({
+            valid: false,
+            complianceBlocked: true,
+            error: "Your personal profile is incomplete (missing full name or phone number). Please update your Profile in Settings before proceeding to checkout.",
+            errors: ["Your personal profile is incomplete. Please add your full name and phone number in Settings."],
+            invalidItems: [],
+        }, { status: 400 });
+    }
+
+    const { data: borrowerCompany } = await adminDb
+        .from('companies')
+        .select('id, name, address, city, state, zip_code, contact_phone')
+        .eq('id', member.company_id)
+        .maybeSingle();
+
+    if (borrowerCompany && (!borrowerCompany.contact_phone?.trim() || (!borrowerCompany.address?.trim() && !borrowerCompany.zip_code?.trim()))) {
+        return NextResponse.json({
+            valid: false,
+            complianceBlocked: true,
+            error: "Your company profile is incomplete (missing business address or contact phone). Please update your Company Settings before proceeding to checkout.",
+            errors: ["Your company profile is incomplete. Please add your company address and phone in Settings."],
+            invalidItems: [],
+        }, { status: 400 });
+    }
+
     // 0. Verify Borrower Company Insurance Compliance (GL, WC, Auto)
     let maxEndDate = new Date();
     for (const item of cartItems) {

@@ -44,6 +44,46 @@ export async function POST(request: NextRequest) {
         }
 
         const currentStatus = booking.status?.toLowerCase();
+        const now = new Date();
+
+        // Check SLA expiration: A pending booking past its SLA deadline cannot be approved
+        const slaDeadline = (booking as any).sla_deadline_at;
+        if (currentStatus === 'pending' && slaDeadline) {
+            const deadlineTime = new Date(slaDeadline).getTime();
+            if (now.getTime() >= deadlineTime) {
+                // Defensive atomic cleanup: Cancel expired booking and release authorization hold
+                const adminSupabase = await createAdminClient();
+                await adminSupabase
+                    .from('bookings')
+                    .update({
+                        status: 'Cancelled',
+                        sla_timed_out: true,
+                        updated_at: now.toISOString(),
+                    })
+                    .eq('id', booking.id);
+
+                if (booking.stripe_payment_intent_id) {
+                    try {
+                        await stripe.paymentIntents.cancel(booking.stripe_payment_intent_id);
+                    } catch {
+                        // Ignore if already cancelled or released
+                    }
+                }
+
+                const lenderCompany = (booking as any).lender_company;
+                const formattedDeadline = new Date(slaDeadline).toLocaleTimeString('en-US', {
+                    hour: 'numeric',
+                    minute: '2-digit',
+                    hour12: true,
+                    timeZone: lenderCompany?.timezone || 'America/Chicago',
+                });
+
+                return NextResponse.json(
+                    { error: `The SLA approval deadline (${formattedDeadline}) for this booking has expired. The booking can no longer be approved.` },
+                    { status: 400 }
+                );
+            }
+        }
 
         // Issue 2 fix: Role-specific status gates
         if (signatureRole === 'LENDER_ADMIN') {
@@ -95,7 +135,6 @@ export async function POST(request: NextRequest) {
         }
 
         const adminSupabase = await createAdminClient();
-        const now = new Date();
 
         // --- LENDER ADMIN PATH (Row 9): Capture Stripe escrow + mark Confirmed ---
         if (signatureRole === 'LENDER_ADMIN') {

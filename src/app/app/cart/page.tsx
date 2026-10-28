@@ -101,6 +101,15 @@ export default function CartPage() {
 
     // Pre-checkout validation gate
     const handleProceedToCheckout = async () => {
+        if (stripeStatus && !stripeStatus.is_fully_onboarded) {
+            toast({
+                title: "Payment Setup Required",
+                description: "Please complete your payment setup in Settings before booking.",
+                variant: "destructive",
+            });
+            return;
+        }
+
         setValidating(true);
         try {
             const res = await fetch("/api/cart/validate");
@@ -253,9 +262,9 @@ export default function CartPage() {
                             <Button
                                 size="lg"
                                 onClick={handleProceedToCheckout}
-                                disabled={validating || (buyerCompliance !== null && !buyerCompliance.isCompliant)}
+                                disabled={validating || (buyerCompliance !== null && !buyerCompliance.isCompliant) || (stripeStatus !== null && !stripeStatus.is_fully_onboarded)}
                                 className={`w-full sm:w-auto h-12 px-8 text-base font-bold text-white shadow-md rounded-xl cursor-pointer ${
-                                    buyerCompliance && !buyerCompliance.isCompliant
+                                    (buyerCompliance && !buyerCompliance.isCompliant) || (stripeStatus && !stripeStatus.is_fully_onboarded)
                                         ? "bg-gray-400 hover:bg-gray-400 cursor-not-allowed"
                                         : "bg-[#1e3a8a] hover:bg-[#172554]"
                                 }`}
