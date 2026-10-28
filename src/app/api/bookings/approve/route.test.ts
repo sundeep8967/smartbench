@@ -180,4 +180,67 @@ describe('POST /api/bookings/approve - Stripe Multi-Booking Partial Capture Test
             amount_to_capture: 260000,
         });
     });
+
+    it('blocks approval and cancels booking when the SLA window has expired', async () => {
+        // Mock booking with an expired SLA deadline (10 minutes ago)
+        mockClient.from = vi.fn((table: string) => {
+            if (table === 'bookings') {
+                return {
+                    select: vi.fn().mockReturnThis(),
+                    eq: vi.fn().mockReturnThis(),
+                    single: vi.fn().mockResolvedValue({
+                        data: {
+                            id: 'booking-expired-1',
+                            lender_company_id: lenderCoId,
+                            borrower_company_id: 'borrower-co',
+                            worker_id: 'worker-1',
+                            status: 'Pending',
+                            sla_deadline_at: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
+                            stripe_payment_intent_id: 'pi_hold_expired_123',
+                            lender_company: {
+                                id: lenderCoId,
+                                timezone: 'America/Chicago',
+                            },
+                        },
+                        error: null,
+                    }),
+                };
+            }
+            if (table === 'company_members') {
+                return {
+                    select: vi.fn().mockReturnThis(),
+                    eq: vi.fn().mockReturnThis(),
+                    maybeSingle: vi.fn().mockResolvedValue({
+                        data: {
+                            id: 'member-1',
+                            roles: ['admin'],
+                            status: 'Active',
+                        },
+                    }),
+                };
+            }
+            return {
+                select: vi.fn().mockReturnThis(),
+                eq: vi.fn().mockReturnThis(),
+                maybeSingle: vi.fn().mockResolvedValue({ data: null }),
+            };
+        });
+
+        const req = new NextRequest('http://localhost:3000/api/bookings/approve', {
+            method: 'POST',
+            body: JSON.stringify({
+                bookingId: 'booking-expired-1',
+                signatureRole: 'LENDER_ADMIN',
+            }),
+        });
+
+        const res = await POST(req);
+        const data = await res.json();
+
+        expect(res.status).toBe(400);
+        expect(data.error).toContain('SLA approval deadline');
+        expect(data.error).toContain('expired');
+        // Ensure no Stripe capture occurred
+        expect(mockCapture).not.toHaveBeenCalled();
+    });
 });

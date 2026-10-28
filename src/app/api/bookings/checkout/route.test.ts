@@ -121,6 +121,30 @@ describe('/api/bookings/checkout', () => {
                         }),
                     };
                 }
+                if (table === 'users') {
+                    return {
+                        select: vi.fn().mockReturnValue({
+                            eq: vi.fn().mockReturnValue({
+                                maybeSingle: vi.fn().mockResolvedValue({
+                                    data: { id: 'borrower_user_1', full_name: 'John Borrower', mobile_number: '6125551234', is_onboarded: true },
+                                    error: null,
+                                }),
+                            }),
+                        }),
+                    };
+                }
+                if (table === 'projects') {
+                    return {
+                        select: vi.fn().mockReturnValue({
+                            eq: vi.fn().mockReturnValue({
+                                maybeSingle: vi.fn().mockResolvedValue({
+                                    data: { id: 'proj_1', name: 'Downtown Remodel', lat: 44.9778, lng: -93.2650, zip: '55401' },
+                                    error: null,
+                                }),
+                            }),
+                        }),
+                    };
+                }
                 if (table === 'companies') {
                     return {
                         select: vi.fn().mockReturnValue({
@@ -138,6 +162,20 @@ describe('/api/bookings/checkout', () => {
                                 }],
                                 error: null,
                             }),
+                            eq: vi.fn().mockReturnValue({
+                                maybeSingle: vi.fn().mockResolvedValue({
+                                    data: {
+                                        id: 'comp_borrower_1',
+                                        name: 'Acme Builders',
+                                        address: '100 Main St',
+                                        city: 'Minneapolis',
+                                        state: 'MN',
+                                        zip_code: '55401',
+                                        contact_phone: '6125559876',
+                                    },
+                                    error: null,
+                                }),
+                            }),
                         }),
                     };
                 }
@@ -145,7 +183,15 @@ describe('/api/bookings/checkout', () => {
                     return {
                         select: vi.fn().mockReturnValue({
                             in: vi.fn().mockResolvedValue({
-                                data: [{ user_id: 'worker_1', same_day_notice_hours: 1.5, same_day_opt_in: true }],
+                                data: [{
+                                    user_id: 'worker_1',
+                                    same_day_notice_hours: 1.5,
+                                    same_day_opt_in: true,
+                                    lat: 44.9778,
+                                    lng: -93.2650,
+                                    home_zip_code: '55401',
+                                    travel_radius_miles: 50,
+                                }],
                                 error: null,
                             }),
                         }),
@@ -319,5 +365,74 @@ describe('/api/bookings/checkout', () => {
 
         expect(res.status).toBe(400);
         expect(json.error).toMatch(/Cannot book shift|Same-day booking/);
+    });
+
+    it('blocks checkout with 400 when borrower account profile is incomplete', async () => {
+        // Mock incomplete borrower profile (missing mobile number)
+        const originalFrom = mockAdmin.from;
+        mockAdmin.from = vi.fn((table: string) => {
+            if (table === 'users') {
+                return {
+                    select: vi.fn().mockReturnValue({
+                        eq: vi.fn().mockReturnValue({
+                            maybeSingle: vi.fn().mockResolvedValue({
+                                data: { id: 'borrower_user_1', full_name: 'John Incomplete', mobile_number: null, is_onboarded: false },
+                                error: null,
+                            }),
+                        }),
+                    }),
+                };
+            }
+            return originalFrom(table);
+        });
+
+        const req = new NextRequest('http://localhost/api/bookings/checkout', {
+            method: 'POST',
+            body: JSON.stringify({
+                paymentMethodId: 'pm_card_visa',
+                bookingType: 'Short-Term',
+            }),
+        });
+
+        const res = await POST(req);
+        const json = await res.json();
+
+        expect(res.status).toBe(400);
+        expect(json.error).toContain('Incomplete Profile');
+    });
+
+    it('blocks checkout with 400 when project exceeds worker travel radius', async () => {
+        // Mock project far away (Duluth, MN ~150 miles away from Minneapolis)
+        const originalFrom = mockAdmin.from;
+        mockAdmin.from = vi.fn((table: string) => {
+            if (table === 'projects') {
+                return {
+                    select: vi.fn().mockReturnValue({
+                        eq: vi.fn().mockReturnValue({
+                            maybeSingle: vi.fn().mockResolvedValue({
+                                data: { id: 'proj_far', name: 'Duluth Port Job', lat: 46.7867, lng: -92.1005, zip: '55802' },
+                                error: null,
+                            }),
+                        }),
+                    }),
+                };
+            }
+            return originalFrom(table);
+        });
+
+        const req = new NextRequest('http://localhost/api/bookings/checkout', {
+            method: 'POST',
+            body: JSON.stringify({
+                paymentMethodId: 'pm_card_visa',
+                bookingType: 'Short-Term',
+                projectId: 'proj_far',
+            }),
+        });
+
+        const res = await POST(req);
+        const json = await res.json();
+
+        expect(res.status).toBe(400);
+        expect(json.error).toContain('exceeds the worker\'s maximum travel radius');
     });
 });

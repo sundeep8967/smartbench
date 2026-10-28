@@ -91,67 +91,6 @@ export default async function TimeClockPage({
         }
     }
 
-    // Fallback 2: Worker testing / simulation fallback
-    // If no active booking is scheduled for today, fetch the worker's most recent confirmed/active booking
-    if (!resolvedBookingRes.data) {
-        const { data: latestBooking } = await supabase
-            .from('bookings')
-            .select('id, borrower_company_id, start_date, end_date, status, lender_company_id, insurance_status, shift_start_time, shift_end_time, project:projects(id, name, address)')
-            .eq('worker_id', user.id)
-            .in('status', ['Confirmed', 'Active', 'confirmed', 'active'])
-            .order('created_at', { ascending: false })
-            .limit(1)
-            .maybeSingle();
-
-        if (latestBooking) {
-            resolvedBookingRes = { data: latestBooking, error: null } as any;
-        }
-    }
-
-    // Fallback 3: If still no booking exists at all for this user, check any company booking or project so worker can test Take Photo & Clock In immediately
-    if (!resolvedBookingRes.data) {
-        const adminSupabase = await createAdminClient();
-        const { data: companyBooking } = await adminSupabase
-            .from('bookings')
-            .select('id, borrower_company_id, start_date, end_date, status, lender_company_id, insurance_status, shift_start_time, shift_end_time, project:projects(id, name, address)')
-            .or(`borrower_company_id.eq.${member.company_id},lender_company_id.eq.${member.company_id}`)
-            .order('created_at', { ascending: false })
-            .limit(1)
-            .maybeSingle();
-
-        if (companyBooking) {
-            resolvedBookingRes = { data: companyBooking, error: null } as any;
-        } else {
-            // Find any project in the user's company or create a simulated test booking
-            const { data: anyProject } = await adminSupabase
-                .from('projects')
-                .select('id, name, address')
-                .eq('company_id', member.company_id)
-                .limit(1)
-                .maybeSingle();
-
-            resolvedBookingRes = {
-                data: {
-                    id: "test-booking-demo",
-                    borrower_company_id: member.company_id,
-                    start_date: todayStr,
-                    end_date: todayStr,
-                    status: "Confirmed",
-                    lender_company_id: member.company_id,
-                    insurance_status: "Verified",
-                    shift_start_time: "08:00",
-                    shift_end_time: "16:30",
-                    project: anyProject || {
-                        id: "demo-project-id",
-                        name: "SmartBench Jobsite Project",
-                        address: "Active Jobsite Location",
-                    },
-                },
-                error: null,
-            } as any;
-        }
-    }
-
     console.log("=== resolvedBookingRes.data ===", JSON.stringify(resolvedBookingRes.data, null, 2));
 
     let todayTimeEntry = null;
