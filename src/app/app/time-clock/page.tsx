@@ -221,7 +221,8 @@ export default async function TimeClockPage({
         const fallbackRecent = (recentShiftsRes.data as any[] || []).find((s: any) => {
             if (!s.clock_out) return false;
             const shiftDateStr = new Date(s.clock_in).toISOString().split('T')[0];
-            return shiftDateStr === todayStr || s.booking_id === booking.id;
+            const localShiftDate = new Date(s.clock_in).toLocaleDateString("en-CA"); // YYYY-MM-DD
+            return shiftDateStr === todayStr || localShiftDate === todayStr || s.booking_id === booking.id;
         });
         todayTimeEntry = todayEntries[0] || fallbackRecent || null;
         breakPolicy = policyRes.data;
@@ -257,10 +258,13 @@ export default async function TimeClockPage({
 
         (listToSum || []).forEach((e: any) => {
             if (e.clock_in && e.clock_out) {
-                const dur = Math.max(
+                const diffMs = new Date(e.clock_out).getTime() - new Date(e.clock_in).getTime();
+                const rawDur = Math.max(
                     0,
-                    Math.round((new Date(e.clock_out).getTime() - new Date(e.clock_in).getTime()) / 60000) - (e.total_break_minutes || 0)
+                    Math.round(diffMs / 60000) - (e.total_break_minutes || 0)
                 );
+                // Corner case: short shift under 6 mins counts as at least 6 mins (0.1h)
+                const dur = (diffMs > 0 && rawDur === 0) ? 6 : rawDur;
                 totalMinutesWorkedToday += dur;
             }
         });
