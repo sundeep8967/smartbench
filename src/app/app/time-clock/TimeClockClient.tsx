@@ -231,11 +231,12 @@ export default function TimeClockClient({
 
     // Dynamic scheduled hours for active shift
     const effectiveScheduledShiftHours = useMemo(() => {
-        if (scheduledShiftHours !== undefined) return scheduledShiftHours;
+        if (scheduledShiftHours === 0) return 0;
         if (activeBooking?.shift_start_time && activeBooking?.shift_end_time) {
             const dur = parseDurationFromTimes(activeBooking.shift_start_time, activeBooking.shift_end_time);
             if (dur !== null && dur > 0) return dur;
         }
+        if (scheduledShiftHours !== undefined && scheduledShiftHours > 0) return scheduledShiftHours;
         return 8;
     }, [activeBooking?.shift_start_time, activeBooking?.shift_end_time, scheduledShiftHours]);
 

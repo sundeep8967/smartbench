@@ -453,9 +453,9 @@ export default function TimesheetPanel({
         return (booking as any)?.shift_hours || null;
     }, [booking?.shift_start_time, booking?.shift_end_time, (booking as any)?.shift_hours]);
 
-    const effectiveBaseHours = scheduledShiftHours && scheduledShiftHours > 0 
-        ? scheduledShiftHours 
-        : derivedBookingHours || 8;
+    const effectiveBaseHours = derivedBookingHours && derivedBookingHours > 0
+        ? derivedBookingHours
+        : (scheduledShiftHours && scheduledShiftHours > 0 ? scheduledShiftHours : 8);
 
     const shiftHours = useMemo(() => {
         if (isActiveShift) return effectiveBaseHours;
