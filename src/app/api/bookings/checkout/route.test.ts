@@ -134,6 +134,7 @@ describe('/api/bookings/checkout', () => {
                                     quiet_hours_end: '05:00',
                                     company_rep_delegation_id: null,
                                     minimum_shift_length_hours: 8,
+                                    same_day_opt_in: true,
                                 }],
                                 error: null,
                             }),
@@ -144,7 +145,7 @@ describe('/api/bookings/checkout', () => {
                     return {
                         select: vi.fn().mockReturnValue({
                             in: vi.fn().mockResolvedValue({
-                                data: [{ user_id: 'worker_1', same_day_notice_hours: 1.5 }],
+                                data: [{ user_id: 'worker_1', same_day_notice_hours: 1.5, same_day_opt_in: true }],
                                 error: null,
                             }),
                         }),
@@ -257,5 +258,66 @@ describe('/api/bookings/checkout', () => {
 
         expect(res.status).toBe(403);
         expect(json.error).toContain('Forbidden');
+    });
+
+    it('blocks checkout with 400 when same-day booking start time is earlier than earliest allowable arrival', async () => {
+        const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date());
+
+        mockClient.from = vi.fn((table: string) => {
+            if (table === 'company_members') {
+                return {
+                    select: vi.fn().mockReturnValue({
+                        eq: vi.fn().mockReturnValue({
+                            eq: vi.fn().mockReturnValue({
+                                maybeSingle: vi.fn().mockResolvedValue({
+                                    data: {
+                                        company_id: 'comp_borrower_1',
+                                        roles: ['admin'],
+                                        company: { name: 'Acme Builders', ot_rate_type: '1.5x' },
+                                    },
+                                    error: null,
+                                }),
+                            }),
+                        }),
+                    }),
+                };
+            }
+            if (table === 'cart_items') {
+                return {
+                    select: vi.fn().mockReturnValue({
+                        eq: vi.fn().mockResolvedValue({
+                            data: [{
+                                id: 'cart_item_same_day_violating',
+                                worker_id: 'worker_1',
+                                hourly_rate: 45,
+                                start_date: todayStr,
+                                end_date: todayStr,
+                                selected_dates: [todayStr],
+                                shift_start_time: '06:00', // Unreasonably early for same-day
+                                shift_end_time: '14:00',
+                                shift_hours: 8,
+                                booking_type: 'Short-Term',
+                            }],
+                            error: null,
+                        }),
+                    }),
+                };
+            }
+            return mockClient;
+        });
+
+        const req = new NextRequest('http://localhost/api/bookings/checkout', {
+            method: 'POST',
+            body: JSON.stringify({
+                paymentMethodId: 'pm_card_visa',
+                bookingType: 'Short-Term',
+            }),
+        });
+
+        const res = await POST(req);
+        const json = await res.json();
+
+        expect(res.status).toBe(400);
+        expect(json.error).toMatch(/Cannot book shift|Same-day booking/);
     });
 });
