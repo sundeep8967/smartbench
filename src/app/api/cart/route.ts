@@ -494,6 +494,8 @@ export async function POST(request: NextRequest) {
         const arrM = Number(h24Parts.find(p => p.type === 'minute')?.value ?? 0);
         const earliestArrivalMinutes = arrH24 * 60 + arrM;
 
+        const arrDateStr = new Intl.DateTimeFormat('en-CA', { timeZone: lenderTz }).format(earliestArrival);
+
         const arrivalParts = new Intl.DateTimeFormat('en-US', {
             timeZone: lenderTz,
             hour: 'numeric',
@@ -504,6 +506,13 @@ export async function POST(request: NextRequest) {
         const mStr = arrivalParts.find(p => p.type === 'minute')?.value ?? '00';
         const dayPeriod = arrivalParts.find(p => p.type === 'dayPeriod')?.value?.toUpperCase() ?? 'AM';
         const formattedArrival = `${h12.padStart(2, "0")}:${mStr} ${dayPeriod}`;
+
+        // If earliest allowable arrival has rolled over to tomorrow or later, same-day booking for today is no longer possible
+        if (arrDateStr > todayStrInLenderTz) {
+            return NextResponse.json({
+                error: `Same-day booking for today is no longer available. The earliest allowable arrival time is ${formattedArrival} on ${arrDateStr}.`
+            }, { status: 400 });
+        }
 
         // Validate shift_start_time
         if (shift_start_time) {

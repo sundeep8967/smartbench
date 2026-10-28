@@ -419,11 +419,13 @@ export function WorkerProfileModal({
         const arrH24 = Number(h24Parts.find(p => p.type === 'hour')?.value ?? 0);
         const arrM = Number(h24Parts.find(p => p.type === 'minute')?.value ?? 0);
         const arrivalMinutes = arrH24 * 60 + arrM;
+        const arrDateStr = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(arrivalDate);
 
         return {
             todayStr,
             localTodayStr,
             arrivalDate,
+            arrivalDateStr: arrDateStr,
             arrivalMinutes,
             formattedArrival: `${h12.padStart(2, "0")}:${mStr} ${dayPeriod}`,
             noticeHours,
@@ -646,8 +648,12 @@ export function WorkerProfileModal({
         // Same-Day Opt-In Gate: today's date requires same_day_opt_in to be true
         if (isDateToday(dateStr)) {
             if (!worker.same_day_opt_in) return false;
-            // If earliest allowable arrival + minimum shift length exceeds latest end time, today cannot be booked
             if (earliestSameDayArrival) {
+                // If earliest arrival falls on a subsequent day (e.g. after business hours / quiet hours rollover), today cannot be booked
+                if (earliestSameDayArrival.arrivalDateStr > earliestSameDayArrival.todayStr) {
+                    return false;
+                }
+                // If earliest allowable arrival + minimum shift length exceeds latest end time, today cannot be booked
                 const wLatest = parseTimeToMinutes(worker.latest_end_time);
                 if (wLatest !== null && !isWorker24h) {
                     const minShiftM = minHours * 60;
@@ -2554,7 +2560,7 @@ export function WorkerProfileModal({
                             {isShortNoticeApplied && (
                                 <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-200 rounded-lg p-2.5 animate-in fade-in duration-150">
                                     <Zap size={14} className="text-amber-600 shrink-0 fill-amber-500" />
-                                    <span>⚡ Short-Notice Dispatch applied for upcoming shift</span>
+                                    <span>⚡ Short-Notice Dispatch applied</span>
                                 </div>
                             )}
 
