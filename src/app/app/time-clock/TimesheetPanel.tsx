@@ -436,14 +436,37 @@ export default function TimesheetPanel({
         label: string;
         currentISO: string | null;
     } | null>(null);
+    // Compute shift hours for break section logic:
+    // 1. If scheduledShiftHours is provided and > 0, use it as baseline
+    // 2. Otherwise derive from booking start/end times if available
+    // 3. Fall back to completed timeEntry elapsed hours, or 8h default
+    const derivedBookingHours = useMemo(() => {
+        if (booking?.shift_start_time && booking?.shift_end_time) {
+            const [sh, sm] = booking.shift_start_time.split(':').map(Number);
+            const [eh, em] = booking.shift_end_time.split(':').map(Number);
+            if (!isNaN(sh) && !isNaN(eh)) {
+                let diff = (eh * 60 + (em || 0)) - (sh * 60 + (sm || 0));
+                if (diff <= 0) diff += 24 * 60;
+                return diff / 60;
+            }
+        }
+        return (booking as any)?.shift_hours || null;
+    }, [booking?.shift_start_time, booking?.shift_end_time, (booking as any)?.shift_hours]);
 
-    // Compute shift hours for break section logic
+    const effectiveBaseHours = scheduledShiftHours && scheduledShiftHours > 0 
+        ? scheduledShiftHours 
+        : derivedBookingHours || 8;
+
     const shiftHours = useMemo(() => {
-        if (isActiveShift) return scheduledShiftHours;
-        if (timeEntry) return calcShiftHours(timeEntry, isActiveShift, scheduledShiftHours);
-        if (form.clockIn && form.clockOut) return calcManualHours(form.clockIn, form.clockOut) || scheduledShiftHours;
-        return scheduledShiftHours;
-    }, [timeEntry, isActiveShift, form.clockIn, form.clockOut, scheduledShiftHours]);
+        if (isActiveShift) return effectiveBaseHours;
+        if (timeEntry?.clock_in && timeEntry?.clock_out) {
+            // For a completed shift, the schedule policy was established by the booked shift duration
+            return effectiveBaseHours;
+        }
+        if (timeEntry) return calcShiftHours(timeEntry, isActiveShift, effectiveBaseHours);
+        if (form.clockIn && form.clockOut) return calcManualHours(form.clockIn, form.clockOut) || effectiveBaseHours;
+        return effectiveBaseHours;
+    }, [timeEntry, isActiveShift, form.clockIn, form.clockOut, effectiveBaseHours]);
 
     const parsedBreaks = useMemo(() => parseBreaksFromEntry(timeEntry), [timeEntry]);
 
