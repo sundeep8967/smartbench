@@ -12,7 +12,7 @@ interface Props {
     booking: any;
     open: boolean;
     onOpenChange: (open: boolean) => void;
-    onSuccess: () => void;
+    onSuccess: (actualHoursWorked?: number) => void;
     userRole?: "supervisor" | "worker";
     scheduledHours?: number;
     actualHoursWorked?: number;
@@ -287,7 +287,7 @@ export function EndBookingModal({
                     : `Settlement completed. Refund of $${data.settlement?.borrowerRefundAmount?.toFixed(2) ?? '0.00'} processed.`,
             });
 
-            onSuccess();
+            onSuccess(Number(actualHours));
             handleClose();
         } catch (err: any) {
             toast({ title: "Submission Error", description: err.message, variant: "destructive" });

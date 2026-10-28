@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import {
     Coffee, LogOut, Clock, Play, Loader2, MapPin, MapPinOff,
     Building2, Calendar, ChevronRight, AlertCircle, Thermometer,
-    CheckCircle2, Check, X, UserX
+    CheckCircle2, Check, X, UserX, HardHat
 } from "lucide-react";
 import { useToast, toast } from "@/components/ui/use-toast";
 import { useRouter } from "next/navigation";
@@ -92,7 +92,7 @@ function parseMinutesFromTimeStr(t?: string | null): number | null {
     return hour * 60 + minute;
 }
 
-function parseDurationFromTimes(start?: string | null, end?: string | null): number | null {
+export function parseDurationFromTimes(start?: string | null, end?: string | null): number | null {
     const sMin = parseMinutesFromTimeStr(start);
     const eMin = parseMinutesFromTimeStr(end);
     if (sMin === null || eMin === null) return null;
@@ -162,6 +162,7 @@ export default function TimeClockClient({
     todayOvertimeRequests = [],
     totalHoursWorkedToday = 0,
     scheduledShiftHours = 8,
+    isSupervisorOrAdmin = false,
 }: {
     initialActiveShift: TimeEntry | null;
     recentShifts: TimeEntry[];
@@ -171,6 +172,7 @@ export default function TimeClockClient({
     todayOvertimeRequests?: any[];
     totalHoursWorkedToday?: number;
     scheduledShiftHours?: number;
+    isSupervisorOrAdmin?: boolean;
 }) {
     const { toast } = useToast();
     const router = useRouter();
@@ -229,11 +231,13 @@ export default function TimeClockClient({
 
     // Dynamic scheduled hours for active shift
     const effectiveScheduledShiftHours = useMemo(() => {
+        if (scheduledShiftHours === 0) return 0;
         if (activeBooking?.shift_start_time && activeBooking?.shift_end_time) {
             const dur = parseDurationFromTimes(activeBooking.shift_start_time, activeBooking.shift_end_time);
             if (dur !== null && dur > 0) return dur;
         }
-        return scheduledShiftHours || 8;
+        if (scheduledShiftHours !== undefined && scheduledShiftHours > 0) return scheduledShiftHours;
+        return 8;
     }, [activeBooking?.shift_start_time, activeBooking?.shift_end_time, scheduledShiftHours]);
 
 
@@ -496,10 +500,30 @@ export default function TimeClockClient({
         return Math.max(0, Math.round((totalMins / 60) * 10) / 10);
     }, [optimisticActiveShift, currentTimeMs]);
 
+    const [completedShiftFallback, setCompletedShiftFallback] = useState<any | null>(null);
+
+    // Compute effective completed hours worked today so it doesn't show 0.0h if page has not reloaded
+    const displayWorkedHours = useMemo(() => {
+        if (completedShiftFallback?.worked_hours !== undefined && completedShiftFallback.worked_hours > 0) {
+            return Math.round(completedShiftFallback.worked_hours * 10) / 10;
+        }
+        if (totalHoursWorkedToday > 0) return totalHoursWorkedToday;
+        const entry = completedShiftFallback || (todayTimeEntry?.clock_out ? todayTimeEntry : null) || (recentShifts && recentShifts[0]?.clock_out ? recentShifts[0] : null);
+        if (entry?.clock_in && entry?.clock_out) {
+            const diffMs = new Date(entry.clock_out).getTime() - new Date(entry.clock_in).getTime();
+            const rawMins = Math.max(0, Math.round(diffMs / 60000) - (entry.total_break_minutes || 0));
+            // Corner-case: If worker clocked in and out within < 6 minutes (e.g. testing or quick early exit),
+            // diffMs > 0 should show at least 0.1h rather than 0.0h
+            const mins = (diffMs > 0 && rawMins === 0) ? 6 : rawMins;
+            return Math.max(0.1, Math.round((mins / 60) * 10) / 10);
+        }
+        return 0;
+    }, [totalHoursWorkedToday, completedShiftFallback, todayTimeEntry, recentShifts]);
+
     const isShiftCompletedToday = useMemo(() => {
         // If currently in an active shift, shift is in progress (not completed)
         if (optimisticActiveShift) return false;
-        if (justClockedOut) return true;
+        if (justClockedOut || completedShiftFallback) return true;
         if (todayTimeEntry && todayTimeEntry.clock_out) return true;
         if (totalHoursWorkedToday > 0) return true;
 
@@ -513,12 +537,17 @@ export default function TimeClockClient({
         if (hasRecentShiftCompletedToday) return true;
 
         return false;
-    }, [todayTimeEntry, totalHoursWorkedToday, optimisticActiveShift, justClockedOut, recentShifts]);
+    }, [todayTimeEntry, totalHoursWorkedToday, optimisticActiveShift, justClockedOut, completedShiftFallback, recentShifts]);
 
     const effectiveTodayEntry = useMemo(() => {
-        if (!todayTimeEntry && !optimisticActiveShift) return null;
-        if (!todayTimeEntry) {
-            return optimisticActiveShift ? {
+        // Priority 1: If worker just clocked out or ended shift early in this session, completedShiftFallback is the ground truth
+        if (!optimisticActiveShift && completedShiftFallback) {
+            return completedShiftFallback;
+        }
+
+        // Priority 2: Active shift in progress
+        if (optimisticActiveShift) {
+            return {
                 id: optimisticActiveShift.id,
                 clock_in: optimisticActiveShift.clock_in,
                 clock_out: optimisticActiveShift.clock_out,
@@ -526,28 +555,48 @@ export default function TimeClockClient({
                 break_end: optimisticActiveShift.break_end,
                 total_break_minutes: optimisticActiveShift.total_break_minutes || 0,
                 status: optimisticActiveShift.status || 'Active',
-                notes: optimisticActiveShift.notes ?? null,
-            } : null;
-        }
-        if (optimisticActiveShift) {
-            return {
-                ...todayTimeEntry,
-                clock_in: optimisticActiveShift.clock_in ?? todayTimeEntry.clock_in,
-                clock_out: optimisticActiveShift.clock_out ?? todayTimeEntry.clock_out,
-                break_start: optimisticActiveShift.break_start !== undefined ? optimisticActiveShift.break_start : todayTimeEntry.break_start,
-                break_end: optimisticActiveShift.break_end !== undefined ? optimisticActiveShift.break_end : todayTimeEntry.break_end,
-                total_break_minutes: optimisticActiveShift.total_break_minutes ?? todayTimeEntry.total_break_minutes,
-                notes: optimisticActiveShift.notes !== undefined ? optimisticActiveShift.notes : todayTimeEntry.notes,
+                notes: optimisticActiveShift.notes ?? (todayTimeEntry?.notes || null),
             };
         }
-        return todayTimeEntry;
-    }, [todayTimeEntry, optimisticActiveShift]);
+
+        // Priority 3: Completed todayTimeEntry from SSR
+        if (todayTimeEntry && todayTimeEntry.clock_out) {
+            return todayTimeEntry;
+        }
+
+        // Priority 4: If todayTimeEntry is still open or missing, search recentShifts for any completed shift from today or matching this booking
+        if (recentShifts && recentShifts.length > 0) {
+            const todayDateStr = new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+            const todayIsoDate = new Date().toISOString().split("T")[0];
+            const matchingShift = recentShifts.find(s => {
+                if (!s.clock_out) return false;
+                const sDate = new Date(s.clock_in).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+                const sIso = new Date(s.clock_in).toISOString().split("T")[0];
+                return sDate === todayDateStr || sIso === todayIsoDate || (activeBooking?.id && (s as any).booking_id === activeBooking.id);
+            });
+            if (matchingShift) {
+                return {
+                    id: matchingShift.id,
+                    clock_in: matchingShift.clock_in,
+                    clock_out: matchingShift.clock_out,
+                    break_start: matchingShift.break_start || null,
+                    break_end: matchingShift.break_end || null,
+                    total_break_minutes: matchingShift.total_break_minutes || 0,
+                    status: matchingShift.status || 'Pending_Verification',
+                    notes: matchingShift.notes ?? null,
+                };
+            }
+        }
+
+        // Priority 5: Fall back to todayTimeEntry if it exists, else null
+        return todayTimeEntry || null;
+    }, [todayTimeEntry, optimisticActiveShift, completedShiftFallback, recentShifts, justClockedOut]);
 
     const clockInTime = optimisticActiveShift?.clock_in;
 
     // Determine if user can clock out (after taking a break, or after all required breaks, or if shift has no breaks required)
     const allRequiredBreaksCompleted = useMemo(() => {
-        const requiredSections = getBreakSections(scheduledShiftHours, breakPolicy);
+        const requiredSections = getBreakSections(effectiveScheduledShiftHours, breakPolicy);
         // If the shift has no breaks required by policy, Clock Out is available immediately
         if (requiredSections.length === 0) return true;
 
@@ -562,7 +611,7 @@ export default function TimeClockClient({
         });
 
         return hasCompletedAllRequired;
-    }, [scheduledShiftHours, breakPolicy, effectiveTodayEntry]);
+    }, [effectiveScheduledShiftHours, breakPolicy, effectiveTodayEntry]);
 
     // ─── Action Handler ───────────────────────────────────────────────────────
 
@@ -606,6 +655,16 @@ export default function TimeClockClient({
                 await timeClockAction(action, effectiveProjectId, optimisticActiveShift?.id, gps, photoUrl, draftData);
                 if (action === "clock_out") {
                     setJustClockedOut(true);
+                    setCompletedShiftFallback({
+                        id: optimisticActiveShift?.id || todayTimeEntry?.id || 'completed-shift',
+                        clock_in: draftData?.clock_in || optimisticActiveShift?.clock_in || todayTimeEntry?.clock_in || new Date().toISOString(),
+                        clock_out: draftData?.clock_out || new Date().toISOString(),
+                        break_start: null,
+                        break_end: null,
+                        total_break_minutes: draftData?.total_break_minutes ?? (optimisticActiveShift?.total_break_minutes || todayTimeEntry?.total_break_minutes || 0),
+                        status: 'Pending_Verification',
+                        notes: optimisticActiveShift?.notes || todayTimeEntry?.notes || null,
+                    });
                 }
                 const messages: Record<string, string> = {
                     clock_in: `Clocked in!${gps ? " 📍 Location captured." : " (no GPS)"}`,
@@ -795,6 +854,18 @@ export default function TimeClockClient({
                             Offline Mode
                         </span>
                     )}
+                    {isSupervisorOrAdmin && (
+                        <Link href="/app/time-clock?view=supervisor">
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                className="bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-300 font-bold text-xs gap-1.5 shadow-xs"
+                            >
+                                <HardHat size={14} className="text-amber-600" />
+                                Supervisor Portal
+                            </Button>
+                        </Link>
+                    )}
                     <div className="flex items-center text-sm font-medium text-text-tertiary bg-white px-3 py-1.5 rounded-md border border-card-border shadow-sm">
                         <Clock size={16} className="mr-2 text-text-tertiary" />
                         {today}
@@ -845,9 +916,18 @@ export default function TimeClockClient({
                                         </p>
                                         <p className="text-xs text-text-secondary truncate mt-0.5">
                                             {activeBooking.lender_company_name ?? "Lender Company"} &nbsp;·&nbsp;
-                                            {activeBooking.start_date && activeBooking.end_date && activeBooking.start_date !== activeBooking.end_date
-                                                ? `${new Date(activeBooking.start_date + 'T00:00:00').toLocaleDateString("en-US", { month: "short", day: "numeric" })} – ${new Date(activeBooking.end_date + 'T00:00:00').toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`
-                                                : new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                                            {(() => {
+                                                const todayFormatted = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+                                                if (activeBooking.start_date && activeBooking.end_date) {
+                                                    const todayYMD = new Date().toISOString().split("T")[0];
+                                                    const isWithin = activeBooking.start_date <= todayYMD && activeBooking.end_date >= todayYMD;
+                                                    if (isWithin) {
+                                                        return `Today, ${todayFormatted}`;
+                                                    }
+                                                    return `${new Date(activeBooking.start_date + 'T00:00:00').toLocaleDateString("en-US", { month: "short", day: "numeric" })} – ${new Date(activeBooking.end_date + 'T00:00:00').toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`;
+                                                }
+                                                return todayFormatted;
+                                            })()}
                                             {activeBooking.shift_start_time && activeBooking.shift_end_time && (
                                                 <span className="ml-1 text-text-tertiary">
                                                     ({formatScheduledTime(activeBooking.shift_start_time)} – {formatScheduledTime(activeBooking.shift_end_time)})
@@ -1093,8 +1173,27 @@ export default function TimeClockClient({
                                         scheduledHours={effectiveScheduledShiftHours}
                                         actualHoursWorked={currentActualHoursWorked}
                                         initialReasonCode={endShiftReasonCode}
-                                        onSuccess={() => {
+                                        onSuccess={(submittedActualHours?: number) => {
+                                            startTransition(() => {
+                                                addOptimisticAction({ action: "clock_out" });
+                                            });
                                             setJustClockedOut(true);
+                                            const resolvedWorkedHours = (submittedActualHours !== undefined && submittedActualHours > 0)
+                                                ? submittedActualHours
+                                                : currentActualHoursWorked > 0
+                                                ? currentActualHoursWorked
+                                                : 0.1;
+                                            setCompletedShiftFallback({
+                                                id: optimisticActiveShift?.id || todayTimeEntry?.id || 'completed-shift',
+                                                clock_in: optimisticActiveShift?.clock_in || todayTimeEntry?.clock_in || new Date().toISOString(),
+                                                clock_out: new Date().toISOString(),
+                                                break_start: null,
+                                                break_end: null,
+                                                total_break_minutes: optimisticActiveShift?.total_break_minutes || todayTimeEntry?.total_break_minutes || 0,
+                                                status: 'Pending_Verification',
+                                                notes: optimisticActiveShift?.notes || todayTimeEntry?.notes || null,
+                                                worked_hours: resolvedWorkedHours,
+                                            });
                                             router.refresh();
                                         }}
                                     />
@@ -1161,7 +1260,7 @@ export default function TimeClockClient({
                                         <CheckCircle2 size={30} className="text-blue-600" />
                                     </div>
                                     <h2 className="text-xl font-bold text-gray-900 mb-2">
-                                        Shift Completed for Today ({totalHoursWorkedToday.toFixed(1)}h worked)
+                                        Shift Completed for Today ({displayWorkedHours.toFixed(1)}h worked)
                                     </h2>
                                     <p className="text-text-secondary mb-4 max-w-sm text-sm">
                                         You have clocked out of your shift for today. If your supervisor asks you to return or work overtime, they will request it through the app. Once approved, you can clock back in.
@@ -1279,7 +1378,7 @@ export default function TimeClockClient({
                         booking={activeBooking}
                         breakPolicy={breakPolicy}
                         isActiveShift={!!optimisticActiveShift}
-                        scheduledShiftHours={scheduledShiftHours}
+                        scheduledShiftHours={effectiveScheduledShiftHours}
                     />
                 )}
 

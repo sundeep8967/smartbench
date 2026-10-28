@@ -217,7 +217,14 @@ export default async function TimeClockPage({
         ]);
 
         const todayEntries = (timeEntriesRes.data as any[]) || [];
-        todayTimeEntry = todayEntries[0] || null;
+        // If todayEntries is empty, check recentShiftsRes for any entry completed today or matching this booking
+        const fallbackRecent = (recentShiftsRes.data as any[] || []).find((s: any) => {
+            if (!s.clock_out) return false;
+            const shiftDateStr = new Date(s.clock_in).toISOString().split('T')[0];
+            const localShiftDate = new Date(s.clock_in).toLocaleDateString("en-CA"); // YYYY-MM-DD
+            return shiftDateStr === todayStr || localShiftDate === todayStr || s.booking_id === booking.id;
+        });
+        todayTimeEntry = todayEntries[0] || fallbackRecent || null;
         breakPolicy = policyRes.data;
         lenderCompanyName = companyRes.data?.name ?? null;
         todayOvertimeRequests = (overtimeReqRes.data as any[]) || [];
@@ -245,12 +252,19 @@ export default async function TimeClockPage({
             .gte('clock_in', `${todayStr}T00:00:00+00:00`)
             .not('clock_out', 'is', null);
 
-        (allTodayEntries || []).forEach((e: any) => {
+        const listToSum = (allTodayEntries && allTodayEntries.length > 0)
+            ? allTodayEntries
+            : (todayTimeEntry?.clock_out ? [todayTimeEntry] : []);
+
+        (listToSum || []).forEach((e: any) => {
             if (e.clock_in && e.clock_out) {
-                const dur = Math.max(
+                const diffMs = new Date(e.clock_out).getTime() - new Date(e.clock_in).getTime();
+                const rawDur = Math.max(
                     0,
-                    Math.round((new Date(e.clock_out).getTime() - new Date(e.clock_in).getTime()) / 60000) - (e.total_break_minutes || 0)
+                    Math.round(diffMs / 60000) - (e.total_break_minutes || 0)
                 );
+                // Corner case: short shift under 6 mins counts as at least 6 mins (0.1h)
+                const dur = (diffMs > 0 && rawDur === 0) ? 6 : rawDur;
                 totalMinutesWorkedToday += dur;
             }
         });
@@ -292,12 +306,11 @@ export default async function TimeClockPage({
 
     // ── Supervisor Jobsite Oversight View ──────────────────────────────────
     // If user is a supervisor/manager/admin AND has no personal active shift,
-    // show the Jobsite Oversight view for all borrowed workers scheduled on their job sites.
-    // If the user explicitly requested ?view=worker or has an active personal booking to clock into (and did not explicitly ask for ?view=supervisor), prioritize Worker view.
+    // show the Jobsite Oversight view for borrowed workers scheduled on their job sites.
+    // If user requested ?view=worker, show Worker view.
     const shouldShowSupervisorView = 
         requestedView === 'supervisor' ||
-        (isSupervisorOrAdmin && !activeShiftRes.data && !resolvedBookingRes.data && requestedView !== 'worker') ||
-        (isSupervisorOrAdmin && !activeShiftRes.data && requestedView === 'supervisor');
+        (isSupervisorOrAdmin && !activeShiftRes.data && requestedView !== 'worker');
 
     if (shouldShowSupervisorView) {
         const adminSupabase = await createAdminClient();
@@ -469,6 +482,52 @@ export default async function TimeClockPage({
                     />
                 </div>
             );
+        } else {
+            // When no borrowed workers are scheduled today, still render the SupervisorJobsiteDashboard
+            // so the supervisor can confirm on-site presence for the company jobsite.
+            const { data: companyProjects } = await adminSupabase
+                .from('projects')
+                .select('id, name')
+                .eq('company_id', member.company_id)
+                .order('name', { ascending: true });
+
+            const checkinAgreementType = `Supervisor_Jobsite_Checkin_${todayStr}`;
+            const checkoutAgreementType = `Supervisor_Jobsite_Checkout_${todayStr}`;
+
+            const [checkinRes, checkoutRes] = await Promise.all([
+                adminSupabase
+                    .from('user_agreements')
+                    .select('id, timestamp')
+                    .eq('user_id', user.id)
+                    .eq('agreement_type', checkinAgreementType)
+                    .order('timestamp', { ascending: false })
+                    .limit(1)
+                    .maybeSingle(),
+                adminSupabase
+                    .from('user_agreements')
+                    .select('id, timestamp')
+                    .eq('user_id', user.id)
+                    .eq('agreement_type', checkoutAgreementType)
+                    .order('timestamp', { ascending: false })
+                    .limit(1)
+                    .maybeSingle(),
+            ]);
+
+            const hasCheckin = !!checkinRes.data;
+            const isCheckedOut = hasCheckin && !!checkoutRes.data && !!checkinRes.data && new Date(checkoutRes.data.timestamp).getTime() >= new Date(checkinRes.data.timestamp).getTime();
+            const supervisorIsActiveOnSite = hasCheckin && !isCheckedOut;
+
+            return (
+                <div className="w-full space-y-6">
+                    <SupervisorJobsiteDashboard
+                        workers={[]}
+                        projects={companyProjects || []}
+                        supervisorOnSite={supervisorIsActiveOnSite}
+                        companyName={(member as any).company?.name}
+                        hasPersonalBooking={!!resolvedBookingRes.data}
+                    />
+                </div>
+            );
         }
     }
 
@@ -531,6 +590,7 @@ export default async function TimeClockPage({
             todayOvertimeRequests={todayOvertimeRequests}
             totalHoursWorkedToday={totalHoursWorkedToday}
             scheduledShiftHours={scheduledShiftHours}
+            isSupervisorOrAdmin={isSupervisorOrAdmin}
         />
     );
 }
