@@ -1242,10 +1242,10 @@ export default function BookingsPage() {
 
                                         if (isSingleDay) {
                                             let shiftDetails = '';
-                                            if (booking.sla_type === 'SAME_DAY_EMERGENCY' && booking.earliest_start_at) {
-                                                shiftDetails = ` • Earliest ${formatTime12(booking.earliest_start_at)}`;
-                                            } else if (booking.shift_start_time && booking.shift_end_time) {
+                                            if (booking.shift_start_time && booking.shift_end_time) {
                                                 shiftDetails = ` • ${formatTime12(booking.shift_start_time)} – ${formatTime12(booking.shift_end_time)}`;
+                                            } else if (booking.sla_type === 'SAME_DAY_EMERGENCY' && booking.earliest_start_at) {
+                                                shiftDetails = ` • Earliest ${formatTime12(booking.earliest_start_at)}`;
                                             }
                                             return (
                                                 <span>
@@ -1463,10 +1463,10 @@ export default function BookingsPage() {
 
                                                 if (isSingleDay) {
                                                     let shiftDetails = '';
-                                                    if (booking.sla_type === 'SAME_DAY_EMERGENCY' && booking.earliest_start_at) {
-                                                        shiftDetails = `Earliest ${formatTime12(booking.earliest_start_at)}${hoursFormatted ? ` • ${hoursFormatted}` : ''}`;
-                                                    } else if (booking.shift_start_time && booking.shift_end_time) {
+                                                    if (booking.shift_start_time && booking.shift_end_time) {
                                                         shiftDetails = `${formatTime12(booking.shift_start_time)} – ${formatTime12(booking.shift_end_time)}${hoursFormatted ? ` (${hoursFormatted})` : ''}`;
+                                                    } else if (booking.sla_type === 'SAME_DAY_EMERGENCY' && booking.earliest_start_at) {
+                                                        shiftDetails = `Earliest ${formatTime12(booking.earliest_start_at)}${hoursFormatted ? ` • ${hoursFormatted}` : ''}`;
                                                     } else if (hoursFormatted) {
                                                         shiftDetails = `${hoursFormatted} shift`;
                                                     }

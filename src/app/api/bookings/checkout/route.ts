@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { calculateServiceFee } from "@/lib/services/billing";
 import { sendBookingApprovalRequestEmail } from "@/lib/services/mail";
-import { classifyAndComputeSla } from "@/lib/services/sla";
+import { classifyAndComputeSla, computeEarliestPossibleArrival } from "@/lib/services/sla";
 import { getStatutoryRider } from "@/lib/services/agreements";
 import Stripe from "stripe";
 
@@ -312,6 +312,64 @@ export async function POST(request: NextRequest) {
             }
 
             const noticeHours   = Number(workerProfile?.same_day_notice_hours ?? 1.5);
+
+            // Spec: Booking & SLA Timers.md — Same-Day Allowable Start Time Validation at Checkout Gate
+            if (checkDates.includes(todayStrInLenderTz)) {
+                const earliestArrival = computeEarliestPossibleArrival(slaConfig, noticeHours, now);
+                const arrDateStr = new Intl.DateTimeFormat('en-CA', { timeZone: slaConfig.timezone }).format(earliestArrival);
+
+                const h24Parts = new Intl.DateTimeFormat('en-US', {
+                    timeZone: slaConfig.timezone,
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: false,
+                }).formatToParts(earliestArrival);
+                const arrH24 = Number(h24Parts.find(p => p.type === 'hour')?.value ?? 0);
+                const arrM = Number(h24Parts.find(p => p.type === 'minute')?.value ?? 0);
+                const earliestArrivalMinutes = arrH24 * 60 + arrM;
+
+                const arrivalParts = new Intl.DateTimeFormat('en-US', {
+                    timeZone: slaConfig.timezone,
+                    hour: 'numeric',
+                    minute: '2-digit',
+                    hour12: true,
+                }).formatToParts(earliestArrival);
+                const h12 = arrivalParts.find(p => p.type === 'hour')?.value ?? '12';
+                const mStr = arrivalParts.find(p => p.type === 'minute')?.value ?? '00';
+                const dayPeriod = arrivalParts.find(p => p.type === 'dayPeriod')?.value?.toUpperCase() ?? 'AM';
+                const formattedArrival = `${h12.padStart(2, "0")}:${mStr} ${dayPeriod}`;
+
+                if (arrDateStr > todayStrInLenderTz) {
+                    return NextResponse.json({
+                        error: `Same-day booking for today is no longer available. The earliest allowable arrival time is ${formattedArrival} on ${arrDateStr}.`
+                    }, { status: 400 });
+                }
+
+                const itemStartTime = (item as any).shift_start_time;
+                if (itemStartTime) {
+                    const [sh, sm] = String(itemStartTime).split(":").map(Number);
+                    const shiftStartMinutes = (sh || 0) * 60 + (sm || 0);
+                    if (shiftStartMinutes < earliestArrivalMinutes) {
+                        return NextResponse.json({
+                            error: `Cannot book shift starting at ${itemStartTime}: Minimum 30-minute SLA and ${noticeHours}-hour same-day notice requirement requires shift to start at or after ${formattedArrival}.`
+                        }, { status: 400 });
+                    }
+                }
+
+                if ((item as any).shift_schedules && typeof (item as any).shift_schedules === "object" && (item as any).shift_schedules[todayStrInLenderTz]) {
+                    const sched = (item as any).shift_schedules[todayStrInLenderTz];
+                    if (sched.start_time) {
+                        const [sh, sm] = String(sched.start_time).split(":").map(Number);
+                        const schedStartMinutes = (sh || 0) * 60 + (sm || 0);
+                        if (schedStartMinutes < earliestArrivalMinutes) {
+                            return NextResponse.json({
+                                error: `Cannot book shift for ${todayStrInLenderTz} starting at ${sched.start_time}: Minimum 30-minute SLA and ${noticeHours}-hour same-day notice requirement requires shift to start at or after ${formattedArrival}.`
+                            }, { status: 400 });
+                        }
+                    }
+                }
+            }
+
             const slaMinutes    = slaType === 'SAME_DAY_EMERGENCY' ? 30 : 60;
             const earliestStartAt = new Date(
                 clockStart.getTime() + slaMinutes * 60_000 + noticeHours * 3_600_000
