@@ -92,7 +92,7 @@ function parseMinutesFromTimeStr(t?: string | null): number | null {
     return hour * 60 + minute;
 }
 
-function parseDurationFromTimes(start?: string | null, end?: string | null): number | null {
+export function parseDurationFromTimes(start?: string | null, end?: string | null): number | null {
     const sMin = parseMinutesFromTimeStr(start);
     const eMin = parseMinutesFromTimeStr(end);
     if (sMin === null || eMin === null) return null;

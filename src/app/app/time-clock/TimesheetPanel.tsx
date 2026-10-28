@@ -437,15 +437,26 @@ export default function TimesheetPanel({
         currentISO: string | null;
     } | null>(null);
     // Compute shift hours for break section logic:
-    // 1. If scheduledShiftHours is provided and > 0, use it as baseline
-    // 2. Otherwise derive from booking start/end times if available
+    // 1. If booking has start/end times, derive duration from them (supports both HH:MM:SS and HH:MM AM/PM)
+    // 2. If scheduledShiftHours is provided and > 0, use it
     // 3. Fall back to completed timeEntry elapsed hours, or 8h default
     const derivedBookingHours = useMemo(() => {
         if (booking?.shift_start_time && booking?.shift_end_time) {
-            const [sh, sm] = booking.shift_start_time.split(':').map(Number);
-            const [eh, em] = booking.shift_end_time.split(':').map(Number);
-            if (!isNaN(sh) && !isNaN(eh)) {
-                let diff = (eh * 60 + (em || 0)) - (sh * 60 + (sm || 0));
+            // Helper supports 24h (08:00:00, 12:00) and 12h (8:00 AM, 12:00 PM) formats
+            const parseMinutes = (t: string) => {
+                const match = t.trim().match(/(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?/i);
+                if (!match) return null;
+                let hour = parseInt(match[1], 10);
+                const min = parseInt(match[2], 10);
+                const mer = match[3]?.toUpperCase();
+                if (mer === "PM" && hour < 12) hour += 12;
+                if (mer === "AM" && hour === 12) hour = 0;
+                return hour * 60 + min;
+            };
+            const sMin = parseMinutes(booking.shift_start_time);
+            const eMin = parseMinutes(booking.shift_end_time);
+            if (sMin !== null && eMin !== null) {
+                let diff = eMin - sMin;
                 if (diff <= 0) diff += 24 * 60;
                 return diff / 60;
             }
