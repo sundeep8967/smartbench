@@ -140,11 +140,39 @@ const defaultPolicyForm = (): PolicyFormState => ({
     auto_additional_insured: false,
 });
 
-function getPolicyStatus(expirationDate: string) {
+function parseExpirationDate(dateStr: string): Date | null {
+    if (!dateStr) return null;
+    const cleanStr = dateStr.includes("T") ? dateStr.split("T")[0] : dateStr.trim();
+    const parts = cleanStr.split("-");
+    if (parts.length === 3) {
+        const y = parseInt(parts[0], 10);
+        const m = parseInt(parts[1], 10) - 1;
+        const d = parseInt(parts[2], 10);
+        if (!isNaN(y) && !isNaN(m) && !isNaN(d)) {
+            return new Date(y, m, d);
+        }
+    }
+    const d = new Date(dateStr);
+    return isNaN(d.getTime()) ? null : d;
+}
+
+function getDaysUntil(dateStr: string): number {
+    const expDate = parseExpirationDate(dateStr);
+    if (!expDate) return 0;
     const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const expiry = new Date(expirationDate);
-    const daysLeft = Math.ceil((expiry.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+    const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+    const expStart = new Date(expDate.getFullYear(), expDate.getMonth(), expDate.getDate()).getTime();
+    return Math.round((expStart - todayStart) / (1000 * 60 * 60 * 24));
+}
+
+function formatExpirationDate(dateStr: string): string {
+    const exp = parseExpirationDate(dateStr);
+    if (!exp) return dateStr;
+    return exp.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+
+function getPolicyStatus(expirationDate: string) {
+    const daysLeft = getDaysUntil(expirationDate);
     if (daysLeft <= 0) return { label: "Expired", badgeColor: "bg-red-50 text-red-700 border-red-200", isExpired: true, isExpiringSoon: false };
     if (daysLeft <= 3) return { label: `Expires in ${daysLeft}d`, badgeColor: "bg-red-50 text-red-700 border-red-200", isExpired: false, isExpiringSoon: true };
     if (daysLeft <= 30) return { label: `Expires in ${daysLeft}d`, badgeColor: "bg-amber-50 text-amber-700 border-amber-200", isExpired: false, isExpiringSoon: false };
@@ -472,11 +500,6 @@ function ComplianceBadge({ status, policies = [] }: { status: string; policies?:
     );
     if (status === "action_required") {
         const issues: string[] = [];
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-
-        const getDaysLeft = (dateStr: string) =>
-            Math.ceil((new Date(dateStr).getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
 
         const cgl = policies.find(p => p.insurance_type === "General_Liability");
         const wc = policies.find(p => p.insurance_type === "Workers_Compensation");
@@ -489,9 +512,9 @@ function ComplianceBadge({ status, policies = [] }: { status: string; policies?:
 
         // 2. Expirations and advance renewal requirements (> 3 days)
         if (cgl) {
-            const dl = getDaysLeft(cgl.expiration_date);
+            const dl = getDaysUntil(cgl.expiration_date);
             if (dl <= 0) {
-                issues.push(`Commercial General Liability expired on ${cgl.expiration_date}`);
+                issues.push(`Commercial General Liability expired on ${formatExpirationDate(cgl.expiration_date)}`);
             } else if (dl <= 3) {
                 issues.push(`Commercial General Liability expires in ${dl} day${dl === 1 ? "" : "s"} (must renew > 3 days prior)`);
             }
@@ -501,9 +524,9 @@ function ComplianceBadge({ status, policies = [] }: { status: string; policies?:
         }
 
         if (wc) {
-            const dl = getDaysLeft(wc.expiration_date);
+            const dl = getDaysUntil(wc.expiration_date);
             if (dl <= 0) {
-                issues.push(`Workers' Compensation expired on ${wc.expiration_date}`);
+                issues.push(`Workers' Compensation expired on ${formatExpirationDate(wc.expiration_date)}`);
             } else if (dl <= 3) {
                 issues.push(`Workers' Compensation expires in ${dl} day${dl === 1 ? "" : "s"} (must renew > 3 days prior)`);
             }
@@ -513,9 +536,9 @@ function ComplianceBadge({ status, policies = [] }: { status: string; policies?:
         }
 
         if (auto) {
-            const dl = getDaysLeft(auto.expiration_date);
+            const dl = getDaysUntil(auto.expiration_date);
             if (dl <= 0) {
-                issues.push(`Commercial Automobile Liability expired on ${auto.expiration_date}`);
+                issues.push(`Commercial Automobile Liability expired on ${formatExpirationDate(auto.expiration_date)}`);
             } else if (dl <= 3) {
                 issues.push(`Commercial Automobile Liability expires in ${dl} day${dl === 1 ? "" : "s"} (must renew > 3 days prior)`);
             }
@@ -602,7 +625,7 @@ function ActivePolicyCard({
                     <div className="flex justify-between">
                         <span className="text-gray-500">Expiration:</span>
                         <span className={`font-semibold ${status.isExpired || status.isExpiringSoon ? "text-red-600" : "text-gray-900"}`}>
-                            {new Date(policy.expiration_date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                            {formatExpirationDate(policy.expiration_date)}
                         </span>
                     </div>
                     {(policy.insurance_type === "General_Liability" || policy.insurance_type === "Automobile_Liability") && policy.additional_insured_type && (
@@ -685,8 +708,35 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
             supabase.from("insurance_policies").select("*").eq("company_id", activeCompanyId).eq("is_active", true).order("uploaded_at", { ascending: false }),
             supabase.from("companies").select("insurance_compliance_status").eq("id", activeCompanyId).maybeSingle(),
         ]);
-        setPolicies((policyData as any as InsurancePolicy[]) || []);
-        setComplianceStatus((companyData as any)?.insurance_compliance_status || "pending");
+        const loadedPolicies = (policyData as any as InsurancePolicy[]) || [];
+        setPolicies(loadedPolicies);
+
+        // Dynamically compute live compliance status so expired or expiring (< 3 days) policies immediately reflect Action Required
+        let liveStatus = "pending";
+        if (loadedPolicies.length > 0) {
+            const cgl = loadedPolicies.find(p => p.insurance_type === "General_Liability");
+            const wc = loadedPolicies.find(p => p.insurance_type === "Workers_Compensation");
+            const auto = loadedPolicies.find(p => p.insurance_type === "Automobile_Liability");
+
+            if (!cgl || !wc || !auto) {
+                liveStatus = "action_required";
+            } else {
+                const cglValid = cgl.expiration_date ? getDaysUntil(cgl.expiration_date) > 3 : false;
+                const wcValid = wc.expiration_date ? getDaysUntil(wc.expiration_date) > 3 : false;
+                const autoValid = auto.expiration_date ? getDaysUntil(auto.expiration_date) > 3 : false;
+
+                if (!cglValid || !wcValid || !autoValid) {
+                    liveStatus = "action_required";
+                } else if (cgl.additional_insured_type === "none" || wc.aee_coverage_type === "none") {
+                    liveStatus = "action_required";
+                } else if (cgl.additional_insured_type === "per_booking_fallback" || wc.aee_coverage_type === "per_booking_fallback") {
+                    liveStatus = "verified_restricted";
+                } else {
+                    liveStatus = "verified_unrestricted";
+                }
+            }
+        }
+        setComplianceStatus(liveStatus !== "pending" ? liveStatus : ((companyData as any)?.insurance_compliance_status || "pending"));
         setLoading(false);
     }, [companyId, resolvedCompanyId]);
 
@@ -874,9 +924,7 @@ export function InsuranceVault({ companyId }: { companyId?: string }) {
 
     const validateExpiry = (dateStr: string) => {
         if (!dateStr) return false;
-        const today = new Date(); today.setHours(0, 0, 0, 0);
-        const daysLeft = Math.ceil((new Date(dateStr).getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-        return daysLeft > 3;
+        return getDaysUntil(dateStr) > 3;
     };
 
     const validatePolicyForm = (type: PolicyType, notify = true): boolean => {

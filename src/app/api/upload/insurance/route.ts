@@ -37,10 +37,24 @@ async function evaluateAndSaveCompanyCompliance(companyId: string, adminSupabase
         if (!cgl || !wc || !auto) {
             complianceStatus = 'action_required'; // Missing one or more policies
         } else {
-            const today = new Date();
-            today.setHours(0, 0, 0, 0);
-            
-            const getDaysLeft = (dateStr: string) => Math.ceil((new Date(dateStr).getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+            const getDaysLeft = (dateStr: string) => {
+                if (!dateStr) return 0;
+                const cleanStr = dateStr.includes("T") ? dateStr.split("T")[0] : dateStr.trim();
+                const parts = cleanStr.split("-");
+                let expStart: number;
+                if (parts.length === 3) {
+                    const y = parseInt(parts[0], 10);
+                    const m = parseInt(parts[1], 10) - 1;
+                    const d = parseInt(parts[2], 10);
+                    expStart = new Date(y, m, d).getTime();
+                } else {
+                    const parsed = new Date(dateStr);
+                    expStart = new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate()).getTime();
+                }
+                const now = new Date();
+                const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+                return Math.round((expStart - todayStart) / (1000 * 60 * 60 * 24));
+            };
             
             const cglValid = cgl.expiration_date ? getDaysLeft(cgl.expiration_date) > 3 : false;
             const wcValid = wc.expiration_date ? getDaysLeft(wc.expiration_date) > 3 : false;
