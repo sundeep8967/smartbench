@@ -168,14 +168,17 @@ function CheckoutContent() {
         const isOngoing = item.booking_type === 'Long-Term' || item.booking_type === 'long';
         const rate = (item.hourly_rate || 0) * 1.30;
 
-        let billableHours = 8;
+        let billableHours = item.shift_hours ? Number(item.shift_hours) : 8;
         if (item.shift_start_time && item.shift_end_time) {
             const [sh, sm] = item.shift_start_time.split(':').map(Number);
             const [eh, em] = item.shift_end_time.split(':').map(Number);
             if (!isNaN(sh) && !isNaN(eh)) {
-                const elapsed = (eh * 60 + (em || 0)) - (sh * 60 + (sm || 0));
+                let elapsed = (eh * 60 + (em || 0)) - (sh * 60 + (sm || 0));
+                if (elapsed <= 0) {
+                    elapsed += 24 * 60; // Overnight shift spanning midnight
+                }
                 const unpaid = elapsed > 5 * 60 ? (elapsed >= 9 * 60 ? 60 : 30) : 0;
-                billableHours = Math.max(0, elapsed - unpaid) / 60 || 8;
+                billableHours = Math.max(0, elapsed - unpaid) / 60 || (item.shift_hours ? Number(item.shift_hours) : 8);
             }
         }
 

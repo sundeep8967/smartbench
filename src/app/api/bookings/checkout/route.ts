@@ -244,8 +244,25 @@ export async function POST(request: NextRequest) {
 
             // Spec §2.A — enforce lender's minimum_shift_length_hours billing floor
             const lenderSettings = lenderCompanySettingsMap.get(lenderCompanyId);
-            const minimumBillableHoursPerDay = Number(lenderSettings?.minimum_shift_length_hours ?? 8);
-            const rawHoursPerDay = 8; // standard shift
+            const minimumBillableHoursPerDay = Number(lenderSettings?.minimum_shift_length_hours ?? 4);
+
+            let rawHoursPerDay = (item as any).shift_hours ? Number((item as any).shift_hours) : 8;
+            if ((item as any).shift_start_time && (item as any).shift_end_time) {
+                const [sh, sm] = String((item as any).shift_start_time).split(':').map(Number);
+                const [eh, em] = String((item as any).shift_end_time).split(':').map(Number);
+                if (!isNaN(sh) && !isNaN(eh)) {
+                    let elapsed = (eh * 60 + (em || 0)) - (sh * 60 + (sm || 0));
+                    if (elapsed <= 0) {
+                        elapsed += 24 * 60; // Overnight shift spanning midnight
+                    }
+                    const unpaid = elapsed > 5 * 60 ? (elapsed >= 9 * 60 ? 60 : 30) : 0;
+                    const netMins = Math.max(0, elapsed - unpaid);
+                    if (netMins > 0) {
+                        rawHoursPerDay = netMins / 60;
+                    }
+                }
+            }
+
             const billableHoursPerDay = Math.max(rawHoursPerDay, minimumBillableHoursPerDay);
             const estimatedHours = diffDays * billableHoursPerDay;
 

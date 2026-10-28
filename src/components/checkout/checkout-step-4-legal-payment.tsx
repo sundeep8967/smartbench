@@ -91,14 +91,17 @@ export function CheckoutStep4LegalPayment({
                                 ? `${formatTime12(item.shift_start_time)} - ${formatTime12(item.shift_end_time)}`
                                 : "07:00 AM - 03:30 PM";
 
-                            let billableHrs = 8;
+                            let billableHrs = item.shift_hours ? Number(item.shift_hours) : 8;
                             if (item.shift_start_time && item.shift_end_time) {
                                 const [sh, sm] = item.shift_start_time.split(':').map(Number);
                                 const [eh, em] = item.shift_end_time.split(':').map(Number);
                                 if (!isNaN(sh) && !isNaN(eh)) {
-                                    const elapsed = (eh * 60 + (em || 0)) - (sh * 60 + (sm || 0));
+                                    let elapsed = (eh * 60 + (em || 0)) - (sh * 60 + (sm || 0));
+                                    if (elapsed <= 0) {
+                                        elapsed += 24 * 60; // Overnight shift spanning midnight
+                                    }
                                     const unpaid = elapsed > 5 * 60 ? (elapsed >= 9 * 60 ? 60 : 30) : 0;
-                                    billableHrs = Math.max(0, elapsed - unpaid) / 60 || 8;
+                                    billableHrs = Math.max(0, elapsed - unpaid) / 60 || (item.shift_hours ? Number(item.shift_hours) : 8);
                                 }
                             }
 

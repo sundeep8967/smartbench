@@ -268,12 +268,15 @@ export function EditScheduleModal({
             }
 
             // Shift hours
-            let calculatedHours = 8;
+            let calculatedHours = cartItem.shift_hours ? Number(cartItem.shift_hours) : 8;
             if (cartItem.shift_start_time && cartItem.shift_end_time) {
                 const [sh, sm] = cartItem.shift_start_time.split(":").map(Number);
                 const [eh, em] = cartItem.shift_end_time.split(":").map(Number);
                 if (!isNaN(sh) && !isNaN(eh)) {
-                    const elapsed = (eh * 60 + (em || 0)) - (sh * 60 + (sm || 0));
+                    let elapsed = (eh * 60 + (em || 0)) - (sh * 60 + (sm || 0));
+                    if (elapsed <= 0) {
+                        elapsed += 24 * 60; // Overnight shift spanning midnight
+                    }
                     const unpaid = elapsed > 5 * 60 ? (elapsed >= 9 * 60 ? 60 : 30) : 0;
                     calculatedHours = Math.round(Math.max(4, (elapsed - unpaid) / 60));
                 }

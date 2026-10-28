@@ -61,16 +61,19 @@ export function CartItemCard({ item, onRemove, removing, onEditSchedule }: CartI
     const startTimeFormatted = formatTime12(item.shift_start_time) || '07:00 AM';
     const endTimeFormatted = formatTime12(item.shift_end_time) || '03:30 PM';
 
-    let billableHoursPerShift = 8;
+    let billableHoursPerShift = item.shift_hours ? Number(item.shift_hours) : 8;
     if (item.shift_start_time && item.shift_end_time) {
         const [sh, sm] = item.shift_start_time.split(':').map(Number);
         const [eh, em] = item.shift_end_time.split(':').map(Number);
         if (!isNaN(sh) && !isNaN(eh)) {
-            const elapsed = (eh * 60 + (em || 0)) - (sh * 60 + (sm || 0));
+            let elapsed = (eh * 60 + (em || 0)) - (sh * 60 + (sm || 0));
+            if (elapsed <= 0) {
+                elapsed += 24 * 60; // Overnight shift spanning midnight
+            }
             // standard unpaid break subtraction (30 min for >5h, 60 min for >=9h)
             const unpaid = elapsed > 5 * 60 ? (elapsed >= 9 * 60 ? 60 : 30) : 0;
             const netMins = Math.max(0, elapsed - unpaid);
-            billableHoursPerShift = netMins > 0 ? (netMins / 60) : 8;
+            billableHoursPerShift = netMins > 0 ? (netMins / 60) : (item.shift_hours ? Number(item.shift_hours) : 8);
         }
     }
 
