@@ -455,7 +455,9 @@ export function WorkerProfileModal({
         // If today is among selected dates (or if dates not yet chosen), start time must respect earliest arrival
         const shouldEnforceSameDay = earliestSameDayArrival && (hasTodaySelected || selectedDates.length === 0);
         if (shouldEnforceSameDay && earliestSameDayArrival) {
-            effStartM = Math.max(effStartM, earliestSameDayArrival.arrivalMinutes);
+            if (earliestSameDayArrival.arrivalDateStr === earliestSameDayArrival.todayStr) {
+                effStartM = Math.max(effStartM, earliestSameDayArrival.arrivalMinutes);
+            }
         }
 
         if (currentStartM !== null && (currentStartM < effStartM || (!hasUserSelectedStartTime && selectedProjectId))) {
@@ -847,6 +849,12 @@ export function WorkerProfileModal({
         }
         // Spec: Booking & SLA Timers.md — If shift includes today, check against earliest allowable start time
         if (earliestSameDayArrival && (hasTodaySelected || selectedDates.length === 0)) {
+            if (earliestSameDayArrival.arrivalDateStr > earliestSameDayArrival.todayStr) {
+                return {
+                    isViolated: true,
+                    reason: `Same-day booking for today is no longer available. The earliest allowable arrival time is ${earliestSameDayArrival.formattedArrival} on ${earliestSameDayArrival.arrivalDateStr}.`,
+                };
+            }
             if (startTotalMinutes < earliestSameDayArrival.arrivalMinutes) {
                 return {
                     isViolated: true,
@@ -857,13 +865,21 @@ export function WorkerProfileModal({
         // Also verify any per-shift override for today
         if (earliestSameDayArrival) {
             for (const d of selectedDates) {
-                if (isDateToday(d) && shiftOverrides[d]?.startTime) {
-                    const customStartM = parseTimeToMinutes(shiftOverrides[d].startTime);
-                    if (customStartM !== null && customStartM < earliestSameDayArrival.arrivalMinutes) {
+                if (isDateToday(d)) {
+                    if (earliestSameDayArrival.arrivalDateStr > earliestSameDayArrival.todayStr) {
                         return {
                             isViolated: true,
-                            reason: `Custom shift start time (${shiftOverrides[d].startTime}) on ${d} is earlier than earliest allowable start time (${earliestSameDayArrival.formattedArrival}).`,
+                            reason: `Same-day booking for ${d} is no longer available. Earliest arrival is ${earliestSameDayArrival.formattedArrival} on ${earliestSameDayArrival.arrivalDateStr}.`,
                         };
+                    }
+                    if (shiftOverrides[d]?.startTime) {
+                        const customStartM = parseTimeToMinutes(shiftOverrides[d].startTime);
+                        if (customStartM !== null && customStartM < earliestSameDayArrival.arrivalMinutes) {
+                            return {
+                                isViolated: true,
+                                reason: `Custom shift start time (${shiftOverrides[d].startTime}) on ${d} is earlier than earliest allowable start time (${earliestSameDayArrival.formattedArrival}).`,
+                            };
+                        }
                     }
                 }
             }
@@ -2448,7 +2464,11 @@ export function WorkerProfileModal({
                                                 }
                                                 // Spec: Booking & SLA Timers.md — Same-Day SLA (30m) & Notice buffer
                                                 if (earliestSameDayArrival && (hasTodaySelected || selectedDates.length === 0)) {
-                                                    if (totalM < earliestSameDayArrival.arrivalMinutes) return false;
+                                                    if (earliestSameDayArrival.arrivalDateStr > earliestSameDayArrival.todayStr) {
+                                                        if (hasTodaySelected) return false;
+                                                    } else if (totalM < earliestSameDayArrival.arrivalMinutes) {
+                                                        return false;
+                                                    }
                                                 }
                                                 return true;
                                             }).map((t) => (
@@ -2948,7 +2968,11 @@ export function WorkerProfileModal({
                                                                             }
                                                                             // Spec: Booking & SLA Timers.md — Same-Day SLA (30m) & Notice buffer
                                                                             if (earliestSameDayArrival && isDateToday(dateStr)) {
-                                                                                if (totalM < earliestSameDayArrival.arrivalMinutes) return false;
+                                                                                if (earliestSameDayArrival.arrivalDateStr > earliestSameDayArrival.todayStr) {
+                                                                                    return false;
+                                                                                } else if (totalM < earliestSameDayArrival.arrivalMinutes) {
+                                                                                    return false;
+                                                                                }
                                                                             }
                                                                             return true;
                                                                         }).map((t) => (
