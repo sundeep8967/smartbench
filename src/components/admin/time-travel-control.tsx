@@ -380,11 +380,23 @@ export function TimeTravelControl() {
                                     </div>
                                     <div>
                                         <span className="text-text-tertiary block font-semibold text-[10px] uppercase">Scheduled Shift</span>
-                                        <span className="font-mono text-gray-800">{selectedBooking.shift_start_time || "07:00:00"}</span>
+                                        <span className="font-mono text-gray-800">
+                                            {selectedBooking.shift_start_time
+                                                ? (selectedBooking.shift_end_time
+                                                    ? `${selectedBooking.shift_start_time.slice(0, 5)} - ${selectedBooking.shift_end_time.slice(0, 5)}`
+                                                    : selectedBooking.shift_start_time.slice(0, 5))
+                                                : "—"}
+                                        </span>
                                     </div>
                                     <div>
                                         <span className="text-text-tertiary block font-semibold text-[10px] uppercase">Logged Hours</span>
-                                        <span className="font-bold text-primary">{selectedBooking.hours?.totalHours || 0} hrs</span>
+                                        <span className="font-bold text-primary">
+                                            {selectedBooking.hours?.totalHours > 0
+                                                ? selectedBooking.hours.totalHours < 1
+                                                    ? `${Math.round(selectedBooking.hours.totalHours * 60)} mins (${selectedBooking.hours.totalHours.toFixed(1)} hrs)`
+                                                    : `${selectedBooking.hours.totalHours.toFixed(1)} hrs`
+                                                : "0 hrs"}
+                                        </span>
                                     </div>
                                 </div>
                             )}
