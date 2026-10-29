@@ -1,11 +1,12 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
     Calendar, Search, MapPin, LayoutGrid,
-    List, X, AlertTriangle, Loader2, Star, ChevronDown, CloudRain, Clock, UserCheck, UserX
+    List, X, AlertTriangle, Loader2, Star, ChevronDown, CloudRain, Clock, UserCheck, UserX, MessageSquare
 } from "lucide-react";
 import useSWR, { mutate as globalMutate } from "swr";
 import { fetcher } from "@/lib/swr-fetcher";
@@ -402,6 +403,7 @@ function CancelDialog({
 }
 
 export default function BookingsPage() {
+    const router = useRouter();
     const { user, isWorker, isManager, isAdmin } = useAuth();
     const isWorkerOnly = isWorker && !isManager && !isAdmin;
 
@@ -803,6 +805,32 @@ export default function BookingsPage() {
                             </p>
                         </div>
 
+                        <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 text-xs text-blue-900 flex items-center justify-between gap-3">
+                            <div className="space-y-0.5">
+                                <p className="font-semibold flex items-center gap-1.5 text-blue-950">
+                                    <MessageSquare size={14} className="text-blue-700" />
+                                    Encourage Direct Communication
+                                </p>
+                                <p className="text-[11px] text-blue-800 leading-snug">
+                                    Discuss the situation directly with the {contestTarget.is_lender ? "borrower & worker" : "lender & worker"} before finalizing a dispute.
+                                </p>
+                            </div>
+                            <Button
+                                type="button"
+                                size="sm"
+                                onClick={() => {
+                                    const otherCoId = contestTarget.is_lender ? contestTarget.borrower_company_id : contestTarget.lender_company_id;
+                                    const wId = contestTarget.worker_id;
+                                    setContestTarget(null);
+                                    router.push(`/app/messages?other_company_id=${otherCoId}&worker_id=${wId}&booking_id=${contestTarget.id}`);
+                                }}
+                                className="bg-blue-900 hover:bg-blue-800 text-white text-xs font-semibold shrink-0 flex items-center gap-1.5 cursor-pointer shadow-xs"
+                            >
+                                <MessageSquare size={13} />
+                                Open Chat
+                            </Button>
+                        </div>
+
                         <div className="space-y-1.5">
                             <label className="text-xs font-semibold text-gray-700">Contest Notes / Evidence (Required if Contesting)</label>
                             <textarea
@@ -1118,6 +1146,21 @@ export default function BookingsPage() {
                                     </div>
                                 </div>
                                 <div className="flex items-center gap-2 shrink-0">
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        className="border-amber-600/40 text-amber-900 hover:bg-amber-100 text-xs font-semibold shadow-xs flex items-center gap-1.5 cursor-pointer"
+                                        onClick={() => {
+                                            const otherCoId = b.is_lender ? b.borrower_company_id : b.lender_company_id;
+                                            const wId = b.worker_id;
+                                            router.push(`/app/messages?other_company_id=${otherCoId}&worker_id=${wId}&booking_id=${b.id}`);
+                                        }}
+                                        title="Open 3-Party Chat (Borrower, Lender, Worker)"
+                                    >
+                                        <MessageSquare size={13} />
+                                        Chat Thread
+                                    </Button>
                                     <Button
                                         size="sm"
                                         className="bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shadow-xs"
