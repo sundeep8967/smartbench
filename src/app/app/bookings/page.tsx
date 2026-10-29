@@ -1078,7 +1078,14 @@ export default function BookingsPage() {
                         const deadline = b.contest_deadline_at ? new Date(b.contest_deadline_at) : null;
                         const isClaimedByMe = b.contest_details?.claimed_by === userId;
                         const isWorkerNoShow = b.contest_details?.claim_type === 'worker_no_show';
-                        const deadlineTimeStr = deadline ? deadline.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : "4 hours";
+                        const isExpired = deadline ? deadline.getTime() <= Date.now() : false;
+
+                        // Format deadline with full date + time for clarity across day boundaries
+                        const deadlineFormatted = deadline ? (
+                            new Date().toDateString() === deadline.toDateString()
+                                ? `today at ${deadline.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                                : `${deadline.toLocaleDateString([], { month: 'short', day: 'numeric' })} at ${deadline.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                        ) : "4 hours";
 
                         return (
                             <div key={b.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-amber-300/40 last:border-b-0 pb-2 last:pb-0">
@@ -1089,15 +1096,23 @@ export default function BookingsPage() {
                                     <div>
                                         <p className="font-bold text-sm text-gray-950 flex items-center gap-2">
                                             {isWorkerNoShow ? "🚨 Worker No-Show Reported — 4-Hour Contest Window" : "⏳ 4-Hour Financial Contest Window Active"}
-                                            <span className="bg-amber-200 text-amber-900 text-[10px] font-extrabold px-2 py-0.5 rounded-full uppercase tracking-wider">
-                                                Active Hold
+                                            <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full uppercase tracking-wider ${
+                                                isExpired ? "bg-red-200 text-red-900" : "bg-amber-200 text-amber-900"
+                                            }`}>
+                                                {isExpired ? "Window Expired" : "Active Hold"}
                                             </span>
                                         </p>
                                         <p className="text-xs text-amber-900/90 mt-0.5">
                                             Booking #{b.id.slice(0, 8)} ({b.worker?.full_name}):{" "}
-                                            <strong>
-                                                {b.is_lender ? "Lender" : "Borrower"} has until {deadlineTimeStr} to contest or accept settlement.
-                                            </strong>{" "}
+                                            {isExpired ? (
+                                                <strong>
+                                                    Contest window expired on {deadlineFormatted}. Settling claim...
+                                                </strong>
+                                            ) : (
+                                                <strong>
+                                                    {b.is_lender ? "Lender" : "Borrower"} has until {deadlineFormatted} to contest or accept settlement.
+                                                </strong>
+                                            )}{" "}
                                             Uncontested claims will auto-execute full refund and deductions at expiration.
                                         </p>
                                     </div>
