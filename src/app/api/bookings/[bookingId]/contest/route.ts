@@ -73,66 +73,18 @@ export async function POST(
 
         if (action === 'accept') {
             // Fast-track settlement immediately (§10.1)
-            const settlement = booking.contest_details?.settlement;
-            let stripeRefundId: string | null = null;
+            const { autoSettleExpiredBooking } = await import('@/lib/services/contest-auto-settle');
+            const settleResult = await autoSettleExpiredBooking(adminSupabase, booking);
 
-            if (settlement?.borrowerRefundAmount > 0 && booking.stripe_payment_intent_id) {
-                try {
-                    const refund = await stripe.refunds.create({
-                        payment_intent: booking.stripe_payment_intent_id,
-                        amount: Math.round(settlement.borrowerRefundAmount * 100),
-                        reason: "requested_by_customer",
-                        metadata: {
-                            booking_id: bookingId,
-                            resolution: "contest_accepted",
-                        },
-                    });
-                    stripeRefundId = refund.id;
-                } catch (stripeErr: any) {
-                    console.warn("Stripe refund error on contest accept:", stripeErr.message);
-                }
+            if (!settleResult.success) {
+                return NextResponse.json({ error: settleResult.error || "Failed to settle claim" }, { status: 500 });
             }
-
-            // Apply health score penalty
-            const accused = booking.contest_details?.accused_party || 'lender';
-            const atFaultCoId = accused === 'borrower' ? booking.borrower_company_id : booking.lender_company_id;
-            const penaltyType = booking.contest_details?.claim_type === 'worker_no_show' ? 'No_Show' : 'Dismissed_For_Cause';
-
-            const { data: coData } = await adminSupabase
-                .from('companies')
-                .select('account_health_score')
-                .eq('id', atFaultCoId)
-                .maybeSingle();
-
-            const curScore = Number((coData as any)?.account_health_score ?? 100);
-            const newScore = Math.max(0, curScore - 25);
-
-            await (adminSupabase as any).from('companies').update({
-                account_health_score: newScore,
-            }).eq('id', atFaultCoId);
-
-            await (await import('@/lib/services/health-ledger')).insertHealthLedgerEntry(adminSupabase, {
-                company_id: atFaultCoId,
-                booking_id: bookingId,
-                user_id: user.id,
-                event_type: penaltyType,
-                score_delta: -25,
-                score_before: curScore,
-                score_after: newScore,
-                reason: "Contest accepted by party",
-            });
-
-            await adminSupabase.from('bookings').update({
-                disruption_status: 'Settled',
-                contest_deadline_at: null,
-                updated_at: now.toISOString(),
-            }).eq('id', bookingId);
 
             return NextResponse.json({
                 success: true,
                 booking_id: bookingId,
                 status: 'Settled',
-                stripe_refund_id: stripeRefundId,
+                stripe_refund_id: settleResult.stripeRefundId,
                 message: "Claim accepted. Settlement finalized.",
             });
         }

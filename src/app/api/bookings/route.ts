@@ -43,6 +43,26 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
+    // Auto-settle any uncontested claims whose 4-hour contest window has expired (§10.1 & §14)
+    const nowIso = new Date().toISOString();
+    if (bookings && bookings.length > 0) {
+        const expiredContests = bookings.filter((b: any) =>
+            b.disruption_status === 'Pending_Contest' &&
+            b.contest_deadline_at &&
+            b.contest_deadline_at <= nowIso
+        );
+
+        if (expiredContests.length > 0) {
+            const { autoSettleExpiredBooking } = await import('@/lib/services/contest-auto-settle');
+            for (const expired of expiredContests) {
+                await autoSettleExpiredBooking(supabaseAdmin, expired);
+                // Mutate the local booking object in place so the response returns the updated state immediately
+                (expired as any).disruption_status = 'Settled';
+                (expired as any).contest_deadline_at = null;
+            }
+        }
+    }
+
     // Fetch worker acceptance logs for these bookings to know which are worker-signed
     const bookingIds = (bookings || []).map(b => b.id);
     const workerSignedBookingIds = new Set<string>();
