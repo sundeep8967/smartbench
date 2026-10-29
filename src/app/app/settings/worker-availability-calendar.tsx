@@ -42,6 +42,18 @@ export default function WorkerAvailabilityCalendar({ workerId, borderless = fals
         availableDates: [],
     });
 
+    const formatLocalDateKey = (d: Date): string => {
+        const year = d.getFullYear();
+        const month = String(d.getMonth() + 1).padStart(2, "0");
+        const day = String(d.getDate()).padStart(2, "0");
+        return `${year}-${month}-${day}`;
+    };
+
+    const isDatePast = (dateStr: string): boolean => {
+        const todayStr = formatLocalDateKey(today);
+        return dateStr < todayStr;
+    };
+
     useEffect(() => {
         const loadAvailability = async () => {
             setLoading(true);
@@ -59,7 +71,9 @@ export default function WorkerAvailabilityCalendar({ workerId, borderless = fals
 
                 if (data.availability && data.availability.length > 0) {
                     const avail = data.availability[0];
-                    const initAvailable: string[] = avail.available_dates || [];
+                    const rawAvailable: string[] = avail.available_dates || [];
+                    // Filter out historical past dates immediately on load so state and isDirty are clean
+                    const initAvailable = rawAvailable.filter(d => !isDatePast(d));
 
                     setAvailableDates(new Set(initAvailable));
                     setSavedState({ availableDates: initAvailable });
@@ -77,13 +91,6 @@ export default function WorkerAvailabilityCalendar({ workerId, borderless = fals
     const isDirty =
         currentAvailableArray.length !== savedAvailableArray.length ||
         currentAvailableArray.some((d, idx) => d !== savedAvailableArray[idx]);
-
-    const formatLocalDateKey = (d: Date): string => {
-        const year = d.getFullYear();
-        const month = String(d.getMonth() + 1).padStart(2, "0");
-        const day = String(d.getDate()).padStart(2, "0");
-        return `${year}-${month}-${day}`;
-    };
 
     const handleDayClick = (date: Date) => {
         const key = formatLocalDateKey(date);
@@ -105,14 +112,20 @@ export default function WorkerAvailabilityCalendar({ workerId, borderless = fals
         return "unset";
     };
 
+    // Calculate active upcoming (today or future) available days count
+    const activeAvailableDates = Array.from(availableDates).filter(d => !isDatePast(d));
+    const activeAvailableCount = activeAvailableDates.length;
+
     const handleSave = async () => {
         setSaving(true);
         try {
+            // Prune past dates so we only persist and count active current/future available dates
+            const datesToSave = Array.from(availableDates).filter(d => !isDatePast(d));
             const res = await fetch("/api/employees/availability", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    available_dates: Array.from(availableDates),
+                    available_dates: datesToSave,
                     ...(workerId ? { worker_id: workerId } : {}),
                 }),
             });
@@ -120,12 +133,13 @@ export default function WorkerAvailabilityCalendar({ workerId, borderless = fals
                 const err = await res.json();
                 throw new Error(err.error || "Failed to save");
             }
+            setAvailableDates(new Set(datesToSave));
             setSavedState({
-                availableDates: Array.from(availableDates),
+                availableDates: datesToSave,
             });
             toast({
                 title: "Availability saved!",
-                description: `${availableDates.size} day${availableDates.size !== 1 ? "s" : ""} marked available for marketplace listing.`,
+                description: `${datesToSave.length} day${datesToSave.length !== 1 ? "s" : ""} marked available for marketplace listing.`,
                 variant: "success",
             });
         } catch (err: any) {
@@ -168,7 +182,7 @@ export default function WorkerAvailabilityCalendar({ workerId, borderless = fals
     };
 
     const days = getMonthDays(year, month);
-    const availableCount = availableDates.size;
+    const availableCount = activeAvailableCount;
 
     return (
         <Card className={`w-full ${borderless ? "shadow-none border-0 rounded-none bg-transparent" : "shadow-sm border-card-border"}`}>

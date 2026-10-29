@@ -74,9 +74,17 @@ export async function GET(request: NextRequest) {
         }
     }
 
+    const todayIso = new Date().toISOString().split("T")[0];
+    const sanitizedAvailability = (availability || []).map((avail: any) => ({
+        ...avail,
+        available_dates: Array.isArray(avail.available_dates)
+            ? avail.available_dates.filter((d: string) => typeof d === "string" && d.slice(0, 10) >= todayIso)
+            : [],
+    }));
+
     return NextResponse.json(
         {
-            availability: availability || [],
+            availability: sanitizedAvailability,
             default_recall_notice_days: defaultRecallNoticeDays,
             booked_dates: Array.from(new Set(bookedDates)),
         },
@@ -141,8 +149,14 @@ export async function POST(request: NextRequest) {
         }
     }
 
+    // Clean past dates so historical expired dates are not persisted as available days
+    const todayIso = new Date().toISOString().split("T")[0];
+    const cleanedAvailableDates = Array.isArray(available_dates)
+        ? Array.from(new Set(available_dates.filter((d: string) => typeof d === "string" && d.slice(0, 10) >= todayIso))).sort()
+        : [];
+
     // Mandatory Insurance Gate: If setting active dates, the company MUST have active GL, WC, and Auto coverage
-    if (available_dates && available_dates.length > 0) {
+    if (cleanedAvailableDates.length > 0) {
         const { data: insuranceRows } = await adminSupabase
             .from("insurance_policies")
             .select("insurance_type, expiration_date, is_active, is_self_certified_by_lender")
@@ -176,9 +190,8 @@ export async function POST(request: NextRequest) {
     }
 
     // Derive start/end from available_dates for backward compat columns
-    const sortedDates = [...(available_dates || [])].sort();
-    const derivedStart = sortedDates[0] || new Date().toISOString().split("T")[0];
-    const derivedEnd = sortedDates[sortedDates.length - 1] || null;
+    const derivedStart = cleanedAvailableDates[0] || new Date().toISOString().split("T")[0];
+    const derivedEnd = cleanedAvailableDates[cleanedAvailableDates.length - 1] || null;
 
     const { data, error } = await supabase
         .from("worker_availability")
@@ -188,7 +201,7 @@ export async function POST(request: NextRequest) {
             availability_mode: "available",
             start_date: derivedStart,
             end_date: derivedEnd,
-            available_dates: available_dates || [],
+            available_dates: cleanedAvailableDates,
             blocked_dates: [],           // legacy field — no longer used
             recall_notice_days: targetRecallNoticeDays,
             minimum_shift_length_hours: minimum_shift_length_hours || 4,
