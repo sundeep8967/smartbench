@@ -98,25 +98,57 @@ export default function MessagesPage() {
                     ));
                 }
             }
-        } else if (convs.length > 0) {
+        } else {
             // Check if URL specifies a target company or booking
             const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
             const targetCompany = params?.get("other_company_id");
-            const matchedConv = targetCompany ? convs.find(c => c.other_company_id === targetCompany) : null;
-            const targetConv = matchedConv || convs[0];
+            const targetWorker = params?.get("worker_id");
+            const targetBooking = params?.get("booking_id");
 
-            setSelected(targetConv);
-            if (targetConv.unread_count > 0) {
-                fetch("/api/messages", {
-                    method: "PATCH",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ other_company_id: targetConv.other_company_id }),
-                });
-                setConversations(prev => prev.map(c =>
-                    c.other_company_id === targetConv.other_company_id
-                        ? { ...c, unread_count: 0, messages: c.messages.map(m => ({ ...m, is_read: true })) }
-                        : c
-                ));
+            if (targetCompany) {
+                const matchedConv = convs.find(c => c.other_company_id === targetCompany);
+                if (matchedConv) {
+                    setSelected(matchedConv);
+                    if (matchedConv.unread_count > 0) {
+                        fetch("/api/messages", {
+                            method: "PATCH",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ other_company_id: matchedConv.other_company_id }),
+                        });
+                        setConversations(prev => prev.map(c =>
+                            c.other_company_id === matchedConv.other_company_id
+                                ? { ...c, unread_count: 0, messages: c.messages.map(m => ({ ...m, is_read: true })) }
+                                : c
+                        ));
+                    }
+                } else {
+                    // Create an empty pending conversation so the user can chat right away
+                    const newConv: Conversation = {
+                        other_company_id: targetCompany,
+                        other_company_name: targetBooking ? `Booking #${targetBooking.slice(0, 8)} Discussion` : "Company Discussion",
+                        last_message: "Start the conversation...",
+                        last_message_at: new Date().toISOString(),
+                        unread_count: 0,
+                        messages: [],
+                    };
+                    setSelected(newConv);
+                    setConversations(prev => [newConv, ...prev]);
+                }
+            } else if (convs.length > 0) {
+                const targetConv = convs[0];
+                setSelected(targetConv);
+                if (targetConv.unread_count > 0) {
+                    fetch("/api/messages", {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ other_company_id: targetConv.other_company_id }),
+                    });
+                    setConversations(prev => prev.map(c =>
+                        c.other_company_id === targetConv.other_company_id
+                            ? { ...c, unread_count: 0, messages: c.messages.map(m => ({ ...m, is_read: true })) }
+                            : c
+                    ));
+                }
             }
         }
     }, []); // stable — no deps
@@ -196,10 +228,17 @@ export default function MessagesPage() {
         
         // Fire API call in background
         setSending(true);
+        const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+        const workerId = params?.get("worker_id") || undefined;
+
         const res = await fetch("/api/marketplace/dm", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ recipient_company_id: currentConvId, message: text }),
+            body: JSON.stringify({
+                recipient_company_id: currentConvId,
+                worker_id: workerId,
+                message: text,
+            }),
         });
         setSending(false);
         
