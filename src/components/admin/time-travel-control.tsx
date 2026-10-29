@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import useSWR from "swr";
 import { fetcher } from "@/lib/swr-fetcher";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -8,12 +8,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
     FastForward, Clock, Play, AlertTriangle, CheckCircle2,
-    RotateCcw, ShieldAlert, DollarSign, Loader2, Sparkles, UserCheck, Calendar
+    RotateCcw, ShieldAlert, DollarSign, Loader2, Sparkles, UserCheck, Calendar,
+    Search, ChevronDown, Check, X
 } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import {
-    Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from "@/components/ui/select";
+    Popover, PopoverContent, PopoverTrigger,
+} from "@/components/ui/popover";
 
 export function TimeTravelControl() {
     const { toast } = useToast();
@@ -24,6 +25,58 @@ export function TimeTravelControl() {
     const [customMinutes, setCustomMinutes] = useState<string>("30");
     const [loadingAction, setLoadingAction] = useState<string | null>(null);
     const [actionLog, setActionLog] = useState<string[]>([]);
+    const [activeSearch, setActiveSearch] = useState<string>("");
+    const [pastSearch, setPastSearch] = useState<string>("");
+    const [activeOpen, setActiveOpen] = useState<boolean>(false);
+    const [pastOpen, setPastOpen] = useState<boolean>(false);
+
+    // Categorize bookings: Active (ongoing/in-progress/upcoming/disputed) vs Past (completed/cancelled)
+    const activeBookings = useMemo(() => {
+        return bookings.filter((b: any) => {
+            const st = (b.status || "").toLowerCase();
+            return !["completed", "cancelled"].includes(st);
+        });
+    }, [bookings]);
+
+    const pastBookings = useMemo(() => {
+        return bookings.filter((b: any) => {
+            const st = (b.status || "").toLowerCase();
+            return ["completed", "cancelled"].includes(st);
+        });
+    }, [bookings]);
+
+    const filteredActiveBookings = useMemo(() => {
+        if (!activeSearch.trim()) return activeBookings;
+        const q = activeSearch.toLowerCase();
+        return activeBookings.filter((b: any) =>
+            b.id.toLowerCase().includes(q) ||
+            (b.worker?.full_name || "").toLowerCase().includes(q) ||
+            (b.worker?.email || "").toLowerCase().includes(q) ||
+            (b.status || "").toLowerCase().includes(q) ||
+            (b.start_date || "").includes(q) ||
+            (b.end_date || "").includes(q) ||
+            (b.lender_company?.name || "").toLowerCase().includes(q) ||
+            (b.borrower_company?.name || "").toLowerCase().includes(q)
+        );
+    }, [activeBookings, activeSearch]);
+
+    const filteredPastBookings = useMemo(() => {
+        if (!pastSearch.trim()) return pastBookings;
+        const q = pastSearch.toLowerCase();
+        return pastBookings.filter((b: any) =>
+            b.id.toLowerCase().includes(q) ||
+            (b.worker?.full_name || "").toLowerCase().includes(q) ||
+            (b.worker?.email || "").toLowerCase().includes(q) ||
+            (b.status || "").toLowerCase().includes(q) ||
+            (b.start_date || "").includes(q) ||
+            (b.end_date || "").includes(q) ||
+            (b.lender_company?.name || "").toLowerCase().includes(q) ||
+            (b.borrower_company?.name || "").toLowerCase().includes(q)
+        );
+    }, [pastBookings, pastSearch]);
+
+    const isCurrentBookingActive = activeBookings.some((b: any) => b.id === selectedBookingId);
+    const isCurrentBookingPast = pastBookings.some((b: any) => b.id === selectedBookingId);
 
     const selectedBooking = bookings.find((b: any) => b.id === selectedBookingId);
 
@@ -121,25 +174,199 @@ export function TimeTravelControl() {
                         <CardHeader className="pb-3">
                             <CardTitle className="text-base flex items-center gap-2">
                                 <Calendar className="h-4 w-4 text-primary" />
-                                1. Select Active Booking Target
+                                1. Select Booking
                             </CardTitle>
-                            <CardDescription className="text-xs">
-                                Choose which booking you are actively testing in your browser or local dev session.
-                            </CardDescription>
                         </CardHeader>
                         <CardContent className="space-y-4">
-                            <Select value={selectedBookingId} onValueChange={setSelectedBookingId}>
-                                <SelectTrigger className="w-full text-xs bg-white">
-                                    <SelectValue placeholder="-- Select Booking --" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {bookings.map((b: any) => (
-                                        <SelectItem key={b.id} value={b.id} className="text-xs">
-                                            #{b.id.slice(0, 8)} · {b.worker?.full_name || "Worker"} · {b.status} ({b.start_date} to {b.end_date})
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                {/* -- Select Active Booking -- */}
+                                <div>
+                                    <Popover open={activeOpen} onOpenChange={setActiveOpen}>
+                                        <PopoverTrigger asChild>
+                                            <button
+                                                type="button"
+                                                className={`w-full flex items-center justify-between px-3 py-2 text-xs rounded-lg border bg-white shadow-xs transition-colors cursor-pointer ${
+                                                    isCurrentBookingActive
+                                                        ? "border-primary ring-1 ring-primary/20 text-gray-900 font-medium"
+                                                        : "border-gray-200 text-gray-700 hover:border-gray-300"
+                                                }`}
+                                            >
+                                                <span className="truncate">
+                                                    {isCurrentBookingActive && selectedBooking ? (
+                                                        <span>
+                                                            <strong className="text-gray-700 font-semibold">Active: </strong>
+                                                            #{selectedBooking.id.slice(0, 8)} · {selectedBooking.worker?.full_name || "Worker"} ({selectedBooking.status})
+                                                        </span>
+                                                    ) : (
+                                                        <span className="text-gray-500">
+                                                            -- Select Active Booking --
+                                                        </span>
+                                                    )}
+                                                </span>
+                                                <ChevronDown className="h-3.5 w-3.5 text-gray-400 shrink-0 ml-1.5" />
+                                            </button>
+                                        </PopoverTrigger>
+                                        <PopoverContent align="start" className="w-[340px] sm:w-[380px] p-2 space-y-2 bg-white shadow-xl border border-gray-200 z-50 rounded-xl">
+                                            {/* Search input like Marketplace */}
+                                            <div className="relative">
+                                                <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-gray-400" />
+                                                <Input
+                                                    placeholder="Search active bookings..."
+                                                    value={activeSearch}
+                                                    onChange={(e) => setActiveSearch(e.target.value)}
+                                                    className="pl-8 h-8 text-xs bg-gray-50/70 border-gray-200 focus:bg-white"
+                                                    autoFocus
+                                                />
+                                                {activeSearch && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setActiveSearch("")}
+                                                        className="absolute right-2 top-2 text-gray-400 hover:text-gray-600 p-0.5"
+                                                    >
+                                                        <X className="h-3 w-3" />
+                                                    </button>
+                                                )}
+                                            </div>
+
+                                            {/* Scrollable List */}
+                                            <div className="max-h-60 overflow-y-auto space-y-1">
+                                                {filteredActiveBookings.length === 0 ? (
+                                                    <div className="py-6 text-center text-xs text-gray-400">
+                                                        No active bookings found
+                                                    </div>
+                                                ) : (
+                                                    filteredActiveBookings.map((b: any) => {
+                                                        const isSelected = b.id === selectedBookingId;
+                                                        return (
+                                                            <button
+                                                                key={b.id}
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    setSelectedBookingId(b.id);
+                                                                    setActiveOpen(false);
+                                                                }}
+                                                                className={`w-full text-left p-2 rounded-lg text-xs transition-colors flex items-start justify-between gap-2 cursor-pointer ${
+                                                                    isSelected
+                                                                        ? "bg-primary/10 text-primary font-semibold"
+                                                                        : "hover:bg-gray-100 text-gray-800"
+                                                                }`}
+                                                            >
+                                                                <div className="min-w-0">
+                                                                    <div className="flex items-center gap-1.5">
+                                                                        <span className="font-mono font-bold text-gray-900">#{b.id.slice(0, 8)}</span>
+                                                                        <span className="text-gray-600 truncate">· {b.worker?.full_name || "Worker"}</span>
+                                                                        <span className="px-1.5 py-0.5 text-[9px] font-bold rounded bg-emerald-100 text-emerald-800 shrink-0">
+                                                                            {b.status}
+                                                                        </span>
+                                                                    </div>
+                                                                    <div className="text-[10px] text-gray-500 mt-0.5 truncate">
+                                                                        {b.start_date} to {b.end_date} · {b.borrower_company?.name || "Borrower"}
+                                                                    </div>
+                                                                </div>
+                                                                {isSelected && <Check className="h-3.5 w-3.5 text-primary shrink-0 mt-0.5" />}
+                                                            </button>
+                                                        );
+                                                    })
+                                                )}
+                                            </div>
+                                        </PopoverContent>
+                                    </Popover>
+                                </div>
+
+                                {/* -- Select Past Booking -- */}
+                                <div>
+                                    <Popover open={pastOpen} onOpenChange={setPastOpen}>
+                                        <PopoverTrigger asChild>
+                                            <button
+                                                type="button"
+                                                className={`w-full flex items-center justify-between px-3 py-2 text-xs rounded-lg border bg-white shadow-xs transition-colors cursor-pointer ${
+                                                    isCurrentBookingPast
+                                                        ? "border-primary ring-1 ring-primary/20 text-gray-900 font-medium"
+                                                        : "border-gray-200 text-gray-700 hover:border-gray-300"
+                                                }`}
+                                            >
+                                                <span className="truncate">
+                                                    {isCurrentBookingPast && selectedBooking ? (
+                                                        <span>
+                                                            <strong className="text-gray-700 font-semibold">Past: </strong>
+                                                            #{selectedBooking.id.slice(0, 8)} · {selectedBooking.worker?.full_name || "Worker"} ({selectedBooking.status})
+                                                        </span>
+                                                    ) : (
+                                                        <span className="text-gray-500">
+                                                            -- Select Past Booking --
+                                                        </span>
+                                                    )}
+                                                </span>
+                                                <ChevronDown className="h-3.5 w-3.5 text-gray-400 shrink-0 ml-1.5" />
+                                            </button>
+                                        </PopoverTrigger>
+                                        <PopoverContent align="start" className="w-[340px] sm:w-[380px] p-2 space-y-2 bg-white shadow-xl border border-gray-200 z-50 rounded-xl">
+                                            {/* Search input like Marketplace */}
+                                            <div className="relative">
+                                                <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-gray-400" />
+                                                <Input
+                                                    placeholder="Search past/completed bookings..."
+                                                    value={pastSearch}
+                                                    onChange={(e) => setPastSearch(e.target.value)}
+                                                    className="pl-8 h-8 text-xs bg-gray-50/70 border-gray-200 focus:bg-white"
+                                                    autoFocus
+                                                />
+                                                {pastSearch && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setPastSearch("")}
+                                                        className="absolute right-2 top-2 text-gray-400 hover:text-gray-600 p-0.5"
+                                                    >
+                                                        <X className="h-3 w-3" />
+                                                    </button>
+                                                )}
+                                            </div>
+
+                                            {/* Scrollable List */}
+                                            <div className="max-h-60 overflow-y-auto space-y-1">
+                                                {filteredPastBookings.length === 0 ? (
+                                                    <div className="py-6 text-center text-xs text-gray-400">
+                                                        No past bookings found
+                                                    </div>
+                                                ) : (
+                                                    filteredPastBookings.map((b: any) => {
+                                                        const isSelected = b.id === selectedBookingId;
+                                                        return (
+                                                            <button
+                                                                key={b.id}
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    setSelectedBookingId(b.id);
+                                                                    setPastOpen(false);
+                                                                }}
+                                                                className={`w-full text-left p-2 rounded-lg text-xs transition-colors flex items-start justify-between gap-2 cursor-pointer ${
+                                                                    isSelected
+                                                                        ? "bg-primary/10 text-primary font-semibold"
+                                                                        : "hover:bg-gray-100 text-gray-800"
+                                                                }`}
+                                                            >
+                                                                <div className="min-w-0">
+                                                                    <div className="flex items-center gap-1.5">
+                                                                        <span className="font-mono font-bold text-gray-900">#{b.id.slice(0, 8)}</span>
+                                                                        <span className="text-gray-600 truncate">· {b.worker?.full_name || "Worker"}</span>
+                                                                        <span className="px-1.5 py-0.5 text-[9px] font-bold rounded bg-gray-200 text-gray-800 shrink-0">
+                                                                            {b.status}
+                                                                        </span>
+                                                                    </div>
+                                                                    <div className="text-[10px] text-gray-500 mt-0.5 truncate">
+                                                                        {b.start_date} to {b.end_date} · {b.borrower_company?.name || "Borrower"}
+                                                                    </div>
+                                                                </div>
+                                                                {isSelected && <Check className="h-3.5 w-3.5 text-primary shrink-0 mt-0.5" />}
+                                                            </button>
+                                                        );
+                                                    })
+                                                )}
+                                            </div>
+                                        </PopoverContent>
+                                    </Popover>
+                                </div>
+                            </div>
 
                             {selectedBooking && (
                                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-3 bg-gray-50 rounded-lg border text-xs">
