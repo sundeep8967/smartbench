@@ -85,11 +85,16 @@ export async function GET(request: NextRequest) {
             }
         }
 
+        // 2. Auto-settle uncontested 4-hour contest windows where contest_deadline_at <= NOW() (§10.1 & §14)
+        const { sweepExpiredContests } = await import('@/lib/services/contest-auto-settle');
+        const settledContests = await sweepExpiredContests(supabaseAdmin);
+
         return NextResponse.json({
             success: true,
             checked: pendingEntries.length,
             approved,
             payoutsFailed,
+            contestsSettled: settledContests.length,
             results,
         });
 
