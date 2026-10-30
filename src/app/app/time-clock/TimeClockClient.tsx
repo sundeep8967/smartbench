@@ -500,6 +500,42 @@ export default function TimeClockClient({
         return Math.max(0, Math.round((totalMins / 60) * 10) / 10);
     }, [optimisticActiveShift, currentTimeMs]);
 
+    // Check whether the shift is already past its scheduled end time
+    const isPastScheduledEnd = useMemo(() => {
+        if (!optimisticActiveShift?.clock_in) return false;
+
+        const clockInDate = new Date(optimisticActiveShift.clock_in);
+
+        // 1. If active booking has a configured shift_start_time and shift_end_time
+        if (activeBooking?.shift_end_time) {
+            const endMins = parseMinutesFromTimeStr(activeBooking.shift_end_time);
+            const startMins = parseMinutesFromTimeStr(activeBooking.shift_start_time);
+            if (endMins !== null) {
+                // Determine scheduled end timestamp anchored to the clock-in date
+                const schedEnd = new Date(clockInDate.getFullYear(), clockInDate.getMonth(), clockInDate.getDate(), Math.floor(endMins / 60), endMins % 60, 0);
+                
+                // If overnight shift (end time is smaller than start time, e.g. 23:00 -> 07:00), end is on the following day
+                if (startMins !== null && endMins <= startMins) {
+                    schedEnd.setDate(schedEnd.getDate() + 1);
+                } else if (clockInDate.getTime() > schedEnd.getTime()) {
+                    // If worker clocked in after endMins on the same calendar day (unlikely unless late overnight clock-in), advance
+                    // Keep schedEnd as anchored
+                }
+
+                if (currentTimeMs >= schedEnd.getTime()) {
+                    return true;
+                }
+            }
+        }
+
+        // 2. If shift worked hours already reached or exceeded effective scheduled hours (e.g. 8h)
+        if (effectiveScheduledShiftHours > 0 && currentActualHoursWorked >= effectiveScheduledShiftHours) {
+            return true;
+        }
+
+        return false;
+    }, [optimisticActiveShift, activeBooking, currentTimeMs, effectiveScheduledShiftHours, currentActualHoursWorked]);
+
     const [completedShiftFallback, setCompletedShiftFallback] = useState<any | null>(null);
 
     // Compute effective completed hours worked today so it doesn't show 0.0h if page has not reloaded
@@ -1083,7 +1119,7 @@ export default function TimeClockClient({
 
                                 {/* Controls */}
                                 <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 mt-6 w-full max-w-full">
-                                    {/* 1. Take Break / End Break OR Clock Out (when breaks completed or no breaks required) */}
+                                    {/* 1. Take Break / End Break OR Clock Out (when breaks completed or shift is past scheduled end) */}
                                     {optimisticActiveShift.break_start ? (
                                         <Button
                                             size="lg"
@@ -1092,7 +1128,7 @@ export default function TimeClockClient({
                                         >
                                             <Coffee size={16} className="mr-1.5 shrink-0" /> End Break
                                         </Button>
-                                    ) : allRequiredBreaksCompleted ? (
+                                    ) : (allRequiredBreaksCompleted || isPastScheduledEnd) ? (
                                         <Button
                                             size="lg"
                                             variant="destructive"
@@ -1134,31 +1170,18 @@ export default function TimeClockClient({
                                         </Button>
                                     )}
 
-                                    {/* 3. End Shift Early */}
-                                    <Button
-                                        size="lg"
-                                        variant="outline"
-                                        className="flex-1 min-w-[130px] sm:min-w-[140px] h-11 px-4 border-amber-300 text-amber-800 bg-amber-50 hover:bg-amber-100 font-medium text-xs sm:text-sm shadow-sm transition-all active:scale-95 gap-1.5"
-                                        onClick={() => {
-                                            setEndShiftReasonCode("convenience_leaving_early");
-                                            setIsEndShiftOpen(true);
-                                        }}
-                                    >
-                                        <AlertCircle size={16} className="text-amber-600 shrink-0" /> End Shift Early
-                                    </Button>
-
-                                    {/* 4. Supervisor No Show Button (Directly in Time Clock after 30 mins) */}
-                                    {isSupervisorNoShowEligible && (
+                                    {/* 3. End Shift Early (only displayed while shift is still ongoing before scheduled end) */}
+                                    {!isPastScheduledEnd && (
                                         <Button
                                             size="lg"
                                             variant="outline"
-                                            className="w-full sm:w-auto h-11 px-4 border-red-300 text-red-700 bg-red-50 hover:bg-red-100 font-semibold text-xs sm:text-sm shadow-sm transition-all active:scale-95 gap-1.5"
+                                            className="flex-1 min-w-[130px] sm:min-w-[140px] h-11 px-4 border-amber-300 text-amber-800 bg-amber-50 hover:bg-amber-100 font-medium text-xs sm:text-sm shadow-sm transition-all active:scale-95 gap-1.5"
                                             onClick={() => {
-                                                setEndShiftReasonCode("supervisor_no_show");
+                                                setEndShiftReasonCode("convenience_leaving_early");
                                                 setIsEndShiftOpen(true);
                                             }}
                                         >
-                                            <UserX size={16} className="text-red-600 shrink-0" /> Supervisor No Show
+                                            <AlertCircle size={16} className="text-amber-600 shrink-0" /> End Shift Early
                                         </Button>
                                     )}
                                 </div>
