@@ -80,14 +80,39 @@ export default async function TimeClockPage({
     // linked to a booking (e.g. shift started on a previous date), fetch that booking
     // so the worker can still clock out.
     let resolvedBookingRes = bookingRes;
-    if (!resolvedBookingRes.data && activeShiftRes.data?.booking_id) {
-        const { data: linkedBooking } = await supabase
-            .from('bookings')
-            .select('id, borrower_company_id, start_date, end_date, status, lender_company_id, insurance_status, shift_start_time, shift_end_time, project:projects(id, name, address)')
-            .eq('id', activeShiftRes.data.booking_id)
-            .maybeSingle();
-        if (linkedBooking) {
-            resolvedBookingRes = { data: linkedBooking, error: null } as any;
+    let effectiveActiveShift = activeShiftRes.data;
+
+    if (activeShiftRes.data?.booking_id) {
+        if (!resolvedBookingRes.data) {
+            const { data: linkedBooking } = await supabase
+                .from('bookings')
+                .select('id, borrower_company_id, start_date, end_date, status, lender_company_id, insurance_status, shift_start_time, shift_end_time, project:projects(id, name, address)')
+                .eq('id', activeShiftRes.data.booking_id)
+                .maybeSingle();
+            if (linkedBooking) {
+                resolvedBookingRes = { data: linkedBooking, error: null } as any;
+            }
+        }
+
+        // Defensive corner case: If the linked booking was cancelled or completed,
+        // the shift is orphaned. Automatically close the time entry so the worker isn't stuck with an ongoing timer.
+        const linkedStatus = (resolvedBookingRes.data as any)?.status;
+        if (linkedStatus && ['cancelled', 'completed'].includes(String(linkedStatus).toLowerCase())) {
+            const adminSupabase = await createAdminClient();
+            const nowIso = new Date().toISOString();
+            await adminSupabase
+                .from('time_entries')
+                .update({
+                    clock_out: nowIso,
+                    status: 'Pending_Verification',
+                    auto_approval_at: new Date(Date.now() + 4 * 60 * 60 * 1000).toISOString(),
+                    updated_at: nowIso,
+                    notes: `Shift ended because booking was ${linkedStatus}.`,
+                })
+                .eq('id', activeShiftRes.data.id)
+                .is('clock_out', null);
+
+            effectiveActiveShift = null;
         }
     }
 
@@ -249,7 +274,7 @@ export default async function TimeClockPage({
     // If user requested ?view=worker, show Worker view.
     const shouldShowSupervisorView = 
         requestedView === 'supervisor' ||
-        (isSupervisorOrAdmin && !activeShiftRes.data && requestedView !== 'worker');
+        (isSupervisorOrAdmin && !effectiveActiveShift && requestedView !== 'worker');
 
     if (shouldShowSupervisorView) {
         const adminSupabase = await createAdminClient();
@@ -515,7 +540,7 @@ export default async function TimeClockPage({
 
     return (
         <TimeClockClient
-            initialActiveShift={(activeShiftRes.data as any) || null}
+            initialActiveShift={(effectiveActiveShift as any) || null}
             recentShifts={(recentShiftsRes.data as any) || []}
             activeBooking={resolvedBookingRes.data ? {
                 ...(resolvedBookingRes.data as any),
