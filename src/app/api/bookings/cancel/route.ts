@@ -351,6 +351,25 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: updateError.message }, { status: 500 });
         }
 
+        // Auto clock out any active/open time entries for this booking so the worker
+        // does not have an orphaned shift running indefinitely on their timeclock screen
+        try {
+            const autoApprovalAt = new Date(now.getTime() + 4 * 60 * 60 * 1000);
+            await adminSupabase
+                .from("time_entries")
+                .update({
+                    clock_out: now.toISOString(),
+                    status: "Pending_Verification",
+                    auto_approval_at: autoApprovalAt.toISOString(),
+                    updated_at: now.toISOString(),
+                    notes: reason ? `Booking cancelled: ${reason}` : `Booking cancelled by user.`,
+                })
+                .eq("booking_id", booking_id)
+                .is("clock_out", null);
+        } catch (timeEntryErr: any) {
+            console.warn("Auto clock-out on cancellation skipped:", timeEntryErr.message);
+        }
+
         return NextResponse.json({
             success: true,
             booking_id,
