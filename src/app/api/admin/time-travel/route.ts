@@ -258,7 +258,7 @@ export async function POST(req: NextRequest) {
                 logSteps.push(`Shifted SLA deadline back by ${shiftMinutes}m (new deadline: ${newSla})`);
             }
 
-            // If booking has shift_start_time, shift start time
+            // If booking has shift_start_time, shift both shift_start_time and shift_end_time to preserve shift duration
             if (booking.shift_start_time) {
                 const [h, m, s] = booking.shift_start_time.split(":").map(Number);
                 const shiftDate = new Date(2026, 0, 1, h, m || 0, s || 0);
@@ -267,6 +267,16 @@ export async function POST(req: NextRequest) {
                 const newM = String(shiftDate.getMinutes()).padStart(2, "0");
                 bookingUpdates.shift_start_time = `${newH}:${newM}:00`;
                 logSteps.push(`Shifted scheduled shift_start_time back to ${bookingUpdates.shift_start_time}`);
+
+                if (booking.shift_end_time) {
+                    const [eh, em, es] = booking.shift_end_time.split(":").map(Number);
+                    const shiftEndDate = new Date(2026, 0, 1, eh, em || 0, es || 0);
+                    shiftEndDate.setTime(shiftEndDate.getTime() - shiftMs);
+                    const newEH = String(shiftEndDate.getHours()).padStart(2, "0");
+                    const newEM = String(shiftEndDate.getMinutes()).padStart(2, "0");
+                    bookingUpdates.shift_end_time = `${newEH}:${newEM}:00`;
+                    logSteps.push(`Shifted scheduled shift_end_time back to ${bookingUpdates.shift_end_time}`);
+                }
             }
 
             await adminDb.from("bookings").update(bookingUpdates).eq("id", booking_id);
