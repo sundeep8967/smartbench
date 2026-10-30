@@ -433,16 +433,26 @@ export function EditScheduleModal({
         }).formatToParts(arrivalDate);
         const arrH24 = Number(h24Parts.find(p => p.type === 'hour')?.value ?? 0);
         const arrM = Number(h24Parts.find(p => p.type === 'minute')?.value ?? 0);
-        const arrivalMinutes = arrH24 * 60 + arrM;
+        const rawArrivalMinutes = arrH24 * 60 + arrM;
+        // Ceil to next 30-minute interval so allowable arrival always matches a discrete dropdown option
+        const arrivalMinutes = Math.min(24 * 60, Math.ceil(rawArrivalMinutes / 30) * 30);
         const arrDateStr = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(arrivalDate);
+
+        // Formatted 12-hour arrival display (matching the 30-min rounded arrival slot)
+        const displayH24 = Math.floor(arrivalMinutes / 60) % 24;
+        const displayM = arrivalMinutes % 60;
+        const displayAmpm = displayH24 >= 12 ? "PM" : "AM";
+        const displayH12 = displayH24 % 12 === 0 ? 12 : displayH24 % 12;
+        const formattedArrival = `${String(displayH12).padStart(2, "0")}:${String(displayM).padStart(2, "0")} ${displayAmpm}`;
 
         return {
             todayStr,
             localTodayStr,
             arrivalDate,
             arrivalDateStr: arrDateStr,
+            rawArrivalMinutes,
             arrivalMinutes,
-            formattedArrival: `${h12.padStart(2, "0")}:${mStr} ${dayPeriod}`,
+            formattedArrival,
             noticeHours,
         };
     })();
