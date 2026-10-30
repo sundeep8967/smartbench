@@ -293,8 +293,26 @@ export async function POST(req: NextRequest) {
                     if (te.clock_in) {
                         teUpdates.clock_in = new Date(new Date(te.clock_in).getTime() - shiftMs).toISOString();
                     }
+                    if (te.system_clock_in) {
+                        teUpdates.system_clock_in = new Date(new Date(te.system_clock_in).getTime() - shiftMs).toISOString();
+                    }
                     if (te.clock_out) {
                         teUpdates.clock_out = new Date(new Date(te.clock_out).getTime() - shiftMs).toISOString();
+                    }
+                    if (te.system_clock_out) {
+                        teUpdates.system_clock_out = new Date(new Date(te.system_clock_out).getTime() - shiftMs).toISOString();
+                    }
+                    if (te.break_start) {
+                        teUpdates.break_start = new Date(new Date(te.break_start).getTime() - shiftMs).toISOString();
+                    }
+                    if (te.break_end) {
+                        teUpdates.break_end = new Date(new Date(te.break_end).getTime() - shiftMs).toISOString();
+                    }
+                    if (te.travel_start) {
+                        teUpdates.travel_start = new Date(new Date(te.travel_start).getTime() - shiftMs).toISOString();
+                    }
+                    if (te.submitted_at) {
+                        teUpdates.submitted_at = new Date(new Date(te.submitted_at).getTime() - shiftMs).toISOString();
                     }
                     if (te.auto_approval_at) {
                         teUpdates.auto_approval_at = new Date(new Date(te.auto_approval_at).getTime() - shiftMs).toISOString();
