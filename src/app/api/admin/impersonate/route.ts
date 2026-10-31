@@ -12,23 +12,35 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: "targetUserId is required" }, { status: 400 });
         }
 
-        const supabase = await createLocalClient();
-        const token = req.headers.get("Authorization")?.replace("Bearer ", "");
-        const { data: { user } } = token ? await supabase.auth.getUser(token) : await supabase.auth.getUser();
-        if (!user) {
-            return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-        }
+        // Check token from x-godmode-admin-token (for Select User switcher) or Authorization header
+        const godmodeAdminToken = req.headers.get("x-godmode-admin-token")?.replace("Bearer ", "");
+        const authHeaderToken = req.headers.get("Authorization")?.replace("Bearer ", "");
+        const tokenToVerify = godmodeAdminToken || authHeaderToken;
 
         const supabaseAdmin = createClient(
             process.env.NEXT_PUBLIC_SUPABASE_URL!,
             process.env.SUPABASE_SERVICE_ROLE_KEY!
         );
 
+        const supabase = await createLocalClient();
+        let authUser = null;
+        if (tokenToVerify) {
+            const { data: { user } } = await supabaseAdmin.auth.getUser(tokenToVerify);
+            authUser = user;
+        } else {
+            const { data: { user } } = await supabase.auth.getUser();
+            authUser = user;
+        }
+
+        if (!authUser) {
+            return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        }
+
         // Verify caller is superadmin
         const { data: memberData } = await supabaseAdmin
             .from("company_members")
             .select("roles")
-            .eq("user_id", user.id)
+            .eq("user_id", authUser.id)
             .eq("status", "Active");
 
         const allRoles = (memberData || []).flatMap((m: any) => m.roles || []);
