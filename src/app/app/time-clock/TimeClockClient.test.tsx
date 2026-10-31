@@ -67,7 +67,7 @@ describe('TimeClockClient', () => {
         (useToast as any).mockReturnValue({ toast: mockToast });
     });
 
-    it('should render No Active Shift state when no booking', () => {
+    it('should render No Scheduled Shifts state when no booking (State A)', () => {
         render(
             <TimeClockClient
                 initialActiveShift={null}
@@ -77,7 +77,8 @@ describe('TimeClockClient', () => {
                 breakPolicy={null}
             />
         );
-        expect(screen.getByText('No Active Shift Today')).toBeInTheDocument();
+        expect(screen.getByText('No Scheduled Shifts')).toBeInTheDocument();
+        expect(screen.getByText('The Time Clock will appear prior to a scheduled shift.')).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /message thread/i })).not.toBeInTheDocument();
     });
 
@@ -120,7 +121,42 @@ describe('TimeClockClient', () => {
         document.body.removeChild(portalDiv);
     });
 
-    it('should render Ready to Start when booking exists but not clocked in', () => {
+    it('should NOT show Timesheet in State B when shift is > 1 hour away', () => {
+        // Mock shift starting 3 hours from current time
+        const now = new Date();
+        const futureStart = new Date(now.getTime() + 3 * 60 * 60 * 1000);
+        const futureEnd = new Date(now.getTime() + 11 * 60 * 60 * 1000);
+        const openDate = new Date(futureStart.getTime() - 60 * 60 * 1000); // 2 hours in the future
+        const closeDate = new Date(futureEnd.getTime() + 4 * 60 * 60 * 1000);
+
+        const bookingStateB = {
+            ...mockBooking,
+            shift_start_time: `${String(futureStart.getHours()).padStart(2, '0')}:${String(futureStart.getMinutes()).padStart(2, '0')}`,
+            shift_end_time: `${String(futureEnd.getHours()).padStart(2, '0')}:${String(futureEnd.getMinutes()).padStart(2, '0')}`,
+            access_window: {
+                open: openDate.toISOString(),
+                close: closeDate.toISOString()
+            }
+        };
+
+        render(
+            <TimeClockClient
+                initialActiveShift={null}
+                recentShifts={[]}
+                activeBooking={bookingStateB}
+                todayTimeEntry={null}
+                breakPolicy={null}
+            />
+        );
+
+        // Timesheet panel should NOT be visible
+        expect(screen.queryByText(/today's timesheet/i)).not.toBeInTheDocument();
+        // Clock-in button should be disabled
+        expect(screen.getByRole('button', { name: /take photo & clock in/i })).toBeDisabled();
+        expect(screen.getByText(/the time clock will unlock 1 hour prior/i)).toBeInTheDocument();
+    });
+
+    it('should render Ready to Start when booking exists but not clocked in within 1 hour', () => {
         render(
             <TimeClockClient
                 initialActiveShift={null}
@@ -131,7 +167,7 @@ describe('TimeClockClient', () => {
             />
         );
         expect(screen.getByText('Ready to Start?')).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /take photo & clock in/i })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /take photo & clock in/i })).not.toBeDisabled();
     });
 
     it('should render Active Shift state if initialized with one', () => {
