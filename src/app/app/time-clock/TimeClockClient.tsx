@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import {
     Coffee, LogOut, Clock, Play, Loader2, MapPin, MapPinOff,
     Building2, Calendar, ChevronRight, AlertCircle, Thermometer,
-    CheckCircle2, Check, X, UserX, HardHat
+    CheckCircle2, Check, X, UserX, HardHat, MessageSquare
 } from "lucide-react";
 import { useToast, toast } from "@/components/ui/use-toast";
 import { useRouter } from "next/navigation";
@@ -902,10 +902,21 @@ export default function TimeClockClient({
                             </Button>
                         </Link>
                     )}
-                    <div className="flex items-center text-sm font-medium text-text-tertiary bg-white px-3 py-1.5 rounded-md border border-card-border shadow-sm">
-                        <Clock size={16} className="mr-2 text-text-tertiary" />
-                        {today}
-                    </div>
+                    {activeBooking ? (
+                        <Button
+                            size="sm"
+                            onClick={() => {
+                                const otherCoId = activeBooking.borrower_company_id || activeBooking.lender_company_id || "";
+                                const wId = activeBooking.worker_id || "";
+                                router.push(`/app/messages?other_company_id=${otherCoId}&worker_id=${wId}&booking_id=${activeBooking.id}`);
+                            }}
+                            className="h-8 sm:h-8.5 px-2.5 sm:px-3 rounded-lg bg-blue-900 hover:bg-blue-800 text-white font-semibold text-xs flex items-center gap-1.5 shadow-xs cursor-pointer whitespace-nowrap transition-colors"
+                            title="Open Message Thread"
+                        >
+                            <MessageSquare size={13} className="shrink-0" />
+                            <span>Message Thread</span>
+                        </Button>
+                    ) : null}
                 </div>,
                 portalTarget
             )}
