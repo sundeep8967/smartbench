@@ -41,6 +41,9 @@ export interface ActiveBooking {
     end_date?: string | null;
     shift_start_time?: string | null;
     shift_end_time?: string | null;
+    lender_company_id?: string | null;
+    borrower_company_id?: string | null;
+    worker_id?: string | null;
     lender_company_name: string | null;
     lender_company?: { name: string } | null;
     project: { id: string; name: string; address: string } | null;

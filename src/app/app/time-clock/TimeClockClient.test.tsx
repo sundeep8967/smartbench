@@ -78,6 +78,46 @@ describe('TimeClockClient', () => {
             />
         );
         expect(screen.getByText('No Active Shift Today')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /message thread/i })).not.toBeInTheDocument();
+    });
+
+    it('should NOT render Message Thread button in header when in State A (no booking)', () => {
+        // Create mock portal element
+        const portalDiv = document.createElement('div');
+        portalDiv.id = 'header-actions-portal';
+        document.body.appendChild(portalDiv);
+
+        render(
+            <TimeClockClient
+                initialActiveShift={null}
+                recentShifts={[]}
+                activeBooking={null}
+                todayTimeEntry={null}
+                breakPolicy={null}
+            />
+        );
+
+        expect(screen.queryByRole('button', { name: /message thread/i })).not.toBeInTheDocument();
+        document.body.removeChild(portalDiv);
+    });
+
+    it('should render Message Thread button in header when booking exists (not State A)', () => {
+        const portalDiv = document.createElement('div');
+        portalDiv.id = 'header-actions-portal';
+        document.body.appendChild(portalDiv);
+
+        render(
+            <TimeClockClient
+                initialActiveShift={null}
+                recentShifts={[]}
+                activeBooking={mockBooking}
+                todayTimeEntry={null}
+                breakPolicy={null}
+            />
+        );
+
+        expect(screen.getByRole('button', { name: /message thread/i })).toBeInTheDocument();
+        document.body.removeChild(portalDiv);
     });
 
     it('should render Ready to Start when booking exists but not clocked in', () => {
