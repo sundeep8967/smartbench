@@ -124,7 +124,7 @@ export default function GodModePage() {
                 name: confirmTarget.name,
                 email: confirmTarget.email || "",
                 avatar_url: confirmTarget.avatar_url,
-            });
+            }, session.access_token);
 
             // 3. Verify the OTP token directly in the browser using @supabase/ssr's
             //    browser client — this writes Peter's session into document.cookie

@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { LogOut, UserRound } from "lucide-react";
+import { LogOut, UserRound, ChevronDown, Search, Loader2, Check } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 const STORAGE_KEY = "godmode_impersonation";
+const ADMIN_TOKEN_KEY = "godmode_admin_token";
 
 export interface ImpersonationData {
     name: string;
@@ -12,18 +14,36 @@ export interface ImpersonationData {
     avatar_url: string | null;
 }
 
+interface GodModeUserItem {
+    id: string;
+    email: string | undefined;
+    full_name: string | null;
+    avatar_url: string | null;
+}
+
 /** Call this before redirecting to the magic link */
-export function setImpersonationSession(data: ImpersonationData) {
+export function setImpersonationSession(data: ImpersonationData, adminToken?: string) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    if (adminToken) {
+        localStorage.setItem(ADMIN_TOKEN_KEY, adminToken);
+    }
 }
 
 export function clearImpersonationSession() {
     localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(ADMIN_TOKEN_KEY);
 }
 
 export function ImpersonationBanner() {
     const [data, setData] = useState<ImpersonationData | null>(null);
     const [signingOut, setSigningOut] = useState(false);
+    const [users, setUsers] = useState<GodModeUserItem[]>([]);
+    const [usersLoading, setUsersLoading] = useState(false);
+    const [searchQuery, setSearchQuery] = useState("");
+    const [isSwitching, setIsSwitching] = useState<string | null>(null);
+    const [isOpen, setIsOpen] = useState(false);
+    const [switchError, setSwitchError] = useState<string | null>(null);
+
     const supabase = createClient();
 
     useEffect(() => {
@@ -40,6 +60,38 @@ export function ImpersonationBanner() {
         };
     }, []);
 
+    // Fetch user list for the switcher when popover opens
+    useEffect(() => {
+        if (!isOpen || users.length > 0) return;
+
+        async function fetchUserList() {
+            setUsersLoading(true);
+            setSwitchError(null);
+            try {
+                const adminToken = localStorage.getItem(ADMIN_TOKEN_KEY);
+                const { data: { session } } = await supabase.auth.getSession();
+                const headers: Record<string, string> = {};
+                if (adminToken) {
+                    headers["x-godmode-admin-token"] = adminToken;
+                }
+                if (session?.access_token) {
+                    headers["Authorization"] = `Bearer ${session.access_token}`;
+                }
+
+                const res = await fetch("/api/admin/godmode/users", { headers });
+                const json = await res.json();
+                if (!res.ok) throw new Error(json.error || "Failed to load users");
+                setUsers(json.users || []);
+            } catch (err: any) {
+                setSwitchError(err.message || "Failed to load users");
+            } finally {
+                setUsersLoading(false);
+            }
+        }
+
+        fetchUserList();
+    }, [isOpen, users.length, supabase]);
+
     if (!data) return null;
 
     const handleExit = async () => {
@@ -49,11 +101,70 @@ export function ImpersonationBanner() {
         window.location.href = "/login";
     };
 
+    const handleSwitchUser = async (target: GodModeUserItem) => {
+        if (isSwitching) return;
+        setIsSwitching(target.id);
+        setSwitchError(null);
+
+        try {
+            const adminToken = localStorage.getItem(ADMIN_TOKEN_KEY);
+            const { data: { session } } = await supabase.auth.getSession();
+            const headers: Record<string, string> = {
+                "Content-Type": "application/json"
+            };
+            if (adminToken) {
+                headers["x-godmode-admin-token"] = adminToken;
+            }
+            if (session?.access_token) {
+                headers["Authorization"] = `Bearer ${session.access_token}`;
+            }
+
+            const res = await fetch("/api/admin/impersonate", {
+                method: "POST",
+                headers,
+                body: JSON.stringify({ targetUserId: target.id })
+            });
+
+            const resData = await res.json();
+            if (!res.ok) throw new Error(resData.error || "Failed to switch user");
+
+            // Update session storage metadata
+            setImpersonationSession({
+                name: target.full_name || target.email?.split("@")[0] || "User",
+                email: target.email || "",
+                avatar_url: target.avatar_url,
+            }, adminToken || session?.access_token);
+
+            // Verify OTP hash in browser to update Supabase cookies
+            const { error: otpError } = await supabase.auth.verifyOtp({
+                token_hash: resData.hashedToken,
+                type: "magiclink"
+            });
+
+            if (otpError) throw new Error(otpError.message);
+
+            // Hard reload so all Next.js server components and active queries reload as the new user
+            window.location.replace("/app");
+        } catch (err: any) {
+            setSwitchError(err.message || "Failed to switch account");
+            setIsSwitching(null);
+        }
+    };
+
+    const filteredUsers = users.filter(u => {
+        const q = searchQuery.toLowerCase().trim();
+        if (!q) return true;
+        return (
+            (u.full_name && u.full_name.toLowerCase().includes(q)) ||
+            (u.email && u.email.toLowerCase().includes(q))
+        );
+    });
+
     const initials = data.name.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2);
 
     return (
-        <div className="fixed top-0 left-0 right-0 h-[40px] w-full bg-amber-500 text-white px-4 flex items-center justify-between gap-3 z-[100] shadow-sm">
-            <div className="flex items-center gap-2.5">
+        <div className="fixed top-0 left-0 right-0 h-[40px] w-full bg-amber-500 text-white px-3 sm:px-4 flex items-center justify-between gap-3 z-[100] shadow-sm">
+            <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
                 {/* Avatar */}
                 <div className="h-6 w-6 rounded-full overflow-hidden flex-shrink-0 bg-amber-700 border border-amber-300">
                     {data.avatar_url ? (
@@ -62,21 +173,132 @@ export function ImpersonationBanner() {
                         <span className="h-full w-full flex items-center justify-center text-[9px] font-bold">{initials}</span>
                     )}
                 </div>
-                <div className="flex items-center gap-1.5 text-sm font-medium">
-                    <UserRound size={13} className="opacity-80" />
-                    <span className="opacity-90">Logged in as</span>
-                    <span className="font-bold">{data.name}</span>
-                    <span className="opacity-60 text-xs hidden sm:inline">({data.email})</span>
+                <div className="flex items-center gap-1.5 text-xs sm:text-sm font-medium truncate">
+                    <UserRound size={13} className="opacity-80 shrink-0" />
+                    <span className="opacity-90 hidden xs:inline shrink-0">Logged in as</span>
+                    <span className="font-bold truncate">{data.name}</span>
+                    <span className="opacity-60 text-xs hidden md:inline truncate">({data.email})</span>
                 </div>
             </div>
-            <button
-                onClick={handleExit}
-                disabled={signingOut}
-                className="flex items-center gap-1.5 text-xs font-bold bg-white/20 hover:bg-white/30 transition-colors px-3 py-1 rounded-full border border-white/30"
-            >
-                <LogOut size={11} />
-                {signingOut ? "Exiting..." : "Exit & Return"}
-            </button>
+
+            {/* Actions: Exit & Return + Select User */}
+            <div className="flex items-center gap-2 shrink-0">
+                <button
+                    onClick={handleExit}
+                    disabled={signingOut || !!isSwitching}
+                    className="flex items-center gap-1.5 text-xs font-bold bg-white/20 hover:bg-white/30 transition-colors px-3 py-1 rounded-full border border-white/30"
+                >
+                    <LogOut size={11} />
+                    <span>{signingOut ? "Exiting..." : "Exit & Return"}</span>
+                </button>
+
+                <Popover open={isOpen} onOpenChange={setIsOpen}>
+                    <PopoverTrigger asChild>
+                        <button
+                            type="button"
+                            disabled={signingOut || !!isSwitching}
+                            className="flex items-center gap-1.5 text-xs font-bold bg-white/20 hover:bg-white/30 transition-colors px-3 py-1 rounded-full border border-white/30"
+                        >
+                            {isSwitching ? (
+                                <>
+                                    <Loader2 size={11} className="animate-spin" />
+                                    <span>Switching...</span>
+                                </>
+                            ) : (
+                                <>
+                                    <span>Select User</span>
+                                    <ChevronDown size={12} className={`transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
+                                </>
+                            )}
+                        </button>
+                    </PopoverTrigger>
+
+                    <PopoverContent
+                        align="end"
+                        sideOffset={6}
+                        className="w-80 p-0 shadow-2xl rounded-xl border border-gray-200 bg-white text-gray-900 z-[110]"
+                    >
+                        <div className="p-3 border-b border-gray-100 bg-gray-50/70 rounded-t-xl">
+                            <div className="text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">
+                                God Mode — Switch User
+                            </div>
+                            <div className="relative">
+                                <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                                <input
+                                    type="text"
+                                    placeholder="Search by name or email..."
+                                    value={searchQuery}
+                                    onChange={(e) => setSearchQuery(e.target.value)}
+                                    className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent"
+                                />
+                            </div>
+                        </div>
+
+                        {switchError && (
+                            <div className="p-2.5 text-xs bg-red-50 text-red-700 border-b border-red-100 font-medium">
+                                {switchError}
+                            </div>
+                        )}
+
+                        <div className="max-h-64 overflow-y-auto divide-y divide-gray-50 py-1">
+                            {usersLoading ? (
+                                <div className="flex items-center justify-center py-8 text-gray-400 text-xs gap-2">
+                                    <Loader2 size={16} className="animate-spin text-amber-500" />
+                                    Loading accounts...
+                                </div>
+                            ) : filteredUsers.length === 0 ? (
+                                <div className="py-6 text-center text-xs text-gray-400">
+                                    No users found
+                                </div>
+                            ) : (
+                                filteredUsers.map((u) => {
+                                    const uName = u.full_name || u.email?.split("@")[0] || "User";
+                                    const isCurrent = data.email === u.email;
+                                    const isTargetSwitching = isSwitching === u.id;
+                                    const uInitials = uName.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2);
+
+                                    return (
+                                        <button
+                                            key={u.id}
+                                            type="button"
+                                            disabled={isCurrent || !!isSwitching}
+                                            onClick={() => handleSwitchUser(u)}
+                                            className={`w-full px-3 py-2 text-left flex items-center justify-between gap-2.5 text-xs transition-colors ${
+                                                isCurrent
+                                                    ? "bg-amber-50/60 font-semibold cursor-default text-amber-950"
+                                                    : "hover:bg-gray-100 text-gray-800"
+                                            }`}
+                                        >
+                                            <div className="flex items-center gap-2.5 min-w-0">
+                                                <div className="h-6 w-6 rounded-full overflow-hidden flex-shrink-0 bg-gray-200 flex items-center justify-center text-[9px] font-bold text-gray-700">
+                                                    {u.avatar_url ? (
+                                                        <img src={u.avatar_url} alt="" className="h-full w-full object-cover" />
+                                                    ) : (
+                                                        uInitials
+                                                    )}
+                                                </div>
+                                                <div className="min-w-0">
+                                                    <p className="font-medium truncate leading-tight">{uName}</p>
+                                                    <p className="text-[11px] text-gray-500 truncate">{u.email}</p>
+                                                </div>
+                                            </div>
+
+                                            {isTargetSwitching ? (
+                                                <Loader2 size={14} className="animate-spin text-amber-600 shrink-0" />
+                                            ) : isCurrent ? (
+                                                <span className="flex items-center gap-1 text-[10px] text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded font-bold shrink-0">
+                                                    <Check size={11} /> Current
+                                                </span>
+                                            ) : null}
+                                        </button>
+                                    );
+                                })
+                            )}
+                        </div>
+                    </PopoverContent>
+                </Popover>
+            </div>
         </div>
     );
 }
+
