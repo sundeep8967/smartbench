@@ -443,6 +443,10 @@ export function EditScheduleModal({
         const displayM = arrivalMinutes % 60;
         const displayAmpm = displayH24 >= 12 ? "PM" : "AM";
         const displayH12 = displayH24 % 12 === 0 ? 12 : displayH24 % 12;
+        const rawH24 = arrH24 % 24;
+        const rawAmpm = rawH24 >= 12 ? "PM" : "AM";
+        const rawH12 = rawH24 % 12 === 0 ? 12 : rawH24 % 12;
+        const formattedRawArrival = `${String(rawH12).padStart(2, "0")}:${String(arrM).padStart(2, "0")} ${rawAmpm}`;
         const formattedArrival = `${String(displayH12).padStart(2, "0")}:${String(displayM).padStart(2, "0")} ${displayAmpm}`;
 
         return {
@@ -451,6 +455,7 @@ export function EditScheduleModal({
             arrivalDate,
             arrivalDateStr: arrDateStr,
             rawArrivalMinutes,
+            formattedRawArrival,
             arrivalMinutes,
             formattedArrival,
             noticeHours,
@@ -1219,14 +1224,37 @@ export function EditScheduleModal({
                                         <SelectValue placeholder="Start Time" />
                                     </SelectTrigger>
                                     <SelectContent className="z-[1100] max-h-60 overflow-y-auto bg-white border border-gray-200 shadow-lg rounded-lg">
-                                        {Array.from({ length: 48 }, (_, i) => {
-                                            const totalMinutes = i * 30;
-                                            const h24 = Math.floor(totalMinutes / 60);
-                                            const m = totalMinutes % 60;
-                                            const ampm = h24 >= 12 ? "PM" : "AM";
-                                            const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
-                                            return `${String(h12).padStart(2, "0")}:${String(m).padStart(2, "0")} ${ampm}`;
-                                        }).filter((t) => {
+                                        {(() => {
+                                            const rawOpts = Array.from({ length: 48 }, (_, i) => {
+                                                const totalMinutes = i * 30;
+                                                const h24 = Math.floor(totalMinutes / 60);
+                                                const m = totalMinutes % 60;
+                                                const ampm = h24 >= 12 ? "PM" : "AM";
+                                                const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+                                                return `${String(h12).padStart(2, "0")}:${String(m).padStart(2, "0")} ${ampm}`;
+                                            });
+                                            if (earliestSameDayArrival && (hasTodaySelected || selectedDates.length === 0)) {
+                                                if (earliestSameDayArrival.arrivalDateStr === earliestSameDayArrival.todayStr) {
+                                                    const exactTime = earliestSameDayArrival.formattedRawArrival;
+                                                    if (!rawOpts.includes(exactTime)) {
+                                                        rawOpts.push(exactTime);
+                                                    }
+                                                }
+                                            }
+                                            const parseM = (tStr: string) => {
+                                                if (!tStr) return 0;
+                                                const parts = tStr.trim().split(":");
+                                                if (parts.length < 2) return 0;
+                                                let h = parseInt(parts[0], 10);
+                                                const m = parseInt(parts[1], 10) || 0;
+                                                const ampm = tStr.includes("PM") ? "PM" : "AM";
+                                                if (ampm === "PM" && h < 12) h += 12;
+                                                if (ampm === "AM" && h === 12) h = 0;
+                                                return h * 60 + m;
+                                            };
+                                            rawOpts.sort((a, b) => parseM(a) - parseM(b));
+                                            return rawOpts;
+                                        })().filter((t) => {
                                             const matchT = t.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
                                             if (!matchT) return true;
                                             let h = parseInt(matchT[1], 10);
@@ -1240,7 +1268,7 @@ export function EditScheduleModal({
                                             if (earliestSameDayArrival && (hasTodaySelected || selectedDates.length === 0)) {
                                                 if (earliestSameDayArrival.arrivalDateStr > earliestSameDayArrival.todayStr) {
                                                     if (hasTodaySelected) return false;
-                                                } else if (totalM < earliestSameDayArrival.arrivalMinutes) {
+                                                } else if (totalM < earliestSameDayArrival.rawArrivalMinutes) {
                                                     return false;
                                                 }
                                             }
