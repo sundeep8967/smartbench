@@ -462,12 +462,12 @@ export default function TimeClockClient({
     const [currentTimeMs, setCurrentTimeMs] = useState<number>(() => Date.now());
 
     useEffect(() => {
-        if (!optimisticActiveShift?.clock_in) return;
+        if (!optimisticActiveShift?.clock_in && !activeBooking) return;
         const intervalId = setInterval(() => {
             setCurrentTimeMs(Date.now());
-        }, 15000); // Check periodic eligibility every 15s without 1s render thrashing
+        }, 15000); // Check periodic eligibility/access window every 15s without 1s render thrashing
         return () => clearInterval(intervalId);
-    }, [optimisticActiveShift?.clock_in]);
+    }, [optimisticActiveShift?.clock_in, activeBooking]);
 
     const isSupervisorNoShowEligible = useMemo(() => {
         if (!optimisticActiveShift || !activeBooking) return false;
@@ -627,6 +627,31 @@ export default function TimeClockClient({
         // Priority 5: Fall back to todayTimeEntry if it exists, else null
         return todayTimeEntry || null;
     }, [todayTimeEntry, optimisticActiveShift, completedShiftFallback, recentShifts, justClockedOut]);
+
+    // State B: Worker has a scheduled shift today, but shift start is > 1 hour away.
+    // In this state, timesheet is hidden and the Time Clock countdown / notice is shown.
+    const isShiftMoreThanOneHourAway = useMemo(() => {
+        // If worker is already clocked in or has completed a shift today, not State B
+        if (optimisticActiveShift || isShiftCompletedToday) return false;
+        if (!activeBooking) return false;
+
+        // Check against activeBooking.access_window or shift_start_time
+        if (activeBooking.access_window?.open) {
+            return currentTimeMs < new Date(activeBooking.access_window.open).getTime();
+        }
+
+        if (activeBooking.shift_start_time) {
+            const startMins = parseMinutesFromTimeStr(activeBooking.shift_start_time);
+            if (startMins !== null) {
+                const now = new Date(currentTimeMs);
+                const schedStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), Math.floor(startMins / 60), startMins % 60, 0);
+                const oneHourBeforeStart = schedStart.getTime() - 60 * 60 * 1000;
+                return currentTimeMs < oneHourBeforeStart;
+            }
+        }
+
+        return false;
+    }, [optimisticActiveShift, isShiftCompletedToday, activeBooking, currentTimeMs]);
 
     const clockInTime = optimisticActiveShift?.clock_in;
 
@@ -929,9 +954,9 @@ export default function TimeClockClient({
                                 <div className="h-16 w-16 rounded-full bg-gray-100 flex items-center justify-center mb-4">
                                     <Calendar size={36} className="text-text-tertiary" />
                                 </div>
-                                <h2 className="text-xl font-bold text-gray-900 mb-2">No Active Shift Today</h2>
+                                <h2 className="text-xl font-bold text-gray-900 mb-2">No Scheduled Shifts</h2>
                                 <p className="text-text-secondary mb-6 max-w-xs text-sm">
-                                    You don&apos;t have a confirmed booking scheduled for today. Check your upcoming bookings.
+                                    The Time Clock will appear prior to a scheduled shift.
                                 </p>
                                 <Link href="/app/bookings">
                                     <Button variant="outline" className="gap-2">
@@ -1355,11 +1380,22 @@ export default function TimeClockClient({
                                         </div>
                                     )}
 
+                                    {isShiftMoreThanOneHourAway && (
+                                        <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-6 max-w-md text-center">
+                                            <p className="text-sm font-semibold text-blue-900">
+                                                Shift Starts at {formatScheduledTime(activeBooking.shift_start_time) || "Scheduled Time"}
+                                            </p>
+                                            <p className="text-xs text-blue-700 mt-1">
+                                                The Time Clock will unlock 1 hour prior to your scheduled shift start time.
+                                            </p>
+                                        </div>
+                                    )}
+
                                     <div className="flex flex-col sm:flex-row items-center gap-3">
                                         <Button
                                             className="h-14 px-8 text-base font-medium shadow-sm transition-all active:scale-95"
                                             onClick={handleClockInClick}
-                                            disabled={uploadingPhoto || activeBooking.insurance_status === 'Pending_Verification'}
+                                            disabled={uploadingPhoto || activeBooking.insurance_status === 'Pending_Verification' || isShiftMoreThanOneHourAway}
                                         >
                                             {uploadingPhoto ? (
                                                 <><Loader2 size={20} className="mr-2 animate-spin" /> Uploading...</>
@@ -1385,9 +1421,9 @@ export default function TimeClockClient({
                                 <div className="h-16 w-16 rounded-full bg-gray-100 flex items-center justify-center mb-4">
                                     <Calendar size={36} className="text-text-tertiary" />
                                 </div>
-                                <h2 className="text-xl font-bold text-gray-900 mb-2">No Active Shift Today</h2>
+                                <h2 className="text-xl font-bold text-gray-900 mb-2">No Scheduled Shifts</h2>
                                 <p className="text-text-secondary mb-6 max-w-xs text-sm">
-                                    You don&apos;t have a confirmed booking scheduled for today. Check your upcoming bookings.
+                                    The Time Clock will appear prior to a scheduled shift.
                                 </p>
                                 <Link href="/app/bookings">
                                     <Button variant="outline" className="gap-2">
@@ -1405,8 +1441,8 @@ export default function TimeClockClient({
                 {/* ── RIGHT COLUMN: Timesheet & History ── */}
                 <div className="lg:col-span-5 space-y-4">
 
-                {/* ── Timesheet Panel (shown when booking exists) ── */}
-                {activeBooking && (
+                {/* ── Timesheet Panel (shown when booking exists and shift is not > 1 hour away) ── */}
+                {activeBooking && !isShiftMoreThanOneHourAway && (
                     <TimesheetPanel
                         timeEntry={effectiveTodayEntry}
                         booking={activeBooking}
