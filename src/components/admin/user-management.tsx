@@ -218,7 +218,7 @@ function useUserActions(mutate: any, toast: any) {
                 clearImpersonationSession();
                 throw new Error(otpError.message);
             }
-            setImpersonationSession({ name: target.name, email: target.email || "", avatar_url: target.avatar_url ?? null });
+            setImpersonationSession({ name: target.name, email: target.email || "", avatar_url: target.avatar_url ?? null }, session.access_token);
             window.location.replace("/app");
         } catch (e: any) {
             clearImpersonationSession();

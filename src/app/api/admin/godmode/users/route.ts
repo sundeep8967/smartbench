@@ -10,12 +10,15 @@ export async function GET(request: NextRequest) {
         process.env.SUPABASE_SERVICE_ROLE_KEY!
     );
 
-    // Verify caller via Bearer token
+    // Verify caller via x-godmode-admin-token or Authorization Bearer token
+    const godmodeAdminToken = request.headers.get("x-godmode-admin-token")?.replace("Bearer ", "");
     const authHeader = request.headers.get("Authorization");
-    if (!authHeader?.startsWith("Bearer ")) {
+    const authHeaderToken = authHeader?.startsWith("Bearer ") ? authHeader.split(" ")[1] : null;
+    const token = godmodeAdminToken || authHeaderToken;
+
+    if (!token) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const token = authHeader.split(" ")[1];
 
     const { data: { user }, error: authErr } = await supabaseAdmin.auth.getUser(token);
     if (authErr || !user) {
