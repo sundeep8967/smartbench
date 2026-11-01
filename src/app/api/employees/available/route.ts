@@ -556,6 +556,26 @@ export async function GET(request: NextRequest) {
         }
     }
 
+    // Filter out workers who have no active current/future available dates.
+    // If a worker has an empty available_dates array or all their marked dates are in the past,
+    // they should not appear in the marketplace.
+    const todayStrUtc = new Date().toISOString().slice(0, 10);
+    filteredWorkers = filteredWorkers.filter((w: any) => {
+        const avail = availabilityMap.get(w.user_id);
+        if (!avail) return false;
+
+        // If available_dates is explicitly defined as an array, require at least one date >= today
+        if (Array.isArray(avail.available_dates)) {
+            const hasFutureDate = avail.available_dates.some((d: string) => typeof d === 'string' && d.slice(0, 10) >= todayStrUtc);
+            if (!hasFutureDate) return false;
+        } else if (!avail.start_date) {
+            // No available_dates array and no start_date configured
+            return false;
+        }
+
+        return true;
+    });
+
     // Filter by Date Range and Start Time
     if (startDateSearch || endDateSearch || requestedStartTimeStr) {
         // Normalize date search parameters to clean YYYY-MM-DD

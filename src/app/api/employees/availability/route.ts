@@ -205,7 +205,7 @@ export async function POST(request: NextRequest) {
             blocked_dates: [],           // legacy field — no longer used
             recall_notice_days: targetRecallNoticeDays,
             minimum_shift_length_hours: minimum_shift_length_hours || 4,
-            is_active: true,
+            is_active: cleanedAvailableDates.length > 0,
             updated_at: new Date().toISOString()
         }, {
             onConflict: 'worker_id,company_id'
