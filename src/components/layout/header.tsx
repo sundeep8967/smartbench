@@ -22,6 +22,7 @@ const routeConfig: Record<string, { section: string; page: string }> = {
   "/app/bookings": { section: "Bookings", page: "Management" },
   "/app/employees": { section: "Employees", page: "Team" },
   "/app/time-clock": { section: "Time Clock", page: "Tracker" },
+  "/app/supervisor": { section: "Supervisor", page: "Jobsite Oversight" },
   "/app/timesheets": { section: "Time Sheets", page: "All Records" },
   "/app/financials": { section: "Financials", page: "Overview" },
   "/app/projects": { section: "Projects", page: "Active" },

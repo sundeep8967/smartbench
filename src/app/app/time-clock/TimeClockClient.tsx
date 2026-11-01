@@ -916,7 +916,7 @@ export default function TimeClockClient({
                         </span>
                     )}
                     {isSupervisorOrAdmin && (
-                        <Link href="/app/time-clock?view=supervisor">
+                        <Link href="/app/supervisor">
                             <Button
                                 size="sm"
                                 variant="outline"

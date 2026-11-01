@@ -103,33 +103,35 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                                     <p className="text-sm">{project.project_description}</p>
                                 </div>
                             )}
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t">
+                            <div className="pt-4 border-t space-y-4">
                                 <div>
-                                    <h4 className="text-sm font-medium text-muted-foreground mb-1">Earliest Start Time</h4>
-                                    <p className="text-sm font-medium flex items-center">
-                                        <Clock className="w-4 h-4 mr-2 text-primary" />
+                                    <h4 className="text-sm font-medium text-muted-foreground mb-1">Project Working Hours</h4>
+                                    <div className="flex items-center text-sm font-medium">
+                                        <Clock className="w-4 h-4 mr-2 text-primary flex-shrink-0" />
                                         {project.daily_start_time ? (() => {
                                             const [h, m] = project.daily_start_time.slice(0, 5).split(":");
                                             let hr = parseInt(h, 10);
+                                            if (hr === 0 && (m === "00" || !m)) {
+                                                return (
+                                                    <span className="flex items-center gap-2">
+                                                        <span>24-Hour Site Access (Round-the-Clock &amp; Overnight)</span>
+                                                        <Badge variant="outline" className="text-emerald-700 bg-emerald-50 border-emerald-200 text-xs">
+                                                            24/7 Enabled
+                                                        </Badge>
+                                                    </span>
+                                                );
+                                            }
                                             const suffix = hr >= 12 ? "pm" : "am";
-                                            if (hr === 0) hr = 12;
-                                            else if (hr > 12) hr -= 12;
-                                            return `${hr}:${m}${suffix}`;
+                                            const displayHr = hr === 0 ? 12 : hr > 12 ? hr - 12 : hr;
+                                            return <span>Earliest Start Time: {displayHr}:{m}{suffix}</span>;
                                         })() : 'Not specified'}
-                                    </p>
-                                </div>
-                                <div>
-                                    <h4 className="text-sm font-medium text-muted-foreground mb-1">Meeting Point</h4>
-                                    <p className="text-sm font-medium flex items-center">
-                                        <Users className="w-4 h-4 mr-2 text-green-600" />
-                                        {project.meeting_location_type || 'Front of House'}
-                                    </p>
+                                    </div>
                                 </div>
                             </div>
                             {project.meeting_instructions && (
-                                <div>
-                                    <h4 className="text-sm font-medium text-muted-foreground mb-1">Arrival Instructions</h4>
-                                    <p className="text-sm bg-amber-50 text-amber-900 p-3 rounded-md border border-amber-200">
+                                <div className="pt-2">
+                                    <h4 className="text-sm font-medium text-muted-foreground mb-1">Specific Instructions</h4>
+                                    <p className="text-sm bg-amber-50 text-amber-900 p-3 rounded-md border border-amber-200 whitespace-pre-wrap">
                                         {project.meeting_instructions}
                                     </p>
                                 </div>
