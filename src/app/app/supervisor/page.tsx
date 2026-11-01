@@ -1,0 +1,239 @@
+import { createClient, createAdminClient } from "@/lib/supabase/server";
+import { redirect } from "next/navigation";
+import { SupervisorJobsiteDashboard, type SupervisorJobsiteWorker } from "../time-clock/SupervisorJobsiteDashboard";
+
+export const metadata = {
+    title: "Supervisor | SmartBench",
+    description: "On-site jobsite supervisory oversight, worker verification, and attendance tracking.",
+};
+
+export default async function SupervisorPage() {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+
+    if (!user) redirect("/login");
+
+    const { data: members } = await supabase
+        .from('company_members')
+        .select('company_id, roles, company:companies!company_members_company_id_fkey(name)')
+        .eq('user_id', user.id)
+        .eq('status', 'Active');
+
+    if (!members || members.length === 0) {
+        return (
+            <div className="flex items-center justify-center py-16">
+                <p className="text-text-secondary">You must be affiliated with an active company to access Supervisor oversight.</p>
+            </div>
+        );
+    }
+
+    // If user belongs to multiple companies, prioritize the one with admin/superadmin/supervisor roles
+    const member = members.find((m: any) => {
+        const roles = Array.isArray(m.roles) ? m.roles.map((r: string) => String(r).toLowerCase()) : [];
+        return roles.some((r: string) => ['superadmin', 'admin', 'manager', 'supervisor'].includes(r));
+    }) || members[0];
+
+    const memberRoles: string[] = Array.isArray((member as any).roles) ? (member as any).roles : [];
+    const rolesLower = memberRoles.map(r => r.toLowerCase());
+    const isSupervisorOrAdmin = rolesLower.some(r => ['supervisor', 'admin', 'superadmin', 'manager'].includes(r));
+
+    // Access control: If user does not have supervisory or management permissions, redirect to Time Clock
+    if (!isSupervisorOrAdmin) {
+        redirect("/app/time-clock");
+    }
+
+    const todayStr = new Date().toISOString().split('T')[0];
+    const adminSupabase = await createAdminClient();
+
+    // Check if supervisor has a personal booking today so the UI can display a quick link to their personal time clock
+    const { data: personalBooking } = await supabase
+        .from('bookings')
+        .select('id')
+        .eq('worker_id', user.id)
+        .in('status', ['Confirmed', 'Active', 'confirmed', 'active'])
+        .lte('start_date', todayStr)
+        .gte('end_date', todayStr)
+        .limit(1)
+        .maybeSingle();
+
+    // 1. Fetch bookings for today where this company is the borrower (or supervisor is site contact)
+    const { data: jobsiteBookings } = await adminSupabase
+        .from('bookings')
+        .select(`
+            *,
+            project:projects(id, name, address),
+            worker:users!bookings_worker_id_fkey(id, full_name, email, avatar_url),
+            lender_company:companies!bookings_lender_company_id_fkey(name)
+        `)
+        .or(`borrower_company_id.eq.${member.company_id},primary_site_contact_id.eq.${user.id}`)
+        .in('status', ['Confirmed', 'Active', 'confirmed', 'active'])
+        .lte('start_date', todayStr)
+        .gte('end_date', todayStr)
+        .order('start_date', { ascending: false });
+
+    // Fetch projects for this company for the project filter
+    const { data: companyProjects } = await adminSupabase
+        .from('projects')
+        .select('id, name')
+        .eq('company_id', member.company_id)
+        .order('name', { ascending: true });
+
+    // Fetch supervisor jobsite check-in & checkout today
+    const checkinAgreementType = `Supervisor_Jobsite_Checkin_${todayStr}`;
+    const checkoutAgreementType = `Supervisor_Jobsite_Checkout_${todayStr}`;
+
+    const [checkinRes, checkoutRes] = await Promise.all([
+        adminSupabase
+            .from('user_agreements')
+            .select('id, timestamp')
+            .eq('user_id', user.id)
+            .eq('agreement_type', checkinAgreementType)
+            .order('timestamp', { ascending: false })
+            .limit(1)
+            .maybeSingle(),
+        adminSupabase
+            .from('user_agreements')
+            .select('id, timestamp')
+            .eq('user_id', user.id)
+            .eq('agreement_type', checkoutAgreementType)
+            .order('timestamp', { ascending: false })
+            .limit(1)
+            .maybeSingle(),
+    ]);
+
+    const hasCheckin = !!checkinRes.data;
+    const isCheckedOut = hasCheckin && !!checkoutRes.data && !!checkinRes.data && new Date(checkoutRes.data.timestamp).getTime() >= new Date(checkinRes.data.timestamp).getTime();
+    const supervisorIsActiveOnSite = hasCheckin && !isCheckedOut;
+
+    if (jobsiteBookings && jobsiteBookings.length > 0) {
+        const bookingIds = jobsiteBookings.map(b => b.id);
+        const lenderCompanyIds = [...new Set(jobsiteBookings.map(b => b.lender_company_id).filter(Boolean))];
+
+        // Fetch time entries for these bookings: include ALL active shifts
+        // plus any entries from today or the past 24 hours
+        const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+        const { data: jobsiteEntries } = await adminSupabase
+            .from('time_entries')
+            .select('*')
+            .in('booking_id', bookingIds)
+            .or(`status.eq.Active,clock_in.gte.${twentyFourHoursAgo},created_at.gte.${twentyFourHoursAgo}`)
+            .order('clock_in', { ascending: false });
+
+        // Fetch break & lunch policies for lender companies
+        let policiesByCompany: Record<string, any> = {};
+        if (lenderCompanyIds.length > 0) {
+            const { data: policies } = await adminSupabase
+                .from('company_break_lunch_policies')
+                .select('*')
+                .in('company_id', lenderCompanyIds);
+            if (policies) {
+                policies.forEach((p: any) => {
+                    policiesByCompany[p.company_id] = p;
+                });
+            }
+        }
+
+        // Combine projects from current bookings with company projects
+        const projectMap = new Map<string, { id: string; name: string }>();
+        (companyProjects || []).forEach((p: any) => projectMap.set(p.id, { id: p.id, name: p.name }));
+        jobsiteBookings.forEach((b: any) => {
+            if (b.project?.id && b.project?.name) {
+                projectMap.set(b.project.id, { id: b.project.id, name: b.project.name });
+            }
+        });
+        const allProjects = Array.from(projectMap.values());
+
+        // Fetch safety orientation completions
+        const { data: safetyAgreements } = await (adminSupabase
+            .from('user_agreements' as any) as any)
+            .select('booking_id')
+            .in('booking_id', bookingIds)
+            .eq('signer_role', 'WORKER_SAFETY');
+
+        const safetySet = new Set(((safetyAgreements as any[]) || []).map((s: any) => s.booking_id));
+
+        // Map each booking to a SupervisorJobsiteWorker row
+        const supervisorWorkers: SupervisorJobsiteWorker[] = (jobsiteBookings as any[]).map((b: any) => {
+            const workerEntries = (jobsiteEntries || []).filter(e => e.booking_id === b.id);
+            const activeEntry = workerEntries.find(e => e.status === 'Active' && !e.clock_out);
+            const latestCompleted = workerEntries.find(e => e.clock_out);
+
+            let status: SupervisorJobsiteWorker['status'] = 'Not_Clocked_In';
+            let currentEntry = activeEntry || latestCompleted || null;
+
+            if (activeEntry) {
+                if (activeEntry.break_start) status = 'On_Break';
+                else if (activeEntry.travel_start) status = 'Traveling';
+                else status = 'Clocked_In';
+            } else if (latestCompleted) {
+                status = 'Pending_Verification';
+            }
+
+            let parsedGps: { lat: number; lng: number } | null = null;
+            if (currentEntry?.gps_clock_in && typeof currentEntry.gps_clock_in === 'object') {
+                const g = currentEntry.gps_clock_in as any;
+                if (typeof g.lat === 'number' && typeof g.lng === 'number') {
+                    parsedGps = { lat: g.lat, lng: g.lng };
+                }
+            }
+
+            const lenderPolicy = b.lender_company_id ? policiesByCompany[b.lender_company_id] : null;
+
+            return {
+                bookingId: b.id,
+                workerId: b.worker_id,
+                workerName: b.worker?.full_name || 'Assigned Worker',
+                workerEmail: b.worker?.email || undefined,
+                workerAvatarUrl: b.worker?.avatar_url || null,
+                projectName: b.project?.name || 'Jobsite Project',
+                projectId: b.project?.id || b.project_id || null,
+                projectAddress: b.project?.address || undefined,
+                lenderCompanyName: b.lender_company?.name || undefined,
+                shiftStartTime: b.shift_start_time || null,
+                shiftEndTime: b.shift_end_time || null,
+                status,
+                timeEntryId: currentEntry?.id || null,
+                clockInTime: currentEntry?.clock_in || null,
+                clockOutTime: currentEntry?.clock_out || null,
+                breakStart: currentEntry?.break_start || null,
+                breakEnd: currentEntry?.break_end || null,
+                notes: currentEntry?.notes || null,
+                editAuditLog: (currentEntry as any)?.edit_audit_log || null,
+                systemClockIn: (currentEntry as any)?.system_clock_in || null,
+                systemClockOut: (currentEntry as any)?.system_clock_out || null,
+                totalBreakMinutes: currentEntry?.total_break_minutes || 0,
+                gpsClockIn: parsedGps,
+                photoUrl: currentEntry?.project_photo_url || null,
+                safetyConfirmed: safetySet.has(b.id) || !!b.safety_orientation_confirmed,
+                breakPolicy: lenderPolicy || null,
+                currentEntry: currentEntry,
+                booking: b,
+            };
+        });
+
+        return (
+            <div className="w-full space-y-6">
+                <SupervisorJobsiteDashboard
+                    workers={supervisorWorkers}
+                    projects={allProjects}
+                    supervisorOnSite={supervisorIsActiveOnSite}
+                    companyName={(member as any).company?.name}
+                    hasPersonalBooking={!!personalBooking}
+                />
+            </div>
+        );
+    }
+
+    // If no borrowed workers scheduled today, show dashboard with project list and supervisor check-in/checkout
+    return (
+        <div className="w-full space-y-6">
+            <SupervisorJobsiteDashboard
+                workers={[]}
+                projects={companyProjects || []}
+                supervisorOnSite={supervisorIsActiveOnSite}
+                companyName={(member as any).company?.name}
+                hasPersonalBooking={!!personalBooking}
+            />
+        </div>
+    );
+}

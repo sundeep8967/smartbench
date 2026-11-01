@@ -7,7 +7,6 @@ import { Input } from "@/components/ui/input";
 import { MapPin, User, Phone, ArrowRight, Pencil } from "lucide-react";
 import Link from "next/link";
 
-import { PixelatedImage } from "@/components/ui/pixelated-image";
 
 export interface SupervisorOption {
     id: string;
@@ -65,9 +64,7 @@ export function CheckoutStep1Projects({
                     const rawName = item.employee_user?.full_name || item.employee_profile?.trade || 'Worker';
                     const parts = rawName.trim().split(/\s+/);
                     const toTitle = (s: string) => s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : '';
-                    const firstName = toTitle(parts[0] || 'Worker');
-                    const lastInitial = parts.length > 1 ? `${parts[parts.length - 1][0].toUpperCase()}.` : '';
-                    const displayName = `${firstName} ${lastInitial}`.trim();
+                    const displayName = parts.map(toTitle).join(' ').trim() || rawName;
                     const photoUrl = item.employee_profile?.photo_url || item.employee_user?.avatar_url || null;
 
                     const initials = (
@@ -104,7 +101,7 @@ export function CheckoutStep1Projects({
                                 <div className="flex items-center gap-3">
                                     <div className="h-11 w-11 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs ring-1 ring-slate-200/80 shadow-xs overflow-hidden shrink-0 relative flex items-center justify-center">
                                         {photoUrl ? (
-                                            <PixelatedImage src={photoUrl} alt={displayName} sampleSize={12} className="w-full h-full object-cover" />
+                                            <img src={photoUrl} alt={displayName} className="w-full h-full object-cover" />
                                         ) : (
                                             <div className={`h-full w-full ${theme.bg} ${theme.text} flex items-center justify-center font-black text-xs`}>
                                                 {initials}

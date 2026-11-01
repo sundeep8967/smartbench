@@ -24,6 +24,7 @@ import {
     UserCircle2,
     Sun,
     Moon,
+    HardHat,
 } from "lucide-react";
 import { useAuth } from "@/lib/contexts/AuthContext";
 import { useSidebar } from "@/lib/contexts/SidebarContext";
@@ -41,6 +42,7 @@ const mainNav = [
     { name: "Employees", href: "/app/employees", icon: Users },
     { name: "Bookings", href: "/app/bookings", icon: Calendar },
     { name: "Time Clock", href: "/app/time-clock", icon: Clock },
+    { name: "Supervisor", href: "/app/supervisor", icon: HardHat },
     { name: "Time Sheets", href: "/app/timesheets", icon: ShieldCheck },
     { name: "Financials", href: "/app/financials", icon: DollarSign },
     { name: "Analytics", href: "/app/analytics", icon: BarChart3 },
@@ -63,6 +65,7 @@ const supervisorNav = [
     { name: "Marketplace", href: "/app/marketplace", icon: Store },
     { name: "Bookings", href: "/app/bookings", icon: Calendar },
     { name: "Time Clock", href: "/app/time-clock", icon: Clock },
+    { name: "Supervisor", href: "/app/supervisor", icon: HardHat },
     { name: "Time Sheets", href: "/app/timesheets", icon: ShieldCheck },
     { name: "Messages", href: "/app/messages", icon: MessageSquare },
     { name: "Notifications", href: "/app/notifications", icon: Bell },
