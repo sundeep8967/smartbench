@@ -1029,11 +1029,19 @@ export function WorkerProfileModal({
             const endM = totalMin % 60;
             const end24 = `${String(endH).padStart(2, "0")}:${String(endM).padStart(2, "0")}`;
 
+            if (selectedDates.length === 0) {
+                toast({
+                    title: "No Dates Selected",
+                    description: "Please select at least one available date from the calendar to proceed.",
+                    variant: "destructive",
+                });
+                setIsAdding(false);
+                return;
+            }
+
             const sortedDates = [...selectedDates].sort();
-            const startIso = sortedDates[0] ? `${sortedDates[0]}T00:00:00.000Z` : new Date().toISOString();
-            const endIso = sortedDates[sortedDates.length - 1]
-                ? `${sortedDates[sortedDates.length - 1]}T23:59:59.999Z`
-                : startIso;
+            const startIso = `${sortedDates[0]}T00:00:00.000Z`;
+            const endIso = `${sortedDates[sortedDates.length - 1]}T23:59:59.999Z`;
 
             // Build shift schedules map for per-shift custom hours
             const shiftSchedulesMap: Record<string, { start_time: string; end_time: string; hours: number }> = {};
