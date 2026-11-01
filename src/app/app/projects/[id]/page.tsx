@@ -103,7 +103,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                                     <p className="text-sm">{project.project_description}</p>
                                 </div>
                             )}
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t">
                                 <div>
                                     <h4 className="text-sm font-medium text-muted-foreground mb-1">Earliest Start Time</h4>
                                     <p className="text-sm font-medium flex items-center">
@@ -128,7 +128,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                             </div>
                             {project.meeting_instructions && (
                                 <div>
-                                    <h4 className="text-sm font-medium text-muted-foreground mb-1">Arrival Instructions</h4>
+                                    <h4 className="text-sm font-medium text-muted-foreground mb-1">Specific Instructions</h4>
                                     <p className="text-sm bg-amber-50 text-amber-900 p-3 rounded-md border border-amber-200">
                                         {project.meeting_instructions}
                                     </p>
