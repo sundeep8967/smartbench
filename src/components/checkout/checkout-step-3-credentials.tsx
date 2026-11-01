@@ -65,7 +65,10 @@ export function CheckoutStep3Credentials({
                         const lenderName = item.lender_company?.name || "Lending Partner LLC";
                         const roleTitle = item.role_title || item.employee_roles?.[0]?.role_name || item.employee_profile?.trade || "Journeyman Tradesperson";
                         const yearsExp = item.employee_roles?.[0]?.years_of_experience || item.employee_profile?.years_of_experience || 8;
-                        const initials = (parts[0]?.[0] || "W") + (parts[1]?.[0] || "");
+                        const photoUrl = item.employee_profile?.photo_url || item.employee_user?.avatar_url || null;
+                        const initials = (
+                            (parts[0]?.[0] || 'W') + (parts.length > 1 ? parts[parts.length - 1][0] : '')
+                        ).toUpperCase().slice(0, 2);
                         const isExpanded = expandedWorkerIdx === idx;
 
                         const allCerts: any[] = Array.isArray(item.certifications) ? item.certifications : [];
@@ -110,8 +113,12 @@ export function CheckoutStep3Credentials({
                                     className="w-full p-4 sm:p-5 flex items-center justify-between bg-gray-50/70 hover:bg-gray-100/70 transition-colors text-left cursor-pointer"
                                 >
                                     <div className="flex items-center gap-3">
-                                        <div className="h-10 w-10 rounded-xl bg-slate-900 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
-                                            {initials}
+                                        <div className="h-11 w-11 rounded-xl bg-slate-900 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs overflow-hidden ring-1 ring-slate-200/80">
+                                            {photoUrl ? (
+                                                <img src={photoUrl} alt={fullName} className="w-full h-full object-cover" />
+                                            ) : (
+                                                <span>{initials}</span>
+                                            )}
                                         </div>
                                         <div>
                                             <h3 className="text-sm font-extrabold text-gray-900">
