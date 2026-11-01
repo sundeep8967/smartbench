@@ -326,9 +326,35 @@ export async function POST(request: NextRequest) {
 
     const { data: workerAvail } = await (adminDb as any)
         .from('worker_availability')
-        .select('minimum_shift_length_hours')
+        .select('minimum_shift_length_hours, available_dates, start_date, end_date, is_active')
         .eq('worker_id', employee_id)
         .maybeSingle();
+
+    // Check worker calendar availability
+    const requestedDates: string[] = Array.isArray(body.selected_dates) && body.selected_dates.length > 0
+        ? body.selected_dates
+        : [start_date ? String(start_date).slice(0, 10) : ''];
+
+    if (workerAvail) {
+        if (!workerAvail.is_active) {
+            return NextResponse.json({
+                error: "This worker's availability is currently inactive on the marketplace."
+            }, { status: 400 });
+        }
+
+        if (Array.isArray(workerAvail.available_dates) && workerAvail.available_dates.length > 0) {
+            const unavailableDate = requestedDates.find((d: string) => d && !workerAvail.available_dates.includes(d));
+            if (unavailableDate) {
+                return NextResponse.json({
+                    error: `Worker is not available on ${unavailableDate}. Please select an available green day from the worker's calendar.`
+                }, { status: 400 });
+            }
+        } else if (Array.isArray(workerAvail.available_dates) && workerAvail.available_dates.length === 0) {
+            return NextResponse.json({
+                error: "This worker has no available dates configured on their calendar."
+            }, { status: 400 });
+        }
+    }
 
     // Validate project distance vs worker travel radius if project_id is provided
     if (body.project_id && workerProfile) {

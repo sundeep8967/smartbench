@@ -40,8 +40,8 @@ vi.mock('@supabase/ssr', () => ({
                 return {
                     select: vi.fn().mockReturnValue(createChainableMock({
                         data: [
-                            { worker_id: 'worker-1', minimum_shift_length_hours: 4, company_id: 'lender-company-id' },
-                            { worker_id: 'worker-2', minimum_shift_length_hours: null, company_id: 'lender-company-id' }
+                            { worker_id: 'worker-1', minimum_shift_length_hours: 4, company_id: 'lender-company-id', available_dates: ['2028-06-01'], start_date: '2028-06-01' },
+                            { worker_id: 'worker-2', minimum_shift_length_hours: null, company_id: 'lender-company-id', available_dates: ['2028-06-01'], start_date: '2028-06-01' }
                         ],
                         error: null
                     }))
