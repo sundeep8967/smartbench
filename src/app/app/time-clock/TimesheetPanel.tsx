@@ -91,6 +91,22 @@ function isoTo12h(iso: string | null | undefined): string {
     } catch { return "--:-- --"; }
 }
 
+export function parseMinutesFromTimeStr(t?: string | null): number | null {
+    if (!t) return null;
+    const s = String(t).trim();
+    const match = s.match(/(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?/i);
+    if (!match) return null;
+    let [_, h, m, meridiem] = match;
+    let hour = parseInt(h, 10);
+    const minute = parseInt(m, 10);
+    if (meridiem) {
+        const mer = meridiem.toUpperCase();
+        if (mer === "PM" && hour < 12) hour += 12;
+        if (mer === "AM" && hour === 12) hour = 0;
+    }
+    return hour * 60 + minute;
+}
+
 function formatScheduledTime(t?: string | null): string {
     if (!t) return "";
     try {
@@ -519,14 +535,56 @@ export default function TimesheetPanel({
     const now = new Date();
     // If a timeEntry already exists (e.g. clocked out / completed shift today),
     // always show the timesheet card so the worker can review their shift record.
-    // Only lock out with "Not Yet Available" if they haven't clocked in yet and it's before access window opens.
-    const outsideWindow = !isActiveShift && !timeEntry && booking.access_window &&
-        (now < new Date(booking.access_window.open) || now > new Date(booking.access_window.close));
+    // Only lock out with "Not Yet Available" if they haven't clocked in yet and it's outside access window.
+    // Prioritize booking.shift_start_time / booking.shift_end_time for local wall-clock calculation.
+    let outsideWindow = false;
+    let isTooEarly = false;
+    let windowOpenTimeStr = "";
+    let windowCloseTimeStr = "";
 
-    if (outsideWindow && booking.access_window) {
-        const openTime = new Date(booking.access_window.open).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
-        const closeTime = new Date(booking.access_window.close).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
-        const isTooEarly = now < new Date(booking.access_window.open);
+    if (!isActiveShift && !timeEntry) {
+        if (booking.shift_start_time && booking.shift_end_time) {
+            const startMins = parseMinutesFromTimeStr(booking.shift_start_time);
+            const endMins = parseMinutesFromTimeStr(booking.shift_end_time);
+            if (startMins !== null && endMins !== null) {
+                const schedStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), Math.floor(startMins / 60), startMins % 60, 0);
+                if (now.getHours() >= 20 && Math.floor(startMins / 60) <= 4) {
+                    schedStart.setDate(schedStart.getDate() + 1);
+                }
+                const schedEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), Math.floor(endMins / 60), endMins % 60, 0);
+                if (endMins <= startMins) {
+                    schedEnd.setDate(schedEnd.getDate() + 1);
+                }
+
+                const openTimeMs = schedStart.getTime() - 60 * 60 * 1000;
+                const closeTimeMs = schedEnd.getTime() + 4 * 60 * 60 * 1000;
+
+                if (now.getTime() < openTimeMs) {
+                    outsideWindow = true;
+                    isTooEarly = true;
+                } else if (now.getTime() > closeTimeMs) {
+                    outsideWindow = true;
+                    isTooEarly = false;
+                }
+
+                windowOpenTimeStr = new Date(openTimeMs).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
+                windowCloseTimeStr = new Date(closeTimeMs).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
+            }
+        } else if (booking.access_window) {
+            const openDate = new Date(booking.access_window.open);
+            const closeDate = new Date(booking.access_window.close);
+            if (now < openDate || now > closeDate) {
+                outsideWindow = true;
+                isTooEarly = now < openDate;
+                windowOpenTimeStr = openDate.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
+                windowCloseTimeStr = closeDate.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
+            }
+        }
+    }
+
+    if (outsideWindow) {
+        const openTime = windowOpenTimeStr;
+        const closeTime = windowCloseTimeStr;
         return (
             <Card className="border-card-border shadow-sm" noPadding>
                 <CardHeader className="pb-3">
