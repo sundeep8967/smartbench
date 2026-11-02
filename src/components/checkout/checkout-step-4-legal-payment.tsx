@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -39,6 +39,18 @@ export function CheckoutStep4LegalPayment({
 
     const [masterTermsAgreed, setMasterTermsAgreed] = useState(false);
     const [useNewCard, setUseNewCard] = useState(savedPaymentMethods.length === 0);
+
+    // Synchronize card view when saved payment methods load or update
+    useEffect(() => {
+        if (savedPaymentMethods.length > 0) {
+            setUseNewCard(false);
+            if (!paymentMethodId || !savedPaymentMethods.some(pm => pm.id === paymentMethodId)) {
+                onSelectPaymentMethod(savedPaymentMethods[0].id);
+            }
+        } else {
+            setUseNewCard(true);
+        }
+    }, [savedPaymentMethods]);
 
     const allSwoAgreed = cartItems.every(i => swoAgreedMap[i.id] === true);
     const canAuthorize = allSwoAgreed && masterTermsAgreed && Boolean(paymentMethodId) && !processing;
