@@ -170,6 +170,72 @@ describe('TimeClockClient', () => {
         expect(screen.getByRole('button', { name: /take photo & clock in/i })).not.toBeDisabled();
     });
 
+    it('should UNLOCK clock-in when shift starts in 10 minutes (even if access_window has server UTC skew)', () => {
+        // Shift starts 10 minutes in future (e.g. 11:00 PM when now is 10:50 PM)
+        const now = new Date();
+        const tenMinFuture = new Date(now.getTime() + 10 * 60 * 1000);
+        const shiftStartStr = `${String(tenMinFuture.getHours()).padStart(2, '0')}:${String(tenMinFuture.getMinutes()).padStart(2, '0')}`;
+        // Suppose server sent a skewed UTC ISO string that is in the future
+        const skewedServerUtcOpen = new Date(now.getTime() + 2 * 60 * 60 * 1000).toISOString();
+
+        const bookingWithinWindow = {
+            ...mockBooking,
+            shift_start_time: shiftStartStr,
+            shift_end_time: '23:59:00',
+            access_window: {
+                open: skewedServerUtcOpen,
+                close: new Date(now.getTime() + 8 * 60 * 60 * 1000).toISOString()
+            }
+        };
+
+        render(
+            <TimeClockClient
+                initialActiveShift={null}
+                recentShifts={[]}
+                activeBooking={bookingWithinWindow}
+                todayTimeEntry={null}
+                breakPolicy={null}
+            />
+        );
+
+        // Clock-in button should NOT be disabled
+        expect(screen.getByRole('button', { name: /take photo & clock in/i })).not.toBeDisabled();
+        // Notice banner should NOT be displayed
+        expect(screen.queryByText(/the time clock will unlock 1 hour prior/i)).not.toBeInTheDocument();
+    });
+
+    it('should UNLOCK clock-in when shift has already started (e.g. 2 minutes past scheduled start)', () => {
+        // Shift started 2 minutes ago (e.g. 10:50 PM when now is 10:52 PM)
+        const now = new Date();
+        const twoMinAgo = new Date(now.getTime() - 2 * 60 * 1000);
+        const shiftStartStr = `${String(twoMinAgo.getHours()).padStart(2, '0')}:${String(twoMinAgo.getMinutes()).padStart(2, '0')}`;
+        const skewedServerUtcOpen = new Date(now.getTime() + 2 * 60 * 60 * 1000).toISOString();
+
+        const bookingStarted = {
+            ...mockBooking,
+            shift_start_time: shiftStartStr,
+            shift_end_time: '23:59:00',
+            access_window: {
+                open: skewedServerUtcOpen,
+                close: new Date(now.getTime() + 8 * 60 * 60 * 1000).toISOString()
+            }
+        };
+
+        render(
+            <TimeClockClient
+                initialActiveShift={null}
+                recentShifts={[]}
+                activeBooking={bookingStarted}
+                todayTimeEntry={null}
+                breakPolicy={null}
+            />
+        );
+
+        // Clock-in button should be enabled
+        expect(screen.getByRole('button', { name: /take photo & clock in/i })).not.toBeDisabled();
+        expect(screen.queryByText(/the time clock will unlock 1 hour prior/i)).not.toBeInTheDocument();
+    });
+
     it('should render Active Shift state if initialized with one', () => {
         render(
             <TimeClockClient

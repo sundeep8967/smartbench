@@ -76,7 +76,7 @@ function formatScheduledTime(t?: string | null): string {
     }
 }
 
-function parseMinutesFromTimeStr(t?: string | null): number | null {
+export function parseMinutesFromTimeStr(t?: string | null): number | null {
     if (!t) return null;
     const s = String(t).trim();
     const match = s.match(/(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?/i);
@@ -635,19 +635,36 @@ export default function TimeClockClient({
         if (optimisticActiveShift || isShiftCompletedToday) return false;
         if (!activeBooking) return false;
 
-        // Check against activeBooking.access_window or shift_start_time
-        if (activeBooking.access_window?.open) {
-            return currentTimeMs < new Date(activeBooking.access_window.open).getTime();
-        }
-
+        // 1. Prioritize shift_start_time (local wall clock time at worker's location)
+        // Avoids server-side UTC ISO serialization mismatches where 11:00 PM local becomes tomorrow UTC.
         if (activeBooking.shift_start_time) {
             const startMins = parseMinutesFromTimeStr(activeBooking.shift_start_time);
             if (startMins !== null) {
                 const now = new Date(currentTimeMs);
+                // Anchor to today
                 const schedStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), Math.floor(startMins / 60), startMins % 60, 0);
+
+                // Handle overnight / early morning shift crossing midnight:
+                // If it's late evening (e.g. 11:00 PM) and shift starts early morning (e.g. 00:30 AM),
+                // schedStart today was in the past, but the intended shift is tomorrow morning (+1 day).
+                if (now.getHours() >= 20 && Math.floor(startMins / 60) <= 4) {
+                    schedStart.setDate(schedStart.getDate() + 1);
+                }
+
                 const oneHourBeforeStart = schedStart.getTime() - 60 * 60 * 1000;
-                return currentTimeMs < oneHourBeforeStart;
+
+                // If now is already past shift start or within 1 hour before start, it is unlocked (return false)
+                if (currentTimeMs >= oneHourBeforeStart) {
+                    return false;
+                }
+
+                return true;
             }
+        }
+
+        // 2. Fall back to access_window.open if shift_start_time is unavailable
+        if (activeBooking.access_window?.open) {
+            return currentTimeMs < new Date(activeBooking.access_window.open).getTime();
         }
 
         return false;
