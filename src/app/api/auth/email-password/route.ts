@@ -45,9 +45,66 @@ export async function POST(req: NextRequest) {
 
         const adminDb = await createAdminClient();
 
+        // Helper: Check Beta Access whitelist from system_settings
+        async function checkBetaAllowed(emailToCheck: string): Promise<boolean> {
+            try {
+                const { data: betaSettings } = await adminDb
+                    .from("system_settings")
+                    .select("key, value")
+                    .in("key", ["beta_access_enabled", "beta_allowed_emails"]);
+
+                let betaEnabled = false;
+                let betaAllowedEmails: string[] = [];
+
+                (betaSettings || []).forEach((row: any) => {
+                    if (row.key === "beta_access_enabled") {
+                        betaEnabled = row.value === true || row.value === "true";
+                    }
+                    if (row.key === "beta_allowed_emails") {
+                        if (Array.isArray(row.value)) {
+                            betaAllowedEmails = row.value.map((e: string) => String(e).toLowerCase().trim());
+                        } else if (typeof row.value === "string") {
+                            try {
+                                betaAllowedEmails = JSON.parse(row.value).map((e: string) => String(e).toLowerCase().trim());
+                            } catch {}
+                        }
+                    }
+                });
+
+                if (!betaEnabled) return true; // Beta restriction is disabled
+
+                // Check direct email inclusion
+                if (betaAllowedEmails.includes(emailToCheck)) return true;
+
+                // Also allow if there is an active company invite for this email
+                const { data: invite } = await adminDb
+                    .from("company_invitations")
+                    .select("id")
+                    .ilike("email", emailToCheck)
+                    .eq("status", "Pending")
+                    .maybeSingle();
+
+                if (invite) return true;
+
+                return false;
+            } catch (err) {
+                console.error("Error checking beta access:", err);
+                return true; // fail-open for DB errors so legitimate users aren't locked out
+            }
+        }
+
         if (action === "register") {
             if (password.length < 6) {
                 return NextResponse.json({ error: "Password must be at least 6 characters." }, { status: 400 });
+            }
+
+            // Enforce Beta Access restriction on account creation
+            const isBetaAllowed = await checkBetaAllowed(normalizedEmail);
+            if (!isBetaAllowed) {
+                return NextResponse.json({
+                    error: "SmartBench is currently in closed private beta. Access is strictly limited to invited users only.",
+                    code: "BETA_ACCESS_RESTRICTED"
+                }, { status: 403 });
             }
 
             // Check if user already exists
@@ -162,6 +219,29 @@ export async function POST(req: NextRequest) {
                 { error: signInError?.message || "Invalid email or password." },
                 { status: 401 }
             );
+        }
+
+        // Check Beta Access on login (superadmins are always allowed)
+        const isBetaAllowed = await checkBetaAllowed(normalizedEmail);
+        if (!isBetaAllowed) {
+            // Check if user is superadmin
+            const { data: memberData } = await adminDb
+                .from("company_members")
+                .select("roles")
+                .eq("user_id", signInData.user.id)
+                .eq("status", "Active");
+
+            const allRoles = (memberData || []).flatMap((m: any) => m.roles || []);
+            const isSuperAdmin = allRoles.some((r: string) => r.toLowerCase() === "superadmin");
+
+            if (!isSuperAdmin) {
+                // Sign them out from supabase
+                await supabase.auth.signOut();
+                return NextResponse.json({
+                    error: "SmartBench is currently in closed private beta. Access is strictly limited to invited users only.",
+                    code: "BETA_ACCESS_RESTRICTED"
+                }, { status: 403 });
+            }
         }
 
         // Auto-accept any pending invitations if any
