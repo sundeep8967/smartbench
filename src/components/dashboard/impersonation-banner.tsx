@@ -7,11 +7,21 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 
 const STORAGE_KEY = "godmode_impersonation";
 const ADMIN_TOKEN_KEY = "godmode_admin_token";
+const TICKET_KEY = "godmode_admin_ticket";
+const ORIGINAL_ADMIN_ID_KEY = "godmode_original_admin_id";
+const ORIGINAL_ADMIN_EMAIL_KEY = "godmode_original_admin_email";
 
 export interface ImpersonationData {
     name: string;
     email: string;
     avatar_url: string | null;
+}
+
+export interface SetImpersonationSessionOptions {
+    adminToken?: string;
+    ticket?: string;
+    originalAdminUserId?: string;
+    originalAdminEmail?: string;
 }
 
 interface GodModeUserItem {
@@ -22,16 +32,38 @@ interface GodModeUserItem {
 }
 
 /** Call this before redirecting to the magic link */
-export function setImpersonationSession(data: ImpersonationData, adminToken?: string) {
+export function setImpersonationSession(
+    data: ImpersonationData,
+    optionsOrToken?: string | SetImpersonationSessionOptions
+) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    if (adminToken) {
-        localStorage.setItem(ADMIN_TOKEN_KEY, adminToken);
+
+    if (typeof optionsOrToken === "string") {
+        if (optionsOrToken) {
+            localStorage.setItem(ADMIN_TOKEN_KEY, optionsOrToken);
+        }
+    } else if (optionsOrToken && typeof optionsOrToken === "object") {
+        if (optionsOrToken.adminToken) {
+            localStorage.setItem(ADMIN_TOKEN_KEY, optionsOrToken.adminToken);
+        }
+        if (optionsOrToken.ticket) {
+            localStorage.setItem(TICKET_KEY, optionsOrToken.ticket);
+        }
+        if (optionsOrToken.originalAdminUserId) {
+            localStorage.setItem(ORIGINAL_ADMIN_ID_KEY, optionsOrToken.originalAdminUserId);
+        }
+        if (optionsOrToken.originalAdminEmail) {
+            localStorage.setItem(ORIGINAL_ADMIN_EMAIL_KEY, optionsOrToken.originalAdminEmail);
+        }
     }
 }
 
 export function clearImpersonationSession() {
     localStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem(ADMIN_TOKEN_KEY);
+    localStorage.removeItem(TICKET_KEY);
+    localStorage.removeItem(ORIGINAL_ADMIN_ID_KEY);
+    localStorage.removeItem(ORIGINAL_ADMIN_EMAIL_KEY);
 }
 
 export function ImpersonationBanner() {
@@ -68,9 +100,13 @@ export function ImpersonationBanner() {
             setUsersLoading(true);
             setSwitchError(null);
             try {
+                const ticket = localStorage.getItem(TICKET_KEY);
                 const adminToken = localStorage.getItem(ADMIN_TOKEN_KEY);
                 const { data: { session } } = await supabase.auth.getSession();
                 const headers: Record<string, string> = {};
+                if (ticket) {
+                    headers["x-godmode-ticket"] = ticket;
+                }
                 if (adminToken) {
                     headers["x-godmode-admin-token"] = adminToken;
                 }
@@ -96,9 +132,51 @@ export function ImpersonationBanner() {
 
     const handleExit = async () => {
         setSigningOut(true);
-        clearImpersonationSession();
-        await supabase.auth.signOut();
-        window.location.href = "/login";
+        setSwitchError(null);
+        try {
+            const originalAdminId = localStorage.getItem(ORIGINAL_ADMIN_ID_KEY);
+            const ticket = localStorage.getItem(TICKET_KEY);
+            const adminToken = localStorage.getItem(ADMIN_TOKEN_KEY);
+            const { data: { session } } = await supabase.auth.getSession();
+
+            // If we have original admin ID and ticket/token, switch back to Super Admin automatically!
+            if (originalAdminId && (ticket || adminToken)) {
+                const headers: Record<string, string> = {
+                    "Content-Type": "application/json"
+                };
+                if (ticket) headers["x-godmode-ticket"] = ticket;
+                if (adminToken) headers["x-godmode-admin-token"] = adminToken;
+                if (session?.access_token) headers["Authorization"] = `Bearer ${session.access_token}`;
+
+                const res = await fetch("/api/admin/impersonate", {
+                    method: "POST",
+                    headers,
+                    body: JSON.stringify({ targetUserId: originalAdminId })
+                });
+
+                const resData = await res.json();
+                if (res.ok && resData.hashedToken) {
+                    clearImpersonationSession();
+                    const { error: otpError } = await supabase.auth.verifyOtp({
+                        token_hash: resData.hashedToken,
+                        type: "magiclink"
+                    });
+                    if (!otpError) {
+                        window.location.replace("/app");
+                        return;
+                    }
+                }
+            }
+
+            // Fallback: clear and sign out to login
+            clearImpersonationSession();
+            await supabase.auth.signOut();
+            window.location.href = "/login";
+        } catch {
+            clearImpersonationSession();
+            await supabase.auth.signOut();
+            window.location.href = "/login";
+        }
     };
 
     const handleSwitchUser = async (target: GodModeUserItem) => {
@@ -107,11 +185,18 @@ export function ImpersonationBanner() {
         setSwitchError(null);
 
         try {
+            const ticket = localStorage.getItem(TICKET_KEY);
             const adminToken = localStorage.getItem(ADMIN_TOKEN_KEY);
+            const originalAdminId = localStorage.getItem(ORIGINAL_ADMIN_ID_KEY);
+            const originalAdminEmail = localStorage.getItem(ORIGINAL_ADMIN_EMAIL_KEY);
             const { data: { session } } = await supabase.auth.getSession();
+
             const headers: Record<string, string> = {
                 "Content-Type": "application/json"
             };
+            if (ticket) {
+                headers["x-godmode-ticket"] = ticket;
+            }
             if (adminToken) {
                 headers["x-godmode-admin-token"] = adminToken;
             }
@@ -128,12 +213,22 @@ export function ImpersonationBanner() {
             const resData = await res.json();
             if (!res.ok) throw new Error(resData.error || "Failed to switch user");
 
-            // Update session storage metadata
-            setImpersonationSession({
-                name: target.full_name || target.email?.split("@")[0] || "User",
-                email: target.email || "",
-                avatar_url: target.avatar_url,
-            }, adminToken || session?.access_token);
+            // If switching back to the original Super Admin, clean up impersonation session
+            if (originalAdminId && target.id === originalAdminId) {
+                clearImpersonationSession();
+            } else {
+                // Update session storage metadata preserving the ticket and original admin details
+                setImpersonationSession({
+                    name: target.full_name || target.email?.split("@")[0] || "User",
+                    email: target.email || "",
+                    avatar_url: target.avatar_url,
+                }, {
+                    adminToken: adminToken || session?.access_token,
+                    ticket: resData.ticket || ticket || undefined,
+                    originalAdminUserId: resData.originalAdminUserId || originalAdminId || undefined,
+                    originalAdminEmail: resData.originalAdminEmail || originalAdminEmail || undefined,
+                });
+            }
 
             // Verify OTP hash in browser to update Supabase cookies
             const { error: otpError } = await supabase.auth.verifyOtp({

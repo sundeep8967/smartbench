@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { createClient as createLocalClient } from "@/lib/supabase/server";
-
-
-
+import { createImpersonationTicket, verifyImpersonationTicket } from "@/lib/auth/impersonation-ticket";
 export async function POST(req: NextRequest) {
     try {
         const { targetUserId } = await req.json();
@@ -12,7 +10,11 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: "targetUserId is required" }, { status: 400 });
         }
 
-        // Check token from x-godmode-admin-token (for Select User switcher) or Authorization header
+        // Check credentials:
+        // 1. Signed HMAC impersonation ticket (resilient against session switching & JWT expiry)
+        // 2. Token from x-godmode-admin-token (for backward compatibility)
+        // 3. Authorization Bearer token from caller's session
+        const godmodeTicket = req.headers.get("x-godmode-ticket");
         const godmodeAdminToken = req.headers.get("x-godmode-admin-token")?.replace("Bearer ", "");
         const authHeaderToken = req.headers.get("Authorization")?.replace("Bearer ", "");
         const tokenToVerify = godmodeAdminToken || authHeaderToken;
@@ -22,25 +24,46 @@ export async function POST(req: NextRequest) {
             process.env.SUPABASE_SERVICE_ROLE_KEY!
         );
 
-        const supabase = await createLocalClient();
-        let authUser = null;
-        if (tokenToVerify) {
-            const { data: { user } } = await supabaseAdmin.auth.getUser(tokenToVerify);
-            authUser = user;
-        } else {
-            const { data: { user } } = await supabase.auth.getUser();
-            authUser = user;
+        let adminUserId: string | null = null;
+        let adminEmail: string | undefined = undefined;
+
+        // Try ticket first
+        if (godmodeTicket) {
+            const ticketPayload = verifyImpersonationTicket(godmodeTicket);
+            if (ticketPayload) {
+                adminUserId = ticketPayload.adminUserId;
+                adminEmail = ticketPayload.adminEmail;
+            }
         }
 
-        if (!authUser) {
+        // If no valid ticket, try access token verification
+        if (!adminUserId && tokenToVerify) {
+            const { data: { user } } = await supabaseAdmin.auth.getUser(tokenToVerify);
+            if (user) {
+                adminUserId = user.id;
+                adminEmail = user.email;
+            }
+        }
+
+        // Fallback to local cookie session
+        if (!adminUserId) {
+            const supabase = await createLocalClient();
+            const { data: { user } } = await supabase.auth.getUser();
+            if (user) {
+                adminUserId = user.id;
+                adminEmail = user.email;
+            }
+        }
+
+        if (!adminUserId) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
 
-        // Verify caller is superadmin
+        // Verify admin is an active superadmin
         const { data: memberData } = await supabaseAdmin
             .from("company_members")
             .select("roles")
-            .eq("user_id", authUser.id)
+            .eq("user_id", adminUserId)
             .eq("status", "Active");
 
         const allRoles = (memberData || []).flatMap((m: any) => m.roles || []);
@@ -76,11 +99,17 @@ export async function POST(req: NextRequest) {
             throw new Error(linkErr?.message || "Failed to generate link");
         }
 
+        // Generate a cryptographically signed impersonation ticket for the Super Admin
+        const issuedTicket = createImpersonationTicket(adminUserId, adminEmail);
+
         return NextResponse.json({
             actionLink: linkData.properties.action_link,
             hashedToken: linkData.properties.hashed_token,
             targetName: targetFullName,
-            targetEmail
+            targetEmail,
+            ticket: issuedTicket,
+            originalAdminUserId: adminUserId,
+            originalAdminEmail: adminEmail
         });
 
     } catch (e: any) {
