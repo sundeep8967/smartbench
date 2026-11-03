@@ -218,7 +218,12 @@ function useUserActions(mutate: any, toast: any) {
                 clearImpersonationSession();
                 throw new Error(otpError.message);
             }
-            setImpersonationSession({ name: target.name, email: target.email || "", avatar_url: target.avatar_url ?? null }, session.access_token);
+            setImpersonationSession({ name: target.name, email: target.email || "", avatar_url: target.avatar_url ?? null }, {
+                adminToken: session.access_token,
+                ticket: d.ticket,
+                originalAdminUserId: d.originalAdminUserId || session.user.id,
+                originalAdminEmail: d.originalAdminEmail || session.user.email,
+            });
             window.location.replace("/app");
         } catch (e: any) {
             clearImpersonationSession();
