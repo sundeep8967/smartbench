@@ -77,7 +77,7 @@ export function Sidebar() {
     const { isOpen, close } = useSidebar();
     const [unreadMessages, setUnreadMessages] = useState(0);
     const [unreadNotifications, setUnreadNotifications] = useState(0);
-    const [pendingLendingBookings, setPendingLendingBookings] = useState(0);
+    const [pendingBookingsCount, setPendingBookingsCount] = useState(0);
     const [avatarUrl, setAvatarUrl] = useState("");
     const [displayName, setDisplayName] = useState("");
     const [canSeeCompanySettings, setCanSeeCompanySettings] = useState(false);
@@ -229,18 +229,48 @@ export function Sidebar() {
     }, [supabase]);
 
     useEffect(() => {
+        let isCancelled = false;
+
         async function fetchPendingBookings() {
             try {
                 const res = await fetch("/api/bookings");
+                if (!res.ok) return;
                 const data = await res.json();
                 const bookings: any[] = Array.isArray(data) ? data : [];
-                const count = bookings.filter(b => b.is_lender && b.status === 'Pending').length;
-                setPendingLendingBookings(count);
+
+                const count = bookings.filter((b: any) => {
+                    const statusLower = (b.status || '').toLowerCase();
+
+                    // 1. Lender Company Admin / Manager:
+                    // Alert for incoming requests awaiting company approval/review
+                    const isLenderPending = Boolean(b.is_lender && statusLower === 'pending');
+
+                    // 2. Dispatched Worker / Employee:
+                    // Alert for assignments requested for this worker awaiting acceptance (pending or confirmed)
+                    const isWorkerPendingAcceptance = Boolean(
+                        b.is_worker &&
+                        !b.worker_signed &&
+                        (statusLower === 'pending' || statusLower === 'confirmed')
+                    );
+
+                    return isLenderPending || isWorkerPendingAcceptance;
+                }).length;
+
+                if (!isCancelled) {
+                    setPendingBookingsCount(count);
+                }
             } catch {}
         }
+
         fetchPendingBookings();
         const interval = setInterval(fetchPendingBookings, 30000);
-        return () => clearInterval(interval);
+        window.addEventListener('bookingsUpdated', fetchPendingBookings);
+
+        return () => {
+            isCancelled = true;
+            clearInterval(interval);
+            window.removeEventListener('bookingsUpdated', fetchPendingBookings);
+        };
     }, []);
 
     const effectiveName = displayName || user?.user_metadata?.full_name || user?.user_metadata?.name || 'User';
@@ -328,9 +358,9 @@ export function Sidebar() {
                                             {unreadNotifications > 99 ? "99+" : unreadNotifications}
                                         </span>
                                     )}
-                                    {item.name === "Bookings" && pendingLendingBookings > 0 && (
+                                    {(item.name === "Bookings" || item.name === "My Bookings" || item.href === "/app/bookings") && pendingBookingsCount > 0 && (
                                         <span className="ml-auto h-5 min-w-[20px] px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center">
-                                            {pendingLendingBookings > 99 ? "99+" : pendingLendingBookings}
+                                            {pendingBookingsCount > 99 ? "99+" : pendingBookingsCount}
                                         </span>
                                     )}
                                 </Link>
