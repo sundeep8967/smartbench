@@ -446,7 +446,12 @@ export default function BookingsPage() {
     const bookings: any[] = data || [];
 
     const pendingLendingCount = useMemo(
-        () => bookings.filter(b => b.is_lender && b.status === 'Pending').length,
+        () => bookings.filter(b => b.is_lender && (b.status || '').toLowerCase() === 'pending').length,
+        [bookings]
+    );
+
+    const pendingWorkerCount = useMemo(
+        () => bookings.filter(b => b.is_worker && !b.worker_signed && ['pending', 'confirmed'].includes((b.status || '').toLowerCase())).length,
         [bookings]
     );
 
@@ -617,6 +622,9 @@ export default function BookingsPage() {
             toast({ title: "Booking Signed", description: `Signature recorded for ${signatureRole}.` });
             setApproveTarget(null);
             await mutate();
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new Event('bookingsUpdated'));
+            }
         } catch (err: any) {
             toast({ title: "Error", description: err.message, variant: "destructive" });
         }
@@ -637,6 +645,9 @@ export default function BookingsPage() {
             toast({ title: "Booking Rejected", description: "Payment hold has been cancelled." });
             setRejectTarget(null);
             await mutate();
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new Event('bookingsUpdated'));
+            }
         } catch (err: any) {
             toast({ title: "Error", description: err.message, variant: "destructive" });
         }
@@ -990,6 +1001,9 @@ export default function BookingsPage() {
                     onSuccess={() => {
                         mutate();
                         setApproveTarget(null);
+                        if (typeof window !== "undefined") {
+                            window.dispatchEvent(new Event('bookingsUpdated'));
+                        }
                     }}
                     userId={userId || ""}
                     isAdminOrManager={Boolean(isAdmin || isManager)}
@@ -1063,6 +1077,11 @@ export default function BookingsPage() {
                         <h1 className="text-lg font-bold text-gray-900 flex items-center gap-2">
                             <Calendar className="text-primary h-5 w-5" />
                             My Scheduled Bookings
+                            {pendingWorkerCount > 0 && (
+                                <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 rounded-full text-[10px] font-bold bg-orange-500 text-white leading-none">
+                                    {pendingWorkerCount}
+                                </span>
+                            )}
                         </h1>
                         <p className="text-xs text-text-secondary">View your upcoming and past marketplace project assignments.</p>
                     </div>
