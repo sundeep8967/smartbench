@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-
-
+import { createClient as createLocalClient } from "@/lib/supabase/server";
+import { verifyImpersonationTicket } from "@/lib/auth/impersonation-ticket";
 
 // GET /api/admin/godmode/users – list all auth users for impersonation panel
 export async function GET(request: NextRequest) {
@@ -10,25 +10,49 @@ export async function GET(request: NextRequest) {
         process.env.SUPABASE_SERVICE_ROLE_KEY!
     );
 
-    // Verify caller via x-godmode-admin-token or Authorization Bearer token
+    // Verify caller via:
+    // 1. x-godmode-ticket (cryptographically signed ticket for active impersonation sessions)
+    // 2. x-godmode-admin-token or Authorization Bearer token (for initial Super Admin calls)
+    // 3. Local cookie session
+    const godmodeTicket = request.headers.get("x-godmode-ticket");
     const godmodeAdminToken = request.headers.get("x-godmode-admin-token")?.replace("Bearer ", "");
     const authHeader = request.headers.get("Authorization");
     const authHeaderToken = authHeader?.startsWith("Bearer ") ? authHeader.split(" ")[1] : null;
     const token = godmodeAdminToken || authHeaderToken;
 
-    if (!token) {
+    let adminUserId: string | null = null;
+
+    if (godmodeTicket) {
+        const payload = verifyImpersonationTicket(godmodeTicket);
+        if (payload) {
+            adminUserId = payload.adminUserId;
+        }
+    }
+
+    if (!adminUserId && token) {
+        const { data: { user } } = await supabaseAdmin.auth.getUser(token);
+        if (user) {
+            adminUserId = user.id;
+        }
+    }
+
+    if (!adminUserId) {
+        const supabase = await createLocalClient();
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) {
+            adminUserId = user.id;
+        }
+    }
+
+    if (!adminUserId) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const { data: { user }, error: authErr } = await supabaseAdmin.auth.getUser(token);
-    if (authErr || !user) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
     // Verify caller is superadmin
     const { data: memberData } = await supabaseAdmin
         .from("company_members")
         .select("roles")
-        .eq("user_id", user.id)
+        .eq("user_id", adminUserId)
         .eq("status", "Active");
 
     const allRoles = (memberData || []).flatMap((m: any) => m.roles || []);
