@@ -230,8 +230,8 @@ export function SupervisorJobsiteDashboard({
 
             setSupervisorOnSite(true);
             toast({
-                title: "Checked In On Site ✅",
-                description: "Your presence is verified. Workers can now see supervisor is present on jobsite.",
+                title: "Checked Into Project ✅",
+                description: "Your presence is verified. Workers can now see supervisor is present on project.",
             });
             router.refresh();
         } catch (err: any) {
@@ -246,7 +246,7 @@ export function SupervisorJobsiteDashboard({
     };
 
     const handleSupervisorCheckout = async () => {
-        if (!confirm("Are you sure you want to clock out of the jobsite?")) {
+        if (!confirm("Are you sure you want to check out of the project?")) {
             return;
         }
 
@@ -272,27 +272,27 @@ export function SupervisorJobsiteDashboard({
             }
 
             if (!res.ok) {
-                throw new Error(data?.error || `Failed to clock out of jobsite (${res.status})`);
+                throw new Error(data?.error || `Failed to check out of project (${res.status})`);
             }
 
             setSupervisorOnSite(false);
 
             if (data.handover_occurred) {
                 toast({
-                    title: "Clocked Out of Jobsite (Handover Complete) ✅",
-                    description: `You have successfully clocked out. Oversight transferred to ${data.relief_supervisor || 'relief supervisor'}. Workers have been notified.`,
+                    title: "Checked Out of Project (Handover Complete) ✅",
+                    description: `You have successfully checked out. Oversight transferred to ${data.relief_supervisor || 'relief supervisor'}. Workers have been notified.`,
                 });
             } else {
                 toast({
-                    title: "Clocked Out of Jobsite ✅",
-                    description: "You have safely clocked out of the jobsite for today.",
+                    title: "Checked Out of Project ✅",
+                    description: "You have safely checked out of the project for today.",
                 });
             }
 
             router.refresh();
         } catch (err: any) {
             toast({
-                title: "Clock-Out Restricted ⚠️",
+                title: "Check-Out Restricted ⚠️",
                 description: err.message,
                 variant: "destructive",
             });
@@ -522,10 +522,10 @@ export function SupervisorJobsiteDashboard({
                                     disabled={checkingOut}
                                     variant="outline"
                                     className="border-red-500/40 bg-red-500/10 hover:bg-red-500/20 text-red-200 hover:text-white font-semibold text-xs gap-1.5 shadow-sm"
-                                    title="Clock out of jobsite. Allowed if all workers clocked out, or another supervisor is present."
+                                    title="Check out of project. Allowed if all workers clocked out, or another supervisor is present."
                                 >
                                     {checkingOut ? <Loader2 size={14} className="animate-spin" /> : <LogOut size={14} />}
-                                    Clock Out of Jobsite
+                                    Check Out of Project
                                 </Button>
                             </div>
                         ) : (
@@ -535,7 +535,7 @@ export function SupervisorJobsiteDashboard({
                                 className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs gap-1.5 shadow-sm"
                             >
                                 {checkingIn ? <Loader2 size={14} className="animate-spin" /> : <UserCheck size={14} />}
-                                Clock Into Jobsite (Confirm Presence)
+                                Check Into Project
                             </Button>
                         )}
 
