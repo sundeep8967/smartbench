@@ -157,6 +157,64 @@ function formatScheduledTimeStr(t?: string | null): string {
     }
 }
 
+function calcScheduledHoursBreakdown(start?: string | null, end?: string | null): {
+    billable: string;
+    nonBillable: string;
+} {
+    if (!start || !end) return { billable: "–", nonBillable: "0h 00m" };
+    try {
+        const [sh, sm] = start.split(":").map(Number);
+        const [eh, em] = end.split(":").map(Number);
+        let startMin = sh * 60 + sm;
+        let endMin = eh * 60 + em;
+        if (endMin < startMin) {
+            endMin += 24 * 60; // Crosses midnight
+        }
+        const totalElapsedMin = endMin - startMin;
+        // Standard non-billable unpaid break deduction: 30 min for >5h, 60 min for >=9h
+        const unpaidBreakMin = totalElapsedMin > 5 * 60 ? (totalElapsedMin >= 9 * 60 ? 60 : 30) : 0;
+        const billableMin = Math.max(0, totalElapsedMin - unpaidBreakMin);
+
+        const billableH = Math.floor(billableMin / 60);
+        const billableM = billableMin % 60;
+        const nonBillableH = Math.floor(unpaidBreakMin / 60);
+        const nonBillableM = unpaidBreakMin % 60;
+
+        return {
+            billable: `${billableH}h ${billableM.toString().padStart(2, "0")}m`,
+            nonBillable: `${nonBillableH}h ${nonBillableM.toString().padStart(2, "0")}m`,
+        };
+    } catch {
+        return { billable: "–", nonBillable: "0h 00m" };
+    }
+}
+
+function calcActualHoursBreakdown(clockIn: string, clockOut: string | null, totalBreakMin: number): {
+    actualBillable: string;
+    actualNonBillable: string;
+} {
+    if (!clockOut) {
+        return {
+            actualBillable: "In Progress",
+            actualNonBillable: formatDurationMinutes(totalBreakMin || 0) || "0h 00m",
+        };
+    }
+    const diffMs = new Date(clockOut).getTime() - new Date(clockIn).getTime();
+    const elapsedMin = Math.max(0, Math.round(diffMs / 60000));
+    const nonBillableMin = Math.max(0, totalBreakMin || 0);
+    const billableMin = Math.max(0, elapsedMin - nonBillableMin);
+
+    const bH = Math.floor(billableMin / 60);
+    const bM = billableMin % 60;
+    const nbH = Math.floor(nonBillableMin / 60);
+    const nbM = nonBillableMin % 60;
+
+    return {
+        actualBillable: `${bH}h ${bM.toString().padStart(2, "0")}m`,
+        actualNonBillable: `${nbH}h ${nbM.toString().padStart(2, "0")}m`,
+    };
+}
+
 function calcScheduledDuration(start?: string | null, end?: string | null): string {
     if (!start || !end) return "–";
     try {
@@ -885,11 +943,17 @@ export default function TimesheetsPage() {
 
                                     const scheduledStart = formatScheduledTimeStr(detailEntry.booking?.shift_start_time);
                                     const scheduledEnd = formatScheduledTimeStr(detailEntry.booking?.shift_end_time);
-                                    const scheduledDuration = calcScheduledDuration(
+                                    const {
+                                        billable: scheduledBillableHours,
+                                        nonBillable: scheduledNonBillableHours,
+                                    } = calcScheduledHoursBreakdown(
                                         detailEntry.booking?.shift_start_time,
                                         detailEntry.booking?.shift_end_time
                                     );
-                                    const billableHours = formatHours(
+                                    const {
+                                        actualBillable,
+                                        actualNonBillable,
+                                    } = calcActualHoursBreakdown(
                                         detailEntry.clock_in,
                                         detailEntry.clock_out,
                                         detailEntry.total_break_minutes
@@ -914,24 +978,24 @@ export default function TimesheetsPage() {
                                                 <div className="bg-[#f8fafc] border border-[#e2e8f0] rounded-xl p-3 flex flex-col justify-center">
                                                     <div className="flex justify-between items-center text-xs py-0.5">
                                                         <span className="font-bold text-slate-800">Start</span>
-                                                        <span className="font-bold text-slate-900">{scheduledStart}</span>
+                                                        <span className="font-normal text-slate-700">{scheduledStart}</span>
                                                     </div>
                                                     <div className="flex justify-between items-center text-xs py-0.5">
                                                         <span className="font-bold text-slate-800">End</span>
-                                                        <span className="font-bold text-slate-900">{scheduledEnd}</span>
+                                                        <span className="font-normal text-slate-700">{scheduledEnd}</span>
                                                     </div>
                                                 </div>
 
-                                                {/* Card 2: Scheduled Hours */}
+                                                {/* Card 2: Scheduled Billable Hours */}
                                                 <div className="bg-[#f8fafc] border border-[#e2e8f0] rounded-xl p-3 text-center flex flex-col justify-center">
-                                                    <p className="text-xs font-bold text-slate-800">Scheduled Hours</p>
-                                                    <p className="text-sm font-bold text-[#2563eb] mt-1">{scheduledDuration}</p>
+                                                    <p className="text-xs font-bold text-slate-800">Scheduled Billable Hours</p>
+                                                    <p className="text-sm font-normal text-[#2563eb] mt-1">{scheduledBillableHours}</p>
                                                 </div>
 
-                                                {/* Card 3: Billable Hours */}
+                                                {/* Card 3: Scheduled Non-Billable Hours */}
                                                 <div className="bg-[#f8fafc] border border-[#e2e8f0] rounded-xl p-3 text-center flex flex-col justify-center">
-                                                    <p className="text-xs font-medium text-[#3b82f6]">Billable Hours</p>
-                                                    <p className="text-sm font-bold text-[#1e3a8a] mt-1">{billableHours}</p>
+                                                    <p className="text-xs font-bold text-slate-800">Scheduled Non-Billable Hours</p>
+                                                    <p className="text-sm font-normal text-[#1e3a8a] mt-1">{scheduledNonBillableHours}</p>
                                                 </div>
                                             </div>
 
@@ -1053,7 +1117,7 @@ export default function TimesheetsPage() {
                                                 </div>
 
                                                 {/* Row 4: Shift End */}
-                                                <div className="grid grid-cols-12 py-3 items-center">
+                                                <div className="grid grid-cols-12 py-3 border-b border-slate-50 items-center">
                                                     <div className="col-span-4 font-bold text-slate-800">Shift End</div>
                                                     <div className="col-span-4 flex items-center gap-1.5 font-medium text-slate-800">
                                                         <span>{formatTimeTo12h(detailEntry.system_clock_out || (!outEdit.hasEdit ? detailEntry.clock_out : null))}</span>
@@ -1085,6 +1149,22 @@ export default function TimesheetsPage() {
                                                                 )}
                                                             </>
                                                         ) : null}
+                                                    </div>
+                                                </div>
+
+                                                {/* Row 5: Actual Billable Hours */}
+                                                <div className="grid grid-cols-12 py-3 border-b border-slate-50 items-center">
+                                                    <div className="col-span-4 font-bold text-slate-900">Actual Billable Hours</div>
+                                                    <div className="col-span-8 flex items-center gap-1.5 font-bold text-[#1e3a8a] text-sm">
+                                                        <span>{actualBillable}</span>
+                                                    </div>
+                                                </div>
+
+                                                {/* Row 6: Actual Non-Billable Hours */}
+                                                <div className="grid grid-cols-12 py-3 items-center">
+                                                    <div className="col-span-4 font-bold text-slate-900">Actual Non-Billable Hours</div>
+                                                    <div className="col-span-8 flex items-center gap-1.5 font-bold text-[#1e3a8a] text-sm">
+                                                        <span>{actualNonBillable}</span>
                                                     </div>
                                                 </div>
                                             </div>
