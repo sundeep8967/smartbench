@@ -98,6 +98,47 @@ interface SendWorkerInviteParams {
   inviterName: string;
 }
 
+export async function sendVerificationEmail(email: string, name: string, verificationLink: string) {
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://smartbench.app';
+  try {
+    await sendEmail({
+      to: email,
+      subject: `Verify your SmartBench account`,
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #1e293b;">
+          <div style="text-align: center; padding: 32px 0 24px; background: linear-gradient(135deg, #1e3a5f 0%, #2563eb 100%); border-radius: 12px 12px 0 0;">
+            <h1 style="color: white; margin: 0; font-size: 26px;">Confirm Your Email</h1>
+            <p style="color: rgba(255,255,255,0.85); margin: 8px 0 0; font-size: 14px;">Welcome to SmartBench</p>
+          </div>
+          <div style="padding: 32px; background: #f8fafc; border: 1px solid #e2e8f0; border-top: 0; border-radius: 0 0 12px 12px;">
+            <p style="font-size: 16px;">Hi <strong>${name}</strong>,</p>
+            <p style="line-height: 1.6; color: #334155;">
+              Thank you for starting your account on SmartBench. Please verify your work email address to complete your registration and begin setting up your company profile.
+            </p>
+            <div style="text-align: center; margin: 32px 0;">
+              <a href="${verificationLink}" style="background-color: #2563eb; color: white; padding: 14px 32px; text-decoration: none; border-radius: 8px; font-weight: bold; font-size: 16px; display: inline-block; box-shadow: 0 2px 4px rgba(37,99,235,0.2);">
+                Verify My Email &amp; Continue →
+              </a>
+            </div>
+            <p style="color: #64748b; font-size: 13px; line-height: 1.5;">
+              If the button above does not work, copy and paste this link into your browser:<br>
+              <a href="${verificationLink}" style="color: #2563eb; word-break: break-all;">${verificationLink}</a>
+            </p>
+            <hr style="border: 1px solid #e2e8f0; margin: 28px 0;" />
+            <p style="color: #94a3b8; font-size: 12px; text-align: center; margin: 0;">
+              If you didn't create an account with SmartBench, you can safely ignore this email.<br>
+              <a href="${siteUrl}" style="color: #2563eb;">SmartBench</a>
+            </p>
+          </div>
+        </div>
+      `,
+    });
+  } catch (error: any) {
+    console.error('[Mail] Failed to send verification email:', error?.message);
+    throw error;
+  }
+}
+
 export async function sendWelcomeEmail(email: string, name: string, companyName: string) {
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://smartbench.app';
   try {

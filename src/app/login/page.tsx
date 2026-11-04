@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/contexts/AuthContext";
+import { Eye, EyeOff, Mail, ArrowLeft, RefreshCw } from "lucide-react";
 
 
 export default function LoginPage() {
@@ -28,9 +29,25 @@ export default function LoginPage() {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [fullName, setFullName] = useState("");
+    const [showPassword, setShowPassword] = useState(false);
     const [emailLoading, setEmailLoading] = useState(false);
     const [authError, setAuthError] = useState<string | null>(null);
     const [authSuccess, setAuthSuccess] = useState<string | null>(null);
+
+    // Email verification state
+    const [awaitingVerification, setAwaitingVerification] = useState(false);
+    const [unconfirmedEmail, setUnconfirmedEmail] = useState<string | null>(null);
+    const [resendLoading, setResendLoading] = useState(false);
+    const [resendSuccess, setResendSuccess] = useState<string | null>(null);
+    const [resendCooldown, setResendCooldown] = useState(0);
+
+    useEffect(() => {
+        if (resendCooldown <= 0) return;
+        const timer = setInterval(() => {
+            setResendCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+        }, 1000);
+        return () => clearInterval(timer);
+    }, [resendCooldown]);
 
     const handleEmailPasswordAuth = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -52,7 +69,18 @@ export default function LoginPage() {
 
             const data = await res.json();
             if (!res.ok) {
+                if (data.unconfirmed) {
+                    setUnconfirmedEmail(email);
+                }
                 throw new Error(data.error || "Authentication failed.");
+            }
+
+            if (data.requiresVerification) {
+                setAwaitingVerification(true);
+                setUnconfirmedEmail(data.email || email);
+                setAuthSuccess(data.message);
+                setResendCooldown(60);
+                return;
             }
 
             setAuthSuccess(data.message || "Success! Redirecting...");
@@ -64,6 +92,33 @@ export default function LoginPage() {
             setAuthError(err.message || "Authentication failed. Please check your credentials.");
         } finally {
             setEmailLoading(false);
+        }
+    };
+
+    const handleResendVerification = async () => {
+        const targetEmail = unconfirmedEmail || email;
+        if (!targetEmail || resendCooldown > 0) return;
+
+        setResendLoading(true);
+        setResendSuccess(null);
+        setAuthError(null);
+
+        try {
+            const res = await fetch("/api/auth/resend-verification", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ email: targetEmail }),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                throw new Error(data.error || "Failed to resend verification email.");
+            }
+            setResendSuccess(data.message || "Verification email resent! Please check your inbox.");
+            setResendCooldown(60);
+        } catch (err: any) {
+            setAuthError(err.message || "Failed to resend email.");
+        } finally {
+            setResendLoading(false);
         }
     };
 
@@ -198,14 +253,85 @@ export default function LoginPage() {
                         </div>
 
                         <div className="space-y-5">
-                            {authMode === "login" ? (
+                            {/* Verification Awaiting Screen */}
+                            {awaitingVerification ? (
+                                <div className="space-y-4 text-center py-2">
+                                    <div className="w-14 h-14 bg-blue-500/10 border border-blue-500/20 text-blue-400 rounded-full flex items-center justify-center mx-auto mb-2">
+                                        <Mail size={28} />
+                                    </div>
+                                    <h3 className="text-xl font-bold text-white tracking-tight">Check your email</h3>
+                                    <p className="text-sm text-gray-300 leading-relaxed max-w-sm mx-auto">
+                                        We sent a confirmation link to <strong className="text-white font-medium">{unconfirmedEmail}</strong>. Please click the link in that email to activate your account and start company onboarding.
+                                    </p>
+
+                                    {resendSuccess && (
+                                        <div className="p-3 rounded-lg bg-green-500/15 border border-green-500/30 text-green-200 text-xs flex items-center justify-center gap-2">
+                                            <span>✅</span>
+                                            <span>{resendSuccess}</span>
+                                        </div>
+                                    )}
+
+                                    {authError && (
+                                        <div className="p-3 rounded-lg bg-red-500/15 border border-red-500/30 text-red-200 text-xs flex items-center justify-center gap-2">
+                                            <span>⚠️</span>
+                                            <span>{authError}</span>
+                                        </div>
+                                    )}
+
+                                    <div className="pt-2 flex flex-col gap-2">
+                                        <Button
+                                            type="button"
+                                            onClick={handleResendVerification}
+                                            disabled={resendLoading || resendCooldown > 0}
+                                            className="w-full h-11 bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm shadow-md transition-all flex items-center justify-center gap-2"
+                                        >
+                                            {resendLoading ? (
+                                                <div className="h-4 w-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                                            ) : resendCooldown > 0 ? (
+                                                `Resend Email in ${resendCooldown}s`
+                                            ) : (
+                                                <>
+                                                    <RefreshCw size={15} />
+                                                    Resend Verification Email
+                                                </>
+                                            )}
+                                        </Button>
+
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            onClick={() => {
+                                                setAwaitingVerification(false);
+                                                setAuthMode("login");
+                                                setAuthError(null);
+                                                setAuthSuccess(null);
+                                            }}
+                                            className="text-gray-400 hover:text-white text-xs flex items-center justify-center gap-1.5"
+                                        >
+                                            <ArrowLeft size={13} /> Back to Sign In
+                                        </Button>
+                                    </div>
+                                </div>
+                            ) : authMode === "login" ? (
                                 <>
                                     {/* Email & Password Form for Log In */}
                                     <form onSubmit={handleEmailPasswordAuth} className="space-y-3.5">
                                         {authError && (
-                                            <div className="p-3 rounded-lg bg-red-500/15 border border-red-500/30 text-red-200 text-xs flex items-start gap-2">
-                                                <span className="text-red-400 font-bold shrink-0">⚠️</span>
-                                                <span>{authError}</span>
+                                            <div className="p-3 rounded-lg bg-red-500/15 border border-red-500/30 text-red-200 text-xs flex flex-col gap-2">
+                                                <div className="flex items-start gap-2">
+                                                    <span className="text-red-400 font-bold shrink-0">⚠️</span>
+                                                    <span>{authError}</span>
+                                                </div>
+                                                {unconfirmedEmail && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={handleResendVerification}
+                                                        disabled={resendLoading || resendCooldown > 0}
+                                                        className="text-blue-400 hover:text-blue-300 font-semibold underline text-left text-xs cursor-pointer disabled:opacity-50"
+                                                    >
+                                                        {resendLoading ? "Resending..." : resendCooldown > 0 ? `Resend email in ${resendCooldown}s` : "Resend confirmation email →"}
+                                                    </button>
+                                                )}
                                             </div>
                                         )}
 
@@ -234,14 +360,25 @@ export default function LoginPage() {
                                             <label className="block text-xs font-medium text-gray-300 mb-1">
                                                 Password
                                             </label>
-                                            <Input
-                                                type="password"
-                                                required
-                                                placeholder="••••••••"
-                                                value={password}
-                                                onChange={(e) => setPassword(e.target.value)}
-                                                className="h-10 bg-white/5 border-white/10 text-white placeholder:text-gray-500 text-sm focus:border-blue-500 focus:bg-white/10"
-                                            />
+                                            <div className="relative">
+                                                <Input
+                                                    type={showPassword ? "text" : "password"}
+                                                    required
+                                                    placeholder="••••••••"
+                                                    value={password}
+                                                    onChange={(e) => setPassword(e.target.value)}
+                                                    className="h-10 bg-white/5 border-white/10 text-white placeholder:text-gray-500 text-sm focus:border-blue-500 focus:bg-white/10 pr-10"
+                                                />
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setShowPassword(!showPassword)}
+                                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white p-1 rounded transition-colors focus:outline-none"
+                                                    tabIndex={-1}
+                                                    title={showPassword ? "Hide password" : "Show password"}
+                                                >
+                                                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                                                </button>
+                                            </div>
                                         </div>
 
                                         <Button
@@ -349,15 +486,26 @@ export default function LoginPage() {
                                         <label className="block text-xs font-medium text-gray-300 mb-1">
                                             Password
                                         </label>
-                                        <Input
-                                            type="password"
-                                            required
-                                            minLength={6}
-                                            placeholder="At least 6 characters"
-                                            value={password}
-                                            onChange={(e) => setPassword(e.target.value)}
-                                            className="h-10 bg-white/5 border-white/10 text-white placeholder:text-gray-500 text-sm focus:border-blue-500 focus:bg-white/10"
-                                        />
+                                        <div className="relative">
+                                            <Input
+                                                type={showPassword ? "text" : "password"}
+                                                required
+                                                minLength={6}
+                                                placeholder="At least 6 characters"
+                                                value={password}
+                                                onChange={(e) => setPassword(e.target.value)}
+                                                className="h-10 bg-white/5 border-white/10 text-white placeholder:text-gray-500 text-sm focus:border-blue-500 focus:bg-white/10 pr-10"
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={() => setShowPassword(!showPassword)}
+                                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white p-1 rounded transition-colors focus:outline-none"
+                                                tabIndex={-1}
+                                                title={showPassword ? "Hide password" : "Show password"}
+                                            >
+                                                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                                            </button>
+                                        </div>
                                     </div>
 
                                     <Button
@@ -417,31 +565,33 @@ export default function LoginPage() {
                                 </form>
                             )}
 
-                            <div className="text-center text-xs text-gray-300 pt-1">
-                                {authMode === "login" ? (
-                                    <span>
-                                        Need a new account?{" "}
-                                        <button
-                                            type="button"
-                                            onClick={() => { setAuthMode("register"); setAuthError(null); setAuthSuccess(null); }}
-                                            className="text-blue-400 hover:text-blue-300 font-semibold underline ml-1 cursor-pointer"
-                                        >
-                                            Create one now
-                                        </button>
-                                    </span>
-                                ) : (
-                                    <span>
-                                        Already have an account?{" "}
-                                        <button
-                                            type="button"
-                                            onClick={() => { setAuthMode("login"); setAuthError(null); setAuthSuccess(null); }}
-                                            className="text-blue-400 hover:text-blue-300 font-semibold underline ml-1 cursor-pointer"
-                                        >
-                                            Sign in
-                                        </button>
-                                    </span>
-                                )}
-                            </div>
+                            {!awaitingVerification && (
+                                <div className="text-center text-xs text-gray-300 pt-1">
+                                    {authMode === "login" ? (
+                                        <span>
+                                            Need a new account?{" "}
+                                            <button
+                                                type="button"
+                                                onClick={() => { setAuthMode("register"); setAuthError(null); setAuthSuccess(null); }}
+                                                className="text-blue-400 hover:text-blue-300 font-semibold underline ml-1 cursor-pointer"
+                                            >
+                                                Create one now
+                                            </button>
+                                        </span>
+                                    ) : (
+                                        <span>
+                                            Already have an account?{" "}
+                                            <button
+                                                type="button"
+                                                onClick={() => { setAuthMode("login"); setAuthError(null); setAuthSuccess(null); }}
+                                                className="text-blue-400 hover:text-blue-300 font-semibold underline ml-1 cursor-pointer"
+                                            >
+                                                Sign in
+                                            </button>
+                                        </span>
+                                    )}
+                                </div>
+                            )}
 
                             <p className="text-center text-xs text-text-tertiary mt-3 leading-relaxed">
                                 By continuing, you agree to our{" "}
