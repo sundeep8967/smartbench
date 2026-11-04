@@ -300,9 +300,12 @@ export default function GodModePage() {
                                                 {initials}
                                             </div>
                                         )}
-                                        {/* Online indicator: signed in within last 24h */}
-                                        {u.last_sign_in_at && Date.now() - new Date(u.last_sign_in_at).getTime() < 86400000 && (
-                                            <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-green-500 border-2 border-white" />
+                                        {/* Online indicator: active within last 5 minutes (300,000 ms) */}
+                                        {u.last_sign_in_at && Date.now() - new Date(u.last_sign_in_at).getTime() < 300000 && (
+                                            <span
+                                                title="Active now (signed in within last 5 minutes)"
+                                                className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-green-500 border-2 border-white ring-1 ring-green-400/50"
+                                            />
                                         )}
                                     </div>
 
