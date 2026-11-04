@@ -314,7 +314,7 @@ export async function GET(
         skills: Array.isArray(profile?.skills) && profile.skills.length ? profile.skills : [],
         tools_equipment: profile?.tools_equipment || null,
         languages: profile?.languages || null,
-        hourly_rate: rate?.hourly_rate || 45.00,
+        hourly_rate: rate?.hourly_rate ?? 0,
         shifts_worked: profile?.shifts_worked || 0,
         on_time_pct: profile?.on_time_rating || null,
         overall_rating: profile?.overall_rating || (dbOverall ? dbOverall.toFixed(1) : null),

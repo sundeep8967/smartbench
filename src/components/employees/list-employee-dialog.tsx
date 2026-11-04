@@ -29,6 +29,24 @@ export function ListEmployeeDialog({ employeeId, employeeName, trade, rate, home
     const [insuranceError, setInsuranceError] = useState<string | null>(null);
     const { toast } = useToast();
 
+    const preventInvalidKeys = (e: React.KeyboardEvent<HTMLInputElement>) => {
+        if (["e", "E", "+", "-", " "].includes(e.key)) {
+            e.preventDefault();
+        }
+    };
+
+    const cleanNumber = (val: string): string => {
+        let sanitized = val.replace(/[^0-9.]/g, "");
+        const parts = sanitized.split(".");
+        if (parts.length > 2) {
+            sanitized = parts[0] + "." + parts.slice(1).join("");
+        }
+        if (parts.length === 2 && parts[1].length > 2) {
+            sanitized = parts[0] + "." + parts[1].slice(0, 2);
+        }
+        return sanitized;
+    };
+
     const handleList = async (e: React.FormEvent) => {
         e.preventDefault();
         setLoading(true);
@@ -139,12 +157,12 @@ export function ListEmployeeDialog({ employeeId, employeeName, trade, rate, home
                                 <span className="absolute left-3 top-2.5 text-text-secondary text-sm">$</span>
                                 <input
                                     id="hourly_rate"
-                                    type="number"
-                                    min="0.01"
-                                    step="0.01"
+                                    type="text"
+                                    inputMode="decimal"
                                     value={hourlyRate}
-                                    onChange={(e) => setHourlyRate(e.target.value)}
-                                    placeholder="45.00"
+                                    onKeyDown={preventInvalidKeys}
+                                    onChange={(e) => setHourlyRate(cleanNumber(e.target.value))}
+                                    placeholder="0.00"
                                     className="w-full flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 pl-7"
                                     required
                                 />

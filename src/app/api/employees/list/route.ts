@@ -15,8 +15,8 @@ export async function POST(request: NextRequest) {
         const body = await request.json();
         const { workerId, minimum_shift_length_hours, hourly_rate } = body;
 
-        if (!workerId || minimum_shift_length_hours === undefined || hourly_rate === undefined) {
-            return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
+        if (!workerId || minimum_shift_length_hours === undefined || hourly_rate === undefined || Number(hourly_rate) <= 0) {
+            return NextResponse.json({ error: "A valid positive lending rate is required to list this worker on the Marketplace." }, { status: 400 });
         }
 
         // Verify the current user belongs to a company that this worker also belongs to
