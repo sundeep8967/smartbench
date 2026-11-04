@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { getTenantContext } from "@/lib/auth/get-tenant-context";
 import { stripe } from "@/lib/stripe";
+import { sendDisruptionContestNotification } from "@/lib/services/disruption-notification";
 
 export const dynamic = 'force-dynamic';
 
@@ -100,6 +101,18 @@ export async function POST(
             },
             updated_at: now.toISOString(),
         }).eq('id', bookingId);
+
+        // Notify accused party leadership about the 4-hour contest window
+        await sendDisruptionContestNotification({
+            adminSupabase,
+            bookingId,
+            claimType: type,
+            accusedParty: type === 'worker_no_show' ? 'lender' : 'borrower',
+            borrowerCompanyId: booking.borrower_company_id,
+            lenderCompanyId: booking.lender_company_id,
+            contestDeadlineIso: contestDeadline,
+            claimedByUserId: user.id,
+        });
 
         return NextResponse.json({
             success: true,

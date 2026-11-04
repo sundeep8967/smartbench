@@ -90,6 +90,17 @@ export async function autoSettleExpiredBooking(
             throw updateErr;
         }
 
+        // 4. Mark associated time entries as Verified so they transition out of pending
+        try {
+            await adminSupabase.from('time_entries').update({
+                status: 'Verified',
+                verified_at: now.toISOString(),
+                updated_at: now.toISOString(),
+            }).eq('booking_id', bookingId);
+        } catch (teErr) {
+            console.warn(`[Auto-Settle] Time entry update note for ${bookingId}:`, teErr);
+        }
+
         return {
             bookingId,
             success: true,
