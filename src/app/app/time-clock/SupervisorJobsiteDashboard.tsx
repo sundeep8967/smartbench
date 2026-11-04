@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -8,8 +8,14 @@ import {
     Users, Clock, MapPin, AlertTriangle, ShieldCheck, 
     FileText, CheckCircle2, ChevronRight, UserCheck, 
     LogOut, ExternalLink, RefreshCw, Loader2, HardHat,
-    Pencil, MessageSquare, ChevronDown
+    Pencil, MessageSquare, ChevronDown, Check
 } from "lucide-react";
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
     Dialog,
     DialogContent,
@@ -187,8 +193,36 @@ export function SupervisorJobsiteDashboard({
     const [forceClockoutLoading, setForceClockoutLoading] = useState<string | null>(null);
     const [endShiftBooking, setEndShiftBooking] = useState<any | null>(null);
 
-    // Project Picker filter state: 'all' or specific project_id / project_name
-    const [selectedProjectId, setSelectedProjectId] = useState<string>("all");
+    // Build project options from projects (filtered to active bookings in the next 12 hours)
+    const projectOptions = useMemo(() => {
+        const map = new Map<string, string>();
+        (projects || []).forEach(p => {
+            if (p?.id && p?.name) map.set(p.id, p.name);
+        });
+        return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
+    }, [projects]);
+
+    // Project Picker filter state: 'all' or specific project_id
+    const [selectedProjectId, setSelectedProjectId] = useState<string>(() => {
+        return projects.length === 1 ? projects[0].id : "all";
+    });
+
+    useEffect(() => {
+        if (projects.length === 1 && selectedProjectId === "all") {
+            setSelectedProjectId(projects[0].id);
+        } else if (selectedProjectId !== "all" && !projects.some(p => p.id === selectedProjectId)) {
+            setSelectedProjectId(projects.length === 1 ? projects[0].id : "all");
+        }
+    }, [projects, selectedProjectId]);
+
+    const selectedProjectName = useMemo(() => {
+        if (projectOptions.length === 0) return "No Active Projects";
+        if (selectedProjectId === "all") {
+            return projectOptions.length === 1 ? projectOptions[0].name : "All Projects";
+        }
+        const found = projectOptions.find(p => p.id === selectedProjectId);
+        return found ? found.name : (projectOptions.length === 1 ? projectOptions[0].name : "All Projects");
+    }, [projectOptions, selectedProjectId]);
 
     // In-page Timesheet Modal state
     const [timesheetModalEntry, setTimesheetModalEntry] = useState<SupervisorJobsiteWorker | null>(null);
@@ -210,15 +244,33 @@ export function SupervisorJobsiteDashboard({
     const [checkingOut, setCheckingOut] = useState(false);
 
     const handleSupervisorCheckin = async () => {
+        if (projectOptions.length === 0) {
+            toast({
+                title: "No Active Projects",
+                description: "There are no projects with active bookings scheduled in the next 12 hours.",
+                variant: "destructive",
+            });
+            return;
+        }
+
+        if (selectedProjectId === "all" && projectOptions.length > 1) {
+            toast({
+                title: "Select a Specific Project",
+                description: "You have multiple active projects in the next 12 hours. Please select the specific project you are checking into.",
+                variant: "destructive",
+            });
+            return;
+        }
+
         setCheckingIn(true);
         try {
-            const firstBooking = workers[0]?.booking;
-            const targetProjectId = (selectedProjectId !== "all" ? selectedProjectId : null) || firstBooking?.project_id || projects[0]?.id || null;
+            const targetProjectId = (selectedProjectId !== "all" ? selectedProjectId : null) || projectOptions[0]?.id || null;
+            const targetBooking = workers.find(w => (w.projectId || w.booking?.project_id) === targetProjectId)?.booking || workers[0]?.booking;
             const res = await fetch("/api/supervisor/checkin", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    booking_id: firstBooking?.id || undefined,
+                    booking_id: targetBooking?.id || undefined,
                     project_id: targetProjectId || undefined,
                 }),
             });
@@ -252,13 +304,13 @@ export function SupervisorJobsiteDashboard({
 
         setCheckingOut(true);
         try {
-            const firstBooking = workers[0]?.booking;
-            const targetProjectId = (selectedProjectId !== "all" ? selectedProjectId : null) || firstBooking?.project_id || projects[0]?.id || null;
+            const targetProjectId = (selectedProjectId !== "all" ? selectedProjectId : null) || projectOptions[0]?.id || null;
+            const targetBooking = workers.find(w => (w.projectId || w.booking?.project_id) === targetProjectId)?.booking || workers[0]?.booking;
             const res = await fetch("/api/supervisor/checkout", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    booking_id: firstBooking?.id || undefined,
+                    booking_id: targetBooking?.id || undefined,
                     project_id: targetProjectId || undefined,
                 }),
             });
@@ -391,7 +443,7 @@ export function SupervisorJobsiteDashboard({
                     action: "edit",
                     field: editModal.field,
                     new_time: editTimeInput,
-                    reason: editReasonInput || "Supervisor edit from Jobsite Time Clock",
+                    reason: editReasonInput || "Supervisor edit from Project Time Clock",
                 }),
             });
 
@@ -465,15 +517,6 @@ export function SupervisorJobsiteDashboard({
 
     const clockedInCount = filteredWorkers.filter(w => w.status === 'Clocked_In' || w.status === 'On_Break' || w.status === 'Traveling').length;
 
-    // Build project picker list from available projects and worker projects
-    const projectOptionsMap = new Map<string, string>();
-    projects.forEach(p => projectOptionsMap.set(p.id, p.name));
-    workers.forEach(w => {
-        const id = w.projectId || w.booking?.project_id || w.projectName;
-        if (id && w.projectName) projectOptionsMap.set(id, w.projectName);
-    });
-    const projectOptions = Array.from(projectOptionsMap.entries()).map(([id, name]) => ({ id, name }));
-
     return (
         <div className="space-y-6">
             {/* ── Supervisor Jobsite Header Banner ── */}
@@ -488,24 +531,57 @@ export function SupervisorJobsiteDashboard({
 
                     <div className="flex items-center gap-3 flex-wrap">
                         {/* Project Picker Dropdown */}
-                        <div className="flex items-center gap-2 bg-slate-800/90 border border-slate-700/80 rounded-xl px-3 py-1.5 shadow-xs">
-                            <span className="text-xs font-semibold text-slate-400">Project:</span>
-                            <div className="relative">
-                                <select
-                                    value={selectedProjectId}
-                                    onChange={(e) => setSelectedProjectId(e.target.value)}
-                                    className="appearance-none bg-transparent text-white text-xs font-bold pr-7 pl-1 py-1 focus:outline-none cursor-pointer"
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <button
+                                    type="button"
+                                    className="flex items-center gap-2 bg-slate-800/90 hover:bg-slate-800 border border-slate-700/80 rounded-xl px-3 py-1.5 shadow-xs text-xs font-sans transition-colors cursor-pointer text-white focus:outline-none focus:ring-1 focus:ring-slate-500"
                                 >
-                                    <option value="all" className="bg-slate-900 text-white">All Projects</option>
-                                    {projectOptions.map(p => (
-                                        <option key={p.id} value={p.id} className="bg-slate-900 text-white">
-                                            {p.name}
-                                        </option>
-                                    ))}
-                                </select>
-                                <ChevronDown size={14} className="absolute right-0 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-                            </div>
-                        </div>
+                                    <span className="text-slate-400 font-medium">Project:</span>
+                                    <span className="font-bold text-white max-w-[200px] truncate">
+                                        {selectedProjectName}
+                                    </span>
+                                    <ChevronDown size={14} className="text-slate-400 shrink-0 ml-0.5" />
+                                </button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent
+                                align="end"
+                                className="w-56 bg-slate-900 border border-slate-700 text-white rounded-xl shadow-xl py-1 font-sans z-50"
+                            >
+                                {projectOptions.length > 1 && (
+                                    <DropdownMenuItem
+                                        onSelect={() => setSelectedProjectId("all")}
+                                        className={`flex items-center justify-between w-full px-3 py-2 text-xs font-sans font-medium cursor-pointer transition-colors ${
+                                            selectedProjectId === "all"
+                                                ? "bg-primary/20 text-white font-bold"
+                                                : "text-slate-200 hover:bg-slate-800 hover:text-white"
+                                        }`}
+                                    >
+                                        <span>All Projects</span>
+                                        {selectedProjectId === "all" && <Check size={14} className="text-primary shrink-0" />}
+                                    </DropdownMenuItem>
+                                )}
+                                {projectOptions.map(p => (
+                                    <DropdownMenuItem
+                                        key={p.id}
+                                        onSelect={() => setSelectedProjectId(p.id)}
+                                        className={`flex items-center justify-between w-full px-3 py-2 text-xs font-sans font-medium cursor-pointer transition-colors ${
+                                            selectedProjectId === p.id
+                                                ? "bg-primary/20 text-white font-bold"
+                                                : "text-slate-200 hover:bg-slate-800 hover:text-white"
+                                        }`}
+                                    >
+                                        <span className="truncate">{p.name}</span>
+                                        {selectedProjectId === p.id && <Check size={14} className="text-primary shrink-0" />}
+                                    </DropdownMenuItem>
+                                ))}
+                                {projectOptions.length === 0 && (
+                                    <div className="px-3 py-2 text-xs text-slate-400 font-sans italic">
+                                        No active projects (next 12h)
+                                    </div>
+                                )}
+                            </DropdownMenuContent>
+                        </DropdownMenu>
 
                         {/* On-Site Presence Verification Badge/Button & Clock Out */}
                         {supervisorOnSite ? (
@@ -584,8 +660,8 @@ export function SupervisorJobsiteDashboard({
             <div className="space-y-4">
                 <div className="flex items-center justify-between">
                     <div>
-                        <h2 className="text-lg font-bold text-gray-900">Assigned Jobsite Workers</h2>
-                        <p className="text-xs text-text-secondary">Real-time status of workers borrowed for your job sites today.</p>
+                        <h2 className="text-lg font-bold text-gray-900">Assigned Project Workers</h2>
+                        <p className="text-xs text-text-secondary">Real-time status of workers borrowed for your projects today.</p>
                     </div>
                     <Button 
                         variant="ghost" 
@@ -606,7 +682,7 @@ export function SupervisorJobsiteDashboard({
                             <h3 className="font-bold text-gray-900">No Dispatched Workers Scheduled Today</h3>
                             <p className="text-xs text-text-secondary">
                                 {selectedProjectId === "all" 
-                                    ? "You do not have active borrowed worker bookings scheduled on your job sites for today."
+                                    ? "You do not have active borrowed worker bookings scheduled on your projects for today."
                                     : "No borrowed workers scheduled for the selected project today."}
                             </p>
                             <Link href="/app/bookings">
@@ -1121,7 +1197,7 @@ export function SupervisorJobsiteDashboard({
                                         </p>
                                     </div>
                                     <div>
-                                        <p className="text-[11px] font-semibold text-text-tertiary uppercase tracking-wider">Project / Jobsite</p>
+                                        <p className="text-[11px] font-semibold text-text-tertiary uppercase tracking-wider">Project</p>
                                         <p className="text-sm font-medium text-gray-900 mt-0.5">{timesheetModalEntry.projectName}</p>
                                         {timesheetModalEntry.projectAddress && (
                                             <p className="text-xs text-text-tertiary mt-0.5 truncate">{timesheetModalEntry.projectAddress}</p>
