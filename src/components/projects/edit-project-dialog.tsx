@@ -91,7 +91,8 @@ export function EditProjectDialog({ project, trigger }: { project: Project, trig
     const handleOpenChange = (isOpen: boolean) => {
         if (isOpen) {
             setIsPinMoved(false);
-            setIsPinConfirmed(false);
+            // Existing projects already have an address and valid coordinates confirmed
+            setIsPinConfirmed(Boolean(project.lat != null && project.lng != null));
             const s = timeStringToNumber(project.daily_start_time || "06:00");
             setStartHour(s);
             setEndHour(s === 0 ? 24 : Math.min(36, s + 11));
@@ -371,9 +372,9 @@ export function EditProjectDialog({ project, trigger }: { project: Project, trig
                         />
                     </div>
 
-                    {/* Specific Instructions */}
+                    {/* Project Instructions */}
                     <div className="space-y-1.5 pt-1">
-                        <Label htmlFor="edit-meeting_instructions" className="text-sm font-bold text-gray-800">Specific Instructions</Label>
+                        <Label htmlFor="edit-meeting_instructions" className="text-sm font-bold text-gray-800">Project Instructions</Label>
                         <Textarea
                             id="edit-meeting_instructions"
                             value={formData.meeting_instructions}
