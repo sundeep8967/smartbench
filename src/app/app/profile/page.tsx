@@ -353,7 +353,16 @@ export default function ProfilePage() {
             if (activeFormId) {
                 const activeForm = document.getElementById(activeFormId) as HTMLFormElement;
                 if (activeForm) {
-                    activeForm.requestSubmit();
+                    if (typeof activeForm.requestSubmit === "function") {
+                        try {
+                            activeForm.requestSubmit();
+                        } catch {
+                            // Fallback if browser blocks requestSubmit due to validation constraint
+                            activeForm.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+                        }
+                    } else {
+                        activeForm.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+                    }
                 }
             } else {
                 window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: false } }));

@@ -390,7 +390,7 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, isSup
     };
 
     return (
-        <form id="profile-general-form" onSubmit={handleSubmit} className="space-y-6">
+        <form id="profile-general-form" onSubmit={handleSubmit} noValidate className="space-y-6">
             {/* Avatar & Basic Info Card */}
             <Card className="border border-card-border shadow-sm">
                 <CardHeader>
