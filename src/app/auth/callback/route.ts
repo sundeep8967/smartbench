@@ -5,11 +5,13 @@ import { NextResponse } from "next/server";
 export async function GET(request: Request) {
     const requestUrl = new URL(request.url);
     const code = requestUrl.searchParams.get("code");
+    const tokenHash = requestUrl.searchParams.get("token_hash");
+    const type = requestUrl.searchParams.get("type");
     // The proxy handles routing (onboarding vs dashboard) based on is_onboarded
     const next = requestUrl.searchParams.get("next") ?? "/app";
 
     try {
-        if (code) {
+        if (code || tokenHash) {
             const cookieStore = await cookies();
 
             const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://fgiiiaaladescndihyqn.supabase.co";
@@ -36,10 +38,21 @@ export async function GET(request: Request) {
                 }
             );
 
-            const { error } = await supabase.auth.exchangeCodeForSession(code);
-            if (error) {
-                console.error('Auth Callback: Error exchanging code:', error.message);
-                return NextResponse.redirect(new URL(`/login?error=auth_callback_error&message=${encodeURIComponent(error.message)}`, requestUrl.origin));
+            if (code) {
+                const { error } = await supabase.auth.exchangeCodeForSession(code);
+                if (error) {
+                    console.error('Auth Callback: Error exchanging code:', error.message);
+                    return NextResponse.redirect(new URL(`/login?error=auth_callback_error&message=${encodeURIComponent(error.message)}`, requestUrl.origin));
+                }
+            } else if (tokenHash) {
+                const { error } = await supabase.auth.verifyOtp({
+                    token_hash: tokenHash,
+                    type: (type as any) || "signup",
+                });
+                if (error) {
+                    console.error('Auth Callback: Error verifying OTP:', error.message);
+                    return NextResponse.redirect(new URL(`/login?error=auth_callback_error&message=${encodeURIComponent(error.message)}`, requestUrl.origin));
+                }
             }
 
             // --- Check Beta Access Whitelist ---

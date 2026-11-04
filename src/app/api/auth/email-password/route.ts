@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { acceptInvite } from "@/lib/services/invitations";
+import { sendVerificationEmail } from "@/lib/services/mail";
 
 export const dynamic = "force-dynamic";
 
@@ -135,11 +136,11 @@ export async function POST(req: NextRequest) {
                 );
             }
 
-            // Create user via Supabase admin (auto-confirms email so local testers don't need real inbox)
+            // Create user via Supabase admin (unconfirmed email so verification is required)
             const { data: createData, error: createError } = await adminDb.auth.admin.createUser({
                 email: normalizedEmail,
                 password,
-                email_confirm: true,
+                email_confirm: false,
                 user_metadata: {
                     full_name: fullName?.trim() || normalizedEmail.split("@")[0],
                     name: fullName?.trim() || normalizedEmail.split("@")[0],
@@ -149,6 +150,7 @@ export async function POST(req: NextRequest) {
 
             if (createError || !createData.user) {
                 // Fallback to standard client signUp if admin createUser is restricted
+                const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || req.nextUrl.origin || "https://smartbench.app";
                 const { data: fallbackData, error: fallbackError } = await supabase.auth.signUp({
                     email: normalizedEmail,
                     password,
@@ -157,6 +159,7 @@ export async function POST(req: NextRequest) {
                             full_name: fullName?.trim() || normalizedEmail.split("@")[0],
                             name: fullName?.trim() || normalizedEmail.split("@")[0],
                         },
+                        emailRedirectTo: `${siteUrl}/auth/callback`,
                     },
                 });
 
@@ -166,8 +169,9 @@ export async function POST(req: NextRequest) {
 
                 return NextResponse.json({
                     success: true,
-                    message: "Account created successfully.",
-                    user: fallbackData.user,
+                    requiresVerification: true,
+                    email: normalizedEmail,
+                    message: "Account created! Please check your email to verify your account before logging in.",
                 });
             }
 
@@ -179,32 +183,36 @@ export async function POST(req: NextRequest) {
                 avatar_url: null,
             }, { onConflict: "id" });
 
-            // Automatically check and accept any pending company invitations for this email
+            // Generate verification link and send confirmation email
+            const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || req.nextUrl.origin || "https://smartbench.app";
+            const displayName = fullName?.trim() || normalizedEmail.split("@")[0];
+
             try {
-                const ipAddress = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "127.0.0.1";
-                const userAgent = req.headers.get("user-agent") || "local-test-client";
-                await acceptInvite(createData.user.id, normalizedEmail, ipAddress, userAgent);
-            } catch (invErr) {
-                console.warn("Could not auto-process invite during local email registration:", invErr);
-            }
-
-            // Now sign the user in to establish the session cookies
-            const { data: loginData, error: loginError } = await supabase.auth.signInWithPassword({
-                email: normalizedEmail,
-                password,
-            });
-
-            if (loginError) {
-                return NextResponse.json({
-                    success: true,
-                    message: "Account created. Please log in with your credentials.",
+                const { data: linkData, error: linkError } = await adminDb.auth.admin.generateLink({
+                    type: "signup",
+                    email: normalizedEmail,
+                    password,
+                    options: {
+                        redirectTo: `${siteUrl}/auth/callback`,
+                    },
                 });
+
+                if (linkError) {
+                    console.error("Failed to generate signup verification link:", linkError);
+                } else if (linkData?.properties) {
+                    // Build verification callback link with token_hash for direct verification
+                    const verifyUrl = `${siteUrl}/auth/callback?token_hash=${linkData.properties.hashed_token}&type=signup`;
+                    await sendVerificationEmail(normalizedEmail, displayName, verifyUrl);
+                }
+            } catch (emailErr) {
+                console.error("Error sending verification email:", emailErr);
             }
 
             return NextResponse.json({
                 success: true,
-                message: "Account created and logged in successfully.",
-                user: loginData.user,
+                requiresVerification: true,
+                email: normalizedEmail,
+                message: `We sent a verification link to ${normalizedEmail}. Please check your inbox and verify your email to continue.`,
             });
         }
 
@@ -215,8 +223,15 @@ export async function POST(req: NextRequest) {
         });
 
         if (signInError || !signInData?.user) {
+            const errorMsg = signInError?.message || "Invalid email or password.";
+            const isUnconfirmed = errorMsg.toLowerCase().includes("email not confirmed");
             return NextResponse.json(
-                { error: signInError?.message || "Invalid email or password." },
+                {
+                    error: isUnconfirmed
+                        ? "Please verify your email address before signing in. Check your inbox for the confirmation link."
+                        : errorMsg,
+                    unconfirmed: isUnconfirmed,
+                },
                 { status: 401 }
             );
         }
