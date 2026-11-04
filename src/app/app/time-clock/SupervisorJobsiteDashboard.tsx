@@ -495,6 +495,9 @@ export function SupervisorJobsiteDashboard({
                     : `Timesheet for ${worker.workerName} has been flagged for dispute review.`,
             });
             setTimesheetModalEntry(null);
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new Event("timesheetsUpdated"));
+            }
             router.refresh();
         } catch (err: any) {
             toast({

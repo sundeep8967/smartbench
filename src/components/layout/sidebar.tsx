@@ -78,6 +78,7 @@ export function Sidebar() {
     const [unreadMessages, setUnreadMessages] = useState(0);
     const [unreadNotifications, setUnreadNotifications] = useState(0);
     const [pendingBookingsCount, setPendingBookingsCount] = useState(0);
+    const [pendingTimesheetsCount, setPendingTimesheetsCount] = useState(0);
     const [avatarUrl, setAvatarUrl] = useState("");
     const [displayName, setDisplayName] = useState("");
     const [canSeeCompanySettings, setCanSeeCompanySettings] = useState(false);
@@ -273,6 +274,42 @@ export function Sidebar() {
         };
     }, []);
 
+    // Timesheet badge count for supervisors / managers / admins (Needs My Approval)
+    useEffect(() => {
+        let isCancelled = false;
+
+        async function fetchPendingTimesheets() {
+            // Worker-only role does not approve company timesheets
+            if (isWorker && !isAdmin && !isManager && !isSupervisor && !isSuperAdmin) {
+                if (!isCancelled) setPendingTimesheetsCount(0);
+                return;
+            }
+
+            try {
+                // Fetch timesheets awaiting approval for borrowed workers
+                const res = await fetch("/api/timesheets?perspective=borrowed&status=Pending");
+                if (!res.ok) return;
+                const data = await res.json();
+                const count = typeof data?.counts?.Pending === "number" ? data.counts.Pending : 0;
+                if (!isCancelled) {
+                    setPendingTimesheetsCount(count);
+                }
+            } catch {
+                // Ignore network error on background polling
+            }
+        }
+
+        fetchPendingTimesheets();
+        const interval = setInterval(fetchPendingTimesheets, 30000);
+        window.addEventListener('timesheetsUpdated', fetchPendingTimesheets);
+
+        return () => {
+            isCancelled = true;
+            clearInterval(interval);
+            window.removeEventListener('timesheetsUpdated', fetchPendingTimesheets);
+        };
+    }, [isWorker, isAdmin, isManager, isSupervisor, isSuperAdmin]);
+
     const effectiveName = displayName || user?.user_metadata?.full_name || user?.user_metadata?.name || 'User';
     const userInitials = (displayName || user?.user_metadata?.full_name || user?.user_metadata?.name || user?.email || 'U')
         .trim().split(/\s+/).map((w: string) => w[0]?.toUpperCase() || '').slice(0, 2).join('');
@@ -361,6 +398,11 @@ export function Sidebar() {
                                     {(item.name === "Bookings" || item.name === "My Bookings" || item.href === "/app/bookings") && pendingBookingsCount > 0 && (
                                         <span className="ml-auto h-5 min-w-[20px] px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center">
                                             {pendingBookingsCount > 99 ? "99+" : pendingBookingsCount}
+                                        </span>
+                                    )}
+                                    {(item.name === "Time Sheets" || item.href === "/app/timesheets") && pendingTimesheetsCount > 0 && (
+                                        <span className="ml-auto h-5 min-w-[20px] px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center">
+                                            {pendingTimesheetsCount > 99 ? "99+" : pendingTimesheetsCount}
                                         </span>
                                     )}
                                 </Link>
