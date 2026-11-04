@@ -355,9 +355,9 @@ export function CreateProjectDialog({ onProjectCreated, trigger }: { onProjectCr
                         />
                     </div>
 
-                    {/* Specific Instructions */}
+                    {/* Project Instructions */}
                     <div className="space-y-1.5 pt-1">
-                        <Label htmlFor="meeting_instructions" className="text-sm font-bold text-gray-800">Specific Instructions</Label>
+                        <Label htmlFor="meeting_instructions" className="text-sm font-bold text-gray-800">Project Instructions</Label>
                         <Textarea
                             id="meeting_instructions"
                             value={formData.meeting_instructions}

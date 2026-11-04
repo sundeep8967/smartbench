@@ -2,8 +2,9 @@
 
 import { useEffect, useState, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { LogOut, UserRound, ChevronDown, Search, Loader2, Check } from "lucide-react";
+import { LogOut, UserRound, ChevronDown, Search, Loader2, Check, ShieldAlert } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useAuth } from "@/lib/contexts/AuthContext";
 
 const STORAGE_KEY = "godmode_impersonation";
 const ADMIN_TOKEN_KEY = "godmode_admin_token";
@@ -76,10 +77,15 @@ export function ImpersonationBanner() {
     const [isOpen, setIsOpen] = useState(false);
     const [switchError, setSwitchError] = useState<string | null>(null);
 
+    const [originalAdminEmail, setOriginalAdminEmail] = useState<string | null>(null);
+
     const supabase = createClient();
 
     useEffect(() => {
         const raw = localStorage.getItem(STORAGE_KEY);
+        const origEmail = localStorage.getItem(ORIGINAL_ADMIN_EMAIL_KEY);
+        if (origEmail) setOriginalAdminEmail(origEmail);
+
         if (raw) {
             try { 
                 setData(JSON.parse(raw)); 
@@ -213,22 +219,17 @@ export function ImpersonationBanner() {
             const resData = await res.json();
             if (!res.ok) throw new Error(resData.error || "Failed to switch user");
 
-            // If switching back to the original Super Admin, clean up impersonation session
-            if (originalAdminId && target.id === originalAdminId) {
-                clearImpersonationSession();
-            } else {
-                // Update session storage metadata preserving the ticket and original admin details
-                setImpersonationSession({
-                    name: target.full_name || target.email?.split("@")[0] || "User",
-                    email: target.email || "",
-                    avatar_url: target.avatar_url,
-                }, {
-                    adminToken: adminToken || session?.access_token,
-                    ticket: resData.ticket || ticket || undefined,
-                    originalAdminUserId: resData.originalAdminUserId || originalAdminId || undefined,
-                    originalAdminEmail: resData.originalAdminEmail || originalAdminEmail || undefined,
-                });
-            }
+            // Update session storage metadata preserving the ticket and original admin details
+            setImpersonationSession({
+                name: target.full_name || target.email?.split("@")[0] || "User",
+                email: target.email || "",
+                avatar_url: target.avatar_url,
+            }, {
+                adminToken: adminToken || session?.access_token,
+                ticket: resData.ticket || ticket || undefined,
+                originalAdminUserId: resData.originalAdminUserId || originalAdminId || undefined,
+                originalAdminEmail: resData.originalAdminEmail || originalAdminEmail || undefined,
+            });
 
             // Verify OTP hash in browser to update Supabase cookies
             const { error: otpError } = await supabase.auth.verifyOtp({
@@ -257,23 +258,43 @@ export function ImpersonationBanner() {
 
     const initials = data.name.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2);
 
+    const isSelfAdmin = Boolean(originalAdminEmail && data.email.toLowerCase() === originalAdminEmail.toLowerCase());
+
     return (
         <div className="fixed top-0 left-0 right-0 h-[40px] w-full bg-amber-500 text-white px-3 sm:px-4 flex items-center justify-between gap-3 z-[100] shadow-sm">
             <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-                {/* Avatar */}
-                <div className="h-6 w-6 rounded-full overflow-hidden flex-shrink-0 bg-amber-700 border border-amber-300">
-                    {data.avatar_url ? (
-                        <img src={data.avatar_url} alt="" className="h-full w-full object-cover" />
-                    ) : (
-                        <span className="h-full w-full flex items-center justify-center text-[9px] font-bold">{initials}</span>
-                    )}
-                </div>
-                <div className="flex items-center gap-1.5 text-xs sm:text-sm font-medium truncate">
-                    <UserRound size={13} className="opacity-80 shrink-0" />
-                    <span className="opacity-90 hidden xs:inline shrink-0">Logged in as</span>
-                    <span className="font-bold truncate">{data.name}</span>
-                    <span className="opacity-60 text-xs hidden md:inline truncate">({data.email})</span>
-                </div>
+                {isSelfAdmin ? (
+                    <div className="flex items-center gap-2">
+                        <div className="h-6 w-6 rounded-full overflow-hidden flex-shrink-0 bg-red-600 flex items-center justify-center border border-amber-300">
+                            <ShieldAlert size={14} className="text-white" />
+                        </div>
+                        <div className="flex items-center gap-1.5 text-xs sm:text-sm font-medium truncate">
+                            <span className="font-extrabold uppercase tracking-wide text-amber-950 bg-amber-300/80 px-2 py-0.5 rounded-full text-[11px]">
+                                God Mode Active
+                            </span>
+                            <span className="opacity-90 hidden sm:inline text-xs">· Super Admin</span>
+                            <span className="font-bold truncate">{data.name}</span>
+                            <span className="opacity-70 text-xs hidden md:inline truncate">({data.email})</span>
+                        </div>
+                    </div>
+                ) : (
+                    <>
+                        {/* Avatar */}
+                        <div className="h-6 w-6 rounded-full overflow-hidden flex-shrink-0 bg-amber-700 border border-amber-300">
+                            {data.avatar_url ? (
+                                <img src={data.avatar_url} alt="" className="h-full w-full object-cover" />
+                            ) : (
+                                <span className="h-full w-full flex items-center justify-center text-[9px] font-bold">{initials}</span>
+                            )}
+                        </div>
+                        <div className="flex items-center gap-1.5 text-xs sm:text-sm font-medium truncate">
+                            <UserRound size={13} className="opacity-80 shrink-0" />
+                            <span className="opacity-90 hidden xs:inline shrink-0">Logged in as</span>
+                            <span className="font-bold truncate">{data.name}</span>
+                            <span className="opacity-60 text-xs hidden md:inline truncate">({data.email})</span>
+                        </div>
+                    </>
+                )}
             </div>
 
             {/* Actions: Exit & Return + Select User */}
@@ -284,7 +305,7 @@ export function ImpersonationBanner() {
                     className="flex items-center gap-1.5 text-xs font-bold bg-white/20 hover:bg-white/30 transition-colors px-3 py-1 rounded-full border border-white/30"
                 >
                     <LogOut size={11} />
-                    <span>{signingOut ? "Exiting..." : "Exit & Return"}</span>
+                    <span>{signingOut ? "Exiting..." : isSelfAdmin ? "Exit God Mode" : "Exit & Return"}</span>
                 </button>
 
                 <Popover open={isOpen} onOpenChange={setIsOpen}>

@@ -11,6 +11,7 @@ import { MapPin, Calendar as CalendarIcon, Clock, ArrowLeft, Users, Navigation2 
 import { format } from "date-fns";
 import type { Project } from "@/types";
 import { StaticMap } from "@/components/ui/static-map";
+import { ProjectWorkingHoursView } from "@/components/projects/project-working-hours-view";
 
 export default async function ProjectDetailPage({ params }: { params: Promise<{ id: string }> }) {
     const { id: projectId } = await params;
@@ -82,7 +83,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                         <CardHeader className="px-dynamic py-4 border-b border-card-border bg-white">
                             <CardTitle>Project Details</CardTitle>
                         </CardHeader>
-                        <CardContent className="p-dynamic space-y-4">
+                        <CardContent className="p-dynamic space-y-5">
                             <div>
                                 <h4 className="text-sm font-medium text-muted-foreground mb-1">Address</h4>
                                 <a
@@ -97,41 +98,26 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                                     <span className="underline underline-offset-2 break-words">{project.address}</span>
                                 </a>
                             </div>
+
+                            {/* Project Working Hours (with visual timeline track) */}
+                            <div className="pt-4 border-t space-y-2">
+                                <h4 className="text-sm font-bold text-gray-800">Project Working Hours</h4>
+                                <ProjectWorkingHoursView dailyStartTime={project.daily_start_time} />
+                            </div>
+
+                            {/* Project Description (below working hours, above project instructions) */}
                             {project.project_description && (
-                                <div>
+                                <div className="pt-2 border-t">
                                     <h4 className="text-sm font-medium text-muted-foreground mb-1">Project Description</h4>
-                                    <p className="text-sm">{project.project_description}</p>
+                                    <p className="text-sm text-gray-800 leading-relaxed whitespace-pre-wrap">{project.project_description}</p>
                                 </div>
                             )}
-                            <div className="pt-4 border-t space-y-4">
-                                <div>
-                                    <h4 className="text-sm font-medium text-muted-foreground mb-1">Project Working Hours</h4>
-                                    <div className="flex items-center text-sm font-medium">
-                                        <Clock className="w-4 h-4 mr-2 text-primary flex-shrink-0" />
-                                        {project.daily_start_time ? (() => {
-                                            const [h, m] = project.daily_start_time.slice(0, 5).split(":");
-                                            let hr = parseInt(h, 10);
-                                            if (hr === 0 && (m === "00" || !m)) {
-                                                return (
-                                                    <span className="flex items-center gap-2">
-                                                        <span>24-Hour Site Access (Round-the-Clock &amp; Overnight)</span>
-                                                        <Badge variant="outline" className="text-emerald-700 bg-emerald-50 border-emerald-200 text-xs">
-                                                            24/7 Enabled
-                                                        </Badge>
-                                                    </span>
-                                                );
-                                            }
-                                            const suffix = hr >= 12 ? "pm" : "am";
-                                            const displayHr = hr === 0 ? 12 : hr > 12 ? hr - 12 : hr;
-                                            return <span>Earliest Start Time: {displayHr}:{m}{suffix}</span>;
-                                        })() : 'Not specified'}
-                                    </div>
-                                </div>
-                            </div>
+
+                            {/* Project Instructions (formerly Specific Instructions) */}
                             {project.meeting_instructions && (
                                 <div className="pt-2">
-                                    <h4 className="text-sm font-medium text-muted-foreground mb-1">Specific Instructions</h4>
-                                    <p className="text-sm bg-amber-50 text-amber-900 p-3 rounded-md border border-amber-200 whitespace-pre-wrap">
+                                    <h4 className="text-sm font-medium text-muted-foreground mb-1">Project Instructions</h4>
+                                    <p className="text-sm bg-amber-50 text-amber-900 p-3 rounded-md border border-amber-200 whitespace-pre-wrap leading-relaxed">
                                         {project.meeting_instructions}
                                     </p>
                                 </div>
