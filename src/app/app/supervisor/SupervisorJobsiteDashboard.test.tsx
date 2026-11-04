@@ -7,11 +7,12 @@ vi.mock('next/navigation', () => ({
     useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
 }));
 
+const mockToast = vi.fn();
 vi.mock('@/components/ui/use-toast', () => ({
-    useToast: () => ({ toast: vi.fn() }),
+    useToast: () => ({ toast: mockToast }),
 }));
 
-describe('SupervisorJobsiteDashboard Verbiage Changes', () => {
+describe('SupervisorJobsiteDashboard Verbiage & Project Dropdown', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         global.fetch = vi.fn().mockImplementation(() =>
@@ -64,6 +65,68 @@ describe('SupervisorJobsiteDashboard Verbiage Changes', () => {
         // Ensure old verbiage does not exist
         expect(screen.queryByText(/Clock Into Jobsite/i)).not.toBeInTheDocument();
         expect(screen.queryByText(/Clock Out of Jobsite/i)).not.toBeInTheDocument();
+    });
+
+    it('auto-selects and displays the single active project when only 1 project is available', () => {
+        render(
+            <SupervisorJobsiteDashboard
+                workers={[]}
+                projects={[{ id: 'proj-single', name: 'Chicago Project' }]}
+                supervisorOnSite={false}
+                companyName="Acme Corp"
+                hasPersonalBooking={false}
+            />
+        );
+
+        // The trigger should show "Project: Chicago Project"
+        expect(screen.getByText('Chicago Project')).toBeInTheDocument();
+    });
+
+    it('warns supervisor to select a specific project if multiple projects exist and "All Projects" is selected', () => {
+        render(
+            <SupervisorJobsiteDashboard
+                workers={[]}
+                projects={[
+                    { id: 'proj-1', name: 'Chicago Project' },
+                    { id: 'proj-2', name: 'Coconut Thai On Grand' },
+                ]}
+                supervisorOnSite={false}
+                companyName="Acme Corp"
+                hasPersonalBooking={false}
+            />
+        );
+
+        const checkInBtn = screen.getByRole('button', { name: /Check Into Project/i });
+        fireEvent.click(checkInBtn);
+
+        expect(mockToast).toHaveBeenCalledWith(
+            expect.objectContaining({
+                title: 'Select a Specific Project',
+                variant: 'destructive',
+            })
+        );
+        expect(global.fetch).not.toHaveBeenCalled();
+    });
+
+    it('checks in successfully when a specific project is selected', async () => {
+        render(
+            <SupervisorJobsiteDashboard
+                workers={[]}
+                projects={[{ id: 'proj-single', name: 'Chicago Project' }]}
+                supervisorOnSite={false}
+                companyName="Acme Corp"
+                hasPersonalBooking={false}
+            />
+        );
+
+        const checkInBtn = screen.getByRole('button', { name: /Check Into Project/i });
+        fireEvent.click(checkInBtn);
+
+        await waitFor(() => {
+            expect(global.fetch).toHaveBeenCalledWith('/api/supervisor/checkin', expect.objectContaining({
+                body: JSON.stringify({ project_id: 'proj-single' }),
+            }));
+        });
     });
 
     it('triggers checkout confirmation with updated project verbiage', async () => {

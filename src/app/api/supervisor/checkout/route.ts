@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { getTenantContext } from "@/lib/auth/get-tenant-context";
+import { getSupervisorAgreementTypes } from "@/lib/utils/supervisor-agreements";
 
 export const dynamic = 'force-dynamic';
 
 /**
  * POST /api/supervisor/checkout
  *
- * Handles supervisor clock-out of the jobsite with strict safety conditions:
+ * Handles supervisor check-out of the project with strict safety conditions:
  * Condition 1: All workers on-site have already clocked out.
  * Condition 2: If workers are still clocked in, another supervisor MUST be checked into the project.
  * If Condition 2 is met, all currently clocked-in workers receive a notification of supervisor change.
@@ -30,29 +31,44 @@ export async function POST(request: NextRequest) {
         const rolesLower = memberRoles.map(r => r.toLowerCase());
         const allowedRoles = ['superadmin', 'admin', 'manager', 'supervisor'];
         if (!rolesLower.some(r => allowedRoles.includes(r))) {
-            return NextResponse.json({ error: "Only supervisors or admins can manage jobsite presence" }, { status: 403 });
+            return NextResponse.json({ error: "Only supervisors or admins can manage project presence" }, { status: 403 });
         }
 
         const body = await request.json().catch(() => ({}));
         const { booking_id, project_id } = body;
 
         const adminSupabase = await createAdminClient();
-        const todayStr = new Date().toISOString().split('T')[0];
-        const checkinAgreementType = `Supervisor_Jobsite_Checkin_${todayStr}`;
-        const checkoutAgreementType = `Supervisor_Jobsite_Checkout_${todayStr}`;
+        const { primaryDateStr, primaryCheckoutType, allCheckinTypes, allCheckoutTypes } = getSupervisorAgreementTypes();
 
-        // 1. Verify current supervisor is checked in
-        const { data: currentCheckin } = await adminSupabase
-            .from('user_agreements')
-            .select('id, created_at, timestamp')
-            .eq('user_id', user.id)
-            .eq('agreement_type', checkinAgreementType)
-            .order('timestamp', { ascending: false })
-            .limit(1)
-            .maybeSingle();
+        // 1. Verify current supervisor is checked in (query all checkins and checkouts across the active date window)
+        const [userCheckinRes, userCheckoutRes] = await Promise.all([
+            adminSupabase
+                .from('user_agreements')
+                .select('id, timestamp')
+                .eq('user_id', user.id)
+                .in('agreement_type', allCheckinTypes)
+                .order('timestamp', { ascending: false })
+                .limit(1)
+                .maybeSingle(),
+            adminSupabase
+                .from('user_agreements')
+                .select('id, timestamp')
+                .eq('user_id', user.id)
+                .in('agreement_type', allCheckoutTypes)
+                .order('timestamp', { ascending: false })
+                .limit(1)
+                .maybeSingle(),
+        ]);
 
-        if (!currentCheckin) {
-            return NextResponse.json({ error: "You are not currently checked into this jobsite." }, { status: 400 });
+        const latestCheckin = userCheckinRes.data;
+        const latestCheckout = userCheckoutRes.data;
+
+        const isCurrentlyCheckedIn = !!latestCheckin && (
+            !latestCheckout || new Date(latestCheckin.timestamp).getTime() > new Date(latestCheckout.timestamp).getTime()
+        );
+
+        if (!isCurrentlyCheckedIn) {
+            return NextResponse.json({ error: "You are not currently checked into this project." }, { status: 400 });
         }
 
         // 2. Fetch all bookings for this borrower company today
@@ -85,16 +101,16 @@ export async function POST(request: NextRequest) {
 
         const workersStillClockedIn = activeEntries.length > 0;
 
-        // 4. Check if another supervisor is checked into the project / company today
+        // 4. Check if another supervisor is checked into the project / company
         let otherSupervisorOnSite = false;
         let incomingSupervisorName = "Another Supervisor";
 
-        // Query checkins today for other users in this company
+        // Query checkins for other users in this company across active date window
         const { data: allSupCheckins } = await adminSupabase
             .from('user_agreements')
             .select('id, user_id, timestamp, user:users!user_agreements_user_id_fkey(id, full_name)')
             .eq('company_id', member.company_id)
-            .eq('agreement_type', checkinAgreementType)
+            .in('agreement_type', allCheckinTypes)
             .neq('user_id', user.id);
 
         if (allSupCheckins && allSupCheckins.length > 0) {
@@ -104,7 +120,7 @@ export async function POST(request: NextRequest) {
                 .from('user_agreements')
                 .select('user_id, timestamp')
                 .in('user_id', otherUserIds)
-                .eq('agreement_type', checkoutAgreementType);
+                .in('agreement_type', allCheckoutTypes);
 
             const checkoutMap = new Map((otherCheckouts || []).map(c => [c.user_id, c.timestamp]));
 
@@ -126,7 +142,7 @@ export async function POST(request: NextRequest) {
         // Option 2: Worker is still clocked in AND another supervisor is clocked in -> ALLOW & NOTIFY
         if (workersStillClockedIn && !otherSupervisorOnSite) {
             return NextResponse.json({
-                error: "You cannot clock out while workers are still clocked into the jobsite. A supervisor must remain on-site unless another supervisor has clocked in to relieve you.",
+                error: "You cannot check out while workers are still clocked into the project. A supervisor must remain on-site unless another supervisor has checked in to relieve you.",
                 active_workers_count: activeEntries.length,
                 requires_relief_supervisor: true,
             }, { status: 400 });
@@ -142,11 +158,11 @@ export async function POST(request: NextRequest) {
                 user_id: user.id,
                 company_id: member.company_id,
                 booking_id: booking_id || null,
-                agreement_type: checkoutAgreementType,
+                agreement_type: primaryCheckoutType,
                 signer_role: 'SUPERVISOR_ON_SITE',
                 ip_address: ipAddress,
                 user_agent: userAgent,
-                signature_hash: Buffer.from(`${user.id}:${todayStr}:SUPERVISOR_CHECKOUT:${Date.now()}`).toString('base64'),
+                signature_hash: Buffer.from(`${user.id}:${primaryDateStr}:SUPERVISOR_CHECKOUT:${Date.now()}`).toString('base64'),
             })
             .select()
             .single();
@@ -164,7 +180,7 @@ export async function POST(request: NextRequest) {
                     user_id: entry.user_id,
                     type: 'info',
                     title: 'Supervisor Handover Notice 🔄',
-                    message: `${currentSupName} has clocked out of the jobsite. ${incomingSupervisorName} has clocked in and is now your active on-site supervisor.`,
+                    message: `${currentSupName} has checked out of the project. ${incomingSupervisorName} has checked in and is now your active on-site supervisor.`,
                     read: false,
                     action_url: '/app/time-clock',
                 };
