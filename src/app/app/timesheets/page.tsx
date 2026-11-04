@@ -294,6 +294,9 @@ export default function TimesheetsPage() {
                 setDetailEntry(null);
             }
             await mutate();
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new Event("timesheetsUpdated"));
+            }
         } catch (error: any) {
             toast({ title: "Error", description: error.message, variant: "destructive" });
         } finally {
@@ -386,6 +389,9 @@ export default function TimesheetsPage() {
         });
         setSelectedIds(new Set());
         await mutate();
+        if (typeof window !== "undefined") {
+            window.dispatchEvent(new Event("timesheetsUpdated"));
+        }
         setBatchLoading(false);
     };
 

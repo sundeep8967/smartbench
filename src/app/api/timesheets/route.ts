@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { releasePayoutForTimeEntry } from "@/lib/services/payout";
 import { getTenantContext } from "@/lib/auth/get-tenant-context";
+import { sweepExpiredTimesheets } from "@/lib/services/timesheet-auto-approve";
 
 // GET — fetch time entries for verification (admin view)
 export async function GET(request: NextRequest) {
@@ -55,6 +56,16 @@ export async function GET(request: NextRequest) {
     const lentBookingIds = affiliatedBookings
         .filter(b => b.lender_company_id === member.company_id)
         .map(b => b.id);
+
+    // Self-healing: auto-approve any expired timesheets on load (PRD Story 5.9 SLA)
+    const allCompanyBookingIds = [...borrowedBookingIds, ...lentBookingIds];
+    if (allCompanyBookingIds.length > 0) {
+        try {
+            await sweepExpiredTimesheets(adminSupabase, { bookingIds: allCompanyBookingIds });
+        } catch (sweepErr) {
+            console.error('[Timesheets] Self-healing auto-approve sweep error:', sweepErr);
+        }
+    }
 
     // Build query filter based on perspective
     let entriesQuery = adminSupabase

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { releasePayoutForTimeEntry } from "@/lib/services/payout";
+import { sweepExpiredTimesheets } from "@/lib/services/timesheet-auto-approve";
 
 export const dynamic = 'force-dynamic';
 
@@ -24,66 +24,10 @@ export async function GET(request: NextRequest) {
     );
 
     try {
-        const now = new Date().toISOString();
-
-        // Find time entries where auto_approval_at has passed and not yet verified
-        const { data: pendingEntries, error: fetchError } = await supabaseAdmin
-            .from('time_entries')
-            .select('id, user_id, company_id, auto_approval_at, status')
-            .in('status', ['Pending', 'Pending_Verification'])
-            .lte('auto_approval_at', now)
-            .eq('payout_released', false)
-            .not('clock_out', 'is', null);
-
-        if (fetchError) {
-            console.error('Auto-approval cron fetch error:', fetchError);
-            return NextResponse.json({ error: fetchError.message }, { status: 500 });
-        }
-
-        if (!pendingEntries || pendingEntries.length === 0) {
-            return NextResponse.json({ message: 'No entries ready for auto-approval.', processed: 0 });
-        }
-
-        let approved = 0;
-        let payoutsFailed = 0;
-        const results: any[] = [];
-
-        for (const entry of pendingEntries) {
-            // Update status to Verified (auto-approved)
-            const { error: updateError } = await supabaseAdmin
-                .from('time_entries')
-                .update({
-                    status: 'Verified',
-                    verified_at: now,
-                    updated_at: now,
-                    // verified_by is null for auto-approvals — indicates system
-                })
-                .eq('id', entry.id)
-                .in('status', ['Pending', 'Pending_Verification']); // Safety: only update if still pending
-
-            if (updateError) {
-                console.error(`Auto-approval update failed for ${entry.id}:`, updateError);
-                results.push({ id: entry.id, status: 'update_failed', error: updateError.message });
-                continue;
-            }
-
-            // Release payout via Stripe
-            const payoutResult = await releasePayoutForTimeEntry(entry.id);
-            if (payoutResult.success) {
-                approved++;
-                results.push({
-                    id: entry.id,
-                    status: 'auto_approved',
-                    payout_cents: payoutResult.payoutAmountCents,
-                    transfer_id: payoutResult.transferId
-                });
-                console.log(`✅ Auto-approved time entry ${entry.id} — Payout: $${((payoutResult.payoutAmountCents || 0) / 100).toFixed(2)}`);
-            } else {
-                payoutsFailed++;
-                console.error(`⚠️ Auto-approved ${entry.id} but payout failed:`, payoutResult.error);
-                results.push({ id: entry.id, status: 'auto_approved_payout_failed', error: payoutResult.error });
-            }
-        }
+        // 1. Sweep and auto-approve expired timesheets (§5.9)
+        const results = await sweepExpiredTimesheets(supabaseAdmin);
+        const approved = results.filter(r => r.status === "auto_approved").length;
+        const payoutsFailed = results.filter(r => r.status === "auto_approved_payout_failed").length;
 
         // 2. Auto-settle uncontested 4-hour contest windows where contest_deadline_at <= NOW() (§10.1 & §14)
         const { sweepExpiredContests } = await import('@/lib/services/contest-auto-settle');
@@ -91,7 +35,7 @@ export async function GET(request: NextRequest) {
 
         return NextResponse.json({
             success: true,
-            checked: pendingEntries.length,
+            checked: results.length,
             approved,
             payoutsFailed,
             contestsSettled: settledContests.length,
