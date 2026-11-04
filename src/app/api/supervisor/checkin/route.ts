@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { getTenantContext } from "@/lib/auth/get-tenant-context";
+import { getSupervisorAgreementTypes } from "@/lib/utils/supervisor-agreements";
 
 export const dynamic = 'force-dynamic';
 
 /**
  * POST /api/supervisor/checkin
  *
- * Confirms supervisor presence on the jobsite today.
+ * Confirms supervisor presence on the project today.
  * Records agreement in user_agreements table (legal audit trail)
  * and verifies supervisor role.
  */
@@ -29,15 +30,14 @@ export async function POST(request: NextRequest) {
         const rolesLower = memberRoles.map(r => r.toLowerCase());
         const allowedRoles = ['superadmin', 'admin', 'manager', 'supervisor'];
         if (!rolesLower.some(r => allowedRoles.includes(r))) {
-            return NextResponse.json({ error: "Only supervisors or admins can check into a jobsite" }, { status: 403 });
+            return NextResponse.json({ error: "Only supervisors or admins can check into a project" }, { status: 403 });
         }
 
         const body = await request.json().catch(() => ({}));
         const { booking_id, project_id } = body;
 
         const adminSupabase = await createAdminClient();
-        const todayStr = new Date().toISOString().split('T')[0];
-        const agreementType = `Supervisor_Jobsite_Checkin_${todayStr}`;
+        const { primaryDateStr, primaryCheckinType } = getSupervisorAgreementTypes();
 
         const ipAddress = request.headers.get("x-forwarded-for") || "unknown";
         const userAgent = request.headers.get("user-agent") || "unknown";
@@ -47,11 +47,11 @@ export async function POST(request: NextRequest) {
             user_id: user.id,
             company_id: member.company_id,
             booking_id: booking_id || null,
-            agreement_type: agreementType,
+            agreement_type: primaryCheckinType,
             signer_role: 'SUPERVISOR_ON_SITE',
             ip_address: ipAddress,
             user_agent: userAgent,
-            signature_hash: Buffer.from(`${user.id}:${todayStr}:SUPERVISOR_ON_SITE:${Date.now()}`).toString('base64'),
+            signature_hash: Buffer.from(`${user.id}:${primaryDateStr}:SUPERVISOR_ON_SITE:${Date.now()}`).toString('base64'),
         }).select().single();
 
         if (error) {
@@ -82,18 +82,15 @@ export async function GET(request: NextRequest) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
 
-        const todayStr = new Date().toISOString().split('T')[0];
-        const agreementType = `Supervisor_Jobsite_Checkin_${todayStr}`;
-
         const adminSupabase = await createAdminClient();
-        const checkoutAgreementType = `Supervisor_Jobsite_Checkout_${todayStr}`;
+        const { allCheckinTypes, allCheckoutTypes } = getSupervisorAgreementTypes();
 
         const [checkinRes, checkoutRes] = await Promise.all([
             adminSupabase
                 .from('user_agreements')
                 .select('id, timestamp')
                 .eq('user_id', user.id)
-                .eq('agreement_type', agreementType)
+                .in('agreement_type', allCheckinTypes)
                 .order('timestamp', { ascending: false })
                 .limit(1)
                 .maybeSingle(),
@@ -101,7 +98,7 @@ export async function GET(request: NextRequest) {
                 .from('user_agreements')
                 .select('id, timestamp')
                 .eq('user_id', user.id)
-                .eq('agreement_type', checkoutAgreementType)
+                .in('agreement_type', allCheckoutTypes)
                 .order('timestamp', { ascending: false })
                 .limit(1)
                 .maybeSingle(),

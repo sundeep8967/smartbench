@@ -1,6 +1,7 @@
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import TimeClockClient from "./TimeClockClient";
+import { getSupervisorAgreementTypes } from "@/lib/utils/supervisor-agreements";
 
 export default async function TimeClockPage({
     searchParams,
@@ -272,18 +273,19 @@ export default async function TimeClockPage({
         redirect("/app/supervisor");
     }
 
-    // Check if a supervisor has checked into the jobsite for this booking today (and has not checked out)
+    // Check if a supervisor has checked into the project for this booking (and has not checked out)
     // Note: user_agreements table has RLS restricting queries to the signer's own user_id.
     // We use createAdminClient() here so workers can see supervisor presence for their booking/company.
     let supervisorOnSiteToday = false;
     if (resolvedBookingRes.data) {
         const b = resolvedBookingRes.data as any;
         const adminSupabase = await createAdminClient();
+        const { allCheckinTypes, allCheckoutTypes } = getSupervisorAgreementTypes();
         
         let query = adminSupabase
             .from('user_agreements')
             .select('id, user_id, timestamp')
-            .eq('agreement_type', `Supervisor_Jobsite_Checkin_${todayStr}`);
+            .in('agreement_type', allCheckinTypes);
 
         if (b.borrower_company_id && b.id) {
             query = query.or(`booking_id.eq.${b.id},company_id.eq.${b.borrower_company_id}`);
@@ -300,7 +302,7 @@ export default async function TimeClockPage({
                 .from('user_agreements')
                 .select('user_id, timestamp')
                 .in('user_id', supervisorUserIds)
-                .eq('agreement_type', `Supervisor_Jobsite_Checkout_${todayStr}`);
+                .in('agreement_type', allCheckoutTypes);
 
             const checkoutMap = new Map((supCheckouts || []).map(c => [c.user_id, c.timestamp]));
 

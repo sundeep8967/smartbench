@@ -1,10 +1,12 @@
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { SupervisorJobsiteDashboard, type SupervisorJobsiteWorker } from "../time-clock/SupervisorJobsiteDashboard";
+import { isBookingActiveInNext12Hours } from "@/lib/utils/booking-active-window";
+import { getSupervisorAgreementTypes } from "@/lib/utils/supervisor-agreements";
 
 export const metadata = {
     title: "Supervisor | SmartBench",
-    description: "On-site jobsite supervisory oversight, worker verification, and attendance tracking.",
+    description: "On-site project supervisory oversight, worker verification, and attendance tracking.",
 };
 
 export default async function SupervisorPage() {
@@ -42,7 +44,13 @@ export default async function SupervisorPage() {
         redirect("/app/time-clock");
     }
 
-    const todayStr = new Date().toISOString().split('T')[0];
+    const now = new Date();
+    const twelveHoursLater = new Date(now.getTime() + 12 * 60 * 60 * 1000);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const toLocalDateStr = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+    const todayStr = toLocalDateStr(now);
+    const tomorrowStr = toLocalDateStr(twelveHoursLater);
     const adminSupabase = await createAdminClient();
 
     // Check if supervisor has a personal booking today so the UI can display a quick link to their personal time clock
@@ -56,7 +64,7 @@ export default async function SupervisorPage() {
         .limit(1)
         .maybeSingle();
 
-    // 1. Fetch bookings for today where this company is the borrower (or supervisor is site contact)
+    // 1. Fetch bookings for today & next 12 hours where this company is the borrower (or supervisor is site contact)
     const { data: jobsiteBookings } = await adminSupabase
         .from('bookings')
         .select(`
@@ -67,27 +75,19 @@ export default async function SupervisorPage() {
         `)
         .or(`borrower_company_id.eq.${member.company_id},primary_site_contact_id.eq.${user.id}`)
         .in('status', ['Confirmed', 'Active', 'confirmed', 'active'])
-        .lte('start_date', todayStr)
+        .lte('start_date', tomorrowStr)
         .gte('end_date', todayStr)
         .order('start_date', { ascending: false });
 
-    // Fetch projects for this company for the project filter
-    const { data: companyProjects } = await adminSupabase
-        .from('projects')
-        .select('id, name')
-        .eq('company_id', member.company_id)
-        .order('name', { ascending: true });
-
-    // Fetch supervisor jobsite check-in & checkout today
-    const checkinAgreementType = `Supervisor_Jobsite_Checkin_${todayStr}`;
-    const checkoutAgreementType = `Supervisor_Jobsite_Checkout_${todayStr}`;
+    // Fetch supervisor project check-in & checkout across active date window
+    const { allCheckinTypes, allCheckoutTypes } = getSupervisorAgreementTypes(now);
 
     const [checkinRes, checkoutRes] = await Promise.all([
         adminSupabase
             .from('user_agreements')
             .select('id, timestamp')
             .eq('user_id', user.id)
-            .eq('agreement_type', checkinAgreementType)
+            .in('agreement_type', allCheckinTypes)
             .order('timestamp', { ascending: false })
             .limit(1)
             .maybeSingle(),
@@ -95,7 +95,7 @@ export default async function SupervisorPage() {
             .from('user_agreements')
             .select('id, timestamp')
             .eq('user_id', user.id)
-            .eq('agreement_type', checkoutAgreementType)
+            .in('agreement_type', allCheckoutTypes)
             .order('timestamp', { ascending: false })
             .limit(1)
             .maybeSingle(),
@@ -133,15 +133,16 @@ export default async function SupervisorPage() {
             }
         }
 
-        // Combine projects from current bookings with company projects
-        const projectMap = new Map<string, { id: string; name: string }>();
-        (companyProjects || []).forEach((p: any) => projectMap.set(p.id, { id: p.id, name: p.name }));
+        // Extract only projects with active bookings in the next 12 hours
+        const activeProjectMap = new Map<string, { id: string; name: string }>();
         jobsiteBookings.forEach((b: any) => {
-            if (b.project?.id && b.project?.name) {
-                projectMap.set(b.project.id, { id: b.project.id, name: b.project.name });
+            if (isBookingActiveInNext12Hours(b, now)) {
+                if (b.project?.id && b.project?.name) {
+                    activeProjectMap.set(b.project.id, { id: b.project.id, name: b.project.name });
+                }
             }
         });
-        const allProjects = Array.from(projectMap.values());
+        const allProjects = Array.from(activeProjectMap.values()).sort((a, b) => a.name.localeCompare(b.name));
 
         // Fetch safety orientation completions
         const { data: safetyAgreements } = await (adminSupabase
@@ -185,7 +186,7 @@ export default async function SupervisorPage() {
                 workerName: b.worker?.full_name || 'Assigned Worker',
                 workerEmail: b.worker?.email || undefined,
                 workerAvatarUrl: b.worker?.avatar_url || null,
-                projectName: b.project?.name || 'Jobsite Project',
+                projectName: b.project?.name || 'Project',
                 projectId: b.project?.id || b.project_id || null,
                 projectAddress: b.project?.address || undefined,
                 lenderCompanyName: b.lender_company?.name || undefined,
@@ -224,12 +225,12 @@ export default async function SupervisorPage() {
         );
     }
 
-    // If no borrowed workers scheduled today, show dashboard with project list and supervisor check-in/checkout
+    // If no borrowed workers scheduled today, show dashboard with empty project list and supervisor check-in/checkout
     return (
         <div className="w-full space-y-6">
             <SupervisorJobsiteDashboard
                 workers={[]}
-                projects={companyProjects || []}
+                projects={[]}
                 supervisorOnSite={supervisorIsActiveOnSite}
                 companyName={(member as any).company?.name}
                 hasPersonalBooking={!!personalBooking}
