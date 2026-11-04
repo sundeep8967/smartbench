@@ -1,6 +1,6 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { getTenantContext } from "@/lib/auth/get-tenant-context";
 
@@ -58,7 +58,7 @@ export async function timeClockAction(
             if (projectId) {
                 let { data: bookingData } = await (supabase
                     .from('bookings')
-                    .select('id, insurance_status')
+                    .select('id, insurance_status, coi_verified_at, coi_verified_by_user_id')
                     .eq('worker_id', user.id)
                     .eq('project_id', projectId)
                     .in('status', ['Confirmed', 'Active', 'confirmed', 'active'])
@@ -70,7 +70,7 @@ export async function timeClockAction(
                 if (!bookingData) {
                     const { data: fallbackBooking } = await (supabase
                         .from('bookings')
-                        .select('id, insurance_status')
+                        .select('id, insurance_status, coi_verified_at, coi_verified_by_user_id')
                         .eq('worker_id', user.id)
                         .in('status', ['Confirmed', 'Active', 'confirmed', 'active'])
                         .order('created_at', { ascending: false })
@@ -83,6 +83,27 @@ export async function timeClockAction(
 
                 if (bookingData?.insurance_status === 'Pending_Verification') {
                     throw new Error("Cannot clock in: Secondary insurance verification is pending lender approval.");
+                }
+
+                // Enforce Worker Dispatch Acceptance: Worker must accept dispatch before clocking in (Legal.md §1 Matrix Row 10)
+                if (bookingData?.id && bookingData.id !== 'test-booking-demo') {
+                    const adminSupabase = await createAdminClient();
+                    const { data: workerAgreements } = await (adminSupabase
+                        .from('user_agreements') as any)
+                        .select('id')
+                        .eq('booking_id', bookingData.id)
+                        .or('signer_role.eq.WORKER,signer_role.eq.LENDER_ADMIN_DUAL_CAPACITY,agreement_type.ilike.%Worker_Acceptance%')
+                        .limit(1);
+
+                    const isDualCapacity = Boolean(
+                        bookingData.coi_verified_at &&
+                        bookingData.coi_verified_by_user_id &&
+                        bookingData.coi_verified_by_user_id === user.id
+                    );
+
+                    if ((!workerAgreements || workerAgreements.length === 0) && !isDualCapacity) {
+                        throw new Error("Cannot clock in: You must accept this dispatch assignment before clocking in.");
+                    }
                 }
                 bookingId = bookingData?.id && bookingData.id !== 'test-booking-demo' ? bookingData.id : null;
             }
