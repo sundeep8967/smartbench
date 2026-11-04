@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import TimeClockClient from './TimeClockClient';
 import { timeClockAction } from './actions';
@@ -439,5 +439,73 @@ describe('TimeClockClient', () => {
         expect(screen.getByText(/Shift Completed for Today \(0\.1h worked\)/i)).toBeInTheDocument();
         expect(screen.queryByText(/Not Started/i)).not.toBeInTheDocument();
         expect(screen.getByText(/Pending Review/i)).toBeInTheDocument();
+    });
+
+    it('should LOCK clock-in and show expired shift notice when scheduled shift has ended', () => {
+        // Shift scheduled for earlier today: e.g. ended 2 hours ago
+        const now = new Date();
+        const pastStart = new Date(now.getTime() - 4 * 60 * 60 * 1000);
+        const pastEnd = new Date(now.getTime() - 2 * 60 * 60 * 1000);
+        const pad = (n: number) => String(n).padStart(2, '0');
+
+        const expiredBooking = {
+            ...mockBooking,
+            shift_start_time: `${pad(pastStart.getHours())}:${pad(pastStart.getMinutes())}:00`,
+            shift_end_time: `${pad(pastEnd.getHours())}:${pad(pastEnd.getMinutes())}:00`,
+        };
+
+        render(
+            <TimeClockClient
+                initialActiveShift={null}
+                recentShifts={[]}
+                activeBooking={expiredBooking}
+                todayTimeEntry={null}
+                breakPolicy={null}
+            />
+        );
+
+        // Clock-in button should be disabled
+        const clockInBtn = screen.getByRole('button', { name: /take photo & clock in/i });
+        expect(clockInBtn).toBeDisabled();
+
+        // Expired notice should be visible
+        expect(screen.getByText(/Shift Ended at/i)).toBeInTheDocument();
+        expect(screen.getByText(/This shift has ended. Clock-in is closed for unstarted past shifts/i)).toBeInTheDocument();
+
+        // Report As Sick button should NOT be shown for an already ended shift
+        expect(screen.queryByRole('button', { name: /report as sick/i })).not.toBeInTheDocument();
+    });
+
+    it('should open Report Absence dialog when Report As Sick button is clicked', () => {
+        // Shift active today, not expired
+        const now = new Date();
+        const start = new Date(now.getTime() - 30 * 60 * 1000);
+        const end = new Date(now.getTime() + 4 * 60 * 60 * 1000);
+        const pad = (n: number) => String(n).padStart(2, '0');
+
+        const activeTodayBooking = {
+            ...mockBooking,
+            shift_start_time: `${pad(start.getHours())}:${pad(start.getMinutes())}:00`,
+            shift_end_time: `${pad(end.getHours())}:${pad(end.getMinutes())}:00`,
+        };
+
+        render(
+            <TimeClockClient
+                initialActiveShift={null}
+                recentShifts={[]}
+                activeBooking={activeTodayBooking}
+                todayTimeEntry={null}
+                breakPolicy={null}
+            />
+        );
+
+        const sickBtn = screen.getByRole('button', { name: /report as sick/i });
+        expect(sickBtn).toBeInTheDocument();
+        fireEvent.click(sickBtn);
+
+        // The modal dialog should open
+        expect(screen.getByText(/Report Absence \/ Illness/i)).toBeInTheDocument();
+        expect(screen.getByText(/Reporting sick logs your absence for today's shift/i)).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Confirm & Report Sick/i })).toBeInTheDocument();
     });
 });
