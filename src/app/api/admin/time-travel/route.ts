@@ -258,6 +258,25 @@ export async function POST(req: NextRequest) {
                 logSteps.push(`Shifted SLA deadline back by ${shiftMinutes}m (new deadline: ${newSla})`);
             }
 
+            // If time advance shifts across calendar days (>= 24 hours), adjust start_date and end_date proportionally
+            const daysToShift = Math.floor(shiftMinutes / 1440);
+            if (daysToShift > 0 && booking.start_date) {
+                const pad = (n: number) => String(n).padStart(2, "0");
+                const formatDate = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+                const [sY, sM, sD] = booking.start_date.split("-").map(Number);
+                const newStartDate = new Date(sY, sM - 1, sD - daysToShift);
+                bookingUpdates.start_date = formatDate(newStartDate);
+                logSteps.push(`Shifted booking start_date back by ${daysToShift} day(s) to ${bookingUpdates.start_date}`);
+
+                if (booking.end_date) {
+                    const [eY, eM, eD] = booking.end_date.split("-").map(Number);
+                    const newEndDate = new Date(eY, eM - 1, eD - daysToShift);
+                    bookingUpdates.end_date = formatDate(newEndDate);
+                    logSteps.push(`Shifted booking end_date back by ${daysToShift} day(s) to ${bookingUpdates.end_date}`);
+                }
+            }
+
             // If booking has shift_start_time, shift both shift_start_time and shift_end_time to preserve shift duration
             if (booking.shift_start_time) {
                 const [h, m, s] = booking.shift_start_time.split(":").map(Number);

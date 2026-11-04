@@ -130,7 +130,7 @@ export async function timeClockAction(
                 .limit(1)
                 .maybeSingle() as any);
 
-            // Fetch scheduled shift hours from booking if available (robust 12h AM/PM & 24h parsing)
+            // Fetch scheduled shift hours and end time from booking if available (robust 12h AM/PM & 24h parsing)
             let scheduledHours = 8;
             if (bookingId) {
                 const { data: bData } = await (supabase
@@ -157,6 +157,22 @@ export async function timeClockAction(
                         let diff = em - sm;
                         if (diff < 0) diff += 24 * 60;
                         if (diff > 0) scheduledHours = diff / 60;
+
+                        // Enforce cutoff: Worker cannot clock in to an unstarted shift that has already ended
+                        const nowMins = now.getHours() * 60 + now.getMinutes();
+                        let hasShiftEnded = false;
+                        if (sm <= em) {
+                            // Standard same-day shift (e.g. 12:00 AM - 8:30 AM or 8:00 AM - 4:30 PM)
+                            hasShiftEnded = nowMins > em;
+                        } else {
+                            // Overnight shift crossing midnight (e.g. 10:00 PM - 6:00 AM)
+                            // Shift has ended if nowMins is past em AND before sm
+                            hasShiftEnded = nowMins > em && nowMins < sm;
+                        }
+
+                        if (hasShiftEnded && !approvedOt) {
+                            throw new Error("This shift has already ended. Clock-in is closed for unstarted past shifts.");
+                        }
                     }
                 }
             }

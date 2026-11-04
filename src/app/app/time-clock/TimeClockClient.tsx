@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { useToast, toast } from "@/components/ui/use-toast";
 import { useRouter } from "next/navigation";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import Link from "next/link";
@@ -668,6 +668,32 @@ export default function TimeClockClient({
         }
 
         return false;
+    }, [optimisticActiveShift, isShiftCompletedToday, activeBooking, currentTimeMs]);
+
+    // State C: Shift has already ended (or exceeded close cutoff) without worker clocking in.
+    // In this state, clock-in is locked and a clear notice is shown.
+    const isShiftExpired = useMemo(() => {
+        if (optimisticActiveShift || isShiftCompletedToday) return false;
+        if (!activeBooking?.shift_end_time) return false;
+
+        const endMins = parseMinutesFromTimeStr(activeBooking.shift_end_time);
+        if (endMins === null) return false;
+
+        const now = new Date(currentTimeMs);
+        let schedEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), Math.floor(endMins / 60), endMins % 60, 0);
+
+        // If shift crosses midnight (start time > end time):
+        if (activeBooking.shift_start_time) {
+            const startMins = parseMinutesFromTimeStr(activeBooking.shift_start_time);
+            if (startMins !== null && startMins > endMins) {
+                // If now is after start, end time is tomorrow
+                if (now.getHours() * 60 + now.getMinutes() >= startMins) {
+                    schedEnd.setDate(schedEnd.getDate() + 1);
+                }
+            }
+        }
+
+        return currentTimeMs > schedEnd.getTime();
     }, [optimisticActiveShift, isShiftCompletedToday, activeBooking, currentTimeMs]);
 
     const clockInTime = optimisticActiveShift?.clock_in;
@@ -1408,11 +1434,23 @@ export default function TimeClockClient({
                                         </div>
                                     )}
 
+                                    {isShiftExpired && (
+                                        <div className="bg-amber-50 border border-amber-300 rounded-xl p-4 mb-6 max-w-md text-center">
+                                            <p className="text-sm font-bold text-amber-950 flex items-center justify-center gap-1.5">
+                                                <Clock size={16} className="text-amber-700" />
+                                                Shift Ended at {formatScheduledTime(activeBooking.shift_end_time) || "Scheduled Time"}
+                                            </p>
+                                            <p className="text-xs text-amber-800 mt-1">
+                                                This shift has ended. Clock-in is closed for unstarted past shifts.
+                                            </p>
+                                        </div>
+                                    )}
+
                                     <div className="flex flex-col sm:flex-row items-center gap-3">
                                         <Button
                                             className="h-14 px-8 text-base font-medium shadow-sm transition-all active:scale-95"
                                             onClick={handleClockInClick}
-                                            disabled={uploadingPhoto || activeBooking.insurance_status === 'Pending_Verification' || isShiftMoreThanOneHourAway}
+                                            disabled={uploadingPhoto || activeBooking.insurance_status === 'Pending_Verification' || isShiftMoreThanOneHourAway || isShiftExpired}
                                         >
                                             {uploadingPhoto ? (
                                                 <><Loader2 size={20} className="mr-2 animate-spin" /> Uploading...</>
@@ -1421,15 +1459,58 @@ export default function TimeClockClient({
                                             )}
                                         </Button>
 
-                                        <Button
-                                            variant="outline"
-                                            className="h-14 px-6 text-sm font-medium border-amber-200 text-amber-800 bg-amber-50 hover:bg-amber-100 shadow-sm"
-                                            onClick={() => setIsSickModalOpen(true)}
-                                        >
-                                            <Thermometer size={18} className="mr-2 text-amber-600" />
-                                            Report As Sick
-                                        </Button>
+                                        {!isShiftExpired && (
+                                            <Button
+                                                variant="outline"
+                                                className="h-14 px-6 text-sm font-medium border-amber-200 text-amber-800 bg-amber-50 hover:bg-amber-100 shadow-sm"
+                                                onClick={() => setIsSickModalOpen(true)}
+                                            >
+                                                <Thermometer size={18} className="mr-2 text-amber-600" />
+                                                Report As Sick
+                                            </Button>
+                                        )}
                                     </div>
+
+                                    {/* Sick Report Modal Dialog — Legal.md §7 */}
+                                    <Dialog open={isSickModalOpen} onOpenChange={setIsSickModalOpen}>
+                                        <DialogContent className="sm:max-w-[425px]">
+                                            <DialogHeader>
+                                                <DialogTitle className="flex items-center gap-2 text-base font-bold text-gray-900">
+                                                    <Thermometer className="h-5 w-5 text-amber-600" />
+                                                    Report Absence / Illness
+                                                </DialogTitle>
+                                                <DialogDescription className="text-xs text-text-secondary leading-relaxed text-left pt-1">
+                                                    Reporting sick logs your absence for today&apos;s shift. Your lending employer and project supervisor will receive immediate notification.
+                                                </DialogDescription>
+                                            </DialogHeader>
+                                            <div className="space-y-4 py-3">
+                                                <div className="space-y-1.5 text-left">
+                                                    <Label className="text-xs font-semibold text-gray-700">Optional Notes / Reason</Label>
+                                                    <Input
+                                                        placeholder="e.g., Flu / Medical appointment"
+                                                        value={sickReason}
+                                                        onChange={(e) => setSickReason(e.target.value)}
+                                                        className="h-9 text-xs"
+                                                    />
+                                                </div>
+                                            </div>
+                                            <DialogFooter className="flex gap-2 sm:justify-end pt-2">
+                                                <Button type="button" variant="outline" size="sm" onClick={() => setIsSickModalOpen(false)}>
+                                                    Cancel
+                                                </Button>
+                                                <Button
+                                                    type="button"
+                                                    size="sm"
+                                                    disabled={reportingSick}
+                                                    onClick={handleReportSick}
+                                                    className="bg-amber-600 hover:bg-amber-700 text-white font-medium"
+                                                >
+                                                    {reportingSick ? <Loader2 size={14} className="animate-spin mr-1.5" /> : null}
+                                                    Confirm &amp; Report Sick
+                                                </Button>
+                                            </DialogFooter>
+                                        </DialogContent>
+                                    </Dialog>
                                 </div>
                             )
                         ) : (
