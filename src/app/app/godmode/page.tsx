@@ -327,10 +327,19 @@ export default function GodModePage() {
                                         <p className="text-xs text-text-secondary truncate">{u.email}</p>
                                     </div>
 
-                                    {/* Last login */}
+                                    {/* Last login / Active status */}
                                     <div className="hidden md:flex items-center gap-1.5 text-xs text-text-tertiary flex-shrink-0">
-                                        <Clock size={12} />
-                                        <span>{formatRelative(u.last_sign_in_at)}</span>
+                                        {isSelf ? (
+                                            <span className="text-emerald-600 font-semibold flex items-center gap-1">
+                                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                                Active now
+                                            </span>
+                                        ) : (
+                                            <>
+                                                <Clock size={12} />
+                                                <span>{formatRelative(u.last_sign_in_at)}</span>
+                                            </>
+                                        )}
                                     </div>
 
                                     {/* Impersonate button */}
