@@ -25,6 +25,7 @@ import TimesheetPanel, {
     parseBreaksFromEntry
 } from "./TimesheetPanel";
 import { EndBookingModal } from "@/components/dashboard/bookings/end-booking-modal";
+import { BookingApprovalModal } from "@/components/bookings/booking-approval-modal";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -177,6 +178,7 @@ export default function TimeClockClient({
     const { toast } = useToast();
     const router = useRouter();
     const [portalTarget, setPortalTarget] = useState<Element | null>(null);
+    const [isAcceptDispatchModalOpen, setIsAcceptDispatchModalOpen] = useState(false);
 
     // Overtime Request State
     const [overtimeRequests, setOvertimeRequests] = useState<any[]>(todayOvertimeRequests || []);
@@ -1412,7 +1414,27 @@ export default function TimeClockClient({
                                         <span className="font-semibold">{activeBooking.project?.name}</span> shift is active today.
                                     </p>
 
-                                    {activeBooking.insurance_status === 'Pending_Verification' && (
+                                    {/* Worker Dispatch Acceptance Required Banner (Legal.md §1 Matrix Row 10) */}
+                                    {activeBooking.worker_signed === false && (
+                                        <div className="bg-amber-50 border border-amber-300 rounded-xl p-4 mb-6 max-w-md text-center">
+                                            <p className="text-sm font-bold text-amber-950 flex items-center justify-center gap-1.5">
+                                                <AlertCircle size={16} className="text-amber-700" />
+                                                Dispatch Acceptance Required
+                                            </p>
+                                            <p className="text-xs text-amber-800 mt-1 mb-3">
+                                                You must review and accept this dispatch assignment before clocking in.
+                                            </p>
+                                            <Button
+                                                size="sm"
+                                                className="bg-blue-600 hover:bg-blue-700 text-white font-semibold shadow-xs text-xs px-4 py-2"
+                                                onClick={() => setIsAcceptDispatchModalOpen(true)}
+                                            >
+                                                <Check size={14} className="mr-1.5" /> Review &amp; Accept Dispatch
+                                            </Button>
+                                        </div>
+                                    )}
+
+                                    {activeBooking.worker_signed !== false && activeBooking.insurance_status === 'Pending_Verification' && (
                                         <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-6 max-w-md text-center">
                                             <p className="text-sm font-semibold text-amber-900">
                                                 Waiting on {(activeBooking as any).lender_company?.name || "Lending Company"} Admin to verify counterparty insurance
@@ -1423,7 +1445,7 @@ export default function TimeClockClient({
                                         </div>
                                     )}
 
-                                    {isShiftMoreThanOneHourAway && (
+                                    {activeBooking.worker_signed !== false && isShiftMoreThanOneHourAway && (
                                         <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-6 max-w-md text-center">
                                             <p className="text-sm font-semibold text-blue-900">
                                                 Shift Starts at {formatScheduledTime(activeBooking.shift_start_time) || "Scheduled Time"}
@@ -1434,7 +1456,7 @@ export default function TimeClockClient({
                                         </div>
                                     )}
 
-                                    {isShiftExpired && (
+                                    {activeBooking.worker_signed !== false && isShiftExpired && (
                                         <div className="bg-amber-50 border border-amber-300 rounded-xl p-4 mb-6 max-w-md text-center">
                                             <p className="text-sm font-bold text-amber-950 flex items-center justify-center gap-1.5">
                                                 <Clock size={16} className="text-amber-700" />
@@ -1450,7 +1472,7 @@ export default function TimeClockClient({
                                         <Button
                                             className="h-14 px-8 text-base font-medium shadow-sm transition-all active:scale-95"
                                             onClick={handleClockInClick}
-                                            disabled={uploadingPhoto || activeBooking.insurance_status === 'Pending_Verification' || isShiftMoreThanOneHourAway || isShiftExpired}
+                                            disabled={uploadingPhoto || activeBooking.worker_signed === false || activeBooking.insurance_status === 'Pending_Verification' || isShiftMoreThanOneHourAway || isShiftExpired}
                                         >
                                             {uploadingPhoto ? (
                                                 <><Loader2 size={20} className="mr-2 animate-spin" /> Uploading...</>
@@ -1603,6 +1625,29 @@ export default function TimeClockClient({
                 )}
                 </div>
             </div>
+            )}
+
+            {/* Worker Acceptance Modal for Active Booking */}
+            {isAcceptDispatchModalOpen && activeBooking && (
+                <BookingApprovalModal
+                    booking={{
+                        ...activeBooking,
+                        is_worker: true,
+                        worker_signed: false,
+                    }}
+                    isOpen={isAcceptDispatchModalOpen}
+                    onClose={() => setIsAcceptDispatchModalOpen(false)}
+                    onSuccess={() => {
+                        setIsAcceptDispatchModalOpen(false);
+                        toast({
+                            title: "Dispatch Accepted! ✅",
+                            description: "Your dispatch agreement is confirmed. Time Clock is now unlocked.",
+                        });
+                        router.refresh();
+                    }}
+                    userId={activeBooking.worker_id || ""}
+                    isAdminOrManager={false}
+                />
             )}
         </div>
     );

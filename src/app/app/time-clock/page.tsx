@@ -277,9 +277,30 @@ export default async function TimeClockPage({
     // Note: user_agreements table has RLS restricting queries to the signer's own user_id.
     // We use createAdminClient() here so workers can see supervisor presence for their booking/company.
     let supervisorOnSiteToday = false;
+    let workerSignedDispatch = false;
+
     if (resolvedBookingRes.data) {
         const b = resolvedBookingRes.data as any;
         const adminSupabase = await createAdminClient();
+
+        // Check if the worker has accepted/signed dispatch for this booking
+        const { data: workerAgreements } = await (adminSupabase
+            .from('user_agreements') as any)
+            .select('id, signer_role, agreement_type')
+            .eq('booking_id', b.id)
+            .or('signer_role.eq.WORKER,signer_role.eq.LENDER_ADMIN_DUAL_CAPACITY,agreement_type.ilike.%Worker_Acceptance%')
+            .limit(1);
+
+        const isDualCapacityCoiVerified = Boolean(
+            b.coi_verified_at &&
+            b.coi_verified_by_user_id &&
+            b.coi_verified_by_user_id === user.id
+        );
+
+        if ((workerAgreements && workerAgreements.length > 0) || isDualCapacityCoiVerified) {
+            workerSignedDispatch = true;
+        }
+
         const { allCheckinTypes, allCheckoutTypes } = getSupervisorAgreementTypes();
         
         let query = adminSupabase
@@ -326,7 +347,8 @@ export default async function TimeClockPage({
                 lender_company_name: lenderCompanyName,
                 access_window: accessWindow,
                 safety_orientation_confirmed: safetyOrientationConfirmed,
-                supervisor_on_site: supervisorOnSiteToday
+                supervisor_on_site: supervisorOnSiteToday,
+                worker_signed: workerSignedDispatch,
             } : null}
             todayTimeEntry={(todayTimeEntry as any) || null}
             breakPolicy={(breakPolicy as any) || null}
