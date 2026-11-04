@@ -893,7 +893,7 @@ export async function GET(request: NextRequest) {
         const secondaryRoles = roles.filter((r: any) => r.role_type?.toLowerCase() === "secondary");
         const certs = certsByWorker.get(w.user_id) || [];
         const ratingData = ratingsMap.get(w.user_id);
-        const hourlyRate = rate?.hourly_rate || 45.00;
+        const hourlyRate = rate?.hourly_rate ?? 0;
 
         // Use stored performance metrics if available, otherwise fall back to computed
         const shiftsWorked = w.shifts_worked ?? 0;

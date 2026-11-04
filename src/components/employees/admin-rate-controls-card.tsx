@@ -253,7 +253,7 @@ export const AdminRateControlsCard = forwardRef<AdminRateControlsRef, AdminRateC
                                     type="number"
                                     step="0.01"
                                     min="0"
-                                    placeholder="25.00"
+                                    placeholder="0.00"
                                     value={basePay}
                                     onChange={(e) => handleBaseChange(e.target.value)}
                                     className="pl-6 h-9 text-sm bg-white"
@@ -269,7 +269,7 @@ export const AdminRateControlsCard = forwardRef<AdminRateControlsRef, AdminRateC
                                     type="number"
                                     step="0.01"
                                     min="0"
-                                    placeholder="5.00"
+                                    placeholder="0.00"
                                     value={laborBurden}
                                     onChange={(e) => handleBurdenChange(e.target.value)}
                                     className="pl-6 h-9 text-sm bg-white"
@@ -285,7 +285,7 @@ export const AdminRateControlsCard = forwardRef<AdminRateControlsRef, AdminRateC
                                     type="number"
                                     step="0.01"
                                     min="0"
-                                    placeholder="10.00"
+                                    placeholder="0.00"
                                     value={markup}
                                     onChange={(e) => handleMarkupChange(e.target.value)}
                                     className="pl-6 h-9 text-sm bg-white"
@@ -317,7 +317,7 @@ export const AdminRateControlsCard = forwardRef<AdminRateControlsRef, AdminRateC
                                 type="number"
                                 step="0.01"
                                 min="0.01"
-                                placeholder="40.00"
+                                placeholder="0.00"
                                 value={lendingRate}
                                 onChange={(e) => setLendingRate(e.target.value)}
                                 className="pl-7 h-9 text-sm font-bold bg-white text-primary border-primary/40 shadow-xs"
@@ -346,7 +346,7 @@ export const AdminRateControlsCard = forwardRef<AdminRateControlsRef, AdminRateC
                                         type="number"
                                         step="0.01"
                                         min="0"
-                                        placeholder="30.00"
+                                        placeholder="0.00"
                                         value={otBasePay}
                                         onChange={(e) => handleOtBaseChange(e.target.value)}
                                         className="pl-6 h-9 text-sm bg-white"
@@ -362,7 +362,7 @@ export const AdminRateControlsCard = forwardRef<AdminRateControlsRef, AdminRateC
                                         type="number"
                                         step="0.01"
                                         min="0"
-                                        placeholder="10.00"
+                                        placeholder="0.00"
                                         value={otLaborBurden}
                                         onChange={(e) => handleOtBurdenChange(e.target.value)}
                                         className="pl-6 h-9 text-sm bg-white"
@@ -378,7 +378,7 @@ export const AdminRateControlsCard = forwardRef<AdminRateControlsRef, AdminRateC
                                         type="number"
                                         step="0.01"
                                         min="0"
-                                        placeholder="10.00"
+                                        placeholder="0.00"
                                         value={otMarkup}
                                         onChange={(e) => handleOtMarkupChange(e.target.value)}
                                         className="pl-6 h-9 text-sm bg-white"
@@ -410,7 +410,7 @@ export const AdminRateControlsCard = forwardRef<AdminRateControlsRef, AdminRateC
                                     type="number"
                                     step="0.01"
                                     min="0.01"
-                                    placeholder="50.00"
+                                    placeholder="0.00"
                                     value={overtimeRate}
                                     onChange={(e) => setOvertimeRate(e.target.value)}
                                     className="pl-7 h-9 text-sm font-bold bg-white text-primary border-primary/40 shadow-xs"

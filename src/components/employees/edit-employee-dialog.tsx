@@ -413,7 +413,7 @@ export function EditEmployeeDialog({
                                                     type="number"
                                                     min="0"
                                                     step="0.01"
-                                                    placeholder="30.00"
+                                                    placeholder="0.00"
                                                     value={basePay}
                                                     onChange={(e) => handleBaseChange(e.target.value)}
                                                     className="h-8 pl-6 text-xs bg-white"
@@ -430,7 +430,7 @@ export function EditEmployeeDialog({
                                                     type="number"
                                                     min="0"
                                                     step="0.01"
-                                                    placeholder="10.00"
+                                                    placeholder="0.00"
                                                     value={laborBurden}
                                                     onChange={(e) => handleBurdenChange(e.target.value)}
                                                     className="h-8 pl-6 text-xs bg-white"
@@ -447,7 +447,7 @@ export function EditEmployeeDialog({
                                                     type="number"
                                                     min="0"
                                                     step="0.01"
-                                                    placeholder="5.00"
+                                                    placeholder="0.00"
                                                     value={markup}
                                                     onChange={(e) => handleMarkupChange(e.target.value)}
                                                     className="h-8 pl-6 text-xs bg-white"
@@ -471,7 +471,7 @@ export function EditEmployeeDialog({
                                                 step="0.01"
                                                 value={lendingRate}
                                                 onChange={(e) => handleLendingRateChange(e.target.value)}
-                                                placeholder="45.00"
+                                                placeholder="0.00"
                                                 className="h-9 w-24 text-right font-bold text-sm bg-white border-emerald-300 text-emerald-900"
                                                 required
                                             />

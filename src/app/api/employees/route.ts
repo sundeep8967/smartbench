@@ -191,36 +191,38 @@ export async function GET(request: NextRequest) {
         const primaryRole = structuredRoles.find((r: any) => r.role_type === "primary") || null;
         const secondaryRoles = structuredRoles.filter((r: any) => r.role_type === "secondary").map((r: any) => r.role_name);
 
-        let deploymentStatus = 'Available';
+        const hasEnglish = Array.isArray(workerProfile?.languages)
+            ? workerProfile.languages.some((l: any) => l.name === 'English' && l.proficiency)
+            : false;
+        const isProfileReady = Boolean(
+            primaryRole?.role_name &&
+            workerProfile?.home_zip_code?.trim() &&
+            userRow?.full_name?.trim() &&
+            userRow?.mobile_number?.trim() &&
+            hasEnglish
+        );
+
+        let deploymentStatus: string = 'Onboarding';
         const memberRolesLower = ((m.roles || []) as string[]).map((r: string) => String(r).toLowerCase());
         const isManagerOrAdminMember = memberRolesLower.some(r => ['admin', 'superadmin', 'manager', 'supervisor'].includes(r));
 
         let effectiveUserState = userRow?.user_state || 'Pending_Profile';
 
-        if (isDeployed) deploymentStatus = 'Hired';
-        else if (isListed) deploymentStatus = 'Listed';
-        else if (effectiveUserState === 'Pending_Review') deploymentStatus = 'Pending Approval';
-        else if (effectiveUserState === 'Pending_Profile') {
-            const hasEnglish = Array.isArray(workerProfile?.languages)
-                ? workerProfile.languages.some((l: any) => l.name === 'English' && l.proficiency)
-                : false;
-            const isProfileReady = Boolean(
-                primaryRole?.role_name &&
-                workerProfile?.home_zip_code?.trim() &&
-                userRow?.full_name?.trim() &&
-                userRow?.mobile_number?.trim() &&
-                hasEnglish
-            );
-
-            // Admins/Managers do not need an approval step: if their profile is ready, they are automatically Available
-            if (isManagerOrAdminMember && isProfileReady) {
-                deploymentStatus = 'Available';
-                effectiveUserState = 'Profile_Complete';
-            } else {
-                deploymentStatus = isProfileReady ? 'Not Submitted' : 'Profile Incomplete';
-            }
+        if (isDeployed) {
+            deploymentStatus = 'Hired';
+        } else if (isListed) {
+            deploymentStatus = 'Listed';
+        } else if (effectiveUserState === 'Pending_Review') {
+            deploymentStatus = 'Pending Approval';
+        } else if (effectiveUserState === 'Profile_Rejected') {
+            deploymentStatus = 'Profile Rejected';
+        } else if (effectiveUserState === 'Profile_Complete' || (isManagerOrAdminMember && isProfileReady)) {
+            deploymentStatus = 'Available';
+            effectiveUserState = 'Profile_Complete';
+        } else {
+            // Worker is in the onboarding stage (profile not submitted/completed)
+            deploymentStatus = 'Onboarding';
         }
-        else if (effectiveUserState === 'Profile_Rejected') deploymentStatus = 'Profile Rejected';
 
         return {
             id: m.id,

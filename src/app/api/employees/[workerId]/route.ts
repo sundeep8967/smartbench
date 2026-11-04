@@ -79,12 +79,21 @@ export async function GET(
         .eq('company_id', requesterMember.company_id)
         .maybeSingle();
 
-    let deploymentStatus = 'Available';
-    if (isCurrentlyDeployed) deploymentStatus = 'Hired';
-    else if (availability?.is_active) deploymentStatus = 'Listed';
-    // Preserve Pending Approval status for user_state-based check
     const resolvedUserState = userRow?.user_state || 'Pending_Profile';
-    if (resolvedUserState === 'Pending_Review') deploymentStatus = 'Pending Approval';
+    let deploymentStatus = 'Onboarding';
+    if (isCurrentlyDeployed) {
+        deploymentStatus = 'Hired';
+    } else if (availability?.is_active) {
+        deploymentStatus = 'Listed';
+    } else if (resolvedUserState === 'Pending_Review') {
+        deploymentStatus = 'Pending Approval';
+    } else if (resolvedUserState === 'Profile_Rejected') {
+        deploymentStatus = 'Profile Rejected';
+    } else if (resolvedUserState === 'Profile_Complete') {
+        deploymentStatus = 'Available';
+    } else {
+        deploymentStatus = 'Onboarding';
+    }
 
     // Get worker's structured roles (primary + secondary)
     const { data: workerRoles } = await adminSupabase

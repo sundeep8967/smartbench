@@ -55,7 +55,7 @@ interface EmployeeMember {
     user_state: string;
     roles: string[];
     status: string;
-    deployment_status: "Hired" | "Available" | "Listed" | "Invite Sent" | "Pending Approval" | "Not Submitted" | "Profile Incomplete" | "Profile Rejected";
+    deployment_status: "Hired" | "Available" | "Listed" | "Invite Sent" | "Pending Approval" | "Onboarding" | "Not Submitted" | "Profile Incomplete" | "Profile Rejected";
     trade: string | null;
     skills: string[];
     certifications?: any[];
@@ -331,7 +331,7 @@ export default function EmployeesPage() {
                             </button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="w-44 bg-white border border-card-border rounded-lg shadow-lg py-1">
-                            {["All", "Hired", "Available", "Pending Approval", "Not Submitted", "Profile Incomplete", "Invite Sent"].map(status => (
+                            {["All", "Hired", "Available", "Listed", "Pending Approval", "Onboarding", "Not Submitted", "Profile Incomplete", "Invite Sent"].map(status => (
                                 <DropdownMenuItem 
                                     key={status}
                                     onSelect={() => setStatusFilter(status)}
@@ -601,11 +601,15 @@ export default function EmployeesPage() {
                                         ? "bg-green-50 text-green-700 border border-green-200 shadow-2xs"
                                         : employee.deployment_status === "Listed"
                                             ? "bg-primary/5 text-primary border border-primary/20 shadow-2xs"
-                                            : employee.deployment_status === "Profile Rejected"
-                                                ? "bg-red-50 text-red-700 border border-red-200 shadow-2xs"
-                                                : employee.deployment_status === "Invite Sent"
-                                                    ? "bg-yellow-50 text-yellow-700 border border-yellow-200 shadow-2xs"
-                                                    : "bg-orange-50 text-orange-600 border border-orange-200 shadow-2xs"
+                                            : employee.deployment_status === "Onboarding"
+                                                ? "bg-amber-50 text-amber-800 border border-amber-300 shadow-2xs"
+                                                : employee.deployment_status === "Pending Approval"
+                                                    ? "bg-amber-50 text-amber-800 border border-amber-300 shadow-2xs"
+                                                    : employee.deployment_status === "Profile Rejected"
+                                                        ? "bg-red-50 text-red-700 border border-red-200 shadow-2xs"
+                                                        : employee.deployment_status === "Invite Sent"
+                                                            ? "bg-yellow-50 text-yellow-700 border border-yellow-200 shadow-2xs"
+                                                            : "bg-orange-50 text-orange-600 border border-orange-200 shadow-2xs"
                                         }`}>{employee.deployment_status}</span>
                                 </div>
 
@@ -813,15 +817,17 @@ export default function EmployeesPage() {
                                                     ? "bg-green-50 text-green-700 border border-green-200 shadow-2xs"
                                                     : employee.deployment_status === "Listed"
                                                         ? "bg-primary/5 text-primary border border-primary/20 shadow-2xs"
-                                                        : employee.deployment_status === "Pending Approval"
+                                                        : employee.deployment_status === "Onboarding"
                                                             ? "bg-amber-50 text-amber-800 border border-amber-300 shadow-2xs"
-                                                            : employee.deployment_status === "Not Submitted"
-                                                                ? "bg-slate-100 text-slate-700 border border-slate-300 shadow-2xs"
-                                                                : employee.deployment_status === "Profile Rejected"
-                                                                    ? "bg-red-50 text-red-700 border border-red-200 shadow-2xs"
-                                                                    : employee.deployment_status === "Invite Sent"
-                                                                        ? "bg-yellow-50 text-yellow-700 border border-yellow-200 shadow-2xs"
-                                                                        : "bg-orange-50 text-orange-600 border border-orange-200 shadow-2xs"
+                                                            : employee.deployment_status === "Pending Approval"
+                                                                ? "bg-amber-50 text-amber-800 border border-amber-300 shadow-2xs"
+                                                                : employee.deployment_status === "Not Submitted"
+                                                                    ? "bg-slate-100 text-slate-700 border border-slate-300 shadow-2xs"
+                                                                    : employee.deployment_status === "Profile Rejected"
+                                                                        ? "bg-red-50 text-red-700 border border-red-200 shadow-2xs"
+                                                                        : employee.deployment_status === "Invite Sent"
+                                                                            ? "bg-yellow-50 text-yellow-700 border border-yellow-200 shadow-2xs"
+                                                                            : "bg-orange-50 text-orange-600 border border-orange-200 shadow-2xs"
                                             }`}>
                                                 {employee.deployment_status}
                                             </span>
