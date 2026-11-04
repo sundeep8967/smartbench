@@ -40,6 +40,8 @@ export async function GET(request: NextRequest) {
             work_order_id,
             shift_start_time,
             shift_end_time,
+            disruption_status,
+            contest_deadline_at,
             lender:companies!bookings_lender_company_id_fkey(name),
             borrower:companies!bookings_borrower_company_id_fkey(name)
         `)
@@ -56,6 +58,18 @@ export async function GET(request: NextRequest) {
     const lentBookingIds = affiliatedBookings
         .filter(b => b.lender_company_id === member.company_id)
         .map(b => b.id);
+
+    // Identify any bookings actively in a 4-Hour Contest Window (§10.2 & §12.1)
+    // Their timesheets are governed by the contest hold rather than standard supervisor manual approval
+    const pendingContestBookingIds = new Set(
+        affiliatedBookings
+            .filter(b => b.disruption_status === 'Pending_Contest')
+            .map(b => b.id)
+    );
+
+    // Filter out contest bookings from manual approval lists
+    const eligibleBorrowedBookingIds = borrowedBookingIds.filter(id => !pendingContestBookingIds.has(id));
+    const eligibleLentBookingIds = lentBookingIds.filter(id => !pendingContestBookingIds.has(id));
 
     // Self-healing: auto-approve any expired timesheets on load (PRD Story 5.9 SLA)
     const allCompanyBookingIds = [...borrowedBookingIds, ...lentBookingIds];
@@ -85,10 +99,15 @@ export async function GET(request: NextRequest) {
 
     if (perspective === "borrowed") {
         // Borrowed workers: entries on bookings where current company is the borrower
-        if (borrowedBookingIds.length > 0) {
-            entriesQuery = entriesQuery.in('booking_id', borrowedBookingIds);
+        // Exclude bookings currently undergoing a 4-Hour Contest Window from manual approval queues
+        const targetBookingIds = (statusParam === "Pending" || statusParam === "Pending_Verification")
+            ? eligibleBorrowedBookingIds
+            : borrowedBookingIds;
+
+        if (targetBookingIds.length > 0) {
+            entriesQuery = entriesQuery.in('booking_id', targetBookingIds);
         } else {
-            // No borrowed bookings exist
+            // No matching borrowed bookings exist
             return NextResponse.json({
                 entries: [],
                 counts: { Pending: 0, Disputed: 0, Verified: 0 },
@@ -96,8 +115,12 @@ export async function GET(request: NextRequest) {
         }
     } else {
         // Lent workers: entries from workers of our company or on bookings where current company is the lender
-        if (lentBookingIds.length > 0) {
-            entriesQuery = entriesQuery.or(`company_id.eq.${member.company_id},booking_id.in.(${lentBookingIds.join(',')})`);
+        const targetBookingIds = (statusParam === "Pending" || statusParam === "Pending_Verification")
+            ? eligibleLentBookingIds
+            : lentBookingIds;
+
+        if (targetBookingIds.length > 0) {
+            entriesQuery = entriesQuery.or(`company_id.eq.${member.company_id},booking_id.in.(${targetBookingIds.join(',')})`);
         } else {
             entriesQuery = entriesQuery.eq('company_id', member.company_id);
         }
@@ -133,8 +156,9 @@ export async function GET(request: NextRequest) {
     });
 
     // Compute status counts for the selected perspective
+    // Note: Pending count excludes shifts currently paused in a 4-Hour Contest Window
     const statusCounts: Record<string, number> = { Pending: 0, Disputed: 0, Verified: 0 };
-    let countsQuery = adminSupabase.from('time_entries').select('status');
+    let countsQuery = adminSupabase.from('time_entries').select('booking_id, status');
 
     if (perspective === "borrowed") {
         if (borrowedBookingIds.length > 0) {
@@ -157,7 +181,10 @@ export async function GET(request: NextRequest) {
 
     (allEntries || []).forEach(e => {
         if (e.status === 'Pending' || e.status === 'Pending_Verification') {
-            statusCounts['Pending']++;
+            // Exclude from "Needs My Approval" count if booking is actively in 4-Hour Contest Hold
+            if (!e.booking_id || !pendingContestBookingIds.has(e.booking_id)) {
+                statusCounts['Pending']++;
+            }
         } else if (e.status === 'Disputed') {
             statusCounts['Disputed']++;
         } else if (e.status === 'Verified' || e.status === 'Completed') {

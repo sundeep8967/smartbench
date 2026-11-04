@@ -3,6 +3,7 @@ import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { getTenantContext } from "@/lib/auth/get-tenant-context";
 import { calculateMidShiftDisruption, computeRates, DisruptionType, validateCancellationReason } from "@/lib/services/cancellation-policy";
 import { stripe } from "@/lib/stripe";
+import { sendDisruptionContestNotification } from "@/lib/services/disruption-notification";
 
 export const dynamic = 'force-dynamic';
 
@@ -170,6 +171,21 @@ export async function POST(
             },
             updated_at: now.toISOString(),
         }).eq('id', bookingId);
+
+        // Notify accused party leadership if 4-hour contest window is active
+        if (settlement.requiresFourHourHold && contestDeadline) {
+            const accused = ['dismissed_for_cause', 'worker_walked_off'].includes(reason_code) ? 'lender' : 'borrower';
+            await sendDisruptionContestNotification({
+                adminSupabase,
+                bookingId,
+                claimType: reason_code,
+                accusedParty: accused,
+                borrowerCompanyId: booking.borrower_company_id,
+                lenderCompanyId: booking.lender_company_id,
+                contestDeadlineIso: contestDeadline,
+                claimedByUserId: user.id,
+            });
+        }
 
         // Apply health score penalty if immediate
         if (!settlement.requiresFourHourHold && settlement.healthPenaltyLender !== 'Neutral') {
