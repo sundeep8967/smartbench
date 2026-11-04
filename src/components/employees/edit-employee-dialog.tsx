@@ -97,10 +97,31 @@ export function EditEmployeeDialog({
     const [selectedRole, setSelectedRole] = useState(currentRole || "worker");
     const { toast } = useToast();
 
+    // Keydown preventer for non-numeric keys in currency inputs
+    const preventInvalidKeys = (e: React.KeyboardEvent<HTMLInputElement>) => {
+        if (["e", "E", "+", "-", " "].includes(e.key)) {
+            e.preventDefault();
+        }
+    };
+
+    // Clean currency / numeric string: only allows digits and at most one decimal point with up to 2 decimal places
+    const cleanNumber = (val: string): string => {
+        let sanitized = val.replace(/[^0-9.]/g, "");
+        const parts = sanitized.split(".");
+        if (parts.length > 2) {
+            sanitized = parts[0] + "." + parts.slice(1).join("");
+        }
+        if (parts.length === 2 && parts[1].length > 2) {
+            sanitized = parts[0] + "." + parts[1].slice(0, 2);
+        }
+        return sanitized;
+    };
+
     // Auto-compute Lending Rate when Base + Burden + Markup change
     const handleBaseChange = (val: string) => {
-        setBasePay(val);
-        const b = parseFloat(val) || 0;
+        const cleaned = cleanNumber(val);
+        setBasePay(cleaned);
+        const b = parseFloat(cleaned) || 0;
         const l = parseFloat(laborBurden) || 0;
         const m = parseFloat(markup) || 0;
         if (b > 0 || l > 0 || m > 0) {
@@ -109,9 +130,10 @@ export function EditEmployeeDialog({
     };
 
     const handleBurdenChange = (val: string) => {
-        setLaborBurden(val);
+        const cleaned = cleanNumber(val);
+        setLaborBurden(cleaned);
         const b = parseFloat(basePay) || 0;
-        const l = parseFloat(val) || 0;
+        const l = parseFloat(cleaned) || 0;
         const m = parseFloat(markup) || 0;
         if (b > 0 || l > 0 || m > 0) {
             setLendingRate((b + l + m).toFixed(2));
@@ -119,17 +141,18 @@ export function EditEmployeeDialog({
     };
 
     const handleMarkupChange = (val: string) => {
-        setMarkup(val);
+        const cleaned = cleanNumber(val);
+        setMarkup(cleaned);
         const b = parseFloat(basePay) || 0;
         const l = parseFloat(laborBurden) || 0;
-        const m = parseFloat(val) || 0;
+        const m = parseFloat(cleaned) || 0;
         if (b > 0 || l > 0 || m > 0) {
             setLendingRate((b + l + m).toFixed(2));
         }
     };
 
     const handleLendingRateChange = (val: string) => {
-        setLendingRate(val);
+        setLendingRate(cleanNumber(val));
     };
 
     const handleSave = async (e: React.FormEvent, shouldApprove: boolean = false) => {
@@ -410,11 +433,11 @@ export function EditEmployeeDialog({
                                                 <span className="absolute left-2.5 top-2 text-text-tertiary text-xs">$</span>
                                                 <Input
                                                     id="base_pay"
-                                                    type="number"
-                                                    min="0"
-                                                    step="0.01"
-                                                    placeholder="30.00"
+                                                    type="text"
+                                                    inputMode="decimal"
+                                                    placeholder="0.00"
                                                     value={basePay}
+                                                    onKeyDown={preventInvalidKeys}
                                                     onChange={(e) => handleBaseChange(e.target.value)}
                                                     className="h-8 pl-6 text-xs bg-white"
                                                 />
@@ -427,11 +450,11 @@ export function EditEmployeeDialog({
                                                 <span className="absolute left-2.5 top-2 text-text-tertiary text-xs">$</span>
                                                 <Input
                                                     id="labor_burden"
-                                                    type="number"
-                                                    min="0"
-                                                    step="0.01"
-                                                    placeholder="10.00"
+                                                    type="text"
+                                                    inputMode="decimal"
+                                                    placeholder="0.00"
                                                     value={laborBurden}
+                                                    onKeyDown={preventInvalidKeys}
                                                     onChange={(e) => handleBurdenChange(e.target.value)}
                                                     className="h-8 pl-6 text-xs bg-white"
                                                 />
@@ -444,11 +467,11 @@ export function EditEmployeeDialog({
                                                 <span className="absolute left-2.5 top-2 text-text-tertiary text-xs">$</span>
                                                 <Input
                                                     id="markup"
-                                                    type="number"
-                                                    min="0"
-                                                    step="0.01"
-                                                    placeholder="5.00"
+                                                    type="text"
+                                                    inputMode="decimal"
+                                                    placeholder="0.00"
                                                     value={markup}
+                                                    onKeyDown={preventInvalidKeys}
                                                     onChange={(e) => handleMarkupChange(e.target.value)}
                                                     className="h-8 pl-6 text-xs bg-white"
                                                 />
@@ -466,12 +489,12 @@ export function EditEmployeeDialog({
                                             <span className="text-lg font-bold text-emerald-800">$</span>
                                             <Input
                                                 id="hourly_rate"
-                                                type="number"
-                                                min="0.01"
-                                                step="0.01"
+                                                type="text"
+                                                inputMode="decimal"
                                                 value={lendingRate}
+                                                onKeyDown={preventInvalidKeys}
                                                 onChange={(e) => handleLendingRateChange(e.target.value)}
-                                                placeholder="45.00"
+                                                placeholder="0.00"
                                                 className="h-9 w-24 text-right font-bold text-sm bg-white border-emerald-300 text-emerald-900"
                                                 required
                                             />

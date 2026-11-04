@@ -98,53 +98,81 @@ export const AdminRateControlsCard = forwardRef<AdminRateControlsRef, AdminRateC
         initialLongTermEligible,
     ]);
 
+    // Keydown preventer for non-numeric keys in currency inputs
+    const preventInvalidKeys = (e: React.KeyboardEvent<HTMLInputElement>) => {
+        // Disallow scientific 'e' / 'E', signs '+', '-', and letters
+        if (["e", "E", "+", "-", " "].includes(e.key)) {
+            e.preventDefault();
+        }
+    };
+
+    // Clean currency / numeric string: only allows digits and at most one decimal point with up to 2 decimal places
+    const cleanNumber = (val: string): string => {
+        // Strip any character that is not a digit or dot
+        let sanitized = val.replace(/[^0-9.]/g, "");
+        const parts = sanitized.split(".");
+        if (parts.length > 2) {
+            sanitized = parts[0] + "." + parts.slice(1).join("");
+        }
+        if (parts.length === 2 && parts[1].length > 2) {
+            sanitized = parts[0] + "." + parts[1].slice(0, 2);
+        }
+        return sanitized;
+    };
+
     // Recalculate standard lending rate automatically when base, burden, or markup change
     const handleBaseChange = (val: string) => {
-        setBasePay(val);
-        const b = parseFloat(val) || 0;
+        const cleaned = cleanNumber(val);
+        setBasePay(cleaned);
+        const b = parseFloat(cleaned) || 0;
         const l = parseFloat(laborBurden) || 0;
         const m = parseFloat(markup) || 0;
         if (b > 0 || l > 0 || m > 0) setLendingRate((b + l + m).toFixed(2));
     };
 
     const handleBurdenChange = (val: string) => {
-        setLaborBurden(val);
+        const cleaned = cleanNumber(val);
+        setLaborBurden(cleaned);
         const b = parseFloat(basePay) || 0;
-        const l = parseFloat(val) || 0;
+        const l = parseFloat(cleaned) || 0;
         const m = parseFloat(markup) || 0;
         if (b > 0 || l > 0 || m > 0) setLendingRate((b + l + m).toFixed(2));
     };
 
     const handleMarkupChange = (val: string) => {
-        setMarkup(val);
+        const cleaned = cleanNumber(val);
+        setMarkup(cleaned);
         const b = parseFloat(basePay) || 0;
         const l = parseFloat(laborBurden) || 0;
-        const m = parseFloat(val) || 0;
+        const m = parseFloat(cleaned) || 0;
         if (b > 0 || l > 0 || m > 0) setLendingRate((b + l + m).toFixed(2));
     };
 
     // Recalculate overtime lending rate automatically when OT base, burden, or markup change
     const handleOtBaseChange = (val: string) => {
-        setOtBasePay(val);
-        const b = parseFloat(val) || 0;
+        const cleaned = cleanNumber(val);
+        setOtBasePay(cleaned);
+        const b = parseFloat(cleaned) || 0;
         const l = parseFloat(otLaborBurden) || 0;
         const m = parseFloat(otMarkup) || 0;
         if (b > 0 || l > 0 || m > 0) setOvertimeRate((b + l + m).toFixed(2));
     };
 
     const handleOtBurdenChange = (val: string) => {
-        setOtLaborBurden(val);
+        const cleaned = cleanNumber(val);
+        setOtLaborBurden(cleaned);
         const b = parseFloat(otBasePay) || 0;
-        const l = parseFloat(val) || 0;
+        const l = parseFloat(cleaned) || 0;
         const m = parseFloat(otMarkup) || 0;
         if (b > 0 || l > 0 || m > 0) setOvertimeRate((b + l + m).toFixed(2));
     };
 
     const handleOtMarkupChange = (val: string) => {
-        setOtMarkup(val);
+        const cleaned = cleanNumber(val);
+        setOtMarkup(cleaned);
         const b = parseFloat(otBasePay) || 0;
         const l = parseFloat(otLaborBurden) || 0;
-        const m = parseFloat(val) || 0;
+        const m = parseFloat(cleaned) || 0;
         if (b > 0 || l > 0 || m > 0) setOvertimeRate((b + l + m).toFixed(2));
     };
 
@@ -250,11 +278,11 @@ export const AdminRateControlsCard = forwardRef<AdminRateControlsRef, AdminRateC
                             <div className="relative">
                                 <span className="absolute left-2.5 top-2.5 text-xs text-text-tertiary font-bold">$</span>
                                 <Input
-                                    type="number"
-                                    step="0.01"
-                                    min="0"
-                                    placeholder="25.00"
+                                    type="text"
+                                    inputMode="decimal"
+                                    placeholder="0.00"
                                     value={basePay}
+                                    onKeyDown={preventInvalidKeys}
                                     onChange={(e) => handleBaseChange(e.target.value)}
                                     className="pl-6 h-9 text-sm bg-white"
                                 />
@@ -266,11 +294,11 @@ export const AdminRateControlsCard = forwardRef<AdminRateControlsRef, AdminRateC
                             <div className="relative">
                                 <span className="absolute left-2.5 top-2.5 text-xs text-text-tertiary font-bold">$</span>
                                 <Input
-                                    type="number"
-                                    step="0.01"
-                                    min="0"
-                                    placeholder="5.00"
+                                    type="text"
+                                    inputMode="decimal"
+                                    placeholder="0.00"
                                     value={laborBurden}
+                                    onKeyDown={preventInvalidKeys}
                                     onChange={(e) => handleBurdenChange(e.target.value)}
                                     className="pl-6 h-9 text-sm bg-white"
                                 />
@@ -282,11 +310,11 @@ export const AdminRateControlsCard = forwardRef<AdminRateControlsRef, AdminRateC
                             <div className="relative">
                                 <span className="absolute left-2.5 top-2.5 text-xs text-text-tertiary font-bold">$</span>
                                 <Input
-                                    type="number"
-                                    step="0.01"
-                                    min="0"
-                                    placeholder="10.00"
+                                    type="text"
+                                    inputMode="decimal"
+                                    placeholder="0.00"
                                     value={markup}
+                                    onKeyDown={preventInvalidKeys}
                                     onChange={(e) => handleMarkupChange(e.target.value)}
                                     className="pl-6 h-9 text-sm bg-white"
                                 />
@@ -314,12 +342,12 @@ export const AdminRateControlsCard = forwardRef<AdminRateControlsRef, AdminRateC
                         <div className="relative w-36">
                             <span className="absolute left-3 top-2 text-sm text-primary font-bold">$</span>
                             <Input
-                                type="number"
-                                step="0.01"
-                                min="0.01"
-                                placeholder="40.00"
+                                type="text"
+                                inputMode="decimal"
+                                placeholder="0.00"
                                 value={lendingRate}
-                                onChange={(e) => setLendingRate(e.target.value)}
+                                onKeyDown={preventInvalidKeys}
+                                onChange={(e) => setLendingRate(cleanNumber(e.target.value))}
                                 className="pl-7 h-9 text-sm font-bold bg-white text-primary border-primary/40 shadow-xs"
                             />
                         </div>
@@ -343,11 +371,11 @@ export const AdminRateControlsCard = forwardRef<AdminRateControlsRef, AdminRateC
                                 <div className="relative">
                                     <span className="absolute left-2.5 top-2.5 text-xs text-text-tertiary font-bold">$</span>
                                     <Input
-                                        type="number"
-                                        step="0.01"
-                                        min="0"
-                                        placeholder="30.00"
+                                        type="text"
+                                        inputMode="decimal"
+                                        placeholder="0.00"
                                         value={otBasePay}
+                                        onKeyDown={preventInvalidKeys}
                                         onChange={(e) => handleOtBaseChange(e.target.value)}
                                         className="pl-6 h-9 text-sm bg-white"
                                     />
@@ -359,11 +387,11 @@ export const AdminRateControlsCard = forwardRef<AdminRateControlsRef, AdminRateC
                                 <div className="relative">
                                     <span className="absolute left-2.5 top-2.5 text-xs text-text-tertiary font-bold">$</span>
                                     <Input
-                                        type="number"
-                                        step="0.01"
-                                        min="0"
-                                        placeholder="10.00"
+                                        type="text"
+                                        inputMode="decimal"
+                                        placeholder="0.00"
                                         value={otLaborBurden}
+                                        onKeyDown={preventInvalidKeys}
                                         onChange={(e) => handleOtBurdenChange(e.target.value)}
                                         className="pl-6 h-9 text-sm bg-white"
                                     />
@@ -375,11 +403,11 @@ export const AdminRateControlsCard = forwardRef<AdminRateControlsRef, AdminRateC
                                 <div className="relative">
                                     <span className="absolute left-2.5 top-2.5 text-xs text-text-tertiary font-bold">$</span>
                                     <Input
-                                        type="number"
-                                        step="0.01"
-                                        min="0"
-                                        placeholder="10.00"
+                                        type="text"
+                                        inputMode="decimal"
+                                        placeholder="0.00"
                                         value={otMarkup}
+                                        onKeyDown={preventInvalidKeys}
                                         onChange={(e) => handleOtMarkupChange(e.target.value)}
                                         className="pl-6 h-9 text-sm bg-white"
                                     />
@@ -407,12 +435,12 @@ export const AdminRateControlsCard = forwardRef<AdminRateControlsRef, AdminRateC
                             <div className="relative w-36">
                                 <span className="absolute left-3 top-2 text-sm text-primary font-bold">$</span>
                                 <Input
-                                    type="number"
-                                    step="0.01"
-                                    min="0.01"
-                                    placeholder="50.00"
+                                    type="text"
+                                    inputMode="decimal"
+                                    placeholder="0.00"
                                     value={overtimeRate}
-                                    onChange={(e) => setOvertimeRate(e.target.value)}
+                                    onKeyDown={preventInvalidKeys}
+                                    onChange={(e) => setOvertimeRate(cleanNumber(e.target.value))}
                                     className="pl-7 h-9 text-sm font-bold bg-white text-primary border-primary/40 shadow-xs"
                                 />
                             </div>
