@@ -300,9 +300,12 @@ export default function GodModePage() {
                                                 {initials}
                                             </div>
                                         )}
-                                        {/* Online indicator: signed in within last 24h */}
-                                        {u.last_sign_in_at && Date.now() - new Date(u.last_sign_in_at).getTime() < 86400000 && (
-                                            <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-green-500 border-2 border-white" />
+                                        {/* Online indicator: active within last 5 minutes (300,000 ms) */}
+                                        {u.last_sign_in_at && Date.now() - new Date(u.last_sign_in_at).getTime() < 300000 && (
+                                            <span
+                                                title="Active now (signed in within last 5 minutes)"
+                                                className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-green-500 border-2 border-white ring-1 ring-green-400/50"
+                                            />
                                         )}
                                     </div>
 
@@ -324,10 +327,19 @@ export default function GodModePage() {
                                         <p className="text-xs text-text-secondary truncate">{u.email}</p>
                                     </div>
 
-                                    {/* Last login */}
+                                    {/* Last login / Active status */}
                                     <div className="hidden md:flex items-center gap-1.5 text-xs text-text-tertiary flex-shrink-0">
-                                        <Clock size={12} />
-                                        <span>{formatRelative(u.last_sign_in_at)}</span>
+                                        {isSelf ? (
+                                            <span className="text-emerald-600 font-semibold flex items-center gap-1">
+                                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                                Active now
+                                            </span>
+                                        ) : (
+                                            <>
+                                                <Clock size={12} />
+                                                <span>{formatRelative(u.last_sign_in_at)}</span>
+                                            </>
+                                        )}
                                     </div>
 
                                     {/* Impersonate button */}
