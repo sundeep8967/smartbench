@@ -376,5 +376,160 @@ describe('Sidebar Booking Alert Notifications', () => {
             expect(screen.queryByText('1')).not.toBeInTheDocument();
         });
     });
+
+    it('shows timesheet badge on "Time Sheets" for Supervisor when timesheets need approval', async () => {
+        mockUseAuth.mockReturnValue({
+            user: { id: 'supervisor-1', email: 'supervisor@borrower.com' },
+            loading: false,
+            isAdmin: false,
+            isManager: false,
+            isSuperAdmin: false,
+            isSupervisor: true,
+            isWorker: false,
+        });
+
+        (global.fetch as any).mockImplementation((url: string) => {
+            if (url.includes('/api/timesheets')) {
+                return Promise.resolve({
+                    ok: true,
+                    json: async () => ({
+                        entries: [],
+                        counts: { Pending: 2, Disputed: 0, Verified: 3 },
+                    }),
+                });
+            }
+            return Promise.resolve({ ok: true, json: async () => [] });
+        });
+
+        render(<Sidebar />);
+
+        const timesheetsLink = screen.getByRole('link', { name: /Time Sheets/i });
+        expect(timesheetsLink).toBeInTheDocument();
+
+        await waitFor(() => {
+            expect(screen.getByText('2')).toBeInTheDocument();
+        });
+    });
+
+    it('shows timesheet badge on "Time Sheets" for Admin / Manager when timesheets need approval', async () => {
+        mockUseAuth.mockReturnValue({
+            user: { id: 'admin-borrower-1', email: 'admin@borrower.com' },
+            loading: false,
+            isAdmin: true,
+            isManager: false,
+            isSuperAdmin: false,
+            isSupervisor: false,
+            isWorker: false,
+        });
+
+        (global.fetch as any).mockImplementation((url: string) => {
+            if (url.includes('/api/timesheets')) {
+                return Promise.resolve({
+                    ok: true,
+                    json: async () => ({
+                        entries: [],
+                        counts: { Pending: 5, Disputed: 1, Verified: 10 },
+                    }),
+                });
+            }
+            return Promise.resolve({ ok: true, json: async () => [] });
+        });
+
+        render(<Sidebar />);
+
+        const timesheetsLink = screen.getByRole('link', { name: /Time Sheets/i });
+        expect(timesheetsLink).toBeInTheDocument();
+
+        await waitFor(() => {
+            expect(screen.getByText('5')).toBeInTheDocument();
+        });
+    });
+
+    it('does NOT fetch or display timesheet badge for Worker-only role', async () => {
+        mockUseAuth.mockReturnValue({
+            user: { id: 'worker-only-1', email: 'worker@lender.com' },
+            loading: false,
+            isAdmin: false,
+            isManager: false,
+            isSuperAdmin: false,
+            isSupervisor: false,
+            isWorker: true,
+        });
+
+        let timesheetsFetched = false;
+        (global.fetch as any).mockImplementation((url: string) => {
+            if (url.includes('/api/timesheets')) {
+                timesheetsFetched = true;
+                return Promise.resolve({
+                    ok: true,
+                    json: async () => ({
+                        entries: [],
+                        counts: { Pending: 3, Disputed: 0, Verified: 0 },
+                    }),
+                });
+            }
+            return Promise.resolve({ ok: true, json: async () => [] });
+        });
+
+        render(<Sidebar />);
+
+        expect(screen.queryByRole('link', { name: /Time Sheets/i })).not.toBeInTheDocument();
+        expect(timesheetsFetched).toBe(false);
+    });
+
+    it('refreshes timesheet badge count when timesheetsUpdated window event is fired', async () => {
+        mockUseAuth.mockReturnValue({
+            user: { id: 'supervisor-1', email: 'supervisor@borrower.com' },
+            loading: false,
+            isAdmin: false,
+            isManager: false,
+            isSuperAdmin: false,
+            isSupervisor: true,
+            isWorker: false,
+        });
+
+        let pendingCount = 2;
+        (global.fetch as any).mockImplementation((url: string) => {
+            if (url.includes('/api/timesheets')) {
+                return Promise.resolve({
+                    ok: true,
+                    json: async () => ({
+                        entries: [],
+                        counts: { Pending: pendingCount, Disputed: 0, Verified: 3 },
+                    }),
+                });
+            }
+            return Promise.resolve({ ok: true, json: async () => [] });
+        });
+
+        render(<Sidebar />);
+
+        await waitFor(() => {
+            expect(screen.getByText('2')).toBeInTheDocument();
+        });
+
+        // Supervisor approves a timesheet -> pending drops to 1
+        pendingCount = 1;
+
+        act(() => {
+            window.dispatchEvent(new Event('timesheetsUpdated'));
+        });
+
+        await waitFor(() => {
+            expect(screen.getByText('1')).toBeInTheDocument();
+        });
+
+        // Supervisor approves the last timesheet -> pending drops to 0
+        pendingCount = 0;
+
+        act(() => {
+            window.dispatchEvent(new Event('timesheetsUpdated'));
+        });
+
+        await waitFor(() => {
+            expect(screen.queryByText('1')).not.toBeInTheDocument();
+            expect(screen.queryByText('2')).not.toBeInTheDocument();
+        });
+    });
 });
 
