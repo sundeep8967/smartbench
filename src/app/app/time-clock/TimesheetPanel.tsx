@@ -51,6 +51,7 @@ export interface ActiveBooking {
     safety_orientation_confirmed?: boolean;
     insurance_status?: string | null;
     supervisor_on_site?: boolean;
+    worker_signed?: boolean;
 }
 
 interface TimesheetPanelProps {
