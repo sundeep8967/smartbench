@@ -228,6 +228,29 @@ describe('Profile UI Tabs Functional Tests', () => {
     });
 
 
+    it('MarketplacePreferencesTab: renders greyed-out card with empty input when travel_radius_miles is null', async () => {
+        render(
+            <MarketplacePreferencesTab
+                initialData={{
+                    travel_radius_miles: null,
+                    earliest_start_time: '06:00',
+                    latest_end_time: '17:00',
+                    tools_equipment: 'Hand tools',
+                }}
+            />
+        );
+
+        expect(screen.getByText('Not Configured')).toBeInTheDocument();
+        const milesInput = screen.getByRole('spinbutton') as HTMLInputElement;
+        expect(milesInput.value).toBe('');
+        expect(milesInput.placeholder).toBe('');
+
+        // Entering a value activates the card
+        fireEvent.change(milesInput, { target: { value: '45' } });
+        expect(milesInput.value).toBe('45');
+        expect(screen.queryByText('Not Configured')).not.toBeInTheDocument();
+    });
+
     it('MarketplacePreferencesTab: changes travel radius and tools, then triggers save action', async () => {
         render(
             <MarketplacePreferencesTab
