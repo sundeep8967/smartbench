@@ -228,6 +228,30 @@ describe('Profile UI Tabs Functional Tests', () => {
     });
 
 
+    it('MarketplacePreferencesTab: renders greyed-out card with empty input when travel_radius_miles is null', async () => {
+        render(
+            <MarketplacePreferencesTab
+                initialData={{
+                    travel_radius_miles: null,
+                    earliest_start_time: '06:00',
+                    latest_end_time: '17:00',
+                    tools_equipment: 'Hand tools',
+                }}
+            />
+        );
+
+        // Status pill was removed from header
+        expect(screen.queryByText('Not Configured')).not.toBeInTheDocument();
+        expect(screen.queryByText('Required')).not.toBeInTheDocument();
+        const milesInput = screen.getByRole('spinbutton') as HTMLInputElement;
+        expect(milesInput.value).toBe('');
+        expect(milesInput.placeholder).toBe('');
+
+        // Entering a value updates the input and activates the card
+        fireEvent.change(milesInput, { target: { value: '45' } });
+        expect(milesInput.value).toBe('45');
+    });
+
     it('MarketplacePreferencesTab: changes travel radius and tools, then triggers save action', async () => {
         render(
             <MarketplacePreferencesTab
@@ -236,6 +260,7 @@ describe('Profile UI Tabs Functional Tests', () => {
                     earliest_start_time: '06:00',
                     latest_end_time: '17:00',
                     tools_equipment: 'Hand tools',
+                    about_me: 'Experienced electrician with 10 years experience.',
                 }}
             />
         );
@@ -352,6 +377,78 @@ describe('Profile UI Tabs Functional Tests', () => {
 
         // Universal cross-trade cert (OSHA 10) appears for all trades
         expect(screen.getByText('OSHA 10 Construction')).toBeInTheDocument();
+
+        // Check Recommended Credentials banner and Yes/No toggle
+        expect(screen.getByText('Do you hold any of the Recommended Credentials shown below?')).toBeInTheDocument();
+        expect(screen.getByText('💡 Recommended Credentials')).toBeInTheDocument();
+        const toggleBtn = screen.getByRole('switch');
+        expect(toggleBtn).toBeInTheDocument();
+        expect(toggleBtn).toHaveAttribute('aria-checked', 'true');
+        expect(screen.getByText('Yes')).toBeInTheDocument();
+
+        // Toggle to No
+        fireEvent.click(toggleBtn);
+        expect(toggleBtn).toHaveAttribute('aria-checked', 'false');
+        expect(screen.getByText('No')).toBeInTheDocument();
+    });
+
+    it('CredentialsProfileTab: displays recommended credentials for both primary and secondary roles', async () => {
+        global.fetch = vi.fn().mockImplementation((url: string) => {
+            if (url.includes('/api/catalog')) {
+                return Promise.resolve({
+                    ok: true,
+                    json: () => Promise.resolve({
+                        trades: [
+                            { id: 'trade-elec', name: 'Electrical' },
+                            { id: 'trade-plumb', name: 'Plumbing' },
+                        ],
+                        roles: [
+                            { id: 'role-elec-jrn', name: 'Journeyman Electrician', trade_id: 'trade-elec' },
+                            { id: 'role-plumb-jrn', name: 'Journeyman Plumber', trade_id: 'trade-plumb' },
+                        ],
+                        specialties: [],
+                        certifications: [
+                            { id: 'c-elec', name: 'Journeyman Electrician License', credential_type: 'license', trade_id: 'trade-elec', role_id: 'role-elec-jrn' },
+                            { id: 'c-plumb', name: 'Journeyman Plumber License', credential_type: 'license', trade_id: 'trade-plumb', role_id: 'role-plumb-jrn' },
+                        ],
+                        roleCertifications: [
+                            { role_id: 'role-elec-jrn', system_certification_id: 'c-elec', tier: 'recommended' },
+                            { role_id: 'role-plumb-jrn', system_certification_id: 'c-plumb', tier: 'recommended' },
+                        ],
+                    }),
+                });
+            }
+            return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+        });
+
+        (actions.getWorkerRolesAction as any).mockResolvedValueOnce({
+            primaryRole: {
+                id: 'wr-1',
+                trade_id: 'trade-elec',
+                role_id: 'role-elec-jrn',
+                years_of_experience: 5,
+                specialties: [],
+            },
+            secondaryRoles: [
+                {
+                    id: 'wr-2',
+                    trade_id: 'trade-plumb',
+                    role_id: 'role-plumb-jrn',
+                    years_of_experience: 3,
+                    specialties: [],
+                }
+            ],
+            certifications: [],
+        });
+
+        render(<CredentialsProfileTab />);
+
+        await screen.findByText('Credentials & Experience');
+
+        // Both primary (Electrician) and secondary (Plumbing) credentials must appear in Recommended Credentials
+        expect(screen.getByText('💡 Recommended Credentials')).toBeInTheDocument();
+        expect(screen.getAllByText('Journeyman Electrician License').length).toBeGreaterThanOrEqual(1);
+        expect(screen.getAllByText('Journeyman Plumber License').length).toBeGreaterThanOrEqual(1);
     });
 
     it('CredentialsProfileTab: gracefully falls back to all catalog items if user has no role/trade', async () => {

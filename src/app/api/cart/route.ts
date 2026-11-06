@@ -260,16 +260,23 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
 
-    // Verify worker exists and is active
+    // Verify worker exists, is active, and has an approved profile
     const adminDb = await createAdminClient();
     const { data: workerCheck } = await adminDb
         .from('users')
-        .select('id, is_banned')
+        .select('id, full_name, user_state, is_banned')
         .eq('id', employee_id)
         .maybeSingle();
 
     if (!workerCheck || workerCheck.is_banned) {
         return NextResponse.json({ error: "This worker is no longer listed or active on SmartBench" }, { status: 400 });
+    }
+
+    const approvedStates = ['Profile_Complete', 'Listed'];
+    if (!approvedStates.includes(workerCheck.user_state)) {
+        return NextResponse.json({
+            error: "Cannot add worker to cart: Worker profile has not been approved by their company administrator."
+        }, { status: 400 });
     }
 
     // Verify lending company exists and is active
@@ -284,8 +291,24 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "The lending company supplying this worker no longer exists or is inactive" }, { status: 400 });
     }
 
-    // Verify lending company has active, valid insurance (General Liability, Workers' Comp, Automobile Liability)
     const lenderCompanyId = memberCheck.company_id;
+
+    // Verify worker has an active positive lending rate
+    const { data: workerRateCheck } = await adminDb
+        .from('worker_rates')
+        .select('hourly_rate')
+        .eq('worker_id', employee_id)
+        .eq('company_id', lenderCompanyId)
+        .maybeSingle();
+
+    const verifiedHourlyRate = Number(workerRateCheck?.hourly_rate);
+    if (!workerRateCheck || isNaN(verifiedHourlyRate) || verifiedHourlyRate <= 0) {
+        return NextResponse.json({
+            error: "Cannot add worker to cart: Worker does not have an active lending rate set by their company administrator."
+        }, { status: 400 });
+    }
+
+    // Verify lending company has active, valid insurance (General Liability, Workers' Comp, Automobile Liability)
     const { data: lenderPolicies } = await adminDb
         .from('insurance_policies')
         .select('insurance_type, expiration_date, is_active, is_self_certified_by_lender')
