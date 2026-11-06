@@ -185,35 +185,45 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
             return;
         }
 
-        // Always re-read localStorage so clearing it (on job-profile save) is picked up
-        const key = `cred_banner_dismissed_${savedPrimaryRole.role_id}`;
-        const wasDismissed = typeof window !== "undefined" && typeof window.localStorage !== "undefined" && window.localStorage?.getItem?.(key) === "true";
+        // Collect all role IDs (primary + secondary)
+        const allUserRoleIds = [savedPrimaryRole.role_id, ...(savedSecondaryRoles || []).map((r) => r.role_id)].filter(Boolean);
+        const compositeKey = `cred_banner_dismissed_${allUserRoleIds.slice().sort().join("_")}`;
+
+        // Check if banner was dismissed under composite key or legacy primary key
+        const wasDismissed = typeof window !== "undefined" && typeof window.localStorage !== "undefined" && (
+            window.localStorage?.getItem?.(compositeKey) === "true" ||
+            window.localStorage?.getItem?.(`cred_banner_dismissed_${savedPrimaryRole.role_id}`) === "true"
+        );
         setBannerDismissed(wasDismissed);
         setLastBannerRoleId(savedPrimaryRole.role_id);
 
+        const allRoleIdsSet = new Set(allUserRoleIds);
         const linkedCertIds = new Set(
             roleCertifications
-                .filter((rc) => rc.role_id === savedPrimaryRole.role_id)
+                .filter((rc) => allRoleIdsSet.has(rc.role_id))
                 .map((rc) => rc.system_certification_id)
         );
         if (linkedCertIds.size === 0) { setBannerSuggestions([]); return; }
 
         const suggestions = systemCerts.filter((sc) => linkedCertIds.has(sc.id));
         setBannerSuggestions(suggestions);
-    }, [savedPrimaryRole.role_id, isLoaded, roleCertifications, systemCerts, certifications]);
+    }, [savedPrimaryRole.role_id, savedSecondaryRoles, isLoaded, roleCertifications, systemCerts, certifications]);
 
     // ── Listen for job profile saved event (resets banner even if tab is already mounted) ──
     useEffect(() => {
         if (typeof window === "undefined") return;
         const handler = (e: Event) => {
-            const roleId = (e as CustomEvent).detail?.role_id;
-            if (roleId && roleId === savedPrimaryRole.role_id) {
+            const detail = (e as CustomEvent).detail;
+            const currentIds = new Set([savedPrimaryRole.role_id, ...(savedSecondaryRoles || []).map((r) => r.role_id)].filter(Boolean));
+            if (detail?.role_id && currentIds.has(detail.role_id)) {
+                setBannerDismissed(false);
+            } else if (Array.isArray(detail?.role_ids) && detail.role_ids.some((id: string) => currentIds.has(id))) {
                 setBannerDismissed(false);
             }
         };
         window.addEventListener("jobProfileSaved", handler);
         return () => window.removeEventListener("jobProfileSaved", handler);
-    }, [savedPrimaryRole.role_id]);
+    }, [savedPrimaryRole.role_id, savedSecondaryRoles]);
 
     // ── Dirty-state tracking ─────────────────────────────────────────────────
     const currentSnapshot = JSON.stringify(certifications);
@@ -363,28 +373,41 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
     }
 
     const roleName = allRoles.find((r) => r.id === savedPrimaryRole.role_id)?.name || "";
+    const allUserRoleIds = Array.from(userRoleIds);
 
     return (
         <form id="profile-credentials-form" onSubmit={handleSubmit} className="space-y-6">
 
             {/* ── Smart Suggestion Banner ─────────────────────────────────── */}
-            {savedPrimaryRole.role_id && !bannerDismissed && (
+            {allUserRoleIds.length > 0 && !bannerDismissed && (
                 (() => {
                     const unaddedSuggestions = bannerSuggestions.filter(
                         (cert) => !certifications.some((c) => c.name.toLowerCase() === cert.name.toLowerCase())
                     );
                     if (unaddedSuggestions.length === 0) return null;
 
-                    // Split into Required (mandatory) vs Optional (recommended) by tier
+                    // Split into Required (mandatory) vs Optional (recommended) by tier across any assigned role
+                    const allRoleIdsSet = new Set(allUserRoleIds);
                     const isRequired = (cert: { id: string }) => {
                         const link = roleCertifications.find(
-                            (rc) => rc.role_id === savedPrimaryRole.role_id && rc.system_certification_id === cert.id
+                            (rc) => allRoleIdsSet.has(rc.role_id) && rc.system_certification_id === cert.id
                         );
                         return link?.tier === 'required' || link?.tier === 'regulatory';
                     };
 
                     const requiredSuggestions = unaddedSuggestions.filter((c) => isRequired(c));
                     const optionalSuggestions = unaddedSuggestions.filter((c) => !isRequired(c));
+
+                    const dismissBanner = () => {
+                        setBannerDismissed(true);
+                        if (typeof window !== "undefined") {
+                            const compKey = `cred_banner_dismissed_${allUserRoleIds.slice().sort().join("_")}`;
+                            localStorage.setItem(compKey, "true");
+                            if (savedPrimaryRole.role_id) {
+                                localStorage.setItem(`cred_banner_dismissed_${savedPrimaryRole.role_id}`, "true");
+                            }
+                        }
+                    };
 
                     const renderSuggestionItem = (cert: { id: string; name: string; credential_type: string }, isReq: boolean) => (
                         <div
@@ -465,26 +488,21 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
                                 </button>
                             </div>
 
-                            {/* Required group — mandatory for this role */}
+                            {/* Required group — mandatory for defined roles */}
                             {requiredSuggestions.length > 0 && (
                                 <div className="relative rounded-xl border border-red-200 bg-red-50 p-4 pr-10">
                                     {optionalSuggestions.length === 0 && (
                                         <button
                                             type="button"
                                             aria-label="Dismiss credential suggestions"
-                                            onClick={() => {
-                                                setBannerDismissed(true);
-                                                if (typeof window !== "undefined") {
-                                                    localStorage.setItem(`cred_banner_dismissed_${savedPrimaryRole.role_id}`, "true");
-                                                }
-                                            }}
+                                            onClick={dismissBanner}
                                             className="absolute top-3.5 right-3.5 text-red-400 hover:text-red-600 transition-colors cursor-pointer p-1 rounded-md hover:bg-red-100/60"
                                         >
                                             <X size={16} />
                                         </button>
                                     )}
                                     <p className="text-sm font-semibold text-red-900 mb-2.5 flex items-center gap-2">
-                                        🔴 <span>Required for <span className="font-bold">{roleName}</span> — mandatory to qualify</span>
+                                        🔴 <span>Required Credentials — mandatory to qualify</span>
                                     </p>
                                     <div className="flex flex-wrap gap-2.5">
                                         {requiredSuggestions.map((cert) => renderSuggestionItem(cert, true))}
@@ -498,12 +516,7 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
                                     <button
                                         type="button"
                                         aria-label="Dismiss credential suggestions"
-                                        onClick={() => {
-                                            setBannerDismissed(true);
-                                            if (typeof window !== "undefined") {
-                                                localStorage.setItem(`cred_banner_dismissed_${savedPrimaryRole.role_id}`, "true");
-                                            }
-                                        }}
+                                        onClick={dismissBanner}
                                         className="absolute top-3.5 right-3.5 text-blue-400 hover:text-blue-600 transition-colors cursor-pointer p-1 rounded-md hover:bg-blue-100/60"
                                     >
                                         <X size={16} />
@@ -529,7 +542,7 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
                     <InfoTooltip side="right" text="Manage your state licenses, trade certifications, safety training, machine experience, and employer designations below. You can search for a credential or add a custom one if it's not listed." />
                 </h3>
 
-                {savedPrimaryRole.role_id && bannerSuggestions.length > 0 && bannerDismissed && (
+                {allUserRoleIds.length > 0 && bannerSuggestions.length > 0 && bannerDismissed && (
                     <Button
                         type="button"
                         variant="outline"
@@ -537,7 +550,11 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
                         onClick={() => {
                             setBannerDismissed(false);
                             if (typeof window !== "undefined") {
-                                localStorage.removeItem(`cred_banner_dismissed_${savedPrimaryRole.role_id}`);
+                                const compKey = `cred_banner_dismissed_${allUserRoleIds.slice().sort().join("_")}`;
+                                localStorage.removeItem(compKey);
+                                if (savedPrimaryRole.role_id) {
+                                    localStorage.removeItem(`cred_banner_dismissed_${savedPrimaryRole.role_id}`);
+                                }
                             }
                         }}
                         className="text-xs font-semibold text-primary border-primary/30 hover:bg-primary/5 hover:border-primary shrink-0 self-start sm:self-auto h-8 px-3 cursor-pointer shadow-xs"

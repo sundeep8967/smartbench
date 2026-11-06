@@ -367,6 +367,65 @@ describe('Profile UI Tabs Functional Tests', () => {
         expect(screen.getByText('No')).toBeInTheDocument();
     });
 
+    it('CredentialsProfileTab: displays recommended credentials for both primary and secondary roles', async () => {
+        global.fetch = vi.fn().mockImplementation((url: string) => {
+            if (url.includes('/api/catalog')) {
+                return Promise.resolve({
+                    ok: true,
+                    json: () => Promise.resolve({
+                        trades: [
+                            { id: 'trade-elec', name: 'Electrical' },
+                            { id: 'trade-plumb', name: 'Plumbing' },
+                        ],
+                        roles: [
+                            { id: 'role-elec-jrn', name: 'Journeyman Electrician', trade_id: 'trade-elec' },
+                            { id: 'role-plumb-jrn', name: 'Journeyman Plumber', trade_id: 'trade-plumb' },
+                        ],
+                        specialties: [],
+                        certifications: [
+                            { id: 'c-elec', name: 'Journeyman Electrician License', credential_type: 'license', trade_id: 'trade-elec', role_id: 'role-elec-jrn' },
+                            { id: 'c-plumb', name: 'Journeyman Plumber License', credential_type: 'license', trade_id: 'trade-plumb', role_id: 'role-plumb-jrn' },
+                        ],
+                        roleCertifications: [
+                            { role_id: 'role-elec-jrn', system_certification_id: 'c-elec', tier: 'recommended' },
+                            { role_id: 'role-plumb-jrn', system_certification_id: 'c-plumb', tier: 'recommended' },
+                        ],
+                    }),
+                });
+            }
+            return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+        });
+
+        (actions.getWorkerRolesAction as any).mockResolvedValueOnce({
+            primaryRole: {
+                id: 'wr-1',
+                trade_id: 'trade-elec',
+                role_id: 'role-elec-jrn',
+                years_of_experience: 5,
+                specialties: [],
+            },
+            secondaryRoles: [
+                {
+                    id: 'wr-2',
+                    trade_id: 'trade-plumb',
+                    role_id: 'role-plumb-jrn',
+                    years_of_experience: 3,
+                    specialties: [],
+                }
+            ],
+            certifications: [],
+        });
+
+        render(<CredentialsProfileTab />);
+
+        await screen.findByText('Credentials & Experience');
+
+        // Both primary (Electrician) and secondary (Plumbing) credentials must appear in Recommended Credentials
+        expect(screen.getByText('💡 Recommended Credentials')).toBeInTheDocument();
+        expect(screen.getAllByText('Journeyman Electrician License').length).toBeGreaterThanOrEqual(1);
+        expect(screen.getAllByText('Journeyman Plumber License').length).toBeGreaterThanOrEqual(1);
+    });
+
     it('CredentialsProfileTab: gracefully falls back to all catalog items if user has no role/trade', async () => {
         global.fetch = vi.fn().mockImplementation((url: string) => {
             if (url.includes('/api/catalog')) {
