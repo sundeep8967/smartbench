@@ -340,6 +340,26 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
             return;
         }
 
+        if (!toolsEquipment || !toolsEquipment.trim()) {
+            toast({ title: "Tools & Equipment required", description: "Please list the tools and equipment you bring to job sites.", variant: "destructive" });
+            setLoading(false);
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: false } }));
+                window.dispatchEvent(new CustomEvent("employeeProfileSaveStatus", { detail: { isSaving: false } }));
+            }
+            return;
+        }
+
+        if (!aboutMe || !aboutMe.trim()) {
+            toast({ title: "About Me required", description: "Please provide a brief description of your background and experience.", variant: "destructive" });
+            setLoading(false);
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: false } }));
+                window.dispatchEvent(new CustomEvent("employeeProfileSaveStatus", { detail: { isSaving: false } }));
+            }
+            return;
+        }
+
         try {
             await updateMarketplacePreferencesAction({
                 worker_id: targetUserId,
@@ -559,7 +579,7 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                 <CardHeader>
                     <CardTitle className="text-lg font-bold text-gray-900 flex items-center gap-2">
                         <Wrench className="h-5 w-5 text-primary" />
-                        Tools &amp; Equipment
+                        <span>Tools &amp; Equipment <span className="text-red-500">*</span></span>
                         <InfoTooltip text="List the hand tools, power tools, safety equipment, or work vehicle you bring to job sites. Providing an accurate tool list helps contractors match you with jobs that require specific equipment." />
                     </CardTitle>
                 </CardHeader>
@@ -572,6 +592,7 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                         placeholder="e.g. Standard electrician hand tool pouch, cordless drills (DeWalt 20V), 6ft step ladder, multimeter, PPE hardhat & boots, reliable pickup truck..."
                         rows={4}
                         className="font-medium text-sm leading-relaxed"
+                        required
                     />
                 </CardContent>
             </Card>
@@ -581,7 +602,7 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                 <CardHeader>
                     <CardTitle className="text-lg font-bold text-gray-900 flex items-center gap-2">
                         <User className="h-5 w-5 text-primary" />
-                        About Me
+                        <span>About Me <span className="text-red-500">*</span></span>
                         <InfoTooltip text="Provide information about your overall construction experience, daily work in your current job, and your core skills." />
                     </CardTitle>
                 </CardHeader>
@@ -594,6 +615,7 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                         placeholder="Provide a little information about your overall construction experience. What do you do daily in your current job? What are your core skills?"
                         rows={4}
                         className="font-medium text-sm leading-relaxed"
+                        required
                     />
                 </CardContent>
             </Card>

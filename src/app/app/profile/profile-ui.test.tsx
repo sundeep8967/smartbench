@@ -260,6 +260,7 @@ describe('Profile UI Tabs Functional Tests', () => {
                     earliest_start_time: '06:00',
                     latest_end_time: '17:00',
                     tools_equipment: 'Hand tools',
+                    about_me: 'Experienced electrician with 10 years experience.',
                 }}
             />
         );
