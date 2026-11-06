@@ -397,11 +397,6 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                             </span>
                             <InfoTooltip text="Set the maximum distance you are willing to travel from your home location for job bookings." />
                         </div>
-                        {travelRadius === null && (
-                            <span className="text-xs font-semibold px-2 py-0.5 rounded bg-gray-200 text-gray-600 border border-gray-300">
-                                Not Configured
-                            </span>
-                        )}
                     </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
@@ -464,11 +459,6 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                             <span>Start &amp; End Times <span className="text-red-500">*</span></span>
                             <InfoTooltip text="Define your standard start and end times for daily shifts and booking requests." />
                         </div>
-                        {!hasTimesSet && (
-                            <span className="text-xs font-semibold px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
-                                Required
-                            </span>
-                        )}
                     </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-6">

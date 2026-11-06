@@ -240,15 +240,16 @@ describe('Profile UI Tabs Functional Tests', () => {
             />
         );
 
-        expect(screen.getByText('Not Configured')).toBeInTheDocument();
+        // Status pill was removed from header
+        expect(screen.queryByText('Not Configured')).not.toBeInTheDocument();
+        expect(screen.queryByText('Required')).not.toBeInTheDocument();
         const milesInput = screen.getByRole('spinbutton') as HTMLInputElement;
         expect(milesInput.value).toBe('');
         expect(milesInput.placeholder).toBe('');
 
-        // Entering a value activates the card
+        // Entering a value updates the input and activates the card
         fireEvent.change(milesInput, { target: { value: '45' } });
         expect(milesInput.value).toBe('45');
-        expect(screen.queryByText('Not Configured')).not.toBeInTheDocument();
     });
 
     it('MarketplacePreferencesTab: changes travel radius and tools, then triggers save action', async () => {
