@@ -62,10 +62,23 @@ export async function GET(request: NextRequest) {
         .eq('status', 'Active');
 
     const memberCompanyMap = new Map<string, any>();
+    const workerCompanyIdMap = new Map<string, string>();
     (memberships || []).forEach((m: any) => {
         if (m.companies) {
             memberCompanyMap.set(m.user_id, m.companies);
+            workerCompanyIdMap.set(m.user_id, m.company_id);
         }
+    });
+
+    // 3. Verify worker rates
+    const { data: workerRates } = await adminDb
+        .from('worker_rates')
+        .select('worker_id, company_id, hourly_rate')
+        .in('worker_id', workerIds);
+
+    const rateMap = new Map<string, number>();
+    (workerRates || []).forEach((r: any) => {
+        rateMap.set(`${r.worker_id}:${r.company_id}`, Number(r.hourly_rate));
     });
 
     const invalidItems: Array<{
@@ -191,6 +204,18 @@ export async function GET(request: NextRequest) {
             continue;
         }
 
+        const approvedStates = ['Profile_Complete', 'Listed'];
+        if (!approvedStates.includes(u.user_state)) {
+            invalidItems.push({
+                id: item.id,
+                worker_id: item.worker_id,
+                worker_name: workerName,
+                reason: `Worker profile has not been approved by their company administrator.`,
+            });
+            errors.push(`${workerName}'s profile has not been approved by their administrator.`);
+            continue;
+        }
+
         if (!profileSet.has(item.worker_id)) {
             invalidItems.push({
                 id: item.id,
@@ -223,6 +248,20 @@ export async function GET(request: NextRequest) {
                 reason: `The lending company (${company.name}) is no longer active.`,
             });
             errors.push(`The lending company supplying ${workerName} is no longer active.`);
+            continue;
+        }
+
+        // Check worker has an active positive lending rate
+        const lenderCId = workerCompanyIdMap.get(item.worker_id);
+        const rateVal = lenderCId ? rateMap.get(`${item.worker_id}:${lenderCId}`) : undefined;
+        if (!rateVal || isNaN(rateVal) || rateVal <= 0) {
+            invalidItems.push({
+                id: item.id,
+                worker_id: item.worker_id,
+                worker_name: workerName,
+                reason: `Worker does not have an active lending rate configured.`,
+            });
+            errors.push(`${workerName} does not have an active lending rate set by their administrator.`);
             continue;
         }
     }

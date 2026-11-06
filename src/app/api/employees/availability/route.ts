@@ -155,19 +155,81 @@ export async function POST(request: NextRequest) {
         ? Array.from(new Set(available_dates.filter((d: string) => typeof d === "string" && d.slice(0, 10) >= todayIso))).sort()
         : [];
 
-    // Mandatory Insurance Gate: If setting active dates, the company MUST have active GL, WC, and Auto coverage
+    // Verification Gates when activating availability dates:
+    // 1. Mandatory Insurance Gate (GL, WC, Auto)
+    // 2. Worker Profile Approval Gate (user_state must be 'Profile_Complete' or 'Listed')
+    // 3. Worker Lending Rate Gate (hourly_rate in worker_rates must be > 0)
+    // 4. Worker Marketplace Profile Gate (travel radius, shift times, tools, about me)
     if (cleanedAvailableDates.length > 0) {
-        const { data: insuranceRows } = await adminSupabase
-            .from("insurance_policies")
-            .select("insurance_type, expiration_date, is_active, is_self_certified_by_lender")
-            .eq("company_id", member.company_id)
-            .eq("is_active", true);
+        // Fetch worker user state, rate, and profile
+        const [userCheck, rateCheck, profileCheck, insuranceCheck] = await Promise.all([
+            (adminSupabase.from("users") as any)
+                .select("id, full_name, user_state, is_banned")
+                .eq("id", targetWorkerId)
+                .maybeSingle(),
+            adminSupabase
+                .from("worker_rates")
+                .select("hourly_rate")
+                .eq("worker_id", targetWorkerId)
+                .eq("company_id", member.company_id)
+                .maybeSingle(),
+            (adminSupabase.from("worker_profiles") as any)
+                .select("travel_radius_miles, max_travel_distance_miles, earliest_start_time, latest_end_time, tools_equipment, about_me")
+                .eq("user_id", targetWorkerId)
+                .maybeSingle(),
+            adminSupabase
+                .from("insurance_policies")
+                .select("insurance_type, expiration_date, is_active, is_self_certified_by_lender")
+                .eq("company_id", member.company_id)
+                .eq("is_active", true),
+        ]);
 
+        const workerUser = userCheck?.data;
+        const workerRate = rateCheck?.data;
+        const workerProfile = profileCheck?.data;
+        const insuranceRows = insuranceCheck?.data || [];
+
+        // Check 1: User state approval
+        const approvedStates = ['Profile_Complete', 'Listed'];
+        if (!workerUser || !approvedStates.includes(workerUser.user_state)) {
+            const currentStatus = workerUser?.user_state || 'Pending_Profile';
+            return NextResponse.json({
+                error: `Cannot publish calendar availability to marketplace: Worker profile has not been approved by an administrator yet (current status: ${currentStatus}). Please review and approve their profile first.`
+            }, { status: 400 });
+        }
+
+        // Check 2: Lending rate configured
+        const hourlyRateNum = Number(workerRate?.hourly_rate);
+        if (!workerRate || isNaN(hourlyRateNum) || hourlyRateNum <= 0) {
+            return NextResponse.json({
+                error: "Cannot publish calendar availability to marketplace: An hourly lending rate has not been configured for this worker. Please set a valid hourly rate in the worker's financial settings first."
+            }, { status: 400 });
+        }
+
+        // Check 3: Marketplace preferences complete
+        const travelRadius = workerProfile?.travel_radius_miles ?? workerProfile?.max_travel_distance_miles;
+        const hasTravelRadius = typeof travelRadius === 'number' && travelRadius > 0;
+        const hasShiftTimes = Boolean(workerProfile?.earliest_start_time && workerProfile?.latest_end_time);
+        const hasTools = Boolean(workerProfile?.tools_equipment?.trim());
+        const hasAboutMe = Boolean(workerProfile?.about_me?.trim());
+
+        if (!hasTravelRadius || !hasShiftTimes || !hasTools || !hasAboutMe) {
+            const missingMarketplace = [];
+            if (!hasTravelRadius) missingMarketplace.push("Travel Radius");
+            if (!hasShiftTimes) missingMarketplace.push("Start & End Times");
+            if (!hasTools) missingMarketplace.push("Tools & Equipment");
+            if (!hasAboutMe) missingMarketplace.push("About Me");
+            return NextResponse.json({
+                error: `Cannot publish calendar availability to marketplace: Worker has incomplete marketplace preferences (${missingMarketplace.join(", ")}).`
+            }, { status: 400 });
+        }
+
+        // Check 4: Insurance
         const now = new Date();
         const isPolicyValid = (p: any) =>
             Boolean(p.is_self_certified_by_lender) || (Boolean(p.expiration_date) && new Date(p.expiration_date) > now);
 
-        const policies = insuranceRows || [];
+        const policies = insuranceRows;
         const hasGL = policies.some((p: any) =>
             (p.insurance_type === 'General_Liability' || p.insurance_type === 'General Liability') && isPolicyValid(p)
         );

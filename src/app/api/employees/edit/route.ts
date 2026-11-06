@@ -278,10 +278,11 @@ export async function POST(request: NextRequest) {
 
         // If approve flag is true, validate profile completeness before marking user_state as 'Profile_Complete'
         if (approve) {
-            const [workerUserData, workerProfileData, primaryRoleData] = await Promise.all([
+            const [workerUserData, workerProfileData, primaryRoleData, certsData] = await Promise.all([
                 (adminSupabase.from('users') as any).select('full_name, mobile_number').eq('id', workerId).maybeSingle(),
-                adminSupabase.from('worker_profiles').select('home_zip_code, home_city, languages').eq('user_id', workerId).maybeSingle(),
+                (adminSupabase.from('worker_profiles') as any).select('home_zip_code, home_city, languages, skills, travel_radius_miles, max_travel_distance_miles, earliest_start_time, latest_end_time, tools_equipment, about_me').eq('user_id', workerId).maybeSingle(),
                 adminSupabase.from('worker_roles').select('id, trade_id, role_id').eq('worker_id', workerId).eq('role_type', 'primary').maybeSingle(),
+                adminSupabase.from('worker_certifications').select('id').eq('worker_id', workerId),
             ]);
 
             const hasName = Boolean(workerUserData.data?.full_name?.trim());
@@ -292,13 +293,31 @@ export async function POST(request: NextRequest) {
                 ? workerProfileData.data.languages.some((l: any) => l.name === 'English' && l.proficiency)
                 : false;
 
-            if (!hasPrimaryRole || !hasName || !hasPhone || !hasAddress || !hasEnglishProficiency) {
+            const workerSkills = (workerProfileData.data?.skills && typeof workerProfileData.data.skills === 'object' && !Array.isArray(workerProfileData.data.skills))
+                ? workerProfileData.data.skills
+                : {};
+            const holdsRecommended = workerSkills.holds_recommended_credentials !== false;
+            const certsCount = Array.isArray(certsData.data) ? certsData.data.length : 0;
+            const hasCredentialsRequirement = !holdsRecommended || certsCount > 0;
+
+            const travelRadius = workerProfileData.data?.travel_radius_miles ?? workerProfileData.data?.max_travel_distance_miles;
+            const hasTravelRadius = typeof travelRadius === 'number' && travelRadius > 0;
+            const hasShiftTimes = Boolean(workerProfileData.data?.earliest_start_time && workerProfileData.data?.latest_end_time);
+            const hasTools = Boolean(workerProfileData.data?.tools_equipment?.trim());
+            const hasAboutMe = Boolean(workerProfileData.data?.about_me?.trim());
+
+            if (!hasPrimaryRole || !hasName || !hasPhone || !hasAddress || !hasEnglishProficiency || !hasCredentialsRequirement || !hasTravelRadius || !hasShiftTimes || !hasTools || !hasAboutMe) {
                 const missing = [];
                 if (!hasPrimaryRole) missing.push("Primary Trade & Role");
                 if (!hasName) missing.push("Full Name");
                 if (!hasPhone) missing.push("Phone Number");
                 if (!hasAddress) missing.push("Home Address / Zip");
                 if (!hasEnglishProficiency) missing.push("English Proficiency");
+                if (!hasCredentialsRequirement) missing.push("Credentials (or toggle No)");
+                if (!hasTravelRadius) missing.push("Travel Radius");
+                if (!hasShiftTimes) missing.push("Shift Start & End Times");
+                if (!hasTools) missing.push("Tools & Equipment");
+                if (!hasAboutMe) missing.push("About Me");
                 return NextResponse.json(
                     { error: `Cannot approve profile: Worker is missing required fields (${missing.join(", ")}).` },
                     { status: 400 }

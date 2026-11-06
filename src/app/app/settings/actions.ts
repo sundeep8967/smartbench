@@ -971,7 +971,7 @@ export async function submitWorkerOnboardingAction() {
     // Validate required fields before allowing submission
     const [userData, workerProfile, primaryRole, certs] = await Promise.all([
         (adminSupabase.from('users') as any).select('full_name, mobile_number').eq('id', user.id).maybeSingle(),
-        adminSupabase.from('worker_profiles').select('home_zip_code, home_city, languages, skills').eq('user_id', user.id).maybeSingle(),
+        (adminSupabase.from('worker_profiles') as any).select('home_zip_code, home_city, languages, skills, travel_radius_miles, max_travel_distance_miles, earliest_start_time, latest_end_time, tools_equipment, about_me').eq('user_id', user.id).maybeSingle(),
         adminSupabase.from('worker_roles').select('id, trade_id, role_id').eq('worker_id', user.id).eq('role_type', 'primary').maybeSingle(),
         adminSupabase.from('worker_certifications').select('id').eq('worker_id', user.id),
     ]);
@@ -994,7 +994,14 @@ export async function submitWorkerOnboardingAction() {
     const certsCount = Array.isArray(certs.data) ? certs.data.length : 0;
     const hasCredentialsRequirement = !holdsRecommended || certsCount > 0;
 
-    if (!hasName || !hasPhone || !hasAddress || !hasEnglishProficiency || !hasPrimaryRole || !hasCredentialsRequirement) {
+    // Marketplace Preferences tab requirements:
+    const travelRadius = workerProfile.data?.travel_radius_miles ?? workerProfile.data?.max_travel_distance_miles;
+    const hasTravelRadius = typeof travelRadius === 'number' && travelRadius > 0;
+    const hasShiftTimes = Boolean(workerProfile.data?.earliest_start_time && workerProfile.data?.latest_end_time);
+    const hasTools = Boolean(workerProfile.data?.tools_equipment?.trim());
+    const hasAboutMe = Boolean(workerProfile.data?.about_me?.trim());
+
+    if (!hasName || !hasPhone || !hasAddress || !hasEnglishProficiency || !hasPrimaryRole || !hasCredentialsRequirement || !hasTravelRadius || !hasShiftTimes || !hasTools || !hasAboutMe) {
         const missing = [];
         if (!hasName) missing.push("Full Name");
         if (!hasPhone) missing.push("Phone Number");
@@ -1002,6 +1009,10 @@ export async function submitWorkerOnboardingAction() {
         if (!hasEnglishProficiency) missing.push("English Proficiency");
         if (!hasPrimaryRole) missing.push("Primary Trade & Role");
         if (!hasCredentialsRequirement) missing.push("At least one Credential (or toggle No)");
+        if (!hasTravelRadius) missing.push("Travel Radius (Marketplace tab)");
+        if (!hasShiftTimes) missing.push("Start & End Times (Marketplace tab)");
+        if (!hasTools) missing.push("Tools & Equipment (Marketplace tab)");
+        if (!hasAboutMe) missing.push("About Me (Marketplace tab)");
         return { error: `Cannot submit for approval. Missing required fields: ${missing.join(", ")}` };
     }
 

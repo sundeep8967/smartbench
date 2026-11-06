@@ -165,13 +165,24 @@ export default function ProfilePage() {
             const loadedHasEnglish = Array.isArray(profileRes.data?.languages)
                 ? profileRes.data.languages.some((l: any) => l.name === 'English' && l.proficiency)
                 : false;
+
+            const loadedTravelRadius = profileRes.data?.travel_radius_miles ?? profileRes.data?.max_travel_distance_miles;
+            const hasTravelRadius = typeof loadedTravelRadius === 'number' && loadedTravelRadius > 0;
+            const hasTimes = Boolean(profileRes.data?.earliest_start_time && profileRes.data?.latest_end_time);
+            const hasTools = Boolean((profileRes.data as any)?.tools_equipment?.trim());
+            const hasAboutMe = Boolean((profileRes.data as any)?.about_me?.trim());
+
             const initialComplete = Boolean(
                 mergedUser.full_name?.trim() &&
                 mergedUser.phone?.trim() &&
                 (profileRes.data?.home_zip_code?.trim() || profileRes.data?.home_city?.trim()) &&
                 loadedHasEnglish &&
                 mergedUser.hasPrimaryRole &&
-                meetsCredentials
+                meetsCredentials &&
+                hasTravelRadius &&
+                hasTimes &&
+                hasTools &&
+                hasAboutMe
             );
 
             // Broadcast user_state and role info to the global header
@@ -337,6 +348,12 @@ export default function ProfilePage() {
     const holdsRecommended = workerSkills.holds_recommended_credentials !== false;
     const meetsCredentials = !holdsRecommended || workerCertsCount > 0;
 
+    const travelRadius = workerProfile?.travel_radius_miles ?? workerProfile?.max_travel_distance_miles;
+    const hasTravelRadius = typeof travelRadius === 'number' && travelRadius > 0;
+    const hasShiftTimes = Boolean(workerProfile?.earliest_start_time && workerProfile?.latest_end_time);
+    const hasTools = Boolean(workerProfile?.tools_equipment?.trim());
+    const hasAboutMe = Boolean(workerProfile?.about_me?.trim());
+
     // Check completion criteria across all required profile fields
     const missingFields: string[] = [];
     if (!userData?.full_name?.trim()) missingFields.push("Full Name (General tab)");
@@ -345,6 +362,10 @@ export default function ProfilePage() {
     if (!hasEnglishProficiency) missingFields.push("English Proficiency (General tab)");
     if (!userData?.hasPrimaryRole) missingFields.push("Primary Trade & Role (My Job tab)");
     if (!meetsCredentials) missingFields.push("Credentials (Credentials tab)");
+    if (!hasTravelRadius) missingFields.push("Travel Radius (Marketplace tab)");
+    if (!hasShiftTimes) missingFields.push("Start & End Times (Marketplace tab)");
+    if (!hasTools) missingFields.push("Tools & Equipment (Marketplace tab)");
+    if (!hasAboutMe) missingFields.push("About Me (Marketplace tab)");
 
     const isProfileComplete = missingFields.length === 0;
 
