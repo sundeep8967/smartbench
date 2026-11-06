@@ -51,8 +51,8 @@ vi.mock('@supabase/ssr', () => ({
                 return {
                     select: vi.fn().mockReturnValue(createChainableMock({
                         data: [
-                            { user_id: 'worker-1', user: { full_name: 'John Doe' }, home_zip_code: '55044', travel_radius_miles: 55 },
-                            { user_id: 'worker-2', user: { full_name: 'Jane Smith' }, home_zip_code: '90210', travel_radius_miles: 25 }
+                            { user_id: 'worker-1', user: { full_name: 'John Doe', user_state: 'Profile_Complete' }, home_zip_code: '55044', travel_radius_miles: 55, earliest_start_time: '07:00', latest_end_time: '17:00' },
+                            { user_id: 'worker-2', user: { full_name: 'Jane Smith', user_state: 'Listed' }, home_zip_code: '90210', travel_radius_miles: 25, earliest_start_time: '08:00', latest_end_time: '16:00' }
                         ],
                         error: null
                     }))

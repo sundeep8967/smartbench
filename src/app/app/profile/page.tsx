@@ -64,6 +64,7 @@ export default function ProfilePage() {
     });
 
     const [workerRates, setWorkerRates] = useState<any>(null);
+    const [workerCertsCount, setWorkerCertsCount] = useState<number>(0);
     const adminControlsRef = useRef<AdminRateControlsRef>(null);
 
     // Compute whether current user is Company Admin (or manager/superadmin)
@@ -100,7 +101,7 @@ export default function ProfilePage() {
             const { data: { user }, error: userError } = await supabase.auth.getUser();
             if (userError || !user) { setLoadingPage(false); return; }
 
-            const [userRes, profileRes, prefsRes, memberRes, rolesRes, rejectionRes, ratesRes] = await Promise.all([
+            const [userRes, profileRes, prefsRes, memberRes, rolesRes, rejectionRes, ratesRes, certsRes] = await Promise.all([
                 (supabase.from("users") as any).select("id, email, full_name, mobile_number, avatar_url, user_state").eq("id", user.id).maybeSingle(),
                 supabase.from("worker_profiles").select("*").eq("user_id", user.id).maybeSingle(),
                 supabase.from("user_preferences").select("*").eq("user_id", user.id).maybeSingle(),
@@ -108,6 +109,7 @@ export default function ProfilePage() {
                 supabase.from("worker_roles").select("id, trade_id, role_id, years_of_experience, role_type").eq("worker_id", user.id),
                 (supabase.from("notifications") as any).select("message, created_at").eq("user_id", user.id).eq("title", "Profile Needs Revision").order("created_at", { ascending: false }).limit(1).maybeSingle(),
                 (supabase.from("worker_rates") as any).select("*").eq("worker_id", user.id).maybeSingle(),
+                supabase.from("worker_certifications").select("id").eq("worker_id", user.id),
             ]);
 
             const currentAvatar = profileRes.data?.photo_url || (userRes.data as any)?.avatar_url || user.user_metadata?.avatar_url || user.user_metadata?.picture || "";
@@ -151,15 +153,36 @@ export default function ProfilePage() {
                 console.error("Failed to check delegate status:", err);
             }
 
+            const certCount = Array.isArray(certsRes.data) ? certsRes.data.length : 0;
+            setWorkerCertsCount(certCount);
+
+            const workerSkills = (profileRes.data?.skills && typeof profileRes.data.skills === 'object' && !Array.isArray(profileRes.data.skills))
+                ? profileRes.data.skills
+                : {};
+            const holdsRecommended = workerSkills.holds_recommended_credentials !== false;
+            const meetsCredentials = !holdsRecommended || certCount > 0;
+
             const loadedHasEnglish = Array.isArray(profileRes.data?.languages)
                 ? profileRes.data.languages.some((l: any) => l.name === 'English' && l.proficiency)
                 : false;
+
+            const loadedTravelRadius = profileRes.data?.travel_radius_miles ?? profileRes.data?.max_travel_distance_miles;
+            const hasTravelRadius = typeof loadedTravelRadius === 'number' && loadedTravelRadius > 0;
+            const hasTimes = Boolean(profileRes.data?.earliest_start_time && profileRes.data?.latest_end_time);
+            const hasTools = Boolean((profileRes.data as any)?.tools_equipment?.trim());
+            const hasAboutMe = Boolean((profileRes.data as any)?.about_me?.trim());
+
             const initialComplete = Boolean(
                 mergedUser.full_name?.trim() &&
                 mergedUser.phone?.trim() &&
                 (profileRes.data?.home_zip_code?.trim() || profileRes.data?.home_city?.trim()) &&
                 loadedHasEnglish &&
-                mergedUser.hasPrimaryRole
+                mergedUser.hasPrimaryRole &&
+                meetsCredentials &&
+                hasTravelRadius &&
+                hasTimes &&
+                hasTools &&
+                hasAboutMe
             );
 
             // Broadcast user_state and role info to the global header
@@ -319,6 +342,18 @@ export default function ProfilePage() {
         ? workerProfile.languages.some((l: any) => l.name === 'English' && l.proficiency)
         : false;
 
+    const workerSkills = (workerProfile?.skills && typeof workerProfile.skills === 'object' && !Array.isArray(workerProfile.skills))
+        ? workerProfile.skills
+        : {};
+    const holdsRecommended = workerSkills.holds_recommended_credentials !== false;
+    const meetsCredentials = !holdsRecommended || workerCertsCount > 0;
+
+    const travelRadius = workerProfile?.travel_radius_miles ?? workerProfile?.max_travel_distance_miles;
+    const hasTravelRadius = typeof travelRadius === 'number' && travelRadius > 0;
+    const hasShiftTimes = Boolean(workerProfile?.earliest_start_time && workerProfile?.latest_end_time);
+    const hasTools = Boolean(workerProfile?.tools_equipment?.trim());
+    const hasAboutMe = Boolean(workerProfile?.about_me?.trim());
+
     // Check completion criteria across all required profile fields
     const missingFields: string[] = [];
     if (!userData?.full_name?.trim()) missingFields.push("Full Name (General tab)");
@@ -326,6 +361,11 @@ export default function ProfilePage() {
     if (!workerProfile?.home_zip_code?.trim() && !workerProfile?.home_city?.trim()) missingFields.push("Home Address / City / Zip (General tab)");
     if (!hasEnglishProficiency) missingFields.push("English Proficiency (General tab)");
     if (!userData?.hasPrimaryRole) missingFields.push("Primary Trade & Role (My Job tab)");
+    if (!meetsCredentials) missingFields.push("Credentials (Credentials tab)");
+    if (!hasTravelRadius) missingFields.push("Travel Radius (Marketplace tab)");
+    if (!hasShiftTimes) missingFields.push("Start & End Times (Marketplace tab)");
+    if (!hasTools) missingFields.push("Tools & Equipment (Marketplace tab)");
+    if (!hasAboutMe) missingFields.push("About Me (Marketplace tab)");
 
     const isProfileComplete = missingFields.length === 0;
 

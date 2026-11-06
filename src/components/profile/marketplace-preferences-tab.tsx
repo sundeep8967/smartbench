@@ -340,6 +340,26 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
             return;
         }
 
+        if (!toolsEquipment || !toolsEquipment.trim()) {
+            toast({ title: "Tools & Equipment required", description: "Please list the tools and equipment you bring to job sites.", variant: "destructive" });
+            setLoading(false);
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: false } }));
+                window.dispatchEvent(new CustomEvent("employeeProfileSaveStatus", { detail: { isSaving: false } }));
+            }
+            return;
+        }
+
+        if (!aboutMe || !aboutMe.trim()) {
+            toast({ title: "About Me required", description: "Please provide a brief description of your background and experience.", variant: "destructive" });
+            setLoading(false);
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: false } }));
+                window.dispatchEvent(new CustomEvent("employeeProfileSaveStatus", { detail: { isSaving: false } }));
+            }
+            return;
+        }
+
         try {
             await updateMarketplacePreferencesAction({
                 worker_id: targetUserId,
@@ -383,19 +403,20 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
     return (
         <form id="profile-preferences-form" onSubmit={handleSubmit} className="space-y-6">
             {/* Travel Radius Card */}
-            <Card className="border border-card-border shadow-sm">
+            <Card className={`border transition-all shadow-sm ${
+                travelRadius === null 
+                    ? "border-gray-200 bg-gray-50/70" 
+                    : "border-card-border bg-white"
+            }`}>
                 <CardHeader>
-                    <CardTitle className="text-lg font-bold text-gray-900 flex items-center justify-between">
+                    <CardTitle className="text-lg font-bold flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                            <Navigation className="h-5 w-5 text-primary" />
-                            <span>Travel Radius <span className="text-red-500">*</span></span>
+                            <Navigation className={`h-5 w-5 ${travelRadius !== null ? 'text-primary' : 'text-gray-400'}`} />
+                            <span className={travelRadius !== null ? 'text-gray-900' : 'text-gray-500'}>
+                                Travel Radius <span className="text-red-500">*</span>
+                            </span>
                             <InfoTooltip text="Set the maximum distance you are willing to travel from your home location for job bookings." />
                         </div>
-                        {travelRadius === null && (
-                            <span className="text-xs font-semibold px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
-                                Required
-                            </span>
-                        )}
                     </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
@@ -406,19 +427,19 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                                     min={5}
                                     max={150}
                                     step={5}
-                                    value={[travelRadius ?? 50]}
+                                    value={[travelRadius ?? 5]}
                                     onValueChange={(vals) => setTravelRadius(vals[0])}
                                     className="relative flex w-full touch-none select-none items-center h-5 cursor-pointer"
                                 >
                                     <SliderPrimitive.Track className="relative h-2.5 w-full grow overflow-hidden rounded-full bg-gray-200">
-                                        <SliderPrimitive.Range className={`absolute h-full rounded-full transition-all ${travelRadius !== null ? 'bg-primary' : 'bg-gray-300'}`} />
+                                        <SliderPrimitive.Range className={`absolute h-full rounded-full transition-all ${travelRadius !== null ? 'bg-primary' : 'bg-transparent'}`} />
                                     </SliderPrimitive.Track>
                                     <SliderPrimitive.Thumb className={`block h-5 w-5 rounded-full border-2 bg-white shadow-md ring-offset-white transition-all hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
-                                        travelRadius !== null ? 'border-primary ring-1 ring-primary/30' : 'border-gray-300'
+                                        travelRadius !== null ? 'border-primary ring-1 ring-primary/30' : 'border-gray-300 shadow-none'
                                     }`} />
                                 </SliderPrimitive.Root>
                             </div>
-                            <div className="flex justify-between text-xs text-text-tertiary">
+                            <div className={`flex justify-between text-xs ${travelRadius !== null ? 'text-text-tertiary' : 'text-gray-400'}`}>
                                 <span>5 miles</span>
                                 <span>50 miles</span>
                                 <span>100 miles</span>
@@ -431,16 +452,16 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                                 type="number"
                                 min="1"
                                 max="250"
-                                placeholder="e.g. 50"
+                                placeholder=""
                                 value={travelRadius !== null ? travelRadius : ""}
                                 onChange={(e) => {
-                                    const val = e.target.value;
+                                    const val = e.target.value.trim();
                                     setTravelRadius(val === "" ? null : Number(val));
                                 }}
-                                className="text-center font-bold text-base"
+                                className={`text-center font-bold text-base ${travelRadius === null ? 'bg-white border-gray-300 text-gray-700' : ''}`}
                                 required
                             />
-                            <span className="text-xs text-text-secondary font-medium">mi</span>
+                            <span className={`text-xs font-medium ${travelRadius !== null ? 'text-text-secondary' : 'text-gray-400'}`}>mi</span>
                         </div>
                     </div>
                     {travelRadius === null && (
@@ -458,11 +479,6 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                             <span>Start &amp; End Times <span className="text-red-500">*</span></span>
                             <InfoTooltip text="Define your standard start and end times for daily shifts and booking requests." />
                         </div>
-                        {!hasTimesSet && (
-                            <span className="text-xs font-semibold px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
-                                Required
-                            </span>
-                        )}
                     </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-6">
@@ -563,7 +579,7 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                 <CardHeader>
                     <CardTitle className="text-lg font-bold text-gray-900 flex items-center gap-2">
                         <Wrench className="h-5 w-5 text-primary" />
-                        Tools &amp; Equipment
+                        <span>Tools &amp; Equipment <span className="text-red-500">*</span></span>
                         <InfoTooltip text="List the hand tools, power tools, safety equipment, or work vehicle you bring to job sites. Providing an accurate tool list helps contractors match you with jobs that require specific equipment." />
                     </CardTitle>
                 </CardHeader>
@@ -576,6 +592,7 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                         placeholder="e.g. Standard electrician hand tool pouch, cordless drills (DeWalt 20V), 6ft step ladder, multimeter, PPE hardhat & boots, reliable pickup truck..."
                         rows={4}
                         className="font-medium text-sm leading-relaxed"
+                        required
                     />
                 </CardContent>
             </Card>
@@ -585,7 +602,7 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                 <CardHeader>
                     <CardTitle className="text-lg font-bold text-gray-900 flex items-center gap-2">
                         <User className="h-5 w-5 text-primary" />
-                        About Me
+                        <span>About Me <span className="text-red-500">*</span></span>
                         <InfoTooltip text="Provide information about your overall construction experience, daily work in your current job, and your core skills." />
                     </CardTitle>
                 </CardHeader>
@@ -598,12 +615,12 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                         placeholder="Provide a little information about your overall construction experience. What do you do daily in your current job? What are your core skills?"
                         rows={4}
                         className="font-medium text-sm leading-relaxed"
+                        required
                     />
                 </CardContent>
             </Card>
 
-            {/* Same-Day Opt-In Card (Only visible once company has opted in on Company Settings > Marketplace) */}
-            {slaStatus.companyAccepted && (
+            {/* Same-Day Opt-In Card */}
             <Card className="border border-card-border shadow-sm">
                 <CardHeader className="pb-3">
                     <CardTitle className="text-lg font-bold text-gray-900 flex items-center gap-2">
@@ -851,10 +868,8 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                     )}
                 </CardContent>
             </Card>
-            )}
 
-            {/* Ongoing Bookings Card (Only visible once company has opted in on Company Settings > Marketplace) */}
-            {ltSlaStatus.companyAccepted && (
+            {/* Ongoing Bookings Card */}
             <Card className="border border-card-border shadow-sm">
                 <CardHeader className="pb-3">
                     <CardTitle className="text-lg font-bold text-gray-900 flex items-center gap-2">
@@ -974,7 +989,6 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                     )}
                 </CardContent>
             </Card>
-            )}
 
             {/* Same-Day SLA Agreement Modal */}
             <SameDaySlaModal

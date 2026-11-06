@@ -42,6 +42,11 @@ describe('Profile Server Actions', () => {
             if (table === 'worker_profiles') {
                 return {
                     upsert: mockWorkerUpsert,
+                    select: vi.fn().mockReturnValue({
+                        eq: vi.fn().mockReturnValue({
+                            maybeSingle: vi.fn().mockResolvedValue({ data: { skills: {} }, error: null }),
+                        }),
+                    }),
                 };
             }
             return {};

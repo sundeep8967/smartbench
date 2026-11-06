@@ -207,7 +207,7 @@ export async function GET(request: NextRequest) {
         .from('worker_profiles')
         .select(`
             *,
-            user:users(full_name, email, is_shadow_banned)
+            user:users(id, full_name, email, user_state, is_shadow_banned)
         `)
         .in('user_id', listedWorkerIds)
         .limit(100);
@@ -224,18 +224,48 @@ export async function GET(request: NextRequest) {
     const { data: workersRaw, error } = await profilesQuery;
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-    // Filter shadow-banned users in JS (PostgREST dot-notation filter causes 400)
-    // Supabase returns joined user relation as array — extract first element
-    const workers = (workersRaw || []).map((w: any) => ({
-        ...w,
-        user: Array.isArray(w.user) ? w.user[0] : w.user,
-    })).filter((w: any) => w.user?.is_shadow_banned !== true);
-
     // Get rates
     const { data: rates } = await db
         .from('worker_rates')
         .select('worker_id, hourly_rate, overtime_rate');
     const ratesMap = new Map((rates || []).map((r: any) => [r.worker_id, r]));
+
+    // Filter shadow-banned users in JS (PostgREST dot-notation filter causes 400)
+    // Supabase returns joined user relation as array — extract first element.
+    // Also enforce strict profile approval and marketplace readiness:
+    // 1. Worker user_state must be 'Profile_Complete' or 'Listed'
+    // 2. Worker must have an active positive hourly rate (hourly_rate > 0)
+    // 3. Worker must have complete marketplace preferences (travel radius > 0, shift times)
+    const workers = (workersRaw || []).map((w: any) => ({
+        ...w,
+        user: Array.isArray(w.user) ? w.user[0] : w.user,
+    })).filter((w: any) => {
+        if (w.user?.is_shadow_banned === true) return false;
+        
+        // Strict approval verification
+        const userState = w.user?.user_state;
+        if (userState !== 'Profile_Complete' && userState !== 'Listed') {
+            return false;
+        }
+
+        // Strict rate verification: worker must have a positive lending rate configured
+        const rateRecord = ratesMap.get(w.user_id);
+        const hourlyRateVal = Number(rateRecord?.hourly_rate);
+        if (!rateRecord || isNaN(hourlyRateVal) || hourlyRateVal <= 0) {
+            return false;
+        }
+
+        // Strict marketplace preferences verification
+        const radius = w.travel_radius_miles ?? w.max_travel_distance_miles;
+        if (typeof radius !== 'number' || radius <= 0) {
+            return false;
+        }
+        if (!w.earliest_start_time || !w.latest_end_time) {
+            return false;
+        }
+
+        return true;
+    });
 
     // Get structured roles (with specialties) for all listed workers
     const { data: workerRoles } = await (db as any)

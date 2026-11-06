@@ -20,7 +20,7 @@ describe('/api/cart/validate', () => {
         vi.clearAllMocks();
 
         cartItemsData = [{ id: 'cart_1', worker_id: 'w_1' }];
-        workerUsersData = [{ id: 'w_1', full_name: 'Heather W.', is_banned: false }];
+        workerUsersData = [{ id: 'w_1', full_name: 'Heather W.', is_banned: false, user_state: 'Profile_Complete' }];
         workerProfilesData = [{ user_id: 'w_1' }];
         membershipsData = [{ user_id: 'w_1', company_id: 'lender_1', status: 'Active', companies: { id: 'lender_1', name: 'Apex Coatings', is_banned: false } }];
 
@@ -88,6 +88,12 @@ describe('/api/cart/validate', () => {
                         update: vi.fn().mockReturnValue({
                             eq: vi.fn().mockResolvedValue({ data: null, error: null }),
                         }),
+                    };
+                }
+                if (table === 'worker_rates') {
+                    return {
+                        select: vi.fn().mockReturnThis(),
+                        in: vi.fn().mockResolvedValue({ data: [{ worker_id: 'w_1', company_id: 'lender_1', hourly_rate: 55 }] }),
                     };
                 }
                 if (table === 'insurance_policies') {

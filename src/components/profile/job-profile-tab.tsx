@@ -726,11 +726,17 @@ export function JobProfileTab({ userId, initialData, onDirtyChange, onSaveSucces
                 window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty: false } }));
                 window.dispatchEvent(new CustomEvent("employeeProfileDirtyStatus", { detail: { isDirty: false } }));
                 // Clear the credential banner dismiss so it reappears after a job profile change
-                if (primaryRole.role_id) {
-                    localStorage.removeItem(`cred_banner_dismissed_${primaryRole.role_id}`);
-                    // Also notify the Credentials tab if it's already mounted
-                    window.dispatchEvent(new CustomEvent("jobProfileSaved", { detail: { role_id: primaryRole.role_id } }));
-                }
+                const allRoleIds = [primaryRole.role_id, ...(secondaryRoles || []).map((r) => r.role_id)].filter(Boolean);
+                allRoleIds.forEach((rid) => {
+                    localStorage.removeItem(`cred_banner_dismissed_${rid}`);
+                });
+                // Also notify the Credentials tab if it's already mounted
+                window.dispatchEvent(new CustomEvent("jobProfileSaved", {
+                    detail: {
+                        role_id: primaryRole.role_id,
+                        role_ids: allRoleIds,
+                    }
+                }));
             }
             toast({
                 title: "Job Profile Updated",

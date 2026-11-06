@@ -117,12 +117,21 @@ export async function GET(
         return NextResponse.json({ error: "Worker not found or unavailable." }, { status: 404 });
     }
 
-    // Get the worker's user profile (masked)
+    // Get the worker's user profile (masked) and verification status
     const { data: workerUser } = await adminSupabase
         .from('users')
-        .select('full_name')
+        .select('full_name, user_state, is_banned')
         .eq('id', workerId)
         .maybeSingle();
+
+    if (!workerUser || workerUser.is_banned) {
+        return NextResponse.json({ error: "Worker not found or unavailable." }, { status: 404 });
+    }
+
+    const approvedStates = ['Profile_Complete', 'Listed'];
+    if (!approvedStates.includes(workerUser.user_state)) {
+        return NextResponse.json({ error: "This worker is not currently listed or available on the marketplace." }, { status: 404 });
+    }
 
     const nameParts = (workerUser?.full_name || "Worker").split(" ");
     const displayName = nameParts[0] + (nameParts[1] ? ` ${nameParts[1][0]}.` : "");
@@ -141,6 +150,11 @@ export async function GET(
         .eq('worker_id', workerId)
         .eq('company_id', lenderCompanyId)
         .maybeSingle();
+
+    const hourlyRateNum = Number(rate?.hourly_rate);
+    if (!rate || isNaN(hourlyRateNum) || hourlyRateNum <= 0) {
+        return NextResponse.json({ error: "This worker does not have an active lending rate and is unavailable for booking." }, { status: 404 });
+    }
 
     // Roles & Specialties
     const { data: workerRoles } = await adminSupabase

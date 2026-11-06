@@ -259,6 +259,16 @@ describe('POST /api/employees/edit RBAC', () => {
                         }),
                     };
                 }
+                if (table === 'worker_certifications') {
+                    return {
+                        select: vi.fn().mockReturnValue({
+                            eq: vi.fn().mockResolvedValue({
+                                data: [{ id: 'cert_1' }],
+                                error: null,
+                            }),
+                        }),
+                    };
+                }
                 return {
                     update: vi.fn().mockReturnValue({ eq: vi.fn().mockResolvedValue({ error: null }) }),
                     insert: vi.fn().mockResolvedValue({ error: null }),

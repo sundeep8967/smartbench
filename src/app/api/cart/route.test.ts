@@ -28,7 +28,16 @@ describe('/api/cart', () => {
             in: vi.fn().mockReturnThis(),
             order: vi.fn().mockReturnThis(),
             single: vi.fn().mockResolvedValue({ data: { company_id: 'comp_1', roles: ['Admin'] } }),
-            maybeSingle: vi.fn().mockResolvedValue({ data: { company_id: 'comp_1', roles: ['Admin'], companies: { id: 'comp_2', is_banned: false }, is_banned: false } }),
+            maybeSingle: vi.fn().mockResolvedValue({
+                data: {
+                    company_id: 'comp_1',
+                    roles: ['Admin'],
+                    companies: { id: 'comp_2', is_banned: false },
+                    is_banned: false,
+                    user_state: 'Profile_Complete',
+                    hourly_rate: 50,
+                }
+            }),
             then: (resolve: any) => resolve({ data: [{ company_id: 'comp_1', roles: ['Admin'] }], error: null }),
         };
 
@@ -143,8 +152,12 @@ describe('/api/cart', () => {
 
             const mockInsertedData = { id: 'new_item_1' };
             mockSupabase.maybeSingle
-                .mockResolvedValueOnce({ data: { id: 'w_1', is_banned: false } }) // For workerCheck
+                .mockResolvedValueOnce({ data: { id: 'w_1', is_banned: false, user_state: 'Profile_Complete' } }) // For workerCheck
                 .mockResolvedValueOnce({ data: { company_id: 'comp_2', status: 'Active', companies: { id: 'comp_2', is_banned: false } } }) // For memberCheck
+                .mockResolvedValueOnce({ data: { hourly_rate: 50 } }) // For workerRateCheck
+                .mockResolvedValueOnce({ data: null }) // For workerProfile
+                .mockResolvedValueOnce({ data: null }) // For workerAvail
+                .mockResolvedValueOnce({ data: { id: 'comp_2', same_day_opt_in: true } }) // For lenderComp
                 .mockResolvedValueOnce({ data: null }) // For existing check
                 .mockResolvedValueOnce({ data: mockInsertedData, error: null }); // For insert query
 
@@ -167,8 +180,9 @@ describe('/api/cart', () => {
             });
 
             mockSupabase.maybeSingle
-                .mockResolvedValueOnce({ data: { id: 'w_1', is_banned: false } }) // For workerCheck
+                .mockResolvedValueOnce({ data: { id: 'w_1', is_banned: false, user_state: 'Profile_Complete' } }) // For workerCheck
                 .mockResolvedValueOnce({ data: { company_id: 'comp_2', status: 'Active', companies: { id: 'comp_2', is_banned: false } } }) // For memberCheck
+                .mockResolvedValueOnce({ data: { hourly_rate: 50 } }) // For workerRateCheck
                 .mockResolvedValueOnce({ data: { id: 'existing_item_1' } }); // For existing check
 
             const res = await POST(req);
@@ -205,7 +219,7 @@ describe('/api/cart', () => {
             });
 
             mockSupabase.maybeSingle
-                .mockResolvedValueOnce({ data: { id: 'w_deleted_comp', is_banned: false } }) // For workerCheck
+                .mockResolvedValueOnce({ data: { id: 'w_deleted_comp', is_banned: false, user_state: 'Profile_Complete' } }) // For workerCheck
                 .mockResolvedValueOnce({ data: null }); // memberCheck fails (company inactive or deleted)
 
             const res = await POST(req);
