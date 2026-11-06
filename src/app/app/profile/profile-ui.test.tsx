@@ -352,6 +352,19 @@ describe('Profile UI Tabs Functional Tests', () => {
 
         // Universal cross-trade cert (OSHA 10) appears for all trades
         expect(screen.getByText('OSHA 10 Construction')).toBeInTheDocument();
+
+        // Check Recommended Credentials banner and Yes/No toggle
+        expect(screen.getByText('Do you hold any of the Recommended Credentials shown below?')).toBeInTheDocument();
+        expect(screen.getByText('💡 Recommended Credentials')).toBeInTheDocument();
+        const toggleBtn = screen.getByRole('switch');
+        expect(toggleBtn).toBeInTheDocument();
+        expect(toggleBtn).toHaveAttribute('aria-checked', 'true');
+        expect(screen.getByText('Yes')).toBeInTheDocument();
+
+        // Toggle to No
+        fireEvent.click(toggleBtn);
+        expect(toggleBtn).toHaveAttribute('aria-checked', 'false');
+        expect(screen.getByText('No')).toBeInTheDocument();
     });
 
     it('CredentialsProfileTab: gracefully falls back to all catalog items if user has no role/trade', async () => {

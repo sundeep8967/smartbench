@@ -102,6 +102,10 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
     const [initialSnapshot, setInitialSnapshot] = useState("");
     const [companyName, setCompanyName] = useState("");
 
+    // Toggle: Do you hold any of the Recommended Credentials shown below? (Default: true / Yes)
+    const [holdsRecommendedCredentials, setHoldsRecommendedCredentials] = useState<boolean>(true);
+    const [initialHoldsRecommended, setInitialHoldsRecommended] = useState<boolean>(true);
+
     // ── Suggestion banner ────────────────────────────────────────────────────
     const [bannerSuggestions, setBannerSuggestions] = useState<Array<{ id: string; name: string; credential_type: string }>>([]);
     const [bannerDismissed, setBannerDismissed] = useState(false);
@@ -156,10 +160,13 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
                 }));
 
                 const loadedCerts: Certification[] = rolesRes.certifications || [];
+                const loadedHoldsRec = (rolesRes as any).holdsRecommendedCredentials !== false;
 
                 setSavedPrimaryRole(pr);
                 setSavedSecondaryRoles(secRoles);
                 setCertifications(loadedCerts);
+                setHoldsRecommendedCredentials(loadedHoldsRec);
+                setInitialHoldsRecommended(loadedHoldsRec);
                 setCompanyName((rolesRes as any).companyName || "");
                 setInitialSnapshot(JSON.stringify(loadedCerts));
                 setIsLoaded(true);
@@ -210,7 +217,7 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
 
     // ── Dirty-state tracking ─────────────────────────────────────────────────
     const currentSnapshot = JSON.stringify(certifications);
-    const isDirty = isLoaded && initialSnapshot !== "" && currentSnapshot !== initialSnapshot;
+    const isDirty = isLoaded && initialSnapshot !== "" && (currentSnapshot !== initialSnapshot || holdsRecommendedCredentials !== initialHoldsRecommended);
     const lastDispatchedDirty = useRef<boolean | null>(null);
 
     useEffect(() => {
@@ -309,14 +316,16 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
             window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: true } }));
         }
         try {
-            // Pass saved roles back unchanged — only certifications are editable in this tab
+            // Pass saved roles back unchanged — only certifications & holdsRecommendedCredentials are editable in this tab
             await saveWorkerRolesAction({
                 primaryRole: savedPrimaryRole,
                 secondaryRoles: savedSecondaryRoles,
                 certifications,
+                holdsRecommendedCredentials,
                 targetUserId,
             });
             setInitialSnapshot(JSON.stringify(certifications));
+            setInitialHoldsRecommended(holdsRecommendedCredentials);
             lastDispatchedDirty.current = false;
             onDirtyChange?.(false);
             if (typeof window !== "undefined") {
@@ -418,7 +427,44 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
                     );
 
                     return (
-                        <div className="space-y-3">
+                        <div className="space-y-4">
+                            {/* Toggle: Do you hold any of the Recommended Credentials shown below? */}
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1 pb-1">
+                                <span className="text-sm font-bold text-gray-900">
+                                    Do you hold any of the Recommended Credentials shown below?
+                                </span>
+                                <button
+                                    type="button"
+                                    role="switch"
+                                    aria-checked={holdsRecommendedCredentials}
+                                    onClick={() => {
+                                        setHoldsRecommendedCredentials((prev) => !prev);
+                                    }}
+                                    className={`relative inline-flex h-7 w-16 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
+                                        holdsRecommendedCredentials ? "bg-slate-400" : "bg-slate-300"
+                                    }`}
+                                >
+                                    {/* Text embedded in toggle track */}
+                                    <span
+                                        aria-hidden="true"
+                                        className={`absolute text-[11px] font-bold tracking-wider select-none uppercase transition-opacity duration-200 ${
+                                            holdsRecommendedCredentials
+                                                ? "left-2 text-white opacity-100"
+                                                : "right-2 text-slate-600 opacity-100"
+                                        }`}
+                                    >
+                                        {holdsRecommendedCredentials ? "Yes" : "No"}
+                                    </span>
+                                    {/* White knob */}
+                                    <span
+                                        aria-hidden="true"
+                                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition-transform duration-200 ease-in-out ${
+                                            holdsRecommendedCredentials ? "translate-x-10" : "translate-x-1"
+                                        }`}
+                                    />
+                                </button>
+                            </div>
+
                             {/* Required group — mandatory for this role */}
                             {requiredSuggestions.length > 0 && (
                                 <div className="relative rounded-xl border border-red-200 bg-red-50 p-4 pr-10">
@@ -463,7 +509,7 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
                                         <X size={16} />
                                     </button>
                                     <p className="text-sm font-semibold text-blue-900 mb-2.5">
-                                        💡 Optional / Recommended for <span className="font-bold">{roleName}</span>
+                                        💡 Recommended Credentials
                                     </p>
                                     <div className="flex flex-wrap gap-2.5">
                                         {optionalSuggestions.map((cert) => renderSuggestionItem(cert, false))}

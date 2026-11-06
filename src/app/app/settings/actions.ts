@@ -315,11 +315,25 @@ export async function getWorkerRolesAction(targetUserId?: string) {
 
     const companyName = (member as any)?.companies?.name || '';
 
-    return { primaryRole, secondaryRoles, certifications, companyName };
+    // Fetch skills from worker_profiles to get holds_recommended_credentials flag
+    const { data: skillsRow } = await adminSupabase
+        .from('worker_profiles')
+        .select('skills')
+        .eq('user_id', effectiveUserId)
+        .maybeSingle();
+
+    const workerSkills = (skillsRow?.skills && typeof skillsRow.skills === 'object' && !Array.isArray(skillsRow.skills))
+        ? skillsRow.skills
+        : {};
+
+    const holdsRecommendedCredentials = workerSkills.holds_recommended_credentials !== false;
+
+    return { primaryRole, secondaryRoles, certifications, companyName, holdsRecommendedCredentials };
 }
 
 export async function saveWorkerRolesAction(data: {
     targetUserId?: string;
+    holdsRecommendedCredentials?: boolean;
     primaryRole: {
         trade_id: string;
         role_id: string;
@@ -564,10 +578,10 @@ export async function saveWorkerRolesAction(data: {
         }
     }
 
-    // 5. Update worker_profiles with trade and years_of_experience breakdown
+    // 5. Update worker_profiles with trade and years_of_experience breakdown (and skills if holdsRecommendedCredentials passed)
     const { data: existingProf } = await adminSupabase
         .from('worker_profiles')
-        .select('years_of_experience')
+        .select('years_of_experience, skills')
         .eq('user_id', effectiveUserId)
         .maybeSingle();
 
@@ -588,14 +602,26 @@ export async function saveWorkerRolesAction(data: {
         },
     };
 
+    const workerProfileUpsertData: Record<string, any> = {
+        user_id: effectiveUserId,
+        trade: primaryTradeName || null,
+        years_of_experience: updatedExp,
+        updated_at: new Date().toISOString()
+    };
+
+    if (data.holdsRecommendedCredentials !== undefined) {
+        const curSkills = (existingProf?.skills && typeof existingProf.skills === 'object' && !Array.isArray(existingProf.skills))
+            ? existingProf.skills
+            : {};
+        workerProfileUpsertData.skills = {
+            ...curSkills,
+            holds_recommended_credentials: Boolean(data.holdsRecommendedCredentials),
+        };
+    }
+
     await adminSupabase
         .from('worker_profiles')
-        .upsert({
-            user_id: effectiveUserId,
-            trade: primaryTradeName || null,
-            years_of_experience: updatedExp,
-            updated_at: new Date().toISOString()
-        }, { onConflict: 'user_id' });
+        .upsert(workerProfileUpsertData as any, { onConflict: 'user_id' });
 
     revalidatePath("/app/profile");
     revalidatePath(`/app/employee/${effectiveUserId}`);
@@ -943,10 +969,11 @@ export async function submitWorkerOnboardingAction() {
     if (!user) throw new Error("Unauthorized");
 
     // Validate required fields before allowing submission
-    const [userData, workerProfile, primaryRole] = await Promise.all([
+    const [userData, workerProfile, primaryRole, certs] = await Promise.all([
         (adminSupabase.from('users') as any).select('full_name, mobile_number').eq('id', user.id).maybeSingle(),
-        adminSupabase.from('worker_profiles').select('home_zip_code, home_city, languages').eq('user_id', user.id).maybeSingle(),
+        adminSupabase.from('worker_profiles').select('home_zip_code, home_city, languages, skills').eq('user_id', user.id).maybeSingle(),
         adminSupabase.from('worker_roles').select('id, trade_id, role_id').eq('worker_id', user.id).eq('role_type', 'primary').maybeSingle(),
+        adminSupabase.from('worker_certifications').select('id').eq('worker_id', user.id),
     ]);
 
     const hasName = Boolean(userData.data?.full_name?.trim());
@@ -957,13 +984,24 @@ export async function submitWorkerOnboardingAction() {
         ? workerProfile.data.languages.some((l: any) => l.name === 'English' && l.proficiency)
         : false;
 
-    if (!hasName || !hasPhone || !hasAddress || !hasEnglishProficiency || !hasPrimaryRole) {
+    // Credentials requirement:
+    // If holds_recommended_credentials === false (user toggled No to holding recommended credentials), requirement is satisfied.
+    // If holds_recommended_credentials is true (default Yes), user must have chosen/added at least 1 credential.
+    const workerSkills = (workerProfile.data?.skills && typeof workerProfile.data.skills === 'object' && !Array.isArray(workerProfile.data.skills))
+        ? workerProfile.data.skills
+        : {};
+    const holdsRecommended = workerSkills.holds_recommended_credentials !== false;
+    const certsCount = Array.isArray(certs.data) ? certs.data.length : 0;
+    const hasCredentialsRequirement = !holdsRecommended || certsCount > 0;
+
+    if (!hasName || !hasPhone || !hasAddress || !hasEnglishProficiency || !hasPrimaryRole || !hasCredentialsRequirement) {
         const missing = [];
         if (!hasName) missing.push("Full Name");
         if (!hasPhone) missing.push("Phone Number");
         if (!hasAddress) missing.push("Home Address / Zip");
         if (!hasEnglishProficiency) missing.push("English Proficiency");
         if (!hasPrimaryRole) missing.push("Primary Trade & Role");
+        if (!hasCredentialsRequirement) missing.push("At least one Credential (or toggle No)");
         return { error: `Cannot submit for approval. Missing required fields: ${missing.join(", ")}` };
     }
 
