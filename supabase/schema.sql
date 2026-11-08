@@ -470,7 +470,6 @@ CREATE TABLE IF NOT EXISTS public.projects (
     updated_at                     TIMESTAMP            DEFAULT now(),
     name                           VARCHAR              DEFAULT 'Untitled Project'::character varying NOT NULL,
     daily_start_time               TIME,
-    meeting_location_type          VARCHAR              DEFAULT 'Front of House'::character varying,
     meeting_instructions           text,
     lat                            DOUBLE PRECISION,
     lng                            DOUBLE PRECISION,
@@ -479,8 +478,6 @@ CREATE TABLE IF NOT EXISTS public.projects (
     city                           VARCHAR,
     state                          VARCHAR,
     zip                            VARCHAR,
-    required_attire                VARCHAR              DEFAULT 'Street Clothes'::character varying,
-    required_attire_details        text,
     CONSTRAINT projects_company_id_fkey FOREIGN KEY (company_id) REFERENCES companies(id),
     CONSTRAINT projects_jurisdiction_id_fkey FOREIGN KEY (jurisdiction_id) REFERENCES jurisdictions(id),
     CONSTRAINT projects_pkey PRIMARY KEY (id)

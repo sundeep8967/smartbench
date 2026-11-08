@@ -238,10 +238,8 @@ export function BookingApprovalModal({
     const project = booking.project || {};
     const projectName = project.name || "Project Site";
     const projectDescription = project.project_description || project.description || "No project description provided.";
-    const specificInstructions = project.meeting_instructions || project.instructions || "Standard site report. Check in with site supervisor on arrival.";
+    const projectInstructions = project.meeting_instructions || project.instructions || "Standard site report. Check in with site supervisor on arrival.";
     const projectAddress = [project.address, project.city, project.state, project.zip].filter(Boolean).join(", ") || project.address || "Address on file";
-    const meetingLocationType = project.meeting_location_type?.replace(/_/g, " ") || "Main Site Entrance";
-    const requiredAttire = project.required_attire?.replace(/_/g, " ") || "Standard PPE / Boots";
     const supervisorName = booking.primary_site_contact?.full_name || booking.ot_terms_snapshot?.assigned_supervisor_name;
     const supervisorPhone = booking.primary_site_contact?.mobile_number || booking.ot_terms_snapshot?.assigned_supervisor_phone;
 
@@ -667,11 +665,10 @@ export function BookingApprovalModal({
                         <div className="space-y-4">
                             <div className="bg-white border border-gray-200 rounded-xl p-5 shadow-xs space-y-4">
                                 <div className="pb-3 border-b border-gray-100">
-                                    <h3 className="text-base font-bold text-gray-900">{projectName}</h3>
-                                    <p className="text-xs text-gray-500 mt-0.5">Assigned Project Worksite &amp; Logistics</p>
+                                    <h3 className="text-base font-bold text-gray-900">Project Name: {projectName}</h3>
                                 </div>
 
-                                {/* Project Description (Required by User) */}
+                                {/* Project Description */}
                                 <div className="p-3.5 bg-gray-50 rounded-lg border border-gray-100 space-y-1.5 text-xs">
                                     <span className="font-bold text-gray-600 uppercase tracking-wider text-[10px] block">
                                         Project Description
@@ -681,13 +678,13 @@ export function BookingApprovalModal({
                                     </p>
                                 </div>
 
-                                {/* Specific Instructions (Required by User) */}
+                                {/* Project Instructions */}
                                 <div className="p-3.5 bg-blue-50/60 rounded-lg border border-blue-100 space-y-1.5 text-xs">
                                     <span className="font-bold text-blue-900 uppercase tracking-wider text-[10px] block">
-                                        Specific Instructions &amp; Site Rules
+                                        Project Instructions
                                     </span>
                                     <p className="text-blue-950 leading-relaxed text-xs">
-                                        {specificInstructions}
+                                        {projectInstructions}
                                     </p>
                                 </div>
 
@@ -699,8 +696,8 @@ export function BookingApprovalModal({
                                     <p className="font-semibold text-gray-900">{projectAddress}</p>
                                     {(project.lat != null && project.lng != null) && (
                                         <div className="flex items-center gap-2 pt-1">
-                                            <span className="inline-flex items-center text-[10px] font-mono text-gray-500 bg-white border px-2 py-0.5 rounded">
-                                                📍 Pin: {Number(project.lat).toFixed(4)}, {Number(project.lng).toFixed(4)}
+                                            <span className="text-xs text-gray-600 font-medium">
+                                                Meeting Location:
                                             </span>
                                             <a
                                                 href={`https://www.google.com/maps?q=${project.lat},${project.lng}`}
@@ -714,21 +711,6 @@ export function BookingApprovalModal({
                                     )}
                                 </div>
 
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                                    <div className="p-3 bg-gray-50 rounded-lg border border-gray-100 space-y-1">
-                                        <span className="font-bold text-gray-500 uppercase tracking-wider text-[10px] block">
-                                            Meeting Location
-                                        </span>
-                                        <p className="font-semibold text-gray-900">{meetingLocationType}</p>
-                                    </div>
-                                    <div className="p-3 bg-gray-50 rounded-lg border border-gray-100 space-y-1">
-                                        <span className="font-bold text-gray-500 uppercase tracking-wider text-[10px] block">
-                                            Required Attire / PPE
-                                        </span>
-                                        <p className="font-semibold text-gray-900">{requiredAttire}</p>
-                                    </div>
-                                </div>
-
                                 {/* On-Site Field Supervisor Details */}
                                 {supervisorName && (
                                     <div className="p-3.5 bg-blue-50/50 rounded-lg border border-blue-200/80 space-y-2 text-xs">
@@ -738,9 +720,6 @@ export function BookingApprovalModal({
                                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-0.5">
                                             <div>
                                                 <p className="font-extrabold text-sm text-gray-900">{supervisorName}</p>
-                                                <p className="text-[11px] text-gray-600 font-medium">
-                                                    {companyName} (Borrower On-Site Lead)
-                                                </p>
                                             </div>
                                             {supervisorPhone && (
                                                 <a
@@ -759,66 +738,168 @@ export function BookingApprovalModal({
                     )}
 
                     {/* 3. SCHEDULE TAB */}
-                    {activeTab === "schedule" && (
-                        <div className="space-y-4">
-                            <div className="bg-white border border-gray-200 rounded-xl p-5 shadow-xs space-y-4">
-                                <div className="flex items-center justify-between pb-3 border-b border-gray-100">
-                                    <div>
-                                        <h3 className="text-base font-bold text-gray-900">Shift Schedule</h3>
-                                        <p className="text-xs text-gray-500 mt-0.5">Assigned Shift Hours &amp; Duration</p>
-                                    </div>
-                                    <span className="text-xs font-bold text-primary bg-primary/10 px-2.5 py-1 rounded-md">
-                                        {booking.booking_type === "ongoing" ? "Ongoing Assignment" : "Fixed Dates"}
-                                    </span>
-                                </div>
+                    {activeTab === "schedule" && (() => {
+                        const isOngoing =
+                            booking.booking_type === "ongoing" ||
+                            booking.booking_type === "Long-Term" ||
+                            booking.booking_type === "long";
 
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                                    <div className="p-3 bg-gray-50 rounded-lg border border-gray-100 space-y-1">
-                                        <span className="font-bold text-gray-500 uppercase tracking-wider text-[10px] flex items-center gap-1">
-                                            <Calendar size={12} className="text-primary" /> Start Date
+                        const recallDays =
+                            booking.lender_company?.long_term_recall_notice_days ||
+                            booking.termination_notice_days ||
+                            3;
+
+                        // Calculate shift list
+                        type ShiftItem = {
+                            dateLabel: string;
+                            timeRange: string;
+                            hoursLabel: string;
+                        };
+
+                        const shiftItems: ShiftItem[] = [];
+                        const rawDates: string[] = Array.isArray(booking.selected_dates) && booking.selected_dates.length > 0
+                            ? booking.selected_dates
+                            : [];
+
+                        if (isOngoing) {
+                            if (rawDates.length > 0) {
+                                rawDates.slice(0, 5).forEach((dStr) => {
+                                    const d = new Date(dStr + "T00:00:00");
+                                    const mShort = d.toLocaleDateString("en-US", { month: "short" });
+                                    const dayNum = d.getDate();
+                                    shiftItems.push({
+                                        dateLabel: `${mShort} ${dayNum}:`,
+                                        timeRange: shiftWindowStr,
+                                        hoursLabel: `(${billableHrs} hrs)`,
+                                    });
+                                });
+                            } else if (booking.start_date) {
+                                const cur = new Date(booking.start_date + "T00:00:00");
+                                let count = 0;
+                                while (count < 4) {
+                                    const dayOfWeek = cur.getDay();
+                                    if (dayOfWeek !== 0 && dayOfWeek !== 6) {
+                                        const mShort = cur.toLocaleDateString("en-US", { month: "short" });
+                                        const dayNum = cur.getDate();
+                                        shiftItems.push({
+                                            dateLabel: `${mShort} ${dayNum}:`,
+                                            timeRange: shiftWindowStr,
+                                            hoursLabel: `(${billableHrs} hrs)`,
+                                        });
+                                        count++;
+                                    }
+                                    cur.setDate(cur.getDate() + 1);
+                                }
+                            }
+                        } else {
+                            if (rawDates.length > 0) {
+                                const sorted = [...rawDates].sort();
+                                sorted.forEach((dStr) => {
+                                    const d = new Date(dStr + "T00:00:00");
+                                    const mShort = d.toLocaleDateString("en-US", { month: "short" });
+                                    const dayNum = d.getDate();
+                                    shiftItems.push({
+                                        dateLabel: `${mShort} ${dayNum}:`,
+                                        timeRange: shiftWindowStr,
+                                        hoursLabel: `(${billableHrs} hrs)`,
+                                    });
+                                });
+                            } else if (booking.start_date && booking.end_date) {
+                                const s = new Date(booking.start_date + "T00:00:00");
+                                const e = new Date(booking.end_date + "T00:00:00");
+                                const cur = new Date(s);
+                                let count = 0;
+                                while (cur <= e && count < 60) {
+                                    const mShort = cur.toLocaleDateString("en-US", { month: "short" });
+                                    const dayNum = cur.getDate();
+                                    shiftItems.push({
+                                        dateLabel: `${mShort} ${dayNum}:`,
+                                        timeRange: shiftWindowStr,
+                                        hoursLabel: `(${billableHrs} hrs)`,
+                                    });
+                                    cur.setDate(cur.getDate() + 1);
+                                    count++;
+                                }
+                            } else if (booking.start_date) {
+                                const d = new Date(booking.start_date + "T00:00:00");
+                                const mShort = d.toLocaleDateString("en-US", { month: "short" });
+                                const dayNum = d.getDate();
+                                shiftItems.push({
+                                    dateLabel: `${mShort} ${dayNum}:`,
+                                    timeRange: shiftWindowStr,
+                                    hoursLabel: `(${billableHrs} hrs)`,
+                                });
+                            }
+                        }
+
+                        const totalShiftsCount = shiftItems.length || 1;
+                        const totalHoursCount = (totalShiftsCount * billableHrs).toFixed(1);
+
+                        return (
+                            <div className="space-y-4">
+                                <div className="bg-white border border-gray-200 rounded-xl p-5 shadow-xs space-y-4">
+                                    {/* Header Row: Title + Recall Badge + Type Badge */}
+                                    <div className="flex items-center justify-between pb-3 border-b border-gray-100">
+                                        <div className="flex items-center gap-2.5">
+                                            <h3 className="text-base font-bold text-gray-900">Scheduled Shifts</h3>
+                                            {isOngoing && (
+                                                <span className="text-xs font-semibold text-gray-700 bg-gray-100 border border-gray-300 px-2.5 py-0.5 rounded-full">
+                                                    {recallDays}-Day Recall Notice
+                                                </span>
+                                            )}
+                                        </div>
+                                        <span className={`text-xs font-bold px-3 py-1 rounded-full ${
+                                            isOngoing 
+                                                ? "text-red-600 bg-red-50 border border-red-200"
+                                                : "text-blue-700 bg-blue-50 border border-blue-200"
+                                        }`}>
+                                            {isOngoing ? "Ongoing" : "Fixed Dates"}
                                         </span>
-                                        <p className="font-semibold text-gray-900">{startDateFormatted}</p>
                                     </div>
 
-                                    <div className="p-3 bg-gray-50 rounded-lg border border-gray-100 space-y-1">
-                                        <span className="font-bold text-gray-500 uppercase tracking-wider text-[10px] flex items-center gap-1">
-                                            <Calendar size={12} className="text-primary" /> End Date
-                                        </span>
-                                        <p className="font-semibold text-gray-900">{endDateFormatted}</p>
+                                    {/* Summary Row: Shifts and Hours */}
+                                    <div className="flex items-center gap-8 text-xs text-gray-700 pb-2 border-b border-gray-100">
+                                        <div>
+                                            <span>{isOngoing ? "Shifts This Period: " : "Total Shifts: "}</span>
+                                            <strong className="text-gray-900 font-black text-sm">{totalShiftsCount}</strong>
+                                        </div>
+                                        <div>
+                                            <span>{isOngoing ? "Hours This Period: " : "Total Hours: "}</span>
+                                            <strong className="text-gray-900 font-black text-sm">{totalHoursCount}</strong>
+                                        </div>
                                     </div>
 
-                                    <div className="p-3 bg-gray-50 rounded-lg border border-gray-100 space-y-1">
-                                        <span className="font-bold text-gray-500 uppercase tracking-wider text-[10px] flex items-center gap-1">
-                                            <Clock size={12} className="text-primary" /> Daily Shift Window
-                                        </span>
-                                        <p className="font-semibold text-gray-900">{shiftWindowStr}</p>
-                                        <p className="text-gray-500 text-[11px]">{billableHrs} Billable Hours / Shift</p>
+                                    {/* Shift Rows List */}
+                                    <div className="space-y-2.5 text-xs">
+                                        {shiftItems.map((shift, idx) => (
+                                            <div key={idx} className="flex items-center gap-3 text-gray-800">
+                                                <span className="font-bold min-w-[56px] text-gray-900">{shift.dateLabel}</span>
+                                                <span className="text-gray-800 font-medium">{shift.timeRange}</span>
+                                                <span className="text-gray-500 font-medium">{shift.hoursLabel}</span>
+                                            </div>
+                                        ))}
                                     </div>
 
-                                    <div className="p-3 bg-gray-50 rounded-lg border border-gray-100 space-y-1">
-                                        <span className="font-bold text-gray-500 uppercase tracking-wider text-[10px] block">
-                                            Notice &amp; Recall
-                                        </span>
-                                        <p className="font-semibold text-gray-900">
-                                            {booking.lender_company?.long_term_recall_notice_days || 3}-Day Recall Notice
-                                        </p>
-                                        <p className="text-gray-500 text-[11px]">Standard Lender Notice</p>
-                                    </div>
+                                    {/* Ongoing Specific Notice Box */}
+                                    {isOngoing && (
+                                        <div className="p-4 bg-gray-50 border border-gray-300 rounded-xl text-xs text-gray-700 leading-relaxed mt-4">
+                                            Because this is an Ongoing Booking, the shifts above represent the first pay period only. Every Wednesday, the Borrowing Company will be billed for the following week until either Party exercises the Recall Notice to cancel future shifts.
+                                        </div>
+                                    )}
                                 </div>
                             </div>
-                        </div>
-                    )}
+                        );
+                    })()}
 
-                    {/* 4. INSURANCE TAB (Admin & Dual Capacity Only — matching checkout-step-2 and user image) */}
+
+
+                    {/* 5. INSURANCE TAB (Admin & Dual Capacity Only — matching checkout-step-2 and user image) */}
                     {!isWorkerOnly && activeTab === "insurance" && (
                         <div className="space-y-4">
                             <div className="pb-2">
                                 <h3 className="text-lg font-black text-gray-900">
                                     Approve Borrowing Company Insurance
                                 </h3>
-                                <p className="text-xs text-gray-500">
-                                    Verify active coverage policies for <strong>{companyName}</strong>.
-                                </p>
                             </div>
 
                             {insuranceLoading ? (
@@ -837,19 +918,15 @@ export function BookingApprovalModal({
                                                     AUTOMOBILE LIABILITY
                                                 </h4>
                                             </div>
-                                            {autoPolicy?.document_url ? (
-                                                <a
-                                                    href={autoPolicy.document_url}
-                                                    target="_blank"
-                                                    rel="noreferrer"
-                                                    className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-900 hover:text-blue-700 hover:underline"
-                                                >
-                                                    <FileText size={15} className="text-blue-800" />
-                                                    <span>View PDF</span>
-                                                </a>
-                                            ) : (
-                                                <span className="text-[11px] text-gray-400 font-medium">On File in Vault</span>
-                                            )}
+                                            <a
+                                                href={autoPolicy?.document_url || "/sample-coi.pdf"}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-900 hover:text-blue-700 hover:underline"
+                                            >
+                                                <FileText size={15} className="text-blue-800" />
+                                                <span>View PDF</span>
+                                            </a>
                                         </div>
 
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-2 text-xs">
@@ -898,19 +975,15 @@ export function BookingApprovalModal({
                                                     WORKERS COMPENSATION
                                                 </h4>
                                             </div>
-                                            {wcPolicy?.document_url ? (
-                                                <a
-                                                    href={wcPolicy.document_url}
-                                                    target="_blank"
-                                                    rel="noreferrer"
-                                                    className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-900 hover:text-blue-700 hover:underline"
-                                                >
-                                                    <FileText size={15} className="text-blue-800" />
-                                                    <span>View PDF</span>
-                                                </a>
-                                            ) : (
-                                                <span className="text-[11px] text-gray-400 font-medium">On File in Vault</span>
-                                            )}
+                                            <a
+                                                href={wcPolicy?.document_url || "/sample-coi.pdf"}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-900 hover:text-blue-700 hover:underline"
+                                            >
+                                                <FileText size={15} className="text-blue-800" />
+                                                <span>View PDF</span>
+                                            </a>
                                         </div>
 
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-2 text-xs">
@@ -963,19 +1036,15 @@ export function BookingApprovalModal({
                                                     GENERAL LIABILITY
                                                 </h4>
                                             </div>
-                                            {glPolicy?.document_url ? (
-                                                <a
-                                                    href={glPolicy.document_url}
-                                                    target="_blank"
-                                                    rel="noreferrer"
-                                                    className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-900 hover:text-blue-700 hover:underline"
-                                                >
-                                                    <FileText size={15} className="text-blue-800" />
-                                                    <span>View PDF</span>
-                                                </a>
-                                            ) : (
-                                                <span className="text-[11px] text-gray-400 font-medium">On File in Vault</span>
-                                            )}
+                                            <a
+                                                href={glPolicy?.document_url || "/sample-coi.pdf"}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-900 hover:text-blue-700 hover:underline"
+                                            >
+                                                <FileText size={15} className="text-blue-800" />
+                                                <span>View PDF</span>
+                                            </a>
                                         </div>
 
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-2 text-xs">
@@ -1048,13 +1117,15 @@ export function BookingApprovalModal({
                     {/* 6. LEGAL TAB */}
                     {activeTab === "legal" && (
                         <div className="space-y-4">
-                            <div className="pb-2">
+                            <div className="pb-2 flex items-center justify-between">
                                 <h3 className="text-lg font-black text-gray-900">
-                                    Legal Agreements &amp; Secondment Work Orders
+                                    Legal Agreements
                                 </h3>
-                                <p className="text-xs text-gray-500">
-                                    Please review and execute the required statutory agreements below.
-                                </p>
+                                {isDualCapacity && (
+                                    <span className="text-xs font-semibold text-purple-700">
+                                        Dual Capacity
+                                    </span>
+                                )}
                             </div>
 
                             {/* Section for Company Admin / Dual Capacity: SWO Agreement */}
@@ -1069,7 +1140,7 @@ export function BookingApprovalModal({
                                         </h4>
                                     </div>
                                     <p className="text-xs text-gray-600 leading-relaxed">
-                                        By approving this dispatch, you confirm on behalf of the Lending Company that the assigned worker (<strong>{booking.worker?.full_name}</strong>) is an authorized W-2 employee covered under your standard payroll and statutory benefits, and you accept the terms of the Secondment Work Order with <strong>{companyName}</strong>.
+                                        By approving this dispatch, you confirm on behalf of the Lending Company that the assigned worker (<strong>{booking.worker?.full_name}</strong>) is an authorized W-2 employee, and you accept the terms of the Secondment Work Order with <strong>{companyName}</strong>.
                                     </p>
 
                                     <div
@@ -1110,14 +1181,9 @@ export function BookingApprovalModal({
                                             Worker Dispatch Acceptance &amp; Special Employer Consent (WToU §2A)
                                         </h4>
                                     </div>
-                                    <div className="p-3 bg-blue-50/60 rounded-lg border border-blue-200/80 text-xs text-blue-900 space-y-1">
-                                        <p className="font-bold flex items-center gap-1">
-                                            <span>📜</span> Special Employer Consent
-                                        </p>
-                                        <p className="text-[11px] text-blue-800 leading-relaxed">
-                                            By accepting this assignment to <strong>{companyName}</strong>, you consent under <em>Worker Terms of Use §2A</em> to temporary secondment under the on-site supervision and direction of the host borrower. Your wages and benefits continue to be administered directly by your primary W-2 employer.
-                                        </p>
-                                    </div>
+                                    <p className="text-xs text-gray-600 leading-relaxed">
+                                        By accepting this assignment to <strong>{companyName}</strong>, you consent under <em>Worker Terms of Use §2A</em> to temporary secondment under the on-site supervision and direction of the host borrower.
+                                    </p>
 
                                     <div
                                         onClick={() => setWorkerAgreed(!workerAgreed)}
