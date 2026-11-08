@@ -440,7 +440,7 @@ export function CheckoutStep3Credentials({
                             onClick={onNext}
                             className="h-11 px-6 bg-[#1e3a8a] hover:bg-[#172554] text-white font-bold rounded-xl text-xs flex items-center gap-2 cursor-pointer shadow-xs disabled:opacity-50"
                         >
-                            <span>Next: Legal &amp; Payment</span>
+                            <span>Next: Assign Supervisor</span>
                             <ArrowRight size={14} />
                         </Button>
                     </div>
