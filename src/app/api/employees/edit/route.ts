@@ -304,7 +304,10 @@ export async function POST(request: NextRequest) {
             const hasTravelRadius = typeof travelRadius === 'number' && travelRadius > 0;
             const hasShiftTimes = Boolean(workerProfileData.data?.earliest_start_time && workerProfileData.data?.latest_end_time);
             const hasTools = Boolean(workerProfileData.data?.tools_equipment?.trim());
-            const hasAboutMe = Boolean(workerProfileData.data?.about_me?.trim());
+            const hasAboutMe = Boolean(
+                workerProfileData.data?.about_me?.trim() ||
+                (workerProfileData.data?.skills?.about_me && typeof workerProfileData.data.skills.about_me === 'string' && workerProfileData.data.skills.about_me.trim())
+            );
 
             if (!hasPrimaryRole || !hasName || !hasPhone || !hasAddress || !hasEnglishProficiency || !hasCredentialsRequirement || !hasTravelRadius || !hasShiftTimes || !hasTools || !hasAboutMe) {
                 const missing = [];

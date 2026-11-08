@@ -88,65 +88,136 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, isSup
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     // Form states
-    const [fullName, setFullName] = useState(initialData.full_name || "");
-    const [phone, setPhone] = useState(formatPhoneNumber(initialData.phone || ""));
+    const [savedData, setSavedData] = useState(() => {
+        const rawLangs: Language[] = Array.isArray(initialData.languages) ? initialData.languages : [];
+        const savedEng = rawLangs.find(l => l && l.name === "English")?.proficiency || "";
+        const nonEng = rawLangs.filter(l => l && l.name && l.name !== "English");
+        const uniqueNonEng: Language[] = [];
+        const seen = new Set<string>();
+        for (const item of nonEng) {
+            if (!seen.has(item.name)) {
+                seen.add(item.name);
+                uniqueNonEng.push(item);
+            }
+        }
+        return {
+            fullName: initialData.full_name || "",
+            phone: formatPhoneNumber(initialData.phone || ""),
+            avatarUrl: initialData.avatar_url || "",
+            city: initialData.home_city || "",
+            state: initialData.home_state || "",
+            zipCode: initialData.home_zip_code || "",
+            streetAddress: initialData.home_street_address || "",
+            formattedAddress: initialData.home_formatted_address || "",
+            lat: initialData.lat ?? undefined,
+            lng: initialData.lng ?? undefined,
+            englishProficiency: savedEng,
+            additionalLanguages: uniqueNonEng,
+            languagesJson: JSON.stringify(rawLangs),
+        };
+    });
+
+    const [fullName, setFullName] = useState(savedData.fullName);
+    const [phone, setPhone] = useState(savedData.phone);
     const [phoneError, setPhoneError] = useState("");
-    const [avatarUrl, setAvatarUrl] = useState(initialData.avatar_url || "");
-    const [initialAvatar, setInitialAvatar] = useState(initialData.avatar_url || "");
+    const [avatarUrl, setAvatarUrl] = useState(savedData.avatarUrl);
+    const [initialAvatar, setInitialAvatar] = useState(savedData.avatarUrl);
+
+    // Address & Map states
+    const [city, setCity] = useState(savedData.city);
+    const [state, setState] = useState(savedData.state);
+    const [zipCode, setZipCode] = useState(savedData.zipCode);
+    const [streetAddress, setStreetAddress] = useState(savedData.streetAddress);
+    const [formattedAddress, setFormattedAddress] = useState(savedData.formattedAddress);
+    const [lat, setLat] = useState<number | undefined>(savedData.lat);
+    const [lng, setLng] = useState<number | undefined>(savedData.lng);
+
+    // Languages state
+    const [englishProficiency, setEnglishProficiency] = useState(savedData.englishProficiency);
+    const [additionalLanguages, setAdditionalLanguages] = useState<Language[]>(savedData.additionalLanguages);
+    const [selectedLang, setSelectedLang] = useState("");
+    const [selectedProficiency, setSelectedProficiency] = useState("Fluent / Professional");
+
+    // Address query state
+    const initialResolvedQuery = savedData.formattedAddress || (
+        savedData.streetAddress
+            ? `${savedData.streetAddress}, ${savedData.city} ${savedData.state} ${savedData.zipCode}`.trim()
+            : (savedData.city && savedData.state 
+                ? `${savedData.city}, ${savedData.state} ${savedData.zipCode}`.trim()
+                : savedData.zipCode)
+    );
+    const [addressQuery, setAddressQuery] = useState(initialResolvedQuery);
+
+    // Track initialData serialization to only sync when incoming server props genuinely change
+    const initialDataSyncKey = `${initialData.id || ""}_${initialData.full_name || ""}_${initialData.phone || ""}_${initialData.avatar_url || ""}_${initialData.home_city || ""}_${initialData.home_state || ""}_${initialData.home_zip_code || ""}_${initialData.home_street_address || ""}_${initialData.home_formatted_address || ""}_${initialData.lat ?? ""}_${initialData.lng ?? ""}_${JSON.stringify(initialData.languages || [])}`;
+    const lastSyncedKey = useRef(initialDataSyncKey);
 
     useEffect(() => {
+        if (lastSyncedKey.current === initialDataSyncKey) return;
+        lastSyncedKey.current = initialDataSyncKey;
+
+        const rawLangs: Language[] = Array.isArray(initialData.languages) ? initialData.languages : [];
+        const savedEng = rawLangs.find(l => l && l.name === "English")?.proficiency || "";
+        const nonEng = rawLangs.filter(l => l && l.name && l.name !== "English");
+        const uniqueNonEng: Language[] = [];
+        const seen = new Set<string>();
+        for (const item of nonEng) {
+            if (!seen.has(item.name)) {
+                seen.add(item.name);
+                uniqueNonEng.push(item);
+            }
+        }
+
         const freshUrl = initialData.avatar_url || "";
+        const freshFullName = initialData.full_name || "";
+        const freshPhone = formatPhoneNumber(initialData.phone || "");
+        const freshCity = initialData.home_city || "";
+        const freshState = initialData.home_state || "";
+        const freshZip = initialData.home_zip_code || "";
+        const freshStreet = initialData.home_street_address || "";
+        const freshFormatted = initialData.home_formatted_address || "";
+        const freshLat = initialData.lat ?? undefined;
+        const freshLng = initialData.lng ?? undefined;
+
+        setSavedData({
+            fullName: freshFullName,
+            phone: freshPhone,
+            avatarUrl: freshUrl,
+            city: freshCity,
+            state: freshState,
+            zipCode: freshZip,
+            streetAddress: freshStreet,
+            formattedAddress: freshFormatted,
+            lat: freshLat,
+            lng: freshLng,
+            englishProficiency: savedEng,
+            additionalLanguages: uniqueNonEng,
+            languagesJson: JSON.stringify(rawLangs),
+        });
+
+        setFullName(freshFullName);
+        setPhone(freshPhone);
         setAvatarUrl(freshUrl);
         setInitialAvatar(freshUrl);
-    }, [initialData.avatar_url]);
+        setCity(freshCity);
+        setState(freshState);
+        setZipCode(freshZip);
+        setStreetAddress(freshStreet);
+        setFormattedAddress(freshFormatted);
+        setLat(freshLat);
+        setLng(freshLng);
+        setEnglishProficiency(savedEng);
+        setAdditionalLanguages(uniqueNonEng);
 
-    useEffect(() => {
-        if (initialData.full_name) {
-            setFullName(initialData.full_name);
-        }
-    }, [initialData.full_name]);
-
-    useEffect(() => {
-        if (initialData.phone) {
-            setPhone(formatPhoneNumber(initialData.phone));
-        }
-    }, [initialData.phone]);
-
-    useEffect(() => {
-        if (initialData.home_city) setCity(initialData.home_city);
-        if (initialData.home_state) setState(initialData.home_state);
-        if (initialData.home_zip_code) setZipCode(initialData.home_zip_code);
-        if (initialData.home_street_address) setStreetAddress(initialData.home_street_address);
-        if (initialData.home_formatted_address) setFormattedAddress(initialData.home_formatted_address);
-        if (initialData.lat !== undefined) setLat(initialData.lat ?? undefined);
-        if (initialData.lng !== undefined) setLng(initialData.lng ?? undefined);
-        const resolvedAddress = initialData.home_formatted_address || (
-            initialData.home_street_address
-                ? `${initialData.home_street_address}, ${initialData.home_city || ""}, ${initialData.home_state || ""} ${initialData.home_zip_code || ""}`.trim()
-                : (initialData.home_city && initialData.home_state
-                    ? `${initialData.home_city}, ${initialData.home_state} ${initialData.home_zip_code || ""}`.trim()
-                    : initialData.home_zip_code || "")
+        const resolvedAddress = freshFormatted || (
+            freshStreet
+                ? `${freshStreet}, ${freshCity}, ${freshState} ${freshZip}`.trim()
+                : (freshCity && freshState
+                    ? `${freshCity}, ${freshState} ${freshZip}`.trim()
+                    : freshZip)
         );
         if (resolvedAddress) setAddressQuery(resolvedAddress);
-    }, [initialData.home_city, initialData.home_state, initialData.home_zip_code, initialData.home_street_address, initialData.home_formatted_address, initialData.lat, initialData.lng]);
-
-    useEffect(() => {
-        if (initialData.languages && Array.isArray(initialData.languages)) {
-            const savedEnglish = initialData.languages.find(l => l && l.name === "English");
-            setEnglishProficiency(savedEnglish?.proficiency || "");
-            const nonEnglish = initialData.languages.filter(l => l && l.name && l.name !== "English");
-            // Deduplicate by language name to avoid duplicate key errors
-            const uniqueNonEnglish: Language[] = [];
-            const seen = new Set<string>();
-            for (const item of nonEnglish) {
-                if (!seen.has(item.name)) {
-                    seen.add(item.name);
-                    uniqueNonEnglish.push(item);
-                }
-            }
-            setAdditionalLanguages(uniqueNonEnglish);
-        }
-    }, [initialData.languages]);
+    }, [initialDataSyncKey]);
 
     const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const formatted = formatPhoneNumber(e.target.value);
@@ -158,33 +229,6 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, isSup
             setPhoneError("");
         }
     };
-    
-    // Address & Map states
-    const [city, setCity] = useState(initialData.home_city || "");
-    const [state, setState] = useState(initialData.home_state || "");
-    const [zipCode, setZipCode] = useState(initialData.home_zip_code || "");
-    const [streetAddress, setStreetAddress] = useState(initialData.home_street_address || "");
-    const [formattedAddress, setFormattedAddress] = useState(initialData.home_formatted_address || "");
-    const [lat, setLat] = useState<number | undefined>(initialData.lat ?? undefined);
-    const [lng, setLng] = useState<number | undefined>(initialData.lng ?? undefined);
-
-    // Languages state
-    const rawSavedLanguages: Language[] = Array.isArray(initialData.languages) ? initialData.languages : [];
-    const savedEnglish = rawSavedLanguages.find(l => l && l.name === "English");
-    const [englishProficiency, setEnglishProficiency] = useState(savedEnglish?.proficiency || "");
-    
-    // Deduplicate non-English languages from initial data
-    const initialNonEnglish: Language[] = [];
-    const initialSeen = new Set<string>();
-    for (const l of rawSavedLanguages) {
-        if (l && l.name && l.name !== "English" && !initialSeen.has(l.name)) {
-            initialSeen.add(l.name);
-            initialNonEnglish.push(l);
-        }
-    }
-    const [additionalLanguages, setAdditionalLanguages] = useState<Language[]>(initialNonEnglish);
-    const [selectedLang, setSelectedLang] = useState("");
-    const [selectedProficiency, setSelectedProficiency] = useState("Fluent / Professional");
 
     const languages: Language[] = [
         // Only include English once the user has confirmed a proficiency
@@ -261,16 +305,6 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, isSup
         setAdditionalLanguages(additionalLanguages.filter(l => l.name !== langName));
     };
 
-    // Address query state
-    const initialResolvedQuery = initialData.home_formatted_address || (
-        initialData.home_street_address
-            ? `${initialData.home_street_address}, ${initialData.home_city || ""}, ${initialData.home_state || ""} ${initialData.home_zip_code || ""}`.trim()
-            : (initialData.home_city && initialData.home_state 
-                ? `${initialData.home_city}, ${initialData.home_state} ${initialData.home_zip_code || ""}`.trim()
-                : initialData.home_zip_code || "")
-    );
-    const [addressQuery, setAddressQuery] = useState(initialResolvedQuery);
-
     // Address selection from autocomplete
     const handleAddressChange = (formatted: string, components?: any) => {
         setAddressQuery(formatted);
@@ -287,20 +321,19 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, isSup
         }
     };
 
-    const initialEnglish = (initialData.languages || []).find(l => l.name === "English")?.proficiency || "";
     const isDirty = 
-        fullName !== (initialData.full_name || "") ||
-        phone !== formatPhoneNumber(initialData.phone || "") ||
-        avatarUrl !== initialAvatar ||
-        englishProficiency !== initialEnglish ||
-        city !== (initialData.home_city || "") ||
-        state !== (initialData.home_state || "") ||
-        zipCode !== (initialData.home_zip_code || "") ||
-        streetAddress !== (initialData.home_street_address || "") ||
-        formattedAddress !== (initialData.home_formatted_address || "") ||
-        lat !== (initialData.lat ?? undefined) ||
-        lng !== (initialData.lng ?? undefined) ||
-        JSON.stringify(languages) !== JSON.stringify(initialData.languages || []);
+        fullName !== savedData.fullName ||
+        phone !== savedData.phone ||
+        avatarUrl !== savedData.avatarUrl ||
+        englishProficiency !== savedData.englishProficiency ||
+        city !== savedData.city ||
+        state !== savedData.state ||
+        zipCode !== savedData.zipCode ||
+        streetAddress !== savedData.streetAddress ||
+        formattedAddress !== savedData.formattedAddress ||
+        lat !== savedData.lat ||
+        lng !== savedData.lng ||
+        JSON.stringify(languages) !== savedData.languagesJson;
 
     const lastDispatchedDirty = useRef<boolean | null>(null);
     useEffect(() => {
@@ -369,6 +402,23 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, isSup
             }
 
             toast({ title: "Profile updated", description: "Your general information has been saved.", variant: "success" });
+            const savedRawLangs = [...languages];
+            const nextSaved = {
+                fullName: fullName.trim(),
+                phone: phone.trim(),
+                avatarUrl,
+                city: city.trim(),
+                state: state.trim(),
+                zipCode: zipCode.trim(),
+                streetAddress: streetAddress.trim(),
+                formattedAddress: (formattedAddress || addressQuery).trim(),
+                lat,
+                lng,
+                englishProficiency,
+                additionalLanguages: [...additionalLanguages],
+                languagesJson: JSON.stringify(savedRawLangs),
+            };
+            setSavedData(nextSaved);
             lastDispatchedDirty.current = false;
             onDirtyChange?.(false);
             if (typeof window !== "undefined") {
