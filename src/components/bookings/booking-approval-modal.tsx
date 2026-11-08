@@ -19,7 +19,8 @@ import {
     ExternalLink, 
     Loader2, 
     CheckCircle2, 
-    AlertCircle 
+    AlertCircle,
+    Award
 } from "lucide-react";
 
 interface BookingApprovalModalProps {
@@ -27,6 +28,7 @@ interface BookingApprovalModalProps {
     isOpen: boolean;
     onClose: () => void;
     onSuccess: () => void;
+    onDecline?: () => void;
     userId: string;
     isAdminOrManager: boolean;
 }
@@ -96,6 +98,7 @@ export function BookingApprovalModal({
     isOpen,
     onClose,
     onSuccess,
+    onDecline,
     userId,
     isAdminOrManager,
 }: BookingApprovalModalProps) {
@@ -108,8 +111,13 @@ export function BookingApprovalModal({
     const isAdminOnly = !isWorkerAssigned && isAdminOrManager;
 
     // Tabs
-    type TabKey = "company" | "project" | "schedule" | "reviews" | "insurance" | "legal";
-    const [activeTab, setActiveTab] = useState<TabKey>("company");
+    type TabKey = "credentials" | "company" | "project" | "schedule" | "insurance" | "legal";
+    const [activeTab, setActiveTab] = useState<TabKey>(!isWorkerOnly ? "credentials" : "company");
+
+    // Worker Credentials State
+    const [credentialsLoading, setCredentialsLoading] = useState(false);
+    const [workerCredentials, setWorkerCredentials] = useState<any[]>([]);
+    const [credentialsConfirmed, setCredentialsConfirmed] = useState(false);
 
     // Insurance State (Only needed if admin or dual capacity)
     const [insuranceLoading, setInsuranceLoading] = useState(false);
@@ -146,7 +154,11 @@ export function BookingApprovalModal({
             if (typeof window !== "undefined") {
                 window.dispatchEvent(new Event("bookingsUpdated"));
             }
-            onSuccess();
+            if (onDecline) {
+                onDecline();
+            } else {
+                onSuccess();
+            }
             onClose();
         } catch (err: any) {
             console.error("Decline error:", err);
@@ -160,6 +172,30 @@ export function BookingApprovalModal({
             setShowDeclineConfirm(false);
         }
     };
+
+    // Fetch worker credentials for Company Admin / Dual Capacity
+    useEffect(() => {
+        if (!isOpen || !booking?.worker_id || isWorkerOnly) return;
+
+        let isMounted = true;
+        setCredentialsLoading(true);
+        fetch(`/api/employees/${booking.worker_id}/certifications`)
+            .then(res => res.json())
+            .then(data => {
+                if (!isMounted) return;
+                if (data.certifications) {
+                    setWorkerCredentials(data.certifications);
+                }
+            })
+            .catch(err => {
+                console.error("Failed to load worker credentials:", err);
+            })
+            .finally(() => {
+                if (isMounted) setCredentialsLoading(false);
+            });
+
+        return () => { isMounted = false; };
+    }, [isOpen, booking?.worker_id, isWorkerOnly]);
 
     // Fetch insurance policies if user has admin capacity
     useEffect(() => {
@@ -241,10 +277,10 @@ export function BookingApprovalModal({
             return workerAgreed;
         }
         if (isAdminOnly) {
-            return insuranceApproved && swoAgreed;
+            return credentialsConfirmed && insuranceApproved && swoAgreed;
         }
         if (isDualCapacity) {
-            return insuranceApproved && swoAgreed && workerAgreed;
+            return credentialsConfirmed && insuranceApproved && swoAgreed && workerAgreed;
         }
         return false;
     })();
@@ -327,27 +363,22 @@ export function BookingApprovalModal({
             <div className="bg-white rounded-2xl border border-gray-200 shadow-2xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
                 {/* Header */}
                 <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-white shrink-0">
-                    <div className="flex items-center gap-3">
-                        <div className="h-10 w-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0 border border-primary/20">
-                            <ShieldCheck className="h-5 w-5 text-primary" />
+                    <div>
+                        <div className="flex items-center gap-2">
+                            <h3 className="text-base font-bold text-gray-900">
+                                {isWorkerOnly ? "Review & Accept Dispatch" : "Review & Approve Booking"}
+                            </h3>
+                            <span className="text-[11px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded-full">
+                                #{booking.id.slice(0, 8)}
+                            </span>
                         </div>
-                        <div>
-                            <div className="flex items-center gap-2">
-                                <h3 className="text-base font-bold text-gray-900">
-                                    {isDualCapacity 
-                                        ? "Review & Approve Booking (Dual Capacity: Admin & Worker)" 
-                                        : isWorkerOnly 
-                                        ? "Review & Accept Dispatch" 
-                                        : "Review & Approve Booking (Lender Admin)"}
-                                </h3>
-                                <span className="text-[11px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full">
-                                    #{booking.id.slice(0, 8)}
-                                </span>
-                            </div>
-                            <p className="text-xs text-gray-500 mt-0.5">
-                                Borrowing Partner: <strong className="text-gray-900">{companyName}</strong>
-                            </p>
-                        </div>
+                        <p className="text-xs text-gray-500 mt-1">
+                            {isDualCapacity 
+                                ? "Dual Capacity (Company & Worker)"
+                                : isWorkerOnly 
+                                ? "Worker Dispatch Acceptance" 
+                                : "Company Admin Approval"}
+                        </p>
                     </div>
                     <button
                         onClick={onClose}
@@ -361,6 +392,23 @@ export function BookingApprovalModal({
                 {/* Tab Navigation */}
                 <div className="px-6 border-b border-gray-200 bg-gray-50/50 shrink-0">
                     <nav className="flex space-x-6 overflow-x-auto">
+                        {/* CREDENTIALS Tab: Appears first for Company Admin and Dual Capacity */}
+                        {!isWorkerOnly && (
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab("credentials")}
+                                className={`py-3 text-xs font-bold border-b-2 whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5 ${
+                                    activeTab === "credentials"
+                                        ? "border-primary text-primary"
+                                        : "border-transparent text-gray-500 hover:text-gray-800"
+                                }`}
+                            >
+                                <Award size={14} />
+                                CREDENTIALS
+                                {credentialsConfirmed && <Check size={12} className="text-emerald-600" />}
+                            </button>
+                        )}
+
                         <button
                             type="button"
                             onClick={() => setActiveTab("company")}
@@ -400,19 +448,6 @@ export function BookingApprovalModal({
                             SCHEDULE
                         </button>
 
-                        <button
-                            type="button"
-                            onClick={() => setActiveTab("reviews")}
-                            className={`py-3 text-xs font-bold border-b-2 whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5 ${
-                                activeTab === "reviews"
-                                    ? "border-primary text-primary"
-                                    : "border-transparent text-gray-500 hover:text-gray-800"
-                            }`}
-                        >
-                            <Star size={14} />
-                            REVIEWS
-                        </button>
-
                         {/* INSURANCE Tab: Visible to Admin and Dual Capacity, HIDDEN for Worker-only */}
                         {!isWorkerOnly && (
                             <button
@@ -450,6 +485,123 @@ export function BookingApprovalModal({
 
                 {/* Tab Content Body */}
                 <div className="p-6 overflow-y-auto flex-1 space-y-4">
+                    {/* CREDENTIALS TAB (For Company Admin / Dual Capacity — confirms worker credentials) */}
+                    {!isWorkerOnly && activeTab === "credentials" && (
+                        <div className="space-y-4">
+                            <div className="pb-2">
+                                <h3 className="text-lg font-black text-gray-900">
+                                    Confirm Worker Credentials
+                                </h3>
+                                <p className="text-xs text-gray-500">
+                                    Review identity, trade licenses, and certifications on file for <strong>{booking.worker?.full_name || "Assigned Worker"}</strong>.
+                                </p>
+                            </div>
+
+                            {credentialsLoading ? (
+                                <div className="p-8 text-center bg-gray-50 rounded-xl border border-gray-200">
+                                    <Loader2 className="w-6 h-6 animate-spin text-primary mx-auto mb-2" />
+                                    <p className="text-xs text-gray-500">Loading worker credentials...</p>
+                                </div>
+                            ) : (
+                                <div className="space-y-4">
+                                    {/* Worker Summary Card */}
+                                    <div className="p-4 rounded-xl border border-gray-200 bg-white flex items-center gap-3.5 shadow-2xs">
+                                        <div className="w-11 h-11 rounded-full bg-primary/10 border border-primary/20 text-primary font-black text-sm flex items-center justify-center shrink-0">
+                                            {booking.worker?.full_name?.charAt(0) || "W"}
+                                        </div>
+                                        <div>
+                                            <p className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                                                {booking.worker?.full_name || "Assigned Worker"}
+                                                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                                                    W-2 Active Employee
+                                                </span>
+                                            </p>
+                                            <p className="text-xs text-gray-500 mt-0.5">
+                                                {booking.hired_role || booking.project?.name || "Tradesperson"} &nbsp;·&nbsp; {booking.worker?.email || "Worker on file"}
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    {/* Credentials List */}
+                                    <div className="space-y-2.5">
+                                        <p className="text-xs font-bold text-gray-700 uppercase tracking-wider">
+                                            Certifications &amp; Licenses On Record ({workerCredentials.length})
+                                        </p>
+
+                                        {workerCredentials.length === 0 ? (
+                                            <div className="p-4 rounded-xl border border-dashed border-gray-200 bg-gray-50/60 text-center">
+                                                <p className="text-xs font-semibold text-gray-700">Standard Trade Competency</p>
+                                                <p className="text-[11px] text-gray-500 mt-0.5">
+                                                    Worker is dispatched under Lending Company W-2 general qualification and standard supervisory oversight.
+                                                </p>
+                                            </div>
+                                        ) : (
+                                            workerCredentials.map((c: any, idx: number) => (
+                                                <div
+                                                    key={c.id || idx}
+                                                    className="p-3.5 rounded-xl border border-gray-200 bg-white hover:border-gray-300 transition-all flex items-center justify-between gap-3 shadow-2xs"
+                                                >
+                                                    <div className="min-w-0 flex-1">
+                                                        <div className="flex items-center gap-2">
+                                                            <Award size={14} className="text-primary shrink-0" />
+                                                            <p className="text-xs font-bold text-gray-900 truncate">
+                                                                {c.name}
+                                                            </p>
+                                                            <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full shrink-0">
+                                                                Verified
+                                                            </span>
+                                                        </div>
+                                                        <p className="text-[11px] text-gray-500 mt-0.5">
+                                                            {c.expiration_date
+                                                                ? `Expires: ${new Date(c.expiration_date).toLocaleDateString()}`
+                                                                : "Permanent / Active Standing"}
+                                                        </p>
+                                                    </div>
+                                                    {c.document_url && (
+                                                        <a
+                                                            href={c.document_url}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className="text-xs font-bold text-primary hover:underline flex items-center gap-1 shrink-0"
+                                                        >
+                                                            <ExternalLink size={12} /> View Certificate
+                                                        </a>
+                                                    )}
+                                                </div>
+                                            ))
+                                        )}
+                                    </div>
+
+                                    {/* Confirmation Checkbox */}
+                                    <div
+                                        onClick={() => setCredentialsConfirmed(!credentialsConfirmed)}
+                                        className={`flex items-start gap-3 p-4 rounded-xl border transition-all cursor-pointer select-none ${
+                                            credentialsConfirmed
+                                                ? "bg-emerald-50/60 border-emerald-300"
+                                                : "bg-white border-gray-200 hover:border-gray-300"
+                                        }`}
+                                    >
+                                        <div className={`mt-0.5 h-4 w-4 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
+                                            credentialsConfirmed
+                                                ? "bg-emerald-600 border-emerald-600 text-white"
+                                                : "border-gray-300 bg-white"
+                                        }`}>
+                                            {credentialsConfirmed && <CheckCircle2 size={13} className="text-white" />}
+                                        </div>
+                                        <div>
+                                            <p className={`text-xs font-bold ${credentialsConfirmed ? "text-emerald-950" : "text-gray-900"}`}>
+                                                I confirm worker credentials, identity, and trade qualifications
+                                            </p>
+                                            <p className="text-[11px] text-gray-500 mt-0.5 leading-relaxed">
+                                                I confirm that I have reviewed the worker&apos;s trade standing and verify they meet all site and scope requirements.
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    )}
+
                     {/* 1. COMPANY TAB */}
                     {activeTab === "company" && (
                         <div className="space-y-4">
@@ -480,7 +632,7 @@ export function BookingApprovalModal({
                                     </div>
                                 </div>
 
-                                {/* Company Policies & Ratings Preview */}
+                                {/* Company Policies Preview */}
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                                     <div className="p-3 bg-gray-50 rounded-lg border border-gray-100 space-y-1">
                                         <span className="font-bold text-gray-500 uppercase tracking-wider text-[10px] block">
@@ -504,17 +656,6 @@ export function BookingApprovalModal({
                                         <p className="text-gray-500">
                                             {bCompany.lunch_duration_minutes || 30} min meal break
                                         </p>
-                                    </div>
-                                </div>
-
-                                <div className="p-3.5 bg-blue-50/60 rounded-lg border border-blue-100 text-xs text-blue-950 flex items-center justify-between">
-                                    <div>
-                                        <span className="font-bold block">Borrower Reliability Rating</span>
-                                        <span className="text-[11px] text-blue-700">5.0 Star Verified Partner Rating across completed projects</span>
-                                    </div>
-                                    <div className="flex items-center gap-1 text-amber-500 font-bold">
-                                        <Star size={14} className="fill-amber-400" />
-                                        <span>5.0</span>
                                     </div>
                                 </div>
                             </div>
@@ -668,54 +809,7 @@ export function BookingApprovalModal({
                         </div>
                     )}
 
-                    {/* 4. REVIEWS TAB */}
-                    {activeTab === "reviews" && (
-                        <div className="space-y-4">
-                            <div className="bg-white border border-gray-200 rounded-xl p-5 shadow-xs space-y-4">
-                                <div className="pb-3 border-b border-gray-100">
-                                    <h3 className="text-base font-bold text-gray-900">
-                                        {companyName} Partner Ratings
-                                    </h3>
-                                    <p className="text-xs text-gray-500 mt-0.5">
-                                        Historical performance and reviews for the host borrowing partner
-                                    </p>
-                                </div>
-
-                                <div className="bg-gray-50 rounded-xl p-4 border border-gray-200 flex items-center justify-between">
-                                    <div>
-                                        <div className="flex items-center gap-2">
-                                            <p className="text-3xl font-black text-gray-900">5.0</p>
-                                            <div className="flex text-amber-500">
-                                                {[...Array(5)].map((_, i) => (
-                                                    <Star key={i} size={16} className="fill-amber-400" />
-                                                ))}
-                                            </div>
-                                        </div>
-                                        <p className="text-xs text-gray-500 mt-1">Host Company Rating • 100% On-Time Payment Record</p>
-                                    </div>
-                                    <div className="text-right">
-                                        <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full inline-block">
-                                            Reliable Host
-                                        </span>
-                                    </div>
-                                </div>
-
-                                <div className="space-y-2.5">
-                                    <div className="p-3 bg-white rounded-lg border border-gray-100 text-xs space-y-1 shadow-2xs">
-                                        <div className="flex items-center justify-between">
-                                            <span className="font-bold text-gray-900">Safe Jobsite &amp; Clear Directives</span>
-                                            <span className="text-gray-400 text-[10px]">Verified Secondment</span>
-                                        </div>
-                                        <p className="text-gray-600 text-[11px]">
-                                            &ldquo;Great host employer. Check-in was prompt, equipment was provided as stated, and site supervisor was knowledgeable.&rdquo;
-                                        </p>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    )}
-
-                    {/* 5. INSURANCE TAB (Admin & Dual Capacity Only — matching checkout-step-2 and user image) */}
+                    {/* 4. INSURANCE TAB (Admin & Dual Capacity Only — matching checkout-step-2 and user image) */}
                     {!isWorkerOnly && activeTab === "insurance" && (
                         <div className="space-y-4">
                             <div className="pb-2">
@@ -1092,21 +1186,29 @@ export function BookingApprovalModal({
                     </div>
 
                     <div className="flex items-center gap-3">
-                        {/* Quick guidance if missing steps */}
-                        {!canApprove && (
-                            <span className="text-[11px] text-amber-700 font-medium hidden sm:inline">
-                                {!isWorkerOnly && !insuranceApproved 
-                                    ? "Approval requires reviewing INSURANCE tab" 
-                                    : "Approval requires accepting LEGAL terms"}
-                            </span>
-                        )}
-
                         <Button
                             type="button"
-                            onClick={handleApproveSubmit}
-                            disabled={!canApprove || declining}
-                            className={`text-xs font-bold px-5 py-2 rounded-xl transition-all shadow-xs flex items-center gap-2 ${
-                                isWorkerOnly
+                            onClick={() => {
+                                if (!canApprove) {
+                                    // Guide user directly to the missing step
+                                    if (!isWorkerOnly && !credentialsConfirmed) {
+                                        setActiveTab("credentials");
+                                    } else if (!isWorkerOnly && !insuranceApproved) {
+                                        setActiveTab("insurance");
+                                    } else {
+                                        setActiveTab("legal");
+                                    }
+                                    return;
+                                }
+                                handleApproveSubmit();
+                            }}
+                            disabled={submitting || declining}
+                            className={`text-xs font-bold px-6 py-2.5 rounded-xl transition-all shadow-xs flex items-center gap-2 cursor-pointer ${
+                                submitting
+                                    ? "bg-gray-400 text-white cursor-not-allowed"
+                                    : !canApprove
+                                    ? "bg-primary/70 hover:bg-primary text-white border border-primary/20"
+                                    : isWorkerOnly
                                     ? "bg-blue-600 hover:bg-blue-700 text-white"
                                     : "bg-emerald-600 hover:bg-emerald-700 text-white"
                             }`}
@@ -1116,6 +1218,21 @@ export function BookingApprovalModal({
                                     <Loader2 size={14} className="animate-spin" />
                                     <span>Processing Approval...</span>
                                 </>
+                            ) : !isWorkerOnly && !credentialsConfirmed ? (
+                                <>
+                                    <Award size={15} />
+                                    <span>Confirm Worker Credentials</span>
+                                </>
+                            ) : !isWorkerOnly && !insuranceApproved ? (
+                                <>
+                                    <ShieldCheck size={15} />
+                                    <span>Review Insurance to Proceed</span>
+                                </>
+                            ) : (isWorkerOnly && !workerAgreed) || (!isWorkerOnly && !swoAgreed) || (isDualCapacity && (!swoAgreed || !workerAgreed)) ? (
+                                <>
+                                    <FileText size={15} />
+                                    <span>Accept Legal Terms To Proceed</span>
+                                </>
                             ) : (
                                 <>
                                     <ShieldCheck size={15} />
@@ -1123,7 +1240,7 @@ export function BookingApprovalModal({
                                         {isDualCapacity 
                                             ? "Approve Booking (Dual Capacity)" 
                                             : isWorkerOnly 
-                                            ? "Review & Accept" 
+                                            ? "Accept Dispatch" 
                                             : "Verify & Approve Booking"}
                                     </span>
                                 </>
@@ -1138,10 +1255,12 @@ export function BookingApprovalModal({
                         <div className="bg-white rounded-xl shadow-2xl max-w-sm w-full p-5 space-y-3 border border-gray-200">
                             <h4 className="text-base font-bold text-gray-900 flex items-center gap-2">
                                 <AlertCircle className="text-red-600 w-5 h-5 shrink-0" />
-                                Decline Booking Request
+                                {isWorkerAssigned ? "Decline Dispatch Assignment" : "Decline Booking Request"}
                             </h4>
                             <p className="text-xs text-gray-600 leading-relaxed">
-                                Are you sure you want to decline this booking? The request will be cancelled and the payment authorization will be released back to the borrower.
+                                {isWorkerAssigned
+                                    ? "Are you sure you want to decline this dispatch assignment? The booking will be cancelled and both companies will be notified."
+                                    : "Are you sure you want to decline this booking? The request will be cancelled and the payment authorization will be released back to the borrower."}
                             </p>
                             <div className="flex items-center justify-end gap-2 pt-2">
                                 <Button

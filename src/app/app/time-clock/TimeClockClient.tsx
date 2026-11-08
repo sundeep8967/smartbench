@@ -622,6 +622,7 @@ export default function TimeClockClient({
                     total_break_minutes: matchingShift.total_break_minutes || 0,
                     status: matchingShift.status || 'Pending_Verification',
                     notes: matchingShift.notes ?? null,
+                    auto_approval_at: (matchingShift as any).auto_approval_at ?? null,
                 };
             }
         }
@@ -1034,16 +1035,27 @@ export default function TimeClockClient({
                                         <p className="text-xs text-text-secondary truncate mt-0.5">
                                             {activeBooking.lender_company_name ?? "Lender Company"} &nbsp;·&nbsp;
                                             {(() => {
-                                                const todayFormatted = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-                                                if (activeBooking.start_date && activeBooking.end_date) {
-                                                    const todayYMD = new Date().toISOString().split("T")[0];
-                                                    const isWithin = activeBooking.start_date <= todayYMD && activeBooking.end_date >= todayYMD;
-                                                    if (isWithin) {
+                                                const todayYMD = new Date().toISOString().split("T")[0];
+                                                const startStr = activeBooking.start_date;
+                                                const endStr = activeBooking.end_date || activeBooking.start_date;
+                                                
+                                                const formatBookingDate = (dStr: string) => {
+                                                    const [y, m, d] = dStr.split("-").map(Number);
+                                                    return new Date(y, m - 1, d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+                                                };
+
+                                                if (startStr && endStr) {
+                                                    if (startStr === endStr) {
+                                                        const formatted = formatBookingDate(startStr);
+                                                        return startStr === todayYMD ? `Today, ${formatted}` : formatted;
+                                                    }
+                                                    if (startStr <= todayYMD && endStr >= todayYMD) {
+                                                        const todayFormatted = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
                                                         return `Today, ${todayFormatted}`;
                                                     }
-                                                    return `${new Date(activeBooking.start_date + 'T00:00:00').toLocaleDateString("en-US", { month: "short", day: "numeric" })} – ${new Date(activeBooking.end_date + 'T00:00:00').toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`;
+                                                    return `${formatBookingDate(startStr)} – ${formatBookingDate(endStr)}`;
                                                 }
-                                                return todayFormatted;
+                                                return new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
                                             })()}
                                             {activeBooking.shift_start_time && activeBooking.shift_end_time && (
                                                 <span className="ml-1 text-text-tertiary">
@@ -1433,13 +1445,23 @@ export default function TimeClockClient({
                                                     : "You must review and accept this dispatch assignment before clocking in."}
                                             </p>
                                             {activeBooking.worker_signed === false && (
-                                                <Button
-                                                    size="sm"
-                                                    className="bg-primary hover:bg-primary/90 text-white font-semibold rounded-full shadow-xs text-xs px-4 py-2"
-                                                    onClick={() => setIsAcceptDispatchModalOpen(true)}
-                                                >
-                                                    <Check size={14} className="mr-1.5" /> Review &amp; Accept
-                                                </Button>
+                                                <div className="flex items-center justify-center gap-2">
+                                                    <Button
+                                                        size="sm"
+                                                        className="bg-primary hover:bg-primary/90 text-white font-semibold rounded-full shadow-xs text-xs px-4 py-2"
+                                                        onClick={() => setIsAcceptDispatchModalOpen(true)}
+                                                    >
+                                                        <Check size={14} className="mr-1.5" /> Review &amp; Accept
+                                                    </Button>
+                                                    <Button
+                                                        size="sm"
+                                                        variant="outline"
+                                                        className="text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200 font-semibold rounded-full text-xs px-4 py-2"
+                                                        onClick={() => setIsAcceptDispatchModalOpen(true)}
+                                                    >
+                                                        Decline
+                                                    </Button>
+                                                </div>
                                             )}
                                         </div>
                                     )}
@@ -1652,6 +1674,14 @@ export default function TimeClockClient({
                         toast({
                             title: "Dispatch Accepted! ✅",
                             description: "Your dispatch agreement is confirmed. Time Clock is now unlocked.",
+                        });
+                        router.refresh();
+                    }}
+                    onDecline={() => {
+                        setIsAcceptDispatchModalOpen(false);
+                        toast({
+                            title: "Dispatch Declined",
+                            description: "You have declined this dispatch assignment.",
                         });
                         router.refresh();
                     }}

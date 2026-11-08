@@ -31,13 +31,10 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: "Booking not found" }, { status: 404 });
         }
 
-        if (booking.status?.toLowerCase() !== 'pending') {
-            return NextResponse.json({ error: "Only Pending bookings can be rejected" }, { status: 400 });
-        }
-
-        // Verify User is either Dispatched Worker OR Admin/Manager of Lender Company
+        const currentStatus = booking.status?.toLowerCase();
         const isWorker = booking.worker_id === user.id;
 
+        // Verify User is either Dispatched Worker OR Admin/Manager of Lender Company
         const { data: membership } = await supabase
             .from('company_members')
             .select('roles, status')
@@ -57,26 +54,88 @@ export async function POST(request: NextRequest) {
 
         const adminSupabase = await createAdminClient();
 
+        // Check if worker has already signed dispatch
+        const { data: workerAgreements } = await (adminSupabase
+            .from('user_agreements') as any)
+            .select('id, signer_role, agreement_type')
+            .eq('booking_id', bookingId)
+            .or('signer_role.eq.WORKER,signer_role.eq.LENDER_ADMIN_DUAL_CAPACITY,agreement_type.ilike.%Worker_Acceptance%')
+            .limit(1);
+
+        const workerHasAlreadyAccepted = (workerAgreements && workerAgreements.length > 0);
+
+        // Check if worker has already clocked in / started shift
+        const { data: activePunches } = await adminSupabase
+            .from('time_entries')
+            .select('id')
+            .eq('booking_id', bookingId)
+            .limit(1);
+
+        const hasStartedShift = (activePunches && activePunches.length > 0);
+        if (hasStartedShift) {
+            return NextResponse.json({ 
+                error: "Cannot decline a booking with active or recorded time punches. Please report a shift disruption instead." 
+            }, { status: 400 });
+        }
+
+        // Validity check for statuses:
+        // - Lender Admin can reject if status is 'pending'
+        // - Worker can decline if status is 'pending' OR ('confirmed' / 'active' provided worker hasn't completed dispatch yet)
+        if (isWorker) {
+            if (['cancelled', 'completed'].includes(currentStatus)) {
+                return NextResponse.json({ error: `Cannot decline a booking that is already ${currentStatus}` }, { status: 400 });
+            }
+            if (workerHasAlreadyAccepted) {
+                return NextResponse.json({ 
+                    error: "You have already accepted this dispatch. To cancel, please contact your lending company administrator." 
+                }, { status: 400 });
+            }
+        } else {
+            if (currentStatus !== 'pending') {
+                return NextResponse.json({ error: "Only Pending bookings can be rejected by the lending company" }, { status: 400 });
+            }
+        }
+
         // Safe Multi-Booking Stripe Payment Handling:
         // If other pending or confirmed bookings share this PaymentIntent, do NOT cancel the entire PaymentIntent!
         // Cancelling the PaymentIntent would kill holds for all other companies.
         if (booking.stripe_payment_intent_id) {
             try {
-                const { data: siblingBookings } = await adminSupabase
-                    .from('bookings')
-                    .select('id, status')
-                    .eq('stripe_payment_intent_id', booking.stripe_payment_intent_id)
-                    .neq('id', bookingId);
+                // Check PaymentIntent status in Stripe to see if it was captured or authorized
+                const pi = await stripe.paymentIntents.retrieve(booking.stripe_payment_intent_id);
 
-                const activeSiblings = (siblingBookings || []).filter(
-                    (b: any) => b.status?.toLowerCase() === 'pending' || b.status?.toLowerCase() === 'confirmed' || b.status?.toLowerCase() === 'active'
-                );
+                if (pi.status === 'succeeded') {
+                    // Payment was already captured (e.g. prior full confirmation).
+                    // Issue a refund for this booking's specific amount.
+                    const bookingAmountCents = Math.round(Number(booking.total_amount || 0));
+                    if (bookingAmountCents > 0) {
+                        await stripe.refunds.create({
+                            payment_intent: booking.stripe_payment_intent_id,
+                            amount: bookingAmountCents,
+                            reason: 'requested_by_customer',
+                            metadata: {
+                                booking_id: bookingId,
+                                reason: isWorker ? 'worker_declined_dispatch' : 'lender_admin_rejected_booking',
+                            },
+                        });
+                    }
+                } else if (pi.status === 'requires_capture') {
+                    const { data: siblingBookings } = await adminSupabase
+                        .from('bookings')
+                        .select('id, status')
+                        .eq('stripe_payment_intent_id', booking.stripe_payment_intent_id)
+                        .neq('id', bookingId);
 
-                // If NO other active or pending bookings share this hold, safely cancel the PaymentIntent
-                if (activeSiblings.length === 0) {
-                    await stripe.paymentIntents.cancel(booking.stripe_payment_intent_id);
-                } else {
-                    console.log(`Preserving PaymentIntent ${booking.stripe_payment_intent_id} for ${activeSiblings.length} remaining active sibling booking(s).`);
+                    const activeSiblings = (siblingBookings || []).filter(
+                        (b: any) => b.status?.toLowerCase() === 'pending' || b.status?.toLowerCase() === 'confirmed' || b.status?.toLowerCase() === 'active'
+                    );
+
+                    // If NO other active or pending bookings share this hold, safely cancel the PaymentIntent
+                    if (activeSiblings.length === 0) {
+                        await stripe.paymentIntents.cancel(booking.stripe_payment_intent_id);
+                    } else {
+                        console.log(`Preserving PaymentIntent ${booking.stripe_payment_intent_id} for ${activeSiblings.length} remaining active sibling booking(s).`);
+                    }
                 }
             } catch (stripeErr: any) {
                 console.error("Stripe payment handling error on rejection:", stripeErr);
