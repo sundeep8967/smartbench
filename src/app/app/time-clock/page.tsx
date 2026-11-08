@@ -66,7 +66,7 @@ export default async function TimeClockPage({
         // Primary: booking dates include today.
         supabase
             .from('bookings')
-            .select('id, borrower_company_id, start_date, end_date, status, lender_company_id, insurance_status, shift_start_time, shift_end_time, project:projects(id, name, address)')
+            .select('id, borrower_company_id, start_date, end_date, status, lender_company_id, insurance_status, shift_start_time, shift_end_time, primary_site_contact_id, project:projects(id, name, address)')
             .eq('worker_id', user.id)
             .in('status', ['Confirmed', 'Active', 'confirmed', 'active'])
             .lte('start_date', todayStr)
@@ -86,7 +86,7 @@ export default async function TimeClockPage({
         if (!resolvedBookingRes.data) {
             const { data: linkedBooking } = await supabase
                 .from('bookings')
-                .select('id, borrower_company_id, start_date, end_date, status, lender_company_id, insurance_status, shift_start_time, shift_end_time, project:projects(id, name, address)')
+                .select('id, borrower_company_id, start_date, end_date, status, lender_company_id, insurance_status, shift_start_time, shift_end_time, primary_site_contact_id, project:projects(id, name, address)')
                 .eq('id', activeShiftRes.data.booking_id)
                 .maybeSingle();
             if (linkedBooking) {
@@ -278,6 +278,7 @@ export default async function TimeClockPage({
     // We use createAdminClient() here so workers can see supervisor presence for their booking/company.
     let supervisorOnSiteToday = false;
     let workerSignedDispatch = false;
+    let companyApprovedBooking = false;
 
     if (resolvedBookingRes.data) {
         const b = resolvedBookingRes.data as any;
@@ -301,15 +302,28 @@ export default async function TimeClockPage({
             workerSignedDispatch = true;
         }
 
+        // Check company approval
+        const { data: lenderAgreements } = await (adminSupabase
+            .from('user_agreements') as any)
+            .select('id, signer_role, agreement_type')
+            .eq('booking_id', b.id)
+            .or('signer_role.eq.LENDER_ADMIN,signer_role.eq.LENDER_ADMIN_COI,signer_role.eq.LENDER_ADMIN_DUAL_CAPACITY,agreement_type.ilike.%Lender_Approval%')
+            .limit(1);
+
+        if (b.coi_verified_at || (lenderAgreements && lenderAgreements.length > 0)) {
+            companyApprovedBooking = true;
+        }
+
         const { allCheckinTypes, allCheckoutTypes } = getSupervisorAgreementTypes();
         
+        // Find supervisor checkin for this specific booking or assigned supervisor or project
         let query = adminSupabase
             .from('user_agreements')
             .select('id, user_id, timestamp')
             .in('agreement_type', allCheckinTypes);
 
-        if (b.borrower_company_id && b.id) {
-            query = query.or(`booking_id.eq.${b.id},company_id.eq.${b.borrower_company_id}`);
+        if (b.primary_site_contact_id) {
+            query = query.eq('user_id', b.primary_site_contact_id);
         } else if (b.id) {
             query = query.eq('booking_id', b.id);
         } else if (b.borrower_company_id) {
@@ -318,20 +332,35 @@ export default async function TimeClockPage({
 
         const { data: supCheckins } = await query;
         if (supCheckins && supCheckins.length > 0) {
-            const supervisorUserIds = supCheckins.map(s => s.user_id);
+            const supervisorUserIds = [...new Set(supCheckins.map(s => s.user_id))];
             const { data: supCheckouts } = await adminSupabase
                 .from('user_agreements')
                 .select('user_id, timestamp')
                 .in('user_id', supervisorUserIds)
-                .in('agreement_type', allCheckoutTypes);
+                .in('agreement_type', allCheckoutTypes)
+                .order('timestamp', { ascending: false });
 
-            const checkoutMap = new Map((supCheckouts || []).map(c => [c.user_id, c.timestamp]));
+            const latestCheckoutMap = new Map<string, string>();
+            (supCheckouts || []).forEach(c => {
+                if (!latestCheckoutMap.has(c.user_id)) {
+                    latestCheckoutMap.set(c.user_id, c.timestamp);
+                }
+            });
 
-            // If at least one checked-in supervisor has no checkout or their checkin is after checkout:
-            const hasActiveSupervisor = supCheckins.some(s => {
-                const checkoutTime = checkoutMap.get(s.user_id);
+            // Group checkins by user and find their latest checkin
+            const latestCheckinMap = new Map<string, string>();
+            supCheckins.forEach(s => {
+                const existing = latestCheckinMap.get(s.user_id);
+                if (!existing || new Date(s.timestamp).getTime() > new Date(existing).getTime()) {
+                    latestCheckinMap.set(s.user_id, s.timestamp);
+                }
+            });
+
+            // A supervisor is active on site if their latest checkin is strictly AFTER their latest checkout (or no checkout)
+            const hasActiveSupervisor = Array.from(latestCheckinMap.entries()).some(([userId, checkinTime]) => {
+                const checkoutTime = latestCheckoutMap.get(userId);
                 if (!checkoutTime) return true;
-                return new Date(s.timestamp).getTime() > new Date(checkoutTime).getTime();
+                return new Date(checkinTime).getTime() > new Date(checkoutTime).getTime();
             });
 
             if (hasActiveSupervisor) supervisorOnSiteToday = true;
@@ -349,6 +378,7 @@ export default async function TimeClockPage({
                 safety_orientation_confirmed: safetyOrientationConfirmed,
                 supervisor_on_site: supervisorOnSiteToday,
                 worker_signed: workerSignedDispatch,
+                company_signed: companyApprovedBooking,
             } : null}
             todayTimeEntry={(todayTimeEntry as any) || null}
             breakPolicy={(breakPolicy as any) || null}

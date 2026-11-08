@@ -73,7 +73,7 @@ describe('BookingsPage', () => {
         expect(screen.getByText('Confirmed')).toBeInTheDocument();
     });
 
-    it('should display "Accept Dispatch" when user is dispatched worker and not yet signed', () => {
+    it('should display "Review & Accept" when user is dispatched worker and not yet signed', () => {
         const mockBookings = [
             {
                 id: 'bkg-worker-1234',
@@ -93,8 +93,8 @@ describe('BookingsPage', () => {
 
         render(<BookingsPage />);
 
-        expect(screen.getByRole('button', { name: /Accept Dispatch/i })).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: /Review & Accept/i })).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Review & Accept/i })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Accept Dispatch/i })).not.toBeInTheDocument();
     });
 
     it('should display "Accepted" badge when dispatched worker has already accepted', () => {

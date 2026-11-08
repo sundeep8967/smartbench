@@ -63,19 +63,38 @@ export async function GET(request: NextRequest) {
         }
     }
 
-    // Fetch worker acceptance logs for these bookings to know which are worker-signed
+    // Fetch worker acceptance logs and lender approval logs for these bookings
     const bookingIds = (bookings || []).map(b => b.id);
     const workerSignedBookingIds = new Set<string>();
+    const lenderApprovedBookingIds = new Set<string>();
 
     if (bookingIds.length > 0) {
-        const { data: workerAgreements } = await (supabaseAdmin
+        const { data: allAgreements } = await (supabaseAdmin
             .from('user_agreements') as any)
             .select('booking_id, agreement_type, signer_role')
-            .in('booking_id', bookingIds)
-            .or('signer_role.eq.WORKER,signer_role.eq.LENDER_ADMIN_DUAL_CAPACITY,agreement_type.ilike.%Worker_Acceptance%');
+            .in('booking_id', bookingIds);
 
-        (workerAgreements || []).forEach((a: any) => {
-            if (a.booking_id) workerSignedBookingIds.add(a.booking_id);
+        (allAgreements || []).forEach((a: any) => {
+            if (!a.booking_id) return;
+            const role = String(a.signer_role || '');
+            const type = String(a.agreement_type || '');
+
+            if (
+                role === 'WORKER' ||
+                role === 'LENDER_ADMIN_DUAL_CAPACITY' ||
+                type.toLowerCase().includes('worker_acceptance')
+            ) {
+                workerSignedBookingIds.add(a.booking_id);
+            }
+
+            if (
+                role === 'LENDER_ADMIN' ||
+                role === 'LENDER_ADMIN_COI' ||
+                role === 'LENDER_ADMIN_DUAL_CAPACITY' ||
+                type.toLowerCase().includes('lender_approval')
+            ) {
+                lenderApprovedBookingIds.add(a.booking_id);
+            }
         });
     }
 
@@ -88,6 +107,22 @@ export async function GET(request: NextRequest) {
             bAny.coi_verified_by_user_id === b.worker_id
         );
         const workerSigned = workerSignedBookingIds.has(b.id) || isDualCapacityCoiVerified;
+        const companySigned = Boolean(bAny.coi_verified_at || lenderApprovedBookingIds.has(b.id));
+
+        // Determine granular acceptance display status
+        let displayStatus = b.status;
+        const rawStatusLower = (b.status || '').toLowerCase();
+        if (['pending', 'confirmed'].includes(rawStatusLower)) {
+            if (companySigned && workerSigned) {
+                displayStatus = 'Confirmed';
+            } else if (companySigned && !workerSigned) {
+                displayStatus = 'Company Approved';
+            } else if (workerSigned && !companySigned) {
+                displayStatus = 'Employee Approved';
+            } else {
+                displayStatus = 'Pending';
+            }
+        }
 
         if (isWorker) {
             const { labor_burden_rate, markup_rate, service_fee_amount, total_amount, ...cleanBooking } = b as any;
@@ -96,6 +131,8 @@ export async function GET(request: NextRequest) {
                 is_lender: false,
                 is_worker: true,
                 worker_signed: workerSigned,
+                company_signed: companySigned,
+                display_status: displayStatus,
             };
         }
         return {
@@ -103,6 +140,8 @@ export async function GET(request: NextRequest) {
             is_lender: b.lender_company_id === member.company_id,
             is_worker: isWorkerDispatched,
             worker_signed: workerSigned,
+            company_signed: companySigned,
+            display_status: displayStatus,
         };
     }) || [];
 
