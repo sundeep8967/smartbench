@@ -16,6 +16,14 @@ export default function LoginPage() {
 
     // Redirect authenticated users
     useEffect(() => {
+        // Clear any stale impersonation sessions when navigating to login
+        if (typeof window !== "undefined") {
+            localStorage.removeItem("godmode_impersonation");
+            localStorage.removeItem("godmode_admin_token");
+            localStorage.removeItem("godmode_admin_ticket");
+            localStorage.removeItem("godmode_original_admin_id");
+            localStorage.removeItem("godmode_original_admin_email");
+        }
         if (user && !loading) {
             if (user.user_metadata?.is_deleted === true) {
                 router.push("/reactivate");

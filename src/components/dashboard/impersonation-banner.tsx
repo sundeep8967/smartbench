@@ -82,21 +82,98 @@ export function ImpersonationBanner() {
     const supabase = createClient();
 
     useEffect(() => {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        const origEmail = localStorage.getItem(ORIGINAL_ADMIN_EMAIL_KEY);
-        if (origEmail) setOriginalAdminEmail(origEmail);
+        let isMounted = true;
 
-        if (raw) {
-            try { 
-                setData(JSON.parse(raw)); 
-                document.documentElement.style.setProperty('--banner-height', '40px');
-            } catch {}
+        async function verifySession() {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            const origEmail = localStorage.getItem(ORIGINAL_ADMIN_EMAIL_KEY);
+            if (origEmail && isMounted) setOriginalAdminEmail(origEmail);
+
+            if (!raw) {
+                if (isMounted) setData(null);
+                document.documentElement.style.removeProperty('--banner-height');
+                return;
+            }
+
+            try {
+                const parsed = JSON.parse(raw);
+
+                // Fetch real active auth session to ensure ground-truth parity
+                const { data: { session } } = await supabase.auth.getSession();
+                const sessionUser = session?.user;
+
+                if (!sessionUser) {
+                    // Not authenticated in Supabase, purge stale impersonation state
+                    clearImpersonationSession();
+                    if (isMounted) setData(null);
+                    document.documentElement.style.removeProperty('--banner-height');
+                    return;
+                }
+
+                // If logged in as the original admin (or NOT logged in as the impersonated target email),
+                // verify whether this is an active impersonation or stale localStorage
+                const sessionEmail = sessionUser.email?.toLowerCase();
+                const targetEmail = parsed.email?.toLowerCase();
+                const adminEmail = origEmail?.toLowerCase();
+
+                if (sessionEmail && targetEmail && sessionEmail !== targetEmail) {
+                    // Session is NOT the impersonated target!
+                    // If session is the original admin, the impersonation was ended or never switched
+                    if (adminEmail && sessionEmail === adminEmail) {
+                        clearImpersonationSession();
+                        if (isMounted) setData(null);
+                        document.documentElement.style.removeProperty('--banner-height');
+                        return;
+                    }
+
+                    // Otherwise, the active session is someone else entirely (e.g. switched or logged in elsewhere)
+                    clearImpersonationSession();
+                    if (isMounted) setData(null);
+                    document.documentElement.style.removeProperty('--banner-height');
+                    return;
+                }
+
+                if (isMounted) {
+                    setData(parsed);
+                    document.documentElement.style.setProperty('--banner-height', '40px');
+                }
+            } catch {
+                clearImpersonationSession();
+                if (isMounted) setData(null);
+                document.documentElement.style.removeProperty('--banner-height');
+            }
         }
-        
+
+        verifySession();
+
+        // Also listen to auth state changes to auto-clear if admin logs back in or signs out
+        const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+            if (_event === "SIGNED_OUT") {
+                clearImpersonationSession();
+                if (isMounted) setData(null);
+                document.documentElement.style.removeProperty('--banner-height');
+            } else if (session?.user?.email) {
+                const origEmail = localStorage.getItem(ORIGINAL_ADMIN_EMAIL_KEY);
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw && origEmail) {
+                    try {
+                        const parsed = JSON.parse(raw);
+                        if (session.user.email.toLowerCase() === origEmail.toLowerCase() && parsed.email.toLowerCase() !== origEmail.toLowerCase()) {
+                            clearImpersonationSession();
+                            if (isMounted) setData(null);
+                            document.documentElement.style.removeProperty('--banner-height');
+                        }
+                    } catch {}
+                }
+            }
+        });
+
         return () => {
+            isMounted = false;
+            subscription.unsubscribe();
             document.documentElement.style.removeProperty('--banner-height');
         };
-    }, []);
+    }, [supabase]);
 
     // Fetch user list for the switcher when popover opens
     useEffect(() => {

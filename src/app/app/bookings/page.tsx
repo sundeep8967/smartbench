@@ -1373,7 +1373,7 @@ export default function BookingsPage() {
                                                 <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
                                                     <Check size={12} /> Accepted
                                                 </span>
-                                            ) : (['pending', 'confirmed'].includes(booking.status?.toLowerCase())) ? (
+                                            ) : (['pending', 'confirmed'].includes(booking.status?.toLowerCase()) && booking.status?.toLowerCase() !== 'cancelled') ? (
                                                 // When user is both Lender Admin/Manager and Worker and booking is Pending, suppress duplicate blue button so only the single review button appears
                                                 !(booking.is_lender && booking.status?.toLowerCase() === "pending" && (isAdmin || isManager)) ? (
                                                     <button
@@ -1609,7 +1609,7 @@ export default function BookingsPage() {
                                                     <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
                                                         <Check size={12} /> Accepted
                                                     </span>
-                                                ) : (['pending', 'confirmed'].includes(booking.status?.toLowerCase())) ? (
+                                                ) : (['pending', 'confirmed'].includes(booking.status?.toLowerCase()) && booking.status?.toLowerCase() !== 'cancelled') ? (
                                                     // When user is both Lender Admin/Manager and Worker and booking is Pending, suppress duplicate blue button so only the single review button appears
                                                     !(booking.is_lender && booking.status?.toLowerCase() === "pending" && (isAdmin || isManager)) ? (
                                                         <button

@@ -120,8 +120,46 @@ export function BookingApprovalModal({
     const [swoAgreed, setSwoAgreed] = useState(false);
     const [workerAgreed, setWorkerAgreed] = useState(false);
 
-    // Submitting state
+    // Submitting and Declining states
     const [submitting, setSubmitting] = useState(false);
+    const [declining, setDeclining] = useState(false);
+    const [showDeclineConfirm, setShowDeclineConfirm] = useState(false);
+
+    const handleDeclineBooking = async () => {
+        setDeclining(true);
+        try {
+            const res = await fetch("/api/bookings/reject", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ bookingId: booking.id }),
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || "Failed to decline booking");
+
+            toast({
+                title: "Booking Declined",
+                description: isWorkerAssigned
+                    ? "You have declined this dispatch assignment. Payment authorization released."
+                    : "Booking has been declined and payment hold released.",
+            });
+
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new Event("bookingsUpdated"));
+            }
+            onSuccess();
+            onClose();
+        } catch (err: any) {
+            console.error("Decline error:", err);
+            toast({
+                title: "Failed to Decline",
+                description: err.message || "An unexpected error occurred while declining the booking.",
+                variant: "destructive",
+            });
+        } finally {
+            setDeclining(false);
+            setShowDeclineConfirm(false);
+        }
+    };
 
     // Fetch insurance policies if user has admin capacity
     useEffect(() => {
@@ -261,12 +299,12 @@ export function BookingApprovalModal({
             }
 
             toast({
-                title: isWorkerOnly ? "Dispatch Accepted!" : "Booking Approved & Confirmed!",
+                title: isWorkerOnly ? "Dispatch Accepted!" : "Booking Approved!",
                 description: isDualCapacity
                     ? "Both Lender Company SWO and Worker Acceptance signatures recorded."
                     : isWorkerOnly
                     ? "Worker Dispatch Agreement accepted."
-                    : "Lender Company approval recorded and escrow captured.",
+                    : "Lender Company approval recorded.",
                 variant: "success",
             });
 
@@ -1032,15 +1070,26 @@ export function BookingApprovalModal({
 
                 {/* Modal Footer */}
                 <div className="px-6 py-4 border-t border-gray-200 bg-gray-50/80 flex items-center justify-between shrink-0">
-                    <Button
-                        type="button"
-                        variant="outline"
-                        onClick={onClose}
-                        disabled={submitting}
-                        className="text-xs"
-                    >
-                        Cancel
-                    </Button>
+                    <div className="flex items-center gap-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={onClose}
+                            disabled={submitting || declining}
+                            className="text-xs"
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setShowDeclineConfirm(true)}
+                            disabled={submitting || declining}
+                            className="text-xs text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200 font-medium"
+                        >
+                            Decline Booking
+                        </Button>
+                    </div>
 
                     <div className="flex items-center gap-3">
                         {/* Quick guidance if missing steps */}
@@ -1055,7 +1104,7 @@ export function BookingApprovalModal({
                         <Button
                             type="button"
                             onClick={handleApproveSubmit}
-                            disabled={!canApprove}
+                            disabled={!canApprove || declining}
                             className={`text-xs font-bold px-5 py-2 rounded-xl transition-all shadow-xs flex items-center gap-2 ${
                                 isWorkerOnly
                                     ? "bg-blue-600 hover:bg-blue-700 text-white"
@@ -1074,7 +1123,7 @@ export function BookingApprovalModal({
                                         {isDualCapacity 
                                             ? "Approve Booking (Dual Capacity)" 
                                             : isWorkerOnly 
-                                            ? "Accept Dispatch" 
+                                            ? "Review & Accept" 
                                             : "Verify & Approve Booking"}
                                     </span>
                                 </>
@@ -1082,6 +1131,49 @@ export function BookingApprovalModal({
                         </Button>
                     </div>
                 </div>
+
+                {/* Decline Confirmation Dialog */}
+                {showDeclineConfirm && (
+                    <div className="absolute inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+                        <div className="bg-white rounded-xl shadow-2xl max-w-sm w-full p-5 space-y-3 border border-gray-200">
+                            <h4 className="text-base font-bold text-gray-900 flex items-center gap-2">
+                                <AlertCircle className="text-red-600 w-5 h-5 shrink-0" />
+                                Decline Booking Request
+                            </h4>
+                            <p className="text-xs text-gray-600 leading-relaxed">
+                                Are you sure you want to decline this booking? The request will be cancelled and the payment authorization will be released back to the borrower.
+                            </p>
+                            <div className="flex items-center justify-end gap-2 pt-2">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => setShowDeclineConfirm(false)}
+                                    disabled={declining}
+                                    className="text-xs"
+                                >
+                                    Cancel
+                                </Button>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    onClick={handleDeclineBooking}
+                                    disabled={declining}
+                                    className="text-xs bg-red-600 hover:bg-red-700 text-white font-semibold"
+                                >
+                                    {declining ? (
+                                        <>
+                                            <Loader2 size={12} className="animate-spin mr-1.5" />
+                                            Declining...
+                                        </>
+                                    ) : (
+                                        "Confirm Decline"
+                                    )}
+                                </Button>
+                            </div>
+                        </div>
+                    </div>
+                )}
             </div>
         </div>
     );
