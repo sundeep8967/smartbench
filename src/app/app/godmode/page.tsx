@@ -23,6 +23,7 @@ interface GodModeUser {
     is_onboarded: boolean;
     created_at: string;
     last_sign_in_at: string | null;
+    last_seen_at?: string | null;
     is_anonymous: boolean;
 }
 
@@ -86,7 +87,16 @@ export default function GodModePage() {
     }, [supabase]);
 
     useEffect(() => {
-        if (isSuperAdmin) fetchUsers();
+        if (isSuperAdmin) {
+            fetchUsers();
+            // Automatically poll every 30 seconds to keep live active presence up-to-date while on God Mode screen
+            const interval = setInterval(() => {
+                if (document.visibilityState === "visible") {
+                    fetchUsers();
+                }
+            }, 30000);
+            return () => clearInterval(interval);
+        }
     }, [isSuperAdmin, fetchUsers]);
 
     // Filter
@@ -301,12 +311,16 @@ export default function GodModePage() {
                                             </div>
                                         )}
                                         {/* Online indicator: active within last 5 minutes (300,000 ms) */}
-                                        {u.last_sign_in_at && Date.now() - new Date(u.last_sign_in_at).getTime() < 300000 && (
-                                            <span
-                                                title="Active now (signed in within last 5 minutes)"
-                                                className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-green-500 border-2 border-white ring-1 ring-green-400/50"
-                                            />
-                                        )}
+                                        {(() => {
+                                            const activeTimestamp = u.last_seen_at || u.last_sign_in_at;
+                                            const isRecentlyActive = isSelf || (activeTimestamp && Date.now() - new Date(activeTimestamp).getTime() < 300000);
+                                            return isRecentlyActive ? (
+                                                <span
+                                                    title={isSelf ? "Active now (You)" : "Active now (active within last 5 minutes)"}
+                                                    className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-green-500 border-2 border-white ring-1 ring-green-400/50"
+                                                />
+                                            ) : null;
+                                        })()}
                                     </div>
 
                                     {/* Info */}
@@ -334,12 +348,21 @@ export default function GodModePage() {
                                                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
                                                 Active now
                                             </span>
-                                        ) : (
-                                            <>
-                                                <Clock size={12} />
-                                                <span>{formatRelative(u.last_sign_in_at)}</span>
-                                            </>
-                                        )}
+                                        ) : (() => {
+                                            const activeTimestamp = u.last_seen_at || u.last_sign_in_at;
+                                            const isOnline = activeTimestamp && Date.now() - new Date(activeTimestamp).getTime() < 300000;
+                                            return isOnline ? (
+                                                <span className="text-emerald-600 font-semibold flex items-center gap-1">
+                                                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                                    Active now
+                                                </span>
+                                            ) : (
+                                                <>
+                                                    <Clock size={12} />
+                                                    <span>{formatRelative(activeTimestamp)}</span>
+                                                </>
+                                            );
+                                        })()}
                                     </div>
 
                                     {/* Impersonate button */}

@@ -132,6 +132,71 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         };
     }, []); // Empty dependency array forces this to only run once on mount!
 
+    // User activity heartbeat to keep presence & last seen accurate
+    const lastHeartbeatSentRef = useRef<number>(0);
+
+    const sendHeartbeat = async () => {
+        if (!user || typeof window === "undefined") return;
+        // Do not send heartbeat if currently impersonating another user in God Mode
+        if (localStorage.getItem("godmode_impersonation")) return;
+
+        const now = Date.now();
+        // Send at most once every 60 seconds
+        if (now - lastHeartbeatSentRef.current < 60000) return;
+        lastHeartbeatSentRef.current = now;
+
+        try {
+            const origin = typeof window !== "undefined" && window.location?.origin ? window.location.origin : "";
+            const url = origin ? `${origin}/api/account/heartbeat` : "/api/account/heartbeat";
+            await fetch(url, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+            });
+        } catch (err) {
+            // Heartbeat failure should never disrupt the user UI
+            console.warn("Heartbeat ping failed silently:", err);
+        }
+    };
+
+    // Heartbeat triggers:
+    // 1. When user or pathname changes (navigation)
+    useEffect(() => {
+        if (user && pathname) {
+            sendHeartbeat();
+        }
+    }, [user, pathname]);
+
+    // 2. Periodic interval (every 2.5 minutes) while tab is visible and focused
+    // 3. When tab becomes visible again after being hidden
+    useEffect(() => {
+        if (!user) return;
+
+        const interval = setInterval(() => {
+            if (document.visibilityState === "visible") {
+                sendHeartbeat();
+            }
+        }, 150000); // 2.5 minutes
+
+        const onVisibilityChange = () => {
+            if (document.visibilityState === "visible") {
+                sendHeartbeat();
+            }
+        };
+
+        const onFocus = () => {
+            sendHeartbeat();
+        };
+
+        window.addEventListener("visibilitychange", onVisibilityChange);
+        window.addEventListener("focus", onFocus);
+
+        return () => {
+            clearInterval(interval);
+            window.removeEventListener("visibilitychange", onVisibilityChange);
+            window.removeEventListener("focus", onFocus);
+        };
+    }, [user]);
+
 
     const signInWithGoogle = async () => {
         try {

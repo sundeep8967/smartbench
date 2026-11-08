@@ -68,17 +68,41 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    // Return only the fields we need for the UI
-    const sanitized = users.map(u => ({
-        id: u.id,
-        email: u.email,
-        full_name: u.user_metadata?.full_name || u.user_metadata?.name || null,
-        avatar_url: u.user_metadata?.avatar_url || null,
-        is_onboarded: u.user_metadata?.is_onboarded || false,
-        created_at: u.created_at,
-        last_sign_in_at: u.last_sign_in_at,
-        is_anonymous: u.is_anonymous,
-    }));
+    // Query public.users for live activity timestamp (updated_at) and profile data
+    const { data: publicUsers } = await supabaseAdmin
+        .from("users")
+        .select("id, updated_at, full_name, avatar_url, is_onboarded");
+
+    const publicUserMap = new Map<string, any>();
+    if (publicUsers) {
+        for (const pu of publicUsers) {
+            publicUserMap.set(pu.id, pu);
+        }
+    }
+
+    // Return fields needed for the UI, computing effective last_seen_at
+    const sanitized = users.map(u => {
+        const pu = publicUserMap.get(u.id);
+        const signInMs = u.last_sign_in_at ? new Date(u.last_sign_in_at).getTime() : 0;
+        const updatedMs = pu?.updated_at ? new Date(pu.updated_at).getTime() : 0;
+
+        let effectiveLastSeen: string | null = null;
+        if (signInMs > 0 || updatedMs > 0) {
+            effectiveLastSeen = signInMs >= updatedMs ? u.last_sign_in_at : pu.updated_at;
+        }
+
+        return {
+            id: u.id,
+            email: u.email,
+            full_name: u.user_metadata?.full_name || u.user_metadata?.name || pu?.full_name || null,
+            avatar_url: u.user_metadata?.avatar_url || pu?.avatar_url || null,
+            is_onboarded: u.user_metadata?.is_onboarded ?? pu?.is_onboarded ?? false,
+            created_at: u.created_at,
+            last_sign_in_at: u.last_sign_in_at,
+            last_seen_at: effectiveLastSeen,
+            is_anonymous: u.is_anonymous,
+        };
+    });
 
     return NextResponse.json({ users: sanitized });
 }
