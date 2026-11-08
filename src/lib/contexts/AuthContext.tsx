@@ -214,8 +214,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const logout = async () => {
         try {
-            // Clear onboarding status on logout (for testing purposes)
-            // In production, you might want to keep this
+            // Clear onboarding status and godmode impersonation on logout
+            if (typeof window !== "undefined") {
+                localStorage.removeItem("godmode_impersonation");
+                localStorage.removeItem("godmode_admin_token");
+                localStorage.removeItem("godmode_admin_ticket");
+                localStorage.removeItem("godmode_original_admin_id");
+                localStorage.removeItem("godmode_original_admin_email");
+            }
             await supabase.auth.signOut();
             router.push("/login");
         } catch (error) {

@@ -35,21 +35,24 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: "Only Pending bookings can be rejected" }, { status: 400 });
         }
 
-        // Verify User is Admin of Lender Company
-        const { data: membership, error: memberErr } = await supabase
+        // Verify User is either Dispatched Worker OR Admin/Manager of Lender Company
+        const isWorker = booking.worker_id === user.id;
+
+        const { data: membership } = await supabase
             .from('company_members')
             .select('roles, status')
             .eq('user_id', user.id)
             .eq('company_id', booking.lender_company_id)
-            .single();
+            .maybeSingle();
 
         const rolesArray = membership && membership.roles 
             ? (membership.roles as string[]).map(r => r.toLowerCase()) 
             : [];
         const isLenderAuthorized = membership?.status === 'Active' &&
             (rolesArray.includes('admin') || rolesArray.includes('superadmin') || rolesArray.includes('manager'));
-        if (memberErr || !membership || !isLenderAuthorized) {
-            return NextResponse.json({ error: "Forbidden: Only active Lender Admins or Managers can reject bookings" }, { status: 403 });
+
+        if (!isWorker && !isLenderAuthorized) {
+            return NextResponse.json({ error: "Forbidden: Only the dispatched worker or active Lender Admins/Managers can decline bookings" }, { status: 403 });
         }
 
         const adminSupabase = await createAdminClient();
@@ -93,13 +96,13 @@ export async function POST(request: NextRequest) {
         // @ts-ignore: audit_logs might not be in database.types.ts yet
         await adminSupabase.from('audit_logs').insert({
             user_id: user.id,
-            action: 'BOOKING_LENDER_REJECTED',
+            action: isWorker ? 'BOOKING_WORKER_DECLINED' : 'BOOKING_LENDER_REJECTED',
             entity_type: 'booking',
             entity_id: bookingId,
-            details: { previous_status: 'Pending', new_status: 'Cancelled' }
+            details: { previous_status: 'Pending', new_status: 'Cancelled', declined_by: isWorker ? 'worker' : 'lender_admin' }
         });
 
-        // Notify Borrower Company Admins
+        // Notify Borrower Company Admins & Lender Admin (if declined by worker)
         try {
             const { data: lenderCompany } = await adminSupabase
                 .from('companies')
@@ -117,15 +120,43 @@ export async function POST(request: NextRequest) {
                 (m: any) => (m.roles as string[]).map((r: string) => r.toLowerCase()).includes('admin')
             );
 
+            const declineMessage = isWorker 
+                ? `The assigned worker has declined the booking request.`
+                : `${lenderCompany?.name || 'The lending company'} has declined your booking request.`;
+
             for (const admin of admins) {
                 await adminSupabase.from('notifications').insert({
                     user_id: admin.user_id,
                     title: 'Booking Declined',
-                    message: `${lenderCompany?.name || 'The lending company'} has declined your booking request.`,
+                    message: declineMessage,
                     type: 'warning',
                     read: false,
                     action_url: '/app/bookings'
                 });
+            }
+
+            // If declined by worker, also notify Lender Company Admins
+            if (isWorker) {
+                const { data: lenderAdmins } = await adminSupabase
+                    .from('company_members')
+                    .select('user_id, roles')
+                    .eq('company_id', booking.lender_company_id)
+                    .eq('status', 'Active');
+
+                const lenderAdminMembers = (lenderAdmins || []).filter(
+                    (m: any) => (m.roles as string[]).map((r: string) => r.toLowerCase()).includes('admin')
+                );
+
+                for (const lAdmin of lenderAdminMembers) {
+                    await adminSupabase.from('notifications').insert({
+                        user_id: lAdmin.user_id,
+                        title: 'Worker Declined Booking',
+                        message: `Worker has declined dispatch for booking #${bookingId.slice(0, 8)}. The booking was cancelled and payment authorization released.`,
+                        type: 'warning',
+                        read: false,
+                        action_url: '/app/bookings'
+                    });
+                }
             }
         } catch (notifErr) {
             console.error('Failed to send booking rejection notification:', notifErr);

@@ -134,9 +134,29 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: "Forbidden: Only the dispatched worker can sign the worker acceptance" }, { status: 403 });
         }
 
+        // lending_approver_is_dispatched_worker flag (Legal.md §1 Row 9 Note)
+        const lenderApproverIsDispatchedWorker = signatureRole === 'LENDER_ADMIN' && isWorker;
+
         const adminSupabase = await createAdminClient();
 
-        // --- LENDER ADMIN PATH (Row 9): Capture Stripe escrow + mark Confirmed ---
+        // Check existing agreements to evaluate dual-acceptance
+        const { data: existingAgreements } = await adminSupabase
+            .from('user_agreements')
+            .select('signer_role, agreement_type')
+            .eq('booking_id', bookingId);
+
+        const priorWorkerSigned = (existingAgreements || []).some(
+            (a: any) => a.signer_role === 'WORKER' || a.signer_role === 'LENDER_ADMIN_DUAL_CAPACITY' || String(a.agreement_type || '').toLowerCase().includes('worker_acceptance')
+        );
+        const priorCompanySigned = Boolean((booking as any).coi_verified_at) || (existingAgreements || []).some(
+            (a: any) => a.signer_role === 'LENDER_ADMIN' || a.signer_role === 'LENDER_ADMIN_COI' || a.signer_role === 'LENDER_ADMIN_DUAL_CAPACITY' || String(a.agreement_type || '').toLowerCase().includes('lender_approval')
+        );
+
+        const willBeWorkerSigned = priorWorkerSigned || signatureRole === 'WORKER' || lenderApproverIsDispatchedWorker;
+        const willBeCompanySigned = priorCompanySigned || signatureRole === 'LENDER_ADMIN';
+        const willBeFullyConfirmed = willBeWorkerSigned && willBeCompanySigned;
+
+        // --- LENDER ADMIN PATH (Row 9): Verify insurance & update response stats ---
         if (signatureRole === 'LENDER_ADMIN') {
             // General Compliance: 3-Day Expiration Block on Booking Approval / Confirmation
             const { data: lenderPolicies } = await adminSupabase
@@ -167,51 +187,6 @@ export async function POST(request: NextRequest) {
                     error: "Cannot approve booking: Lender company must maintain active General Liability, Workers' Compensation, and Automobile Liability insurance policies valid for at least 3 days in the future."
                 }, { status: 403 });
             }
-
-            // Capture Stripe Payment Intent (release escrow) with partial capture support
-            if (booking.stripe_payment_intent_id) {
-                try {
-                    // Check all sibling bookings sharing this PaymentIntent
-                    const { data: siblings } = await adminSupabase
-                        .from('bookings')
-                        .select('id, status, total_amount')
-                        .eq('stripe_payment_intent_id', booking.stripe_payment_intent_id);
-
-                    const siblingList = (siblings || []) as any[];
-                    const hasPendingSiblings = siblingList.some(
-                        (b: any) => b.id !== bookingId && b.status?.toLowerCase() === 'pending'
-                    );
-
-                    // If all siblings are confirmed or this is the only one, capture normally.
-                    // If some sibling bookings are still pending, do a partial capture for the currently confirmed bookings.
-                    if (hasPendingSiblings) {
-                        const approvedTotalCents = siblingList
-                            .filter((b: any) => b.id === bookingId || b.status?.toLowerCase() === 'confirmed' || b.status?.toLowerCase() === 'active')
-                            .reduce((sum: number, b: any) => sum + (Number(b.total_amount) || 0), 0);
-
-                        if (approvedTotalCents > 0) {
-                            await stripe.paymentIntents.capture(booking.stripe_payment_intent_id, {
-                                amount_to_capture: approvedTotalCents,
-                            });
-                        }
-                    } else {
-                        await stripe.paymentIntents.capture(booking.stripe_payment_intent_id);
-                    }
-                } catch (stripeErr: any) {
-                    // Already captured is fine (race condition or partial capture already finalized)
-                    if (!stripeErr.message?.includes('already captured')) {
-                        console.error("Stripe capture error:", stripeErr);
-                        return NextResponse.json({ error: `Failed to capture payment: ${stripeErr.message}` }, { status: 400 });
-                    }
-                }
-            }
-
-            // Confirm booking
-            const { error: updateErr } = await adminSupabase
-                .from('bookings')
-                .update({ status: 'Confirmed', updated_at: now.toISOString() })
-                .eq('id', bookingId);
-            if (updateErr) throw updateErr;
 
             // Update worker avg_response_time_minutes + total_requests (Spec §4.1 — quiet-hours-aware)
             try {
@@ -248,6 +223,56 @@ export async function POST(request: NextRequest) {
             }
         }
 
+        // --- FULL CONFIRMATION & STRIPE CAPTURE (Only when BOTH Lender and Worker have approved) ---
+        if (willBeFullyConfirmed) {
+            if (booking.stripe_payment_intent_id) {
+                try {
+                    // Check all sibling bookings sharing this PaymentIntent
+                    const { data: siblings } = await adminSupabase
+                        .from('bookings')
+                        .select('id, status, total_amount')
+                        .eq('stripe_payment_intent_id', booking.stripe_payment_intent_id);
+
+                    const siblingList = (siblings || []) as any[];
+                    const hasPendingSiblings = siblingList.some(
+                        (b: any) => b.id !== bookingId && b.status?.toLowerCase() === 'pending'
+                    );
+
+                    if (hasPendingSiblings) {
+                        const approvedTotalCents = siblingList
+                            .filter((b: any) => b.id === bookingId || b.status?.toLowerCase() === 'confirmed' || b.status?.toLowerCase() === 'active')
+                            .reduce((sum: number, b: any) => sum + (Number(b.total_amount) || 0), 0);
+
+                        if (approvedTotalCents > 0) {
+                            await stripe.paymentIntents.capture(booking.stripe_payment_intent_id, {
+                                amount_to_capture: approvedTotalCents,
+                            });
+                        }
+                    } else {
+                        await stripe.paymentIntents.capture(booking.stripe_payment_intent_id);
+                    }
+                } catch (stripeErr: any) {
+                    if (!stripeErr.message?.includes('already captured')) {
+                        console.error("Stripe capture error:", stripeErr);
+                        return NextResponse.json({ error: `Failed to capture payment: ${stripeErr.message}` }, { status: 400 });
+                    }
+                }
+            }
+
+            // Confirm booking
+            const { error: updateErr } = await adminSupabase
+                .from('bookings')
+                .update({ status: 'Confirmed', updated_at: now.toISOString() })
+                .eq('id', bookingId);
+            if (updateErr) throw updateErr;
+        } else {
+            // Partial approval: Touch updated_at but leave status as Pending so SLA and Financials stay consistent
+            await adminSupabase
+                .from('bookings')
+                .update({ updated_at: now.toISOString() })
+                .eq('id', bookingId);
+        }
+
         // --- Legal.md §1 Matrix: Rows 9 and 10 (Approvals) ---
         const ipAddress = request.headers.get("x-forwarded-for") || (request as any).ip || "unknown";
         const userAgent = request.headers.get("user-agent") || "unknown";
@@ -263,9 +288,6 @@ export async function POST(request: NextRequest) {
             document_version?: string;
             designee_name?: string;
         }[] = [];
-
-        // lending_approver_is_dispatched_worker flag (Legal.md §1 Row 9 Note)
-        const lenderApproverIsDispatchedWorker = signatureRole === 'LENDER_ADMIN' && isWorker;
 
         // Determine state-specific addendum prefix (Danek vs Seaman)
         const projState = (booking as any).projects?.state;
