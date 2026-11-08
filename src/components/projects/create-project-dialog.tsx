@@ -80,10 +80,7 @@ export function CreateProjectDialog({ onProjectCreated, trigger }: { onProjectCr
         lng: undefined as number | undefined,
         timezone: "America/Chicago",
         daily_start_time: "06:00",
-        meeting_location_type: "Front of House",
         meeting_instructions: "",
-        required_attire: "Street Clothes",
-        required_attire_details: ""
     });
 
     const handleChange = (field: string, value: any) => {
@@ -144,10 +141,7 @@ export function CreateProjectDialog({ onProjectCreated, trigger }: { onProjectCr
                 lng: undefined,
                 timezone: "America/Chicago",
                 daily_start_time: "06:00",
-                meeting_location_type: "Front of House",
                 meeting_instructions: "",
-                required_attire: "Street Clothes",
-                required_attire_details: ""
             });
             setStartHour(6);
             setEndHour(17);

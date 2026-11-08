@@ -1769,32 +1769,6 @@ export function WorkerProfileModal({
                                     )}
                                 </div>
 
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                    <div className="p-3 bg-gray-50 rounded-lg border border-gray-100 space-y-1">
-                                        <span className="font-bold text-gray-500 uppercase tracking-wider text-[10px] block">Meeting Location</span>
-                                        <p className="font-semibold text-gray-900">
-                                            {booking?.project?.meeting_location_type?.replace(/_/g, " ") || "Main Site Entrance"}
-                                        </p>
-                                        {booking?.project?.meeting_instructions && (
-                                            <p className="text-gray-500 text-[11px] mt-0.5">
-                                                {booking.project.meeting_instructions}
-                                            </p>
-                                        )}
-                                    </div>
-
-                                    <div className="p-3 bg-gray-50 rounded-lg border border-gray-100 space-y-1">
-                                        <span className="font-bold text-gray-500 uppercase tracking-wider text-[10px] block">Required Attire</span>
-                                        <p className="font-semibold text-gray-900">
-                                            {booking?.project?.required_attire?.replace(/_/g, " ") || "Standard PPE / Boots"}
-                                        </p>
-                                        {booking?.project?.required_attire_details && (
-                                            <p className="text-gray-500 text-[11px] mt-0.5">
-                                                {booking.project.required_attire_details}
-                                            </p>
-                                        )}
-                                    </div>
-                                </div>
-
                                 {/* On-Site Field Supervisor Details (Visible to Lender and Worker) */}
                                 {(booking?.primary_site_contact || booking?.ot_terms_snapshot?.assigned_supervisor_name) && (
                                     <div className="p-3.5 bg-blue-50/50 rounded-lg border border-blue-200/80 space-y-2">

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createClient as createAdminClient } from "@supabase/supabase-js";
+import { sweepExpiredTimesheets } from "@/lib/services/timesheet-auto-approve";
 
 export const dynamic = "force-dynamic";
 
@@ -361,7 +362,14 @@ export async function POST(req: NextRequest) {
                 .lte("auto_approval_at", now.toISOString());
 
             if (readyForAutoApprove && readyForAutoApprove.length > 0) {
-                logSteps.push(`${readyForAutoApprove.length} time entry auto-approval window elapsed. Ready for auto-approval cron.`);
+                logSteps.push(`${readyForAutoApprove.length} time entry auto-approval window elapsed. Automatically auto-approving...`);
+                try {
+                    const sweepResults = await sweepExpiredTimesheets(adminDb, { bookingIds: [booking_id] });
+                    const autoApprovedCount = sweepResults.filter(r => r.status === "auto_approved").length;
+                    logSteps.push(`Auto-approval sweep completed: ${autoApprovedCount} entry(ies) verified.`);
+                } catch (sweepErr: any) {
+                    logSteps.push(`Auto-approval sweep attempt encountered error: ${sweepErr.message}`);
+                }
             }
 
             return NextResponse.json({

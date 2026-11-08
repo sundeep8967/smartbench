@@ -33,6 +33,7 @@ export interface TodayTimeEntry {
     total_break_minutes: number;
     status: string;
     notes: string | null;
+    auto_approval_at?: string | null;
 }
 
 export interface ActiveBooking {
@@ -763,9 +764,23 @@ export default function TimesheetPanel({
                             </div>
                         )}
                         {isPendingVerification && !isLocked && (
-                            <div className="flex items-center gap-2 mt-2 text-xs text-orange-700 bg-orange-50 border border-orange-100 rounded-lg px-3 py-2">
-                                <Clock size={12} className="flex-shrink-0" />
-                                Awaiting supervisor review. Tap <Pencil size={10} className="inline mx-0.5" /> to correct any time — edits are visible to them.
+                            <div className="space-y-1.5 mt-2">
+                                <div className="flex items-center gap-2 text-xs text-orange-700 bg-orange-50 border border-orange-100 rounded-lg px-3 py-2">
+                                    <Clock size={12} className="flex-shrink-0" />
+                                    <span>
+                                        Awaiting supervisor review. Tap <Pencil size={10} className="inline mx-0.5" /> to correct any time — edits are visible to them.
+                                    </span>
+                                </div>
+                                {timeEntry.auto_approval_at && (
+                                    <div className="text-[11px] text-text-tertiary flex items-center justify-between px-1">
+                                        <span>Tacit Approval Window:</span>
+                                        <span className="font-medium text-orange-600">
+                                            {new Date(timeEntry.auto_approval_at).getTime() <= Date.now()
+                                                ? "Window elapsed (auto-approving shortly)"
+                                                : `Auto-approves at ${new Date(timeEntry.auto_approval_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`}
+                                        </span>
+                                    </div>
+                                )}
                             </div>
                         )}
                     </CardHeader>

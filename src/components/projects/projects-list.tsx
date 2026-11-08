@@ -222,7 +222,6 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
             Address: p.address,
             Description: p.project_description || "",
             Earliest_Start: p.daily_start_time || "",
-            Meeting_Point: p.meeting_location_type || "",
             Instructions: p.meeting_instructions || "",
         }));
 
@@ -267,25 +266,13 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                         const address = getVal(["Address", "Site Address", "Street Address"]);
                         const description = getVal(["Description", "Project Description"]);
                         const earliestStart = getVal(["Earliest_Start", "Earliest Start", "Daily Start Time", "Start Time"]);
-                        const rawMeeting = (getVal(["Meeting_Point", "Meeting Point", "Meeting Location Type"]) || "").trim();
-                        let instructions = getVal(["Instructions", "Meeting Instructions"]);
-
-                        let normalizedMeeting: string | null = null;
-                        if (rawMeeting.toLowerCase() === "front of house" || rawMeeting.toLowerCase() === "front_of_house") {
-                            normalizedMeeting = "Front of House";
-                        } else if (rawMeeting) {
-                            normalizedMeeting = "Other";
-                            if (!instructions && rawMeeting.toLowerCase() !== "other") {
-                                instructions = rawMeeting;
-                            }
-                        }
+                        const instructions = getVal(["Instructions", "Meeting Instructions", "Project Instructions"]);
 
                         return {
                             name,
                             address,
                             project_description: description,
                             daily_start_time: earliestStart,
-                            meeting_location_type: normalizedMeeting,
                             meeting_instructions: instructions,
                             timezone: getVal(["Timezone"]) || "America/Chicago",
                             lat: 0,
@@ -475,11 +462,6 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                                                         {formatTime12hr(project.daily_start_time)}
                                                     </span>
                                                 )}
-                                                {project.meeting_location_type && (
-                                                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-100">
-                                                        {project.meeting_location_type}
-                                                    </span>
-                                                )}
                                             </div>
 
                                             <div className="pt-1 flex-shrink-0">
@@ -527,7 +509,6 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                                     <th className="text-left px-dynamic py-3 tracking-wider">Address</th>
                                     <th className="text-left px-dynamic py-3 tracking-wider hidden lg:table-cell">Description</th>
                                     <th className="text-left px-dynamic py-3 tracking-wider hidden sm:table-cell">Earliest Start</th>
-                                    <th className="text-left px-dynamic py-3 tracking-wider hidden md:table-cell">Meeting Point</th>
                                     <th className="px-dynamic py-3 w-12"></th>
                                 </tr>
                             </thead>
@@ -579,15 +560,6 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                                                 {project.daily_start_time ? (
                                                     <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary/5 text-primary border border-primary/20">
                                                         {formatTime12hr(project.daily_start_time)}
-                                                    </span>
-                                                ) : (
-                                                    <span className="text-text-tertiary">—</span>
-                                                )}
-                                            </td>
-                                            <td className="px-dynamic py-3 hidden md:table-cell">
-                                                {project.meeting_location_type ? (
-                                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-100">
-                                                        {project.meeting_location_type}
                                                     </span>
                                                 ) : (
                                                     <span className="text-text-tertiary">—</span>
