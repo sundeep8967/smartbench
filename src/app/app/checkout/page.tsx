@@ -6,9 +6,12 @@ import { useToast } from "@/components/ui/use-toast";
 import { Loader2 } from "lucide-react";
 import { CheckoutProgressBar } from "@/components/checkout/checkout-progress-bar";
 import { CheckoutOrderSummary } from "@/components/checkout/checkout-order-summary";
-import { CheckoutStep1Projects, SupervisorOption } from "@/components/checkout/checkout-step-1-projects";
+import { CheckoutStep1Company } from "@/components/checkout/checkout-step-1-company";
 import { CheckoutStep2Insurance } from "@/components/checkout/checkout-step-2-insurance";
+import { CheckoutStep3WorkerIntro } from "@/components/checkout/checkout-step-3-worker-intro";
 import { CheckoutStep3Credentials } from "@/components/checkout/checkout-step-3-credentials";
+import { CheckoutStep1Projects, SupervisorOption } from "@/components/checkout/checkout-step-1-projects";
+import { CheckoutStep6Cancellation } from "@/components/checkout/checkout-step-6-cancellation";
 import { CheckoutStep4LegalPayment } from "@/components/checkout/checkout-step-4-legal-payment";
 import { CheckoutStep5Success } from "@/components/checkout/checkout-step-5-success";
 import { EditScheduleModal } from "@/components/cart/edit-schedule-modal";
@@ -19,7 +22,7 @@ function CheckoutContent() {
     const router = useRouter();
     const { toast } = useToast();
 
-    const [step, setStep] = useState<number>(1); // 1=Projects, 2=Insurance, 3=Credentials, 4=Legal & Payment, 5=Success
+    const [step, setStep] = useState<number>(1); // 1=Company, 2=Insurance, 3=Worker Intro, 4=Credentials, 5=Supervisor, 6=Cancellation, 7=Legal & Payment, 8=Success
     const [loading, setLoading] = useState(true);
     const [processing, setProcessing] = useState(false);
     const [cartItems, setCartItems] = useState<any[]>([]);
@@ -27,7 +30,7 @@ function CheckoutContent() {
     const [supervisors, setSupervisors] = useState<SupervisorOption[]>([]);
     const [editingCartItem, setEditingCartItem] = useState<any | null>(null);
 
-    // Step 1: Project assignments per cart item { [itemId]: { projectId, projectName, siteAddress, supervisorId, supervisorName, supervisorPhone } }
+    // Step 5: Project assignments per cart item { [itemId]: { projectId, projectName, siteAddress, supervisorId, supervisorName, supervisorPhone } }
     const [projectAssignments, setProjectAssignments] = useState<Record<string, {
         projectId: string;
         projectName: string;
@@ -42,10 +45,13 @@ function CheckoutContent() {
     const [borrowerInsurance, setBorrowerInsurance] = useState<any | null>(null);
     const [insuranceApproved, setInsuranceApproved] = useState(false);
 
-    // Step 3: Credentials review
+    // Step 4: Credentials review
     const [credsApproved, setCredsApproved] = useState(false);
 
-    // Step 4: Payment
+    // Step 6: Cancellation policy review
+    const [cancellationAgreed, setCancellationAgreed] = useState(false);
+
+    // Step 7: Payment
     const [savedPaymentMethods, setSavedPaymentMethods] = useState<any[]>([]);
     const [paymentMethodId, setPaymentMethodId] = useState<string | null>(null);
     const [bookingResults, setBookingResults] = useState<any[]>([]);
@@ -242,7 +248,7 @@ function CheckoutContent() {
             }
 
             setBookingResults(data.bookings || []);
-            setStep(5);
+            setStep(8);
             toast({
                 title: "Pre-Authorization Successful",
                 description: `Authorized $${totalAmount.toFixed(2)}. Booking requests dispatched.`,
@@ -269,29 +275,31 @@ function CheckoutContent() {
 
     return (
         <div className="w-full max-w-6xl mx-auto py-2 space-y-6">
-            {/* Top 4-Step Progress Bar */}
-            {step < 5 && <CheckoutProgressBar currentStep={step} />}
+            {/* Top 7-Step Progress Bar with Click-to-Revisit support */}
+            {step < 8 && (
+                <CheckoutProgressBar
+                    currentStep={step}
+                    onStepClick={(targetStep) => setStep(targetStep)}
+                />
+            )}
 
-            {/* Step 5: Success Confirmation Screen */}
-            {step === 5 ? (
+            {/* Step 8: Success Confirmation Screen */}
+            {step === 8 ? (
                 <CheckoutStep5Success bookingResults={bookingResults} />
             ) : (
-                /* Steps 1 to 4 with Sticky Right Order Summary Rail */
+                /* Steps 1 to 7 with Sticky Right Order Summary Rail */
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
                     {/* Left Column (8 cols): Step View */}
                     <div className="lg:col-span-8 space-y-6">
+                        {/* STEP 1: LENDING COMPANY */}
                         {step === 1 && (
-                            <CheckoutStep1Projects
+                            <CheckoutStep1Company
                                 cartItems={cartItems}
-                                projects={projects}
-                                supervisors={supervisors}
-                                assignments={projectAssignments}
-                                onUpdateAssignment={handleUpdateAssignment}
                                 onNext={() => setStep(2)}
-                                onEditSchedule={(item) => setEditingCartItem(item)}
                             />
                         )}
 
+                        {/* STEP 2: INSURANCE POLICIES */}
                         {step === 2 && (
                             <CheckoutStep2Insurance
                                 cartItems={cartItems}
@@ -304,17 +312,53 @@ function CheckoutContent() {
                             />
                         )}
 
+                        {/* STEP 3: WORKER INTRO */}
                         {step === 3 && (
-                            <CheckoutStep3Credentials
+                            <CheckoutStep3WorkerIntro
                                 cartItems={cartItems}
-                                credsApproved={credsApproved}
-                                onToggleApproval={setCredsApproved}
                                 onNext={() => setStep(4)}
                                 onBack={() => setStep(2)}
                             />
                         )}
 
+                        {/* STEP 4: WORKER CREDENTIALS */}
                         {step === 4 && (
+                            <CheckoutStep3Credentials
+                                cartItems={cartItems}
+                                credsApproved={credsApproved}
+                                onToggleApproval={setCredsApproved}
+                                onNext={() => setStep(5)}
+                                onBack={() => setStep(3)}
+                            />
+                        )}
+
+                        {/* STEP 5: ASSIGN SUPERVISOR */}
+                        {step === 5 && (
+                            <CheckoutStep1Projects
+                                cartItems={cartItems}
+                                projects={projects}
+                                supervisors={supervisors}
+                                assignments={projectAssignments}
+                                onUpdateAssignment={handleUpdateAssignment}
+                                onNext={() => setStep(6)}
+                                onBack={() => setStep(4)}
+                                onEditSchedule={(item) => setEditingCartItem(item)}
+                            />
+                        )}
+
+                        {/* STEP 6: CANCELLATION POLICY */}
+                        {step === 6 && (
+                            <CheckoutStep6Cancellation
+                                cartItems={cartItems}
+                                cancellationAgreed={cancellationAgreed}
+                                onToggleAgreement={setCancellationAgreed}
+                                onNext={() => setStep(7)}
+                                onBack={() => setStep(5)}
+                            />
+                        )}
+
+                        {/* STEP 7: LEGAL & PAYMENT */}
+                        {step === 7 && (
                             <CheckoutStep4LegalPayment
                                 cartItems={cartItems}
                                 projectAssignments={projectAssignments}
@@ -324,7 +368,7 @@ function CheckoutContent() {
                                 savedPaymentMethods={savedPaymentMethods}
                                 onConfirmBooking={handleConfirmBooking}
                                 processing={processing}
-                                onBack={() => setStep(3)}
+                                onBack={() => setStep(6)}
                             />
                         )}
                     </div>

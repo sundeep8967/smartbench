@@ -4,7 +4,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
-import { MapPin, User, Phone, ArrowRight, Pencil } from "lucide-react";
+import { MapPin, User, Phone, ArrowRight, ArrowLeft, Pencil } from "lucide-react";
 import Link from "next/link";
 
 
@@ -32,6 +32,7 @@ interface Step1ProjectsProps {
     assignments: Record<string, ProjectAssignment>;
     onUpdateAssignment: (workerId: string, updates: Partial<ProjectAssignment>) => void;
     onNext: () => void;
+    onBack?: () => void;
     onEditSchedule?: (item: any) => void;
 }
 
@@ -42,6 +43,7 @@ export function CheckoutStep1Projects({
     assignments,
     onUpdateAssignment,
     onNext,
+    onBack,
     onEditSchedule,
 }: Step1ProjectsProps) {
     // Check if all workers have project and an assigned supervisor
@@ -232,15 +234,27 @@ export function CheckoutStep1Projects({
                 })}
             </div>
 
-            {/* Next Step Action */}
-            <div className="pt-4 flex justify-end">
+            {/* Navigation Actions */}
+            <div className="pt-4 flex items-center justify-between">
+                {onBack ? (
+                    <Button
+                        type="button"
+                        variant="outline"
+                        onClick={onBack}
+                        className="text-xs font-medium border-gray-300 text-gray-700 hover:bg-gray-50 rounded-xl px-4 py-2 flex items-center gap-2"
+                    >
+                        <ArrowLeft size={14} />
+                        <span>Back to Credentials</span>
+                    </Button>
+                ) : <div />}
+
                 <Button
                     size="lg"
                     disabled={!isStepComplete}
                     onClick={onNext}
                     className="h-11 px-6 bg-[#1e3a8a] hover:bg-[#172554] text-white font-bold rounded-xl text-xs flex items-center gap-2 cursor-pointer shadow-xs disabled:opacity-50"
                 >
-                    <span>Next: Review Insurance</span>
+                    <span>Next: Cancellation Policy</span>
                     <ArrowRight size={14} />
                 </Button>
             </div>
