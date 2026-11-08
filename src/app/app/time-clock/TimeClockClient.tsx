@@ -1414,23 +1414,33 @@ export default function TimeClockClient({
                                         <span className="font-semibold">{activeBooking.project?.name}</span> shift is active today.
                                     </p>
 
-                                    {/* Worker Dispatch Acceptance Required Banner (Legal.md §1 Matrix Row 10) */}
-                                    {activeBooking.worker_signed === false && (
+                                    {/* Awaiting Full Acceptance (Company or Employee) */}
+                                    {((activeBooking as any).company_signed === false || activeBooking.worker_signed === false) && (
                                         <div className="bg-amber-50 border border-amber-300 rounded-xl p-4 mb-6 max-w-md text-center">
                                             <p className="text-sm font-bold text-amber-950 flex items-center justify-center gap-1.5">
                                                 <AlertCircle size={16} className="text-amber-700" />
-                                                Dispatch Acceptance Required
+                                                {(activeBooking as any).company_signed === false && activeBooking.worker_signed === false
+                                                    ? "Full Acceptance Required"
+                                                    : (activeBooking as any).company_signed === false
+                                                    ? "Awaiting Company Approval"
+                                                    : "Dispatch Acceptance Required"}
                                             </p>
                                             <p className="text-xs text-amber-800 mt-1 mb-3">
-                                                You must review and accept this dispatch assignment before clocking in.
+                                                {(activeBooking as any).company_signed === false && activeBooking.worker_signed === false
+                                                    ? "This booking requires approval from both your company and you before the time clock activates."
+                                                    : (activeBooking as any).company_signed === false
+                                                    ? "Your lending company admin must review and approve this booking before clock-in activates."
+                                                    : "You must review and accept this dispatch assignment before clocking in."}
                                             </p>
-                                            <Button
-                                                size="sm"
-                                                className="bg-blue-600 hover:bg-blue-700 text-white font-semibold shadow-xs text-xs px-4 py-2"
-                                                onClick={() => setIsAcceptDispatchModalOpen(true)}
-                                            >
-                                                <Check size={14} className="mr-1.5" /> Review &amp; Accept Dispatch
-                                            </Button>
+                                            {activeBooking.worker_signed === false && (
+                                                <Button
+                                                    size="sm"
+                                                    className="bg-primary hover:bg-primary/90 text-white font-semibold rounded-full shadow-xs text-xs px-4 py-2"
+                                                    onClick={() => setIsAcceptDispatchModalOpen(true)}
+                                                >
+                                                    <Check size={14} className="mr-1.5" /> Review &amp; Accept
+                                                </Button>
+                                            )}
                                         </div>
                                     )}
 
@@ -1472,7 +1482,7 @@ export default function TimeClockClient({
                                         <Button
                                             className="h-14 px-8 text-base font-medium shadow-sm transition-all active:scale-95"
                                             onClick={handleClockInClick}
-                                            disabled={uploadingPhoto || activeBooking.worker_signed === false || activeBooking.insurance_status === 'Pending_Verification' || isShiftMoreThanOneHourAway || isShiftExpired}
+                                            disabled={uploadingPhoto || (activeBooking as any).company_signed === false || activeBooking.worker_signed === false || activeBooking.insurance_status === 'Pending_Verification' || isShiftMoreThanOneHourAway || isShiftExpired}
                                         >
                                             {uploadingPhoto ? (
                                                 <><Loader2 size={20} className="mr-2 animate-spin" /> Uploading...</>

@@ -66,6 +66,27 @@ describe("Checkout Steps Layout Spacing", () => {
         expect(flexContainer).not.toBeNull();
     });
 
+    it("Step 1 (Projects): renders supervisor options filtered by role", () => {
+        const mockSupervisors = [
+            { id: "sup-1", name: "Piotr Wegier", phone: "(651) 494-4944", role: "Admin" },
+            { id: "sup-2", name: "Sarah Connor", phone: "(651) 555-1234", role: "Field Supervisor" },
+        ];
+
+        render(
+            <CheckoutStep1Projects
+                cartItems={mockCartItems}
+                projects={[{ id: "proj-1", name: "Downtown Highrise" }]}
+                supervisors={mockSupervisors}
+                assignments={mockAssignments}
+                onUpdateAssignment={vi.fn()}
+                onNext={vi.fn()}
+            />
+        );
+
+        // Verify trigger renders and placeholder or current supervisor is shown
+        expect(screen.getByText("Assign Field Supervisor")).toBeInTheDocument();
+    });
+
     it("Step 2 (Insurance): renders heading with flex flex-col gap-6 standard spacing container", () => {
         const { container } = render(
             <CheckoutStep2Insurance

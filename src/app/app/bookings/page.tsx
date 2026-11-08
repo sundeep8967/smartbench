@@ -462,7 +462,15 @@ export default function BookingsPage() {
                 !searchTerm ||
                 (b.worker?.full_name || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
                 (b.project?.name || "").toLowerCase().includes(searchTerm.toLowerCase());
-            const matchesStatus = statusFilter.toLowerCase() === "all" || b.status?.toLowerCase() === statusFilter.toLowerCase();
+            const effectiveStatus = (b.display_status || b.status || "").toLowerCase();
+            const rawStatus = (b.status || "").toLowerCase();
+            const filterLower = statusFilter.toLowerCase();
+            const matchesStatus =
+                filterLower === "all" ||
+                effectiveStatus === filterLower ||
+                rawStatus === filterLower ||
+                (filterLower === "confirmed" && (effectiveStatus === "confirmed" || effectiveStatus === "company approved" || effectiveStatus === "employee approved")) ||
+                (filterLower === "pending" && (effectiveStatus === "pending" || effectiveStatus === "company approved" || effectiveStatus === "employee approved"));
             return matchesTab && matchesSearch && matchesStatus;
         });
     }, [bookings, activeTab, searchTerm, statusFilter, isWorkerOnly]);
@@ -745,10 +753,15 @@ export default function BookingsPage() {
         if (disruptionStatus === "Disputed") {
             return "bg-purple-100 text-purple-900 border border-purple-300";
         }
-        switch (status?.toLowerCase()) {
+        const s = status?.toLowerCase();
+        switch (s) {
             case "confirmed":
             case "active":
                 return "bg-green-50 text-green-600 border border-green-100";
+            case "company approved":
+                return "bg-blue-50 text-blue-700 border border-blue-200";
+            case "employee approved":
+                return "bg-amber-50 text-amber-700 border border-amber-200";
             case "pending":
                 return "bg-orange-50 text-orange-500 border border-orange-100";
             case "completed":
@@ -1301,8 +1314,8 @@ export default function BookingsPage() {
                                         </div>
                                     </div>
                                 </div>
-                                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold shrink-0 ${statusBadgeClass(booking.status, booking.disruption_status)}`}>
-                                    {booking.disruption_status === 'Pending_Contest' ? '⏳ 4h Contest Hold' : booking.disruption_status === 'Disputed' ? '⚠️ Disputed' : booking.status}
+                                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold shrink-0 ${statusBadgeClass(booking.display_status || booking.status, booking.disruption_status)}`}>
+                                    {booking.disruption_status === 'Pending_Contest' ? '⏳ 4h Contest Hold' : booking.disruption_status === 'Disputed' ? '⚠️ Disputed' : (booking.display_status || booking.status)}
                                 </span>
                             </div>
                             <div className="space-y-3 text-sm">
@@ -1365,10 +1378,10 @@ export default function BookingsPage() {
                                                 !(booking.is_lender && booking.status?.toLowerCase() === "pending" && (isAdmin || isManager)) ? (
                                                     <button
                                                         onClick={() => setApproveTarget(booking)}
-                                                        className="text-xs text-white bg-blue-600 hover:bg-blue-700 font-semibold px-2.5 py-1 rounded shadow-xs flex items-center gap-1 transition-colors"
-                                                        title="Accept Worker Dispatch Assignment"
+                                                        className="text-xs text-white bg-primary hover:bg-primary/90 font-semibold px-4 py-1.5 rounded-full shadow-xs flex items-center gap-1.5 transition-colors"
+                                                        title="Review & Accept Worker Dispatch Assignment"
                                                     >
-                                                        <Check size={12} /> Accept Dispatch
+                                                        <Check size={13} /> Review &amp; Accept
                                                     </button>
                                                 ) : null
                                             ) : null}
@@ -1411,18 +1424,17 @@ export default function BookingsPage() {
                                     {!isWorkerOnly && booking.status === "Pending" && booking.is_lender && (
                                         <div className="flex items-center gap-2">
                                             <button
-                                                onClick={() => setRejectTarget(booking)}
-                                                className="text-xs text-red-600 hover:text-red-800 font-medium px-2 py-1 rounded bg-red-50"
+                                                onClick={() => setApproveTarget(booking)}
+                                                className="text-xs text-white bg-primary hover:bg-primary/90 font-semibold px-4 py-1.5 rounded-full shadow-xs flex items-center gap-1.5 transition-colors"
+                                                title="Review & Accept Booking"
                                             >
-                                                Reject
+                                                <span>Review &amp; Accept</span>
                                             </button>
                                             <button
-                                                onClick={() => setApproveTarget(booking)}
-                                                className="text-xs text-green-600 hover:text-green-800 font-medium px-2 py-1 rounded bg-green-50 flex items-center gap-1"
-                                                title={booking.worker_id === userId ? "Review & Approve Booking (Dual Capacity: Admin & Worker)" : "Review & Approve Booking"}
+                                                onClick={() => setRejectTarget(booking)}
+                                                className="text-xs text-red-600 hover:text-red-800 font-medium px-3 py-1.5 rounded-full bg-red-50 hover:bg-red-100 transition-colors"
                                             >
-                                                <span className="text-xs">🛡️</span>
-                                                <span>{booking.worker_id === userId ? "Review & Approve" : (booking.sla_deadline_at ? "Verify & Approve" : "Approve")}</span>
+                                                Reject
                                             </button>
                                         </div>
                                     )}
@@ -1586,8 +1598,8 @@ export default function BookingsPage() {
                                             </td>
                                         )}
                                         <td className="px-dynamic py-3">
-                                            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${statusBadgeClass(booking.status, booking.disruption_status)}`}>
-                                                {booking.disruption_status === 'Pending_Contest' ? '⏳ 4h Contest Hold' : booking.disruption_status === 'Disputed' ? '⚠️ Disputed' : booking.status}
+                                            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${statusBadgeClass(booking.display_status || booking.status, booking.disruption_status)}`}>
+                                                {booking.disruption_status === 'Pending_Contest' ? '⏳ 4h Contest Hold' : booking.disruption_status === 'Disputed' ? '⚠️ Disputed' : (booking.display_status || booking.status)}
                                             </span>
                                         </td>
                                         <td className="px-dynamic py-3 text-right">
@@ -1602,10 +1614,10 @@ export default function BookingsPage() {
                                                     !(booking.is_lender && booking.status?.toLowerCase() === "pending" && (isAdmin || isManager)) ? (
                                                         <button
                                                             onClick={() => setApproveTarget(booking)}
-                                                            className="text-xs text-white bg-blue-600 hover:bg-blue-700 font-semibold px-2.5 py-1 rounded shadow-xs inline-flex items-center gap-1 transition-colors"
-                                                            title="Accept Worker Dispatch Assignment"
+                                                            className="text-xs text-white bg-primary hover:bg-primary/90 font-semibold px-4 py-1.5 rounded-full shadow-xs inline-flex items-center gap-1.5 transition-colors"
+                                                            title="Review & Accept Worker Dispatch Assignment"
                                                         >
-                                                            <Check size={12} /> Accept Dispatch
+                                                            <Check size={13} /> Review &amp; Accept
                                                         </button>
                                                     ) : null
                                                 ) : (
@@ -1637,17 +1649,17 @@ export default function BookingsPage() {
                                                     )}
 
                                                     {booking.status?.toLowerCase() === "pending" && booking.is_lender && (
-                                                        <div className="inline-flex items-center gap-1">
+                                                        <div className="inline-flex items-center gap-1.5">
                                                             <button
                                                                 onClick={() => setApproveTarget(booking)}
-                                                                className="text-green-600 hover:text-green-800 transition-colors p-1 rounded bg-green-50"
-                                                                title={booking.worker_id === userId ? "Review & Approve Booking (Dual Capacity: Admin & Worker)" : (booking.sla_deadline_at ? 'Verify COI & Approve' : 'Approve Booking')}
+                                                                className="text-xs text-white bg-primary hover:bg-primary/90 font-semibold px-4 py-1.5 rounded-full shadow-xs inline-flex items-center gap-1.5 transition-colors"
+                                                                title="Review & Accept Booking"
                                                             >
-                                                                <span className="text-xs px-1">🛡️</span>
+                                                                Review &amp; Accept
                                                             </button>
                                                             <button
                                                                 onClick={() => setRejectTarget(booking)}
-                                                                className="text-red-600 hover:text-red-800 transition-colors p-1 rounded bg-red-50"
+                                                                className="text-red-600 hover:text-red-800 transition-colors p-1.5 rounded-full hover:bg-red-50"
                                                                 title="Reject Booking"
                                                             >
                                                                 <X size={16} />

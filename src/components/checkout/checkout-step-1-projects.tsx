@@ -192,7 +192,7 @@ export function CheckoutStep1Projects({
                                             <SelectContent className="bg-white border-gray-200 rounded-xl shadow-lg z-50">
                                                 {supervisors.length === 0 ? (
                                                     <div className="p-3 text-xs text-gray-500 text-center">
-                                                        No supervisors or team members found
+                                                        No supervisors, managers, or admins found
                                                     </div>
                                                 ) : (
                                                     supervisors.map((sup) => (
