@@ -242,6 +242,14 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
 
     // ── Credential handlers ──────────────────────────────────────────────────
     const handleAddCredential = (item: Certification) => {
+        if (!holdsRecommendedCredentials) {
+            toast({
+                title: "Action Disabled",
+                description: "Cannot add credentials when 'No' is selected for holding recommended credentials.",
+                variant: "destructive",
+            });
+            return;
+        }
         if (certifications.some((c) => c.name.toLowerCase() === item.name.toLowerCase())) {
             toast({ title: "Already added", description: `"${item.name}" is already in your list.`, variant: "destructive" });
             return;
@@ -422,7 +430,9 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
                             <Button
                                 type="button"
                                 size="sm"
+                                disabled={!holdsRecommendedCredentials}
                                 onClick={() => {
+                                    if (!holdsRecommendedCredentials) return;
                                     handleAddCredential({
                                         name: cert.name,
                                         system_certification_id: cert.id,
@@ -441,7 +451,7 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
                                         variant: "success" as any,
                                     });
                                 }}
-                                className="h-6 px-2.5 text-[11px] font-semibold flex items-center gap-1 shadow-xs cursor-pointer"
+                                className="h-6 px-2.5 text-[11px] font-semibold flex items-center gap-1 shadow-xs cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                             >
                                 <Plus size={12} strokeWidth={2.5} />
                                 Add
@@ -490,7 +500,9 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
 
                             {/* Required group — mandatory for defined roles */}
                             {requiredSuggestions.length > 0 && (
-                                <div className="relative rounded-xl border border-red-200 bg-red-50 p-4 pr-10">
+                                <div className={`relative rounded-xl border border-red-200 bg-red-50 p-4 pr-10 transition-opacity duration-200 ${
+                                    !holdsRecommendedCredentials ? "opacity-50 pointer-events-none select-none" : ""
+                                }`}>
                                     {optionalSuggestions.length === 0 && (
                                         <button
                                             type="button"
@@ -512,7 +524,9 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
 
                             {/* Optional / Recommended group */}
                             {optionalSuggestions.length > 0 && (
-                                <div className="relative rounded-xl border border-blue-200 bg-blue-50 p-4 pr-10">
+                                <div className={`relative rounded-xl border border-blue-200 bg-blue-50 p-4 pr-10 transition-opacity duration-200 ${
+                                    !holdsRecommendedCredentials ? "opacity-50 pointer-events-none select-none" : ""
+                                }`}>
                                     <button
                                         type="button"
                                         aria-label="Dismiss credential suggestions"
@@ -536,11 +550,18 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
 
             {/* ── Section header ──────────────────────────────────────────── */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-1">
-                <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-                    <Award className="h-5 w-5 text-primary" />
-                    Credentials &amp; Experience
-                    <InfoTooltip side="right" text="Manage your state licenses, trade certifications, safety training, machine experience, and employer designations below. You can search for a credential or add a custom one if it's not listed." />
-                </h3>
+                <div className="space-y-0.5">
+                    <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                        <Award className="h-5 w-5 text-primary" />
+                        Credentials &amp; Experience
+                        <InfoTooltip side="right" text="Manage your state licenses, trade certifications, safety training, machine experience, and employer designations below. You can search for a credential or add a custom one if it's not listed." />
+                    </h3>
+                    {!holdsRecommendedCredentials && (
+                        <p className="text-xs text-amber-700 font-medium">
+                            ⚠️ Credential sections are disabled because &ldquo;No&rdquo; is selected above. Switch the toggle back to &ldquo;Yes&rdquo; to add credentials.
+                        </p>
+                    )}
+                </div>
 
                 {allUserRoleIds.length > 0 && bannerSuggestions.length > 0 && bannerDismissed && (
                     <Button
@@ -573,6 +594,7 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
                 credentialType="license"
                 systemOptions={scopedSystemCerts}
                 selectedItems={licenses}
+                disabled={!holdsRecommendedCredentials}
                 workerId={targetUserId}
                 onAddItem={handleAddCredential}
                 onUpdateItem={(idx, item) => handleUpdateCredential("license", idx, item)}
@@ -587,6 +609,7 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
                 credentialType="trade_cert"
                 systemOptions={scopedSystemCerts}
                 selectedItems={tradeCerts}
+                disabled={!holdsRecommendedCredentials}
                 workerId={targetUserId}
                 onAddItem={handleAddCredential}
                 onUpdateItem={(idx, item) => handleUpdateCredential("trade_cert", idx, item)}
@@ -601,6 +624,7 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
                 credentialType="training_cert"
                 systemOptions={scopedSystemCerts}
                 selectedItems={trainingCerts}
+                disabled={!holdsRecommendedCredentials}
                 workerId={targetUserId}
                 onAddItem={handleAddCredential}
                 onUpdateItem={(idx, item) => handleUpdateCredential("training_cert", idx, item)}
@@ -615,6 +639,7 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
                 credentialType="equipment"
                 systemOptions={scopedSystemCerts}
                 selectedItems={equipmentItems}
+                disabled={!holdsRecommendedCredentials}
                 workerId={targetUserId}
                 onAddItem={handleAddCredential}
                 onUpdateItem={(idx, item) => handleUpdateCredential("equipment", idx, item)}
@@ -630,6 +655,7 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
                 disclaimer="Competent Person designations are employer-specific and non-portable per OSHA 1926.32. Borrowing contractors must re-designate independently."
                 systemOptions={scopedSystemCerts}
                 selectedItems={designations}
+                disabled={!holdsRecommendedCredentials}
                 workerId={targetUserId}
                 defaultEmployerName={companyName}
                 onAddItem={handleAddCredential}
