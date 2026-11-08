@@ -74,8 +74,23 @@ function CheckoutContent() {
             try {
                 const settingsData = await fetchCompanySettingsDataAction(borrowerCompId);
                 if (settingsData?.members && settingsData.members.length > 0) {
-                    loadedSupervisors = settingsData.members.map((m: any) => {
-                        const roles: string[] = Array.isArray(m.roles) ? m.roles : (typeof m.roles === "string" ? [m.roles] : []);
+                    // Only users assigned to Admin, Manager, or Supervisor roles may be assigned as Field Supervisors
+                    const allowedRoles = ["admin", "superadmin", "manager", "supervisor"];
+                    const eligibleMembers = settingsData.members.filter((m: any) => {
+                        const roles: string[] = Array.isArray(m.roles)
+                            ? m.roles.map((r: string) => String(r).toLowerCase())
+                            : typeof m.roles === "string"
+                            ? [m.roles.toLowerCase()]
+                            : [];
+                        return roles.some((r: string) => allowedRoles.includes(r));
+                    });
+
+                    loadedSupervisors = eligibleMembers.map((m: any) => {
+                        const roles: string[] = Array.isArray(m.roles)
+                            ? m.roles.map((r: string) => String(r).toLowerCase())
+                            : typeof m.roles === "string"
+                            ? [m.roles.toLowerCase()]
+                            : [];
                         const roleLabel = roles.includes("supervisor") 
                             ? "Field Supervisor" 
                             : roles.includes("manager") 
@@ -84,13 +99,13 @@ function CheckoutContent() {
                             ? "Admin" 
                             : roles.includes("superadmin") 
                             ? "Super Admin" 
-                            : "Team Member";
+                            : "Supervisor";
 
                         const rawPhone = m.users?.mobile_number || "";
                         const formattedPhone = formatPhoneNumber(rawPhone);
                         return {
                             id: m.user_id,
-                            name: m.users?.full_name || "Team Member",
+                            name: m.users?.full_name || "Supervisor",
                             phone: formattedPhone,
                             email: m.users?.email || "",
                             role: roleLabel,
