@@ -122,12 +122,13 @@ describe('Profile Server Actions', () => {
 
 
     describe('updateMarketplacePreferencesAction', () => {
-        it('should update travel radius, shift times, and tools in worker_profiles', async () => {
+        it('should update travel radius, shift times, tools, and about_me in worker_profiles', async () => {
             const result = await updateMarketplacePreferencesAction({
                 travel_radius_miles: 75,
                 earliest_start_time: '06:30',
                 latest_end_time: '18:00',
                 tools_equipment: 'DeWalt power tool kit, 6ft step ladder, multimeter',
+                about_me: 'Master electrician with 15 years experience in commercial installations.',
             });
 
             expect(result).toEqual({ success: true });
@@ -138,6 +139,10 @@ describe('Profile Server Actions', () => {
                 earliest_start_time: '06:30',
                 latest_end_time: '18:00',
                 tools_equipment: 'DeWalt power tool kit, 6ft step ladder, multimeter',
+                about_me: 'Master electrician with 15 years experience in commercial installations.',
+                skills: expect.objectContaining({
+                    about_me: 'Master electrician with 15 years experience in commercial installations.',
+                }),
             }), { onConflict: 'user_id' });
         });
     });
