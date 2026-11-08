@@ -174,7 +174,7 @@ export async function POST(request: NextRequest) {
                 .eq("company_id", member.company_id)
                 .maybeSingle(),
             (adminSupabase.from("worker_profiles") as any)
-                .select("travel_radius_miles, max_travel_distance_miles, earliest_start_time, latest_end_time, tools_equipment, about_me")
+                .select("travel_radius_miles, max_travel_distance_miles, earliest_start_time, latest_end_time, tools_equipment, about_me, skills")
                 .eq("user_id", targetWorkerId)
                 .maybeSingle(),
             adminSupabase
@@ -211,7 +211,10 @@ export async function POST(request: NextRequest) {
         const hasTravelRadius = typeof travelRadius === 'number' && travelRadius > 0;
         const hasShiftTimes = Boolean(workerProfile?.earliest_start_time && workerProfile?.latest_end_time);
         const hasTools = Boolean(workerProfile?.tools_equipment?.trim());
-        const hasAboutMe = Boolean(workerProfile?.about_me?.trim());
+        const hasAboutMe = Boolean(
+            workerProfile?.about_me?.trim() ||
+            (workerProfile?.skills?.about_me && typeof workerProfile.skills.about_me === 'string' && workerProfile.skills.about_me.trim())
+        );
 
         if (!hasTravelRadius || !hasShiftTimes || !hasTools || !hasAboutMe) {
             const missingMarketplace = [];
