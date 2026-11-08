@@ -97,9 +97,20 @@ export async function POST(request: NextRequest) {
     }
 
     const now = new Date();
+    const isWorkerDispatched = booking.worker_id === user.id;
 
-    // ── Capture Stripe PaymentIntent ────────────────────────────────────────
-    if (booking.stripe_payment_intent_id) {
+    // Check if worker has already accepted dispatch
+    const { data: workerAgreements } = await adminSupabase
+        .from('user_agreements')
+        .select('id, signer_role, agreement_type')
+        .eq('booking_id', bookingId);
+
+    const hasWorkerSigned = isWorkerDispatched || (workerAgreements || []).some(
+        (a: any) => a.signer_role === 'WORKER' || a.signer_role === 'LENDER_ADMIN_DUAL_CAPACITY' || String(a.agreement_type || '').toLowerCase().includes('worker_acceptance')
+    );
+
+    // ── Capture Stripe PaymentIntent ONLY if BOTH Lender and Worker have accepted ──
+    if (hasWorkerSigned && booking.stripe_payment_intent_id) {
         try {
             await stripe.paymentIntents.capture(booking.stripe_payment_intent_id);
         } catch (stripeErr: any) {
@@ -110,14 +121,17 @@ export async function POST(request: NextRequest) {
         }
     }
 
-    // ── Mark booking as COI verified + Confirmed ────────────────────────────
+    // ── Update booking: mark coi_verified_at; status only becomes Confirmed if worker has also accepted ──
+    const targetStatus = hasWorkerSigned ? 'Confirmed' : 'Pending';
+
     const { error: updateErr } = await adminSupabase
         .from('bookings')
         .update({
-            status: 'Confirmed',
+            status: targetStatus,
             insurance_status: 'Verified',
             coi_verified_at: now.toISOString(),
             coi_verified_by_user_id: user.id,
+            updated_at: now.toISOString(),
         })
         .eq('id', bookingId);
 
@@ -129,8 +143,6 @@ export async function POST(request: NextRequest) {
     const projState = (booking as any).projects?.state;
     const statutory = getStatutoryRider(projState);
     const swoPrefix = statutory.stateCode === 'MN' ? 'SWO_MN_Danek' : statutory.stateCode === 'WI' ? 'SWO_WI_Seaman' : 'SWO';
-
-    const isWorkerDispatched = booking.worker_id === user.id;
 
     await adminSupabase.from('user_agreements').insert({
         user_id: user.id,
@@ -236,9 +248,11 @@ export async function POST(request: NextRequest) {
         )) {
             await adminSupabase.from('notifications').insert({
                 user_id: admin.user_id,
-                title: '✅ Booking Confirmed & Approved',
-                message: `${lenderCompany?.name || 'The lending company'} has verified insurance and confirmed your booking. The worker is dispatched for ${booking.start_date}.`,
-                type: 'success',
+                title: hasWorkerSigned ? '✅ Booking Confirmed & Approved' : '📋 Lender Approved — Awaiting Worker Acceptance',
+                message: hasWorkerSigned 
+                    ? `${lenderCompany?.name || 'The lending company'} and worker have fully approved your booking. Dispatched for ${booking.start_date}.`
+                    : `${lenderCompany?.name || 'The lending company'} has verified insurance and approved your booking request. Awaiting dispatched worker acceptance.`,
+                type: 'info',
                 read: false,
                 action_url: '/app/bookings',
             });
