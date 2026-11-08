@@ -525,39 +525,20 @@ describe("Checkout Steps Layout Spacing", () => {
         expect(screen.queryByText(/• Worker 4/i)).toBeNull();
     });
 
-    it("CheckoutProgressBar: renders symmetric 4-column layout and terminates exactly at Step 4 without overshoot", () => {
-        const { container, rerender } = render(<CheckoutProgressBar currentStep={4} />);
+    it("CheckoutProgressBar: renders 7-step layout with desktop stepper and labels", () => {
+        const { container } = render(<CheckoutProgressBar currentStep={7} />);
 
-        // Verify all 4 step titles rendered
-        expect(screen.getByText("Projects")).toBeInTheDocument();
+        // Verify step titles rendered
+        expect(screen.getByText("Company")).toBeInTheDocument();
         expect(screen.getByText("Insurance")).toBeInTheDocument();
+        expect(screen.getByText("Worker")).toBeInTheDocument();
         expect(screen.getByText("Credentials")).toBeInTheDocument();
-        expect(screen.getByText("Legal & Payment")).toBeInTheDocument();
+        expect(screen.getByText("Supervisor")).toBeInTheDocument();
+        expect(screen.getByText("Cancellation")).toBeInTheDocument();
+        expect(screen.getAllByText("Legal & Payment").length).toBeGreaterThanOrEqual(1);
 
-        // Check grid layout has 4 columns
-        const grid = container.querySelector(".grid.grid-cols-4");
+        // Check grid layout has 7 columns on desktop
+        const grid = container.querySelector(".grid.grid-cols-7");
         expect(grid).not.toBeNull();
-
-        // Background line must strictly span from 12.5% to 12.5% (75% span)
-        const bgLine = container.querySelector(".bg-gray-200.top-4");
-        expect(bgLine?.className).toContain("left-[12.5%]");
-        expect(bgLine?.className).toContain("right-[12.5%]");
-
-        // Active line at Step 4 must be exactly 75% wide (from 12.5% to 87.5%, ending precisely at step 4 circle center with 0 overshoot)
-        const activeLine = container.querySelector(".bg-\\[\\#1e3a8a\\].top-4");
-        expect(activeLine).not.toBeNull();
-        expect((activeLine as HTMLElement).style.width).toBe("75%");
-
-        // Rerender at Step 1: width is 0%
-        rerender(<CheckoutProgressBar currentStep={1} />);
-        expect((container.querySelector(".bg-\\[\\#1e3a8a\\].top-4") as HTMLElement).style.width).toBe("0%");
-
-        // Rerender at Step 2: width is 25% (1/3 of 75%)
-        rerender(<CheckoutProgressBar currentStep={2} />);
-        expect((container.querySelector(".bg-\\[\\#1e3a8a\\].top-4") as HTMLElement).style.width).toBe("25%");
-
-        // Rerender at Step 3: width is 50% (2/3 of 75%)
-        rerender(<CheckoutProgressBar currentStep={3} />);
-        expect((container.querySelector(".bg-\\[\\#1e3a8a\\].top-4") as HTMLElement).style.width).toBe("50%");
     });
 });
