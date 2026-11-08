@@ -381,9 +381,33 @@ describe('Profile UI Tabs Functional Tests', () => {
         // Check Recommended Credentials banner and Yes/No toggle
         expect(screen.getByText('Do you hold any of the Recommended Credentials shown below?')).toBeInTheDocument();
         expect(screen.getByText('💡 Recommended Credentials')).toBeInTheDocument();
+
+        // Initially Yes: "+ Add" button is clickable
+        const addButtons = screen.getAllByRole('button', { name: /Add/i });
+        const bannerAddBtn = addButtons.find(b => b.closest('.inline-flex'));
+        expect(bannerAddBtn).toBeInTheDocument();
+        expect(bannerAddBtn).not.toBeDisabled();
+
+        // Switch toggle to "No"
         const toggleBtn = screen.getByRole('switch');
-        expect(toggleBtn).toBeInTheDocument();
         expect(toggleBtn).toHaveAttribute('aria-checked', 'true');
+        fireEvent.click(toggleBtn);
+        expect(toggleBtn).toHaveAttribute('aria-checked', 'false');
+
+        // Banner Add button and credential section elements should be disabled
+        expect(bannerAddBtn).toBeDisabled();
+
+        // Warning text should be visible indicating sections are disabled
+        expect(screen.getByText(/Credential sections are disabled because “No” is selected above/i)).toBeInTheDocument();
+
+        // Try clicking disabled Add button - credential should not be added
+        fireEvent.click(bannerAddBtn!);
+        expect(actions.saveWorkerRolesAction).not.toHaveBeenCalled();
+
+        // Switch toggle back to "Yes"
+        fireEvent.click(toggleBtn);
+        expect(toggleBtn).toHaveAttribute('aria-checked', 'true');
+        expect(bannerAddBtn).not.toBeDisabled();
         expect(screen.getByText('Yes')).toBeInTheDocument();
 
         // Toggle to No

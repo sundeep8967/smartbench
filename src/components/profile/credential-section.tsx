@@ -107,6 +107,7 @@ interface CredentialSectionProps {
     disclaimer?: string;
     systemOptions: Array<{ id: string; name: string; credential_type: string }>;
     selectedItems: CredentialItem[];
+    disabled?: boolean;
     workerId?: string;
     defaultEmployerName?: string;
     onAddItem: (item: CredentialItem) => void;
@@ -122,6 +123,7 @@ export function CredentialSection({
     disclaimer,
     systemOptions,
     selectedItems,
+    disabled = false,
     workerId,
     defaultEmployerName,
     onAddItem,
@@ -156,6 +158,7 @@ export function CredentialSection({
     }, []);
 
     const handleSelectOption = (opt: { id: string; name: string; credential_type: string }) => {
+        if (disabled) return;
         onAddItem({
             name: opt.name,
             system_certification_id: opt.id,
@@ -247,7 +250,7 @@ export function CredentialSection({
     };
 
     return (
-        <Card className="border border-card-border shadow-sm">
+        <Card className={`border border-card-border shadow-sm transition-opacity duration-200 ${disabled ? "opacity-50 pointer-events-none select-none bg-gray-50/50" : ""}`}>
             <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
                     <CardTitle className="text-base font-bold text-gray-900 flex items-center gap-2">
@@ -275,13 +278,19 @@ export function CredentialSection({
                     <div className="relative">
                         <Input
                             ref={inputRef}
+                            disabled={disabled}
                             value={search}
                             onChange={(e) => {
+                                if (disabled) return;
                                 setSearch(e.target.value);
                                 setIsOpen(true);
                             }}
-                            onFocus={() => setIsOpen(true)}
-                            onClick={() => setIsOpen(true)}
+                            onFocus={() => {
+                                if (!disabled) setIsOpen(true);
+                            }}
+                            onClick={() => {
+                                if (!disabled) setIsOpen(true);
+                            }}
                             placeholder="Search"
                             onKeyDown={(e) => {
                                 if (e.key === "Enter") {
@@ -301,7 +310,9 @@ export function CredentialSection({
                         <button
                             type="button"
                             tabIndex={-1}
+                            disabled={disabled}
                             onClick={(e) => {
+                                if (disabled) return;
                                 e.stopPropagation();
                                 setIsOpen((prev) => {
                                     if (prev) {
@@ -313,7 +324,7 @@ export function CredentialSection({
                                     }
                                 });
                             }}
-                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 p-0.5 rounded cursor-pointer"
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 p-0.5 rounded cursor-pointer disabled:cursor-not-allowed disabled:text-gray-300"
                             aria-label={`Toggle ${title} options`}
                         >
                             <ChevronDown size={16} className={`transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
@@ -394,8 +405,12 @@ export function CredentialSection({
                                 </div>
                                 <button
                                     type="button"
-                                    onClick={() => onRemoveItem(idx)}
-                                    className="text-gray-400 hover:text-red-600 transition-colors p-1 rounded cursor-pointer"
+                                    disabled={disabled}
+                                    onClick={() => {
+                                        if (disabled) return;
+                                        onRemoveItem(idx);
+                                    }}
+                                    className="text-gray-400 hover:text-red-600 transition-colors p-1 rounded cursor-pointer disabled:cursor-not-allowed disabled:text-gray-300"
                                     title="Remove credential"
                                 >
                                     <Trash2 size={14} />
@@ -883,9 +898,12 @@ export function CredentialSection({
                                                 type="button"
                                                 variant="outline"
                                                 size="sm"
-                                                disabled={uploadingIdx === idx}
-                                                onClick={() => fileInputRefs.current[idx]?.click()}
-                                                className="h-7 text-xs px-2.5 flex items-center gap-1.5 bg-gray-50 hover:bg-gray-100 text-gray-700 cursor-pointer shrink-0"
+                                                disabled={disabled || uploadingIdx === idx}
+                                                onClick={() => {
+                                                    if (disabled) return;
+                                                    fileInputRefs.current[idx]?.click();
+                                                }}
+                                                className="h-7 text-xs px-2.5 flex items-center gap-1.5 bg-gray-50 hover:bg-gray-100 text-gray-700 cursor-pointer shrink-0 disabled:cursor-not-allowed"
                                             >
                                                 {uploadingIdx === idx ? (
                                                     <>
