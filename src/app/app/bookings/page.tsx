@@ -112,6 +112,14 @@ function checkIsSingleDayBooking(booking: any): boolean {
     return false;
 }
 
+function formatBookingTotal(amount: any): string {
+    const num = Number(amount);
+    if (isNaN(num) || amount === null || amount === undefined) {
+        return "$0.00";
+    }
+    return `$${(num / 100).toFixed(2)}`;
+}
+
 // Cancel Confirmation Dialog
 function CancelDialog({
     booking,
@@ -1027,15 +1035,19 @@ export default function BookingsPage() {
             {rejectTarget && (
                 <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
                     <div className="bg-white rounded-xl shadow-xl w-full max-w-sm p-6 space-y-4">
-                        <h3 className="text-lg font-bold text-gray-900">Reject Booking</h3>
+                        <h3 className="text-lg font-bold text-gray-900">
+                            {rejectTarget.worker_id === userId ? "Decline Dispatch Assignment" : "Reject Booking"}
+                        </h3>
                         <p className="text-sm text-text-secondary">
-                            Are you sure you want to reject this booking for <strong>{rejectTarget.worker?.full_name}</strong>? The authorized payment will be cancelled.
+                            {rejectTarget.worker_id === userId
+                                ? "Are you sure you want to decline this dispatch assignment? The booking request will be cancelled and both companies will be notified."
+                                : <>Are you sure you want to reject this booking for <strong>{rejectTarget.worker?.full_name}</strong>? The authorized payment will be cancelled.</>}
                         </p>
                         <div className="flex gap-3 pt-2">
                             <Button variant="outline" className="flex-1" onClick={() => setRejectTarget(null)} disabled={actionLoading}>Cancel</Button>
                             <Button className="flex-1 bg-red-600 hover:bg-red-700 " onClick={handleReject} disabled={actionLoading}>
                                 {actionLoading ? <Loader2 className="animate-spin w-4 h-4 mr-2" /> : <X className="w-4 h-4 mr-2" />}
-                                Reject
+                                {rejectTarget.worker_id === userId ? "Decline" : "Reject"}
                             </Button>
                         </div>
                     </div>
@@ -1376,20 +1388,29 @@ export default function BookingsPage() {
                                             ) : (['pending', 'confirmed'].includes(booking.status?.toLowerCase()) && booking.status?.toLowerCase() !== 'cancelled') ? (
                                                 // When user is both Lender Admin/Manager and Worker and booking is Pending, suppress duplicate blue button so only the single review button appears
                                                 !(booking.is_lender && booking.status?.toLowerCase() === "pending" && (isAdmin || isManager)) ? (
-                                                    <button
-                                                        onClick={() => setApproveTarget(booking)}
-                                                        className="text-xs text-white bg-primary hover:bg-primary/90 font-semibold px-4 py-1.5 rounded-full shadow-xs flex items-center gap-1.5 transition-colors"
-                                                        title="Review & Accept Worker Dispatch Assignment"
-                                                    >
-                                                        <Check size={13} /> Review &amp; Accept
-                                                    </button>
+                                                    <div className="flex items-center gap-1.5">
+                                                        <button
+                                                            onClick={() => setApproveTarget(booking)}
+                                                            className="text-xs text-white bg-primary hover:bg-primary/90 font-semibold px-4 py-1.5 rounded-full shadow-xs flex items-center gap-1.5 transition-colors"
+                                                            title="Review & Accept Worker Dispatch Assignment"
+                                                        >
+                                                            <Check size={13} /> Review &amp; Accept
+                                                        </button>
+                                                        <button
+                                                            onClick={() => setRejectTarget(booking)}
+                                                            className="text-red-600 hover:text-red-800 transition-colors p-1.5 rounded-full hover:bg-red-50"
+                                                            title="Decline Dispatch Assignment"
+                                                        >
+                                                            <X size={16} />
+                                                        </button>
+                                                    </div>
                                                 ) : null
                                             ) : null}
                                         </div>
                                     )}
 
-                                    {!isWorkerOnly && booking.total_amount && (
-                                        <span className="font-bold text-gray-900">${(booking.total_amount / 100).toFixed(2)}</span>
+                                    {!isWorkerOnly && (
+                                        <span className="font-bold text-gray-900">{formatBookingTotal(booking.total_amount)}</span>
                                     )}
                                     {!isWorkerOnly && booking.status === "Active" && !['Pending_Contest', 'Disputed'].includes(booking.disruption_status) && (
                                         <div className="flex items-center gap-1.5">
@@ -1594,7 +1615,7 @@ export default function BookingsPage() {
                                         </td>
                                         {!isWorkerOnly && (
                                             <td className="px-6 py-3 hidden lg:table-cell">
-                                                <span className="font-bold text-gray-900">${(booking.total_amount / 100).toFixed(2)}</span>
+                                                <span className="font-bold text-gray-900">{formatBookingTotal(booking.total_amount)}</span>
                                             </td>
                                         )}
                                         <td className="px-dynamic py-3">
@@ -1612,13 +1633,22 @@ export default function BookingsPage() {
                                                 ) : (['pending', 'confirmed'].includes(booking.status?.toLowerCase()) && booking.status?.toLowerCase() !== 'cancelled') ? (
                                                     // When user is both Lender Admin/Manager and Worker and booking is Pending, suppress duplicate blue button so only the single review button appears
                                                     !(booking.is_lender && booking.status?.toLowerCase() === "pending" && (isAdmin || isManager)) ? (
-                                                        <button
-                                                            onClick={() => setApproveTarget(booking)}
-                                                            className="text-xs text-white bg-primary hover:bg-primary/90 font-semibold px-4 py-1.5 rounded-full shadow-xs inline-flex items-center gap-1.5 transition-colors"
-                                                            title="Review & Accept Worker Dispatch Assignment"
-                                                        >
-                                                            <Check size={13} /> Review &amp; Accept
-                                                        </button>
+                                                        <div className="inline-flex items-center gap-1.5">
+                                                            <button
+                                                                onClick={() => setApproveTarget(booking)}
+                                                                className="text-xs text-white bg-primary hover:bg-primary/90 font-semibold px-4 py-1.5 rounded-full shadow-xs inline-flex items-center gap-1.5 transition-colors"
+                                                                title="Review & Accept Worker Dispatch Assignment"
+                                                            >
+                                                                <Check size={13} /> Review &amp; Accept
+                                                            </button>
+                                                            <button
+                                                                onClick={() => setRejectTarget(booking)}
+                                                                className="text-red-600 hover:text-red-800 transition-colors p-1.5 rounded-full hover:bg-red-50"
+                                                                title="Decline Dispatch Assignment"
+                                                            >
+                                                                <X size={16} />
+                                                            </button>
+                                                        </div>
                                                     ) : null
                                                 ) : (
                                                     <span className="text-xs text-text-tertiary">—</span>

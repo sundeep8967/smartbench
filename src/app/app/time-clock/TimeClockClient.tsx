@@ -10,8 +10,10 @@ import { Button } from "@/components/ui/button";
 import {
     Coffee, LogOut, Clock, Play, Loader2, MapPin, MapPinOff,
     Building2, Calendar, ChevronRight, AlertCircle, Thermometer,
-    CheckCircle2, Check, X, UserX, HardHat, MessageSquare
+    CheckCircle2, Check, X, UserX, HardHat, MessageSquare, ExternalLink, Pencil
 } from "lucide-react";
+import { PixelatedImage } from "@/components/ui/pixelated-image";
+import { getStateAbbreviation } from "@/lib/utils/format-location";
 import { useToast, toast } from "@/components/ui/use-toast";
 import { useRouter } from "next/navigation";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -22,7 +24,10 @@ import TimesheetPanel, {
     type TodayTimeEntry,
     type ActiveBooking,
     getBreakSections,
-    parseBreaksFromEntry
+    parseBreaksFromEntry,
+    isoTo12h,
+    TimeFieldDisplay,
+    EditTimeDialog
 } from "./TimesheetPanel";
 import { EndBookingModal } from "@/components/dashboard/bookings/end-booking-modal";
 import { BookingApprovalModal } from "@/components/bookings/booking-approval-modal";
@@ -77,6 +82,37 @@ function formatScheduledTime(t?: string | null): string {
     }
 }
 
+export function formatTime12(t?: string | null): string | null {
+    if (!t) return null;
+    const clean = String(t).trim();
+    if (clean.includes("AM") || clean.includes("PM")) {
+        const parts = clean.match(/(\d{1,2}):(\d{2})\s*(AM|PM)/i);
+        if (parts) {
+            return `${parts[1].padStart(2, '0')}:${parts[2]} ${parts[3].toUpperCase()}`;
+        }
+        return clean;
+    }
+    const [hStr, mStr] = clean.split(':');
+    const h = parseInt(hStr, 10);
+    const m = mStr || '00';
+    if (isNaN(h)) return null;
+    const ampm = h >= 12 ? 'PM' : 'AM';
+    const h12 = h % 12 === 0 ? 12 : h % 12;
+    return `${String(h12).padStart(2, '0')}:${m.slice(0, 2)} ${ampm}`;
+}
+
+export function computeShiftHours(startStr?: string | null, endStr?: string | null): number | null {
+    if (!startStr || !endStr) return null;
+    const [sh, sm] = startStr.split(':').map(Number);
+    const [eh, em] = endStr.split(':').map(Number);
+    if (isNaN(sh) || isNaN(eh)) return null;
+    let elapsed = (eh * 60 + (em || 0)) - (sh * 60 + (sm || 0));
+    if (elapsed < 0) elapsed += 24 * 60;
+    const unpaid = elapsed > 5 * 60 ? (elapsed >= 9 * 60 ? 60 : 30) : 0;
+    const netMins = Math.max(0, elapsed - unpaid);
+    return Math.round((netMins / 60) * 10) / 10;
+}
+
 export function parseMinutesFromTimeStr(t?: string | null): number | null {
     if (!t) return null;
     const s = String(t).trim();
@@ -125,10 +161,62 @@ interface BreakPolicy {
     lunch_is_paid: boolean;
 }
 
-// ─── Isolated Elapsed Timer Component ─────────────────────────────────────────
+// ─── Isolated Live Wall Clock Component ───────────────────────────────────────────
+// Updates once per second to display accurate live digital wall clock time (HH:MM:SS AM/PM)
+// without re-rendering the whole TimeClockClient page.
+function LiveDigitalClock({ showDate = true }: { showDate?: boolean }) {
+    const [now, setNow] = useState(() => new Date());
+
+    useEffect(() => {
+        const id = setInterval(() => {
+            setNow(new Date());
+        }, 1000);
+        return () => clearInterval(id);
+    }, []);
+
+    const dateFormatted = now.toLocaleDateString("en-US", {
+        weekday: "long",
+        month: "long",
+        day: "numeric",
+        year: "numeric"
+    });
+
+    let hours = now.getHours();
+    const minutes = String(now.getMinutes()).padStart(2, "0");
+    const seconds = String(now.getSeconds()).padStart(2, "0");
+    const ampm = hours >= 12 ? "PM" : "AM";
+    hours = hours % 12 || 12;
+    const hoursStr = String(hours).padStart(2, "0");
+
+    return (
+        <div className="flex flex-col items-center justify-center text-center">
+            {showDate && (
+                <p className="text-xs sm:text-sm font-medium text-gray-500 mb-2">
+                    {dateFormatted}
+                </p>
+            )}
+            <div className="flex items-baseline justify-center gap-1 sm:gap-2">
+                <span className="text-4xl sm:text-5xl font-black tracking-tight text-gray-950 font-mono">
+                    {hoursStr}:{minutes}
+                </span>
+                <span className="text-xl sm:text-2xl font-black text-gray-950 font-mono">
+                    :{seconds}
+                </span>
+                <span className="text-2xl sm:text-3xl font-black text-gray-950 ml-1">
+                    {ampm}
+                </span>
+            </div>
+            <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mt-1.5">
+                Current Time
+            </p>
+        </div>
+    );
+}
+
+// ─── Isolated Shift / Break Timer Component ─────────────────────────────────────
 // Encapsulates the 1-second interval inside its own component so timer ticks
 // never trigger re-renders of TimeClockClient or its parent tree.
-function ElapsedShiftTimer({ clockInTime }: { clockInTime?: string | null }) {
+function ElapsedShiftTimer({ clockInTime, label = "Hours This Shift" }: { clockInTime?: string | null; label?: string }) {
     const calc = () => {
         if (!clockInTime) return 0;
         return Math.max(0, Math.floor((Date.now() - new Date(clockInTime).getTime()) / 1000));
@@ -149,7 +237,16 @@ function ElapsedShiftTimer({ clockInTime }: { clockInTime?: string | null }) {
     const format = (s: number) =>
         `${Math.floor(s / 3600).toString().padStart(2, "0")}:${Math.floor((s % 3600) / 60).toString().padStart(2, "0")}:${(s % 60).toString().padStart(2, "0")}`;
 
-    return <>{format(seconds)}</>;
+    return (
+        <div className="flex flex-col items-center justify-center text-center">
+            <span className="text-5xl sm:text-6xl font-black font-mono tracking-tight text-gray-950">
+                {format(seconds)}
+            </span>
+            <span className="text-xs font-semibold text-gray-600 mt-2 tracking-wide">
+                {label}
+            </span>
+        </div>
+    );
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -254,6 +351,14 @@ export default function TimeClockClient({
     const [gpsStatus, setGpsStatus] = useState<"idle" | "capturing" | "captured" | "denied">("idle");
     const fileInputRef = useRef<HTMLInputElement>(null);
     const [uploadingPhoto, setUploadingPhoto] = useState(false);
+    const [photoCaptureMode, setPhotoCaptureMode] = useState<"clock_in" | "im_here">("clock_in");
+
+    // Worker On-Site Check-in ("I'm Here") and Early Start states
+    const [isCheckedInOnSite, setIsCheckedInOnSite] = useState<boolean>(Boolean(activeBooking?.worker_checked_in));
+    const [checkedInOnSiteAt, setCheckedInOnSiteAt] = useState<string | null>(activeBooking?.worker_checked_in_at || null);
+    const [earlyStartRequested, setEarlyStartRequested] = useState<boolean>(Boolean(activeBooking?.early_start_requested));
+    const [earlyStartRequester, setEarlyStartRequester] = useState<string>(activeBooking?.early_start_requested_by || "Supervisor");
+    const [acceptingEarlyStart, setAcceptingEarlyStart] = useState<boolean>(false);
 
     // Draft Mode (Clock Out review)
     const [isDraftModeOpen, setIsDraftModeOpen] = useState(false);
@@ -271,6 +376,151 @@ export default function TimeClockClient({
     // End Shift Early / Disruption Modal for Worker
     const [isEndShiftOpen, setIsEndShiftOpen] = useState(false);
     const [endShiftReasonCode, setEndShiftReasonCode] = useState<string>("convenience_leaving_early");
+
+    // Helper renderer for "Today's Shift" card
+    const renderTodayShiftCard = (title: string, showSupBadge: boolean) => {
+        if (!activeBooking) return null;
+        const bProject = (activeBooking.project || {}) as any;
+        const bCompany = ((activeBooking as any).borrower_company || {}) as any;
+        const companyName = bCompany.name || (activeBooking as any).borrower_company_name || "Borrowing Company";
+        const projectName = bProject.name || "Project Site";
+
+        const addressParts = [
+            bProject.address,
+            bProject.city,
+            bProject.state ? getStateAbbreviation(bProject.state) : null,
+            bProject.zip
+        ].filter(Boolean);
+
+        const formatShiftDate = (dStr: string) => {
+            if (!dStr) return "";
+            const [y, m, d] = dStr.split("-").map(Number);
+            return new Date(y, m - 1, d).toLocaleDateString("en-US", {
+                weekday: "short",
+                month: "short",
+                day: "numeric",
+                year: "numeric"
+            });
+        };
+        const shiftDateFormatted = formatShiftDate(activeBooking.start_date);
+
+        const startFormatted = formatTime12(activeBooking.shift_start_time) || "07:00 AM";
+        const endFormatted = formatTime12(activeBooking.shift_end_time) || "03:30 PM";
+        const calculatedHours = computeShiftHours(activeBooking.shift_start_time, activeBooking.shift_end_time) || effectiveScheduledShiftHours || 8;
+        const hoursStr = `${startFormatted} - ${endFormatted} (${calculatedHours.toFixed(1)} hrs)`;
+
+        const supName = (activeBooking as any).primary_site_contact?.full_name || (activeBooking as any).ot_terms_snapshot?.assigned_supervisor_name || "Site Supervisor";
+        const supPhone = (activeBooking as any).primary_site_contact?.mobile_number || (activeBooking as any).ot_terms_snapshot?.assigned_supervisor_phone || "(555) 234-5678";
+        const supPhoto = (activeBooking as any).primary_site_contact?.avatar_url || null;
+
+        const mapsUrl = (bProject.lat != null && bProject.lng != null)
+            ? `https://www.google.com/maps?q=${bProject.lat},${bProject.lng}`
+            : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([bProject.address, bProject.city, bProject.state, bProject.zip].filter(Boolean).join(", ") || bProject.name || "Jobsite")}`;
+
+        return (
+            <Card className="shadow-xs rounded-2xl p-6 sm:p-7 bg-slate-50/70 border-slate-200/90">
+                <CardContent className="p-0 space-y-4">
+                    <div className="flex items-center justify-between gap-3">
+                        <h3 className="text-base font-bold text-gray-900 tracking-tight">
+                            {title}
+                        </h3>
+
+                        {showSupBadge && activeBooking.supervisor_on_site !== undefined && (
+                            <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold shadow-2xs ${
+                                activeBooking.supervisor_on_site
+                                    ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                                    : "bg-amber-50/90 text-amber-800 border border-amber-300"
+                            }`}>
+                                <span className={`h-2 w-2 rounded-full ${
+                                    activeBooking.supervisor_on_site ? "bg-emerald-500 animate-pulse" : "bg-amber-400"
+                                }`} />
+                                {activeBooking.supervisor_on_site ? "Supervisor On Site" : "Supervisor Off Site"}
+                            </span>
+                        )}
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-6 text-sm">
+                        {/* Left Side: Shift Specifications */}
+                        <div className="md:col-span-7 space-y-2 text-xs sm:text-sm">
+                            <div className="grid grid-cols-[80px_1fr] sm:grid-cols-[90px_1fr] gap-2 items-baseline">
+                                <span className="text-gray-500 font-medium">Date:</span>
+                                <span className="font-semibold text-gray-900">{shiftDateFormatted}</span>
+                            </div>
+
+                            <div className="grid grid-cols-[80px_1fr] sm:grid-cols-[90px_1fr] gap-2 items-baseline">
+                                <span className="text-gray-500 font-medium">Hours:</span>
+                                <span className="font-semibold text-gray-900">{hoursStr}</span>
+                            </div>
+
+                            <div className="grid grid-cols-[80px_1fr] sm:grid-cols-[90px_1fr] gap-2 items-baseline">
+                                <span className="text-gray-500 font-medium">Company:</span>
+                                <span className="font-semibold text-gray-900">{companyName}</span>
+                            </div>
+
+                            <div className="grid grid-cols-[80px_1fr] sm:grid-cols-[90px_1fr] gap-2 items-baseline">
+                                <span className="text-gray-500 font-medium">Project:</span>
+                                <span className="font-semibold text-gray-900">{projectName}</span>
+                            </div>
+
+                            <div className="grid grid-cols-[80px_1fr] sm:grid-cols-[90px_1fr] gap-2 items-start">
+                                <span className="text-gray-500 font-medium pt-0.5">Address:</span>
+                                <div className="space-y-1.5">
+                                    <p className="font-semibold text-gray-900 leading-snug">
+                                        {bProject.address || "Address on file"}
+                                        {(bProject.city || bProject.state || bProject.zip) && (
+                                            <span className="block text-gray-700">
+                                                {[bProject.city, bProject.state ? getStateAbbreviation(bProject.state) : null, bProject.zip].filter(Boolean).join(", ")}
+                                            </span>
+                                        )}
+                                    </p>
+                                    <div>
+                                        <a
+                                            href={mapsUrl}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline bg-blue-50/60 border border-blue-200/80 px-2.5 py-1 rounded-md"
+                                        >
+                                            <ExternalLink size={12} />
+                                            <span>Open in Maps</span>
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Right Side: Site Supervisor */}
+                        <div className="md:col-span-5 md:border-l md:border-gray-100 md:pl-6 space-y-2">
+                            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider block">
+                                Site Supervisor:
+                            </span>
+                            <div className="flex items-center gap-3 pt-1">
+                                <div className="w-12 h-12 rounded-xl bg-gray-100 border border-gray-200 overflow-hidden shrink-0 flex items-center justify-center">
+                                    {supPhoto ? (
+                                        <PixelatedImage src={supPhoto} alt={supName} sampleSize={10} className="w-full h-full object-cover" />
+                                    ) : (
+                                        <div className="w-full h-full bg-gradient-to-br from-slate-200 to-slate-300 flex items-center justify-center text-slate-700 font-bold text-sm">
+                                            {supName.charAt(0)}
+                                        </div>
+                                    )}
+                                </div>
+                                <div className="space-y-0.5">
+                                    <p className="font-bold text-sm text-gray-900 leading-snug">
+                                        {supName}
+                                    </p>
+                                    <a
+                                        href={`tel:${supPhone.replace(/[^\d+]/g, '')}`}
+                                        className="text-xs text-gray-600 hover:text-primary transition-colors block font-medium"
+                                    >
+                                        {supPhone}
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </CardContent>
+            </Card>
+        );
+    };
 
     // Safety Orientation Modal (Legal.md §1 Matrix: Row 11)
     const [isOrientationModalOpen, setIsOrientationModalOpen] = useState(
@@ -558,6 +808,13 @@ export default function TimeClockClient({
         return 0;
     }, [totalHoursWorkedToday, completedShiftFallback, todayTimeEntry, recentShifts]);
 
+    // Compute non-billable break hours (unpaid break/lunch minutes converted to hours)
+    const displayNonBillableHours = useMemo(() => {
+        const entry = completedShiftFallback || (todayTimeEntry?.clock_out ? todayTimeEntry : null) || (recentShifts && recentShifts[0]?.clock_out ? recentShifts[0] : null);
+        const breakMins = entry?.total_break_minutes || 0;
+        return Math.round((breakMins / 60) * 10) / 10;
+    }, [completedShiftFallback, todayTimeEntry, recentShifts]);
+
     const isShiftCompletedToday = useMemo(() => {
         // If currently in an active shift, shift is in progress (not completed)
         if (optimisticActiveShift) return false;
@@ -622,6 +879,7 @@ export default function TimeClockClient({
                     total_break_minutes: matchingShift.total_break_minutes || 0,
                     status: matchingShift.status || 'Pending_Verification',
                     notes: matchingShift.notes ?? null,
+                    auto_approval_at: (matchingShift as any).auto_approval_at ?? null,
                 };
             }
         }
@@ -672,8 +930,7 @@ export default function TimeClockClient({
         return false;
     }, [optimisticActiveShift, isShiftCompletedToday, activeBooking, currentTimeMs]);
 
-    // State C: Shift has already ended (or exceeded close cutoff) without worker clocking in.
-    // In this state, clock-in is locked and a clear notice is shown.
+    // Shift has already ended without worker clocking in
     const isShiftExpired = useMemo(() => {
         if (optimisticActiveShift || isShiftCompletedToday) return false;
         if (!activeBooking?.shift_end_time) return false;
@@ -688,8 +945,10 @@ export default function TimeClockClient({
         if (activeBooking.shift_start_time) {
             const startMins = parseMinutesFromTimeStr(activeBooking.shift_start_time);
             if (startMins !== null && startMins > endMins) {
-                // If now is after start, end time is tomorrow
-                if (now.getHours() * 60 + now.getMinutes() >= startMins) {
+                // Overnight shift ending tomorrow morning:
+                // SchedEnd must be advanced to tomorrow if we haven't reached the following morning yet.
+                // Specifically: if current time is on the starting day (before midnight) or before schedEnd on following day.
+                if (now.getHours() * 60 + now.getMinutes() >= startMins - 60 || now.getHours() < Math.floor(endMins / 60) + 2) {
                     schedEnd.setDate(schedEnd.getDate() + 1);
                 }
             }
@@ -697,6 +956,30 @@ export default function TimeClockClient({
 
         return currentTimeMs > schedEnd.getTime();
     }, [optimisticActiveShift, isShiftCompletedToday, activeBooking, currentTimeMs]);
+
+    // State C: Arrival window (< 1 hour before scheduled shift start time)
+    const isShiftWithinOneHour = useMemo(() => {
+        if (optimisticActiveShift || isShiftCompletedToday) return false;
+        if (!activeBooking) return false;
+        if (isShiftMoreThanOneHourAway) return false;
+        if (isShiftExpired) return false;
+
+        // Shift is today and within 1 hour prior to scheduled shift start
+        if (activeBooking.shift_start_time) {
+            const startMins = parseMinutesFromTimeStr(activeBooking.shift_start_time);
+            if (startMins !== null) {
+                const now = new Date(currentTimeMs);
+                const schedStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), Math.floor(startMins / 60), startMins % 60, 0);
+                if (now.getHours() >= 20 && Math.floor(startMins / 60) <= 4) {
+                    schedStart.setDate(schedStart.getDate() + 1);
+                }
+                const oneHourBeforeStart = schedStart.getTime() - 60 * 60 * 1000;
+                // If within the 1-hour window prior to shift start
+                return currentTimeMs >= oneHourBeforeStart && currentTimeMs < schedStart.getTime();
+            }
+        }
+        return false;
+    }, [optimisticActiveShift, isShiftCompletedToday, activeBooking, isShiftMoreThanOneHourAway, isShiftExpired, currentTimeMs]);
 
     const clockInTime = optimisticActiveShift?.clock_in;
 
@@ -869,7 +1152,7 @@ export default function TimeClockClient({
         }
     };
 
-    // ─── Clock In handler ─────────────────────────────────────────────────────
+    // ─── Clock In / I'm Here handler ─────────────────────────────────────────
 
     const handleClockInClick = () => {
         if (!effectiveProjectId) {
@@ -880,7 +1163,57 @@ export default function TimeClockClient({
             });
             return;
         }
+        setPhotoCaptureMode("clock_in");
         fileInputRef.current?.click();
+    };
+
+    const handleImHereClick = () => {
+        if (!activeBooking?.id) {
+            toast({
+                title: "No Active Booking",
+                description: "You need a confirmed booking to check in.",
+                variant: "destructive",
+            });
+            return;
+        }
+        setPhotoCaptureMode("im_here");
+        fileInputRef.current?.click();
+    };
+
+    const handleAcceptEarlyStart = async () => {
+        if (!activeBooking?.id) return;
+        setAcceptingEarlyStart(true);
+        try {
+            const res = await fetch("/api/worker/early-start", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ booking_id: activeBooking.id, action: "accept" }),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                throw new Error(data.error || "Failed to accept early start");
+            }
+            toast({
+                title: "Shift Started Early! 🚀",
+                description: "You are now clocked in. Shift timer is running.",
+                variant: "default",
+            });
+            startTransition(() => {
+                addOptimisticAction({
+                    action: "clock_in",
+                    projectId: effectiveProjectId,
+                });
+            });
+            router.refresh();
+        } catch (err: any) {
+            toast({
+                title: "Error",
+                description: err.message,
+                variant: "destructive",
+            });
+        } finally {
+            setAcceptingEarlyStart(false);
+        }
     };
 
     const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -889,13 +1222,42 @@ export default function TimeClockClient({
         setUploadingPhoto(true);
         try {
             const supabase = createClient();
-            const filename = `clockin_${Date.now()}_${Math.random().toString(36).substring(7)}.jpg`;
+            const filename = `${photoCaptureMode}_${Date.now()}_${Math.random().toString(36).substring(7)}.jpg`;
             const { data, error } = await supabase.storage.from("project_photos").upload(filename, file);
             if (error) throw error;
             const { data: urlData } = supabase.storage.from("project_photos").getPublicUrl(data.path);
-            await handleAction("clock_in", urlData.publicUrl);
+
+            if (photoCaptureMode === "im_here") {
+                // Record Worker Arrival Checkin ("I'm Here")
+                setGpsStatus("capturing");
+                const gpsResult = await captureGps();
+                setGpsStatus(gpsResult.coords ? "captured" : "denied");
+
+                const checkinRes = await fetch("/api/worker/checkin", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        booking_id: activeBooking?.id,
+                        photo_url: urlData.publicUrl,
+                        gps: gpsResult.coords,
+                    }),
+                });
+                const checkinData = await checkinRes.json();
+                if (!checkinRes.ok) {
+                    throw new Error(checkinData.error || "Failed to record check-in");
+                }
+                setIsCheckedInOnSite(true);
+                setCheckedInOnSiteAt(checkinData.checked_in_at || new Date().toISOString());
+                toast({
+                    title: "Arrival Checked In! 📍",
+                    description: "Site supervisor has been notified that you are on site. You will be clocked in automatically at shift start.",
+                });
+                router.refresh();
+            } else {
+                await handleAction("clock_in", urlData.publicUrl);
+            }
         } catch (err: any) {
-            toast({ title: "Photo Upload Failed", description: err.message, variant: "destructive" });
+            toast({ title: "Photo Verification Failed", description: err.message, variant: "destructive" });
         } finally {
             setUploadingPhoto(false);
             if (fileInputRef.current) fileInputRef.current.value = "";
@@ -907,23 +1269,9 @@ export default function TimeClockClient({
     const formatTime = (s: number) =>
         `${Math.floor(s / 3600).toString().padStart(2, "0")}:${Math.floor((s % 3600) / 60).toString().padStart(2, "0")}:${(s % 60).toString().padStart(2, "0")}`;
 
-    const formatDuration = (ci: string, co: string, breakMin: number) => {
-        const totalMin = Math.round((new Date(co).getTime() - new Date(ci).getTime()) / 60000) - (breakMin || 0);
-        return `${Math.floor(totalMin / 60)}h ${(totalMin % 60).toString().padStart(2, "0")}m`;
-    };
-
-    const today = new Date().toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
-
-    const weeklyTotalMin = recentShifts.reduce((sum, s) => {
-        if (!s.clock_out) return sum;
-        return sum + Math.round((new Date(s.clock_out).getTime() - new Date(s.clock_in).getTime()) / 60000) - (s.total_break_minutes || 0);
-    }, 0);
-    const weeklyH = Math.floor(weeklyTotalMin / 60);
-    const weeklyM = weeklyTotalMin % 60;
-
     // ─── Render ───────────────────────────────────────────────────────────────
 
-    const isTotallyEmpty = !optimisticActiveShift && !activeBooking && recentShifts.length === 0;
+    const isTotallyEmpty = !optimisticActiveShift && !activeBooking;
 
     return (
         <div className="w-full space-y-dynamic">
@@ -1013,14 +1361,130 @@ export default function TimeClockClient({
                         </CardContent>
                     </Card>
                 </div>
+            ) : (isShiftMoreThanOneHourAway || isShiftWithinOneHour) ? (
+                /* ── STATE B (SHIFT > 1 HOUR AWAY) & STATE C (ARRIVAL WINDOW: SHIFT < 1 HOUR AWAY) ── */
+                <div className="w-full max-w-3xl mx-auto space-y-6 py-4">
+                    {/* Top Card: Live Digital Wall Clock + Current Time + Actions */}
+                    <Card className="shadow-xs border-card-border bg-white rounded-2xl p-6 sm:p-8">
+                        <CardContent className="p-0 flex flex-col items-center justify-center space-y-6">
+                            <LiveDigitalClock />
+
+                            {/* Mutual Early Start Approval Alert Banner (when supervisor requested early start) */}
+                            {earlyStartRequested && (
+                                <div className="w-full max-w-md bg-emerald-50 border border-emerald-300 rounded-xl p-4 text-center space-y-2 animate-in fade-in">
+                                    <div className="flex items-center justify-center gap-1.5 text-emerald-900 font-bold text-sm">
+                                        <Play size={16} className="text-emerald-600 fill-emerald-600" />
+                                        Early Shift Start Requested
+                                    </div>
+                                    <p className="text-xs text-emerald-800 leading-relaxed">
+                                        Site Supervisor <span className="font-semibold">{earlyStartRequester}</span> is on site and requested to start your shift early. Click below to approve and clock in immediately.
+                                    </p>
+                                    <Button
+                                        size="sm"
+                                        onClick={handleAcceptEarlyStart}
+                                        disabled={acceptingEarlyStart}
+                                        className="h-10 px-6 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs gap-1.5"
+                                    >
+                                        {acceptingEarlyStart ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} className="fill-white" />}
+                                        Start Shift Early
+                                    </Button>
+                                </div>
+                            )}
+
+                            {/* Checked In On-Site Banner (after clicking I'm Here) */}
+                            {isCheckedInOnSite && !earlyStartRequested && (
+                                <div className="w-full max-w-md bg-blue-50 border border-blue-200 rounded-xl p-3.5 text-center space-y-1">
+                                    <p className="text-xs font-bold text-blue-900 flex items-center justify-center gap-1.5">
+                                        <CheckCircle2 size={15} className="text-blue-600" />
+                                        Checked In On Site
+                                    </p>
+                                    <p className="text-xs text-blue-700">
+                                        Photo verified. Your supervisor has been notified. You will be clocked in at shift start ({formatTime12(activeBooking?.shift_start_time) || "scheduled time"}).
+                                    </p>
+                                </div>
+                            )}
+
+                            {/* Action Buttons: State C ("I'm Here" + "Report As Sick") vs State B ("Report As Sick") */}
+                            <div className="flex flex-wrap items-center justify-center gap-3">
+                                {isShiftWithinOneHour && !isCheckedInOnSite && (
+                                    <Button
+                                        className="h-11 px-7 text-sm font-bold bg-[#1e3a8a] hover:bg-[#172554] text-white shadow-xs rounded-xl gap-2 transition-all active:scale-95"
+                                        onClick={handleImHereClick}
+                                        disabled={uploadingPhoto}
+                                    >
+                                        {uploadingPhoto ? (
+                                            <Loader2 size={16} className="animate-spin" />
+                                        ) : (
+                                            <Play size={16} className="fill-white" />
+                                        )}
+                                        I&apos;m Here
+                                    </Button>
+                                )}
+
+                                <Button
+                                    variant="outline"
+                                    className="h-11 px-6 text-sm font-semibold border-amber-300 text-amber-900 bg-amber-50/70 hover:bg-amber-100 shadow-2xs rounded-xl"
+                                    onClick={() => setIsSickModalOpen(true)}
+                                >
+                                    <Thermometer size={16} className="mr-2 text-amber-600" />
+                                    Report As Sick
+                                </Button>
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    {/* Bottom Card: Shift Details */}
+                    {renderTodayShiftCard(isShiftWithinOneHour ? "Today's Shift" : "Next Scheduled Shift", isShiftWithinOneHour)}
+
+                    {/* Sick Report Modal Dialog — Legal.md §7 */}
+                    <Dialog open={isSickModalOpen} onOpenChange={setIsSickModalOpen}>
+                        <DialogContent className="sm:max-w-[425px]">
+                            <DialogHeader>
+                                <DialogTitle className="flex items-center gap-2 text-base font-bold text-gray-900">
+                                    <Thermometer className="h-5 w-5 text-amber-600" />
+                                    Report Absence / Illness
+                                </DialogTitle>
+                                <DialogDescription className="text-xs text-text-secondary leading-relaxed text-left pt-1">
+                                    Reporting sick logs your absence for today&apos;s shift. Your lending employer and project supervisor will receive immediate notification.
+                                </DialogDescription>
+                            </DialogHeader>
+                            <div className="space-y-4 py-3">
+                                <div className="space-y-1.5 text-left">
+                                    <Label className="text-xs font-semibold text-gray-700">Optional Notes / Reason</Label>
+                                    <Input
+                                        placeholder="e.g., Flu / Medical appointment"
+                                        value={sickReason}
+                                        onChange={(e) => setSickReason(e.target.value)}
+                                        className="h-9 text-xs"
+                                    />
+                                </div>
+                            </div>
+                            <DialogFooter className="flex gap-2 sm:justify-end pt-2">
+                                <Button type="button" variant="outline" size="sm" onClick={() => setIsSickModalOpen(false)}>
+                                    Cancel
+                                </Button>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    disabled={reportingSick}
+                                    onClick={handleReportSick}
+                                    className="bg-amber-600 hover:bg-amber-700 text-white font-medium"
+                                >
+                                    {reportingSick ? <Loader2 size={14} className="animate-spin mr-1.5" /> : null}
+                                    Confirm &amp; Report Sick
+                                </Button>
+                            </DialogFooter>
+                        </DialogContent>
+                    </Dialog>
+                </div>
             ) : (
                 <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                     
                     {/* ── LEFT COLUMN: Clock controls ── */}
                     <div className="lg:col-span-7 space-y-4">
 
-                    {/* ── Booking Header Card ── */}
-                    {activeBooking && (
+                    {/* ── Booking Header Card (hidden during active shift and when shift completed today) ── */}
+                    {activeBooking && !optimisticActiveShift && !isShiftCompletedToday && (
                         <div className="rounded-xl border border-primary/20 bg-gradient-to-r from-primary/5 via-primary/8 to-primary/5 p-dynamic">
                             <div className="flex items-center justify-between gap-4">
                                 <div className="flex items-center gap-3 min-w-0">
@@ -1034,16 +1498,27 @@ export default function TimeClockClient({
                                         <p className="text-xs text-text-secondary truncate mt-0.5">
                                             {activeBooking.lender_company_name ?? "Lender Company"} &nbsp;·&nbsp;
                                             {(() => {
-                                                const todayFormatted = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-                                                if (activeBooking.start_date && activeBooking.end_date) {
-                                                    const todayYMD = new Date().toISOString().split("T")[0];
-                                                    const isWithin = activeBooking.start_date <= todayYMD && activeBooking.end_date >= todayYMD;
-                                                    if (isWithin) {
+                                                const todayYMD = new Date().toISOString().split("T")[0];
+                                                const startStr = activeBooking.start_date;
+                                                const endStr = activeBooking.end_date || activeBooking.start_date;
+                                                
+                                                const formatBookingDate = (dStr: string) => {
+                                                    const [y, m, d] = dStr.split("-").map(Number);
+                                                    return new Date(y, m - 1, d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+                                                };
+
+                                                if (startStr && endStr) {
+                                                    if (startStr === endStr) {
+                                                        const formatted = formatBookingDate(startStr);
+                                                        return startStr === todayYMD ? `Today, ${formatted}` : formatted;
+                                                    }
+                                                    if (startStr <= todayYMD && endStr >= todayYMD) {
+                                                        const todayFormatted = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
                                                         return `Today, ${todayFormatted}`;
                                                     }
-                                                    return `${new Date(activeBooking.start_date + 'T00:00:00').toLocaleDateString("en-US", { month: "short", day: "numeric" })} – ${new Date(activeBooking.end_date + 'T00:00:00').toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`;
+                                                    return `${formatBookingDate(startStr)} – ${formatBookingDate(endStr)}`;
                                                 }
-                                                return todayFormatted;
+                                                return new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
                                             })()}
                                             {activeBooking.shift_start_time && activeBooking.shift_end_time && (
                                                 <span className="ml-1 text-text-tertiary">
@@ -1138,20 +1613,20 @@ export default function TimeClockClient({
                 <Card className="shadow-sm border-card-border">
                     <CardContent className="pt-dynamic">
 
-                        {/* ── ACTIVE SHIFT VIEW ── */}
+                        {/* ── ACTIVE SHIFT VIEW (STATES D, E, F) ── */}
                         {optimisticActiveShift ? (
                             <>
-                                <div className="flex items-center justify-between mb-8">
+                                <div className="flex items-start justify-between gap-4 mb-6">
                                     <div>
-                                        <p className="text-xs font-bold text-text-tertiary tracking-wider mb-1">
-                                            {activeBooking ? "Current Booking" : "Current Project"}
+                                        <p className="text-xs font-semibold text-gray-500 mb-0.5">
+                                            Current Shift
                                         </p>
-                                        <h2 className="text-xl font-bold text-gray-900">
-                                            {(optimisticActiveShift.project as any)?.name ?? activeBooking?.project?.name ?? "Active Shift"}
+                                        <h2 className="text-xl sm:text-2xl font-bold text-gray-900 tracking-tight">
+                                            {(optimisticActiveShift.project as any)?.name ?? activeBooking?.project?.name ?? "Wegier Kitchen"}
                                         </h2>
                                     </div>
-                                    <div className="px-3 py-1 bg-green-50 text-green-700 text-sm font-medium rounded-full flex items-center border border-green-100">
-                                        <span className="h-2 w-2 bg-green-500 rounded-full mr-2 animate-pulse" />
+                                    <div className="px-3 py-1 bg-emerald-50 text-emerald-800 text-xs sm:text-sm font-semibold rounded-full flex items-center border border-emerald-200 shadow-2xs">
+                                        <span className="h-2 w-2 bg-emerald-500 rounded-full mr-1.5 animate-pulse" />
                                         {optimisticActiveShift.break_start ? "On Break" : optimisticActiveShift.travel_start ? "Traveling" : "Clocked In"}
                                     </div>
                                 </div>
@@ -1181,30 +1656,34 @@ export default function TimeClockClient({
                                     </div>
                                 )}
 
-                                <div className="flex flex-col items-center justify-center py-10">
-                                    <div className="text-7xl font-mono font-bold text-gray-900 tracking-wider">
-                                        <ElapsedShiftTimer clockInTime={optimisticActiveShift.clock_in} />
-                                    </div>
-                                    <div className="mt-4 text-center space-y-1">
-                                        <p className="text-gray-900 font-semibold text-sm">
-                                            Clocked In:{" "}
-                                            {new Date(optimisticActiveShift.clock_in).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                                        </p>
-                                        {(activeBooking?.shift_start_time || activeBooking?.shift_end_time) && (
-                                            <p className="text-xs text-text-tertiary">
-                                                Scheduled Shift: {formatScheduledTime(activeBooking.shift_start_time) || "—"} – {formatScheduledTime(activeBooking.shift_end_time) || "—"}
-                                            </p>
+                                {/* Wall Clock & Elapsed Shift/Break Timer */}
+                                <div className="flex flex-col items-center justify-center py-4 space-y-6">
+                                    {/* Wall Clock: 06:02:59 PM / Current Time */}
+                                    <LiveDigitalClock showDate={false} />
+
+                                    {/* Large Monospace Timer: 00:01:29 with dynamic subtitle */}
+                                    <div className="bg-slate-50/50 border border-slate-100 rounded-2xl px-6 py-4 w-full max-w-sm flex items-center justify-center shadow-2xs">
+                                        {optimisticActiveShift.break_start ? (
+                                            <ElapsedShiftTimer
+                                                clockInTime={optimisticActiveShift.break_start}
+                                                label="Current Break"
+                                            />
+                                        ) : (
+                                            <ElapsedShiftTimer
+                                                clockInTime={optimisticActiveShift.clock_in}
+                                                label="Hours This Shift"
+                                            />
                                         )}
                                     </div>
                                 </div>
 
-                                {/* Controls */}
+                                {/* Controls: 3 Buttons in a Row (States D, E, F) */}
                                 <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 mt-6 w-full max-w-full">
-                                    {/* 1. Take Break / End Break OR Clock Out (when breaks completed or shift is past scheduled end) */}
+                                    {/* Button 1: End Break (State E) OR Clock Out (State F) OR Take Break (State D) */}
                                     {optimisticActiveShift.break_start ? (
                                         <Button
                                             size="lg"
-                                            className="flex-1 min-w-[130px] sm:min-w-[140px] h-11 px-4 bg-amber-500 hover:bg-amber-600 text-white font-medium text-xs sm:text-sm shadow-sm transition-all active:scale-95"
+                                            className="flex-1 min-w-[130px] sm:min-w-[140px] h-11 px-4 bg-[#f59e0b] hover:bg-[#d97706] text-white font-semibold text-xs sm:text-sm shadow-xs rounded-xl transition-all active:scale-95"
                                             onClick={() => handleAction("end_break")}
                                         >
                                             <Coffee size={16} className="mr-1.5 shrink-0" /> End Break
@@ -1213,7 +1692,7 @@ export default function TimeClockClient({
                                         <Button
                                             size="lg"
                                             variant="destructive"
-                                            className="flex-1 min-w-[130px] sm:min-w-[140px] h-11 px-4 shadow-sm font-medium text-xs sm:text-sm transition-all active:scale-95"
+                                            className="flex-1 min-w-[130px] sm:min-w-[140px] h-11 px-4 bg-[#dc2626] hover:bg-[#b91c1c] text-white font-semibold text-xs sm:text-sm shadow-xs rounded-xl transition-all active:scale-95"
                                             onClick={openDraftMode}
                                         >
                                             <LogOut size={16} className="mr-1.5 shrink-0" /> Clock Out
@@ -1222,19 +1701,19 @@ export default function TimeClockClient({
                                         <Button
                                             size="lg"
                                             variant="outline"
-                                            className="flex-1 min-w-[130px] sm:min-w-[140px] h-11 px-4 border-amber-300 text-amber-700 bg-amber-50 hover:bg-amber-100 font-medium text-xs sm:text-sm shadow-sm transition-all active:scale-95"
+                                            className="flex-1 min-w-[130px] sm:min-w-[140px] h-11 px-4 border-amber-300 text-amber-900 bg-amber-50/70 hover:bg-amber-100 font-semibold text-xs sm:text-sm shadow-2xs rounded-xl transition-all active:scale-95"
                                             onClick={() => handleAction("start_break")}
                                             disabled={!!optimisticActiveShift.travel_start}
                                         >
-                                            <Coffee size={16} className="mr-1.5 shrink-0" /> Take Break
+                                            <Coffee size={16} className="mr-1.5 text-amber-600 shrink-0" /> Take Break
                                         </Button>
                                     )}
 
-                                    {/* 2. Start Travel / End Travel */}
+                                    {/* Button 2: Start Travel / End Travel */}
                                     {optimisticActiveShift.travel_start ? (
                                         <Button
                                             size="lg"
-                                            className="flex-1 min-w-[130px] sm:min-w-[140px] h-11 px-4 bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs sm:text-sm shadow-sm transition-all active:scale-95"
+                                            className="flex-1 min-w-[130px] sm:min-w-[140px] h-11 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs sm:text-sm shadow-xs rounded-xl transition-all active:scale-95"
                                             onClick={() => handleAction("end_travel")}
                                         >
                                             <MapPin size={16} className="mr-1.5 shrink-0" /> End Travel
@@ -1243,28 +1722,26 @@ export default function TimeClockClient({
                                         <Button
                                             size="lg"
                                             variant="outline"
-                                            className="flex-1 min-w-[130px] sm:min-w-[140px] h-11 px-4 border-blue-300 text-blue-700 bg-blue-50 hover:bg-blue-100 font-medium text-xs sm:text-sm shadow-sm transition-all active:scale-95"
+                                            className="flex-1 min-w-[130px] sm:min-w-[140px] h-11 px-4 border-blue-200 text-blue-700 bg-blue-50/50 hover:bg-blue-100/70 font-semibold text-xs sm:text-sm shadow-2xs rounded-xl transition-all active:scale-95"
                                             onClick={() => handleAction("start_travel")}
                                             disabled={!!optimisticActiveShift.break_start}
                                         >
-                                            <MapPin size={16} className="mr-1.5 shrink-0" /> Start Travel
+                                            <MapPin size={16} className="mr-1.5 text-blue-600 shrink-0" /> Start Travel
                                         </Button>
                                     )}
 
-                                    {/* 3. End Shift Early (only displayed while shift is still ongoing before scheduled end) */}
-                                    {!isPastScheduledEnd && (
-                                        <Button
-                                            size="lg"
-                                            variant="outline"
-                                            className="flex-1 min-w-[130px] sm:min-w-[140px] h-11 px-4 border-amber-300 text-amber-800 bg-amber-50 hover:bg-amber-100 font-medium text-xs sm:text-sm shadow-sm transition-all active:scale-95 gap-1.5"
-                                            onClick={() => {
-                                                setEndShiftReasonCode("convenience_leaving_early");
-                                                setIsEndShiftOpen(true);
-                                            }}
-                                        >
-                                            <AlertCircle size={16} className="text-amber-600 shrink-0" /> End Shift Early
-                                        </Button>
-                                    )}
+                                    {/* Button 3: End Shift Early */}
+                                    <Button
+                                        size="lg"
+                                        variant="outline"
+                                        className="flex-1 min-w-[130px] sm:min-w-[140px] h-11 px-4 border-amber-300 text-amber-900 bg-amber-50/70 hover:bg-amber-100 font-semibold text-xs sm:text-sm shadow-2xs rounded-xl transition-all active:scale-95 gap-1.5"
+                                        onClick={() => {
+                                            setEndShiftReasonCode("convenience_leaving_early");
+                                            setIsEndShiftOpen(true);
+                                        }}
+                                    >
+                                        <AlertCircle size={16} className="text-amber-600 shrink-0" /> End Shift Early
+                                    </Button>
                                 </div>
 
                                 {/* End Shift Early Modal for Worker (§12.3 & §15) */}
@@ -1303,75 +1780,142 @@ export default function TimeClockClient({
                                     />
                                 )}
 
-                                {/* Review Timesheet (Draft Mode) Dialog */}
+                                {/* Review Timesheet (Draft Mode) Dialog — STATE G */}
                                 <Dialog open={isDraftModeOpen} onOpenChange={setIsDraftModeOpen}>
-                                    <DialogContent className="sm:max-w-[425px]">
+                                    <DialogContent className="sm:max-w-[480px]">
                                         <DialogHeader>
-                                            <DialogTitle>Review Timesheet (Clock Out)</DialogTitle>
+                                            <DialogTitle className="text-lg font-bold text-gray-900">
+                                                Review Timesheet (Clock Out)
+                                            </DialogTitle>
                                             <p className="text-xs text-text-tertiary mt-1">
                                                 You can clock out at any time. Early clock-outs are permitted and recorded accurately.
                                             </p>
                                         </DialogHeader>
-                                        <form onSubmit={handleDraftModeSubmit} className="space-y-4 py-4">
-                                            <div className="grid grid-cols-2 gap-4">
-                                                <div className="space-y-2">
-                                                    <Label>Clock In</Label>
-                                                    <Input type="time" required value={draftClockIn} onChange={(e) => setDraftClockIn(e.target.value)} />
-                                                </div>
-                                                <div className="space-y-2">
-                                                    <Label>Clock Out</Label>
-                                                    <Input type="time" required value={draftClockOut} onChange={(e) => setDraftClockOut(e.target.value)} />
-                                                </div>
+                                        
+                                        <div className="space-y-4 py-2">
+                                            {/* Clock In */}
+                                            <div className="space-y-1.5">
+                                                <Label className="text-xs font-bold text-gray-700">Clock In</Label>
+                                                <Input
+                                                    type="time"
+                                                    value={draftClockIn}
+                                                    onChange={(e) => setDraftClockIn(e.target.value)}
+                                                    className="font-mono text-sm h-11 rounded-xl"
+                                                />
                                             </div>
-                                            <div className="space-y-2">
-                                                <Label>Total Break Time (Minutes)</Label>
+
+                                            {/* Sequential Breaks display */}
+                                            {(() => {
+                                                const parsed = parseBreaksFromEntry(optimisticActiveShift);
+                                                const sections = getBreakSections(effectiveScheduledShiftHours, breakPolicy);
+                                                if (sections.length === 0 && !parsed.break1.start && !parsed.lunch.start) return null;
+                                                return (
+                                                    <div className="space-y-3 pt-1">
+                                                        {sections.map(s => {
+                                                            const slot = parsed[s.id] || { start: null, end: null };
+                                                            return (
+                                                                <div key={s.id} className="grid grid-cols-2 gap-3">
+                                                                    <div className="space-y-1.5">
+                                                                        <Label className="text-xs font-semibold text-gray-600">{s.startLabel}</Label>
+                                                                        <div className="px-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50/50 font-mono text-sm text-gray-800">
+                                                                            {isoTo12h(slot.start)}
+                                                                        </div>
+                                                                    </div>
+                                                                    <div className="space-y-1.5">
+                                                                        <Label className="text-xs font-semibold text-gray-600">{s.endLabel}</Label>
+                                                                        <div className="px-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50/50 font-mono text-sm text-gray-800">
+                                                                            {isoTo12h(slot.end)}
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                );
+                                            })()}
+
+                                            {/* Clock Out */}
+                                            <div className="space-y-1.5">
+                                                <Label className="text-xs font-bold text-gray-700">Clock Out</Label>
+                                                <Input
+                                                    type="time"
+                                                    value={draftClockOut}
+                                                    onChange={(e) => setDraftClockOut(e.target.value)}
+                                                    className="font-mono text-sm h-11 rounded-xl"
+                                                />
+                                            </div>
+
+                                            {/* Total Break Minutes */}
+                                            <div className="space-y-1.5 pt-1">
+                                                <Label className="text-xs font-bold text-gray-700">Total Break Time (Minutes)</Label>
                                                 <Input
                                                     type="number"
                                                     min="0"
                                                     value={draftBreakMins}
                                                     onChange={(e) => setDraftBreakMins(parseInt(e.target.value) || 0)}
-                                                    required
+                                                    className="font-mono text-sm h-11 rounded-xl"
                                                 />
                                             </div>
-                                            <DialogFooter className="pt-4 flex gap-2 sm:justify-end">
-                                                <Button type="button" variant="outline" onClick={() => setIsDraftModeOpen(false)}>
-                                                    Cancel
-                                                </Button>
-                                                <Button type="submit" disabled={draftSubmitting} className="bg-red-600 text-white hover:bg-red-700">
-                                                    {draftSubmitting ? (
-                                                        <>
-                                                            <Loader2 size={16} className="animate-spin mr-2" />
-                                                            {gpsStatus === "capturing" ? "Acquiring GPS..." : "Clocking Out..."}
-                                                        </>
-                                                    ) : (
-                                                        <>
-                                                            <LogOut size={16} className="mr-2" />
-                                                            Confirm & Clock Out
-                                                        </>
-                                                    )}
-                                                </Button>
-                                            </DialogFooter>
-                                        </form>
+                                        </div>
+
+                                        <DialogFooter className="pt-3 flex gap-2 sm:justify-end">
+                                            <Button type="button" variant="outline" onClick={() => setIsDraftModeOpen(false)} className="rounded-xl h-10 px-5">
+                                                Cancel
+                                            </Button>
+                                            <Button
+                                                type="button"
+                                                onClick={handleDraftModeSubmit}
+                                                disabled={draftSubmitting}
+                                                className="bg-red-600 text-white hover:bg-red-700 font-semibold rounded-xl h-10 px-6 gap-2"
+                                            >
+                                                {draftSubmitting ? (
+                                                    <>
+                                                        <Loader2 size={16} className="animate-spin" />
+                                                        {gpsStatus === "capturing" ? "Acquiring GPS..." : "Clocking Out..."}
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <LogOut size={16} />
+                                                        Confirm &amp; Clock Out
+                                                    </>
+                                                )}
+                                            </Button>
+                                        </DialogFooter>
                                     </DialogContent>
                                 </Dialog>
                             </>
                         ) : activeBooking ? (
                             /* ── BOOKING EXISTS, NOT CLOCKED IN ── */
                             isShiftCompletedToday && !hasApprovedOt ? (
-                                /* Regular shift already completed & clocked out */
-                                <div className="flex flex-col items-center justify-center pb-0 text-center py-6">
-                                    <div className="h-14 w-14 rounded-full bg-blue-50 flex items-center justify-center mb-3">
-                                        <CheckCircle2 size={30} className="text-blue-600" />
-                                    </div>
-                                    <h2 className="text-xl font-bold text-gray-900 mb-2">
-                                        Shift Completed for Today ({displayWorkedHours.toFixed(1)}h worked)
+                                /* STATE H: Regular shift already completed & clocked out */
+                                <div className="flex flex-col items-center justify-center text-center py-4 px-2 sm:px-6">
+                                    <h2 className="text-2xl font-bold text-gray-900 mb-6">
+                                        Shift Completed
                                     </h2>
-                                    <p className="text-text-secondary mb-4 max-w-sm text-sm">
+
+                                    {/* Metric Boxes: Total Billable Hours & Total Non-Billable Hours */}
+                                    <div className="grid grid-cols-2 gap-4 w-full max-w-md mb-6">
+                                        <div className="border border-card-border rounded-xl p-4 bg-white shadow-2xs text-center">
+                                            <p className="text-xs font-semibold text-text-secondary uppercase tracking-wider mb-2">
+                                                Total Billable Hours
+                                            </p>
+                                            <p className="text-2xl sm:text-3xl font-bold text-gray-900 font-mono">
+                                                {displayWorkedHours.toFixed(1)}
+                                            </p>
+                                        </div>
+                                        <div className="border border-card-border rounded-xl p-4 bg-white shadow-2xs text-center">
+                                            <p className="text-xs font-semibold text-text-secondary uppercase tracking-wider mb-2">
+                                                Total Non-Billable Hours
+                                            </p>
+                                            <p className="text-2xl sm:text-3xl font-bold text-gray-900 font-mono">
+                                                {displayNonBillableHours.toFixed(1)}
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    <p className="text-text-secondary max-w-md text-xs sm:text-sm leading-relaxed">
                                         You have clocked out of your shift for today. If your supervisor asks you to return or work overtime, they will request it through the app. Once approved, you can clock back in.
                                     </p>
-                                    <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs text-slate-600 max-w-xs text-center">
-                                        Clock-in will unlock automatically if additional hours or overtime are authorized.
-                                    </div>
                                 </div>
                             ) : isShiftCompletedToday && hasApprovedOt ? (
                                 /* Overtime approved -> worker can clock back in! */
@@ -1433,13 +1977,23 @@ export default function TimeClockClient({
                                                     : "You must review and accept this dispatch assignment before clocking in."}
                                             </p>
                                             {activeBooking.worker_signed === false && (
-                                                <Button
-                                                    size="sm"
-                                                    className="bg-primary hover:bg-primary/90 text-white font-semibold rounded-full shadow-xs text-xs px-4 py-2"
-                                                    onClick={() => setIsAcceptDispatchModalOpen(true)}
-                                                >
-                                                    <Check size={14} className="mr-1.5" /> Review &amp; Accept
-                                                </Button>
+                                                <div className="flex items-center justify-center gap-2">
+                                                    <Button
+                                                        size="sm"
+                                                        className="bg-primary hover:bg-primary/90 text-white font-semibold rounded-full shadow-xs text-xs px-4 py-2"
+                                                        onClick={() => setIsAcceptDispatchModalOpen(true)}
+                                                    >
+                                                        <Check size={14} className="mr-1.5" /> Review &amp; Accept
+                                                    </Button>
+                                                    <Button
+                                                        size="sm"
+                                                        variant="outline"
+                                                        className="text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200 font-semibold rounded-full text-xs px-4 py-2"
+                                                        onClick={() => setIsAcceptDispatchModalOpen(true)}
+                                                    >
+                                                        Decline
+                                                    </Button>
+                                                </div>
                                             )}
                                         </div>
                                     )}
@@ -1566,6 +2120,10 @@ export default function TimeClockClient({
                     </CardContent>
                 </Card>
 
+                {/* In Active Shift (States D, E, F) or Shift Completed (State H), render shift card directly beneath the clock card */}
+                {optimisticActiveShift && renderTodayShiftCard("Today's Shift", false)}
+                {isShiftCompletedToday && !hasApprovedOt && renderTodayShiftCard("Completed Shift", false)}
+
                 </div>
 
                 {/* ── RIGHT COLUMN: Timesheet & History ── */}
@@ -1580,58 +2138,6 @@ export default function TimeClockClient({
                         isActiveShift={!!optimisticActiveShift}
                         scheduledShiftHours={effectiveScheduledShiftHours}
                     />
-                )}
-
-                {/* ── Recent Shifts ── */}
-                {recentShifts.length > 0 && (
-                    <Card noPadding={true} className="shadow-sm border-card-border">
-                        <div className="px-dynamic pt-dynamic pb-3 flex items-center justify-between border-b border-gray-100">
-                            <div>
-                                <h3 className="font-bold text-gray-900">Recent Shifts</h3>
-                                <p className="text-xs text-text-tertiary mt-0.5">Last 7 days</p>
-                            </div>
-                            <div className="text-right">
-                                <p className="text-xs text-text-tertiary">Weekly total</p>
-                                <p className="font-bold text-gray-900">{weeklyH}h {weeklyM.toString().padStart(2, "0")}m</p>
-                            </div>
-                        </div>
-                        <div className="divide-y divide-gray-50">
-                            {recentShifts.map((shift) => (
-                                <div key={shift.id} className="px-dynamic py-3.5 flex items-center justify-between">
-                                    <div>
-                                        <p className="font-medium text-sm text-gray-900">
-                                            {(shift.project as any)?.name ?? "No Project"}
-                                        </p>
-                                        <p className="text-xs text-text-tertiary mt-0.5">
-                                            {new Date(shift.clock_in).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}
-                                            &nbsp;·&nbsp;
-                                            {new Date(shift.clock_in).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}
-                                            {" – "}
-                                            {shift.clock_out
-                                                ? new Date(shift.clock_out).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })
-                                                : "In Progress"}
-                                        </p>
-                                    </div>
-                                    <div className="text-right">
-                                        {shift.clock_out && (
-                                            <p className="font-semibold text-sm text-gray-900">
-                                                {formatDuration(shift.clock_in, shift.clock_out, shift.total_break_minutes)}
-                                            </p>
-                                        )}
-                                        <span className={`text-xs font-medium px-2 py-0.5 rounded-full border ${
-                                            shift.status === "Verified"
-                                                ? "bg-green-50 text-green-700 border-green-100"
-                                                : shift.status === "Pending_Verification"
-                                                    ? "bg-orange-50 text-orange-700 border-orange-100"
-                                                    : "bg-gray-50 text-gray-600 border-gray-100"
-                                        }`}>
-                                            {shift.status === "Pending_Verification" ? "Pending" : shift.status}
-                                        </span>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    </Card>
                 )}
                 </div>
             </div>
@@ -1652,6 +2158,14 @@ export default function TimeClockClient({
                         toast({
                             title: "Dispatch Accepted! ✅",
                             description: "Your dispatch agreement is confirmed. Time Clock is now unlocked.",
+                        });
+                        router.refresh();
+                    }}
+                    onDecline={() => {
+                        setIsAcceptDispatchModalOpen(false);
+                        toast({
+                            title: "Dispatch Declined",
+                            description: "You have declined this dispatch assignment.",
                         });
                         router.refresh();
                     }}

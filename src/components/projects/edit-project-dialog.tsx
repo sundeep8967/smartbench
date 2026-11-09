@@ -66,10 +66,7 @@ export function EditProjectDialog({ project, trigger }: { project: Project, trig
         lng: project.lng as number | undefined,
         timezone: project.timezone || "America/Chicago",
         daily_start_time: project.daily_start_time || "06:00",
-        meeting_location_type: project.meeting_location_type || "Front of House",
         meeting_instructions: project.meeting_instructions || "",
-        required_attire: (project as any).required_attire || "Street Clothes",
-        required_attire_details: (project as any).required_attire_details || ""
     });
 
     const handleChange = (field: string, value: any) => {
@@ -107,10 +104,7 @@ export function EditProjectDialog({ project, trigger }: { project: Project, trig
                 lng: project.lng as number | undefined,
                 timezone: project.timezone || "America/Chicago",
                 daily_start_time: project.daily_start_time || "06:00",
-                meeting_location_type: project.meeting_location_type || "Front of House",
                 meeting_instructions: project.meeting_instructions || "",
-                required_attire: (project as any).required_attire || "Street Clothes",
-                required_attire_details: (project as any).required_attire_details || ""
             });
         }
         setOpen(isOpen);
