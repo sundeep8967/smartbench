@@ -66,8 +66,10 @@ export default function GodModePage() {
         }
     }, [isSuperAdmin, authLoading, router]);
 
-    const fetchUsers = useCallback(async () => {
-        setLoading(true);
+    const fetchUsers = useCallback(async (isBackground = false) => {
+        if (!isBackground) {
+            setLoading(true);
+        }
         setError(null);
         try {
             const { data: { session } } = await supabase.auth.getSession();
@@ -82,17 +84,19 @@ export default function GodModePage() {
         } catch (err: any) {
             setError(err.message);
         } finally {
-            setLoading(false);
+            if (!isBackground) {
+                setLoading(false);
+            }
         }
     }, [supabase]);
 
     useEffect(() => {
         if (isSuperAdmin) {
-            fetchUsers();
-            // Automatically poll every 30 seconds to keep live active presence up-to-date while on God Mode screen
+            fetchUsers(false);
+            // Automatically update presence in the background every 30 seconds without showing loading skeleton or flashing screen
             const interval = setInterval(() => {
                 if (document.visibilityState === "visible") {
-                    fetchUsers();
+                    fetchUsers(true);
                 }
             }, 30000);
             return () => clearInterval(interval);
@@ -187,7 +191,7 @@ export default function GodModePage() {
                         Your session will be replaced — sign out &amp; back in with Google to return.
                     </p>
                 </div>
-                <Button variant="outline" size="sm" onClick={fetchUsers} disabled={loading} className="flex items-center gap-2" >
+                <Button variant="outline" size="sm" onClick={() => fetchUsers(false)} disabled={loading} className="flex items-center gap-2" >
                     <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
                     Refresh
                 </Button>

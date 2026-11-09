@@ -66,7 +66,12 @@ export default async function TimeClockPage({
         // Primary: booking dates include today.
         supabase
             .from('bookings')
-            .select('id, borrower_company_id, start_date, end_date, status, lender_company_id, insurance_status, shift_start_time, shift_end_time, primary_site_contact_id, project:projects(id, name, address)')
+            .select(`
+                id, borrower_company_id, start_date, end_date, status, lender_company_id, insurance_status, shift_start_time, shift_end_time, primary_site_contact_id, ot_terms_snapshot,
+                project:projects(id, name, address, city, state, zip, lat, lng),
+                borrower_company:companies!bookings_borrower_company_id_fkey(id, name, logo_url),
+                primary_site_contact:users!bookings_primary_site_contact_id_fkey(id, full_name, email, mobile_number, avatar_url)
+            `)
             .eq('worker_id', user.id)
             .in('status', ['Confirmed', 'Active', 'confirmed', 'active'])
             .lte('start_date', todayStr)
@@ -86,7 +91,12 @@ export default async function TimeClockPage({
         if (!resolvedBookingRes.data) {
             const { data: linkedBooking } = await supabase
                 .from('bookings')
-                .select('id, borrower_company_id, start_date, end_date, status, lender_company_id, insurance_status, shift_start_time, shift_end_time, primary_site_contact_id, project:projects(id, name, address)')
+                .select(`
+                    id, borrower_company_id, start_date, end_date, status, lender_company_id, insurance_status, shift_start_time, shift_end_time, primary_site_contact_id, ot_terms_snapshot,
+                    project:projects(id, name, address, city, state, zip, lat, lng),
+                    borrower_company:companies!bookings_borrower_company_id_fkey(id, name, logo_url),
+                    primary_site_contact:users!bookings_primary_site_contact_id_fkey(id, full_name, email, mobile_number, avatar_url)
+                `)
                 .eq('id', activeShiftRes.data.booking_id)
                 .maybeSingle();
             if (linkedBooking) {
@@ -365,6 +375,38 @@ export default async function TimeClockPage({
 
             if (hasActiveSupervisor) supervisorOnSiteToday = true;
         }
+
+        // Fetch worker on-site arrival check-in ("I'm Here") and Early Start status
+        const todayDateStr = new Date().toISOString().split('T')[0];
+        const [workerCheckinAg, earlyStartReqAg] = await Promise.all([
+            (adminSupabase
+                .from('user_agreements' as any) as any)
+                .select('id, timestamp, signature_hash')
+                .eq('user_id', user.id)
+                .eq('booking_id', b.id)
+                .eq('agreement_type', `Worker_On_Site_Checkin_${todayDateStr}`)
+                .order('timestamp', { ascending: false })
+                .limit(1)
+                .maybeSingle(),
+            (adminSupabase
+                .from('user_agreements' as any) as any)
+                .select('id, timestamp, user:users!user_agreements_user_id_fkey(full_name)')
+                .eq('booking_id', b.id)
+                .eq('agreement_type', `Early_Start_Request_${todayDateStr}`)
+                .order('timestamp', { ascending: false })
+                .limit(1)
+                .maybeSingle(),
+        ]);
+
+        if (workerCheckinAg?.data) {
+            (b as any).worker_checked_in = true;
+            (b as any).worker_checked_in_at = (workerCheckinAg.data as any).timestamp;
+        }
+        if (earlyStartReqAg?.data) {
+            (b as any).early_start_requested = true;
+            (b as any).early_start_requested_at = (earlyStartReqAg.data as any).timestamp;
+            (b as any).early_start_requested_by = (earlyStartReqAg.data as any)?.user?.full_name || "Supervisor";
+        }
     }
 
     return (
@@ -379,6 +421,11 @@ export default async function TimeClockPage({
                 supervisor_on_site: supervisorOnSiteToday,
                 worker_signed: workerSignedDispatch,
                 company_signed: companyApprovedBooking,
+                worker_checked_in: (resolvedBookingRes.data as any).worker_checked_in ?? false,
+                worker_checked_in_at: (resolvedBookingRes.data as any).worker_checked_in_at ?? null,
+                early_start_requested: (resolvedBookingRes.data as any).early_start_requested ?? false,
+                early_start_requested_at: (resolvedBookingRes.data as any).early_start_requested_at ?? null,
+                early_start_requested_by: (resolvedBookingRes.data as any).early_start_requested_by ?? null,
             } : null}
             todayTimeEntry={(todayTimeEntry as any) || null}
             breakPolicy={(breakPolicy as any) || null}

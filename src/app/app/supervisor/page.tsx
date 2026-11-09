@@ -144,14 +144,32 @@ export default async function SupervisorPage() {
         });
         const allProjects = Array.from(activeProjectMap.values()).sort((a, b) => a.name.localeCompare(b.name));
 
-        // Fetch safety orientation completions
-        const { data: safetyAgreements } = await (adminSupabase
-            .from('user_agreements' as any) as any)
-            .select('booking_id')
-            .in('booking_id', bookingIds)
-            .eq('signer_role', 'WORKER_SAFETY');
+        // Fetch safety orientation completions, worker on-site arrival check-ins ("I'm Here"), and early start requests
+        const todayDateStr = new Date().toISOString().split('T')[0];
+        const [safetyAgreements, workerCheckinAgreements, earlyStartAgreements] = await Promise.all([
+            adminSupabase
+                .from('user_agreements' as any)
+                .select('booking_id')
+                .in('booking_id', bookingIds)
+                .eq('signer_role', 'WORKER_SAFETY'),
+            adminSupabase
+                .from('user_agreements' as any)
+                .select('booking_id, timestamp')
+                .in('booking_id', bookingIds)
+                .eq('agreement_type', `Worker_On_Site_Checkin_${todayDateStr}`),
+            adminSupabase
+                .from('user_agreements' as any)
+                .select('booking_id, timestamp')
+                .in('booking_id', bookingIds)
+                .eq('agreement_type', `Early_Start_Request_${todayDateStr}`),
+        ]);
 
-        const safetySet = new Set(((safetyAgreements as any[]) || []).map((s: any) => s.booking_id));
+        const safetySet = new Set(((safetyAgreements.data as any[]) || []).map((s: any) => s.booking_id));
+        const checkinMap = new Map<string, string>();
+        ((workerCheckinAgreements.data as any[]) || []).forEach((c: any) => {
+            checkinMap.set(c.booking_id, c.timestamp);
+        });
+        const earlyStartSet = new Set(((earlyStartAgreements.data as any[]) || []).map((e: any) => e.booking_id));
 
         // Map each booking to a SupervisorJobsiteWorker row
         const supervisorWorkers: SupervisorJobsiteWorker[] = (jobsiteBookings as any[]).map((b: any) => {
@@ -206,6 +224,9 @@ export default async function SupervisorPage() {
                 gpsClockIn: parsedGps,
                 photoUrl: currentEntry?.project_photo_url || null,
                 safetyConfirmed: safetySet.has(b.id) || !!b.safety_orientation_confirmed,
+                workerCheckedInOnSite: checkinMap.has(b.id),
+                workerCheckedInAt: checkinMap.get(b.id) || null,
+                earlyStartRequested: earlyStartSet.has(b.id),
                 breakPolicy: lenderPolicy || null,
                 currentEntry: currentEntry,
                 booking: b,

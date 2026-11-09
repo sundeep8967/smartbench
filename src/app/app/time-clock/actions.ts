@@ -560,6 +560,9 @@ export async function editTimeEntryFieldAction(
     if (entry.status === 'Verified') {
         throw new Error("This timesheet has been verified and can no longer be edited.");
     }
+    if (entry.clock_out) {
+        throw new Error("Shift is completed and timesheet is submitted. Edits are locked.");
+    }
 
     const newISO = new Date(`${baseDate}T${newTime}:00`).toISOString();
     const originalValue = (entry as any)[field] ?? null;
