@@ -188,7 +188,7 @@ export async function GET(
         earliest_start_time: profile?.earliest_start_time ?? null,
         latest_end_time: profile?.latest_end_time ?? null,
         tools_equipment: profile?.tools_equipment || '',
-        about_me: (profile as any)?.skills?.about_me || (profile as any)?.about_me || '',
+        about_me: (profile as any)?.skills?.about_me || '',
         same_day_opt_in: (profile as any)?.same_day_opt_in ?? false,
         same_day_notice_hours: (profile as any)?.same_day_notice_hours ? Number((profile as any).same_day_notice_hours) : 1.5,
         long_term_eligible: profile?.long_term_eligible ?? false,

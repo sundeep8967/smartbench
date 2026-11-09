@@ -32,7 +32,7 @@ export interface TodayTimeEntry {
     break_end: string | null;
     total_break_minutes: number;
     status: string;
-    notes: string | null;
+    notes?: string | null;
     auto_approval_at?: string | null;
 }
 
@@ -53,6 +53,11 @@ export interface ActiveBooking {
     insurance_status?: string | null;
     supervisor_on_site?: boolean;
     worker_signed?: boolean;
+    worker_checked_in?: boolean;
+    worker_checked_in_at?: string | null;
+    early_start_requested?: boolean;
+    early_start_requested_at?: string | null;
+    early_start_requested_by?: string | null;
 }
 
 interface TimesheetPanelProps {
@@ -84,7 +89,7 @@ function isoToHHMM(iso: string | null | undefined): string {
     } catch { return ""; }
 }
 
-function isoTo12h(iso: string | null | undefined): string {
+export function isoTo12h(iso: string | null | undefined): string {
     if (!iso) return "--:-- --";
     try {
         return new Date(iso).toLocaleTimeString("en-US", {
@@ -254,7 +259,7 @@ export function parseBreaksFromEntry(entry: TodayTimeEntry | null): {
 
 // ─── TimeFieldDisplay ─────────────────────────────────────────────────────────
 
-interface TimeFieldDisplayProps {
+export interface TimeFieldDisplayProps {
     label: string;
     isoValue: string | null;
     isLocked: boolean;
@@ -263,7 +268,7 @@ interface TimeFieldDisplayProps {
     onEnter?: () => void;
 }
 
-function TimeFieldDisplay({ label, isoValue, isLocked, canEnter, onEdit, onEnter }: TimeFieldDisplayProps) {
+export function TimeFieldDisplay({ label, isoValue, isLocked, canEnter, onEdit, onEnter }: TimeFieldDisplayProps) {
     const hasValue = !!isoValue;
     const isActionable = (!isLocked && hasValue && onEdit) || (!isLocked && !hasValue && canEnter && onEnter);
 
@@ -298,9 +303,6 @@ function TimeFieldDisplay({ label, isoValue, isLocked, canEnter, onEdit, onEnter
                             <Pencil size={13} />
                         </button>
                     )}
-                    {isLocked && hasValue && (
-                        <Lock size={13} className="text-gray-300 stroke-[2] flex-shrink-0" />
-                    )}
                 </div>
             </div>
         </div>
@@ -309,7 +311,7 @@ function TimeFieldDisplay({ label, isoValue, isLocked, canEnter, onEdit, onEnter
 
 // ─── EditTimeDialog ───────────────────────────────────────────────────────────
 
-interface EditTimeDialogProps {
+export interface EditTimeDialogProps {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     fieldLabel: string;
@@ -317,7 +319,7 @@ interface EditTimeDialogProps {
     onSave: (newHHMM: string, reason: string) => Promise<void>;
 }
 
-function EditTimeDialog({ open, onOpenChange, fieldLabel, currentISO, onSave }: EditTimeDialogProps) {
+export function EditTimeDialog({ open, onOpenChange, fieldLabel, currentISO, onSave }: EditTimeDialogProps) {
     const [time, setTime] = useState(isoToHHMM(currentISO));
     const [reason, setReason] = useState("");
     const [saving, setSaving] = useState(false);
@@ -525,7 +527,8 @@ export default function TimesheetPanel({
         return sections;
     }, [shiftHours, breakPolicy, parsedBreaks]);
 
-    const isLocked = timeEntry?.status === "Verified";
+    const isCompletedShift = !!timeEntry?.clock_out;
+    const isLocked = isCompletedShift || timeEntry?.status === "Verified";
     const isPendingVerification = timeEntry?.status === "Pending_Verification";
     const baseDate = timeEntry?.clock_in
         ? new Date(timeEntry.clock_in).toISOString().split("T")[0]
@@ -669,65 +672,79 @@ export default function TimesheetPanel({
         }
     };
 
-    // ── RENDER: Active Shift Preview (read-only snapshot while clocked in) ──
+    // ── RENDER: Active Shift Preview (live timesheet while clocked in) ──
     if (isActiveShift && timeEntry) {
         return (
-            <Card className="border-card-border shadow-sm" noPadding>
-                <CardHeader className="pb-3">
-                    <div className="flex items-start justify-between">
-                        <CardTitle className="text-[11px] font-bold text-text-secondary uppercase tracking-wider">
-                            Today&apos;s Timesheet
-                        </CardTitle>
-                        <span className={`text-xs font-medium px-2.5 py-1 rounded-full border ${STATUS_CONFIG.Active.className}`}>
-                            {STATUS_CONFIG.Active.label}
-                        </span>
-                    </div>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                    {/* Shift Start Row (Row 1: Left column only) */}
-                    <div className="grid grid-cols-2 gap-4">
-                        <TimeFieldDisplay
-                            label="Shift Start"
-                            isoValue={timeEntry.clock_in}
-                            isLocked={true}
-                        />
-                        <div />
-                    </div>
+            <>
+                {editDialog && (
+                    <EditTimeDialog
+                        open={editDialog.open}
+                        onOpenChange={open => !open && setEditDialog(null)}
+                        fieldLabel={editDialog.label}
+                        currentISO={editDialog.currentISO}
+                        onSave={handleEditSave}
+                    />
+                )}
+                <Card className="border-card-border shadow-sm" noPadding>
+                    <CardHeader className="pb-3">
+                        <div className="flex items-start justify-between">
+                            <CardTitle className="text-[11px] font-bold text-text-secondary uppercase tracking-wider">
+                                Today&apos;s Timesheet
+                            </CardTitle>
+                            <span className={`text-xs font-medium px-2.5 py-1 rounded-full border ${STATUS_CONFIG.Active.className}`}>
+                                {STATUS_CONFIG.Active.label}
+                            </span>
+                        </div>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        {/* Shift Start Row (Row 1: Left column only) */}
+                        <div className="grid grid-cols-2 gap-4">
+                            <TimeFieldDisplay
+                                label="Shift Start"
+                                isoValue={timeEntry.clock_in}
+                                isLocked={false}
+                                onEdit={() => openEdit("clock_in", "Shift Start", timeEntry.clock_in)}
+                            />
+                            <div />
+                        </div>
 
-                    {/* Dynamic Break Rows */}
-                    {breakSections.map(s => {
-                        const slot = parsedBreaks[s.id] || { start: null, end: null };
-                        return (
-                            <div key={s.id} className="grid grid-cols-2 gap-4">
-                                <TimeFieldDisplay
-                                    label={s.startLabel}
-                                    isoValue={slot.start}
-                                    isLocked={true}
-                                />
-                                <TimeFieldDisplay
-                                    label={s.endLabel}
-                                    isoValue={slot.end}
-                                    isLocked={true}
-                                />
-                            </div>
-                        );
-                    })}
+                        {/* Dynamic Break Rows */}
+                        {breakSections.map(s => {
+                            const slot = parsedBreaks[s.id] || { start: null, end: null };
+                            const startISO = slot.start;
+                            const endISO = slot.end;
+                            const isBreak1 = s.id === "break1";
 
-                    {/* Shift End Row (Final Row: Left column only) */}
-                    <div className="grid grid-cols-2 gap-4">
-                        <TimeFieldDisplay
-                            label="Shift End"
-                            isoValue={null}
-                            isLocked={true}
-                        />
-                        <div />
-                    </div>
+                            return (
+                                <div key={s.id} className="grid grid-cols-2 gap-4">
+                                    <TimeFieldDisplay
+                                        label={s.startLabel}
+                                        isoValue={startISO}
+                                        isLocked={!startISO || !isBreak1}
+                                        onEdit={startISO && isBreak1 ? () => openEdit("break_start", `${BREAK_LABEL_MAP[s.id].displayLabel} Start`, startISO) : undefined}
+                                    />
+                                    <TimeFieldDisplay
+                                        label={s.endLabel}
+                                        isoValue={endISO}
+                                        isLocked={!endISO || !isBreak1}
+                                        onEdit={endISO && isBreak1 ? () => openEdit("break_end", `${BREAK_LABEL_MAP[s.id].displayLabel} End`, endISO) : undefined}
+                                    />
+                                </div>
+                            );
+                        })}
 
-                    <p className="text-center text-xs text-text-tertiary pt-1">
-                        Edits are available after you clock out
-                    </p>
-                </CardContent>
-            </Card>
+                        {/* Shift End Row (Final Row: Left column only) */}
+                        <div className="grid grid-cols-2 gap-4">
+                            <TimeFieldDisplay
+                                label="Shift End"
+                                isoValue={null}
+                                isLocked={true}
+                            />
+                            <div />
+                        </div>
+                    </CardContent>
+                </Card>
+            </>
         );
     }
 
@@ -757,30 +774,10 @@ export default function TimesheetPanel({
                             )}
                         </div>
 
-                        {isLocked && (
+                        {timeEntry.status === "Verified" && (
                             <div className="flex items-center gap-2 mt-2 text-xs text-green-700 bg-green-50 border border-green-100 rounded-lg px-3 py-2">
                                 <CheckCircle2 size={12} className="flex-shrink-0" />
                                 Verified by supervisor — no further edits allowed.
-                            </div>
-                        )}
-                        {isPendingVerification && !isLocked && (
-                            <div className="space-y-1.5 mt-2">
-                                <div className="flex items-center gap-2 text-xs text-orange-700 bg-orange-50 border border-orange-100 rounded-lg px-3 py-2">
-                                    <Clock size={12} className="flex-shrink-0" />
-                                    <span>
-                                        Awaiting supervisor review. Tap <Pencil size={10} className="inline mx-0.5" /> to correct any time — edits are visible to them.
-                                    </span>
-                                </div>
-                                {timeEntry.auto_approval_at && (
-                                    <div className="text-[11px] text-text-tertiary flex items-center justify-between px-1">
-                                        <span>Tacit Approval Window:</span>
-                                        <span className="font-medium text-orange-600">
-                                            {new Date(timeEntry.auto_approval_at).getTime() <= Date.now()
-                                                ? "Window elapsed (auto-approving shortly)"
-                                                : `Auto-approves at ${new Date(timeEntry.auto_approval_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`}
-                                        </span>
-                                    </div>
-                                )}
                             </div>
                         )}
                     </CardHeader>
@@ -839,15 +836,6 @@ export default function TimesheetPanel({
                             />
                             <div />
                         </div>
-
-                        {/* Total break info */}
-                        {timeEntry.total_break_minutes > 0 && (
-                            <div className="flex items-center gap-2 text-xs text-text-tertiary bg-gray-50 border border-card-border rounded-lg px-3 py-2">
-                                <Info size={11} />
-                                Total break time recorded:&nbsp;
-                                <span className="font-semibold text-text-secondary">{timeEntry.total_break_minutes} min</span>
-                            </div>
-                        )}
                     </CardContent>
                 </Card>
             </>

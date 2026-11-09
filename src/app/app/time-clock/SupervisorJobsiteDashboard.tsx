@@ -4,11 +4,11 @@ import { useState, useMemo, useEffect } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { 
-    Users, Clock, MapPin, AlertTriangle, ShieldCheck, 
-    FileText, CheckCircle2, ChevronRight, UserCheck, 
+import {
+    Users, Clock, MapPin, AlertTriangle, ShieldCheck,
+    FileText, CheckCircle2, ChevronRight, UserCheck,
     LogOut, ExternalLink, RefreshCw, Loader2, HardHat,
-    Pencil, MessageSquare, ChevronDown, Check
+    Pencil, MessageSquare, ChevronDown, Check, Play
 } from "lucide-react";
 import {
     DropdownMenu,
@@ -55,6 +55,9 @@ export interface SupervisorJobsiteWorker {
     gpsClockIn?: { lat: number; lng: number } | null;
     photoUrl?: string | null;
     safetyConfirmed?: boolean;
+    workerCheckedInOnSite?: boolean;
+    workerCheckedInAt?: string | null;
+    earlyStartRequested?: boolean;
     breakPolicy?: any | null;
     currentEntry?: any | null;
     booking: any;
@@ -179,12 +182,12 @@ function parseBreaks(notes?: string | null, activeBreakStart?: string | null, br
     return result;
 }
 
-export function SupervisorJobsiteDashboard({ 
-    workers, 
+export function SupervisorJobsiteDashboard({
+    workers,
     projects = [],
-    supervisorOnSite: initialOnSite, 
-    companyName, 
-    hasPersonalBooking 
+    supervisorOnSite: initialOnSite,
+    companyName,
+    hasPersonalBooking
 }: Props) {
     const { toast } = useToast();
     const router = useRouter();
@@ -242,6 +245,39 @@ export function SupervisorJobsiteDashboard({
     const [editSaving, setEditSaving] = useState(false);
 
     const [checkingOut, setCheckingOut] = useState(false);
+    const [requestingEarlyStartId, setRequestingEarlyStartId] = useState<string | null>(null);
+
+    const handleStartShiftEarly = async (worker: SupervisorJobsiteWorker) => {
+        if (!worker.bookingId) return;
+        setRequestingEarlyStartId(worker.bookingId);
+        try {
+            const res = await fetch("/api/worker/early-start", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    booking_id: worker.bookingId,
+                    action: "request",
+                }),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                throw new Error(data.error || "Failed to request early start");
+            }
+            toast({
+                title: "Early Start Requested! 🚀",
+                description: `Sent proposal to ${worker.workerName}. Once they accept on their screen, the shift starts immediately.`,
+            });
+            router.refresh();
+        } catch (err: any) {
+            toast({
+                title: "Error",
+                description: err.message,
+                variant: "destructive",
+            });
+        } finally {
+            setRequestingEarlyStartId(null);
+        }
+    };
 
     const handleSupervisorCheckin = async () => {
         if (projectOptions.length === 0) {
@@ -490,8 +526,8 @@ export function SupervisorJobsiteDashboard({
 
             toast({
                 title: action === "approve" ? "Timesheet Approved ✅" : "Timesheet Disputed ⚠️",
-                description: action === "approve" 
-                    ? `Timesheet for ${worker.workerName} has been approved.` 
+                description: action === "approve"
+                    ? `Timesheet for ${worker.workerName} has been approved.`
                     : `Timesheet for ${worker.workerName} has been flagged for dispute review.`,
             });
             setTimesheetModalEntry(null);
@@ -554,11 +590,10 @@ export function SupervisorJobsiteDashboard({
                                 {projectOptions.length > 1 && (
                                     <DropdownMenuItem
                                         onSelect={() => setSelectedProjectId("all")}
-                                        className={`flex items-center justify-between w-full px-3 py-2 text-xs font-sans font-medium cursor-pointer transition-colors ${
-                                            selectedProjectId === "all"
+                                        className={`flex items-center justify-between w-full px-3 py-2 text-xs font-sans font-medium cursor-pointer transition-colors ${selectedProjectId === "all"
                                                 ? "bg-primary/20 text-white font-bold"
                                                 : "text-slate-200 hover:bg-slate-800 hover:text-white"
-                                        }`}
+                                            }`}
                                     >
                                         <span>All Projects</span>
                                         {selectedProjectId === "all" && <Check size={14} className="text-primary shrink-0" />}
@@ -568,11 +603,10 @@ export function SupervisorJobsiteDashboard({
                                     <DropdownMenuItem
                                         key={p.id}
                                         onSelect={() => setSelectedProjectId(p.id)}
-                                        className={`flex items-center justify-between w-full px-3 py-2 text-xs font-sans font-medium cursor-pointer transition-colors ${
-                                            selectedProjectId === p.id
+                                        className={`flex items-center justify-between w-full px-3 py-2 text-xs font-sans font-medium cursor-pointer transition-colors ${selectedProjectId === p.id
                                                 ? "bg-primary/20 text-white font-bold"
                                                 : "text-slate-200 hover:bg-slate-800 hover:text-white"
-                                        }`}
+                                            }`}
                                     >
                                         <span className="truncate">{p.name}</span>
                                         {selectedProjectId === p.id && <Check size={14} className="text-primary shrink-0" />}
@@ -666,9 +700,9 @@ export function SupervisorJobsiteDashboard({
                         <h2 className="text-lg font-bold text-gray-900">Assigned Project Workers</h2>
                         <p className="text-xs text-text-secondary">Real-time status of workers borrowed for your projects today.</p>
                     </div>
-                    <Button 
-                        variant="ghost" 
-                        size="sm" 
+                    <Button
+                        variant="ghost"
+                        size="sm"
                         className="text-xs text-primary gap-1"
                         onClick={() => router.refresh()}
                     >
@@ -684,7 +718,7 @@ export function SupervisorJobsiteDashboard({
                             </div>
                             <h3 className="font-bold text-gray-900">No Dispatched Workers Scheduled Today</h3>
                             <p className="text-xs text-text-secondary">
-                                {selectedProjectId === "all" 
+                                {selectedProjectId === "all"
                                     ? "You do not have active borrowed worker bookings scheduled on your projects for today."
                                     : "No borrowed workers scheduled for the selected project today."}
                             </p>
@@ -769,9 +803,16 @@ export function SupervisorJobsiteDashboard({
                                                     </span>
                                                 )}
                                                 {w.status === 'Not_Clocked_In' && (
-                                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-700 border border-gray-200">
-                                                        Not Clocked In
-                                                    </span>
+                                                    w.workerCheckedInOnSite ? (
+                                                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                                                            <span className="h-2 w-2 bg-emerald-500 rounded-full animate-pulse" />
+                                                            On Site Early
+                                                        </span>
+                                                    ) : (
+                                                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-700 border border-gray-200">
+                                                            Not Clocked In
+                                                        </span>
+                                                    )
                                                 )}
                                             </div>
                                         </div>
@@ -1076,6 +1117,23 @@ export function SupervisorJobsiteDashboard({
 
                                         {/* Actions Toolbar for Supervisor */}
                                         <div className="flex items-center gap-2 pt-1 flex-wrap">
+                                            {/* Start Shift Early button (visible in the 1 hour prior to shift if worker clicked I'm Here) */}
+                                            {w.status === 'Not_Clocked_In' && w.workerCheckedInOnSite && (
+                                                <Button
+                                                    size="sm"
+                                                    className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs h-8 gap-1 shadow-2xs"
+                                                    disabled={requestingEarlyStartId === w.bookingId || w.earlyStartRequested}
+                                                    onClick={() => handleStartShiftEarly(w)}
+                                                >
+                                                    {requestingEarlyStartId === w.bookingId ? (
+                                                        <Loader2 size={12} className="animate-spin" />
+                                                    ) : (
+                                                        <Play size={12} className="fill-white" />
+                                                    )}
+                                                    {w.earlyStartRequested ? "Early Start Proposed" : "Start Shift Early"}
+                                                </Button>
+                                            )}
+
                                             {isClockedIn && (
                                                 <Button
                                                     size="sm"
@@ -1105,9 +1163,9 @@ export function SupervisorJobsiteDashboard({
                                             </Button>
 
                                             {/* In-page Timesheets Modal trigger */}
-                                            <Button 
-                                                size="sm" 
-                                                variant="ghost" 
+                                            <Button
+                                                size="sm"
+                                                variant="ghost"
                                                 className="text-xs text-primary h-8 gap-1"
                                                 onClick={() => setTimesheetModalEntry(w)}
                                             >
@@ -1194,7 +1252,7 @@ export function SupervisorJobsiteDashboard({
                                     <div>
                                         <p className="text-[11px] font-semibold text-text-tertiary uppercase tracking-wider">Date</p>
                                         <p className="text-sm font-semibold text-gray-900 mt-0.5">
-                                            {timesheetModalEntry.clockInTime 
+                                            {timesheetModalEntry.clockInTime
                                                 ? new Date(timesheetModalEntry.clockInTime).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" })
                                                 : "Today"}
                                         </p>

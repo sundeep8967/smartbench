@@ -139,7 +139,6 @@ describe('Profile Server Actions', () => {
                 earliest_start_time: '06:30',
                 latest_end_time: '18:00',
                 tools_equipment: 'DeWalt power tool kit, 6ft step ladder, multimeter',
-                about_me: 'Master electrician with 15 years experience in commercial installations.',
                 skills: expect.objectContaining({
                     about_me: 'Master electrician with 15 years experience in commercial installations.',
                 }),

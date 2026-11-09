@@ -151,9 +151,14 @@ describe('TimeClockClient', () => {
 
         // Timesheet panel should NOT be visible
         expect(screen.queryByText(/today's timesheet/i)).not.toBeInTheDocument();
-        // Clock-in button should be disabled
-        expect(screen.getByRole('button', { name: /take photo & clock in/i })).toBeDisabled();
-        expect(screen.getByText(/the time clock will unlock 1 hour prior/i)).toBeInTheDocument();
+        // Clock-in button and Ready to Start should NOT be visible in State B
+        expect(screen.queryByRole('button', { name: /take photo & clock in/i })).not.toBeInTheDocument();
+        expect(screen.queryByText('Ready to Start?')).not.toBeInTheDocument();
+
+        // State B cards SHOULD be visible
+        expect(screen.getByText(/current time/i)).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /report as sick/i })).toBeInTheDocument();
+        expect(screen.getByText(/next scheduled shift/i)).toBeInTheDocument();
     });
 
     it('should render Ready to Start when booking exists but not clocked in within 1 hour', () => {
@@ -170,7 +175,7 @@ describe('TimeClockClient', () => {
         expect(screen.getByRole('button', { name: /take photo & clock in/i })).not.toBeDisabled();
     });
 
-    it('should UNLOCK clock-in when shift starts in 10 minutes (even if access_window has server UTC skew)', () => {
+    it('should show State C (I\'m Here + Today\'s Shift) when shift starts in 10 minutes (arrival window)', () => {
         // Shift starts 10 minutes in future (e.g. 11:00 PM when now is 10:50 PM)
         const now = new Date();
         const tenMinFuture = new Date(now.getTime() + 10 * 60 * 1000);
@@ -182,6 +187,7 @@ describe('TimeClockClient', () => {
             ...mockBooking,
             shift_start_time: shiftStartStr,
             shift_end_time: '23:59:00',
+            supervisor_on_site: false,
             access_window: {
                 open: skewedServerUtcOpen,
                 close: new Date(now.getTime() + 8 * 60 * 60 * 1000).toISOString()
@@ -198,10 +204,10 @@ describe('TimeClockClient', () => {
             />
         );
 
-        // Clock-in button should NOT be disabled
-        expect(screen.getByRole('button', { name: /take photo & clock in/i })).not.toBeDisabled();
-        // Notice banner should NOT be displayed
-        expect(screen.queryByText(/the time clock will unlock 1 hour prior/i)).not.toBeInTheDocument();
+        // State C elements: "I'm Here" button, "Today's Shift" card, and supervisor status badge
+        expect(screen.getByRole('button', { name: /i'm here/i })).toBeInTheDocument();
+        expect(screen.getByText(/today's shift/i)).toBeInTheDocument();
+        expect(screen.getByText(/supervisor off site/i)).toBeInTheDocument();
     });
 
     it('should UNLOCK clock-in when shift has already started (e.g. 2 minutes past scheduled start)', () => {
@@ -315,8 +321,10 @@ describe('TimeClockClient', () => {
             />
         );
 
-        expect(screen.getByText(/Shift Completed for Today/i)).toBeInTheDocument();
-        expect(screen.getByText(/Clock-in will unlock automatically if additional hours or overtime are authorized/i)).toBeInTheDocument();
+        expect(screen.getByText(/Shift Completed/i)).toBeInTheDocument();
+        expect(screen.getByText(/You have clocked out of your shift for today/i)).toBeInTheDocument();
+        expect(screen.getByText(/Total Billable Hours/i)).toBeInTheDocument();
+        expect(screen.getByText(/Total Non-Billable Hours/i)).toBeInTheDocument();
     });
 
     it('should prevent starting another shift after clock out even if shift was less than 8 hours', () => {
@@ -340,7 +348,7 @@ describe('TimeClockClient', () => {
             />
         );
 
-        expect(screen.getByText(/Shift Completed for Today/i)).toBeInTheDocument();
+        expect(screen.getByText(/Shift Completed/i)).toBeInTheDocument();
         expect(screen.queryByText('Resume Your Shift')).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /take photo & clock in/i })).not.toBeInTheDocument();
     });
@@ -405,7 +413,8 @@ describe('TimeClockClient', () => {
             />
         );
 
-        expect(screen.getByText(/Shift Completed for Today \(1\.0h worked\)/i)).toBeInTheDocument();
+        expect(screen.getByText(/Shift Completed/i)).toBeInTheDocument();
+        expect(screen.getByText('1.0')).toBeInTheDocument();
         // Today's timesheet should show "Pending Review", NOT "Not Started"
         expect(screen.queryByText(/Not Started/i)).not.toBeInTheDocument();
         expect(screen.getByText(/Pending Review/i)).toBeInTheDocument();
@@ -436,7 +445,8 @@ describe('TimeClockClient', () => {
             />
         );
 
-        expect(screen.getByText(/Shift Completed for Today \(0\.1h worked\)/i)).toBeInTheDocument();
+        expect(screen.getByText(/Shift Completed/i)).toBeInTheDocument();
+        expect(screen.getByText('0.1')).toBeInTheDocument();
         expect(screen.queryByText(/Not Started/i)).not.toBeInTheDocument();
         expect(screen.getByText(/Pending Review/i)).toBeInTheDocument();
     });
@@ -507,5 +517,339 @@ describe('TimeClockClient', () => {
         expect(screen.getByText(/Report Absence \/ Illness/i)).toBeInTheDocument();
         expect(screen.getByText(/Reporting sick logs your absence for today's shift/i)).toBeInTheDocument();
         expect(screen.getByRole('button', { name: /Confirm & Report Sick/i })).toBeInTheDocument();
+    });
+
+    it('should show Supervisor On Site badge in State C when supervisor is active on site', () => {
+        const now = new Date();
+        const thirtyMinFuture = new Date(now.getTime() + 30 * 60 * 1000);
+        const pad = (n: number) => String(n).padStart(2, '0');
+        const startStr = `${pad(thirtyMinFuture.getHours())}:${pad(thirtyMinFuture.getMinutes())}:00`;
+
+        const bookingSupervisorOnSite = {
+            ...mockBooking,
+            shift_start_time: startStr,
+            shift_end_time: '23:59:00',
+            supervisor_on_site: true,
+        };
+
+        render(
+            <TimeClockClient
+                initialActiveShift={null}
+                recentShifts={[]}
+                activeBooking={bookingSupervisorOnSite}
+                todayTimeEntry={null}
+                breakPolicy={null}
+            />
+        );
+
+        expect(screen.getByText(/today's shift/i)).toBeInTheDocument();
+        expect(screen.getByText(/supervisor on site/i)).toBeInTheDocument();
+    });
+
+    it('should display Checked In On Site status banner when worker already checked in with I\'m Here', () => {
+        const now = new Date();
+        const thirtyMinFuture = new Date(now.getTime() + 30 * 60 * 1000);
+        const pad = (n: number) => String(n).padStart(2, '0');
+        const startStr = `${pad(thirtyMinFuture.getHours())}:${pad(thirtyMinFuture.getMinutes())}:00`;
+
+        const bookingAlreadyCheckedIn = {
+            ...mockBooking,
+            shift_start_time: startStr,
+            shift_end_time: '23:59:00',
+            supervisor_on_site: true,
+            worker_checked_in: true,
+            worker_checked_in_at: new Date().toISOString(),
+        };
+
+        render(
+            <TimeClockClient
+                initialActiveShift={null}
+                recentShifts={[]}
+                activeBooking={bookingAlreadyCheckedIn}
+                todayTimeEntry={null}
+                breakPolicy={null}
+            />
+        );
+
+        // Worker should not see the "I'm Here" button again
+        expect(screen.queryByRole('button', { name: /i'm here/i })).not.toBeInTheDocument();
+        // Checked in on site banner should be displayed
+        expect(screen.getByText(/checked in on site/i)).toBeInTheDocument();
+        expect(screen.getByText(/you will be clocked in at shift start/i)).toBeInTheDocument();
+    });
+
+    it('should display Start Shift Early button and mutual approval banner when supervisor requested early start', () => {
+        const now = new Date();
+        const thirtyMinFuture = new Date(now.getTime() + 30 * 60 * 1000);
+        const pad = (n: number) => String(n).padStart(2, '0');
+        const startStr = `${pad(thirtyMinFuture.getHours())}:${pad(thirtyMinFuture.getMinutes())}:00`;
+
+        const bookingEarlyStart = {
+            ...mockBooking,
+            shift_start_time: startStr,
+            shift_end_time: '23:59:00',
+            supervisor_on_site: true,
+            worker_checked_in: true,
+            worker_checked_in_at: new Date().toISOString(),
+            early_start_requested: true,
+            early_start_requested_by: "Paul Hello",
+        };
+
+        render(
+            <TimeClockClient
+                initialActiveShift={null}
+                recentShifts={[]}
+                activeBooking={bookingEarlyStart}
+                todayTimeEntry={null}
+                breakPolicy={null}
+            />
+        );
+
+        expect(screen.getByText(/early shift start requested/i)).toBeInTheDocument();
+        expect(screen.getByText(/Paul Hello/i)).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /start shift early/i })).toBeInTheDocument();
+    });
+
+    it('should render STATE D (WORKER - ACTIVE SHIFT): Wall clock, timer with "Hours This Shift", Take Break, Start Travel, End Shift Early, and Today\'s Shift card', () => {
+        const activeShift: any = {
+            id: 'shift-d',
+            clock_in: new Date(Date.now() - 90 * 1000).toISOString(), // 1 min 30 sec ago
+            clock_out: null,
+            break_start: null,
+            break_end: null,
+            total_break_minutes: 0,
+            travel_start: null,
+            travel_duration_minutes: 0,
+            status: 'Active',
+            project: { id: 'p1', name: 'Wegier Kitchen' },
+        };
+
+        render(
+            <TimeClockClient
+                initialActiveShift={activeShift}
+                recentShifts={[]}
+                activeBooking={mockBooking}
+                todayTimeEntry={activeShift}
+                breakPolicy={{
+                    break_required_after_hours: 4,
+                    break_duration_minutes: 15,
+                    break_is_paid: true,
+                    lunch_required_after_hours: 6,
+                    lunch_duration_minutes: 30,
+                    lunch_is_paid: false,
+                }}
+            />
+        );
+
+        // Header Project Name & Status Badge
+        expect(screen.getAllByText(/wegier kitchen/i)[0]).toBeInTheDocument();
+        expect(screen.getByText(/clocked in/i)).toBeInTheDocument();
+
+        // Wall clock & Timer
+        expect(screen.getByText(/current time/i)).toBeInTheDocument();
+        expect(screen.getByText(/hours this shift/i)).toBeInTheDocument();
+
+        // 3 Action Buttons
+        expect(screen.getByRole('button', { name: /take break/i })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /start travel/i })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /end shift early/i })).toBeInTheDocument();
+
+        // Timesheet on right and Today's Shift below
+        expect(screen.getByText(/today's timesheet/i)).toBeInTheDocument();
+        expect(screen.getByText(/today's shift/i)).toBeInTheDocument();
+    });
+
+    it('should render STATE E (WORKER - ACTIVE SHIFT - DURING BREAK): Timer with "Current Break", End Break button, On Break badge, and formatted Break Start in timesheet', () => {
+        const breakStartTime = new Date(Date.now() - 45 * 1000).toISOString();
+        const activeShiftOnBreak: any = {
+            id: 'shift-e',
+            clock_in: new Date(Date.now() - 3600 * 1000).toISOString(),
+            clock_out: null,
+            break_start: breakStartTime,
+            break_end: null,
+            total_break_minutes: 0,
+            travel_start: null,
+            travel_duration_minutes: 0,
+            status: 'Active',
+            project: { id: 'p1', name: 'Wegier Kitchen' },
+        };
+
+        render(
+            <TimeClockClient
+                initialActiveShift={activeShiftOnBreak}
+                recentShifts={[]}
+                activeBooking={mockBooking}
+                todayTimeEntry={activeShiftOnBreak}
+                breakPolicy={{
+                    break_required_after_hours: 4,
+                    break_duration_minutes: 15,
+                    break_is_paid: true,
+                    lunch_required_after_hours: 6,
+                    lunch_duration_minutes: 30,
+                    lunch_is_paid: false,
+                }}
+            />
+        );
+
+        // Status Badge & Timer
+        expect(screen.getByText(/on break/i)).toBeInTheDocument();
+        expect(screen.getByText(/current break/i)).toBeInTheDocument();
+
+        // Solid End Break button
+        expect(screen.getByRole('button', { name: /end break/i })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /start travel/i })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /end shift early/i })).toBeInTheDocument();
+
+        // Timesheet Break Start is populated
+        expect(screen.getAllByText(/break start/i)[0]).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /take break/i })).not.toBeInTheDocument();
+    });
+
+    it('should render STATE F (WORKER - ACTIVE SHIFT - WITH CLOCK OUT button): Solid red Clock Out button when required breaks completed', () => {
+        const completedBreaksNotes = '[BREAKS_JSON:[{"start":"2026-11-08T10:00:00.000Z","end":"2026-11-08T10:15:00.000Z","duration_minutes":15}]]';
+        const activeShiftReadyToClockOut: any = {
+            id: 'shift-f',
+            clock_in: new Date(Date.now() - 4 * 3600 * 1000).toISOString(),
+            clock_out: null,
+            break_start: null,
+            break_end: '2026-11-08T10:15:00.000Z',
+            total_break_minutes: 15,
+            travel_start: null,
+            travel_duration_minutes: 0,
+            status: 'Active',
+            notes: completedBreaksNotes,
+            project: { id: 'p1', name: 'Wegier Kitchen' },
+        };
+
+        render(
+            <TimeClockClient
+                initialActiveShift={activeShiftReadyToClockOut}
+                recentShifts={[]}
+                activeBooking={{
+                    ...mockBooking,
+                    shift_start_time: '07:00:00',
+                    shift_end_time: '11:00:00', // 4h shift -> requires only break1 (4h policy)
+                }}
+                todayTimeEntry={activeShiftReadyToClockOut}
+                breakPolicy={{
+                    break_required_after_hours: 4,
+                    break_duration_minutes: 15,
+                    break_is_paid: true,
+                    lunch_required_after_hours: 6,
+                    lunch_duration_minutes: 30,
+                    lunch_is_paid: false,
+                }}
+            />
+        );
+
+        // Solid red Clock Out button
+        expect(screen.getByRole('button', { name: /clock out/i })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /start travel/i })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /end shift early/i })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /take break/i })).not.toBeInTheDocument();
+    });
+
+    it('should render STATE G (WORKER - REVIEW TIME SHEET): open Review Timesheet modal formatted like Today\'s Timesheet with sequential events', async () => {
+        const completedBreaksNotes = '[BREAKS_JSON:[{"start":"2026-11-08T10:00:00.000Z","end":"2026-11-08T10:15:00.000Z","duration_minutes":15}]]';
+        const activeShiftReadyToClockOut: any = {
+            id: 'shift-g',
+            clock_in: new Date(Date.now() - 4 * 3600 * 1000).toISOString(),
+            clock_out: null,
+            break_start: null,
+            break_end: '2026-11-08T10:15:00.000Z',
+            total_break_minutes: 15,
+            travel_start: null,
+            travel_duration_minutes: 0,
+            status: 'Active',
+            notes: completedBreaksNotes,
+            project: { id: 'p1', name: 'Wegier Kitchen' },
+        };
+
+        render(
+            <TimeClockClient
+                initialActiveShift={activeShiftReadyToClockOut}
+                recentShifts={[]}
+                activeBooking={{
+                    ...mockBooking,
+                    shift_start_time: '07:00:00',
+                    shift_end_time: '11:00:00',
+                }}
+                todayTimeEntry={activeShiftReadyToClockOut}
+                breakPolicy={{
+                    break_required_after_hours: 4,
+                    break_duration_minutes: 15,
+                    break_is_paid: true,
+                    lunch_required_after_hours: 6,
+                    lunch_duration_minutes: 30,
+                    lunch_is_paid: false,
+                }}
+            />
+        );
+
+        const clockOutBtn = screen.getByRole('button', { name: /clock out/i });
+        fireEvent.click(clockOutBtn);
+
+        // Modal title and sequential layout
+        expect(screen.getByText(/Review Timesheet \(Clock Out\)/i)).toBeInTheDocument();
+        expect(screen.getByText(/You can clock out at any time. Early clock-outs are permitted and recorded accurately./i)).toBeInTheDocument();
+        expect(screen.getByText('Clock In')).toBeInTheDocument();
+        expect(screen.getAllByText('Break Start').length).toBeGreaterThanOrEqual(1);
+        expect(screen.getAllByText('Break End').length).toBeGreaterThanOrEqual(1);
+        expect(screen.getAllByText('Clock Out').length).toBeGreaterThanOrEqual(1);
+        expect(screen.getByText('Total Break Time (Minutes)')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /confirm & clock out/i })).toBeInTheDocument();
+    });
+
+    it('should render STATE H (SHIFT COMPLETED): metric boxes, Completed Shift card, and locked timesheet without edit icons or orange banner', () => {
+        const completedBreaksNotes = '[BREAKS_JSON:[{"start":"2026-11-08T10:00:00.000Z","end":"2026-11-08T10:30:00.000Z","duration_minutes":30}]]';
+        const completedShift: any = {
+            id: 'shift-h',
+            clock_in: '2026-11-08T07:00:00.000Z',
+            clock_out: '2026-11-08T15:30:00.000Z',
+            break_start: null,
+            break_end: '2026-11-08T10:30:00.000Z',
+            total_break_minutes: 30,
+            worked_hours: 8.0,
+            status: 'Pending_Verification',
+            notes: completedBreaksNotes,
+            project: { id: 'p1', name: 'Wegier Kitchen' },
+        };
+
+        render(
+            <TimeClockClient
+                initialActiveShift={null}
+                recentShifts={[completedShift]}
+                activeBooking={{
+                    ...mockBooking,
+                    shift_start_time: '07:00:00',
+                    shift_end_time: '15:30:00',
+                }}
+                todayTimeEntry={completedShift}
+                breakPolicy={null}
+                totalHoursWorkedToday={8.0}
+                scheduledShiftHours={8}
+            />
+        );
+
+        // Header and Metric Boxes
+        expect(screen.getByText('Shift Completed')).toBeInTheDocument();
+        expect(screen.getByText('Total Billable Hours')).toBeInTheDocument();
+        expect(screen.getByText('Total Non-Billable Hours')).toBeInTheDocument();
+        expect(screen.getByText('8.0')).toBeInTheDocument();
+        expect(screen.getByText('0.5')).toBeInTheDocument();
+
+        // Explanatory guidance text
+        expect(screen.getByText(/You have clocked out of your shift for today/i)).toBeInTheDocument();
+
+        // Completed Shift card beneath clock card
+        expect(screen.getByText('Completed Shift')).toBeInTheDocument();
+
+        // Today's Timesheet is locked with Pending Review status
+        expect(screen.getByText(/today's timesheet/i)).toBeInTheDocument();
+        expect(screen.getByText('Pending Review')).toBeInTheDocument();
+
+        // No orange review banner or break footer
+        expect(screen.queryByText(/awaiting supervisor review/i)).not.toBeInTheDocument();
+        expect(screen.queryByText(/total break time recorded/i)).not.toBeInTheDocument();
     });
 });

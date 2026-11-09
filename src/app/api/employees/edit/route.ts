@@ -280,7 +280,7 @@ export async function POST(request: NextRequest) {
         if (approve) {
             const [workerUserData, workerProfileData, primaryRoleData, certsData] = await Promise.all([
                 (adminSupabase.from('users') as any).select('full_name, mobile_number').eq('id', workerId).maybeSingle(),
-                (adminSupabase.from('worker_profiles') as any).select('home_zip_code, home_city, languages, skills, travel_radius_miles, max_travel_distance_miles, earliest_start_time, latest_end_time, tools_equipment, about_me').eq('user_id', workerId).maybeSingle(),
+                (adminSupabase.from('worker_profiles') as any).select('home_zip_code, home_city, languages, skills, travel_radius_miles, max_travel_distance_miles, earliest_start_time, latest_end_time, tools_equipment').eq('user_id', workerId).maybeSingle(),
                 adminSupabase.from('worker_roles').select('id, trade_id, role_id').eq('worker_id', workerId).eq('role_type', 'primary').maybeSingle(),
                 adminSupabase.from('worker_certifications').select('id').eq('worker_id', workerId),
             ]);
@@ -305,7 +305,6 @@ export async function POST(request: NextRequest) {
             const hasShiftTimes = Boolean(workerProfileData.data?.earliest_start_time && workerProfileData.data?.latest_end_time);
             const hasTools = Boolean(workerProfileData.data?.tools_equipment?.trim());
             const hasAboutMe = Boolean(
-                workerProfileData.data?.about_me?.trim() ||
                 (workerProfileData.data?.skills?.about_me && typeof workerProfileData.data.skills.about_me === 'string' && workerProfileData.data.skills.about_me.trim())
             );
 

@@ -171,7 +171,6 @@ export default function ProfilePage() {
             const hasTimes = Boolean(profileRes.data?.earliest_start_time && profileRes.data?.latest_end_time);
             const hasTools = Boolean((profileRes.data as any)?.tools_equipment?.trim());
             const hasAboutMe = Boolean(
-                (profileRes.data as any)?.about_me?.trim() ||
                 (workerSkills?.about_me && typeof workerSkills.about_me === "string" && workerSkills.about_me.trim())
             );
 
@@ -356,7 +355,6 @@ export default function ProfilePage() {
     const hasShiftTimes = Boolean(workerProfile?.earliest_start_time && workerProfile?.latest_end_time);
     const hasTools = Boolean(workerProfile?.tools_equipment?.trim());
     const hasAboutMe = Boolean(
-        workerProfile?.about_me?.trim() ||
         (workerSkills?.about_me && typeof workerSkills.about_me === "string" && workerSkills.about_me.trim())
     );
 
@@ -728,7 +726,7 @@ export default function ProfilePage() {
                             earliest_start_time: workerProfile?.earliest_start_time ?? null,
                             latest_end_time: workerProfile?.latest_end_time ?? null,
                             tools_equipment: workerProfile?.tools_equipment || "",
-                            about_me: workerProfile?.about_me || (typeof workerSkills?.about_me === "string" ? workerSkills.about_me : "") || "",
+                            about_me: (typeof workerSkills?.about_me === "string" ? workerSkills.about_me : "") || "",
                             same_day_opt_in: workerProfile?.same_day_opt_in ?? false,
                             same_day_notice_hours: workerProfile?.same_day_notice_hours ? Number(workerProfile.same_day_notice_hours) : 1.5,
                             long_term_eligible: workerProfile?.long_term_eligible ?? false,
