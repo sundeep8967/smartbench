@@ -112,21 +112,26 @@ export function CheckoutStep3Credentials({
                                     onClick={() => setExpandedWorkerIdx(isExpanded ? null : idx)}
                                     className="w-full p-4 sm:p-5 flex items-center justify-between bg-gray-50/70 hover:bg-gray-100/70 transition-colors text-left cursor-pointer"
                                 >
-                                    <div className="flex items-center gap-3">
-                                        <div className="h-11 w-11 rounded-xl bg-slate-900 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs overflow-hidden ring-1 ring-slate-200/80">
+                                    <div className="flex items-center gap-4">
+                                        <div className="h-16 w-16 rounded-2xl bg-slate-900 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-2xs overflow-hidden border border-gray-200">
                                             {photoUrl ? (
                                                 <img src={photoUrl} alt={fullName} className="w-full h-full object-cover" />
                                             ) : (
-                                                <span>{initials}</span>
+                                                <span className="text-xl font-black">{initials}</span>
                                             )}
                                         </div>
-                                        <div>
-                                            <h3 className="text-sm font-extrabold text-gray-900">
-                                                {fullName.toUpperCase()} <span className="font-medium text-gray-500 text-xs">({lenderName})</span>
+                                        <div className="space-y-1">
+                                            <h3 className="text-base font-extrabold text-gray-900 tracking-wide uppercase">
+                                                {fullName}
                                             </h3>
-                                            <p className="text-xs text-gray-600 font-medium mt-0.5">
+                                            <p className="text-xs text-gray-600 font-medium">
                                                 {roleTitle} | {yearsExp} Yrs Exp
                                             </p>
+                                            {lenderName && (
+                                                <p className="text-xs text-gray-400 font-medium">
+                                                    {lenderName}
+                                                </p>
+                                            )}
                                         </div>
                                     </div>
                                     <div className="flex items-center">
