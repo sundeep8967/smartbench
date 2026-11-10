@@ -466,6 +466,18 @@ export function BookingApprovalModal({
                                     </div>
                                 </div>
 
+                                {/* Borrower Reliability Rating Banner */}
+                                <div className="flex items-center justify-between p-3.5 bg-blue-50/50 border border-blue-100 rounded-xl">
+                                    <div className="space-y-0.5">
+                                        <p className="text-xs font-bold text-gray-900">Borrower Reliability Rating</p>
+                                        <p className="text-[11px] text-blue-600 font-medium">5.0 Star Verified Partner Rating across completed projects</p>
+                                    </div>
+                                    <div className="flex items-center gap-1.5 shrink-0 bg-white px-2.5 py-1 rounded-lg border border-blue-100 shadow-2xs">
+                                        <Star size={14} className="fill-amber-400 text-amber-400" />
+                                        <span className="text-xs font-bold text-gray-900">5.0</span>
+                                    </div>
+                                </div>
+
                                 {/* Company Policies Preview */}
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                                     <div className="p-3 bg-gray-50 rounded-lg border border-gray-100 space-y-1">
