@@ -66,6 +66,7 @@ describe('/api/cart/validate', () => {
                 if (table === 'companies') {
                     return {
                         select: vi.fn().mockReturnThis(),
+                        in: vi.fn().mockResolvedValue({ data: [{ id: 'lender_1', timezone: 'America/Chicago' }] }),
                         eq: vi.fn().mockReturnValue({
                             maybeSingle: vi.fn().mockResolvedValue({
                                 data: { id: 'borrower_comp_1', name: 'Borrower Co', address: '123 Main St', contact_phone: '6125559876' },
@@ -203,6 +204,7 @@ describe('/api/cart/validate', () => {
             if (table === 'companies') {
                 return {
                     select: vi.fn().mockReturnThis(),
+                    in: vi.fn().mockResolvedValue({ data: [] }),
                     eq: vi.fn().mockReturnValue({
                         maybeSingle: vi.fn().mockResolvedValue({
                             data: { id: 'borrower_comp_1', name: 'Unsetup LLC', address: '', contact_phone: '' },

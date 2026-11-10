@@ -143,24 +143,30 @@ export async function POST(request: NextRequest) {
 
         const adminSupabase = await createAdminClient();
         const employeeIds = cartItems.map(item => item.worker_id);
-        const { data: workerAvailability, error: availError } = await adminSupabase
+        const { data: workerAvailability, error: availError } = await (adminSupabase as any)
             .from('worker_availability')
-            .select('worker_id, company_id')
+            .select('worker_id, company_id, available_dates, is_active')
             .in('worker_id', employeeIds)
             .eq('is_active', true);
 
         if (availError) throw availError;
 
         const workerCompanyMap = new Map();
-        workerAvailability?.forEach(w => workerCompanyMap.set(w.worker_id, w.company_id));
+        const workerAvailDatesMap = new Map<string, string[]>();
+        (workerAvailability || []).forEach((w: any) => {
+            workerCompanyMap.set(w.worker_id, w.company_id);
+            if (Array.isArray(w.available_dates)) {
+                workerAvailDatesMap.set(w.worker_id, w.available_dates);
+            }
+        });
 
         // Fetch Insurance Policies for Borrower and all Lender Companies
-        const lenderCompanyIds = Array.from(new Set(
+        const lenderCompanyIds: string[] = Array.from(new Set(
             (workerAvailability || [])
                 .map((w: any) => w.company_id as string)
                 .filter(Boolean)
         ));
-        const allCompaniesToCheck = [...lenderCompanyIds, member.company_id];
+        const allCompaniesToCheck: string[] = [...lenderCompanyIds, member.company_id];
         const { data: insurancePolicies, error: insError } = await adminSupabase
             .from('insurance_policies')
             .select('*')
@@ -325,9 +331,54 @@ export async function POST(request: NextRequest) {
 
             // Corner-case gate: If checkout includes today in lender timezone, verify both worker & lender company are opted into same-day bookings
             const todayStrInLenderTz = new Intl.DateTimeFormat('en-CA', { timeZone: slaConfig.timezone }).format(now);
-            const checkDates = Array.isArray((item as any).selected_dates) && (item as any).selected_dates.length > 0
+            const checkDates: string[] = Array.isArray((item as any).selected_dates) && (item as any).selected_dates.length > 0
                 ? (item as any).selected_dates
                 : [String(item.start_date).slice(0, 10)];
+
+            // 1. Cart Abandonment / Past Date Cutoff Gate: No prior days are allowed to be booked
+            const pastDate = checkDates.find((d: string) => d && d < todayStrInLenderTz);
+            if (pastDate) {
+                const workerDisplayName = (item as any).employee?.full_name || workerProfile?.full_name || 'Selected worker';
+                return NextResponse.json({
+                    error: `Cannot book ${workerDisplayName}: Selected date ${pastDate} is in the past. Please update your cart with upcoming dates.`
+                }, { status: 400 });
+            }
+
+            // 2. Real-Time Calendar Availability Verification
+            const configuredAvailableDates = workerAvailDatesMap.get(item.worker_id);
+            if (configuredAvailableDates && configuredAvailableDates.length > 0) {
+                const unavailableDate = checkDates.find((d: string) => d && !configuredAvailableDates.includes(d));
+                if (unavailableDate) {
+                    const workerDisplayName = (item as any).employee?.full_name || workerProfile?.full_name || 'Selected worker';
+                    return NextResponse.json({
+                        error: `Cannot book ${workerDisplayName}: Worker is no longer available on ${unavailableDate}. Please return to the marketplace to choose another available date.`
+                    }, { status: 400 });
+                }
+            }
+
+            // 3. Prevent Double-Booking / Overlap Conflicts
+            // Find existing confirmed, active, or pending bookings for this worker that overlap with the cart date range
+            const itemStartIso = String(item.start_date);
+            const itemEndIso = String(item.end_date || item.start_date);
+            const { data: overlappingBookings } = await adminSupabase
+                .from('bookings')
+                .select('id, start_date, end_date, status')
+                .eq('worker_id', item.worker_id)
+                .in('status', ['Confirmed', 'Active', 'Pending'])
+                .lt('start_date', itemEndIso)
+                .gt('end_date', itemStartIso)
+                .limit(1);
+
+            if (overlappingBookings && overlappingBookings.length > 0) {
+                const conflict = overlappingBookings[0];
+                const workerDisplayName = (item as any).employee?.full_name || workerProfile?.full_name || 'Selected worker';
+                const conflictStart = new Date(conflict.start_date).toLocaleDateString();
+                const conflictEnd = new Date(conflict.end_date).toLocaleDateString();
+                return NextResponse.json({
+                    error: `Cannot book ${workerDisplayName}: Worker was already reserved by another party from ${conflictStart} to ${conflictEnd} (${conflict.status}). Please choose another worker or date range.`
+                }, { status: 400 });
+            }
+
             if (checkDates.includes(todayStrInLenderTz)) {
                 const isWorkerOptedIn = Boolean(workerProfile?.same_day_opt_in);
                 const isLenderOptedIn = Boolean(lenderSettings?.same_day_opt_in);
