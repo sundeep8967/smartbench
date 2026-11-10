@@ -14,12 +14,12 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const workerId = searchParams.get("worker_id") || user.id;
 
-    // Use admin client to read availability and bookings to prevent cross-tenant RLS masking
+    // Use admin client to read availability and bookings to prevent cross-tenant RLS masking.
+    // Read availability for this worker regardless of is_active status so the availability calendar can display and edit saved dates.
     const { data: availability, error } = await adminSupabase
         .from("worker_availability")
         .select("*")
         .eq("worker_id", workerId)
-        .eq("is_active", true)
         .order("start_date", { ascending: true });
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
@@ -155,107 +155,21 @@ export async function POST(request: NextRequest) {
         ? Array.from(new Set(available_dates.filter((d: string) => typeof d === "string" && d.slice(0, 10) >= todayIso))).sort()
         : [];
 
-    // Verification Gates when activating availability dates:
-    // 1. Mandatory Insurance Gate (GL, WC, Auto)
-    // 2. Worker Profile Approval Gate (user_state must be 'Profile_Complete' or 'Listed')
-    // 3. Worker Lending Rate Gate (hourly_rate in worker_rates must be > 0)
-    // 4. Worker Marketplace Profile Gate (travel radius, shift times, tools, about me)
-    if (cleanedAvailableDates.length > 0) {
-        // Fetch worker user state, rate, and profile
-        const [userCheck, rateCheck, profileCheck, insuranceCheck] = await Promise.all([
-            (adminSupabase.from("users") as any)
-                .select("id, full_name, user_state, is_banned")
-                .eq("id", targetWorkerId)
-                .maybeSingle(),
-            adminSupabase
-                .from("worker_rates")
-                .select("hourly_rate")
-                .eq("worker_id", targetWorkerId)
-                .eq("company_id", member.company_id)
-                .maybeSingle(),
-            (adminSupabase.from("worker_profiles") as any)
-                .select("travel_radius_miles, max_travel_distance_miles, earliest_start_time, latest_end_time, tools_equipment, skills")
-                .eq("user_id", targetWorkerId)
-                .maybeSingle(),
-            adminSupabase
-                .from("insurance_policies")
-                .select("insurance_type, expiration_date, is_active, is_self_certified_by_lender")
-                .eq("company_id", member.company_id)
-                .eq("is_active", true),
-        ]);
-
-        const workerUser = userCheck?.data;
-        const workerRate = rateCheck?.data;
-        const workerProfile = profileCheck?.data;
-        const insuranceRows = insuranceCheck?.data || [];
-
-        // Check 1: User state approval
-        const approvedStates = ['Profile_Complete', 'Listed'];
-        if (!workerUser || !approvedStates.includes(workerUser.user_state)) {
-            const currentStatus = workerUser?.user_state || 'Pending_Profile';
-            return NextResponse.json({
-                error: `Cannot publish calendar availability to marketplace: Worker profile has not been approved by an administrator yet (current status: ${currentStatus}). Please review and approve their profile first.`
-            }, { status: 400 });
-        }
-
-        // Check 2: Lending rate configured
-        const hourlyRateNum = Number(workerRate?.hourly_rate);
-        if (!workerRate || isNaN(hourlyRateNum) || hourlyRateNum <= 0) {
-            return NextResponse.json({
-                error: "Cannot publish calendar availability to marketplace: An hourly lending rate has not been configured for this worker. Please set a valid hourly rate in the worker's financial settings first."
-            }, { status: 400 });
-        }
-
-        // Check 3: Marketplace preferences complete
-        const travelRadius = workerProfile?.travel_radius_miles ?? workerProfile?.max_travel_distance_miles;
-        const hasTravelRadius = typeof travelRadius === 'number' && travelRadius > 0;
-        const hasShiftTimes = Boolean(workerProfile?.earliest_start_time && workerProfile?.latest_end_time);
-        const hasTools = Boolean(workerProfile?.tools_equipment?.trim());
-        const hasAboutMe = Boolean(
-            (workerProfile?.skills?.about_me && typeof workerProfile.skills.about_me === 'string' && workerProfile.skills.about_me.trim())
-        );
-
-        if (!hasTravelRadius || !hasShiftTimes || !hasTools || !hasAboutMe) {
-            const missingMarketplace = [];
-            if (!hasTravelRadius) missingMarketplace.push("Travel Radius");
-            if (!hasShiftTimes) missingMarketplace.push("Start & End Times");
-            if (!hasTools) missingMarketplace.push("Tools & Equipment");
-            if (!hasAboutMe) missingMarketplace.push("About Me");
-            return NextResponse.json({
-                error: `Cannot publish calendar availability to marketplace: Worker has incomplete marketplace preferences (${missingMarketplace.join(", ")}).`
-            }, { status: 400 });
-        }
-
-        // Check 4: Insurance
-        const now = new Date();
-        const isPolicyValid = (p: any) =>
-            Boolean(p.is_self_certified_by_lender) || (Boolean(p.expiration_date) && new Date(p.expiration_date) > now);
-
-        const policies = insuranceRows;
-        const hasGL = policies.some((p: any) =>
-            (p.insurance_type === 'General_Liability' || p.insurance_type === 'General Liability') && isPolicyValid(p)
-        );
-        const hasWC = policies.some((p: any) =>
-            (p.insurance_type === 'Workers_Compensation' || p.insurance_type === 'Workers Compensation' || p.insurance_type === "Workers' Compensation" || p.insurance_type === 'Workers Comp') && isPolicyValid(p)
-        );
-        const hasAuto = policies.some((p: any) =>
-            (p.insurance_type === 'Automobile_Liability' || p.insurance_type === 'Automobile Liability' || p.insurance_type === 'Commercial_Auto' || p.insurance_type === 'Commercial Auto' || p.insurance_type === 'Auto_Liability') && isPolicyValid(p)
-        );
-
-        if (!hasGL || !hasWC || !hasAuto) {
-            const missing = [];
-            if (!hasGL) missing.push("General Liability");
-            if (!hasWC) missing.push("Workers' Compensation");
-            if (!hasAuto) missing.push("Automobile Liability");
-            return NextResponse.json({
-                error: `Cannot list worker on the marketplace: Your company lacks active ${missing.join(" and ")} insurance coverage. Please upload proof of insurance in Settings > Insurance.`
-            }, { status: 400 });
-        }
-    }
-
     // Derive start/end from available_dates for backward compat columns
     const derivedStart = cleanedAvailableDates[0] || new Date().toISOString().split("T")[0];
     const derivedEnd = cleanedAvailableDates[cleanedAvailableDates.length - 1] || null;
+
+    // Check worker's current user_state.
+    // If worker is explicitly 'Listed', maintain active listing (is_active: cleanedAvailableDates.length > 0).
+    // If worker is NOT 'Listed' (e.g. 'Pending_Review', 'Profile_Complete'), do NOT automatically list them;
+    // save their calendar dates with is_active = false so they only become Listed when the admin clicks "List".
+    const { data: workerUserData } = await (adminSupabase.from("users") as any)
+        .select("user_state")
+        .eq("id", targetWorkerId)
+        .maybeSingle();
+
+    const isWorkerExplicitlyListed = workerUserData?.user_state === 'Listed';
+    const isActiveForMarketplace = isWorkerExplicitlyListed && cleanedAvailableDates.length > 0;
 
     const { data, error } = await supabase
         .from("worker_availability")
@@ -269,7 +183,7 @@ export async function POST(request: NextRequest) {
             blocked_dates: [],           // legacy field — no longer used
             recall_notice_days: targetRecallNoticeDays,
             minimum_shift_length_hours: minimum_shift_length_hours || 4,
-            is_active: cleanedAvailableDates.length > 0,
+            is_active: isActiveForMarketplace,
             updated_at: new Date().toISOString()
         }, {
             onConflict: 'worker_id,company_id'
